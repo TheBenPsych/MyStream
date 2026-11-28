@@ -22,11 +22,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.api.seerr.model.RequestPostRequest
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NextEpisode
+import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
@@ -40,6 +42,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
@@ -128,6 +131,7 @@ class StoryViewModel
         private val api: ApiClient,
         private val serverRepository: ServerRepository,
         private val helper: GameLibraryClient,
+        private val seerrService: SeerrService,
     ) : ViewModel() {
         private val _info = MutableStateFlow<StoryInfo?>(null)
         val info: StateFlow<StoryInfo?> = _info
@@ -163,6 +167,11 @@ class StoryViewModel
             val tvdb = _info.value?.tvdb
             viewModelScope.launch(WholphinDispatchers.IO) {
                 try {
+                    if (!all && piece?.tmdb != null) {
+                        showToast(context, askForMovie(seerrService, helper, piece.tmdb, piece.title))
+                        loadedFor = null
+                        return@launch
+                    }
                     val body =
                         JSONObject().apply {
                             if (all && tvdb != null) {
@@ -371,6 +380,7 @@ class AnimeMoviesAskViewModel
     constructor(
         @param:ApplicationContext private val context: Context,
         private val helper: GameLibraryClient,
+        private val seerrService: SeerrService,
     ) : ViewModel() {
         private val _offer = MutableStateFlow<List<StoryPiece>>(emptyList())
         val offer: StateFlow<List<StoryPiece>> = _offer
@@ -398,8 +408,9 @@ class AnimeMoviesAskViewModel
             viewModelScope.launch(WholphinDispatchers.IO) {
                 var n = 0
                 list.forEach { p ->
+                    val tmdb = p.tmdb ?: return@forEach
                     try {
-                        helper.postJson("/api/specials/get", JSONObject().put("tmdb", p.tmdb))
+                        askForMovie(seerrService, helper, tmdb, p.title)
                         n++
                     } catch (ex: CancellationException) {
                         throw ex
@@ -409,10 +420,11 @@ class AnimeMoviesAskViewModel
                 }
                 showToast(
                     context,
-                    if (n == 1) {
-                        "Getting 1 movie. It goes into the show by itself."
-                    } else {
-                        "Getting $n movies. They go into the show by themselves."
+                    when {
+                        n == list.size && n == 1 -> "Asked for the movie. It goes into the show by itself."
+                        n == list.size -> "Asked for $n movies. They go into the show by themselves."
+                        n == 0 -> "Couldn't ask for the movie${if (list.size == 1) "" else "s"} right now. Try again in a minute."
+                        else -> "Asked for $n of ${list.size} movies. Try the rest again in a minute."
                     },
                 )
             }
@@ -422,6 +434,37 @@ class AnimeMoviesAskViewModel
             _offer.value = emptyList()
         }
     }
+
+/**
+ * Asks for an anime movie the normal way (Seerr), so its page says "On its way" and Requests shows who asked.
+ * Tower still files it into the show's Specials when it lands. Falls back to asking Tower straight away when
+ * Seerr isn't set up or turns it down. Throws when both fail.
+ */
+suspend fun askForMovie(
+    seerrService: SeerrService,
+    helper: GameLibraryClient,
+    tmdb: Long,
+    title: String,
+): String {
+    try {
+        if (seerrService.active.first()) {
+            seerrService.api.requestApi.requestPost(
+                RequestPostRequest(
+                    mediaId = tmdb.toInt(),
+                    mediaType = RequestPostRequest.MediaType.MOVIE,
+                    is4k = false,
+                    tags = emptyList(),
+                ),
+            )
+            return "Asked for $title. It goes into the show by itself."
+        }
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        Timber.w(ex, "Seerr didn't take %s, asking Tower", title)
+    }
+    return helper.postJson("/api/specials/get", JSONObject().put("tmdb", tmdb)).optString("message", "Asked Tower for it.")
+}
 
 @Composable
 fun AnimeMoviesAsk(
