@@ -242,7 +242,15 @@ fun DiscoverSeriesDetailsContent(
                 .distinct()
                 .take(4)
         }
+    // Ben 2026-11-28: seasons not asked for or on Glowfin yet, so a show that's here can still ask for them
+    val openSeasons =
+        remember(seasons) {
+            seasons
+                .filter { (it.season.seasonNumber ?: 0) > 0 && it.editable && it.availability == SeerrAvailability.UNKNOWN }
+                .map { (it.season.name?.takeIf { n -> n.isNotBlank() } ?: "Season ${it.season.seasonNumber}") to it.season.airDate }
+        }
     RequestTitlePage(
+        openSeasons = openSeasons,
         streamingOn = streamingOn,
         posterPath = series.posterPath,
         isMovie = false,

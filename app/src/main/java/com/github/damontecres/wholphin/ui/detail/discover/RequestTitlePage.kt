@@ -69,6 +69,11 @@ fun RequestTitlePage(
     /** TMDB's poster for it, kept with the My List entry */
     posterPath: String? = null,
     wishViewModel: WishListViewModel = hiltViewModel(),
+    /**
+     * Ben 2026-11-28: seasons of a show that's here which aren't asked for or on Glowfin yet (Edgerunners season 2),
+     * as (name, air date "2026-05-01" or null). They get their own Ask button.
+     */
+    openSeasons: List<Pair<String, String?>> = emptyList(),
 ) {
     val kids by KidsMode.active.collectAsState()
     // My List for a title that isn't here yet: Tower keeps it and moves it to the real My List when it arrives
@@ -153,11 +158,46 @@ fun RequestTitlePage(
                     ),
                 )
             }
-            if (availability == SeerrAvailability.PARTIALLY_AVAILABLE && !cantFind && !kids) {
+            val gaps = if (!isMovie && here && !kids && canRequest && !cantFind) openSeasons else emptyList()
+            if (gaps.isNotEmpty()) {
+                val today =
+                    java.time.LocalDate
+                        .now()
+                        .toString()
+                val comes =
+                    gaps
+                        .singleOrNull()
+                        ?.second
+                        ?.take(10)
+                        ?.takeIf { it > today }
+                        ?.let {
+                            runCatching {
+                                java.time.LocalDate
+                                    .parse(it)
+                                    .format(
+                                        java.time.format.DateTimeFormatter
+                                            .ofPattern("MMMM d, yyyy", java.util.Locale.US),
+                                    )
+                            }.getOrNull()
+                        }
+                add(
+                    TitleButton(
+                        if (gaps.size == 1) "Ask for ${gaps[0].first}" else "Ask for the ${gaps.size} missing seasons",
+                        BenflixIcon.REQUESTS,
+                        requestOnClick,
+                        note =
+                            when {
+                                comes != null -> "Comes out $comes. Ask now and it shows up when it airs"
+                                gaps.size == 1 -> "This season isn't on Glowfin yet"
+                                else -> "These seasons aren't on Glowfin yet"
+                            },
+                    ),
+                )
+            } else if (availability == SeerrAvailability.PARTIALLY_AVAILABLE && !cantFind && !kids) {
                 add(TitleButton("Ask for the rest", BenflixIcon.REQUESTS, requestOnClick, note = "Some of it isn't on Glowfin yet"))
             }
             // Glowfin Specials & bonus (Ben 2026-11-27): a show that's all here can still ask for its specials
-            if (!isMovie && availability == SeerrAvailability.AVAILABLE && canRequest && !kids) {
+            if (!isMovie && availability == SeerrAvailability.AVAILABLE && canRequest && !kids && gaps.isEmpty()) {
                 add(
                     TitleButton(
                         "Ask for specials",

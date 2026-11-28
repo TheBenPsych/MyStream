@@ -229,6 +229,21 @@
     else if (status === 2) first = { label: admin ? "Waiting for you" : "Asked · waiting for Ben", icon: "bell", note: admin ? "Say yes or no in Overview" : "Ben has to say yes first", onClick: () => {} };
     else if (status === 3) first = { label: "On its way", icon: "dl", note: "Glowfin is getting it now", onClick: () => {} };
     else first = { label: "Ask for it", icon: "plus", onClick: ask };
+    // Ben 2026-11-28: a show that's here but missing a season (Edgerunners season 2) always gets a button to ask for it
+    let gapButton = null;
+    if (here && !kids && !isMovie) {
+      const asked = new Set(((d.mediaInfo && d.mediaInfo.seasons) || []).filter((s) => s.status >= 2).map((s) => s.seasonNumber));
+      const open = (d.seasons || []).filter((s) => s.seasonNumber > 0 && !asked.has(s.seasonNumber));
+      const comes = open.length === 1 && open[0].airDate && open[0].airDate.slice(0, 10) > new Date().toISOString().slice(0, 10) ? dayOf(open[0].airDate) : null;
+      if (open.length) {
+        gapButton = {
+          label: open.length === 1 ? `Ask for ${open[0].name || "Season " + open[0].seasonNumber}` : `Ask for the ${open.length} missing seasons`,
+          icon: "plus",
+          note: comes ? `Comes out ${nearDay(comes)}. Ask now and it shows up when it airs.` : open.length === 1 ? "This season isn't on Glowfin yet" : "These seasons aren't on Glowfin yet",
+          onClick: ask,
+        };
+      } else if (status === 4) gapButton = { label: "Ask for the rest", icon: "plus", note: "Some of it isn't on Glowfin yet", onClick: ask };
+    }
     const videos = (d.relatedVideos || []).filter((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"));
     const trailer = videos.find((v) => v.type === "Trailer") || videos[0];
     let wished = (await wishes).some((w) => w.type === type && String(w.tmdb) === String(id));
@@ -245,7 +260,7 @@
     const buttons = [
       first,
       !here && !kids ? { id: "bWish", label: "My List", icon: wished ? "check" : "plus", onClick: wish } : null,
-      status === 4 && !kids && type === "tv" ? { label: "Ask for the rest", icon: "plus", note: "Some of it isn't on Glowfin yet", onClick: ask } : null,
+      gapButton,
       { label: "Trailer", icon: "trailer", off: trailer ? "" : "No trailer for this one yet", onClick: () => B.trailer({ RemoteTrailers: [{ Url: `https://www.youtube.com/watch?v=${trailer.key}` }] }) },
       { label: "More", icon: "more", onClick: () => B.tpMore(t, [
         { label: "Open on TMDB", icon: "info", href: `https://www.themoviedb.org/${type}/${id}`, blank: true },

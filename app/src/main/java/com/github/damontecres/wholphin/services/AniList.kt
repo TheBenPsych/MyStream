@@ -1186,11 +1186,12 @@ class AniListService
             /** A name with only letters and numbers, for comparing */
             fun clean(name: String): String = name.lowercase().replace("&", "and").filter { it.isLetterOrDigit() }
 
-            // "Season 2", "2nd Season", "Part 2", "Cour 2", "Second Season", "Final Season" at the end of a name
+            // "Season 2", "2nd Season", "Part 2", "Cour 2", "Second Season", "Final Season" at the end of a name.
+            // Ben 2026-11-28: a bare "2" on the end too ("Cyberpunk: Edgerunners 2"), but not "Kaiju No. 8"
             private val SEASON_TAIL =
                 Regex(
-                    "(?i)[\\s:,\\-]*\\(?\\s*\\b(?:(?:season|part|cour)\\s*(?:\\d+|[ivx]+)|\\d+(?:st|nd|rd|th)\\s+season|" +
-                        "(?:second|third|fourth|fifth|sixth|final)\\s+season)\\s*\\)?\\s*$",
+                    "(?i)[\\s:,\\-]*\\(?\\s*(?:\\b(?:(?:season|part|cour)\\s*(?:\\d+|[ivx]+)|\\d+(?:st|nd|rd|th)\\s+season|" +
+                        "(?:second|third|fourth|fifth|sixth|final)\\s+season)|(?<![.#])\\s[2-9])\\s*\\)?\\s*$",
                 )
 
             /**
