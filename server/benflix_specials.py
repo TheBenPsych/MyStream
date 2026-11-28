@@ -71,6 +71,7 @@ _log_lines = []
 _state = {}  # saved: moves, keep, picks, started, known movies, checks
 _lists = {"movies": {}, "shows": {}, "loaded": 0}  # tmdb movie -> entries; tvdb -> entries
 _ids = {}  # anidb -> {"anilist", "mal"}
+_fribb = {"anilist": {}, "tv": {}, "movie": {}, "tvdb": {}}  # AniList number <-> TheTVDB / TMDB numbers (watch order)
 _cache = {}  # (kind, key) -> (time, value)
 _view = {"rows": [], "ready": [], "pick": [], "waiting": [], "bad": [], "last": None, "problem": None}
 _status = {"busy": False}
@@ -304,9 +305,34 @@ def _load_lists(force=False):
     try:
         ids = json.loads(_get_url(IDS_URL, timeout=120))
         _ids.clear()
+        by_anilist, by_tv, by_movie, by_tvdb = {}, {}, {}, {}
         for row in ids if isinstance(ids, list) else []:
             if row.get("anidb_id"):
                 _ids[int(row["anidb_id"])] = {"anilist": row.get("anilist_id"), "mal": row.get("mal_id")}
+            if not row.get("anilist_id"):
+                continue
+            tmdb = row.get("themoviedb_id") if isinstance(row.get("themoviedb_id"), dict) else {}
+            # Some rows give a list of numbers ("movie": [225745]); the first is the one
+            tmdb = {k: (v[0] if isinstance(v, list) and v else v) for k, v in tmdb.items()}
+            season = row.get("season") if isinstance(row.get("season"), dict) else {}
+            slim = {
+                "anilist": int(row["anilist_id"]),
+                "anidb": row.get("anidb_id"),
+                "tvdb": row.get("tvdb_id") if isinstance(row.get("tvdb_id"), int) else None,
+                "tvdb_season": season.get("tvdb") if isinstance(season.get("tvdb"), int) else None,
+                "tmdb_tv": tmdb.get("tv") if isinstance(tmdb.get("tv"), int) else None,
+                "tmdb_season": season.get("tmdb") if isinstance(season.get("tmdb"), int) else None,
+                "tmdb_movie": tmdb.get("movie") if isinstance(tmdb.get("movie"), int) else None,
+            }
+            by_anilist[slim["anilist"]] = slim
+            if slim["tmdb_tv"]:
+                by_tv.setdefault(slim["tmdb_tv"], []).append(slim)
+            if slim["tmdb_movie"]:
+                by_movie.setdefault(slim["tmdb_movie"], []).append(slim)
+            if slim["tvdb"]:
+                by_tvdb.setdefault(slim["tvdb"], []).append(slim)
+        with _lock:
+            _fribb.update({"anilist": by_anilist, "tv": by_tv, "movie": by_movie, "tvdb": by_tvdb})
     except Exception as e:  # noqa: BLE001
         log(f"couldn't download the AniList number list ({e}); labels will say Not sure more often")
     log(f"anime lists read: {len(movies)} movies that belong to shows")
@@ -1342,6 +1368,343 @@ def card_do(do):
 # ---------------------------------------------------------------- for the apps (anyone signed in)
 
 
+
+# ---------------------------------------------------------------- watch order (Ben 2026-11-28)
+# The whole franchise of an anime in the order to watch: every show, season, movie and special, with what's
+# here, what's on its way and what's missing. AniList says how the pieces connect; the Fribb anime list turns
+# each AniList number into TheTVDB / TMDB numbers so Sonarr, Radarr and Jellyfin can say what's here.
+
+FRANCHISE_FOLLOW = {"PREQUEL", "SEQUEL", "PARENT", "SIDE_STORY", "ALTERNATIVE", "SPIN_OFF", "SUMMARY", "COMPILATION", "CONTAINS"}
+FRANCHISE_MAX = 60  # pieces; stops a walk across a huge universe (Gundam) from running forever
+FORMAT_WORDS = {
+    "TV": "Show",
+    "TV_SHORT": "Short show",
+    "MOVIE": "Movie",
+    "SPECIAL": "Special",
+    "OVA": "OVA",
+    "ONA": "Web show",
+    "MUSIC": "Music video",
+}
+
+
+def _anilist_walk(root):
+    """Every anime linked to `root` on AniList (sequels, side stories, retellings, spin-offs), kept a day"""
+
+    def fetch():
+        q = """query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id format episodes duration status
+          startDate{year month day} title{romaji english} coverImage{large} bannerImage
+          relations{edges{relationType node{id type}}}}}}"""
+        seen, todo = {}, [int(root)]
+        while todo and len(seen) < FRANCHISE_MAX:
+            ask, todo = todo[:50], todo[50:]
+            body = json.dumps({"query": q, "variables": {"ids": ask}}).encode()
+            raw = _get_url(ANILIST_URL, timeout=30, data=body, headers={"Content-Type": "application/json", "Accept": "application/json"})
+            media = ((json.loads(raw).get("data") or {}).get("Page") or {}).get("media") or []
+            if not media:
+                break
+            for m in media:
+                seen[m["id"]] = m
+                for edge in (m.get("relations") or {}).get("edges") or []:
+                    node = edge.get("node") or {}
+                    nid = node.get("id")
+                    if node.get("type") == "ANIME" and edge.get("relationType") in FRANCHISE_FOLLOW and nid not in seen and nid not in todo:
+                        todo.append(nid)
+        return seen
+
+    return _cached("franchise", int(root), DAY, fetch)
+
+
+def _edges(m):
+    return [(e.get("relationType"), (e.get("node") or {}).get("id")) for e in (m.get("relations") or {}).get("edges") or []]
+
+
+def _when(m):
+    d = m.get("startDate") or {}
+    return (d.get("year") or 9999, d.get("month") or 13, d.get("day") or 32)
+
+
+def _franchise_order(media, root):
+    """Puts the pieces in watch order: the main story by date, then retellings, then spin-offs.
+    Pieces joined by sequel/prequel links form a run; the run holding the root's earliest show is the story."""
+    ids = set(media)
+    group = {i: i for i in ids}
+
+    def top(i):
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+
+    for i, m in media.items():
+        for rel, other in _edges(m):
+            if rel in ("SEQUEL", "PREQUEL") and other in ids:
+                group[top(i)] = top(other)
+    runs = {}
+    for i in ids:
+        runs.setdefault(top(i), []).append(i)
+
+    def has_show(run):
+        return any(media[i].get("format") in ("TV", "TV_SHORT") and (media[i].get("episodes") or 0) >= 8 for i in run)
+
+    # The story run: the one holding the root, unless the root's run is a retelling with no show of its own
+    main = top(int(root)) if int(root) in ids else None
+    if main is None or not has_show(runs[main]):
+        shows = [r for r in runs if has_show(runs[r])]
+        if shows:
+            main = min(shows, key=lambda r: min(_when(media[i]) for i in runs[r]))
+    story_runs = {main} if main is not None else set()
+    kind_of = {}
+    # A run linked to the story by a spin-off link is a spin-off; one linked as an alternative with a show of
+    # its own continues the story (Steins;Gate 0 after 23β); other alternatives are retellings (SAO Progressive)
+    changed = True
+    while changed:
+        changed = False
+        for r, run in runs.items():
+            if r in story_runs or r in kind_of:
+                continue
+            rels = set()
+            for i in run:
+                for rel, other in _edges(media[i]):
+                    if other in ids and top(other) in story_runs:
+                        rels.add(rel)
+                for j in ids:
+                    if top(j) in story_runs:
+                        for rel, other in _edges(media[j]):
+                            if other == i:
+                                rels.add({"PARENT": "SIDE_STORY", "SPIN_OFF": "SPIN_OFF"}.get(rel, rel))
+            if not rels:
+                continue
+            if "SPIN_OFF" in rels:
+                kind_of[r] = "spinoff"
+            elif "ALTERNATIVE" in rels:
+                if has_show(run):
+                    story_runs.add(r)
+                    changed = True
+                else:
+                    kind_of[r] = "retelling"
+            elif rels & {"SUMMARY", "COMPILATION"}:
+                kind_of[r] = "skip"
+            else:
+                kind_of[r] = "side"
+    # Sequels of spin-offs and retellings (GGO II, Scherzo) went in their run already; anything left is a spin-off
+    for r in runs:
+        if r not in story_runs and r not in kind_of:
+            kind_of[r] = "spinoff"
+    out = []
+    for i, m in media.items():
+        r = top(i)
+        fmt = m.get("format") or ""
+        short = (m.get("duration") or 0) and (m.get("duration") or 0) <= 12 and fmt not in ("TV", "TV_SHORT")
+        title = ((m.get("title") or {}).get("english") or (m.get("title") or {}).get("romaji") or "").strip()
+        recap = bool(RECAP_WORDS.search(title))
+        if fmt == "MUSIC":
+            continue
+        if r in story_runs:
+            part = "story"
+            # Extra Edition-style specials in the middle of the story are mostly a recap with a little new bit
+            tag = "skip" if (short or recap) else ("nice" if fmt == "SPECIAL" else "story")
+        else:
+            part = {"spinoff": "spinoff", "retelling": "side", "skip": "story", "side": "story"}[kind_of[r]]
+            if kind_of[r] == "side":
+                # Side stories of the story: movies and shows count, short or extra episodes are nice to have
+                tag = "skip" if (short or recap) else ("story" if fmt in ("MOVIE", "TV") else "nice")
+            elif kind_of[r] == "skip":
+                tag = "skip"
+            else:
+                tag = "skip" if short else ("retelling" if kind_of[r] == "retelling" else "spinoff")
+        out.append({"id": i, "part": part, "tag": tag, "m": m})
+    rank = {"story": 0, "side": 1, "spinoff": 2}
+    out.sort(key=lambda p: (rank[p["part"]], _when(p["m"]), p["id"]))
+    return out
+
+
+def _root_for(query):
+    """The AniList number to start from, from ?anilist=, ?tmdb=&kind=tv|movie or ?tvdb="""
+    _load_lists()
+    one = lambda k: (query.get(k) or [""])[0]  # noqa: E731
+    if one("anilist").isdigit():
+        return int(one("anilist"))
+    rows = []
+    if one("tmdb").isdigit():
+        tmdb = int(one("tmdb"))
+        kind = one("kind")
+        if kind != "movie":
+            rows = _fribb["tv"].get(tmdb) or []
+        if not rows and kind != "tv":
+            rows = _fribb["movie"].get(tmdb) or []
+        if not rows and kind != "tv":
+            # Movies the Fribb list doesn't know: the anime lists say which AniDB entry, then AniList
+            for e in _lists["movies"].get(tmdb) or []:
+                anilist = (_ids.get(e["anidb"]) or {}).get("anilist")
+                if anilist:
+                    return int(anilist)
+    if not rows and one("tvdb").isdigit():
+        rows = _fribb["tvdb"].get(int(one("tvdb"))) or []
+    if not rows:
+        return None
+    # The first season, if the show is split over several AniList entries
+    rows = sorted(rows, key=lambda r: (r.get("tmdb_season") in (None, 0), r.get("tmdb_season") or 99, r.get("tvdb_season") or 99))
+    return rows[0]["anilist"]
+
+
+def _piece_state(row, fmt, token, in_movies, radarr, series, eps_for):
+    """Here / some / coming / missing / unknown, plus what Ask should send, for one AniList entry"""
+    if not row:
+        return {"state": "unknown", "ask": None}
+    movie = row.get("tmdb_movie")
+    tvdb, season = row.get("tvdb"), row.get("tvdb_season")
+    if not movie and fmt == "MOVIE" and tvdb:
+        movie = next((e.get("tmdb") for e in _lists["shows"].get(tvdb) or [] if e.get("anidb") == row.get("anidb") and e.get("tmdb")), None)
+    if movie and (fmt == "MOVIE" or not row.get("tmdb_tv")):
+        r = radarr.get(movie)
+        with _lock:
+            moved = str(movie) in (_state.get("moves") or {})
+        if str(movie) in in_movies or moved or (r and r.get("hasFile")):
+            return {"state": "here", "ask": None}
+        if r and r.get("monitored"):
+            return {"state": "coming", "ask": None}
+        return {"state": "missing", "ask": {"kind": "movie", "tmdb": movie}}
+    s = series.get(tvdb) if tvdb else None
+    if season == 0:
+        # A special inside the show's Specials: find its TheTVDB number through the anime lists
+        ep_no = None
+        for e in _lists["shows"].get(tvdb) or []:
+            if e.get("anidb") == row.get("anidb") and e.get("season") == 0:
+                ep_no = e.get("ep")
+        ep = None
+        if s and ep_no:
+            ep = next((e for e in eps_for(s["id"]) if e.get("seasonNumber") == 0 and e.get("episodeNumber") == ep_no), None)
+        if ep and ep.get("hasFile"):
+            return {"state": "here", "ask": None}
+        if ep and ep.get("monitored"):
+            return {"state": "coming", "ask": None}
+        if ep:
+            return {"state": "missing", "ask": {"kind": "special", "episode_id": ep.get("id")}}
+        return {"state": "missing", "ask": None, "why": "Ask for the show first, then its specials can be asked for."}
+    if tvdb and season:
+        sea = next((x for x in (s or {}).get("seasons") or [] if x.get("seasonNumber") == season), None)
+        st = (sea or {}).get("statistics") or {}
+        files, total = st.get("episodeFileCount") or 0, st.get("episodeCount") or st.get("totalEpisodeCount") or 0
+        if sea and files and files >= total:
+            return {"state": "here", "ask": None}
+        if sea and sea.get("monitored"):
+            return {"state": "coming" if not files else "some", "ask": None}
+        ask = {"kind": "tv", "tmdb": row["tmdb_tv"], "season": row.get("tmdb_season") or season} if row.get("tmdb_tv") else None
+        return {"state": "some" if files else "missing", "ask": ask}
+    if row.get("tmdb_tv"):
+        return {"state": "missing", "ask": {"kind": "tv", "tmdb": row["tmdb_tv"], "season": row.get("tmdb_season") or 1}}
+    return {"state": "unknown", "ask": None}
+
+
+def _special_by_name(m, ordered, p, series):
+    """An OVA or special the number lists don't know: look for it by name in the Specials of the nearest show"""
+    names = [x for x in ((m.get("title") or {}).get("english"), (m.get("title") or {}).get("romaji")) if x]
+    near = []
+    at = ordered.index(p)
+    for q in ordered[at::-1] + ordered[at + 1 :]:
+        row = _fribb["anilist"].get(q["id"])
+        if row and row.get("tvdb") and row["tvdb"] not in near:
+            near.append(row["tvdb"])
+    for tvdb in near[:2]:
+        s = series.get(tvdb)
+        if not s:
+            continue
+        best, score = None, 0.0
+        for ep in _episodes(s["id"]):
+            if ep.get("seasonNumber") != 0 or len(_norm(ep.get("title"))) < 6:
+                continue
+            got = max(_alike(n, ep.get("title")) for n in names)
+            if got > score:
+                best, score = ep, got
+        if best and score >= 0.8:
+            if best.get("hasFile"):
+                return {"state": "here", "ask": None}
+            if best.get("monitored"):
+                return {"state": "coming", "ask": None}
+            return {"state": "missing", "ask": {"kind": "special", "episode_id": best.get("id")}}
+    if near and not any(series.get(t) for t in near[:2]):
+        return {"state": "missing", "ask": None, "why": "Ask for the show first, then its specials can be asked for."}
+    return None
+
+
+def franchise(root, token=None):
+    """The whole franchise of one anime, in watch order, with what's here"""
+    _load_lists()
+    media = _anilist_walk(root)
+    if not media:
+        return {"anime": False, "pieces": []}
+    ordered = _franchise_order(media, root)
+    ready = _arr_ready()
+    radarr = _radarr_by_tmdb() if ready else {}
+    series = _series_by_tvdb() if ready else {}
+    token = token or _token()[0]
+    in_movies = set()
+    if token:
+        try:
+            in_movies = {str((m.get("ProviderIds") or {}).get("Tmdb") or "") for m in _jf_movies(token)}
+        except Exception:  # noqa: BLE001
+            pass
+    today = datetime.now(timezone.utc)
+    now = (today.year, today.month, today.day)
+    out = []
+    for p in ordered:
+        m = p["m"]
+        fmt = m.get("format") or ""
+        row = _fribb["anilist"].get(p["id"])
+        st = _piece_state(row, fmt, token, in_movies, radarr, series, _episodes)
+        if st["state"] == "unknown" and fmt not in ("TV", "TV_SHORT"):
+            st = _special_by_name(m, ordered, p, series) or st
+        out_yet = m.get("status") not in ("NOT_YET_RELEASED",) and _when(m) <= now
+        if not out_yet and st["state"] != "here":
+            st = {"state": "soon", "ask": st.get("ask") if st.get("ask") and st["ask"]["kind"] != "special" else None}
+        title = (m.get("title") or {}).get("english") or (m.get("title") or {}).get("romaji") or ""
+        eps, mins = m.get("episodes"), m.get("duration")
+        if fmt == "MOVIE":
+            size = f"{mins // 60} h {mins % 60} min" if mins and mins >= 60 else (f"{mins} min" if mins else "")
+        elif eps and eps > 1:
+            size = f"{eps} episodes"
+        else:
+            size = f"{mins} min" if mins else ""
+        year = (m.get("startDate") or {}).get("year")
+        out.append(
+            {
+                "anilist": p["id"],
+                "title": title,
+                "kind": FORMAT_WORDS.get(fmt, "Special"),
+                "format": fmt,
+                "year": year,
+                "size": size,
+                "part": p["part"],  # story / side / spinoff
+                "tag": p["tag"],  # story / nice / retelling / spinoff / skip
+                "state": st["state"],  # here / some / coming / missing / soon / unknown
+                "ask": st.get("ask"),
+                "why": st.get("why") or "",
+                "image": m.get("bannerImage") or ((m.get("coverImage") or {}).get("large")) or "",
+                "poster": (m.get("coverImage") or {}).get("large") or "",
+                "tmdb": (row or {}).get("tmdb_movie") if fmt == "MOVIE" else (row or {}).get("tmdb_tv"),
+                "tvdb": (row or {}).get("tvdb"),
+                "season": (row or {}).get("tvdb_season"),
+                "root": p["id"] == int(root),
+            }
+        )
+    # "Watch after": the story piece before each one
+    last = None
+    for piece in out:
+        if piece["part"] == "story" and piece["tag"] != "skip":
+            piece["after"] = last or ""
+            last = piece["title"]
+        else:
+            piece["after"] = ""
+    story = [x for x in out if x["tag"] in ("story",)]
+    return {
+        "anime": True,
+        "name": next((x["title"] for x in out if x["part"] == "story" and x["format"] in ("TV", "TV_SHORT")), out[0]["title"] if out else ""),
+        "pieces": out,
+        "story_missing": sum(1 for x in story if x["state"] == "missing" and x["ask"]),
+        "sources": "AniList (how the pieces connect), Fribb anime list (TheTVDB / TMDB numbers), Sonarr, Radarr, Jellyfin",
+    }
+
+
 def _tvdb_for(query):
     tvdb = (query.get("tvdb") or [""])[0]
     if tvdb.isdigit():
@@ -1360,12 +1723,22 @@ def _tvdb_for(query):
 
 
 def route(method, path, query, read_json, is_admin, is_kids):
-    """GET /api/specials/show?tvdb=|tmdb=, POST /api/specials/get, GET /api/specials/moved. Returns (status, answer)."""
+    """GET /api/specials/show?tvdb=|tmdb=, GET /api/specials/franchise?tmdb=&kind=|tvdb=|anilist=, POST /api/specials/get, GET /api/specials/moved. Returns (status, answer)."""
     try:
         if method == "GET" and path == "/api/specials/moved":
             with _lock:
                 moves = _state.get("moves") or {}
                 return 200, {"tmdb": sorted(moves.keys()), "items": {k: v.get("jf") for k, v in moves.items() if v.get("jf")}, "keep": list(_state.get("keep", []))}
+        if method == "GET" and path == "/api/specials/franchise":
+            root = _root_for(query)
+            if not root:
+                return 200, {"anime": False, "pieces": []}
+            info = franchise(root)
+            info["can_get"] = not is_kids
+            if is_kids:
+                for x in info["pieces"]:
+                    x["ask"] = None
+            return 200, info
         if method == "GET" and path == "/api/specials/show":
             tvdb = _tvdb_for(query)
             if not tvdb or not _arr_ready():

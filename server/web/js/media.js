@@ -754,6 +754,7 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
     scores: B.tpStrip(scores),
     strip: B.tpStrip([audio ? [audio] : null, directors.length ? ["Director", directors.join(", "), true] : null]),
     tabs: [
+      { name: "Watch order", id: "tpWatch", html: "", skip: !!B.me.guest },
       { name: "Cast", id: "tpCast", html: B.peopleRow(it) },
       { name: "Reviews", id: "tpReviews", load: (pane) => B.reviewsRow(pane, it, "movie", nav) },
       { name: "More like this", id: "below", load: async (pane) => {
@@ -765,6 +766,8 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
   });
   // Details (studio, release date, the file for you) under the whole story
   B.facts(it).then((html) => tp.setStoryExtra(html));
+  // Watch order (Ben 2026-11-28): an anime movie's whole franchise in order
+  if ((it.ProviderIds || {}).Tmdb) B.watchOrder($("#tpWatch"), `tmdb=${encodeURIComponent(it.ProviderIds.Tmdb)}&kind=movie`, nav, true);
   // In this collection, Ask for similar, and anime extras (extras.js)
   if (B.extras) B.extras.movie(it, nav, { more: tp.pane("below"), ask: tp.pane("tpAsk"), chars: tp.pane("tpCast") });
 });
@@ -925,6 +928,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     tabs: [
       { name: "Episodes", id: "tpEpisodes", keep: true, html: `<div class="seasons" id="seasons">${seasons.map((s) => `<button class="chip ${s.Id === seasonId ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-season="${s.Id}" ${seasonSeen(s).say ? `title="${seasonSeen(s).say}"` : ""}>${esc(s.IndexNumber === 0 ? "Specials" : s.Name)}${seasonSeen(s).pct ? `<i class="seen"><i style="width:${seasonSeen(s).pct}%"></i></i>` : ""}</button>`).join("")}</div>
         <div class="seasons" id="groups"></div><div id="eps">${B.spinner("list")}</div><div id="story"></div><div id="bonus"></div>` },
+      { name: "Watch order", id: "tpWatch", html: "", skip: !!B.me.guest },
       { name: "Cast", id: "tpCast", html: B.peopleRow(it) },
       { name: "Reviews", id: "tpReviews", load: (pane) => B.reviewsRow(pane, it, "tv", nav) },
       { name: "More like this", id: "below2", load: async (pane) => {
@@ -936,6 +940,9 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     ],
   });
   B.facts(it).then((html) => tp.setStoryExtra(html));
+  // Watch order (Ben 2026-11-28): the whole anime franchise in order, filled when Tower answers
+  const showIds = it.ProviderIds || {};
+  B.watchOrder($("#tpWatch"), showIds.Tmdb ? `tmdb=${encodeURIComponent(showIds.Tmdb)}&kind=tv` : showIds.Tvdb ? `tvdb=${encodeURIComponent(showIds.Tvdb)}` : "", nav, true);
   B.catchUp(it, target, nav);
   loadLoved();
   $("#bMore").onclick = () => B.tpMore(it.Name, [
@@ -1242,5 +1249,108 @@ B.story = (() => {
       });
     };
   };
-  return { show, movieBefore, askFirst, skipThis, offerMovies };
+  return { show, movieBefore, askFirst, skipThis, offerMovies, askMovie };
 })();
+
+// ---------- Watch order (Ben 2026-11-28) ----------
+// The whole franchise of an anime (every show, season, movie and special) in the order to watch, with what's here,
+// what's on its way and an Ask button on what's missing. Tower works out the list (/api/specials/franchise).
+B.watchOrder = async (pane, query, nav, heading) => {
+  if (!pane || !query) return;
+  const info = await B.call("GET", `api/specials/franchise?${query}`).catch(() => null);
+  if (!info || !info.anime || !info.pieces || info.pieces.length < 2 || !B.alive(nav) || !document.body.contains(pane)) return;
+  const canGet = !!info.can_get && !(B.me && B.me.kids);
+  const asked = new Set();
+  let everything = false, focused = null;
+  const key = (p) => p.ask ? `${p.ask.kind}-${p.ask.tmdb || ""}-${p.ask.season || ""}-${p.ask.episode_id || ""}` : "";
+  const canAsk = (p) => !!p.ask && ["missing", "some", "soon"].includes(p.state);
+  const TAG = { story: "Story", nice: "Nice to have", retelling: "Retelling", spinoff: "Spin-off", skip: "Skippable" };
+  const status = (p) => {
+    if (asked.has(key(p))) return ["Asked", "way"];
+    if (p.state === "here") return ["Here", "here"];
+    if (p.state === "coming") return ["On its way", "way"];
+    if (canGet && canAsk(p)) return null;
+    if (p.state === "some") return ["Some here", "way"];
+    if (p.state === "soon") return ["Not out yet", "soon"];
+    if (p.state === "unknown") return ["Not listed", "soon"];
+    return ["Missing", "miss"];
+  };
+  const storyToAsk = () => {
+    const seen = new Set();
+    return info.pieces.filter((p) => p.tag === "story" && p.state !== "soon" && canAsk(p) && !asked.has(key(p)) && !seen.has(key(p)) && seen.add(key(p)));
+  };
+  const askOne = async (p) => {
+    if (p.ask.kind === "movie") return B.story.askMovie(p.ask.tmdb);
+    if (p.ask.kind === "tv") return B.seerr("/request", "POST", { mediaType: "tv", mediaId: +p.ask.tmdb, seasons: [+(p.ask.season || 1)] });
+    return B.call("POST", "api/specials/get", { episode_id: p.ask.episode_id });
+  };
+  const panel = (p) => {
+    if (!p) return "";
+    const st = status(p);
+    const where = p.after ? `Watch after: ${p.after}` : p.part === "side" ? "A retelling. Watch any time after the first show." : p.part === "spinoff" ? "A spin-off with its own story. Watch any time." : p.tag === "skip" ? "Recap or short extra. Safe to skip." : "Start here.";
+    return `<div class="wo-pic"${p.image ? ` style="background-image:url('${esc(p.image)}')"` : ""}></div><b>${esc(p.title)}</b><small>${esc(where)}</small>
+      ${st ? `<small class="wo-st">${esc(st[0] === "Missing" && p.why ? p.why : st[0])}</small>` : `<button class="btn white small" data-woask="${info.pieces.indexOf(p)}">${I("plus")} Ask for it</button>`}`;
+  };
+  const draw = () => {
+    const hidden = info.pieces.filter((p) => p.tag === "skip").length;
+    const shown = everything ? info.pieces : info.pieces.filter((p) => p.tag !== "skip");
+    const here = info.pieces.filter((p) => p.state === "here").length;
+    const coming = info.pieces.filter((p) => p.state === "coming" || asked.has(key(p))).length;
+    const missing = info.pieces.filter((p) => (p.state === "missing" || p.state === "some") && !asked.has(key(p))).length;
+    const todo = canGet ? storyToAsk() : [];
+    if (!focused || !shown.includes(focused)) focused = shown.find((p) => p.tag === "story" && p.state === "missing") || shown[0];
+    let part = "story";
+    const rows = shown.map((p, i) => {
+      let head = "";
+      if (p.part !== part) { part = p.part; head = `<div class="wo-head">${p.part === "spinoff" ? "Spin-offs · new main characters" : "Side stories · retellings, watch any time"}</div>`; }
+      const st = status(p);
+      const n = info.pieces.indexOf(p);
+      return `${head}<div class="wo-row${p.tag === "nice" || p.tag === "skip" ? " dim" : ""}" tabindex="0" data-won="${n}">
+        <span class="wo-num${p.state === "here" ? " here" : ""}">${i + 1}</span>
+        <span class="wo-thumb"${p.image ? ` style="background-image:url('${esc(p.image)}')"` : ""}></span>
+        <span class="wo-txt"><b>${esc(p.title)}</b><small>${esc([p.kind, p.year, p.size].filter(Boolean).join(" · "))}</small></span>
+        <span class="wo-tag${p.tag === "story" ? " story" : ""}">${esc(TAG[p.tag] || "")}</span>
+        ${st ? `<span class="wo-st ${st[1]}"><i></i>${esc(st[0])}</span>` : `<button class="btn white small" data-woask="${n}">Ask</button>`}
+      </div>`;
+    }).join("");
+    pane.innerHTML = `<section class="rowx wo">${heading ? `<h3>Watch order${info.name ? ` <span class="rnote">${esc(info.name)}</span>` : ""}</h3>` : ""}
+      <div class="wo-in"><div class="wo-bar"><span class="dim">${[`${info.pieces.length} pieces`, here ? `${here} here` : "", coming ? `${coming} on its way` : "", missing ? `${missing} missing` : ""].filter(Boolean).join(" · ")}</span>
+        ${todo.length ? `<button class="btn white small" data-woall>${I("plus")} ${todo.length === 1 ? "Ask for the missing story piece" : `Ask for the ${todo.length} missing story pieces`}</button>` : ""}
+        ${hidden ? `<button class="btn small" data-woevery>${everything ? "Story first" : `Everything (${hidden} more)`}</button>` : ""}</div>
+      <div class="wo-body"><div class="wo-list">${rows}</div><div class="wo-side">${panel(focused)}</div></div></div></section>`;
+  };
+  const ask = (list) => {
+    list.forEach((p) => asked.add(key(p)));
+    draw();
+    B.busy(null, async () => {
+      let n = 0;
+      for (const p of list) { try { await askOne(p); n++; } catch (e) { asked.delete(key(p)); } }
+      if (B.alive(nav)) draw();
+      if (!n) throw new Error("Couldn't ask right now. Try again in a minute.");
+      if (n < list.length) return `Asked for ${n} of ${list.length}. Try the rest again in a minute.`;
+      return list.length === 1 ? `Asked for ${list[0].title}.` : `Asked for ${n} story pieces.`;
+    });
+  };
+  pane.addEventListener("click", (e) => {
+    const one = e.target.closest("[data-woask]");
+    if (one) return ask([info.pieces[+one.dataset.woask]]);
+    if (e.target.closest("[data-woall]")) return ask(storyToAsk());
+    if (e.target.closest("[data-woevery]")) { everything = !everything; return draw(); }
+  });
+  const pick = (e) => {
+    const row = e.target.closest("[data-won]");
+    if (!row) return;
+    const p = info.pieces[+row.dataset.won];
+    if (p === focused) return;
+    focused = p;
+    const side = pane.querySelector(".wo-side");
+    if (side) side.innerHTML = panel(p);
+  };
+  pane.addEventListener("mouseover", pick);
+  pane.addEventListener("focusin", pick);
+  pane.addEventListener("keydown", (e) => {
+    const row = e.target.closest("[data-won]");
+    if (row && e.key === "Enter") { const b = row.querySelector("[data-woask]"); if (b) b.click(); }
+  });
+  draw();
+};

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,6 +118,20 @@ fun MovieHeroContent(
             null
         }
     val guest = com.github.damontecres.wholphin.services.GuestMode.isActive
+    // Glowfin Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
+    val watchQuery =
+        remember(movie.id) {
+            com.github.damontecres.wholphin.ui.detail.series.watchOrderQuery(
+                isMovie = true,
+                tmdb = movie.data.providerIds.orEmpty()["Tmdb"],
+                tvdb = movie.data.providerIds.orEmpty()["Tvdb"],
+            )
+        }
+    val watchOrder: com.github.damontecres.wholphin.ui.detail.series.WatchOrderViewModel =
+        androidx.hilt.lifecycle.viewmodel.compose
+            .hiltViewModel(key = "watch-order-${watchQuery ?: movie.id}")
+    androidx.compose.runtime.LaunchedEffect(watchQuery) { watchQuery?.let { watchOrder.load(it) } }
+    val franchise = watchOrder.info.collectAsState().value
     // Ben 2026-11-22: the Rate button shows the choice you just made right away (likes, and loved = on My List),
     // instead of waiting for the server copy, which could come back stale and flip it back to "Rate"
     var ratePick by remember(movie.id) { mutableStateOf<Pair<Boolean?, Boolean>?>(null) }
@@ -195,6 +210,14 @@ fun MovieHeroContent(
     // Glowfin D1: the rows under the buttons, top to bottom
     val tabs =
         buildList {
+            if (franchise != null && !guest) {
+                add(
+                    TitleTab("Watch order", note = franchise.name.takeIf { it.isNotBlank() }) { scope ->
+                        com.github.damontecres.wholphin.ui.detail.series
+                            .WatchOrderSection(scope, watchOrder)
+                    },
+                )
+            }
             if (!easy && state.people.isNotEmpty()) {
                 add(TitleTab("Cast and crew") { scope -> TitleCastRow(scope, state.people, actions.openPerson) })
             }

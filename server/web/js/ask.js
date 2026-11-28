@@ -304,6 +304,7 @@
       strip,
       overviewExtra: `<div class="wrap0" style="max-width:760px;margin-top:12px">${admin && status === 3 ? '<div id="askHoldBox"></div>' : ""}${isMovie ? outYetHtml(d) : showStatusHtml(d)}<div id="askSetBox"></div>${steps}${asked}${genres ? `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${genres}</div>` : ""}</div>`,
       tabs: [
+        { name: "Watch order", id: "tpWatch", html: "" },
         { name: "More to ask for", id: "tpAskMore", load: async (pane) => {
           const [rec, sim] = await Promise.all([
             B.seerr(`/${type}/${id}/similar?page=1`).catch(() => null),
@@ -322,6 +323,8 @@
     const imdbId = d.externalIds && d.externalIds.imdbId;
     if (imdbId) awardsOf(imdbId).then((a) => { if (a && B.alive(nav)) tp.setStoryExtra(factsHtml(d, isMovie, a)); });
     if (isMovie) filmSet(d, id, $("#askSetBox", tp.root), nav, kids).catch(() => {});
+    // Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
+    if (B.watchOrder) B.watchOrder($("#tpWatch", tp.root), `tmdb=${encodeURIComponent(id)}&kind=${isMovie ? "movie" : "tv"}`, nav, false);
     if (admin && status === 3) holdUp(type, id, $("#askHoldBox", tp.root), nav).catch(() => {});
     tp.root.addEventListener("click", (e) => {
       const y = e.target.closest("[data-ayes]"), n = e.target.closest("[data-ano]");

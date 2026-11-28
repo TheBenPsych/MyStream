@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -219,6 +220,16 @@ fun RequestTitlePage(
                 add(TitleButton("Cancel my ask", BenflixIcon.TRASH, cancelOnClick))
             }
         }
+    // Glowfin Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
+    val watchQuery =
+        remember(isMovie, tmdbId) {
+            com.github.damontecres.wholphin.ui.detail.series
+                .watchOrderQuery(isMovie, tmdbId?.toString())
+        }
+    val watchOrder: com.github.damontecres.wholphin.ui.detail.series.WatchOrderViewModel =
+        hiltViewModel(key = "watch-order-${watchQuery ?: "none"}")
+    LaunchedEffect(watchQuery) { watchQuery?.let { watchOrder.load(it) } }
+    val franchise by watchOrder.info.collectAsState()
     val tabs =
         buildList {
             add(
@@ -308,6 +319,14 @@ fun RequestTitlePage(
                     )
                 },
             )
+            if (franchise != null) {
+                add(
+                    TitleTab("Watch order") { scope ->
+                        com.github.damontecres.wholphin.ui.detail.series
+                            .WatchOrderSection(scope, watchOrder)
+                    },
+                )
+            }
             if (similar.isNotEmpty() || recommended.isNotEmpty()) {
                 add(
                     TitleTab("More to ask for") { scope ->
