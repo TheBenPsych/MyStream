@@ -331,6 +331,11 @@ enum GlowfinLook {
   LOOK_SUNSET = 1;
   LOOK_SLATE = 2;
   LOOK_CLASSIC = 3;
+  LOOK_OCEAN = 4;
+  LOOK_BERRY = 5;
+  LOOK_DARK = 6;
+  LOOK_MARQUEE = 7;
+  LOOK_NEON = 8;
 }
 
 enum BenflixAccent {

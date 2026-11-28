@@ -272,14 +272,14 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
 B.applyLook = () => { const w = B.me ? B.webSettings() : {}; const s = w.textSize || 100; document.body.style.zoom = s === 100 ? "" : s / 100; B.kidsLook(); B.themeLook(); };
 // Themes (Ben 2026-11-27): the same short names the TV and phone app saves ("glowfin", "sunset"), kept on the
 // person's account under "glowfin.theme" so a pick made here shows up there and the other way round.
-B.THEMES = [{ value: "glowfin", label: "Blue-purple" }, { value: "sunset", label: "Sunset" }, { value: "slate", label: "Slate" }, { value: "classic", label: "Classic" }];
+B.THEMES = [{ value: "glowfin", label: "Blue-purple" }, { value: "sunset", label: "Sunset" }, { value: "ocean", label: "Ocean" }, { value: "berry", label: "Berry" }, { value: "dark", label: "Dark" }, { value: "slate", label: "Slate" }, { value: "classic", label: "Classic" }, { value: "marquee", label: "Marquee" }, { value: "neon", label: "Neon" }];
 B.theme = () => { const t = B.me ? B.webSettings().theme : null; return B.THEMES.some((x) => x.value === t) ? t : "glowfin"; };
 B.themeLook = () => {
   const t = B.theme();
   const root = document.documentElement;
   B.THEMES.forEach((x) => root.classList.toggle("th-" + x.value, x.value === t && t !== "glowfin"));
   const bar = document.querySelector('meta[name="theme-color"]');
-  if (bar) bar.content = (B.me && B.me.kids ? null : { sunset: "#140B12", slate: "#141B29", classic: "#101010" }[t]) || "#0B0C10";
+  if (bar) bar.content = (B.me && B.me.kids ? null : { sunset: "#140B12", slate: "#141B29", classic: "#101010", ocean: "#07141A", berry: "#150A17", dark: "#0E0E10", marquee: "#0C0A08", neon: "#0A0714" }[t]) || "#0B0C10";
   // Once per person per visit: pick up a theme chosen on a TV or phone
   if (B.me && B.themeAsked !== B.me.id) {
     B.themeAsked = B.me.id;
