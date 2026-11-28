@@ -244,6 +244,7 @@ fun ItemCardImageOverlay(
         }
 
         if (watchedPercent != null && watchedPercent > 0 && watchedPercent < 100) {
+            CardProgressTrack()
             Box(
                 modifier =
                     Modifier

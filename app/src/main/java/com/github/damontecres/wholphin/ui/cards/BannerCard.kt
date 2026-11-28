@@ -299,6 +299,7 @@ fun BannerCard(
                 )
             }
             if (playPercent > 0 && playPercent < 100) {
+                CardProgressTrack()
                 Box(
                     modifier =
                         Modifier

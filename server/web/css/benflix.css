@@ -1981,6 +1981,16 @@ html.th-neon:not(.kids) {
   --glowring: 0 0 0 3px #00E5FF;
 }
 html.th-neon:not(.kids) .poster .im, html.th-neon:not(.kids) .wide .im, html.th-neon:not(.kids) .mcard .im { outline: 1px solid var(--edge); outline-offset: -1px; }
+/* Classic's own pieces (Ben 2026-11-28): tabs are plain words with a blue line, the lit poster grows a little,
+   the watched tick is a blue circle and the part-watched line is a flat bar along the bottom. Nothing moves. */
+html.th-classic:not(.kids) .ptabs a { border-radius: 3px 3px 0 0; }
+html.th-classic:not(.kids) .ptabs a.on::after { left: 0; width: 100%; margin-left: 0; bottom: 0; border-radius: 0; background: var(--aqua); }
+html.th-classic:not(.kids) .ptabs a:hover, html.th-classic:not(.kids) .ptabs a:focus-visible { background: var(--aqua); color: #fff; outline: 0; box-shadow: none; }
+html.th-classic:not(.kids) .poster .im { transition: transform .12s; }
+html.th-classic:not(.kids) .poster:hover .im, html.th-classic:not(.kids) .poster:focus-visible .im { transform: scale(1.03); }
+html.th-classic:not(.kids) .poster .tick { background: var(--aqua); color: #fff; }
+html.th-classic:not(.kids) .poster .prog { left: 0; right: 0; bottom: 0; height: 5px; border-radius: 0; }
+html.th-classic:not(.kids) .poster .prog i { background: var(--aqua); }
 html, body { font-family: "Glowfin Lexend", system-ui, -apple-system, "Segoe UI", sans-serif; }
 h1, h2, h3, .who h1 { font-family: "Glowfin Lexend", sans-serif; font-weight: 600; letter-spacing: -.01em; }
 html.kids, html.kids body, html.kids h1, html.kids h2, html.kids h3 { font-family: "Fredoka", system-ui, sans-serif; }
