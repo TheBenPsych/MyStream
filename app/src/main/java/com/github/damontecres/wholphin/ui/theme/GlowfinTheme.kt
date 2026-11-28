@@ -67,6 +67,12 @@ data class ThemeLook(
     val tickFill: Color? = null,
     /** A dark track behind a part-watched line, so the whole bottom edge reads as one bar */
     val progressTrack: Boolean = false,
+    /** Settings and menu lists: Glowfin's see-through cards with a white lit row, or one plain list with thin lines */
+    val lists: ListStyle = ListStyle.Card,
+    /** How the side menu marks the page you're on: a soft rounded square, or a bar down its left edge */
+    val menuMark: MenuMark = MenuMark.Tile,
+    /** The shade over a page's top picture: Glowfin's fade from the left, or one even dim */
+    val flatBackdrop: Boolean = false,
 )
 
 /**
@@ -74,6 +80,10 @@ data class ThemeLook(
  * pages. Every style of a piece is the same size, so nothing below it shifts when the theme changes.
  */
 enum class TabStyle { Pill, Underline }
+
+enum class ListStyle { Card, Plain }
+
+enum class MenuMark { Tile, Bar }
 
 /** Glowfin as it has always looked: night blue with the logo's violet > blue > aqua glow */
 val BluePurpleLook =
@@ -193,6 +203,9 @@ val ClassicLook =
         grow = 1.05f,
         tickFill = Color(0xFF00A4DC),
         progressTrack = true,
+        lists = ListStyle.Plain,
+        menuMark = MenuMark.Bar,
+        flatBackdrop = true,
     )
 
 /** Ocean (Ben 2026-11-28): the same Glowfin shapes in teal > sea green > lime on a deep sea dark */

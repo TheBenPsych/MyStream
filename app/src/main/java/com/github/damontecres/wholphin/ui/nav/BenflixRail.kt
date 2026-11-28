@@ -54,6 +54,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -88,7 +89,9 @@ import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
 import com.github.damontecres.wholphin.ui.door.DoorPlaces
 import com.github.damontecres.wholphin.ui.door.DoorSection
+import com.github.damontecres.wholphin.ui.preferences.LitFill
 import com.github.damontecres.wholphin.ui.preferences.OnWhiteText
+import com.github.damontecres.wholphin.ui.preferences.plainList
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
@@ -96,6 +99,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.MenuMark
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import kotlinx.coroutines.delay
@@ -894,7 +899,7 @@ private fun RailButton(
                     containerColor =
                         when {
                             highlighted -> BenflixColors.FocusRow
-                            on -> CURRENT_TILE
+                            on -> if (barMark) BenflixColors.FocusRow else CURRENT_TILE
                             else -> Color.Transparent
                         },
                     contentColor = BenflixColors.Text,
@@ -911,7 +916,15 @@ private fun RailButton(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .railLit(focused, shape),
+                    .railLit(focused, shape)
+                    .then(
+                        if (on && !focused && barMark) {
+                            // A theme's place marker (Classic): a bar down the left edge of the page you're on
+                            Modifier.drawBehind { drawRect(GlowfinTheme.look.accent, size = Size(3.dp.toPx(), size.height)) }
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1419,6 +1432,8 @@ private val RAIL_TILE get() = BenflixShapes.Card
 /** Side menu A: the soft aqua square behind the page you're on */
 private val CURRENT_TILE get() = Glowfin.Aqua.copy(alpha = .13f)
 
+private val barMark get() = GlowfinTheme.pieces.menuMark == MenuMark.Bar
+
 /** How far the page slides right while the menu is open */
 fun railPush(big: Boolean): Dp = (RAIL_OPEN - RAIL_TUCKED) * (if (big) BIG_SCALE else 1f)
 
@@ -1475,7 +1490,7 @@ private val FADE_EDGE_OPEN = 56.dp
 private val NameColor get() = Glowfin.Text.copy(alpha = .9f)
 
 /** Small words on the white pill */
-private val OnWhiteDim = Color(0xFF4A4F72)
+private val OnWhiteDim get() = if (plainList) BenflixColors.OnFocusFill.copy(alpha = .85f) else Color(0xFF4A4F72)
 
 /** How far the names have faded in (0 = tucked away, 1 = open) */
 private val LocalRailNames = androidx.compose.runtime.compositionLocalOf<State<Float>> { mutableFloatStateOf(1f) }
@@ -1494,7 +1509,7 @@ private fun Modifier.railNameFade(): Modifier =
 private fun Modifier.railLit(
     focused: Boolean,
     shape: Shape,
-): Modifier = if (focused) background(Color.White, shape) else this
+): Modifier = if (focused) background(LitFill, shape) else this
 
 /** The page gets the focus offered every 100 ms for up to 15 s (a slow server on a weak TV) */
 private const val HANDOFF_STEP_MS = 100L

@@ -32,8 +32,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,11 +48,15 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.ListStyle
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
@@ -72,20 +78,34 @@ private val BarWidth = 3.dp
  * The setting you're on is solid white with the aqua ring, like every other focus in the app.
  * Nothing grows and nothing blurs, so it stays smooth on the weak TCL TVs.
  */
-private val PillShape get() = BenflixShapes.Pill
-private val CardShape = RoundedCornerShape(9.dp)
+private val PillShape get() = if (plainList) BenflixShapes.Small else BenflixShapes.Pill
+private val CardShape get() = if (plainList) BenflixShapes.Small else RoundedCornerShape(9.dp)
+
+/** A theme's plain list (Classic): no cards, thin lines between rows, the lit row fills with the theme's lit colour */
+internal val plainList get() = GlowfinTheme.pieces.lists == ListStyle.Plain
+
+/** What the lit row fills with: white on Glowfin, the theme's lit colour on a plain list */
+internal val LitFill get() = if (plainList) BenflixColors.FocusFill else Color.White
+
+/** A plain list's thin line under each row (nothing on Glowfin). It draws inside the row, so no row changes size. */
+internal fun Modifier.plainListLine(): Modifier =
+    if (!plainList) {
+        this
+    } else {
+        drawBehind { drawRect(Glowfin.Line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) }
+    }
 
 /** The see-through fill and edge of a pill or setting that isn't lit */
-internal val GlowfinGlass = Color.White.copy(alpha = .06f)
-private val GlassEdge = Color.White.copy(alpha = .08f)
+internal val GlowfinGlass get() = if (plainList) Color.Transparent else Color.White.copy(alpha = .06f)
+private val GlassEdge get() = if (plainList) Color.Transparent else Color.White.copy(alpha = .08f)
 
 /** The soft aqua ring around whatever the remote is on */
-internal val GlowfinRing get() = Glowfin.Aqua.copy(alpha = .6f)
+internal val GlowfinRing get() = if (plainList) Color.Transparent else Glowfin.Aqua.copy(alpha = .6f)
 
 /** Words on a solid white pill or row */
-internal val OnWhiteText get() = Glowfin.Ink
-private val OnWhiteValue = Color(0xFF0B7D86)
-private val OnWhiteDim = Color(0xFF4A4F72)
+internal val OnWhiteText get() = if (plainList) BenflixColors.OnFocusFill else Glowfin.Ink
+private val OnWhiteValue get() = if (plainList) BenflixColors.OnFocusFill else Color(0xFF0B7D86)
+private val OnWhiteDim get() = if (plainList) BenflixColors.OnFocusFill.copy(alpha = .85f) else Color(0xFF4A4F72)
 private val OnWhiteYellow = Color(0xFF8A5A00)
 
 /** How see-through the page is over the last picture (Settings, Help, Server): the picture shows at about 28% */
@@ -187,11 +207,11 @@ fun GlowfinListRow(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) Color.White.copy(alpha = .92f) else GlowfinGlass,
+                containerColor = if (selected) LitFill.copy(alpha = .92f) else GlowfinGlass,
                 contentColor = wordColor,
-                focusedContainerColor = Color.White,
+                focusedContainerColor = LitFill,
                 focusedContentColor = wordColor,
-                pressedContainerColor = Color.White,
+                pressedContainerColor = LitFill,
                 pressedContentColor = wordColor,
             ),
         border =
@@ -204,6 +224,7 @@ fun GlowfinListRow(
             modifier
                 .fillMaxWidth()
                 .padding(vertical = 2.dp)
+                .plainListLine()
                 .onFocusChanged {
                     focused = it.isFocused
                     if (it.isFocused) onFocused()
@@ -284,6 +305,7 @@ fun GlowfinSettingRow(
     valueColor: Color = Glowfin.Aqua,
     titleColor: Color = Glowfin.Text,
     enabled: Boolean = true,
+    checked: Boolean? = null,
 ) {
     val isTv = rememberIsTv()
     val focused by interactionSource.collectIsFocusedAsState()
@@ -302,13 +324,13 @@ fun GlowfinSettingRow(
         shape = ClickableSurfaceDefaults.shape(CardShape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = Color.White.copy(alpha = .05f),
+                containerColor = if (plainList) Color.Transparent else Color.White.copy(alpha = .05f),
                 contentColor = nameColor,
-                focusedContainerColor = Color.White,
+                focusedContainerColor = LitFill,
                 focusedContentColor = nameColor,
-                pressedContainerColor = Color.White,
+                pressedContainerColor = LitFill,
                 pressedContentColor = nameColor,
-                disabledContainerColor = Color.White.copy(alpha = .03f),
+                disabledContainerColor = if (plainList) Color.Transparent else Color.White.copy(alpha = .03f),
                 disabledContentColor = Glowfin.Dim,
             ),
         border =
@@ -321,7 +343,7 @@ fun GlowfinSettingRow(
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         interactionSource = interactionSource,
-        modifier = modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 3.dp).plainListLine(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -350,9 +372,11 @@ fun GlowfinSettingRow(
                     )
                 }
             }
-            value?.let {
+            if (plainList && checked != null) {
+                TickBox(checked, lit = white, modifier = Modifier.padding(start = 16.dp))
+            } else if (value != null) {
                 Text(
-                    text = it,
+                    text = value,
                     color = if (white && valueColor == Glowfin.Aqua) OnWhiteValue else valueColor,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -362,6 +386,39 @@ fun GlowfinSettingRow(
                     modifier = Modifier.padding(start = 16.dp).widthIn(max = 240.dp),
                 )
             }
+        }
+    }
+}
+
+/** A plain list's On / Off: a small square that fills with a tick when the setting is on (Classic) */
+@Composable
+private fun TickBox(
+    checked: Boolean,
+    lit: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(2.dp)
+    val edge = if (lit) BenflixColors.OnFocusFill else Glowfin.Dim
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .size(20.dp)
+                .then(
+                    if (checked) {
+                        Modifier.background(if (lit) BenflixColors.OnFocusFill else GlowfinTheme.look.accent, shape)
+                    } else {
+                        Modifier.border(2.dp, edge, shape)
+                    },
+                ),
+    ) {
+        if (checked) {
+            Text(
+                text = stringResource(R.string.fa_check),
+                fontFamily = FontAwesome,
+                fontSize = 11.sp,
+                color = if (lit) BenflixColors.FocusFill else GlowfinTheme.look.onAccent,
+            )
         }
     }
 }
@@ -455,9 +512,9 @@ private fun ChoiceRow(
             ClickableSurfaceDefaults.colors(
                 containerColor = if (picked) GlowfinGlass else Color.Transparent,
                 contentColor = words,
-                focusedContainerColor = Color.White,
+                focusedContainerColor = LitFill,
                 focusedContentColor = words,
-                pressedContainerColor = Color.White,
+                pressedContainerColor = LitFill,
                 pressedContentColor = words,
             ),
         border =
