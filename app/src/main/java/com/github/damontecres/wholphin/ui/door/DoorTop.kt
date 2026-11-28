@@ -62,7 +62,9 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShade
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.BluePurpleLook
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
@@ -305,12 +307,25 @@ private fun doorTimeLeft(item: BaseItem): String? {
  * menu at the screen's edge, so the menu needs no dark bar of its own. Glowfin Tint (Ben 2026-11-23, option C):
  * Glowfin's deep violet melting into navy instead of plain black, deep behind the menu and the words.
  */
-private val LEFT_SHADE =
+private val LEFT_SHADE
+    get() = if (GlowfinTheme.look === BluePurpleLook) GLOWFIN_TINT else themeShade(GlowfinTheme.look.ink)
+
+private val GLOWFIN_TINT =
     Brush.horizontalGradient(
         0f to Color(22, 10, 58).copy(alpha = .96f),
         .18f to Color(20, 14, 66).copy(alpha = .88f),
         .38f to Color(14, 30, 78).copy(alpha = .62f),
         .56f to Color(10, 34, 80).copy(alpha = .28f),
+        .72f to Color.Transparent,
+    )
+
+/** The same shade for the other themes, in the theme's own background colour (Ben 2026-11-28: no purple on Slate or Classic) */
+private fun themeShade(ink: Color) =
+    Brush.horizontalGradient(
+        0f to ink.copy(alpha = .96f),
+        .18f to ink.copy(alpha = .88f),
+        .38f to ink.copy(alpha = .62f),
+        .56f to ink.copy(alpha = .28f),
         .72f to Color.Transparent,
     )
 
