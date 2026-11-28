@@ -73,6 +73,8 @@ data class ThemeLook(
     val menuMark: MenuMark = MenuMark.Tile,
     /** The shade over a page's top picture: Glowfin's fade from the left, or one even dim */
     val flatBackdrop: Boolean = false,
+    /** A hard coloured edge down the right and bottom of the lit card, like a drop shadow with no blur (Neon) */
+    val edge: Color? = null,
 )
 
 /**
@@ -169,6 +171,7 @@ val SlateLook =
         button = RoundedCornerShape(10.dp),
         halo = false,
         frame = Color(0xFF31373F),
+        grow = 1.05f,
     )
 
 /** Classic (Ben 2026-11-27): the plain stock-Jellyfin look. Near-black, square corners, one blue. */
@@ -305,6 +308,11 @@ val MarqueeLook =
         panel = RoundedCornerShape(3.dp),
         button = RoundedCornerShape(2.dp),
         halo = false,
+        tabs = TabStyle.Underline,
+        tickFill = Color(0xFFE8B04A),
+        progressTrack = true,
+        lists = ListStyle.Plain,
+        menuMark = MenuMark.Bar,
     )
 
 /** Neon (Ben 2026-11-28): arcade night. Near-black violet, a cyan highlight with pink for places, framed cards, no glow. */
@@ -336,6 +344,8 @@ val NeonLook =
         button = RoundedCornerShape(4.dp),
         halo = false,
         frame = Color(0xFF2C2350),
+        tickFill = Color(0xFF00E5FF),
+        edge = Color(0xFFFF3DCB),
     )
 
 /**
