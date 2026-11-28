@@ -1,11 +1,18 @@
 package com.github.damontecres.wholphin.ui.cards
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -20,10 +27,12 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.AniListFacts
 import com.github.damontecres.wholphin.services.NewSeasonBack
+import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.time.LocalDateTime
@@ -124,7 +133,20 @@ fun CardAnimeTags(
 
 /** A small white tick (no circle) for something you've finished */
 @Composable
-fun CardWatchedTick(modifier: Modifier = Modifier) =
+fun CardWatchedTick(modifier: Modifier = Modifier) {
+    val fill = GlowfinTheme.pieces.tickFill
+    if (fill != null) {
+        // A theme's tick in a filled circle (Classic)
+        Box(contentAlignment = Alignment.Center, modifier = modifier.padding(2.dp).size(20.dp).background(fill, CircleShape)) {
+            Text(
+                text = stringResource(R.string.fa_check),
+                fontFamily = FontAwesome,
+                fontSize = 11.sp,
+                color = GlowfinTheme.look.onAccent,
+            )
+        }
+        return
+    }
     Text(
         text = stringResource(R.string.fa_check),
         fontFamily = FontAwesome,
@@ -133,6 +155,20 @@ fun CardWatchedTick(modifier: Modifier = Modifier) =
         style = TextStyle(shadow = Shadow(color = Color.Black, blurRadius = 6f)),
         modifier = modifier.padding(2.dp),
     )
+}
+
+/** A theme's dark track behind a card's part-watched line (Classic), so the bottom edge reads as one bar */
+@Composable
+fun BoxScope.CardProgressTrack() {
+    if (!GlowfinTheme.pieces.progressTrack) return
+    Box(
+        Modifier
+            .align(Alignment.BottomStart)
+            .fillMaxWidth()
+            .height(Cards.playedPercentHeight)
+            .background(Color.Black.copy(alpha = .6f)),
+    )
+}
 
 /**
  * One small badge in a card's top-left corner. Every badge uses this so they all look the same.

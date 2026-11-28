@@ -12,9 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +33,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.TabStyle
 
 /**
  * Glowfin (ui-7, Wholphin-like): a page's places as tabs along its top (For you, All movies,
@@ -81,6 +86,10 @@ internal fun DoorTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (GlowfinTheme.pieces.tabs == TabStyle.Underline) {
+        UnderlineTab(label, selected, wide, onClick, modifier)
+        return
+    }
     val shape = BenflixShapes.Pill
     Surface(
         onClick = onClick,
@@ -108,6 +117,53 @@ internal fun DoorTab(
             fontFamily = GlowfinDisplayFont,
             fontSize = if (wide) BenflixType.body else BenflixType.small,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = TAB_PAD, vertical = if (wide) 6.dp else 5.dp),
+        )
+    }
+}
+
+/**
+ * A theme's plain-word tab (Classic): no pill, a line in the theme's colour under the open one, and the one
+ * the remote is on fills with the theme's lit colour. The same size as the pill, so the page doesn't move.
+ */
+@Composable
+private fun UnderlineTab(
+    label: String,
+    selected: Boolean,
+    wide: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = BenflixShapes.Small
+    val line = GlowfinTheme.look.accent
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = if (selected) Glowfin.Text else Glowfin.Dim,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier =
+            modifier.drawBehind {
+                if (selected) {
+                    val thick = 3.dp.toPx()
+                    drawRect(line, topLeft = Offset(0f, size.height - thick), size = Size(size.width, thick))
+                }
+            },
+    ) {
+        Text(
+            text = label,
+            fontFamily = GlowfinDisplayFont,
+            fontSize = if (wide) BenflixType.body else BenflixType.small,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = TAB_PAD, vertical = if (wide) 6.dp else 5.dp),

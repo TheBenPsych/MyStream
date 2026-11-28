@@ -17,8 +17,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.damontecres.wholphin.services.LiteMode
 
 /**
  * Glowfin's base look (Ben's "Still Water" pick, Nov 2026): one deep night-blue background, the logo's
@@ -75,9 +78,22 @@ fun Modifier.glowFocus(
 ): Modifier =
     composed {
         var focused by remember { mutableStateOf(false) }
+        val context = LocalContext.current
+        // A theme may grow the one lit card a little (Classic). One cheap resize, and never in lite mode.
+        val grow = if (remember { LiteMode.isOn(context) }) 1f else GlowfinTheme.pieces.grow
         this
             .onFocusChanged { focused = it.hasFocus }
-            .drawWithCache {
+            .then(
+                if (grow != 1f) {
+                    Modifier.graphicsLayer {
+                        val scale = if (focused) grow else 1f
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                } else {
+                    Modifier
+                },
+            ).drawWithCache {
                 val ringPx = FocusRingWidth.toPx()
                 val haloPx = minOf(spread.toPx(), HALO_MAX.toPx())
                 val steps = GLOW_STEPS

@@ -59,7 +59,21 @@ data class ThemeLook(
     val halo: Boolean = true,
     /** A thin frame round every card while the remote is somewhere else (none on Glowfin) */
     val frame: Color? = null,
+    /** Page tabs: Glowfin's see-through pills, or plain words with a line under the open one */
+    val tabs: TabStyle = TabStyle.Pill,
+    /** How much the one lit card grows (1 = not at all). Never in lite mode. */
+    val grow: Float = 1f,
+    /** A filled circle behind the watched tick (none = Glowfin's plain white tick) */
+    val tickFill: Color? = null,
+    /** A dark track behind a part-watched line, so the whole bottom edge reads as one bar */
+    val progressTrack: Boolean = false,
 )
+
+/**
+ * How a theme draws one kind of piece (Ben 2026-11-28, "level 2"): a theme may restyle pieces, never move
+ * pages. Every style of a piece is the same size, so nothing below it shifts when the theme changes.
+ */
+enum class TabStyle { Pill, Underline }
 
 /** Glowfin as it has always looked: night blue with the logo's violet > blue > aqua glow */
 val BluePurpleLook =
@@ -175,6 +189,10 @@ val ClassicLook =
         panel = RoundedCornerShape(4.dp),
         button = RoundedCornerShape(4.dp),
         halo = false,
+        tabs = TabStyle.Underline,
+        grow = 1.05f,
+        tickFill = Color(0xFF00A4DC),
+        progressTrack = true,
     )
 
 /** Ocean (Ben 2026-11-28): the same Glowfin shapes in teal > sea green > lime on a deep sea dark */
@@ -338,4 +356,7 @@ fun GlowfinLook.toChoice(): ThemeChoice = ThemeChoices.firstOrNull { it.choice =
 /** The theme in use. Changing [look] redraws everything that reads a colour or corner. */
 object GlowfinTheme {
     var look by mutableStateOf(BluePurpleLook)
+
+    /** The theme whose piece styles apply: Kids always keeps Glowfin's own pieces */
+    val pieces: ThemeLook get() = if (KidsLook.on) BluePurpleLook else look
 }
