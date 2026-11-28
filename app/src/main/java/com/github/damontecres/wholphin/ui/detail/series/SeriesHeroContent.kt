@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,6 +131,20 @@ fun SeriesHeroContent(
     var showCatchUp by remember { mutableStateOf(false) }
     val anime = state.subDub != null
     val guest = com.github.damontecres.wholphin.services.GuestMode.isActive
+    // Glowfin Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
+    val watchQuery =
+        remember(series.id) {
+            com.github.damontecres.wholphin.ui.detail.series.watchOrderQuery(
+                isMovie = false,
+                tmdb = series.data.providerIds.orEmpty()["Tmdb"],
+                tvdb = series.data.providerIds.orEmpty()["Tvdb"],
+            )
+        }
+    val watchOrder: com.github.damontecres.wholphin.ui.detail.series.WatchOrderViewModel =
+        androidx.hilt.lifecycle.viewmodel.compose
+            .hiltViewModel(key = "watch-order-${watchQuery ?: series.id}")
+    androidx.compose.runtime.LaunchedEffect(watchQuery) { watchQuery?.let { watchOrder.load(it) } }
+    val franchise = watchOrder.info.collectAsState().value
     // Ben 2026-11-22: the Rate button shows the choice you just made right away (likes, and loved = on My List),
     // instead of waiting for the server copy, which could come back stale and flip it back to "Rate"
     var ratePick by remember(series.id) { mutableStateOf<Pair<Boolean?, Boolean>?>(null) }
@@ -221,6 +236,13 @@ fun SeriesHeroContent(
                                 onPlay = { actions.playEpisode(BaseItem(it), false) },
                             )
                         }
+                    },
+                )
+            }
+            if (franchise != null && !guest) {
+                add(
+                    TitleTab("Watch order", note = franchise.name.takeIf { it.isNotBlank() && it != series.title }) { scope ->
+                        WatchOrderSection(scope, watchOrder)
                     },
                 )
             }

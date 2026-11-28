@@ -3407,3 +3407,37 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
   .srv-tooltile { width: 156px; height: 100px; }
   .srv-needs .srv-need { flex-wrap: wrap; }
 }
+
+/* Watch order (Ben 2026-11-28): an anime franchise in order, with Ask buttons */
+.wo-in { padding: 0 var(--gutter); }
+.wo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.wo-bar .dim { flex: 1; min-width: 200px; font-size: 14px; }
+.wo-body { display: flex; gap: 16px; align-items: flex-start; }
+.wo-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.wo-head { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); margin-top: 8px; }
+.wo-row { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.05); border: 2px solid transparent; border-radius: 10px; padding: 6px 10px 6px 8px; outline: none; }
+.wo-row:hover, .wo-row:focus-visible, .wo-row:focus-within { border-color: var(--focus, #4fc3f7); background: rgba(255,255,255,.09); }
+.wo-row.dim { opacity: .6; }
+.wo-num { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--ink2); flex: none; }
+.wo-num.here { background: #5ad08a; border-color: #5ad08a; color: #06200f; }
+.wo-thumb { width: 76px; aspect-ratio: 16/9; border-radius: 6px; background: rgba(255,255,255,.08) center/cover no-repeat; flex: none; }
+.wo-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wo-txt b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wo-txt small { font-size: 13px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wo-tag { font-size: 12px; border-radius: 999px; padding: 2px 9px; border: 1.5px solid rgba(255,255,255,.18); color: var(--ink2); white-space: nowrap; flex: none; }
+.wo-tag.story { border-color: #4fc3f7; color: #bfe9ff; }
+.wo-st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; width: 96px; justify-content: flex-end; flex: none; }
+.wo-st i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); }
+.wo-st.here i { background: #5ad08a; } .wo-st.way i { background: #f2c14e; } .wo-st.miss i { background: #ff8a7a; }
+.wo-row .btn.small { flex: none; }
+.wo-side { width: 240px; flex: none; background: rgba(255,255,255,.05); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 90px; }
+.wo-side .wo-pic { aspect-ratio: 16/9; border-radius: 8px; background: rgba(255,255,255,.08) center/cover no-repeat; }
+.wo-side small { color: var(--ink2); font-size: 13px; }
+.wo-side small.wo-st { width: auto; justify-content: flex-start; color: var(--ink); }
+@media (max-width: 760px) {
+  .wo-side { display: none; }
+  .wo-tag { display: none; }
+  .wo-num { display: none; }
+  .wo-thumb { width: 64px; }
+  .wo-st { width: auto; }
+}
