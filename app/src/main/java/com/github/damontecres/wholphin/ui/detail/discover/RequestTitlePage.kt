@@ -174,7 +174,10 @@ fun RequestTitlePage(
                             runCatching {
                                 java.time.LocalDate
                                     .parse(it)
-                                    .format(java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy", java.util.Locale.US))
+                                    .format(
+                                        java.time.format.DateTimeFormatter
+                                            .ofPattern("MMMM d, yyyy", java.util.Locale.US),
+                                    )
                             }.getOrNull()
                         }
                 add(
