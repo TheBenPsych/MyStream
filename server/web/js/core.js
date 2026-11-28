@@ -524,7 +524,7 @@ B.say = (e) => {
 B.fail = (e) => {
   console.error(e);
   // New look: the soft picture, one plain sentence and one white button
-  B.page().innerHTML = B.top("") + B.emptyPage("info", "Something went wrong", B.say(e), `<button class="btn white" onclick="B.render()">Try again</button>`);
+  B.page().innerHTML = B.top("") + B.emptyPage("info", "Something went wrong", B.say(e), `<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button>`);
   B.wireTop();
 };
 window.addEventListener("hashchange", B.render);

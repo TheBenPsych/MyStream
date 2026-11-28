@@ -342,10 +342,20 @@ B.route(/^\/requests/, async (m, nav) => {
     <div class="rows" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
   if (B.me.admin && tab !== "yours") B.rqWaitingCount().then((n) => { const el = $("#rqwaitn"); if (el && B.alive(nav)) { el.textContent = n; $("#rqwait").hidden = !(n > 0); } });
-  if (tab === "music") return B.musicTab(nav);
-  if (tab === "books") return B.booksTab(nav);
-  if (tab === "manga") return B.mangaTab(nav);
-  if (tab === "yours") return B.yoursTab(nav);
+  // One tab that can't load keeps the Requests tabs on screen (so another tab is one click away), says so in
+  // plain words with its own Try again, and Requests opens on Movies next time instead of the same broken tab.
+  const tabFail = (e) => {
+    console.error(e);
+    try { localStorage.removeItem("bf-rq-tab"); } catch (er) { /* private window */ }
+    const box = $("#rows");
+    if (!B.alive(nav) || !box) return;
+    box.innerHTML = `<div class="wrap" style="padding-top:24px"><div class="note">${esc(B.say(e))}</div><button class="btn white" id="rqretry" style="margin-top:14px">Try again</button></div>`;
+    $("#rqretry").onclick = () => { B.cache = {}; try { localStorage.setItem("bf-rq-tab", tab); } catch (er) { /* private window */ } B.render(); };
+  };
+  if (tab === "music") return B.musicTab(nav).catch(tabFail);
+  if (tab === "books") return B.booksTab(nav).catch(tabFail);
+  if (tab === "manga") return B.mangaTab(nav).catch(tabFail);
+  if (tab === "yours") return B.yoursTab(nav).catch(tabFail);
   const me = await B.seerrMe();
   if (!B.alive(nav)) return;
   if (!me || !me.active || !me.userFound) {
@@ -533,7 +543,7 @@ B.route(/^\/requests/, async (m, nav) => {
   };
   let t;
   $("#rq").oninput = (e) => { clearTimeout(t); t = setTimeout(() => search(e.target.value), 350); };
-  if (B.q("q")) search(B.q("q")); else drawRows();
+  if (B.q("q")) search(B.q("q")).catch(tabFail); else drawRows().catch(tabFail);
   loadLists().then(() => { if (B.alive(nav) && tab === "anime" && animeUi) animeUi.drawSide(); });
 });
 // The line above the wall: name · year · Coming date · score

@@ -705,15 +705,18 @@
       const box = $("#msplit");
       if (!box) return;
       if (!d) { box.innerHTML = B.spinner("rows"); return; }
-      const r = req || { mine: [], waiting: [], others: [] };
-      box.innerHTML = d.rows.map((x) => B.row(x.name, x.items.map(card))).join("")
-        + `<section class="rowx"><h3>Genres</h3><div class="row" style="padding:0 var(--gutter);gap:8px;flex-wrap:wrap">${d.genres.map((x) => `<button class="chip ${x === genre ? "on" : ""}" data-mgenre="${esc(x)}">${esc(x)}</button>`).join("")}</div></section>`
+      // An answer without the lists (Tower busy or mid-update) draws what is there instead of breaking the page
+      const r = req && typeof req === "object" ? req : { mine: [], waiting: [], others: [] };
+      const dRows = Array.isArray(d.rows) ? d.rows.filter((x) => x && Array.isArray(x.items)) : [], dGenres = Array.isArray(d.genres) ? d.genres : [];
+      box.innerHTML = (dRows.length ? "" : `<div class="wrap note">The manga lists aren't ready yet. Try again in a minute.</div>`)
+        + dRows.map((x) => B.row(x.name, x.items.map(card))).join("")
+        + `<section class="rowx"><h3>Genres</h3><div class="row" style="padding:0 var(--gutter);gap:8px;flex-wrap:wrap">${dGenres.map((x) => `<button class="chip ${x === genre ? "on" : ""}" data-mgenre="${esc(x)}">${esc(x)}</button>`).join("")}</div></section>`
         + (genre ? (genreItems ? B.row(genre, genreItems.map(card)) || `<div class="wrap empty">Nothing in ${esc(genre)} right now.</div>` : B.spinner()) : "")
         + `<section class="rowx"><h3>Your manga asks</h3><div class="row" style="padding:0 var(--gutter);gap:8px"><button class="chip" data-mlist="yours">Asked for (${mineOf(r).length})</button>${admin ? `<button class="chip" data-mlist="waiting">Waiting for you (${(r.waiting || []).length})</button>` : ""}</div></section>`;
-      if (!described && d.rows[0] && d.rows[0].items[0]) { described = true; B.wireDescribe(d.rows[0].items[0], { describe, art: (c) => (c && (c.banner || c.cover)) || "" }); }
+      if (!described && dRows[0] && dRows[0].items[0]) { described = true; B.wireDescribe(dRows[0].items[0], { describe, art: (c) => (c && (c.banner || c.cover)) || "" }); }
     };
     const openList = (which) => {
-      const r = req || { mine: [], waiting: [], others: [] }, w = which === "waiting", items = w ? r.waiting || [] : mineOf(r);
+      const r = req && typeof req === "object" ? req : { mine: [], waiting: [], others: [] }, w = which === "waiting", items = w ? r.waiting || [] : mineOf(r);
       const p = B.side(`<h3>${w ? "Waiting for you" : "Your manga asks"} (${items.length})</h3>`
         + B.rqLines(items.map((x) => reqLine(x, w)), false, w ? "Nobody is waiting on you right now." : "Nothing asked for yet. Click a cover to see the manga and ask for it."));
       p.onclick = (e) => rows.onclick(e, p, which);
@@ -753,7 +756,7 @@
         if (panel) { B.closeAll(); openList(which); }
       });
     };
-    api("GET", "manga/discover").then((x) => { d = x; if (B.alive(nav)) draw(); }).catch((e) => { if (B.alive(nav)) $("#msplit").innerHTML = `<div class="wrap note">Couldn't load the manga lists. ${esc(B.say(e))}</div>`; });
+    api("GET", "manga/discover").then((x) => { d = x && typeof x === "object" ? x : {}; if (B.alive(nav)) draw(); }).catch((e) => { if (B.alive(nav)) $("#msplit").innerHTML = `<div class="wrap note">Couldn't load the manga lists. ${esc(B.say(e))}</div>`; });
     if (input.value.trim()) search(input.value);
     await lists();
   };
