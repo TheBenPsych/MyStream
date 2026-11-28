@@ -47,6 +47,7 @@ fun SwitchPreference(
         onLongClick = onLongClick,
         interactionSource = interactionSource,
         modifier = modifier,
+        checked = value,
     )
 }
 

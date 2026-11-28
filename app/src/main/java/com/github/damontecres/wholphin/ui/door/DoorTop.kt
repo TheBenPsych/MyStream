@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -308,7 +309,12 @@ private fun doorTimeLeft(item: BaseItem): String? {
  * Glowfin's deep violet melting into navy instead of plain black, deep behind the menu and the words.
  */
 private val LEFT_SHADE
-    get() = if (GlowfinTheme.look === BluePurpleLook) GLOWFIN_TINT else themeShade(GlowfinTheme.look.ink)
+    get() =
+        when {
+            GlowfinTheme.pieces.flatBackdrop -> SolidColor(GlowfinTheme.look.ink.copy(alpha = .58f))
+            GlowfinTheme.look === BluePurpleLook -> GLOWFIN_TINT
+            else -> themeShade(GlowfinTheme.look.ink)
+        }
 
 private val GLOWFIN_TINT =
     Brush.horizontalGradient(
