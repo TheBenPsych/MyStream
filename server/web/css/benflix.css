@@ -1925,6 +1925,62 @@ html.th-classic:not(.kids) {
   --r: 4px; --r2: 4px; --r-s: 3px; --r-c: 3px; --r-p: 4px; --r-pill: 4px;
   --glowring: 0 0 0 3px #00A4DC;
 }
+/* Ocean (Ben 2026-11-28): Glowfin in teal > sea green > lime on a deep sea dark */
+html.th-ocean:not(.kids) {
+  --tray: #07141A; --trayrgb: 7,20,26; --pg2: #0D1F27; --pg3: #142C36; --pg4: #1B3A45; --line: #21404B;
+  --ink: #EAFBF8; --ink2: #9FC3C2; --ink3: #7FA3A3; --dark: #07141A;
+  --deep: #0D1F27; --raise: #142C36; --violet: #0FA3B1; --blue: #22D3A6; --aqua: #22D3A6;
+  --aquargb: 34,211,166; --violetrgb: 15,163,177; --bluergb: 34,211,166; --onwhite: #0B2630;
+  --night: #07141A; --nightrgb: 7,20,26; --snow: #EAFBF8; --edge: #21404B; --rowlit: #1B3A45;
+  --movies: #6FE3C4; --shows: #6FE3C4; --live: #6FE3C4; --games: #6FE3C4; --music: #6FE3C4; --books: #6FE3C4;
+  --onmusic: #06231D;
+}
+/* Berry (Ben 2026-11-28): Glowfin in purple > hot pink > soft pink on a plum dark */
+html.th-berry:not(.kids) {
+  --tray: #150A17; --trayrgb: 21,10,23; --pg2: #201023; --pg3: #2D1831; --pg4: #3A2040; --line: #40243F;
+  --ink: #FCEFF8; --ink2: #CBA8C6; --ink3: #A886A4; --dark: #150A17;
+  --deep: #201023; --raise: #2D1831; --violet: #B63BE0; --blue: #FF4FA3; --aqua: #FF6FB5;
+  --aquargb: 255,111,181; --violetrgb: 182,59,224; --bluergb: 255,79,163; --onwhite: #2A1230;
+  --night: #150A17; --nightrgb: 21,10,23; --snow: #FCEFF8; --edge: #40243F; --rowlit: #3A2040;
+  --movies: #FF9EC4; --shows: #FF9EC4; --live: #FF9EC4; --games: #FF9EC4; --music: #FF9EC4; --books: #FF9EC4;
+  --onmusic: #2A0D1F;
+}
+/* Dark (Ben 2026-11-28): Glowfin with no colour of its own. Plain black and grey, white highlight */
+html.th-dark:not(.kids) {
+  --tray: #0E0E10; --trayrgb: 14,14,16; --pg2: #17171A; --pg3: #222226; --pg4: #2A2A2F; --line: #303036;
+  --ink: #F4F4F5; --ink2: #A3A3AB; --ink3: #83838B; --dark: #0E0E10;
+  --deep: #17171A; --raise: #222226; --violet: #E9E9EC; --blue: #E9E9EC; --aqua: #F4F4F5;
+  --aquargb: 244,244,245; --violetrgb: 233,233,236; --bluergb: 233,233,236; --onwhite: #0E0E10;
+  --night: #0E0E10; --nightrgb: 14,14,16; --snow: #F4F4F5; --edge: #303036; --rowlit: #2A2A2F;
+  --movies: #F4F4F5; --shows: #F4F4F5; --live: #F4F4F5; --games: #F4F4F5; --music: #F4F4F5; --books: #F4F4F5;
+  --onmusic: #0E0E10;
+  --glowring: 0 0 0 3px #fff, 0 0 22px 4px rgba(255,255,255,.22);
+}
+/* Marquee (Ben 2026-11-28): an old cinema. Warm black, one gold, sharp corners, no glow */
+html.th-marquee:not(.kids) {
+  --tray: #0C0A08; --trayrgb: 12,10,8; --pg2: #15110C; --pg3: #1E1810; --pg4: #2A2114; --line: #3A2E1B;
+  --ink: #F6EEDD; --ink2: #B9A988; --ink3: #96886C; --dark: #0C0A08;
+  --deep: #15110C; --raise: #1E1810; --violet: #E8B04A; --blue: #E8B04A; --aqua: #E8B04A;
+  --aquargb: 232,176,74; --violetrgb: 232,176,74; --bluergb: 232,176,74; --onwhite: #17110A;
+  --night: #0C0A08; --nightrgb: 12,10,8; --snow: #F6EEDD; --edge: #3A2E1B; --rowlit: #2A2114;
+  --movies: #E8B04A; --shows: #E8B04A; --live: #E8B04A; --games: #E8B04A; --music: #E8B04A; --books: #E8B04A;
+  --onmusic: #17110A;
+  --r: 3px; --r2: 3px; --r-s: 2px; --r-c: 2px; --r-p: 3px; --r-pill: 2px;
+  --glowring: 0 0 0 3px #E8B04A;
+}
+/* Neon (Ben 2026-11-28): arcade night. Cyan highlight, pink for places, framed cards, no glow */
+html.th-neon:not(.kids) {
+  --tray: #0A0714; --trayrgb: 10,7,20; --pg2: #110C20; --pg3: #17112B; --pg4: #221A40; --line: #2C2350;
+  --ink: #F1EEFF; --ink2: #A49CCB; --ink3: #857DAE; --dark: #0A0714;
+  --deep: #110C20; --raise: #17112B; --violet: #00E5FF; --blue: #00E5FF; --aqua: #00E5FF;
+  --aquargb: 0,229,255; --violetrgb: 0,229,255; --bluergb: 0,229,255; --onwhite: #0A0714;
+  --night: #0A0714; --nightrgb: 10,7,20; --snow: #F1EEFF; --edge: #2C2350; --rowlit: #221A40;
+  --movies: #FF3DCB; --shows: #FF3DCB; --live: #FF3DCB; --games: #FF3DCB; --music: #FF3DCB; --books: #FF3DCB;
+  --onmusic: #0A0714;
+  --r: 4px; --r2: 6px; --r-s: 4px; --r-c: 4px; --r-p: 6px; --r-pill: 4px;
+  --glowring: 0 0 0 3px #00E5FF;
+}
+html.th-neon:not(.kids) .poster .im, html.th-neon:not(.kids) .wide .im, html.th-neon:not(.kids) .mcard .im { outline: 1px solid var(--edge); outline-offset: -1px; }
 html, body { font-family: "Glowfin Lexend", system-ui, -apple-system, "Segoe UI", sans-serif; }
 h1, h2, h3, .who h1 { font-family: "Glowfin Lexend", sans-serif; font-weight: 600; letter-spacing: -.01em; }
 html.kids, html.kids body, html.kids h1, html.kids h2, html.kids h3 { font-family: "Fredoka", system-ui, sans-serif; }
@@ -3173,9 +3229,9 @@ html.kids .empty-page .tile { background: radial-gradient(85% 120% at 72% 32%, v
 }
 .brail::after { background: linear-gradient(90deg, rgba(22,10,58,.99) 0%, rgba(22,12,62,.97) 30%, rgba(16,24,74,.86) 46%, rgba(12,34,80,.58) 62%, rgba(12,34,80,.42) 100%); }
 /* The other themes use their own background colour for these two shades (Ben 2026-11-28: no purple on Slate or Classic) */
-html:is(.th-sunset, .th-slate, .th-classic):not(.kids) .brail::after { background: linear-gradient(90deg, rgba(var(--trayrgb),.99) 0%, rgba(var(--trayrgb),.97) 30%, rgba(var(--trayrgb),.86) 46%, rgba(var(--trayrgb),.58) 62%, rgba(var(--trayrgb),.42) 100%); }
+html:is(.th-sunset, .th-slate, .th-classic, .th-ocean, .th-berry, .th-dark, .th-marquee, .th-neon):not(.kids) .brail::after { background: linear-gradient(90deg, rgba(var(--trayrgb),.99) 0%, rgba(var(--trayrgb),.97) 30%, rgba(var(--trayrgb),.86) 46%, rgba(var(--trayrgb),.58) 62%, rgba(var(--trayrgb),.42) 100%); }
 @media (min-width: 901px), (orientation: landscape) {
-  html:is(.th-sunset, .th-slate, .th-classic):not(.kids) #doorTop .art::after { background: linear-gradient(90deg, rgba(var(--trayrgb),.96) 0%, rgba(var(--trayrgb),.88) 18%, rgba(var(--trayrgb),.62) 38%, rgba(var(--trayrgb),.28) 56%, rgba(var(--trayrgb),0) 72%), linear-gradient(180deg, rgba(var(--trayrgb),0) 0%, rgba(var(--trayrgb),0) 42%, rgba(var(--trayrgb),.75) 70%, var(--tray) 100%); }
+  html:is(.th-sunset, .th-slate, .th-classic, .th-ocean, .th-berry, .th-dark, .th-marquee, .th-neon):not(.kids) #doorTop .art::after { background: linear-gradient(90deg, rgba(var(--trayrgb),.96) 0%, rgba(var(--trayrgb),.88) 18%, rgba(var(--trayrgb),.62) 38%, rgba(var(--trayrgb),.28) 56%, rgba(var(--trayrgb),0) 72%), linear-gradient(180deg, rgba(var(--trayrgb),0) 0%, rgba(var(--trayrgb),0) 42%, rgba(var(--trayrgb),.75) 70%, var(--tray) 100%); }
 }
 .brail:not(.always):hover::before, .brail:not(.always):focus-within::before, body.nav-panel .brail:not(.always)::before { background: none; }
 .clock { padding: 0; border-radius: 0; background: none; }
@@ -3239,7 +3295,7 @@ body.nav-on { overflow-x: hidden; }
 @media (min-width: 901px), (orientation: landscape) {
   .ghome .door-top { height: min(60vh, 640px); }
   .ghome #doorTop .art::after { background: linear-gradient(90deg, rgba(22,10,58,.96) 0%, rgba(20,14,66,.88) 18%, rgba(14,30,78,.62) 38%, rgba(10,34,80,.28) 56%, rgba(10,34,80,0) 72%), linear-gradient(180deg, rgba(var(--trayrgb),0) 0%, rgba(var(--trayrgb),0) 54%, rgba(var(--trayrgb),.75) 78%, var(--tray) 100%); }
-  html:is(.th-sunset, .th-slate, .th-classic):not(.kids) .ghome #doorTop .art::after { background: linear-gradient(90deg, rgba(var(--trayrgb),.96) 0%, rgba(var(--trayrgb),.88) 18%, rgba(var(--trayrgb),.62) 38%, rgba(var(--trayrgb),.28) 56%, rgba(var(--trayrgb),0) 72%), linear-gradient(180deg, rgba(var(--trayrgb),0) 0%, rgba(var(--trayrgb),0) 54%, rgba(var(--trayrgb),.75) 78%, var(--tray) 100%); }
+  html:is(.th-sunset, .th-slate, .th-classic, .th-ocean, .th-berry, .th-dark, .th-marquee, .th-neon):not(.kids) .ghome #doorTop .art::after { background: linear-gradient(90deg, rgba(var(--trayrgb),.96) 0%, rgba(var(--trayrgb),.88) 18%, rgba(var(--trayrgb),.62) 38%, rgba(var(--trayrgb),.28) 56%, rgba(var(--trayrgb),0) 72%), linear-gradient(180deg, rgba(var(--trayrgb),0) 0%, rgba(var(--trayrgb),0) 54%, rgba(var(--trayrgb),.75) 78%, var(--tray) 100%); }
 }
 
 /* ---------- Design check (Ben 2026-11-24): browser and desktop app match the approved TV look ---------- */

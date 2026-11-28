@@ -177,6 +177,136 @@ val ClassicLook =
         halo = false,
     )
 
+/** Ocean (Ben 2026-11-28): the same Glowfin shapes in teal > sea green > lime on a deep sea dark */
+val OceanLook =
+    BluePurpleLook.copy(
+        ink = Color(0xFF07141A),
+        deep = Color(0xFF0D1F27),
+        raise = Color(0xFF142C36),
+        line = Color(0xFF21404B),
+        focusRow = Color(0xFF1B3A45),
+        text = Color(0xFFEAFBF8),
+        soft = Color(0xFFC5E0DC),
+        dim = Color(0xFF9FC3C2),
+        glowA = Color(0xFF0FA3B1),
+        glowB = Color(0xFF22D3A6),
+        glowC = Color(0xFFB5F36B),
+        fillMid = Color(0xFF1BBFA0),
+        focus = Color(0xFF22D3A6),
+        accent = Color(0xFF22D3A6),
+        onAccent = Color(0xFF07141A),
+        onFocusFill = Color(0xFF0B2630),
+        area = Color(0xFF6FE3C4),
+        onArea = Color(0xFF06231D),
+    )
+
+/** Berry (Ben 2026-11-28): the same Glowfin shapes in purple > hot pink > soft pink on a plum dark */
+val BerryLook =
+    BluePurpleLook.copy(
+        ink = Color(0xFF150A17),
+        deep = Color(0xFF201023),
+        raise = Color(0xFF2D1831),
+        line = Color(0xFF40243F),
+        focusRow = Color(0xFF3A2040),
+        text = Color(0xFFFCEFF8),
+        soft = Color(0xFFE6CDE0),
+        dim = Color(0xFFCBA8C6),
+        glowA = Color(0xFFB63BE0),
+        glowB = Color(0xFFFF4FA3),
+        glowC = Color(0xFFFF9EC4),
+        fillMid = Color(0xFFE046B8),
+        focus = Color(0xFFFF6FB5),
+        accent = Color(0xFFFF6FB5),
+        onAccent = Color(0xFF150A17),
+        onFocusFill = Color(0xFF2A1230),
+        area = Color(0xFFFF9EC4),
+        onArea = Color(0xFF2A0D1F),
+    )
+
+/** Dark (Ben 2026-11-28): the same Glowfin shapes with no colour of its own. Plain black and grey, white highlight. */
+val DarkLook =
+    BluePurpleLook.copy(
+        ink = Color(0xFF0E0E10),
+        deep = Color(0xFF17171A),
+        raise = Color(0xFF222226),
+        line = Color(0xFF303036),
+        focusRow = Color(0xFF2A2A2F),
+        text = Color(0xFFF4F4F5),
+        soft = Color(0xFFD4D4D8),
+        dim = Color(0xFFA3A3AB),
+        glowA = Color(0xFFE9E9EC),
+        glowB = Color(0xFFE9E9EC),
+        glowC = Color(0xFFE9E9EC),
+        fillMid = Color(0xFF5A5A63),
+        focus = Color.White,
+        accent = Color(0xFFF4F4F5),
+        onAccent = Color(0xFF0E0E10),
+        onFocusFill = Color(0xFF0E0E10),
+        area = Color(0xFFF4F4F5),
+        onArea = Color(0xFF0E0E10),
+    )
+
+/** Marquee (Ben 2026-11-28): an old cinema. Warm black, one gold, sharp corners, no glow. */
+val MarqueeLook =
+    ThemeLook(
+        ink = Color(0xFF0C0A08),
+        deep = Color(0xFF15110C),
+        raise = Color(0xFF1E1810),
+        line = Color(0xFF3A2E1B),
+        focusRow = Color(0xFF2A2114),
+        text = Color(0xFFF6EEDD),
+        soft = Color(0xFFDCCFB3),
+        dim = Color(0xFFB9A988),
+        glowA = Color(0xFFE8B04A),
+        glowB = Color(0xFFE8B04A),
+        glowC = Color(0xFFE8B04A),
+        fillMid = Color(0xFFC8923A),
+        focus = Color(0xFFE8B04A),
+        accent = Color(0xFFE8B04A),
+        onAccent = Color(0xFF17110A),
+        outline = Color(0xFFE8B04A),
+        focusFill = Color(0xFFE8B04A),
+        onFocusFill = Color(0xFF17110A),
+        area = Color(0xFFE8B04A),
+        onArea = Color(0xFF17110A),
+        small = RoundedCornerShape(2.dp),
+        card = RoundedCornerShape(2.dp),
+        panel = RoundedCornerShape(3.dp),
+        button = RoundedCornerShape(2.dp),
+        halo = false,
+    )
+
+/** Neon (Ben 2026-11-28): arcade night. Near-black violet, a cyan highlight with pink for places, framed cards, no glow. */
+val NeonLook =
+    ThemeLook(
+        ink = Color(0xFF0A0714),
+        deep = Color(0xFF110C20),
+        raise = Color(0xFF17112B),
+        line = Color(0xFF2C2350),
+        focusRow = Color(0xFF221A40),
+        text = Color(0xFFF1EEFF),
+        soft = Color(0xFFCFC8EE),
+        dim = Color(0xFFA49CCB),
+        glowA = Color(0xFF00E5FF),
+        glowB = Color(0xFF00E5FF),
+        glowC = Color(0xFFFF3DCB),
+        fillMid = Color(0xFF00B8D4),
+        focus = Color(0xFF00E5FF),
+        accent = Color(0xFF00E5FF),
+        onAccent = Color(0xFF0A0714),
+        outline = Color(0xFF00E5FF),
+        focusFill = Color(0xFF00E5FF),
+        onFocusFill = Color(0xFF0A0714),
+        area = Color(0xFFFF3DCB),
+        onArea = Color(0xFF0A0714),
+        small = RoundedCornerShape(4.dp),
+        card = RoundedCornerShape(4.dp),
+        panel = RoundedCornerShape(6.dp),
+        button = RoundedCornerShape(4.dp),
+        halo = false,
+        frame = Color(0xFF2C2350),
+    )
+
 /**
  * One line of the Theme page: the saved [choice], the short [key] the browser version shares, the [title]
  * and [line] people read, and the [look] itself. A new theme is one more line here.
@@ -193,8 +323,13 @@ val ThemeChoices =
     listOf(
         ThemeChoice(GlowfinLook.LOOK_BLUE_PURPLE, "glowfin", "Blue-purple", "Glowfin as you know it", BluePurpleLook),
         ThemeChoice(GlowfinLook.LOOK_SUNSET, "sunset", "Sunset", "Rose, orange and gold on a warm dark", SunsetLook),
+        ThemeChoice(GlowfinLook.LOOK_OCEAN, "ocean", "Ocean", "Teal, sea green and lime on a deep sea dark", OceanLook),
+        ThemeChoice(GlowfinLook.LOOK_BERRY, "berry", "Berry", "Purple and pink on a plum dark", BerryLook),
+        ThemeChoice(GlowfinLook.LOOK_DARK, "dark", "Dark", "Plain black and grey with a white highlight", DarkLook),
         ThemeChoice(GlowfinLook.LOOK_SLATE, "slate", "Slate", "Calm blue-grey with framed cards and indigo", SlateLook),
         ThemeChoice(GlowfinLook.LOOK_CLASSIC, "classic", "Classic", "Plain and square, like stock Jellyfin", ClassicLook),
+        ThemeChoice(GlowfinLook.LOOK_MARQUEE, "marquee", "Marquee", "Old cinema: warm black, gold and sharp corners", MarqueeLook),
+        ThemeChoice(GlowfinLook.LOOK_NEON, "neon", "Neon", "Arcade night: cyan and pink with framed cards", NeonLook),
     )
 
 /** The theme for a saved pick (anything this version doesn't know shows as Blue-purple) */

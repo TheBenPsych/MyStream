@@ -666,6 +666,11 @@
     sunset: ["#F0567A", "#F8703C", "#FF8A3D", "#FFA644", "#FFC24A"],
     slate: ["#5D55E7", "#635CE6", "#6962E4", "#6F69E3", "#756FE2"],
     classic: ["#00A4DC", "#00A4DC", "#00A4DC", "#00A4DC", "#00A4DC"],
+    ocean: ["#0FA3B1", "#18BBAC", "#22D3A6", "#6CE389", "#B5F36B"],
+    berry: ["#B63BE0", "#DB45C2", "#FF4FA3", "#FF77B4", "#FF9EC4"],
+    dark: ["#8E8E96", "#A5A5AC", "#BCBCC2", "#D3D3D7", "#E9E9EC"],
+    marquee: ["#E8B04A", "#E8B04A", "#E8B04A", "#E8B04A", "#E8B04A"],
+    neon: ["#00E5FF", "#00E5FF", "#00E5FF", "#80A1E5", "#FF3DCB"],
   })[B.theme ? B.theme() : ""] || ["#A55BE0", "#6282E3", "#1FA8E6", "#2FC4E7", "#3FE0E8"];
   const levels = [];
   let towersOn = false;
