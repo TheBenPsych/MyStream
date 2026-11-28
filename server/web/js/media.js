@@ -1139,7 +1139,13 @@ B.reviewsRow = async (pane, it, kind, nav) => {
 B.story = (() => {
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return null; };
   const note = (p) => [p.kind === "movie" ? "Movie" : "Special", p.label_words, p.where, p.coming ? "On its way" : ""].filter(Boolean).join(" · ");
-  const get = (body) => B.busy(null, async () => { const r = await B.call("POST", "api/specials/get", body); return (r && r.message) || "Asked Tower for it."; });
+  // A movie goes through Seerr like any other ask (so its page says "On its way" and Requests shows who asked);
+  // Tower still files it into the show's Specials. Tower is asked straight away only when Seerr can't take it.
+  const askMovie = async (tmdb) => {
+    if (B.seerr) { try { await B.seerr("/request", "POST", { mediaType: "movie", mediaId: +tmdb }); return "Asked for it. It goes into the show by itself."; } catch (e) { /* Tower below */ } }
+    const r = await B.call("POST", "api/specials/get", { tmdb }); return (r && r.message) || "Asked Tower for it.";
+  };
+  const get = (body) => B.busy(null, async () => { if (body.tmdb) return askMovie(body.tmdb); const r = await B.call("POST", "api/specials/get", body); return (r && r.message) || "Asked Tower for it."; });
   const orderPanel = (show, order) => {
     const p = B.side(`<h3>Watch order</h3><p class="dim">${esc(show.Name)}: seasons, movies and specials in story order</p>${order.map((e) => {
       const sp = e.ParentIndexNumber === 0, done = (e.UserData || {}).Played;
@@ -1227,7 +1233,13 @@ B.story = (() => {
     p.onclick = (e) => {
       if (!e.target.closest("[data-yes]")) return;
       B.closeAll();
-      B.busy(null, async () => { for (const x of list) await B.call("POST", "api/specials/get", { tmdb: x.tmdb }).catch(() => null); return list.length === 1 ? "Getting the movie. It goes into the show by itself." : `Getting ${list.length} movies. They go into the show by themselves.`; });
+      B.busy(null, async () => {
+        let n = 0;
+        for (const x of list) { try { await askMovie(x.tmdb); n++; } catch (e) { /* counted below */ } }
+        if (!n) throw new Error(`Couldn't ask for the movie${list.length === 1 ? "" : "s"} right now. Try again in a minute.`);
+        if (n < list.length) return `Asked for ${n} of ${list.length} movies. Try the rest again in a minute.`;
+        return n === 1 ? "Asked for the movie. It goes into the show by itself." : `Asked for ${n} movies. They go into the show by themselves.`;
+      });
     };
   };
   return { show, movieBefore, askFirst, skipThis, offerMovies };
