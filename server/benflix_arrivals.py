@@ -343,32 +343,60 @@ def _refresh(item_id, token):
         pass
 
 
+def _newest(token, kind, cut):
+    """Every movie (or episode) Jellyfin added since `cut`, newest first, a page at a time.
+
+    Movies and episodes are read apart so a night of the shrinker redoing hundreds of episodes can't push
+    upgraded movies out of the list before they're looked at (the old single list of 400 could)."""
+    out, start_at, page = [], 0, 300
+    for _ in range(40):
+        q = urllib.parse.urlencode(
+            {
+                "IncludeItemTypes": kind,
+                "Recursive": "true",
+                "SortBy": "DateCreated",
+                "SortOrder": "Descending",
+                "StartIndex": str(start_at),
+                "Limit": str(page),
+                "Fields": "ProviderIds,DateCreated",
+                "EnableImages": "false",
+                "EnableUserData": "false",
+                "IsMissing": "false",
+            }
+        )
+        items = (_get("/Items?" + q, token) or {}).get("Items") or []
+        for it in items:
+            added = _when(it.get("DateCreated"))
+            if added and added < cut:
+                return out
+            if _real(it):
+                out.append((it, added))
+        if len(items) < page:
+            break
+        start_at += page
+    return out
+
+
+def _date_now(item_id, token, user):
+    """Jellyfin's "date added" of one item right now (0 when it can't be read)"""
+    for path in (f"/Items/{item_id}?userId={user}", f"/Users/{user}/Items/{item_id}"):
+        try:
+            return _when((_get(path, token) or {}).get("DateCreated"))
+        except Exception:  # noqa: BLE001
+            continue
+    return 0
+
+
 def check(token, user):
     """Looks at what Jellyfin added lately and puts the first date back on anything that was only a better copy"""
-    q = urllib.parse.urlencode(
-        {
-            "IncludeItemTypes": "Movie,Episode",
-            "Recursive": "true",
-            "SortBy": "DateCreated",
-            "SortOrder": "Descending",
-            "Limit": "400",
-            "Fields": "ProviderIds,DateCreated",
-            "EnableImages": "false",
-            "EnableUserData": "false",
-            "IsMissing": "false",
-        }
-    )
-    items = [it for it in (_get("/Items?" + q, token) or {}).get("Items") or [] if _real(it)]
     cut = time.time() - LOOK_BACK
     fresh = []
-    for it in items:
-        added = _when(it.get("DateCreated"))
-        if added < cut:
-            break
-        with _lock:
-            if abs(_checked.get(it["Id"], 0) - added) < 1:
-                continue
-        fresh.append((it, added))
+    for kind in ("Movie", "Episode"):
+        for it, added in _newest(token, kind, cut):
+            with _lock:
+                if abs(_checked.get(it["Id"], 0) - added) < 1:
+                    continue
+            fresh.append((it, added))
     if not fresh:
         return 0
 
@@ -382,7 +410,7 @@ def check(token, user):
         try:
             imports[sid] = _show_imports(sid, token, seasons)
         except Exception as e:  # noqa: BLE001
-            imports[sid] = {}
+            imports[sid] = None
             log(f"couldn't read Sonarr's history: {getattr(e, 'message', e)}")
 
     fixed, refresh = 0, set()
@@ -396,11 +424,17 @@ def check(token, user):
                 history = (imports.get(it.get("SeriesId")) or {}).get((it.get("ParentIndexNumber"), it.get("IndexNumber")), 0)
         except Exception as e:  # noqa: BLE001
             history = 0
+            unsure = True
             log(f"couldn't read Radarr's history: {getattr(e, 'message', e)}")
+        else:
+            unsure = False
+        if it.get("Type") == "Episode" and imports.get(it.get("SeriesId")) is None:
+            unsure = True
         best = min([d for d in (first, history) if d] or [added])
         final = added
         if best < added - SLACK:
-            if _set_date(it["Id"], best, token, user):
+            # Only counts once Jellyfin really kept the old date (it's read back); otherwise it's tried again next time
+            if _set_date(it["Id"], best, token, user) and abs(_date_now(it["Id"], token, user) - best) < 120:
                 final = best
                 fixed += 1
                 name = f"{it.get('SeriesName')} S{it.get('ParentIndexNumber')}E{it.get('IndexNumber')}" if it.get("Type") == "Episode" else it.get("Name")
@@ -409,6 +443,12 @@ def check(token, user):
                     refresh.add(it["SeriesId"])
                     if it.get("SeasonId"):
                         refresh.add(it["SeasonId"])
+            else:
+                _retry(it, best)
+                continue
+        elif unsure and not first and _tries(it["Id"]) < 3:
+            # Radarr / Sonarr couldn't be asked and nothing earlier is known yet: look again next time
+            continue
         _remember(keys, final)
         with _lock:
             _checked[it["Id"]] = final
@@ -417,10 +457,27 @@ def check(token, user):
     with _lock:
         _status["fixed"] = int(_status.get("fixed") or 0) + fixed
         # Forget checks of things that are long gone from the newest list
-        if len(_checked) > 5000:
-            for k in sorted(_checked, key=_checked.get)[: len(_checked) - 4000]:
+        if len(_checked) > 20000:
+            for k in sorted(_checked, key=_checked.get)[: len(_checked) - 16000]:
                 del _checked[k]
     return fixed
+
+
+_attempts = {}  # item id -> how many times it was looked at without an answer
+
+
+def _tries(item_id):
+    with _lock:
+        _attempts[item_id] = _attempts.get(item_id, 0) + 1
+        return _attempts[item_id] - 1
+
+
+def _retry(it, best):
+    """Jellyfin didn't keep the first date: try again next time, and give up (loudly) after a few goes"""
+    if _tries(it["Id"]) >= 3:
+        log(f"{it.get('Name')}: Jellyfin wouldn't keep its first date {time.strftime('%Y-%m-%d', time.gmtime(best))}")
+        with _lock:
+            _checked[it["Id"]] = _when(it.get("DateCreated"))
 
 
 def _loop():
