@@ -127,6 +127,13 @@ fun Modifier.glowFocus(
                                 }
                             }
                         }
+                        val edge = if (kids) null else look.edge
+                        if (edge != null) {
+                            // A theme's hard edge (Neon): two plain bars just outside the ring, right and bottom
+                            val far = EDGE_WIDTH.toPx()
+                            drawRect(edge, topLeft = Offset(size.width + ringPx, far), size = Size(far, size.height + ringPx))
+                            drawRect(edge, topLeft = Offset(far, size.height + ringPx), size = Size(size.width + ringPx, far))
+                        }
                         translate(-ringPx / 2f, -ringPx / 2f) {
                             drawOutline(ring, BenflixColors.Outline, style = Stroke(width = ringPx))
                         }
@@ -139,6 +146,7 @@ private const val GLOW_STEPS = 4
 private const val GLOW_ALPHA = .45f
 private val HALO_MAX = 6.dp
 private val FRAME_WIDTH = 1.5.dp
+private val EDGE_WIDTH = 4.dp
 
 /** Where the glow's gradient runs for a box of [size] (bottom-left to top-right, like the logo) */
 fun glowBrushFor(size: Size): Brush =
