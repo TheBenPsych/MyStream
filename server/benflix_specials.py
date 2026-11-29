@@ -404,6 +404,89 @@ def _jf_show_for(series, token):
     return None
 
 
+def _filed(token=None):
+    """Ben 2026-11-29: every anime movie that sits in a show's Specials, as TMDB number -> Jellyfin episode id,
+    whoever put it there (Glowfin's move, Sonarr, or by hand). Requests, ask pages and watch order use it so a
+    movie living in its show's Specials counts as here (Infinity Castle was Special 16 but Requests said ask)."""
+    token = token or _token()[0]
+
+    def fetch():
+        out = {}
+        with _lock:
+            for tmdb, n in (_state.get("moves") or {}).items():
+                if n.get("jf"):
+                    out[str(tmdb)] = n["jf"]
+        if not token:
+            return out
+        # (the anime lists are read by the helper's own look a minute after it starts; never wait on them here)
+        q = urllib.parse.urlencode(
+            {
+                "IncludeItemTypes": "Episode",
+                "Recursive": "true",
+                "ParentIndexNumber": "0",
+                "IsMissing": "false",
+                "Fields": "Path",
+                "EnableImages": "false",
+                "EnableUserData": "false",
+            }
+        )
+        try:
+            eps = _jget("/Items?" + q, token).get("Items") or []
+            shows = _jf_series(token)
+        except Exception:  # noqa: BLE001
+            return out
+        by_show = {}
+        for e in eps:
+            if e.get("ParentIndexNumber") not in (0, None) or e.get("LocationType") == "Virtual" or not e.get("Path"):
+                continue
+            by_show.setdefault(e.get("SeriesId"), []).append(e)
+        tvdb_of = {s.get("Id"): str((s.get("ProviderIds") or {}).get("Tvdb") or "") for s in shows}
+        specials = {}  # tvdb -> that show's specials in Jellyfin
+        for sid, lst in by_show.items():
+            if tvdb_of.get(sid, "").isdigit():
+                specials.setdefault(int(tvdb_of[sid]), []).extend(lst)
+        radarr = {}
+        try:
+            radarr = _radarr_by_tmdb() if _arr_ready() else {}
+        except Exception:  # noqa: BLE001
+            pass
+
+        def holds(e, n):
+            first = e.get("IndexNumber")
+            return first is not None and first <= n <= max(first, e.get("IndexNumberEnd") or first)
+
+        for tmdb, entries in (_lists.get("movies") or {}).items():
+            if str(tmdb) in out:
+                continue
+            r = radarr.get(tmdb) or {}
+            titles = [t for t in (r.get("title"), r.get("originalTitle")) if t]
+            for entry in entries:
+                lst = specials.get(entry["tvdb"]) or []
+                hit = None
+                if titles:
+                    best = max(lst, key=lambda e: max(_alike(t, e.get("Name")) for t in titles), default=None)
+                    if best is not None and max(_alike(t, best.get("Name")) for t in titles) >= 0.75:
+                        hit = best
+                if hit is None and entry.get("ep"):
+                    hit = next((e for e in lst if holds(e, entry["ep"])), None)
+                if hit is not None:
+                    out[str(tmdb)] = hit["Id"]
+                    break
+        # A movie that's in Movies AND already has its special (a double) is here too
+        with _lock:
+            ready = list(_view.get("ready") or [])
+        for row in ready:
+            if not row.get("has_file") or row["tmdb"] in out:
+                continue
+            lst = specials.get(int(row.get("tvdb") or 0)) or []
+            hit = next((e for e in lst if holds(e, int(row.get("ep") or 0))), None)
+            if hit is not None:
+                out[row["tmdb"]] = hit["Id"]
+        return out
+
+    return _cached("filed", "all", 600, fetch)
+
+
 def _playing_paths(token):
     try:
         status, body, _ = _jf("GET", "/Sessions?activeWithinSeconds=300", token=token)
@@ -690,6 +773,33 @@ def _after_move(note, token, back):
         except Exception as e:  # noqa: BLE001
             log(f"Jellyfin didn't hear about the move: {e}")
     _cache.pop(("radarr", "movies"), None)
+
+
+def _drop_double(row, token):
+    """Ben 2026-11-29: a movie that's in Movies and already in its show's Specials. Radarr deletes the Movies copy
+    (only that file) and stops watching for it, so the Specials copy is the one left."""
+    if row["file"] in _playing_paths(token):
+        return f"{row['movie']} is playing right now. Try again when it's done."
+    rid = row.get("radarr")
+    m = _arr("radarr", "GET", f"/api/v3/movie/{rid}") if rid else None
+    mf = (m or {}).get("movieFile") or {}
+    if not m or not mf.get("id"):
+        raise RuntimeError(f"Radarr doesn't have a file for {row['movie']}, so Glowfin won't touch it.")
+    if os.path.normpath(_local(mf.get("path")) or "") != os.path.normpath(row["file"]):
+        raise RuntimeError(f"Radarr's file for {row['movie']} isn't the one in Movies, so Glowfin won't touch it.")
+    m["monitored"] = False
+    _arr("radarr", "PUT", f"/api/v3/movie/{rid}", m)
+    _arr("radarr", "DELETE", f"/api/v3/moviefile/{mf['id']}")
+    try:
+        _jf("POST", "/Library/Media/Updated", token=token, body=json.dumps({"Updates": [{"Path": row["file"], "UpdateType": "Deleted"}]}).encode())
+    except Exception:  # noqa: BLE001
+        pass
+    for k in (("radarr", "movies"), ("jf", "movies"), ("filed", "all")):
+        _cache.pop(k, None)
+    with _lock:
+        _view["ready"] = [x for x in _view["ready"] if x["tmdb"] != row["tmdb"]]
+    log(f"removed the Movies double of {row['movie']} (kept {row['show']} Special {row['ep']})")
+    return f"Removed the Movies copy of {row['movie']}. It stays in {row['show']} as Special {row['ep']}."
 
 
 def _undo(tmdb, token):
@@ -1266,7 +1376,7 @@ def card():
         rows.append({"light": "bad", "t": f"{b['show']} special {b['ep']}: Jellyfin doesn't agree with TheTVDB", "s": b.get("problem") or f"TheTVDB says special {b['ep']} is \"{b['tvdb_title']}\".", "acts": [{"label": "Fix it", "do": f"fix:{key}"}]})
     for r in v["ready"]:
         if r.get("has_file"):
-            rows.append({"light": "warn", "t": f"{r['movie']} is in Movies and in {r['show']} Specials", "s": f"Special {r['ep']} already has a file, so the Movies copy is a double.", "acts": [{"label": "Keep in Movies", "do": f"keep:{r['tmdb']}"}]})
+            rows.append({"light": "warn", "t": f"{r['movie']} is in Movies and in {r['show']} Specials", "s": f"Special {r['ep']} already has a file, so the Movies copy is a double. Remove it to keep only the Specials copy.", "acts": [{"label": "Remove the Movies copy", "do": f"double:{r['tmdb']}"}, {"label": "Keep in Movies", "do": f"keep:{r['tmdb']}"}]})
         else:
             rows.append({"light": "warn", "t": f"{r['movie']} → {r['show']}", "s": f"Specials episode {r['ep']} on TheTVDB ({r.get('ep_title') or ''}), {r.get('where') or ''}".strip(" ,"), "acts": [{"label": "Move", "do": f"move:{r['tmdb']}"}, {"label": "Keep in Movies", "do": f"keep:{r['tmdb']}"}]})
     for h in heads[-5:]:
@@ -1362,6 +1472,13 @@ def card_do(do):
         return msg
     if kind == "fix":
         return _fix(rest, token)
+    if kind == "double":
+        r = next((x for x in ready if x["tmdb"] == rest and x.get("has_file")), None)
+        if not r:
+            return "That double is already gone."
+        msg = _drop_double(r, token)
+        _wake.set()
+        return msg
     return "Glowfin didn't understand that button."
 
 
@@ -1559,7 +1676,7 @@ def _piece_state(row, fmt, token, in_movies, radarr, series, eps_for):
         r = radarr.get(movie)
         with _lock:
             moved = str(movie) in (_state.get("moves") or {})
-        if str(movie) in in_movies or moved or (r and r.get("hasFile")):
+        if str(movie) in in_movies or moved or (r and r.get("hasFile")) or str(movie) in _filed(token):
             return {"state": "here", "ask": None}
         if r and r.get("monitored"):
             return {"state": "coming", "ask": None}
@@ -1728,7 +1845,9 @@ def route(method, path, query, read_json, is_admin, is_kids):
         if method == "GET" and path == "/api/specials/moved":
             with _lock:
                 moves = _state.get("moves") or {}
-                return 200, {"tmdb": sorted(moves.keys()), "items": {k: v.get("jf") for k, v in moves.items() if v.get("jf")}, "keep": list(_state.get("keep", []))}
+                keep = list(_state.get("keep", []))
+            items = {k: v for k, v in _filed().items() if k not in keep}
+            return 200, {"tmdb": sorted(set(moves.keys()) | set(items.keys())), "items": items, "keep": keep}
         if method == "GET" and path == "/api/specials/franchise":
             root = _root_for(query)
             if not root:

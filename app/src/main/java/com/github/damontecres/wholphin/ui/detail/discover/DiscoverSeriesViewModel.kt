@@ -67,6 +67,8 @@ class DiscoverSeriesViewModel
         private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
         // Glowfin Specials & bonus (Ben 2026-11-27): Tower's labels for the Specials choice, and "Get all specials"
         private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
+        // Ben 2026-11-29: anime split into other seasons on Glowfin (Demon Slayer's arcs) is still all here
+        private val showArrival: com.github.damontecres.wholphin.services.ShowArrival,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -372,6 +374,43 @@ class DiscoverSeriesViewModel
                     availability = status ?: SeerrAvailability.UNKNOWN,
                 )
             }
+            if (status == SeerrAvailability.AVAILABLE || status == SeerrAvailability.PARTIALLY_AVAILABLE) {
+                viewModelScope.launchIO { checkWholeShow() }
+            }
+        }
+
+        /**
+         * Ben 2026-11-29: Seerr matches seasons by number, so a show filed with other season splits (Demon Slayer's
+         * arcs: 4 seasons on Glowfin, 5 on TMDB) looked like it was missing one. When every aired episode is here,
+         * the aired seasons count as here and the show as all here.
+         */
+        private suspend fun checkWholeShow() {
+            try {
+                val tv =
+                    seerrService.api
+                        .getRaw("/tv/${item.id}")
+                        ?.let {
+                            kotlinx.serialization.json.Json
+                                .parseToJsonElement(it) as? kotlinx.serialization.json.JsonObject
+                        } ?: return
+                val jellyfinId = libraryTmdb.keys()["${SeerrItemType.TV.name}-${item.id}"]
+                if (showArrival.wholeShowHere(tv, jellyfinId) != true) return
+                val aired =
+                    com.github.damontecres.wholphin.services.ShowArrival
+                        .airedEpisodes(tv)
+                        .keys
+                _state.update {
+                    it.copy(
+                        seasonsHere = aired,
+                        availability =
+                            if (it.availability == SeerrAvailability.PARTIALLY_AVAILABLE) SeerrAvailability.AVAILABLE else it.availability,
+                    )
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.d(ex, "Whole show check")
+            }
         }
 
         fun requestOnClick() {
@@ -533,4 +572,6 @@ data class DiscoverSeriesState(
     val requestData: SeerrRequestData = SeerrRequestData(),
     val availability: SeerrAvailability = SeerrAvailability.UNKNOWN,
     val specials: SpecialsInfo? = null,
+    /** Seasons that are all here under another season split (Ben 2026-11-29), so no Ask button for them */
+    val seasonsHere: Set<Int> = emptySet(),
 )
