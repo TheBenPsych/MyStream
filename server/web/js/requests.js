@@ -809,13 +809,13 @@ B.manageTab = async (nav) => {
       const md = r.media || {}, at = Date.parse(r.createdAt || "") || 0;
       const since = Date.parse(r.updatedAt || r.createdAt || "") || at;
       // Ben 2026-11-26: the days only count once it's out plus 3 weeks of grace (Radarr / Sonarr can't find what isn't out)
-      const out = md.out || { notOut: false, on: null };
-      const from = out.on ? Math.max(since, out.on.getTime() + 21 * 86400000) : since;
-      const days = out.notOut ? -1 : Math.floor((Date.now() - from) / 86400000);
-      const notOut = r.status === 2 && md.status !== 5 && md.status !== 4 && out.notOut;
+      const rel = md.out || { notOut: false, on: null };
+      const from = rel.on ? Math.max(since, rel.on.getTime() + 21 * 86400000) : since;
+      const days = rel.notOut ? -1 : Math.floor((Date.now() - from) / 86400000);
+      const notOut = r.status === 2 && md.status !== 5 && md.status !== 4 && rel.notOut;
       const seasons = (r.seasons || []).map((x) => x.seasonNumber);
       const l = r.status === 1 ? "needs" : r.status === 3 ? "no" : md.status === 5 ? "ready" : r.status === 4 || (md.status !== 4 && days >= MG_STUCK_DAYS) ? "stuck" : "way";
-      const outPill = notOut ? { k: "asked", w: out.on ? `Not out yet · out ${out.on.toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Not out yet" } : null;
+      const outPill = notOut ? { k: "asked", w: rel.on ? `Not out yet · out ${rel.on.toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Not out yet" } : null;
       out.push({
         key: "seerr:" + r.id, src: "seerr", id: r.id, lane: l, at, title: md.title || md.name || "Name not found",
         who: (r.requestedBy && (r.requestedBy.displayName || r.requestedBy.jellyfinUsername)) || "Someone",
