@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
 import kotlin.coroutines.cancellation.CancellationException
@@ -131,6 +132,11 @@ class DiscoverMovieViewModel
                     backdrop.value = discoveredItem.backDropUrl ?: backdrop.value
 
                     updateCanCancel()
+                    // Ben 2026-11-29: an anime movie living in its show's Specials is here, even when Seerr says not
+                    viewModelScope.launchIO {
+                        val id = libraryTmdb.keys()["${SeerrItemType.MOVIE.name}-${item.id}"]
+                        if (id != null) _state.update { it.copy(libraryId = id) }
+                    }
 
                     viewModelScope.launchIO {
                         val rating =
@@ -212,6 +218,24 @@ class DiscoverMovieViewModel
         ) {
             viewModelScope.launchDefault {
                 goToButtonDiscover(mediaInfo, type, context, navigationManager)
+            }
+        }
+
+        /** Opens what's on Glowfin for this movie: the movie itself, or its Specials episode in the show */
+        fun goToLibrary(id: java.util.UUID) {
+            viewModelScope.launchIO {
+                try {
+                    val type =
+                        api.userLibraryApi
+                            .getItem(id)
+                            .content.type
+                    navigationManager.navigateTo(Destination.MediaItem(itemId = id, type = type))
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Couldn't open %s", id)
+                    showToast(context, "Couldn't open it on Glowfin right now.")
+                }
             }
         }
 
@@ -329,4 +353,6 @@ data class DiscoverMovieState(
     val canCancelRequest: Boolean = false,
     val profileLoading: LoadingState = LoadingState.Pending,
     val requestData: SeerrRequestData = SeerrRequestData(),
+    /** On Glowfin per Jellyfin (a Movies item, or an anime movie in its show's Specials), when Seerr lags */
+    val libraryId: java.util.UUID? = null,
 )

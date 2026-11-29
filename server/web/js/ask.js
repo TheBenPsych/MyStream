@@ -214,8 +214,12 @@
     const isMovie = type === "movie";
     const t = d.title || d.name || "";
     const year = (d.releaseDate || d.firstAirDate || "").slice(0, 4);
-    const status = d.mediaInfo ? d.mediaInfo.status : 1;
-    const jfId = d.mediaInfo && d.mediaInfo.jellyfinMediaId;
+    const lib = await B.libTmdb().catch(() => new Map());
+    if (!B.alive(nav)) return;
+    // Ben 2026-11-29: an anime movie that lives in its show's Specials is here, even when Seerr says it isn't
+    const inLib = isMovie ? lib.get("movie:" + id) : null;
+    const status = inLib ? 5 : d.mediaInfo ? d.mediaInfo.status : 1;
+    const jfId = inLib || (d.mediaInfo && d.mediaInfo.jellyfinMediaId);
     const kids = !!(B.me && B.me.kids);
     const admin = !!(B.me && B.me.admin);
     const here = status === 5 || status === 4;
@@ -233,7 +237,12 @@
     let gapButton = null;
     if (here && !kids && !isMovie) {
       const asked = new Set(((d.mediaInfo && d.mediaInfo.seasons) || []).filter((s) => s.status >= 2).map((s) => s.seasonNumber));
-      const open = (d.seasons || []).filter((s) => s.seasonNumber > 0 && !asked.has(s.seasonNumber));
+      // Ben 2026-11-29: when every aired episode is here under another season split (Demon Slayer's arcs),
+      // only seasons that haven't aired yet can be missing
+      const whole = await B.showComplete(id).catch(() => false);
+      if (!B.alive(nav)) return;
+      const aired = whole ? B.airedEpisodes(d) : {};
+      const open = (d.seasons || []).filter((s) => s.seasonNumber > 0 && !asked.has(s.seasonNumber) && !aired[s.seasonNumber]);
       const comes = open.length === 1 && open[0].airDate && open[0].airDate.slice(0, 10) > new Date().toISOString().slice(0, 10) ? dayOf(open[0].airDate) : null;
       if (open.length) {
         gapButton = {
@@ -242,7 +251,7 @@
           note: comes ? `Comes out ${nearDay(comes)}. Ask now and it shows up when it airs.` : open.length === 1 ? "This season isn't on Glowfin yet" : "These seasons aren't on Glowfin yet",
           onClick: ask,
         };
-      } else if (status === 4) gapButton = { label: "Ask for the rest", icon: "plus", note: "Some of it isn't on Glowfin yet", onClick: ask };
+      } else if (status === 4 && !whole) gapButton = { label: "Ask for the rest", icon: "plus", note: "Some of it isn't on Glowfin yet", onClick: ask };
     }
     const videos = (d.relatedVideos || []).filter((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"));
     const trailer = videos.find((v) => v.type === "Trailer") || videos[0];

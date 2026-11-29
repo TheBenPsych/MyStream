@@ -47,6 +47,7 @@ const airedEpisodes = (tv) => {
   });
   return out;
 };
+B.airedEpisodes = airedEpisodes;
 // true = the whole show is here, false = here but missing aired episodes (cached per show for 10 minutes)
 B.showComplete = (tmdbId) => B.cached("show-here-" + tmdbId, 600000, async () => {
   const tv = await seerr("/tv/" + tmdbId).catch(() => null);
@@ -177,6 +178,13 @@ B.askPanel = async (type, id) => {
     const jfId = d.mediaInfo && d.mediaInfo.jellyfinMediaId;
     // Ben 2026-11-28: a show that's here can still be missing a season (Edgerunners season 2), so the season
     // picker shows whenever a season isn't asked for or on Glowfin yet
+    // Ben 2026-11-29: anime split into different seasons on Glowfin (Demon Slayer's arcs) has every aired
+    // episode here even when Seerr can't match a season by number, so those seasons count as here
+    const wholeHere = type === "tv" && status >= 4 && (await B.libTmdb().then(() => B.showComplete(id)).catch(() => false));
+    if (wholeHere) {
+      const aired = airedEpisodes(d);
+      seasons.forEach((s) => { if (aired[s.seasonNumber]) have.add(s.seasonNumber); });
+    }
     const someOpen = seasons.some((s) => !have.has(s.seasonNumber));
     // Glowfin Specials & bonus (Ben 2026-11-27): Seerr's season 0, last, only when ticked on its own.
     // Tower gets the ones that are part of the story first ("Get all specials" for every one).
@@ -188,8 +196,8 @@ B.askPanel = async (type, id) => {
       <h3>${esc(t)}</h3><p class="dim">${esc([year, type === "tv" ? "Show" : "Movie", d.runtime ? B.len(d.runtime) : "", (d.genres || []).slice(0, 3).map((g) => g.name).join(", "), d.originalLanguage && d.originalLanguage !== "en" ? "Spoken in " + B.langName(d.originalLanguage) : ""].filter(Boolean).join(" · "))}</p>
       ${d.voteAverage ? `<div class="scores"><span data-s="user"><b>${d.voteAverage.toFixed(1)}</b>TMDB</span></div>` : ""}
       <p>${esc(d.overview || "")}</p>
-      ${status === 5 && jfId && spOpen && !someOpen ? `<a class="btn white" href="#/show/${jfId}">${I("play")} It's on Glowfin</a><h4 style="margin:16px 0 8px">Ask for its specials</h4>${spHtml.replace('class="opt"', 'class="opt on"').replace(" hidden title", " title")}<div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for them</button></div>`
-        : status === 5 && jfId && !someOpen ? `<a class="btn white" href="#/${type === "tv" ? "show" : "movie"}/${jfId}">${I("play")} It's on Glowfin</a>`
+      ${(status === 5 || wholeHere) && jfId && spOpen && !someOpen ? `<a class="btn white" href="#/show/${jfId}">${I("play")} It's on Glowfin</a><h4 style="margin:16px 0 8px">Ask for its specials</h4>${spHtml.replace('class="opt"', 'class="opt on"').replace(" hidden title", " title")}<div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for them</button></div>`
+        : (status === 5 || wholeHere) && jfId && !someOpen ? `<a class="btn white" href="#/${type === "tv" ? "show" : "movie"}/${jfId}">${I("play")} It's on Glowfin</a>`
         : `<h4 style="margin:16px 0 8px">Ask for ${esc(t)}</h4>${seasons.length > 1 ? `<div class="acts" style="justify-content:flex-start;margin-bottom:8px"><button class="chip on" data-sall>All seasons</button><button class="chip" data-severy title="All of them now, and each new season when it comes out">Every new season from now on</button><button class="chip" data-slast>${esc((seasons.filter((s) => !have.has(s.seasonNumber)).slice(-1)[0] || {}).name || "Newest season")} only</button></div>` : ""}${seasons.length ? `<h4 class="dim" style="margin:8px 0 8px">Or pick seasons</h4>${seasons.map((s) => `<button class="opt ${have.has(s.seasonNumber) ? "" : "on"}" data-season="${s.seasonNumber}" ${have.has(s.seasonNumber) ? "disabled" : ""}>${esc(s.name || "Season " + s.seasonNumber)}<small>${have.has(s.seasonNumber) ? "Asked or on Glowfin" : (s.episodeCount || "") + " episodes"}</small></button>`).join("")}${spHtml}` : ""}
         ${status === 2 || status === 3 ? `<p>${B.rqPillHtml(status === 3 ? { k: "looking", w: "Still looking" } : { k: "asked", w: "Asked · waiting for Ben" })}</p>` : ""}
         <div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for it</button>${B.reqForHtml()}</div>`}`;

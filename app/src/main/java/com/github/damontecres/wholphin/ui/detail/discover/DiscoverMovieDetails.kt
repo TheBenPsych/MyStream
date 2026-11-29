@@ -110,8 +110,10 @@ fun DiscoverMovieDetails(
                         )
                 },
                 goToOnClick = {
-                    viewModel.goTo(movie.mediaInfo, BaseItemKind.MOVIE)
+                    val inLibrary = state.libraryId
+                    if (inLibrary != null) viewModel.goToLibrary(inLibrary) else viewModel.goTo(movie.mediaInfo, BaseItemKind.MOVIE)
                 },
+                inLibrary = state.libraryId != null,
                 moreOnClick = {},
                 onLongClickPerson = { index, person -> },
                 onLongClickSimilar = { index, similar ->
@@ -178,6 +180,7 @@ fun DiscoverMovieDetailsContent(
     onLongClickSimilar: (Int, DiscoverItem) -> Unit,
     modifier: Modifier = Modifier,
     backdropUrl: String? = null,
+    inLibrary: Boolean = false,
 ) {
     // Benflix: Ben couldn't find it, so the Ask button becomes a "Couldn't find it" label
     val cantFindKeys by CantFindBlocked.keys.collectAsState()
@@ -220,7 +223,9 @@ fun DiscoverMovieDetailsContent(
         story = movie.overview,
         info = info,
         backdropUrl = backdropUrl,
-        availability = SeerrAvailability.from(movie.mediaInfo?.status) ?: SeerrAvailability.UNKNOWN,
+        // Ben 2026-11-29: on Glowfin per Jellyfin (an anime movie in its show's Specials too) even when Seerr lags
+        availability =
+            if (inLibrary) SeerrAvailability.AVAILABLE else SeerrAvailability.from(movie.mediaInfo?.status) ?: SeerrAvailability.UNKNOWN,
         isAdmin = isAdmin,
         canRequest = userConfig.canRequestMovies,
         canCancel = canCancel,

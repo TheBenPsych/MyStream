@@ -85,6 +85,7 @@ fun DiscoverSeriesDetails(
                 rating = state.rating,
                 canCancel = state.canCancelRequest,
                 seasons = state.seasons,
+                seasonsHere = state.seasonsHere,
                 people = state.people,
                 similar = state.similar,
                 recommended = state.recommended,
@@ -211,6 +212,7 @@ fun DiscoverSeriesDetailsContent(
     onLongClickSimilar: (Int, DiscoverItem) -> Unit,
     modifier: Modifier = Modifier,
     backdropUrl: String? = null,
+    seasonsHere: Set<Int> = emptySet(),
 ) {
     // Benflix: Ben couldn't find it, so the Ask button becomes a "Couldn't find it" label
     val cantFindKeys by CantFindBlocked.keys.collectAsState()
@@ -244,9 +246,11 @@ fun DiscoverSeriesDetailsContent(
         }
     // Ben 2026-11-28: seasons not asked for or on Glowfin yet, so a show that's here can still ask for them
     val openSeasons =
-        remember(seasons) {
+        remember(seasons, seasonsHere) {
             seasons
                 .filter { (it.season.seasonNumber ?: 0) > 0 && it.editable && it.availability == SeerrAvailability.UNKNOWN }
+                // Ben 2026-11-29: all here under another season split (Demon Slayer's arcs)
+                .filter { it.season.seasonNumber !in seasonsHere }
                 .map { (it.season.name?.takeIf { n -> n.isNotBlank() } ?: "Season ${it.season.seasonNumber}") to it.season.airDate }
         }
     RequestTitlePage(
