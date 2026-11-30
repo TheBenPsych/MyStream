@@ -418,9 +418,13 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         if (finishing) {
+                            com.github.damontecres.wholphin.ui.touch
+                                .TapCover()
                             com.github.damontecres.wholphin.ui
                                 .FinishingUpdateScreen(onDone = { finishing = false })
                         } else if (showIntro) {
+                            com.github.damontecres.wholphin.ui.touch
+                                .TapCover()
                             BenflixIntro(onFinished = { showIntro = false })
                         }
                     }
