@@ -124,6 +124,10 @@ private fun findTarget(
     at: Offset,
 ): SemanticsNode? {
     if (!node.boundsInWindow.contains(at)) return null
+    // Ben 2026-11-29: tapping Demon Slayer opened Steins;Gate 0. Rows build the next few posters (and keep the
+    // last few) before they're on screen; those sit in the tree unplaced, at a stale spot that can be right
+    // under the finger. Only what's really laid out on screen can be pressed.
+    if (!node.isShown()) return null
     for (child in node.children.asReversed()) {
         findTarget(child, at)?.let { return it }
     }
@@ -193,3 +197,14 @@ private val OK_KEYS =
         AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
         AndroidKeyEvent.KEYCODE_BUTTON_A,
     )
+
+/** False when this node (or any layout above it) was built but isn't placed on screen right now */
+private fun SemanticsNode.isShown(): Boolean {
+    if (!layoutInfo.isAttached || layoutInfo.isDeactivated) return false
+    var info: androidx.compose.ui.layout.LayoutInfo? = layoutInfo
+    while (info != null) {
+        if (!info.isPlaced) return false
+        info = info.parentInfo
+    }
+    return true
+}
