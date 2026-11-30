@@ -35,6 +35,7 @@ _first = {}  # key -> earliest arrival (seconds since 1970)
 _checked = {}  # item id -> its date added when it was last checked (so each copy is only looked at once)
 _arr_cache = {}  # "radarr"/"sonarr" -> (time, {lookup key -> id})
 _series_keys = {}  # Jellyfin show id -> its keys
+_gone = {}  # key -> when the nightly read first found nothing in the library with it (so a title asked for again is new)
 _log_lines = []
 _status = {"fixed": 0, "last_check": None, "last_seed": None, "problem": None}
 
@@ -42,6 +43,8 @@ EVERY = 300  # seconds between looks at the newest things
 LOOK_BACK = 45 * 86400  # only things Jellyfin added in the last 45 days are checked
 SLACK = 6 * 3600  # an earlier date has to be at least this much earlier to count as an upgrade
 SEED_EVERY = 86400
+GONE_FORGET = 30 * 86400  # a title gone from the library this long, then back, is a new arrival again
+NOT_NAMED_YET = 1800  # a movie Jellyfin hasn't matched yet is looked at again for this long before Tower settles
 
 
 def log(text):
@@ -94,6 +97,8 @@ def _save():
     with _lock:
         first, checked = dict(_first), dict(_checked)
         stats = dict(_status)
+        gone = dict(_gone)
+    _write("gone.json", gone)
     _write("first-arrivals.json", first)
     _write("checked.json", checked)
     _write("status.json", stats)
@@ -110,6 +115,7 @@ def start(jellyfin_call, admin, tools=None):
     with _lock:
         _first.update(_read("first-arrivals.json", {}) or {})
         _checked.update(_read("checked.json", {}) or {})
+        _gone.update(_read("gone.json", {}) or {})
         _status.update(_read("status.json", {}) or {})
     threading.Thread(target=_loop, name="arrivals", daemon=True).start()
     log(f"ready ({len(_first)} first arrivals remembered)")
@@ -173,7 +179,9 @@ def _show_keys(series_id, token):
             keys = [f"s:{k}:{p[k]}" for k in ("tvdb", "tmdb", "imdb") if p.get(k)] + keys
     except Exception:  # noqa: BLE001
         pass
-    _series_keys[series_id] = keys
+    # (a show Jellyfin hasn't matched yet is asked about again next time, not remembered without its numbers)
+    if len(keys) > 1:
+        _series_keys[series_id] = keys
     return keys
 
 
@@ -208,6 +216,21 @@ def _remember(keys, when):
                 _first[k] = when
 
 
+def _back_after_long(keys):
+    """Deep check 2026-11-29: first dates were kept for good, so a movie deleted long ago and asked for again got
+    its old date back and never showed in Recently added. When everything Tower knew it by has been gone from the
+    library for a month or more, the old date is forgotten and it's a new arrival. Returns True when that happened."""
+    now = time.time()
+    with _lock:
+        known = [k for k in keys if k in _first]
+        if not known or not all(k in _gone and now - _gone[k] > GONE_FORGET for k in known):
+            return False
+        for k in known:
+            _first.pop(k, None)
+            _gone.pop(k, None)
+    return True
+
+
 def _real(it):
     """A real file (not a missing episode Jellyfin only knows about)"""
     return it.get("LocationType") != "Virtual" and not it.get("IsMissing") and it.get("DateCreated")
@@ -219,6 +242,7 @@ def _real(it):
 def seed(token):
     """Remembers the date added of every movie and episode in the library"""
     start_at, page, n = 0, 1000, 0
+    present = set()
     while True:
         q = urllib.parse.urlencode(
             {
@@ -235,13 +259,25 @@ def seed(token):
         items = (_get("/Items?" + q, token) or {}).get("Items") or []
         for it in items:
             if _real(it):
-                _remember(_keys(it, token), _when(it.get("DateCreated")))
+                keys = _keys(it, token)
+                present.update(keys)
+                _remember(keys, _when(it.get("DateCreated")))
                 n += 1
         if len(items) < page:
             break
         start_at += page
     with _lock:
         _status["last_seed"] = int(time.time())
+        if n:
+            # What's in the library tonight, and what Tower remembers that isn't (see _back_after_long)
+            now = time.time()
+            for k in _first:
+                if k in present:
+                    _gone.pop(k, None)
+                else:
+                    _gone.setdefault(k, now)
+            for k in [k for k in _gone if k not in _first]:
+                del _gone[k]
     log(f"read the whole library ({n} movies and episodes)")
 
 
@@ -416,9 +452,19 @@ def check(token, user):
     fixed, refresh = 0, set()
     for it, added in fresh:
         keys = _keys(it, token)
+        # Deep check 2026-11-29: a movie looked at in the moments before Jellyfin worked out which movie it is has
+        # no numbers yet. Tower saw nothing earlier, marked it done and never looked again. Now it waits.
+        if it.get("Type") == "Movie" and not _ids(it.get("ProviderIds")) and time.time() - added < NOT_NAMED_YET:
+            continue
+        if it.get("Type") == "Episode" and not keys:
+            if time.time() - added < NOT_NAMED_YET:
+                continue
+        returned = _back_after_long(keys)
         first = _earliest(keys)
         try:
-            if it.get("Type") == "Movie":
+            if returned:
+                history = 0  # Radarr and Sonarr still remember the copy from long ago: that's the old one
+            elif it.get("Type") == "Movie":
                 history = _movie_first_import(it)
             else:
                 history = (imports.get(it.get("SeriesId")) or {}).get((it.get("ParentIndexNumber"), it.get("IndexNumber")), 0)
@@ -428,7 +474,7 @@ def check(token, user):
             log(f"couldn't read Radarr's history: {getattr(e, 'message', e)}")
         else:
             unsure = False
-        if it.get("Type") == "Episode" and imports.get(it.get("SeriesId")) is None:
+        if it.get("Type") == "Episode" and imports.get(it.get("SeriesId")) is None and not returned:
             unsure = True
         best = min([d for d in (first, history) if d] or [added])
         final = added

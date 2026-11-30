@@ -410,11 +410,16 @@ fun BenflixRail(
     }
 
     // ☰ Menu opens the rail on the place you're in; holding ☰ opens your profile panel
+    // Deep check 2026-11-29: the menu now outlives the pages, but it is built again after every full-screen page
+    // (a video, a game). The counts are kept, so an old ☰ press opened the menu again after every video, and an
+    // old hold sent you to your profile page. Only a press made since this menu was built counts.
+    val openSeen = remember { control.openRequests }
+    val profileSeen = remember { control.profileRequests }
     LaunchedEffect(control.openRequests) {
-        if (control.openRequests > 0) focusCurrent()
+        if (control.openRequests > openSeen) focusCurrent()
     }
     LaunchedEffect(control.profileRequests) {
-        if (control.profileRequests > 0) openProfilePanel()
+        if (control.profileRequests > profileSeen) openProfilePanel()
     }
     // One side menu for the whole app (Ben 2026-11-27): it outlives the pages, so the waits below always look at
     // the page showing now and not the one that was showing when they started

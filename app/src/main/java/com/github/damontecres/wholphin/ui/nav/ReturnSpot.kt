@@ -11,7 +11,9 @@ import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusRequesterModifierNode
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.requestFocus
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireLayoutCoordinates
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import kotlinx.coroutines.delay
@@ -27,10 +29,15 @@ object ReturnSpot {
     /** The card the remote is on now (set by the cards themselves) */
     @Volatile var focusedKey: String? = null
 
-    /** Page (and how deep it sits in the back stack) to the card that was left there */
-    private val left = HashMap<Pair<Int, Destination>, String>()
+    /** How far down the screen that card is (the same title can sit in two rows) */
+    @Volatile var focusedY: Float? = null
+
+    /** Page (and how deep it sits in the back stack) to the card that was left there, and how far down it was */
+    private val left = HashMap<Pair<Int, Destination>, Pair<String, Float?>>()
 
     @Volatile private var wanted: String? = null
+
+    @Volatile private var wantedY: Float? = null
 
     @Volatile private var wantedAt = 0L
 
@@ -49,7 +56,7 @@ object ReturnSpot {
         val player = opening is Destination.Playback || opening is Destination.PlaybackList
         synchronized(left) {
             if (key != null && !player && LastRemoteKey.pressedRecently(REMOTE_MS)) {
-                left[depth to page] = key
+                left[depth to page] = key to focusedY
             } else {
                 left.remove(depth to page)
             }
@@ -61,10 +68,11 @@ object ReturnSpot {
         page: Destination?,
         depth: Int,
     ) {
-        val key = synchronized(left) { if (page == null) null else left.remove(depth to page) }
+        val spot = synchronized(left) { if (page == null) null else left.remove(depth to page) }
         claimed = false
         wantedAt = now()
-        wanted = key
+        wantedY = spot?.second
+        wanted = spot?.first
     }
 
     /** The back stack was thrown away (Home, the side menu, a new profile) */
@@ -74,6 +82,16 @@ object ReturnSpot {
     }
 
     internal fun wants(key: String): Boolean = wanted == key && now() - wantedAt < FRESH_MS && LastRemoteKey.pressAt <= wantedAt
+
+    /**
+     * Deep check 2026-11-29: the same title can be in two rows (Keep watching and Recently added), and Back put the
+     * remote on whichever copy was built first. True when a card at [y] is in a different row from the one opened,
+     * so it lets the copy in the right row go first.
+     */
+    internal fun otherRow(y: Float?): Boolean {
+        val want = wantedY ?: return false
+        return y != null && kotlin.math.abs(y - want) > ROW_SLOP_PX
+    }
 
     internal fun claimedBy(key: String) {
         if (wanted == key) claimed = true
@@ -103,6 +121,7 @@ object ReturnSpot {
             0L
         }
 
+    private const val ROW_SLOP_PX = 48f
     private const val FRESH_MS = 4_000L
     private const val REMOTE_MS = 5_000L
     private const val SETTLE_MS = 900L
@@ -145,7 +164,9 @@ private class ReturnHereNode(
             var tries = 0
             while (tries++ < TRIES && ReturnSpot.wants(key)) {
                 // The same title can be in two rows: the first one to take it wins
-                if (!has && ReturnSpot.focusedKey != key) requestFocus()
+                // (a copy in another row waits a few tries for the copy in the row that was opened)
+                val wait = tries <= OTHER_ROW_TRIES && ReturnSpot.otherRow(y())
+                if (!has && !wait && ReturnSpot.focusedKey != key) requestFocus()
                 if (has || ReturnSpot.focusedKey == key) ReturnSpot.claimedBy(key)
                 delay(AGAIN_MS)
             }
@@ -157,6 +178,7 @@ private class ReturnHereNode(
         val item = item
         if (has) {
             ReturnSpot.focusedKey = key
+            ReturnSpot.focusedY = y()
             if (item != null) RemoteShortcuts.focused = item
         } else {
             if (ReturnSpot.focusedKey == key) ReturnSpot.focusedKey = null
@@ -171,7 +193,16 @@ private class ReturnHereNode(
         }
     }
 
+    /** How far down the screen this card is, or null when it isn't laid out */
+    private fun y(): Float? =
+        try {
+            if (isAttached) requireLayoutCoordinates().takeIf { it.isAttached }?.positionInRoot()?.y else null
+        } catch (_: Exception) {
+            null
+        }
+
     private companion object {
+        const val OTHER_ROW_TRIES = 3
         const val FIRST_MS = 60L
         const val AGAIN_MS = 150L
         const val TRIES = 7

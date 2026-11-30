@@ -342,10 +342,13 @@ B.seriesNextEp = (seriesId) => B.nextEpisode(seriesId)
   .then((ep) => ep || B.get(`/Shows/${seriesId}/Episodes?UserId=${B.uid()}&Limit=1`).then((x) => (x.Items || [])[0]).catch(() => null));
 B.cache = {};
 B.cached = async (key, ms, fn) => {
-  const c = B.cache[key];
+  const box = B.cache;
+  const c = box[key];
   if (c && Date.now() - c.t < ms) return c.v;
   const v = await fn();
-  B.cache[key] = { t: Date.now(), v };
+  // Deep check 2026-11-29: an answer still on its way when someone picked another profile (which empties this)
+  // was kept for the new person. It's only kept when nothing was emptied while it was fetched.
+  if (box === B.cache) box[key] = { t: Date.now(), v };
   return v;
 };
 

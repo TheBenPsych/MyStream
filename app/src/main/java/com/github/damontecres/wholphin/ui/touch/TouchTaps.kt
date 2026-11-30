@@ -91,11 +91,30 @@ fun Modifier.touchTaps(): Modifier =
             }
     }
 
+/**
+ * Deep check 2026-11-29: the tap finder only looks for buttons, so a full-screen cover that isn't a button (the
+ * opening animation, "Finishing the update") let taps through to buttons hidden behind it. While one of those
+ * is showing, taps press nothing.
+ */
+object TapCovers {
+    @Volatile var showing = 0
+}
+
+/** Put this inside a full-screen cover: finger taps press nothing while it is on screen */
+@Composable
+fun TapCover() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        TapCovers.showing++
+        onDispose { TapCovers.showing = (TapCovers.showing - 1).coerceAtLeast(0) }
+    }
+}
+
 private fun pressAt(
     view: android.view.View,
     at: Offset,
     long: Boolean,
 ) {
+    if (TapCovers.showing > 0) return
     val root = (view as? RootForTest)?.semanticsOwner?.unmergedRootSemanticsNode ?: return
     val node = findTarget(root, at) ?: return
     if (long) {
