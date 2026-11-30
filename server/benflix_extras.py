@@ -322,6 +322,8 @@ def labels(series):
                 "before_s": e.get("airsBeforeSeasonNumber"),
                 "before_e": e.get("airsBeforeEpisodeNumber"),
                 "after_s": e.get("airsAfterSeasonNumber"),
+                "runtime": e.get("runtime") or 0,
+                "air": str(e.get("airDate") or "")[:10],
             }
         return out
 
@@ -1188,7 +1190,7 @@ def _answer(key, choice):
         n = int(choice)
         sp = labels(series).get(n) or {"title": f"Special {n}"}
         dst = f"{root}/Specials/{_safe(series.get('title'))} - S00E{n:02d} - {_safe(sp['title'])}{ext}"
-        what = f"special {n}"
+        what = f"special {n} ({sp['title']})"
     res = _run_ops([{"do": "link", "src": a["src"], "dst": dst}]).get(dst, "")
     if not str(res).startswith(("linked", "copied", "there")):
         return f"Couldn't file it: {res}"
@@ -1276,6 +1278,33 @@ def _progress():
     return rows
 
 
+_open = set()  # "Which one is this?" questions showing the show's whole specials list (Ben 2026-11-30)
+LABEL_WORDS = {"story": "Part of the story", "nice": "Nice to have", "skip": "Extra"}
+
+
+def _special_rows(key, lab):
+    """One row per TheTVDB special, each with a "This one" button, so Ben can say which special a video is"""
+    guess = next((n for n in sorted(lab) if lab[n].get("label") == "story" and not lab[n].get("have") and (lab[n].get("runtime") or 20) >= 20), None)
+    rows = []
+    for n in sorted(lab)[:30]:
+        sp = lab[n]
+        bits = []
+        if sp.get("runtime"):
+            bits.append(f"{sp['runtime']} min")
+        if sp.get("air"):
+            try:
+                bits.append(time.strftime("%b %d, %Y", time.strptime(sp["air"], "%Y-%m-%d")).replace(" 0", " "))
+            except ValueError:
+                pass
+        bits.append(LABEL_WORDS.get(sp.get("label"), "Special"))
+        if sp.get("have"):
+            bits.append("You already have this one")
+        elif n == guess:
+            bits.append("Best guess")
+        rows.append({"light": "ok" if n == guess else "off", "t": f"Special {n} · {sp.get('title') or ''}".strip(" ·"), "s": " · ".join(bits), "acts": [{"label": "This one", "do": f"pick:{key}:{n}"}]})
+    return rows
+
+
 def card():
     with _lock:
         asks = {k: dict(v) for k, v in (_state.get("asks") or {}).items()}
@@ -1288,9 +1317,17 @@ def card():
     by_id = {s.get("id"): s for s in _series_all()} if _ready() else {}
     for key, a in list(asks.items())[:12]:
         lab = labels(by_id[a["series"]]) if a.get("series") in by_id else {}
+        what = f"{a.get('show')}: which one is this?"
+        sub = f"{os.path.basename(a['file'])}. {a.get('why') or ''}".strip()
+        if key in _open and lab:
+            rows.append({"light": "warn", "t": what, "s": f"{os.path.basename(a['file'])}. Pick the special it is below.", "acts": [{"label": "Close the list", "do": f"close:{key}"}]})
+            rows += _special_rows(key, lab)
+            continue
         acts = [{"label": f"Special {n}: {(lab.get(n) or {}).get('title', '')}"[:60], "do": f"pick:{key}:{n}"} for n in a.get("choices") or []]
+        if lab:
+            acts.append({"label": "Pick which special", "do": f"list:{key}"})
         acts += [{"label": "It's a bonus video", "do": f"bonus:{key}"}, {"label": "Leave it", "do": f"leave:{key}"}]
-        rows.append({"light": "warn", "t": f"{a.get('show')}: which one is this?", "s": f"{os.path.basename(a['file'])}. {a.get('why') or ''}".strip(), "acts": acts})
+        rows.append({"light": "warn", "t": what, "s": sub, "acts": acts})
     rows += _progress()
     for tvdb, sh in sorted(shows.items(), key=lambda x: -float(x[1].get("at") or 0))[:12]:
         s = next((x for x in by_id.values() if str(x.get("tvdbId")) == tvdb), None)
@@ -1347,10 +1384,20 @@ def card_do(do):
         _save()
         return "Pack hunting is on." if do == "hunt:on" else "Pack hunting is off. Finished packs are still sorted."
     kind, _, rest = do.partition(":")
+    if kind == "list":
+        _open.add(rest)
+        return "Here are the show's specials. Press This one on the right one."
+    if kind == "close":
+        _open.discard(rest)
+        return "Closed the list."
     if kind == "pick":
         key, _, n = rest.partition(":")
+        if not n.isdigit():
+            return "Glowfin didn't understand that button."
+        _open.discard(key)
         return _answer(key, n)
     if kind in ("bonus", "leave"):
+        _open.discard(rest)
         return _answer(rest, kind)
     return "Glowfin didn't understand that button."
 
