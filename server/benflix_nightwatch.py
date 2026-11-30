@@ -33,6 +33,11 @@ GROUP_STRIKES = 2
 PROFILE_NAME = "Glowfin: skipped groups"
 SKIP_APPS = ("benflix-games", "harbor", "mariadb", "mysql", "postgres", "redis", "valkey", "mongo")
 UPDATES_PER_NIGHT = 4
+# Deep check 2026-11-29 (Ben: "fix all"): these never update by themselves. A big new Jellyfin, Sonarr or Radarr
+# rewrites its own library notes, which putting the old version back can't undo, and Glowfin has to match Jellyfin.
+# Game servers may have people playing (Tower only knows who is watching). Ben updates these in Unraid when he chooses.
+HOLD_APPS = ("jellyfin", "sonarr", "radarr", "lidarr", "prowlarr", "bazarr", "seerr", "tdarr", "qbittorrent", "nginx", "npm", "tailscale",
+             "minecraft", "palworld", "valheim", "crafty", "pterodactyl", "wings", "pelican", "amp", "gameserver", "steamcmd")
 
 _lock = threading.Lock()
 _dir = None
@@ -42,7 +47,7 @@ _tools = None  # benflix_server_tools
 _paused = {}  # session id -> first time seen paused
 _let_go = set()  # play session ids already let go
 _fronted = {}  # torrent hash -> time it was moved to the front
-_state = {"drives": {}, "lost": [], "updates": [], "updates_on": True, "groups": {}, "skipped": [], "drive_note": ""}
+_state = {"drives": {}, "lost": [], "updates": [], "updates_on": True, "groups": {}, "skipped": [], "drive_note": "", "held": [], "signin_bad": False}
 
 
 def log(text):
@@ -258,7 +263,11 @@ def check_lost():
     for p, v in gone.items():
         for d in v.get("d") or []:
             by_disk.setdefault(d, []).append(p)
-    lost = [d for d, paths in by_disk.items() if len(paths) >= LOST_AT_ONCE]
+    # Deep check 2026-11-29: deleting (or renaming) five titles looked the same as a dead drive, and the card then
+    # offered to download them all again. A drive only counts as missing when nothing that lives on it alone is
+    # still there. If other titles on that drive can still be read, the drive is fine and Ben was tidying up.
+    alive = {v["d"][0] for p, v in drives.items() if len(v.get("d") or []) == 1 and p not in gone}
+    lost = [d for d, paths in by_disk.items() if len(paths) >= LOST_AT_ONCE and d not in alive]
     with _lock:
         for d in lost:
             if any(x.get("disk") == d and not x.get("done") for x in _state["lost"]):
@@ -386,8 +395,35 @@ def _image_ref(image):
     return repo, tag
 
 
-def _recreate_body(info, image):
+def _own_settings(cfg, old_image, short_id):
+    """Deep check 2026-11-29: Docker's notes about an app mix what Ben (or Unraid) chose with what the OLD version
+    came with (its start command, built-in values, labels). Copying all of it made the new version run with the
+    old version's built-ins. Anything that is exactly what the old version came with is left out here, so the new
+    version brings its own."""
+    base = (old_image or {}).get("Config") or {}
+    out = dict(cfg)
+    came_with = set(base.get("Env") or [])
+    out["Env"] = [e for e in (cfg.get("Env") or []) if e not in came_with]
+    for key in ("Cmd", "Entrypoint", "WorkingDir", "User", "Healthcheck", "StopSignal", "Shell"):
+        if key in out and out.get(key) == base.get(key):
+            out.pop(key)
+    base_labels = base.get("Labels") or {}
+    out["Labels"] = {k: v for k, v in (cfg.get("Labels") or {}).items() if base_labels.get(k) != v}
+    for key in ("ExposedPorts", "Volumes"):
+        mine = {k: v for k, v in (cfg.get(key) or {}).items() if k not in (base.get(key) or {})}
+        if mine:
+            out[key] = mine
+        else:
+            out.pop(key, None)
+    if short_id and str(out.get("Hostname") or "") == short_id:
+        out.pop("Hostname", None)  # Docker's own made-up name for the old copy
+    return out
+
+
+def _recreate_body(info, image, old_image=None):
     cfg = dict(info.get("Config") or {})
+    if old_image:
+        cfg = _own_settings(cfg, old_image, str(info.get("Id") or "")[:12])
     cfg["Image"] = image
     nets = ((info.get("NetworkSettings") or {}).get("Networks") or {})
     endpoints = {}
@@ -429,7 +465,12 @@ def _update_one(info):
     if not new_id or new_id == info.get("Image"):
         return None
     old = info["Id"]
-    body, endpoints = _recreate_body(info, f"{repo}:{tag}")
+    old_image_id = info.get("Image")
+    try:
+        old_image = _docker("GET", f"/images/{urllib.parse.quote(old_image_id or '', safe='')}/json") if old_image_id else None
+    except Exception:  # noqa: BLE001 - can't read it: carry everything over, like before
+        old_image = None
+    body, endpoints = _recreate_body(info, f"{repo}:{tag}", old_image)
     _docker("POST", f"/containers/{old}/stop?t=30", timeout=90)
     _docker("POST", f"/containers/{old}/rename?name={urllib.parse.quote(name + '-glowfin-old')}")
     new = None
@@ -444,6 +485,13 @@ def _update_one(info):
         ok = False
     if ok:
         _docker("DELETE", f"/containers/{old}?force=true")
+        # Deep check 2026-11-29: the old version's files stayed on Tower for good, a few more every night, until
+        # Unraid's app space was full. Docker refuses this by itself if another app still uses that version.
+        if old_image_id and old_image_id != new_id:
+            try:
+                _docker("DELETE", f"/images/{urllib.parse.quote(old_image_id, safe='')}")
+            except Exception as e:  # noqa: BLE001
+                log(f"{name}: kept the old version's files ({e})")
         return {"app": name, "ok": True, "at": int(time.time()), "s": "Updated, and it's running fine."}
     # Put the old one straight back
     if new:
@@ -451,9 +499,51 @@ def _update_one(info):
             _docker("DELETE", f"/containers/{new}?force=true")
         except Exception:  # noqa: BLE001
             pass
-    _docker("POST", f"/containers/{old}/rename?name={urllib.parse.quote(name)}")
-    _docker("POST", f"/containers/{old}/start")
-    return {"app": name, "ok": False, "at": int(time.time()), "s": "The new version didn't start, so the old one was put back. It's skipped for a week."}
+    if _put_back(old, name):
+        return {"app": name, "ok": False, "at": int(time.time()), "s": "The new version didn't start, so the old one was put back. It's skipped for a week."}
+    return {"app": name, "ok": False, "down": True, "at": int(time.time()),
+            "s": "The new version didn't start and the old one wouldn't start again. This app is OFF. Start it on Unraid's Docker page."}
+
+
+def _put_back(cid, name, tries=3):
+    """Gives the old copy its name back and starts it. Deep check 2026-11-29: one failed try used to leave the app
+    stopped under a "-glowfin-old" name that Tower never looked at again."""
+    for i in range(tries):
+        try:
+            now = _docker("GET", f"/containers/{cid}/json") or {}
+            if (now.get("Name") or "").lstrip("/") != name:
+                _docker("POST", f"/containers/{cid}/rename?name={urllib.parse.quote(name)}")
+            if not (now.get("State") or {}).get("Running"):
+                _docker("POST", f"/containers/{cid}/start")
+            return True
+        except Exception as e:  # noqa: BLE001
+            log(f"{name}: putting the old version back didn't work, try {i + 1} ({e})")
+            time.sleep(10)
+    return False
+
+
+def _rescue_left_behind():
+    """An old copy still waiting under "<app>-glowfin-old" with nothing running under the app's own name: put it back"""
+    everything = _docker("GET", "/containers/json?all=true") or []
+    names = {(c.get("Names") or [""])[0].lstrip("/") for c in everything}
+    saved = []
+    for c in everything:
+        old_name = (c.get("Names") or [""])[0].lstrip("/")
+        if not old_name.endswith("-glowfin-old"):
+            continue
+        name = old_name[: -len("-glowfin-old")]
+        if name in names:
+            continue
+        if _put_back(c["Id"], name):
+            saved.append({"app": name, "ok": True, "at": int(time.time()), "s": "Was left switched off after an update that didn't work. Tower started the old version again."})
+            log(f"{name}: found switched off after a failed update, started the old version again")
+    return saved
+
+
+def _held(name, image):
+    low = f"{name} {image}".lower()
+    words = re.split(r"[^a-z0-9]+", low)
+    return any((h in words) if len(h) <= 4 else (h in low) for h in HOLD_APPS)
 
 
 def night_updates(forced=False):
@@ -462,6 +552,11 @@ def night_updates(forced=False):
             return
         skip_until = dict(_state.get("skip_until") or {})
     done = []
+    try:
+        done += _rescue_left_behind()
+    except Exception as e:  # noqa: BLE001
+        log(f"couldn't look for apps left switched off ({e})")
+    held = []
     apps = _docker("GET", "/containers/json") or []
     for c in sorted(apps, key=lambda x: (x.get("Names") or [""])[0]):
         if len(done) >= UPDATES_PER_NIGHT:
@@ -471,6 +566,9 @@ def night_updates(forced=False):
         if any(s in low for s in SKIP_APPS) or skip_until.get(name, 0) > time.time() or low.endswith("-glowfin-old"):
             continue
         if (c.get("Labels") or {}).get("glowfin.noupdate"):
+            continue
+        if _held(name, c.get("Image") or ""):
+            held.append(name)
             continue
         if _watching():
             log("someone started watching, so the rest of the updates wait for tomorrow night")
@@ -486,6 +584,7 @@ def night_updates(forced=False):
                 skip_until[name] = time.time() + 7 * 86400
     with _lock:
         _state["updates"] = (done + list(_state.get("updates") or []))[:20]
+        _state["held"] = sorted(held)
         _state["skip_until"] = skip_until
         _state["updates_at"] = int(time.time())
     _save()
@@ -496,12 +595,21 @@ def updates_card():
         on = _state.get("updates_on", True)
         ups = [dict(x) for x in _state.get("updates") or []]
         at = _state.get("updates_at")
-    rows = [{"light": "ok" if u["ok"] else "warn", "t": u["app"], "s": time.strftime("%b %d. ", time.localtime(u["at"])) + u["s"], "acts": []} for u in ups[:12]]
+        held = list(_state.get("held") or [])
+        signin_bad = bool(_state.get("signin_bad"))
+    rows = [{"light": "bad" if u.get("down") else "ok" if u["ok"] else "warn", "t": u["app"], "s": time.strftime("%b %d. ", time.localtime(u["at"])) + u["s"], "acts": []} for u in ups[:12]]
+    if held:
+        rows.append({"light": "off", "t": "Left for you to update", "s": ", ".join(held) + ". Update these on Unraid's Docker page when you choose.", "acts": []})
     bad = [u for u in ups[:6] if not u["ok"]]
-    level = "off" if not on else "warn" if bad else "ok"
-    head = "Night updates are off" if not on else f"{bad[0]['app']} was put back" if bad else "Apps update themselves at night"
+    down = [u for u in ups[:6] if u.get("down")]
+    level = "bad" if down else "off" if not on else "warn" if bad or signin_bad else "ok"
+    head = (f"{down[0]['app']} is switched off" if down else "Night updates are off" if not on else f"{bad[0]['app']} was put back" if bad
+            else "Tower needs your sign-in again" if signin_bad else "Apps update themselves at night")
     why = ("Up to 4 apps a night between 3 and 5 AM, one at a time, only when nobody is watching. "
-           "Pinned versions, databases, Harbor and this helper are left alone.") + (f" Last check {time.strftime('%b %d, %I:%M %p', time.localtime(at))}." if at else "")
+           "Jellyfin, Sonarr, Radarr and their helpers, game servers, pinned versions, databases, Harbor and this helper are left alone.") + (f" Last check {time.strftime('%b %d, %I:%M %p', time.localtime(at))}." if at else "")
+    if signin_bad:
+        why = ("Tower's own jobs (better-copy dates, the drive list, stuck asks, posters) borrow your admin sign-in, and Jellyfin stopped accepting it. "
+               "It fixes itself the next time you open Glowfin as the admin. ") + why
     acts = [{"label": "Turn off" if on else "Turn on", "do": "toggle"}, {"label": "Check now", "do": "now", "ask": "Update Tower's apps now? Each one stops for a minute while it updates."}]
     return {"title": "Night updates", "intro": "Tower's other apps stay up to date by themselves.", "level": level, "headline": head, "reason": why, "acts": acts, "rows": rows}
 
@@ -601,6 +709,24 @@ def _safe(fn, *args):
         log(f"{getattr(fn, '__name__', 'job')} failed ({e})")
 
 
+def _check_signin():
+    """Deep check 2026-11-29: Tower's own jobs borrow the admin's sign-in. When Jellyfin stops accepting it they all
+    fail quietly, so say so on the Night updates card. (Any visit by the admin gives Tower a fresh one.)"""
+    token, _ = _admin() if _admin else (None, None)
+    if not token or not _jf:
+        return
+    code = _jf("GET", "/Users/Me", token=token)[0]
+    if code not in (200, 401, 403):
+        return  # Jellyfin is restarting or busy: no news
+    bad = code != 200
+    with _lock:
+        changed = bool(_state.get("signin_bad")) != bad
+        _state["signin_bad"] = bad
+    if changed:
+        log("Jellyfin stopped accepting the admin sign-in Tower uses for its own jobs" if bad else "the admin sign-in works again")
+        _save()
+
+
 def _night_loop():
     time.sleep(600)
     mapped = updated = None
@@ -614,6 +740,7 @@ def _night_loop():
             _safe(night_updates)
         if now.tm_min < 10:
             _safe(check_lost)
+            _safe(_check_signin)
         time.sleep(600)
 
 
