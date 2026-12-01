@@ -22,8 +22,10 @@ B.deviceProfile = (maxBitrate) => {
     ],
     ContainerProfiles: [],
     // A browser can't switch sound tracks inside a file it plays as it is: it always plays the file's first one.
-    // This line tells Jellyfin so, and Jellyfin then sends any other sound track as a stream with that track in it.
-    CodecProfiles: [{ Type: "VideoAudio", Conditions: [{ Condition: "Equals", Property: "IsSecondaryAudio", Value: "false", IsRequired: false }] },
+    // load() handles that by asking for a converted stream when another sound track is picked. (No
+    // "IsSecondaryAudio" rule here: with it, Jellyfin quietly put the FIRST sound track into the converted
+    // stream too, so picking English kept the Japanese sound. Found 2026-12-01 on a test Jellyfin.)
+    CodecProfiles: [
       { Type: "Video", Codec: "h264", Conditions: [{ Condition: "LessThanEqual", Property: "VideoLevel", Value: "52", IsRequired: false }, { Condition: "LessThanEqual", Property: "VideoBitDepth", Value: "8", IsRequired: false }] }],
     SubtitleProfiles: ["vtt", "srt", "subrip", "ass", "ssa"].map((f) => ({ Format: f, Method: "External" })),
   };
@@ -186,8 +188,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     msg("Starting…");
     if (hls) { hls.destroy(); hls = null; }
     // Switching sound (or subtitles, or quality) while Tower converts the video: stop Tower's old conversion
-    // first, like Jellyfin's own player does. Left running, Tower could keep handing out the old pieces (with
-    // the old sound in them), so a new sound track only took on the second pick.
+    // first, like Jellyfin's own player does, so Tower isn't converting the same video twice.
     if (playSession && method !== "DirectPlay" && B.me) {
       const old = playSession;
       playSession = null;
@@ -205,7 +206,10 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const forceStream = !!noDirect || (source && (source.DefaultAudioStreamIndex === -99 || otherSound(source.MediaStreams)));
     info = await B.jf("POST", `/Items/${it.Id}/PlaybackInfo?userId=${u}`, {
       DeviceProfile: B.deviceProfile(QUALITY[settings.quality || "auto"] || QUALITY.auto),
-      StartTimeTicks: Math.round((atSeconds || 0) * B.TICKS), AudioStreamIndex: audioIndex, SubtitleStreamIndex: subIndex, MediaSourceId: B.q("source") || undefined,
+      StartTimeTicks: Math.round((atSeconds || 0) * B.TICKS), AudioStreamIndex: audioIndex, SubtitleStreamIndex: subIndex,
+      // Jellyfin only uses the picked sound and subtitle tracks when it is told which copy of the video they
+      // belong to. Without this it quietly used the last ones it remembered, so a pick only took the second time.
+      MediaSourceId: B.q("source") || (source && source.Id) || ((it.MediaSources || [])[0] || {}).Id || it.Id,
       MaxStreamingBitrate: QUALITY[settings.quality || "auto"] || QUALITY.auto,
       EnableDirectPlay: !forceStream && (settings.quality || "auto") === "auto", EnableDirectStream: true, EnableTranscoding: true, AutoOpenLiveStream: true,
     });

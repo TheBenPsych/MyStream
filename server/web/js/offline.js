@@ -43,8 +43,8 @@
     const device = (B.me.device || "web") + "-dl"; // its own name, so watching something else doesn't stop it
     const profile = B.deviceProfile(q[3]);
     profile.DirectPlayProfiles = []; // always as pieces, never the raw file
-    const ask = (sub) => B.jf("POST", `/Items/${it.Id}/PlaybackInfo?userId=${B.uid()}`, {
-      DeviceProfile: profile, StartTimeTicks: 0, MaxStreamingBitrate: q[3], SubtitleStreamIndex: sub,
+    const ask = (sub, sourceId) => B.jf("POST", `/Items/${it.Id}/PlaybackInfo?userId=${B.uid()}`, {
+      DeviceProfile: profile, StartTimeTicks: 0, MaxStreamingBitrate: q[3], SubtitleStreamIndex: sub, MediaSourceId: sourceId, // Jellyfin needs the copy's id to use the subtitle pick
       EnableDirectPlay: false, EnableDirectStream: true, EnableTranscoding: true, AutoOpenLiveStream: false,
     }, { device });
     let info = await ask(undefined);
@@ -53,7 +53,7 @@
     // The same subtitle choice the player would make (English for other languages, and so on)
     const streams = source.MediaStreams || [];
     const sub = B.autoSub ? B.autoSub(streams, source.DefaultSubtitleStreamIndex ?? -1, source.DefaultAudioStreamIndex) : -1;
-    if (sub !== (source.DefaultSubtitleStreamIndex ?? -1)) { info = await ask(sub); source = (info.MediaSources || [])[0] || source; }
+    if (sub !== (source.DefaultSubtitleStreamIndex ?? -1)) { info = await ask(sub, source.Id); source = (info.MediaSources || [])[0] || source; }
     if (!source.TranscodingUrl) throw new Error("Tower couldn't make a copy of this one.");
     const burned = /SubtitleMethod=Encode/i.test(source.TranscodingUrl);
     const subs = (source.MediaStreams || []).filter((s) => s.Type === "Subtitle" && s.DeliveryMethod === "External" && s.DeliveryUrl && /vtt|srt|subrip/i.test(s.DeliveryUrl + " " + (s.Codec || "")))
