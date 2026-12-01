@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0D1A">
+<title>The Boardwalk</title>
+<!--
+  The Boardwalk, where everyone arrives in the Glowfin Lobby (computers only). The Lobby page (js/lobby.js) shows this
+  page in a frame when the room is "boardwalk", and talks to it through GF_BOARDWALK (this page) and GF_BOARDWALK_HOST
+  (the Lobby page). Opened by itself (web/boardwalk.html) it still works as a walk-around with nobody else in it.
+  Made from the approved preview by /mnt/project-files/benflix/lobby/boardwalk/glowfin/make-web.js, so edit the preview and re-run that.
+-->
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+@font-face { font-family: "Lexend"; font-weight: 300 400; src: url("fonts/glowfin_lexend_regular.ttf"); }
+@font-face { font-family: "Lexend"; font-weight: 500; src: url("fonts/glowfin_lexend_medium.ttf"); }
+@font-face { font-family: "Lexend"; font-weight: 600; src: url("fonts/glowfin_lexend_semibold.ttf"); }
+@font-face { font-family: "Lexend"; font-weight: 700 900; src: url("fonts/glowfin_lexend_bold.ttf"); }
+/* inside the Lobby page: its own Leave / room / gear pills, chat and start card sit on top, so ours move out of the way */
+body.framed #place, body.framed #start { display: none !important; }
+body.framed #chips { top: calc(62px + env(safe-area-inset-top, 0px)); bottom: auto; }
+body.framed #tix { top: calc(110px + env(safe-area-inset-top, 0px)); }
+body.framed #keys { left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); flex-wrap: nowrap; white-space: nowrap; }
+/* Layout: one full-window 3D walk-around of the Lobby's new Boardwalk, with the approved HUD (key strip, prompts, Usher list, Tab menu) on top. Glowfin's own night look on purpose. */
+:root { color-scheme: dark; --bg: #0B0D1A; --panel: #10132A; --panel2: #1A1E38; --line: #2A2F52; --ink: #ECEEFB; --ink2: #B9BDD8; --ink3: #8E94B8; --aqua: #3FE0E8; --gold: #FFD84A;
+  --body: "Lexend", system-ui, -apple-system, "Segoe UI", sans-serif; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font: 500 14px/1.4 var(--body); overflow: hidden; }
+[hidden] { display: none !important; }
+#app { position: fixed; inset: 0; }
+#stage { display: block; width: 100%; height: 100%; outline: none; touch-action: none; cursor: crosshair; }
+.hud { position: absolute; z-index: 3; pointer-events: none; }
+.pill { background: rgba(11,13,26,.82); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; }
+#place { left: max(14px, env(safe-area-inset-left, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); font-weight: 600; }
+#place b { color: var(--aqua); }
+#keys { left: max(14px, env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 14px; flex-wrap: wrap; }
+kbd { font: 600 12.5px var(--body); background: #222645; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; color: var(--ink); margin-right: 6px; }
+#prompt { left: 50%; top: 60%; transform: translateX(-50%); font: 700 15px var(--body); border-color: var(--aqua); white-space: nowrap; }
+#toast { left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(560px, calc(100% - 32px)); text-align: center; border-radius: 14px; padding: 10px 16px; }
+.dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.45); z-index: 2; pointer-events: none; }
+#chips { position: absolute; z-index: 4; right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.chip { font: 600 13px var(--body); color: var(--ink); background: rgba(11,13,26,.82); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; cursor: pointer; }
+.chip:hover { background: #222645; } .chip[aria-pressed="true"] { border-color: var(--aqua); color: var(--aqua); }
+.chip:focus-visible, .btn:focus-visible, .tab:focus-visible, .row:focus-visible { outline: 3px solid var(--aqua); outline-offset: 2px; }
+#start { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(5,7,16,.55); padding: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; max-width: 460px; display: grid; gap: 12px; }
+.card h1 { margin: 0; font: 700 24px var(--body); } .card p { margin: 0; color: var(--ink2); }
+.card ul { margin: 0; padding-left: 18px; color: var(--ink2); display: grid; gap: 4px; }
+.btn { font: 700 15px var(--body); border: 0; border-radius: 999px; padding: 11px 18px; cursor: pointer; background: #fff; color: #0B0D1A; }
+.btn.alt { background: var(--panel2); color: var(--ink); }
+#usher { position: absolute; z-index: 5; right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); width: min(340px, calc(100% - 32px)); }
+#usher .card { padding: 18px; gap: 8px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; font: 600 14.5px var(--body); color: var(--ink); background: var(--panel2); border: 0; border-radius: 12px; padding: 11px 14px; cursor: pointer; }
+.row:hover, .row.on { background: #fff; color: #0B0D1A; } .row small { color: inherit; opacity: .7; font-weight: 500; }
+#menu { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: rgba(0,0,0,.45); padding: 16px; }
+#menu .card { width: min(820px, 100%); max-width: none; max-height: calc(100% - 20px); overflow: auto; padding: 20px 22px; }
+.mhead { display: flex; justify-content: space-between; color: var(--ink3); font-size: 13px; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tab { font: 600 14.5px var(--body); border: 0; border-radius: 999px; padding: 8px 16px; background: var(--panel2); color: var(--ink2); cursor: pointer; }
+.tab.on { background: #fff; color: #0B0D1A; }
+.mbody { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; min-height: 300px; }
+@media (max-width: 640px) { .mbody { grid-template-columns: 1fr; } }
+#mapc { width: 100%; height: auto; border-radius: 12px; background: #1b2a44; display: block; }
+.plist { display: grid; gap: 8px; align-content: start; }
+.pl { background: var(--panel2); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.pl b { font-size: 15px; } .pl span { color: var(--ink3); font-size: 12.5px; }
+.pl .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pl .acts button { font: 600 12.5px var(--body); border: 0; border-radius: 999px; padding: 6px 11px; cursor: pointer; background: #fff; color: #0B0D1A; }
+.pl .acts button.alt { background: #262A45; color: var(--ink); }
+.note { color: var(--ink3); font-size: 13.5px; }
+.set { display: grid; gap: 14px; } .set label { display: grid; gap: 6px; font-weight: 600; } input[type=range] { width: 100%; accent-color: #3FE0E8; }
+#nogl { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; font-size: 17px; z-index: 8; background: var(--bg); }
+#play { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: rgba(0,0,0,.5); padding: 16px; }
+#play .card { width: min(560px, 100%); max-width: none; max-height: calc(100% - 20px); overflow: auto; padding: 18px 20px; }
+.phead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#gC { width: auto; max-width: 100%; height: min(360px, calc(100vh - 210px)); aspect-ratio: 4 / 3; border-radius: 12px; display: block; margin: 0 auto; background: #000; }
+.ice { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; } @media (max-width: 560px) { .ice { grid-template-columns: 1fr; } }
+#icePv { width: 100%; height: auto; border-radius: 12px; }
+.lab { font-weight: 700; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; } .opts.fl { max-height: 150px; overflow: auto; }
+.opt, .mini { font: 600 13px var(--body); border: 0; border-radius: 999px; padding: 6px 11px; cursor: pointer; background: var(--panel2); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+.opt.on { background: #fff; color: #0B0D1A; } .opt i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.mini { padding: 3px 9px; font-size: 12px; font-weight: 600; }
+#tix { right: max(14px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); }
+#loading { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 30%, #1b2350 0%, #0B0D1A 70%); padding: 16px; }
+#loading .card { text-align: center; min-width: min(380px, 100%); }
+.ldTrack { height: 8px; border-radius: 999px; background: var(--panel2); overflow: hidden; }
+#ldBar { height: 100%; width: 5%; border-radius: 999px; background: linear-gradient(90deg, #3FE0E8, #FFD84A); transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div id="app">
+  <canvas id="stage" tabindex="0" aria-label="The Boardwalk, a 3D place you can walk around"></canvas>
+  <div class="dot" id="dot"></div>
+  <div class="hud pill" id="place"><b>The Boardwalk</b></div>
+  <div class="hud pill" id="prompt" hidden></div>
+  <div class="hud pill" id="toast" hidden></div>
+  <div class="hud pill" id="tix" hidden></div>
+  <div class="hud pill" id="keys"><span><kbd>Tab</kbd>menu</span><span><kbd>E</kbd>use</span><span><kbd>Q</kbd>emotes</span><span><kbd>Enter</kbd>chat</span><span><kbd>1 2 3</kbd>wave, clap, laugh</span><span><kbd>W A S D</kbd>walk</span></div>
+  <div id="chips">
+    <button class="chip" id="cTour" type="button">Show me around</button>
+    <button class="chip" id="cSound" type="button" aria-pressed="false">Sound</button>
+    <button class="chip" id="cLook" type="button">Look: Pretty</button>
+    <button class="chip" id="cFull" type="button">Full screen</button>
+  </div>
+  <div id="usher" hidden><div class="card"><b style="font-size:17px">Usher: where to?</b><div id="uList" style="display:grid;gap:7px"></div><span class="note">A trail of glowing fins shows the way. Esc to close.</span></div></div>
+  <div id="play" hidden><div class="card" id="playCard"></div></div>
+  <div id="menu" hidden><div class="card">
+    <div class="mhead"><span>Lobby menu</span><span>Tab or Esc to close</span></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="mBody"></div>
+  </div></div>
+  <div id="loading"><div class="card"><h1>The Boardwalk</h1><p id="ldTxt">Loading</p><div class="ldTrack"><div id="ldBar"></div></div><span class="note">Getting everything ready first, so walking around stays smooth.</span></div></div>
+  <div id="start" hidden><div class="card">
+    <h1>The Boardwalk</h1>
+    <p>Where everyone arrives in the Glowfin Lobby. Walk around, play at the arcade, grab an ice cream, and head into the Cinema or the Lounge.</p>
+    <ul><li>Click the picture, then move the mouse to look</li><li><kbd>W A S D</kbd> or arrows to walk, <kbd>Shift</kbd> to run</li><li><kbd>E</kbd> to use doors, benches and the Usher</li><li><kbd>Tab</kbd> opens the Lobby menu</li></ul>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="go" type="button">Start walking</button><button class="btn alt" id="go2" type="button">Show me around</button></div>
+  </div></div>
+  <div id="nogl" hidden>The Boardwalk needs a browser with 3D turned on. Try Chrome or Edge on a computer.</div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/three-extras.js"></script>
+<script src="js/boardwalk.js"></script>
+</html>

@@ -1,4 +1,4 @@
-/* three.js r128 extras used by the Glowfin Cinema (examples/js: RoomEnvironment.js, RoundedBoxGeometry.js, CopyShader.js, LuminosityHighPassShader.js, EffectComposer.js, RenderPass.js, ShaderPass.js, MaskPass.js, UnrealBloomPass.js). MIT licence, see three.LICENSE.txt */
+/* three.js r128 extras used by the Glowfin Cinema and the Boardwalk (examples/js: RoomEnvironment.js, RoundedBoxGeometry.js, CopyShader.js, LuminosityHighPassShader.js, EffectComposer.js, RenderPass.js, ShaderPass.js, MaskPass.js, UnrealBloomPass.js; GammaCorrectionShader.js for the Boardwalk). MIT licence, see three.LICENSE.txt */
 ( function () {
 
 	/**
@@ -1234,5 +1234,50 @@
 	UnrealBloomPass.BlurDirectionY = new THREE.Vector2( 0.0, 1.0 );
 
 	THREE.UnrealBloomPass = UnrealBloomPass;
+
+} )();
+
+( function () {
+
+	/**
+ * Gamma Correction Shader
+ * http://en.wikipedia.org/wiki/gamma_correction
+ */
+	const GammaCorrectionShader = {
+		uniforms: {
+			'tDiffuse': {
+				value: null
+			}
+		},
+		vertexShader:
+  /* glsl */
+  `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+		fragmentShader:
+  /* glsl */
+  `
+
+		uniform sampler2D tDiffuse;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 tex = texture2D( tDiffuse, vUv );
+
+			gl_FragColor = LinearTosRGB( tex ); // optional: LinearToGamma( tex, float( GAMMA_FACTOR ) );
+
+		}`
+	};
+
+	THREE.GammaCorrectionShader = GammaCorrectionShader;
 
 } )();

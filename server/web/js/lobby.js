@@ -6,6 +6,8 @@
    page (web/cinema.html + js/cinema.js) shown in a frame over this one; this file still does who's where and chat.
    A fifth place, the Harbor Lounge, is a two-floor boathouse on the water full of games (pool, air hockey, darts,
    four in a row, shuffleboard, fishing...). It works the same way: web/lounge.html + js/lounge.js in a frame.
+   The Boardwalk (2026-12-01, Lobby batch 1) is where everyone arrives: a seaside boardwalk at night with the shops,
+   arcade, fairground and the doors to the Cinema and the Lounge. Same idea: web/boardwalk.html + js/boardwalk.js in a frame.
 
    - Tower's room helper (server/benflix_lobby.py) keeps who's where, the chat, the TV and pool shots.
      Each browser sends its spot about 8 times a second and gets everyone else's back.
@@ -18,9 +20,9 @@
 
 (() => {
   const L = (B.lobby = {});
-  const ROOM_NAMES = { den: "Living room", theater: "Home theater", roof: "Rooftop", cinema: "Glowfin Cinema", lounge: "Harbor Lounge" };
+  const ROOM_NAMES = { boardwalk: "Boardwalk", den: "Living room", theater: "Home theater", roof: "Rooftop", cinema: "Glowfin Cinema", lounge: "Harbor Lounge" };
   // places drawn by their own page in a frame over the Lobby (the room picker still lists them with the others)
-  const FRAMED = { cinema: { src: "web/cinema.html", api: "GF_CINEMA" }, lounge: { src: "web/lounge.html", api: "GF_LOUNGE" } };
+  const FRAMED = { boardwalk: { src: "web/boardwalk.html", api: "GF_BOARDWALK" }, cinema: { src: "web/cinema.html", api: "GF_CINEMA" }, lounge: { src: "web/lounge.html", api: "GF_LOUNGE" } };
   const STYLE_NAMES = { pebble: "Pebble", facet: "Usher", glow: "Headphones" };
   const KIDS_RATINGS = ["G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG", "APPROVED"];
   L.kidsOk = (rating) => KIDS_RATINGS.includes(String(rating || "").toUpperCase());
@@ -42,6 +44,8 @@
   L.open = async (opts) => {
     if (!L.allowed()) return notHere();
     opts = opts || {};
+    // a movie to watch together still starts in the living room (its big TV); otherwise everyone arrives on the Boardwalk
+    if (!opts.room) opts.room = opts.item ? "den" : "boardwalk";
     const body = { room: opts.room };
     if (opts.item) Object.assign(body, { item: opts.item.Id, title: L.titleOf(opts.item), kids_ok: L.kidsOk(opts.item.OfficialRating), pos: opts.pos || 0 });
     const lob = await api("POST", "open", body);
@@ -68,7 +72,7 @@
   B.route(/^\/lobby$/, async (m, nav) => {
     if (!L.allowed()) return notHere();
     B.page().innerHTML = B.top("Lobby") + `<div class="lb-list"><div class="h1">The Lobby</div>
-      <p class="sub">3D places where everyone walks around together: rooms with a big TV, pool and chat, the Glowfin Cinema, a whole movie theater to explore and hide in, and the Harbor Lounge, a boathouse on the water full of games.</p>
+      <p class="sub">3D places where everyone walks around together: the Boardwalk, where everyone arrives (arcade, ice cream, fairground and the doors to the Cinema and the Lounge), rooms with a big TV, pool and chat, the Glowfin Cinema, a whole movie theater to explore and hide in, and the Harbor Lounge, a boathouse on the water full of games.</p>
       <div id="lbOpen">${B.spinner()}</div></div>`;
     B.wireTop();
     const got = await api("GET", "list");
@@ -503,20 +507,26 @@
     const renderer = new T.WebGLRenderer({ canvas, antialias: !weak, powerPreference: "high-performance" });
     renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     const camera = new T.PerspectiveCamera(70, 16 / 9, 0.05, 300); camera.rotation.order = "YXZ";
-    BUILD.cinema = BUILD.lounge = () => ({ group: new T.Group(), bounds: [-45, 45, -30, 30], obstacles: [], seats: [], use: [], floor: () => 0, spawn: [0, 27.5], bg: 0x0b0c10, tv: { x: 0, y: -50, z: 0, w: 0.1, h: 0.1 } });
+    BUILD.boardwalk = BUILD.cinema = BUILD.lounge = () => ({ group: new T.Group(), bounds: [-45, 45, -30, 30], obstacles: [], seats: [], use: [], floor: () => 0, spawn: [0, 27.5], bg: 0x0b0c10, tv: { x: 0, y: -50, z: 0, w: 0.1, h: 0.1 } });
     let scene = null, world = null, roomKey = null;
     // ---------- the Glowfin Cinema and the Harbor Lounge: each is its own page in a frame, this page tells it who else is here ----------
     const framed = (k) => !!FRAMED[k === undefined ? roomKey : k];
     let cineFrame = null, cine = null;
-    const closeCinema = () => { if (cineFrame) cineFrame.remove(); cineFrame = null; cine = null; delete window.GF_CINEMA_HOST; delete window.GF_LOUNGE_HOST; canvas.hidden = false; $("#lbFps").hidden = false; };
+    const closeCinema = () => { if (cineFrame) cineFrame.remove(); cineFrame = null; cine = null; delete window.GF_CINEMA_HOST; delete window.GF_LOUNGE_HOST; delete window.GF_BOARDWALK_HOST; canvas.hidden = false; $("#lbFps").hidden = false; };
     const openCinema = () => {
       closeCinema();
       canvas.hidden = true; $("#lbFps").hidden = true; $("#lbDot").hidden = true; $("#lbPrompt").hidden = true;
       const place = FRAMED[roomKey] || FRAMED.cinema;
-      window.GF_CINEMA_HOST = window.GF_LOUNGE_HOST = {
+      window.GF_CINEMA_HOST = window.GF_LOUNGE_HOST = window.GF_BOARDWALK_HOST = {
         chat: () => { if (cine) cine.letGo(); openChat(); },
         emote: (a) => emote(a),
         games: () => playPanel(),
+        // the Boardwalk's Cinema and Lounge doors: the host moves everyone in (like the gear button), anyone else is told who can
+        room: (k) => {
+          if (!ROOM_NAMES[k]) return;
+          if (!hostNow) { toast(`${first.host_name} picks where everyone goes. Ask them to open the ${ROOM_NAMES[k]}.`); return; }
+          api("POST", code + "/settings", { room: k }).catch((er) => toast(B.say(er)));
+        },
         tag: (id) => { api("POST", code + "/game", { action: "tag", target: id }).then(gotGame).catch(() => {}); },
         ready: () => {
           cine = cineFrame && cineFrame.contentWindow && cineFrame.contentWindow[place.api]; if (!cine) return;
@@ -981,7 +991,7 @@
         if (closed) return;
         fails = 0;
         const rtt = performance.now() - sent;
-        if (d.room !== roomKey) { buildWorld(d.room); if (chatN) toast(`Everyone moved to the ${framed(d.room) ? ROOM_NAMES[d.room] : (ROOM_NAMES[d.room] || "").toLowerCase()}.`); }
+        if (d.room !== roomKey) { buildWorld(d.room); if (chatN) toast(`Everyone moved to the ${d.room === "boardwalk" ? "Boardwalk" : framed(d.room) ? ROOM_NAMES[d.room] : (ROOM_NAMES[d.room] || "").toLowerCase()}.`); }
         mayControl = d.may_control; hostNow = d.host; anyoneRemote = d.anyone_remote; first.host_name = d.host_name;
         $("#lbTvBtn").hidden = framed() || (!mayControl && !tv.item);
         // Chat (on first arrival only the last few lines)
