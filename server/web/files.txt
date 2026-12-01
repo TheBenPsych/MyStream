@@ -17,6 +17,7 @@ icons/fin-512.png
 index.html
 cinema.html
 lounge.html
+boardwalk.html
 js/ask.js
 js/books.js
 js/core.js
@@ -35,6 +36,7 @@ js/livetv.js
 js/lobby.js
 js/cinema.js
 js/lounge.js
+js/boardwalk.js
 js/me.js
 js/media.js
 js/music.js
