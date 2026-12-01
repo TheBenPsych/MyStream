@@ -47,7 +47,7 @@ _tools = None  # benflix_server_tools
 _paused = {}  # session id -> first time seen paused
 _let_go = set()  # play session ids already let go
 _fronted = {}  # torrent hash -> time it was moved to the front
-_state = {"drives": {}, "lost": [], "updates": [], "updates_on": True, "groups": {}, "skipped": [], "drive_note": "", "held": [], "signin_bad": False}
+_state = {"drives": {}, "lost": [], "updates": [], "updates_on": False, "updates_off_v1": True, "groups": {}, "skipped": [], "drive_note": "", "held": [], "signin_bad": False}
 
 
 def log(text):
@@ -90,8 +90,15 @@ def _load():
             saved = json.load(f)
         with _lock:
             _state.update({k: v for k, v in saved.items() if k in _state})
+            # Ben 2026-11-30: nothing on Tower updates by itself unless he turns it on.
+            # One time only, switch off Night updates that were on from the old default.
+            if not saved.get("updates_off_v1"):
+                _state["updates_on"] = False
+                _state["updates_off_v1"] = True
     except (OSError, ValueError):
         pass
+    else:
+        _save()
 
 
 def _get(path):
@@ -548,7 +555,7 @@ def _held(name, image):
 
 def night_updates(forced=False):
     with _lock:
-        if not _state.get("updates_on", True) and not forced:
+        if not _state.get("updates_on", False) and not forced:
             return
         skip_until = dict(_state.get("skip_until") or {})
     done = []
@@ -592,7 +599,7 @@ def night_updates(forced=False):
 
 def updates_card():
     with _lock:
-        on = _state.get("updates_on", True)
+        on = _state.get("updates_on", False)
         ups = [dict(x) for x in _state.get("updates") or []]
         at = _state.get("updates_at")
         held = list(_state.get("held") or [])
@@ -603,7 +610,7 @@ def updates_card():
     bad = [u for u in ups[:6] if not u["ok"]]
     down = [u for u in ups[:6] if u.get("down")]
     level = "bad" if down else "off" if not on else "warn" if bad or signin_bad else "ok"
-    head = (f"{down[0]['app']} is switched off" if down else "Night updates are off" if not on else f"{bad[0]['app']} was put back" if bad
+    head = (f"{down[0]['app']} is switched off" if down else "Night updates are off. Apps only update when you press Update in Unraid" if not on else f"{bad[0]['app']} was put back" if bad
             else "Tower needs your sign-in again" if signin_bad else "Apps update themselves at night")
     why = ("Up to 4 apps a night between 3 and 5 AM, one at a time, only when nobody is watching. "
            "Jellyfin, Sonarr, Radarr and their helpers, game servers, pinned versions, databases, Harbor and this helper are left alone.") + (f" Last check {time.strftime('%b %d, %I:%M %p', time.localtime(at))}." if at else "")
@@ -611,13 +618,13 @@ def updates_card():
         why = ("Tower's own jobs (better-copy dates, the drive list, stuck asks, posters) borrow your admin sign-in, and Jellyfin stopped accepting it. "
                "It fixes itself the next time you open Glowfin as the admin. ") + why
     acts = [{"label": "Turn off" if on else "Turn on", "do": "toggle"}, {"label": "Check now", "do": "now", "ask": "Update Tower's apps now? Each one stops for a minute while it updates."}]
-    return {"title": "Night updates", "intro": "Tower's other apps stay up to date by themselves.", "level": level, "headline": head, "reason": why, "acts": acts, "rows": rows}
+    return {"title": "Night updates", "intro": "Off unless you turn it on. When on, Tower's other apps update themselves at night.", "level": level, "headline": head, "reason": why, "acts": acts, "rows": rows}
 
 
 def updates_do(do):
     if do == "toggle":
         with _lock:
-            _state["updates_on"] = not _state.get("updates_on", True)
+            _state["updates_on"] = not _state.get("updates_on", False)
             on = _state["updates_on"]
         _save()
         return "Night updates are on." if on else "Night updates are off."
