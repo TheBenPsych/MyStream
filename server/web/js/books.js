@@ -412,8 +412,11 @@
       const top = imgs.find((im) => im.getBoundingClientRect().bottom > 80);
       if (top && +top.dataset.n !== page) { page = +top.dataset.n; save(false); }
       const last = imgs[imgs.length - 1];
-      if (last && last.complete && last.getBoundingClientRect().bottom < window.innerHeight * 0.6) save(true);
+      // Saved as finished once (it was saved again every 2 seconds while the end showed)
+      if (last && last.complete && last.getBoundingClientRect().bottom < window.innerHeight * 0.6) { if (!stripDone) { stripDone = true; save(true); } }
+      else stripDone = false;
     }, 2000);
+    let stripDone = false;
     B.onLeave(() => { clearInterval(watch); clearInterval(countT); clearTimeout(saveT); document.removeEventListener("keydown", keys); if (!ended && page < v.pages) save(false); B.cache = {}; });
     draw();
     box.focus({ preventScroll: true });
@@ -497,9 +500,8 @@
     let file = 0, at = 0;
     if (chapter != null && BK.now.chapters[chapter]) { file = BK.now.chapters[chapter].file || 0; at = BK.now.chapters[chapter].start || 0; }
     else if (p.pos) { file = Math.min(p.file || 0, files.length - 1); at = Math.max(0, (p.cpos != null ? p.cpos : p.pos - starts[file]) - 3); }
-    BK.load(file, at);
     rate = +(load("benflix.bk.speed." + t.id) || 1);
-    audio.playbackRate = rate;
+    BK.load(file, at);
     draw();
   };
   const load = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -540,7 +542,12 @@
   }
   BK.load = (file, at) => {
     BK.file = file;
+    lastAt = at || 0;
     audio.src = `api/books/file/${enc(BK.now.t.id)}/${file}?api_key=${enc(B.me.token)}`;
+    // Check 2026-12-01: a new file puts the browser's speed back to 1x, so books in many parts lost your speed
+    // at every new part. The speed is set again on each part.
+    audio.defaultPlaybackRate = rate;
+    audio.playbackRate = rate;
     audio.addEventListener("loadedmetadata", function once() { audio.removeEventListener("loadedmetadata", once); if (at) audio.currentTime = at; }, { once: true });
     audio.play().catch(() => {});
     if ("mediaSession" in navigator) {
@@ -577,6 +584,22 @@
     draw();
   });
   audio.addEventListener("pause", () => { BK.save(); draw(); });
+  // Check 2026-12-01: a part that wouldn't load (Tower busy, Wi-Fi blip) left the bar stuck; the same spot is
+  // tried again twice by itself, and Play tries again after that
+  let lastAt = 0, errTries = 0;
+  audio.addEventListener("timeupdate", () => { if (audio.currentTime) lastAt = audio.currentTime; });
+  audio.addEventListener("playing", () => { errTries = 0; });
+  audio.addEventListener("error", () => {
+    if (!BK.now || !audio.getAttribute("src")) return;
+    if (errTries < 2) {
+      errTries++;
+      const at = lastAt;
+      setTimeout(() => { if (BK.now) BK.load(BK.file, at); }, 2000 * errTries);
+    } else B.toast("Couldn't play this part of the book. Tower may be busy; press play to try again.");
+  });
+  const resume = () => {
+    if (audio.error && BK.now) { errTries = 0; BK.load(BK.file, lastAt); } else audio.play().catch(() => {});
+  };
   setInterval(() => {
     if (!BK.now) return;
     if (!audio.paused) BK.listened += 1;
@@ -586,8 +609,10 @@
   }, 1000);
   let sleepAt = 0;
   const fade = () => {
-    let v = 1;
-    const t = setInterval(() => { v -= 0.05; audio.volume = Math.max(0, v); if (v <= 0) { clearInterval(t); audio.pause(); audio.volume = 1; } }, 500);
+    // Fades from your own volume and puts it back after (it used to come back at full volume)
+    const v0 = audio.volume;
+    let v = v0;
+    const t = setInterval(() => { v -= 0.05 * v0; audio.volume = Math.max(0, v); if (v <= 0) { clearInterval(t); audio.pause(); audio.volume = v0; } }, 500);
   };
   // Music starting (or a movie) stops the audiobook
   document.addEventListener("play", (e) => { if (e.target !== audio && BK.now && !audio.paused && e.target.tagName) audio.pause(); }, true);
@@ -606,7 +631,7 @@
         if (a) {
           e.stopPropagation();
           const k = a.dataset.a;
-          if (k === "toggle") audio.paused ? audio.play().catch(() => {}) : audio.pause();
+          if (k === "toggle") audio.paused ? resume() : audio.pause();
           else if (k === "b15") BK.seek(-15);
           else if (k === "f30") BK.seek(30);
           else if (k === "stop") BK.stop();
@@ -627,7 +652,7 @@
         }
         if (e.target.closest("[data-open]") && BK.now) B.go("#/book/" + enc(BK.now.t.id));
       });
-      $(".bk-speed", bar).onchange = (e) => { rate = +e.target.value; audio.playbackRate = rate; try { localStorage.setItem("benflix.bk.speed." + BK.now.t.id, e.target.value); } catch (x) {} };
+      $(".bk-speed", bar).onchange = (e) => { rate = +e.target.value; audio.defaultPlaybackRate = rate; audio.playbackRate = rate; try { localStorage.setItem("benflix.bk.speed." + BK.now.t.id, e.target.value); } catch (x) {} };
       document.body.appendChild(bar);
       B.wireVolume($(".volw", bar), audio, "bookVolume");
     }
