@@ -551,6 +551,23 @@ def _retry(it, best):
             _checked[it["Id"]] = _when(it.get("DateCreated"))
 
 
+_wake = threading.Event()
+
+
+def nudge(paths=()):
+    """Harbor just put a file in (fixer 12): tell Jellyfin to look at it now, and look at Jellyfin's newest things
+    in a minute and a half instead of waiting for the next 5-minute round."""
+    token, _ = _admin()
+    if token and _jf and paths:
+        try:
+            _jf("POST", "/Library/Media/Updated", token=token, body=json.dumps({"Updates": [{"Path": p, "UpdateType": "Modified"} for p in paths]}).encode())
+        except Exception as e:  # noqa: BLE001
+            log(f"couldn't tell Jellyfin about a new file: {e}")
+    t = threading.Timer(90, _wake.set)
+    t.daemon = True
+    t.start()
+
+
 def _loop():
     time.sleep(45)
     while True:
@@ -571,7 +588,8 @@ def _loop():
                 _save()
             except OSError:
                 pass
-        time.sleep(EVERY)
+        _wake.wait(EVERY)
+        _wake.clear()
 
 
 def status():

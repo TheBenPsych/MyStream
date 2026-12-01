@@ -1544,6 +1544,52 @@ def tracks_start(mode, folder=None, undo_file=None):
     return tracks_status()
 
 
+_tracks_new = []  # new files Harbor brought in that still need the tidy-up (fixer 13)
+
+
+def tracks_files(paths):
+    """Fixer 13: the same tidy-up the track tool does, on just the files Harbor brought in, as they arrive"""
+    if not tracks_ready():
+        return
+    with _lock:
+        for p in paths:
+            d = os.path.dirname(p)
+            if d not in _tracks_new:
+                _tracks_new.append(d)
+        del _tracks_new[:-200]
+        if _tracks.get("new_running"):
+            return
+        _tracks["new_running"] = True
+    threading.Thread(target=_tidy_new, daemon=True).start()
+
+
+def _tidy_new():
+    env = dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8", PYTHONIOENCODING="utf-8")
+    try:
+        time.sleep(30)  # Harbor may still be putting the subtitles beside it
+        while True:
+            with _lock:
+                if not _tracks_new:
+                    break
+                folder = _tracks_new.pop(0)
+                busy = _tracks["running"]
+            if busy:  # the Server page's run comes first; try again shortly
+                with _lock:
+                    _tracks_new.insert(0, folder)
+                time.sleep(60)
+                continue
+            if not os.path.isdir(folder):
+                continue
+            cmd = [sys.executable, "-u", TRACKS_SCRIPT, "--log-dir", TRACK_LOGS, "--include-hardlinked", "--newer-than-days", "1", "--apply", folder]
+            try:
+                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, timeout=1800, check=False)
+            except (OSError, subprocess.SubprocessError) as e:
+                print(f"track tidy of a new file failed: {e}", flush=True)
+    finally:
+        with _lock:
+            _tracks["new_running"] = False
+
+
 def _run_tracks(cmd):
     env = dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8", PYTHONIOENCODING="utf-8")
     code = None

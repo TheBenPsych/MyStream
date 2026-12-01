@@ -1061,6 +1061,43 @@ def reading(name):
 
 
 # ---------------------------------------------------------------------------
+# A file just came in through Harbor (fixers 12 and 13, Ben said yes 2026-11-30)
+# ---------------------------------------------------------------------------
+
+
+def _from_harbor(path):
+    """Harbor sees Homelab/Media at /data, the helper at /media"""
+    import benflix_server_tools as tools
+
+    p = os.path.normpath(str(path or ""))
+    if p.startswith("/data/"):
+        p = tools.MEDIA + p[len("/data"):]
+    if not p.startswith(tools.MEDIA + "/") or ".." in p.split("/"):
+        return None
+    return p
+
+
+def arrived(body):
+    """Harbor tells the helper about each new file as it lands. A better copy gets its first "date added" back in
+    Jellyfin right away (benflix_arrivals), and every new file gets the track tidy-up (benflix-fix-tracks.py)."""
+    import benflix_server_tools as tools
+
+    paths = [p for p in (_from_harbor(x) for x in (body.get("paths") or [])[:50]) if p]
+    if not paths:
+        return {"ok": False}
+    try:
+        import benflix_arrivals as arrivals
+
+        arrivals.nudge(paths)
+    except Exception as e:  # noqa: BLE001
+        log(f"couldn't nudge the date keeper: {e}")
+    tools.tracks_files(paths)
+    if body.get("upgrade"):
+        log(f"better copy of {body.get('name') or 'something'} came in through Harbor; keeping its first date")
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
 
@@ -1131,6 +1168,8 @@ def route(method, path, query, read_json):
             return 200, kinds()
         if method == "GET" and path == "/api/harbor-media/reading":
             return 200, reading(q("name"))
+        if method == "POST" and path == "/api/harbor-media/arrived":
+            return 200, arrived(read_json() or {})
         if method == "GET" and path == "/api/harbor-media/link-test":
             import benflix_server_tools as tools
 
