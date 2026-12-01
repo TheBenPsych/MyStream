@@ -19,24 +19,6 @@ env:
 
 jobs:
   apk:
-        description: "Which app to test: 'latest' (the newest published build) or 'branch' (build this branch)"
-        default: latest
-  push:
-    branches:
-      - 'claude/project-thread-bhgjhc'
-    paths:
-      - 'tools/audit/**'
-      - '.github/workflows/audit.yml'
-
-concurrency:
-  group: audit-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx12g -XX:MaxMetaspaceSize=1024m'"
-
-jobs:
-  apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
