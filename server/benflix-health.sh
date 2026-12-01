@@ -388,7 +388,7 @@ harbor_asks() {
 }
 
 tower_file() {
-  local dir drives apps upd par parcron mover ver asks pl t
+  local dir drives apps upd par parcron mover ver asks pl t outside updlog
   dir=$(bb_dir); [ -n "$dir" ] || return
   ver=$(sed -n 's/^version="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/unraid-version 2>/dev/null | head -1)
   drives=$(awk '
@@ -419,8 +419,13 @@ tower_file() {
   parcron=$(grep -v '^#' /boot/config/plugins/dynamix/parity-check.cron 2>/dev/null | awk 'NF >= 5 {print $1, $2, $3, $4, $5; exit}')
   mover=$(sed -n 's/^shareMoverSchedule="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /boot/config/share.cfg 2>/dev/null | head -1)
   asks=$(awk -F'|' '{printf "%s{\"t\":%s,\"name\":\"%s\",\"action\":\"%s\",\"ok\":%s}", (NR > 1 ? "," : ""), $1, $2, $3, ($4 == 1 ? "true" : "false")}' "$TMPD/asks-done" 2>/dev/null)
-  printf '{"t":%s,"unraid":%s,"drives":[%s],"apps":[%s],"updates":%s,"parity":%s,"parity_cron":%s,"mover_cron":%s,"asks_done":[%s]}\n' \
-    "$(date +%s)" "$(jstr "$ver")" "$drives" "$apps" "$(num "$upd")" "$par" "$(jstr "$parcron")" "$(jstr "$mover")" "$asks" >"$dir/tower.tmp" \
+  # For Harbor's last two Tower alerts: the internet name Glowfin is reached by away from home (the helper learns
+  # it), so Harbor can check it still points at the house, and the end of the hourly update log, so a failed
+  # update shows on Harbor's Home.
+  outside=$(sed -n 's/.*"internet": *\["\(https\{0,1\}:\/\/[A-Za-z0-9.-]*\)".*/\1/p' /mnt/user/appdata/benflix-skips/benflix-addresses.json 2>/dev/null | head -n1)
+  updlog=$(tail -n 30 /mnt/user/appdata/benflix-games/autosetup.log 2>/dev/null | while IFS= read -r l; do printf '%s,' "$(jstr "$l")"; done)
+  printf '{"t":%s,"unraid":%s,"drives":[%s],"apps":[%s],"updates":%s,"parity":%s,"parity_cron":%s,"mover_cron":%s,"asks_done":[%s],"outside":%s,"update_log":[%s]}\n' \
+    "$(date +%s)" "$(jstr "$ver")" "$drives" "$apps" "$(num "$upd")" "$par" "$(jstr "$parcron")" "$(jstr "$mover")" "$asks" "$(jstr "$outside")" "${updlog%,}" >"$dir/tower.tmp" \
     && mv "$dir/tower.tmp" "$dir/tower.json"
 }
 
