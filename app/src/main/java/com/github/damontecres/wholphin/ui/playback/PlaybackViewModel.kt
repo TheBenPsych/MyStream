@@ -1316,6 +1316,7 @@ class PlaybackViewModel
             trackBuffering(playbackState)
             if (playbackState == Player.STATE_ENDED) {
                 Timber.v("Playback state is STATE_ENDED")
+                viewModelScope.launchIO { forgetTracksWhenFinished() }
                 viewModelScope.launchDefault {
                     when (val nextItem = state.value.nextItem()) {
                         is PlaylistItem.Intro -> {
@@ -1595,6 +1596,54 @@ class PlaybackViewModel
                 com.github.damontecres.wholphin.util.PlayerTimer
                     .seekStarted()
             }
+        }
+
+        /**
+         * Benflix (Ben 2026-12-01): sound and subtitles picked for a movie, or for a show, are kept until it's
+         * finished. A movie played to the end, or a show's last episode played to the end, forgets them.
+         */
+        private suspend fun forgetTracksWhenFinished() {
+            try {
+                if (!this::currentItem.isInitialized) return
+                val item = (currentItem as? PlaylistItem.Media)?.item ?: return
+                val user = serverRepository.currentUser ?: return
+                when (item.type) {
+                    BaseItemKind.MOVIE -> {
+                        forgetItemTracks(user.rowId, item.id)
+                    }
+
+                    BaseItemKind.EPISODE -> {
+                        if (shuffleSession) return
+                        val seriesId = item.data.seriesId ?: return
+                        if ((item.data.parentIndexNumber ?: 0) == 0) return
+                        val episodes =
+                            api.tvShowsApi
+                                .getEpisodes(GetEpisodesRequest(seriesId = seriesId, userId = user.id, adjacentTo = item.id))
+                                .content.items
+                                .filter { (it.parentIndexNumber ?: 0) != 0 }
+                        if (episodes.lastOrNull()?.id != item.id) return
+                        val seasons =
+                            api.tvShowsApi
+                                .getSeasons(seriesId = seriesId, userId = user.id)
+                                .content.items
+                                .map { it.id }
+                        streamChoiceService.forgetSeriesTrackChoices(seriesId, seasons)
+                        forgetItemTracks(user.rowId, item.id)
+                    }
+
+                    else -> {}
+                }
+            } catch (ex: Exception) {
+                Timber.w(ex, "Could not forget the track picks")
+            }
+        }
+
+        private suspend fun forgetItemTracks(
+            userId: Int,
+            itemId: UUID,
+        ) {
+            val saved = itemPlaybackDao.getItem(userId, itemId) ?: return
+            itemPlaybackDao.saveItem(saved.copy(audioIndex = TrackIndex.UNSPECIFIED, subtitleIndex = TrackIndex.UNSPECIFIED))
         }
 
         /** Benflix: the last episode of a show ended. True if the "You finished the show!" card is showing */

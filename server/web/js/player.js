@@ -83,6 +83,37 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   let audioIndex = B.q("audio") != null ? +B.q("audio") : null;
   let subIndex = B.q("sub") != null ? +B.q("sub") : null;
   const isEp = it.Type === "Episode";
+  // Ben (2026-12-01): sound and subtitles picked by hand stay for the whole show (or movie) until it's
+  // finished. Kept with the person's Jellyfin settings, so every browser follows them.
+  const TRACKS = "benflix-tracks", trackKey = "t." + (isEp ? it.SeriesId : it.Id);
+  let kept = null;
+  const keptAsk = audioIndex == null || subIndex == null
+    ? B.prefs(TRACKS).then((pr) => { try { kept = JSON.parse(((pr && pr.CustomPrefs) || {})[trackKey] || "null"); } catch (e) {} }).catch(() => {})
+    : Promise.resolve();
+  const saveKept = () => B.savePrefs((c) => { c[trackKey] = kept ? JSON.stringify(kept) : null; }, TRACKS).catch(() => {});
+  const keepTrack = (kind) => {
+    const streams = (source && source.MediaStreams) || [];
+    if (kind === "a") {
+      const a = streams.find((x) => x.Type === "Audio" && x.Index === audioIndex);
+      if (!a) return;
+      kept = Object.assign({}, kept, { a: { l: a.Language || "", t: a.DisplayTitle || "" } });
+    } else {
+      const st = streams.find((x) => x.Type === "Subtitle" && x.Index === subIndex);
+      if (subIndex !== -1 && !st) return;
+      kept = Object.assign({}, kept, { s: subIndex === -1 ? "off" : { l: st.Language || "", f: !!st.IsForced, t: st.DisplayTitle || "" } });
+    }
+    saveKept();
+  };
+  // Finished the movie, or the show's last episode: forget the picks, so a rewatch starts fresh
+  const forgetKept = async () => {
+    if (!kept) return;
+    if (isEp) {
+      const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${B.uid()}&StartItemId=${it.Id}&Limit=12`).catch(() => null);
+      if (!r || (r.Items || []).some((x) => x.Id !== it.Id && (x.ParentIndexNumber || 0) > 0)) return;
+    }
+    kept = null;
+    saveKept();
+  };
   const chapters = (it.Chapters || []).filter((c) => c.StartPositionTicks != null);
   const dur = (it.RunTimeTicks || 0) / B.TICKS;
   const autoplayCount = +(sessionStorage.getItem("benflix.autoplays") || 0);
@@ -149,9 +180,24 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   }, extra || {})).catch(() => {});
 
   // Ask Jellyfin how to play it, then start
-  const load = async (atSeconds, noDirect) => {
+  let loadTurn = 0;
+  const load = async (atSeconds, noDirect, retried) => {
+    const turn = ++loadTurn;
     msg("Starting…");
     if (hls) { hls.destroy(); hls = null; }
+    // Switching sound (or subtitles, or quality) while Tower converts the video: stop Tower's old conversion
+    // first, like Jellyfin's own player does. Left running, Tower could keep handing out the old pieces (with
+    // the old sound in them), so a new sound track only took on the second pick.
+    if (playSession && method !== "DirectPlay" && B.me) {
+      const old = playSession;
+      playSession = null;
+      v.pause();
+      await Promise.race([
+        B.jf("DELETE", `/Videos/ActiveEncodings?deviceId=${enc("benflix-web-" + B.me.device)}&playSessionId=${enc(old)}`).catch(() => {}),
+        new Promise((r) => setTimeout(r, 3000)),
+      ]);
+      if (turn !== loadTurn || !here()) return;
+    }
     $$("track", v).forEach((t) => t.remove());
     // The first sound track in the file is the only one a browser plays when it plays the file as it is
     const firstSound = (streams) => (streams || []).find((s) => s.Type === "Audio" && !s.IsExternal);
@@ -163,10 +209,27 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       MaxStreamingBitrate: QUALITY[settings.quality || "auto"] || QUALITY.auto,
       EnableDirectPlay: !forceStream && (settings.quality || "auto") === "auto", EnableDirectStream: true, EnableTranscoding: true, AutoOpenLiveStream: true,
     });
-    if (!here()) return;
+    if (!here() || turn !== loadTurn) return; // a newer pick came in while Tower answered: that one wins
     source = (info.MediaSources || []).find((x) => B.q("source") && x.Id === B.q("source")) || (info.MediaSources || [])[0];
     if (!source) throw new Error("Tower couldn't find a way to play this.");
     playSession = info.PlaySessionId;
+    await keptAsk;
+    if (!here() || turn !== loadTurn) return;
+    if (audioIndex == null && kept && kept.a) {
+      // The sound picked earlier for this show or movie (same language, the same named track when there is one)
+      const sounds = (source.MediaStreams || []).filter((s) => s.Type === "Audio");
+      const same = sounds.find((s) => (s.Language || "") === kept.a.l && (s.DisplayTitle || "") === kept.a.t) || sounds.find((s) => (s.Language || "") === kept.a.l);
+      if (same) audioIndex = same.Index;
+    }
+    if (subIndex == null && kept && kept.s) {
+      if (kept.s === "off") subIndex = -1;
+      else {
+        const subs = (source.MediaStreams || []).filter((s) => s.Type === "Subtitle");
+        const same = subs.find((s) => (s.Language || "") === kept.s.l && !!s.IsForced === kept.s.f && (s.DisplayTitle || "") === kept.s.t)
+          || subs.find((s) => (s.Language || "") === kept.s.l && !!s.IsForced === kept.s.f);
+        if (same) subIndex = same.Index;
+      }
+    }
     if (audioIndex == null) {
       audioIndex = source.DefaultAudioStreamIndex;
       // Never start on the commentary (Idea Box 31): a commentary or audio description track marked as the
@@ -182,7 +245,11 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     }
     // Picked sound isn't the file's first one, but Jellyfin offered the plain file (which would play the
     // first one while the list shows the picked one): ask again for a stream with the picked sound in it
-    if (!forceStream && otherSound(source.MediaStreams) && source.SupportsDirectPlay && !source.TranscodingUrl) return load(atSeconds, true);
+    if (!forceStream && otherSound(source.MediaStreams) && source.SupportsDirectPlay && !source.TranscodingUrl) return load(atSeconds, true, retried);
+    // Tower's stream must carry the picked sound track. If it named a different one, ask once more for a
+    // freshly converted stream with ours in it
+    const sentSound = /[?&]AudioStreamIndex=(\d+)/i.exec(source.TranscodingUrl || "");
+    if (!retried && audioIndex != null && sentSound && +sentSound[1] !== audioIndex) return load(atSeconds, true, true);
     if (subIndex == null) {
       subIndex = B.autoSub(source.MediaStreams, source.DefaultSubtitleStreamIndex ?? -1, audioIndex);
       // Japanese voices: the full English subtitles may be the track labelled "Japanese" (looks inside once)
@@ -202,6 +269,9 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       const dflt = source.DefaultSubtitleStreamIndex ?? -1;
       if (dflt >= 0 && subIndex !== dflt && /SubtitleMethod=Encode/i.test(source.TranscodingUrl || "")) return load(atSeconds);
     }
+    // Tower draws subtitles into the picture: they must be the picked ones (or none)
+    const sentSub = /[?&]SubtitleStreamIndex=(-?\d+)/i.exec(source.TranscodingUrl || "");
+    if (!retried && /SubtitleMethod=Encode/i.test(source.TranscodingUrl || "") && sentSub && +sentSub[1] !== subIndex) return load(atSeconds, noDirect, true);
     if (source.SupportsDirectPlay && !forceStream && !source.TranscodingUrl) {
       method = "DirectPlay";
       v.src = streamUrl(`/Videos/${it.Id}/stream?static=true&mediaSourceId=${enc(source.Id)}&api_key=${enc(B.me.token)}`);
@@ -210,7 +280,8 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       method = /videocodec=copy|copytimestamps/i.test(source.TranscodingUrl) && !/TranscodeReasons=.*Video/i.test(source.TranscodingUrl) ? "DirectStream" : "Transcode";
       const url = streamUrl(withKey(source.TranscodingUrl));
       if (window.Hls && Hls.isSupported()) {
-        hls = new Hls({ startPosition: atSeconds || 0, maxBufferLength: 40, backBufferLength: 60 });
+        hls = new Hls({ startPosition: atSeconds || 0, maxBufferLength: 40, backBufferLength: 60, enableCEA708Captions: false, enableWebVTT: false });
+        hls.subtitleDisplay = false; // our own subtitle tracks only (see showSubs)
         hls.loadSource(url);
         hls.attachMedia(v);
         hls.on(Hls.Events.ERROR, (e, d) => {
@@ -238,7 +309,15 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     v.play().catch(() => { msg(""); B.toast("Press play to start."); });
     report("", {});
   };
-  const showSubs = () => { Array.from(v.textTracks).forEach((t, i) => { const tr = $$("track", v)[i]; t.mode = tr && +tr.dataset.index === subIndex ? "showing" : "disabled"; }); moveCues(); };
+  // Each subtitle line-up belongs to one <track> we added. Any other one (a track the stream player adds on its
+  // own, or one left over from before a switch) is switched off, so "Off" really means off
+  const showSubs = () => {
+    const mine = new Map($$("track", v).map((tr) => [tr.track, +tr.dataset.index]));
+    Array.from(v.textTracks).forEach((t) => { t.mode = mine.has(t) && mine.get(t) === subIndex ? "showing" : "disabled"; });
+    moveCues();
+  };
+  // Subtitles Tower draws into the picture itself (picture subtitles) can only go away with a new stream
+  const burnedIn = () => !!source && method !== "DirectPlay" && /SubtitleMethod=Encode/i.test(source.TranscodingUrl || "");
 
   // ---------- Subtitle timing: move the words earlier or later by hand (kept for this video in this browser) ----------
   const delayKey = "benflix-subdelay-" + it.Id;
@@ -676,11 +755,11 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       if (e.target.closest("[data-report]")) { p.remove(); v.pause(); return B.report(B.lastPlayed); }
       if (e.target.closest("[data-badcopy]")) return $(".badask", p).classList.toggle("hidden");
       if (e.target.closest("[data-badyes]")) { p.remove(); v.pause(); return badCopy(); }
-      if (a) { audioIndex = +a.dataset.a; p.remove(); return load(v.currentTime).catch((err) => msg(B.say(err))); }
+      if (a) { audioIndex = +a.dataset.a; keepTrack("a"); p.remove(); return load(v.currentTime).catch((err) => msg(B.say(err))); }
       if (s) {
         const idx = +s.dataset.s, st = subs.find((x) => x.Index === idx);
-        subIndex = idx; p.remove();
-        if (idx === -1 || (st && st.DeliveryMethod === "External")) { showSubs(); return report("/Progress"); } // tell Tower straight away
+        subIndex = idx; keepTrack("s"); p.remove();
+        if (!burnedIn() && (idx === -1 || (st && st.DeliveryMethod === "External"))) { showSubs(); return report("/Progress"); } // tell Tower straight away
         return load(v.currentTime).catch((err) => msg(B.say(err))); // picture subtitles are drawn in by the server
       }
       if (qq) { settings.quality = qq.dataset.q; B.setWebSetting("quality", qq.dataset.q); p.remove(); return load(v.currentTime).catch((err) => msg(B.say(err))); }
@@ -793,11 +872,16 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const toggleSubs = () => {
     const subs = B.menuSubs((source && source.MediaStreams) || [], lastSub); // not the signs and songs ones
     if (!subs.length) return B.toast("No subtitles for this one.");
-    if (subIndex !== -1) { lastSub = subIndex; subIndex = -1; showSubs(); return B.toast("Subtitles off"); }
+    if (subIndex !== -1) {
+      lastSub = subIndex; subIndex = -1; keepTrack("s"); B.toast("Subtitles off");
+      if (burnedIn()) return load(v.currentTime).catch((err) => msg(B.say(err))); // drawn into the picture: new stream without them
+      return showSubs();
+    }
     const pick = subs.find((x) => x.Index === lastSub) || subs.find((x) => /^(en|eng)$/i.test(x.Language || "")) || subs[0];
     subIndex = pick.Index;
+    keepTrack("s");
     B.toast("Subtitles: " + B.subLabel(pick, (source && source.MediaStreams) || []));
-    if (pick.DeliveryMethod === "External") showSubs();
+    if (pick.DeliveryMethod === "External" && !burnedIn()) showSubs();
     else load(v.currentTime).catch((err) => msg(B.say(err))); // picture subtitles are drawn in by the server
   };
   const KEYS = [
@@ -836,6 +920,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     stopped = true;
     const pos = Math.round(v.currentTime * B.TICKS);
     const len = v.duration > 0 ? v.duration : dur;
+    if (len > 0 && v.currentTime / len >= 0.9) forgetKept();
     report("/Stopped", { PositionTicks: pos }).then(() => copyToAlso(pos, len));
     if (method !== "DirectPlay" && B.me) B.jf("DELETE", `/Videos/ActiveEncodings?deviceId=${enc("benflix-web-" + B.me.device)}&playSessionId=${enc(playSession || "")}`).catch(() => {});
     WT.send();
