@@ -36,6 +36,7 @@ _checked = {}  # item id -> its date added when it was last checked (so each cop
 _arr_cache = {}  # "radarr"/"sonarr" -> (time, {lookup key -> id})
 _series_keys = {}  # Jellyfin show id -> its keys
 _gone = {}  # key -> when the nightly read first found nothing in the library with it (so a title asked for again is new)
+_redone = {}  # item id -> times it was put back again after it was already done (see _later_than_first)
 _log_lines = []
 _status = {"fixed": 0, "last_check": None, "last_seed": None, "problem": None}
 
@@ -44,6 +45,7 @@ LOOK_BACK = 45 * 86400  # only things Jellyfin added in the last 45 days are che
 SLACK = 6 * 3600  # an earlier date has to be at least this much earlier to count as an upgrade
 SEED_EVERY = 86400
 GONE_FORGET = 30 * 86400  # a title gone from the library this long, then back, is a new arrival again
+REDO_LIMIT = 6  # times one item is put back again after it was already done, before Tower stops trying
 NOT_NAMED_YET = 1800  # a movie Jellyfin hasn't matched yet is looked at again for this long before Tower settles
 
 
@@ -413,6 +415,24 @@ def _newest(token, kind, cut):
     return out
 
 
+def _later_than_first(it, added, token):
+    """True when Tower remembers this movie or episode arriving well before Jellyfin's date added for it"""
+    try:
+        first = _earliest(_keys(it, token))
+    except Exception:  # noqa: BLE001
+        return False
+    if not first or first >= added - SLACK:
+        return False
+    with _lock:
+        n = _redone.get(it["Id"], 0)
+        if n >= REDO_LIMIT:
+            return False  # Jellyfin keeps changing it back: leave it rather than fight forever (it's in the log)
+        _redone[it["Id"]] = n + 1
+        if n + 1 == REDO_LIMIT:
+            log(f"{it.get('Name')}: Jellyfin keeps changing its date added back, so Tower stopped putting it back")
+    return True
+
+
 def _date_now(item_id, token, user):
     """Jellyfin's "date added" of one item right now (0 when it can't be read)"""
     for path in (f"/Items/{item_id}?userId={user}", f"/Users/{user}/Items/{item_id}"):
@@ -430,8 +450,13 @@ def check(token, user):
     for kind in ("Movie", "Episode"):
         for it, added in _newest(token, kind, cut):
             with _lock:
-                if abs(_checked.get(it["Id"], 0) - added) < 1:
-                    continue
+                done = abs(_checked.get(it["Id"], 0) - added) < 1
+            # 2026-12-01 (Ben: old titles back in Recently added): something already looked at is looked at again
+            # whenever Tower knows an earlier first date for it. That catches a movie Jellyfin hadn't put a name to
+            # yet when it was first looked at (it was never looked at again once it had one), and a date Jellyfin
+            # put back to "today" later (a rescan or refresh) after Tower had fixed it.
+            if done and not _later_than_first(it, added, token):
+                continue
             fresh.append((it, added))
     if not fresh:
         return 0
