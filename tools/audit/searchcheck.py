@@ -214,7 +214,7 @@ def main():
     if d.wait_for(d.DOORS_RE, 60) is None:
         j.step("never-got-to-home")
         return
-    for trip in (calib, trip_a):
+    for trip in (calib, trip_b, trip_a):
         if d.out_of_time():
             break
         try:
