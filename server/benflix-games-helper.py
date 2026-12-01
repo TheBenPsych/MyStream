@@ -1651,7 +1651,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise HelperError(503, "The subtitle fixer isn't on the server yet. Run the Glowfin setup command again.")
                 if is_kids:
                     raise HelperError(403, "Ask a grown-up to fix these subtitles.")
-                status, answer = care.user_route(method, path, self.read_json)
+                status, answer = care.user_route(method, path, self.read_json, who=_names.get(user_id, ""))
                 return self.send(status, answer)
             if path.startswith("/api/admin/"):
                 if not is_admin:

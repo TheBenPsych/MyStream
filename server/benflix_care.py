@@ -823,7 +823,50 @@ def _auto_sync(it):
         log(f"subtitles: {e}")
 
 
-def sync_request(item_id, index, better=False):
+# ---------- "Subtitles are wrong": tell Harbor too ----------
+# Harbor (Tower's new Sonarr/Radarr/Bazarr in one) reads these from .harbor/subtitle-reports.json in the
+# media folder, the same way it reads manga asks. It shows them on its Subtitles page and, once it runs
+# Tower's media, lines the subtitles up again or gets different ones by itself. Nothing breaks without it.
+
+HARBOR_REPORTS = os.path.join(os.environ.get("BENFLIX_MEDIA", "/media"), ".harbor", "subtitle-reports.json")
+
+
+def tell_harbor(item_id, index, problem, who=""):
+    """Adds one "Subtitles are wrong" report for Harbor. problem: out_of_step or wrong."""
+    try:
+        video, sub = _stream_info(item_id, index)
+    except CareError:
+        return
+    lang3 = str((sub or {}).get("Language") or "eng").lower()
+    name = video.get("Name") or ""
+    if video.get("Type") == "Episode":
+        name = f"{video.get('SeriesName') or ''} S{video.get('ParentIndexNumber') or 0} E{video.get('IndexNumber') or 0}".strip()
+    report = {
+        "id": f"{item_id}-{int(time.time())}",
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "path": video.get("Path") or "",
+        "language": LANG2.get(lang3, lang3[:2]),
+        "problem": problem,
+        "who": (who or "Someone")[:40],
+        "name": name[:120],
+    }
+    with _lock:
+        try:
+            with open(HARBOR_REPORTS, encoding="utf-8") as f:
+                old = (json.load(f) or {}).get("reports") or []
+        except (OSError, ValueError, AttributeError):
+            old = []
+        keep = [r for r in old if isinstance(r, dict) and r.get("at", "") >= time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30 * 86400))]
+        try:
+            os.makedirs(os.path.dirname(HARBOR_REPORTS), exist_ok=True)
+            with open(HARBOR_REPORTS + ".tmp", "w", encoding="utf-8") as f:
+                json.dump({"reports": (keep + [report])[-200:]}, f, ensure_ascii=False, indent=1)
+            os.replace(HARBOR_REPORTS + ".tmp", HARBOR_REPORTS)
+        except OSError as e:
+            log(f"Couldn't tell Harbor about the subtitles: {e}")
+
+
+def sync_request(item_id, index, better=False, who=""):
     if not (_dir and ffmpeg_ok()):
         raise CareError(503, "The subtitle fixer isn't on Tower yet. Run the Glowfin setup command again.")
     if better and not bazarr_ok():
@@ -836,7 +879,7 @@ def sync_request(item_id, index, better=False):
         _sync_jobs[item_id] = job
         if better:
             job["message"] = "Tower asked Bazarr for different subtitles. It can take a couple of minutes."
-        _sync_queue.append((item_id, index, better))
+        _sync_queue.append((item_id, index, better, who))
     _sync_wake.set()
     return job
 
@@ -853,9 +896,13 @@ def _sync_worker():
             with _lock:
                 if not _sync_queue:
                     break
-                item_id, index, better = _sync_queue.pop(0)
+                item_id, index, better, who = _sync_queue.pop(0)
                 job = _sync_jobs[item_id]
                 job["state"] = "working"
+            try:
+                tell_harbor(item_id, index, "wrong" if better else "out_of_step", who)
+            except Exception as e:  # noqa: BLE001 - telling Harbor never stops the fix
+                log(f"harbor report: {e}")
             try:
                 answer = better_subtitles(item_id, index) if better else fix_subtitles(item_id, index)
                 job.update(state="done", **answer)
@@ -1232,14 +1279,14 @@ def admin_route(method, path, query, read_json):
     return None
 
 
-def user_route(method, path, read_json):
+def user_route(method, path, read_json, who=""):
     """/api/subsync/... for the player's "Subtitles are off" button (anyone signed in)"""
     try:
         m = re.fullmatch(r"/api/subsync/([\w-]+)", path)
         if m and method == "POST":
             body = read_json() or {}
             index = body.get("index")
-            return 200, sync_request(m.group(1), index if isinstance(index, int) else None, bool(body.get("better")))
+            return 200, sync_request(m.group(1), index if isinstance(index, int) else None, bool(body.get("better")), who)
         if m and method == "GET":
             return 200, sync_status(m.group(1))
     except CareError as e:
