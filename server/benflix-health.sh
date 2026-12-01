@@ -368,6 +368,11 @@ harbor_asks() {
     base=$(basename "$f" .want); action=${base%%__*}; name=${base#*__}
     if [ -n "$(find "$f" -mmin +10 2>/dev/null)" ]; then rm -f "$f"; continue; fi
     rm -f "$f"
+    if [ "$action" = copyoff ]; then
+      printf '%s' "$name" | grep -Eq '^disk[0-9]{1,2}$' && copy_off "$name"
+      did=1
+      continue
+    fi
     case "$action" in restart | start | stop) ;; *) continue ;; esac
     printf '%s' "$name" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$' || continue
     [ -n "$names" ] || names=$(timeout 20 docker ps -a --format '{{.Names}}' 2>/dev/null)
@@ -387,8 +392,63 @@ harbor_asks() {
   [ "$did" = 1 ] && tower_file
 }
 
+# "What is on a failing drive" (Harbor): Harbor only sees /mnt/user, so once an hour the title folders on any data
+# disk with read errors or a bad status are listed into on-disks.json beside tower.json. Only troubled disks are
+# read, so healthy drives are never woken up for this.
+troubled_disks() {
+  awk '
+    /^\[/ { if (n ~ /^disk[0-9]+$/ && (e + 0 > 0 || (s != "" && s != "DISK_OK"))) print n; n = $0; gsub(/[\[\]"]/, "", n); e = 0; s = ""; next }
+    /^numErrors=/ { e = $0; sub(/^[^=]*=/, "", e); gsub(/"/, "", e) }
+    /^status=/ { s = $0; sub(/^[^=]*=/, "", s); gsub(/"/, "", s) }
+    END { if (n ~ /^disk[0-9]+$/ && (e + 0 > 0 || (s != "" && s != "DISK_OK"))) print n }' /var/local/emhttp/disks.ini 2>/dev/null
+}
+
+on_disks() {
+  local dir d list first=1 out="{"
+  dir=$(bb_dir); [ -n "$dir" ] || return
+  [ -f "$dir/on-disks.json" ] && [ -z "$(find "$dir/on-disks.json" -mmin +60 2>/dev/null)" ] && return
+  for d in $(troubled_disks); do
+    [ -d "/mnt/$d/Homelab/Media" ] || continue
+    list=$(cd "/mnt/$d/Homelab/Media" 2>/dev/null && timeout 60 find . -mindepth 2 -maxdepth 2 -type d 2>/dev/null | head -n 5000 | sed 's|^\./||' | while IFS= read -r l; do printf '%s,' "$(jstr "$l")"; done)
+    [ "$first" = 1 ] || out="$out,"
+    out="$out\"$d\":[${list%,}]"; first=0
+  done
+  printf '%s}\n' "$out" >"$dir/on-disks.tmp" && mv "$dir/on-disks.tmp" "$dir/on-disks.json"
+}
+
+# Harbor's "Copy it to another disk": copy a troubled disk's media folder to the healthy data disk with the most
+# free room, in the background. Nothing is ever deleted; files already there are left alone. The state goes into
+# tower.json (copy_off) so Harbor can show it.
+copy_off() {
+  local from=$1 to best=0 free need d name
+  troubled_disks | grep -qxF "$from" || return
+  [ -d "/mnt/$from/Homelab/Media" ] || return
+  if [ -f "$TMPD/copyoff" ] && grep -q '"state":"running"' "$TMPD/copyoff" && pgrep -f "rsync .*/mnt/$from/Homelab/Media" >/dev/null; then return; fi
+  need=$(du -sk "/mnt/$from/Homelab/Media" 2>/dev/null | awk '{print $1}')
+  for d in $(awk '/^\[/ { n = $0; gsub(/[\[\]"]/, "", n) } /^fsFree=/ { f = $0; sub(/^[^=]*=/, "", f); gsub(/"/, "", f); if (n ~ /^disk[0-9]+$/) print n ":" f }' /var/local/emhttp/disks.ini 2>/dev/null); do
+    name=${d%%:*}; free=${d#*:}
+    [ "$name" = "$from" ] && continue
+    troubled_disks | grep -qxF "$name" && continue
+    case "$free" in '' | *[!0-9]*) continue ;; esac
+    [ "$free" -gt "$best" ] && best=$free && to=$name
+  done
+  if [ -z "$to" ] || [ "$best" -lt $((${need:-0} + 52428800)) ]; then
+    printf '{"disk":"%s","to":"%s","state":"no_room","t":%s}' "$from" "$to" "$(date +%s)" >"$TMPD/copyoff"
+    note "Harbor asked: copy off $from, but no healthy disk has room"
+    return
+  fi
+  printf '{"disk":"%s","to":"%s","state":"running","t":%s}' "$from" "$to" "$(date +%s)" >"$TMPD/copyoff"
+  note "Harbor asked: copying $from to $to"
+  (
+    mkdir -p "/mnt/$to/Homelab/Media"
+    if nice -n 19 ionice -c3 rsync -a --ignore-existing "/mnt/$from/Homelab/Media/" "/mnt/$to/Homelab/Media/" >>"$TMPD/health.log" 2>&1; then st=done; else st=failed; fi
+    printf '{"disk":"%s","to":"%s","state":"%s","t":%s}' "$from" "$to" "$st" "$(date +%s)" >"$TMPD/copyoff"
+    note "copy of $from to $to: $st"
+  ) </dev/null >/dev/null 2>&1 &
+}
+
 tower_file() {
-  local dir drives apps upd par parcron mover ver asks pl t outside updlog
+  local dir drives apps upd par parcron mover ver asks pl t outside updlog copyoff
   dir=$(bb_dir); [ -n "$dir" ] || return
   ver=$(sed -n 's/^version="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/unraid-version 2>/dev/null | head -1)
   drives=$(awk '
@@ -423,9 +483,10 @@ tower_file() {
   # it), so Harbor can check it still points at the house, and the end of the hourly update log, so a failed
   # update shows on Harbor's Home.
   outside=$(sed -n 's/.*"internet": *\["\(https\{0,1\}:\/\/[A-Za-z0-9.-]*\)".*/\1/p' /mnt/user/appdata/benflix-skips/benflix-addresses.json 2>/dev/null | head -n1)
+  copyoff=$(cat "$TMPD/copyoff" 2>/dev/null); [ -n "$copyoff" ] || copyoff=null
   updlog=$(tail -n 30 /mnt/user/appdata/benflix-games/autosetup.log 2>/dev/null | while IFS= read -r l; do printf '%s,' "$(jstr "$l")"; done)
-  printf '{"t":%s,"unraid":%s,"drives":[%s],"apps":[%s],"updates":%s,"parity":%s,"parity_cron":%s,"mover_cron":%s,"asks_done":[%s],"outside":%s,"update_log":[%s]}\n' \
-    "$(date +%s)" "$(jstr "$ver")" "$drives" "$apps" "$(num "$upd")" "$par" "$(jstr "$parcron")" "$(jstr "$mover")" "$asks" "$(jstr "$outside")" "${updlog%,}" >"$dir/tower.tmp" \
+  printf '{"t":%s,"unraid":%s,"drives":[%s],"apps":[%s],"updates":%s,"parity":%s,"parity_cron":%s,"mover_cron":%s,"asks_done":[%s],"outside":%s,"update_log":[%s],"copy_off":%s}\n' \
+    "$(date +%s)" "$(jstr "$ver")" "$drives" "$apps" "$(num "$upd")" "$par" "$(jstr "$parcron")" "$(jstr "$mover")" "$asks" "$(jstr "$outside")" "${updlog%,}" "$copyoff" >"$dir/tower.tmp" \
     && mv "$dir/tower.tmp" "$dir/tower.json"
 }
 
@@ -442,6 +503,7 @@ run() {
     sample $([ "$i" = 0 ] && echo 1 || echo 0)
     [ "$i" = 0 ] && status
     [ "$i" = 0 ] && tower_file
+    [ "$i" = 1 ] && on_disks
     harbor_asks
     i=$((i + 1))
     [ $(($(date +%s) - start)) -ge 48 ] && break

@@ -40,6 +40,7 @@ jesc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 # Runs a small script inside Tdarr that reads or changes its file list (too big for curl + grep).
 #   tdarr_files requeue <status>  -> how many it set back to Queued
 #   tdarr_files forget <path>     -> forgets one file, so the next scan reads it fresh
+#   tdarr_files front <path>      -> queues one file and bumps it to the top of the line (Harbor's space savers)
 tdarr_files() {
   docker exec -i tdarr node -e '
 const h=require("http");
@@ -48,6 +49,7 @@ const call=(body)=>new Promise((ok,no)=>{const q=h.request({host:"127.0.0.1",por
   q.on("error",no);q.end(JSON.stringify({data:body}));});
 (async()=>{const [mode,arg]=process.argv.slice(1);
   if(mode==="forget"){await call({collection:"FileJSONDB",mode:"removeOne",docID:arg});console.log("ok");return;}
+  if(mode==="front"){await call({collection:"FileJSONDB",mode:"update",docID:arg,obj:{bumped:new Date().toISOString(),TranscodeDecisionMaker:"Queued"}});console.log("ok");return;}
   const all=await call({collection:"FileJSONDB",mode:"getAll"})||[];
   if(mode==="requeue"){let n=0;for(const f of all){if(f.TranscodeDecisionMaker===arg){
     await call({collection:"FileJSONDB",mode:"update",docID:f._id,obj:{TranscodeDecisionMaker:"Queued"}});n++;}}console.log(n);}
@@ -170,6 +172,10 @@ if [ "$1" = "harbor" ]; then
             rm -f "$dst.benflix-restore"; note "Couldn't put back $rel (copy failed)"
           fi
           ;;
+        "front /media/"*)
+          path=${line#front }
+          case "$path" in *..*) continue ;; esac
+          [ "$RUNNING" = true ] && tdarr_files front "$path" >/dev/null && note "Shrinking first (asked in Harbor): ${path#/media/}" ;;
         "fix unpause")
           [ "$RUNNING" = true ] && set_paused false && rm -f "${FLAG:?}" "${SKIP:?}" && note "Carrying on (un-paused in Harbor)" ;;
         "fix hold")
