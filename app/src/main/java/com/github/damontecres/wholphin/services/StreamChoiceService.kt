@@ -98,6 +98,21 @@ class StreamChoiceService
             seriesTrackChoiceDao.save(newStc)
         }
 
+        /**
+         * Benflix (Ben 2026-12-01): a sound track or subtitles picked for a show stay for the whole show until
+         * it's finished. Called once its last episode has played to the end, so a rewatch starts fresh.
+         */
+        suspend fun forgetSeriesTrackChoices(
+            seriesId: UUID,
+            seasonIds: Collection<UUID>,
+        ) {
+            val userId = serverRepository.currentUser?.rowId ?: return
+            val ids = seasonIds.toSet() + seriesId
+            val gone = seriesTrackChoiceDao.getAll(userId).filter { it.parentId in ids }
+            if (gone.isNotEmpty()) seriesTrackChoiceDao.delete(gone)
+            Timber.i("Show %s finished: forgot %s saved track picks", seriesId, gone.size)
+        }
+
         suspend fun saveDisabledSeriesTrackChoice(
             dto: BaseItemDto,
             type: MediaStreamType,
