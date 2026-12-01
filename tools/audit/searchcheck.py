@@ -61,6 +61,58 @@ def moves(name):
     return out
 
 
+def gfx_reset():
+    d.sh(f"dumpsys gfxinfo {d.PKG} reset")
+
+
+def gfx_read():
+    out = d.sh(f"dumpsys gfxinfo {d.PKG}")
+    keep = [ln.strip() for ln in out.splitlines() if any(k in ln for k in (
+        "Total frames", "Janky frames", "50th", "90th", "95th", "99th", "Slow UI", "Slow issue draw"))]
+    return keep[:10]
+
+
+def burst(name, key="22", n=8):
+    """n presses sent together (as fast as possible), then n presses one at a time, with frame timings"""
+    res = {"name": name}
+    start = focus_label()
+    gfx_reset()
+    d.sh("input keyevent " + " ".join([key] * n))
+    time.sleep(3)
+    res["together"] = [start, focus_label()]
+    back = {"22": "21", "21": "22", "20": "19", "19": "20"}[key]
+    d.sh("input keyevent " + " ".join([back] * n))
+    time.sleep(3)
+    start = focus_label()
+    t0 = time.time()
+    for _ in range(n):
+        d.sh(f"input keyevent {key}")
+    res["one_by_one"] = [start, focus_label(), round(time.time() - t0, 2)]
+    time.sleep(1)
+    res["frames"] = gfx_read()
+    R["checks"].append(res)
+    save()
+    d.log(f"BURST {name}: {json.dumps(res)}")
+    j.step(name)
+
+
+def calib():
+    """The same quick presses on Home, the Search letters and the Search results"""
+    d.back_to_home()
+    time.sleep(3)
+    d.key("DPAD_DOWN", 2, wait=0.8)
+    burst("home-row")
+    d.open_place("Search")
+    time.sleep(3)
+    d.key("DPAD_RIGHT", wait=0.8)
+    burst("search-letters")
+    d.sh("input text the")
+    time.sleep(4)
+    burst("search-letters-typed")
+    into_results()
+    burst("search-results")
+
+
 def type_the():
     d.sh("input text the")
     time.sleep(4)
@@ -162,7 +214,7 @@ def main():
     if d.wait_for(d.DOORS_RE, 60) is None:
         j.step("never-got-to-home")
         return
-    for trip in (trip_a, trip_b, trip_c):
+    for trip in (calib, trip_a):
         if d.out_of_time():
             break
         try:

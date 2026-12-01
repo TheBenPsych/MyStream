@@ -234,7 +234,12 @@ fun SearchPage(
             // Pressing a recent search or a finished name: once the results are in, go to the first one
             val result = state.combinedResults
             if (result is SearchResult.Success || result is SearchResult.SuccessSeerr) {
-                onMain { focusRequesters.getOrNull(COMBINED_ROW)?.tryRequestFocus() }
+                onMain {
+                    // Only once per press. It used to run again every time more results joined in (music, Ask
+                    // for it) and every time you came back to Search (after a title or a video), pulling the
+                    // remote off the letters or the card you came back to.
+                    if (focusRequesters.getOrNull(COMBINED_ROW)?.tryRequestFocus() == true) searchClicked = false
+                }
             }
         }
     }
@@ -337,7 +342,9 @@ fun SearchPage(
             return@LaunchedEffect
         }
         delay(FIRST_FOCUS_MS)
-        if (isTv) letters.focusLast() else focusRequesters.getOrNull(position.row)?.tryRequestFocus()
+        // Phones: only an empty Search puts you in the box. Coming back with results (from a title, or after
+        // watching) used to pop the phone's keyboard up over them every time.
+        if (isTv) letters.focusLast() else if (query.isBlank()) focusRequesters.getOrNull(SEARCH_ROW)?.tryRequestFocus()
     }
     val typed = { text: String ->
         trying = null
