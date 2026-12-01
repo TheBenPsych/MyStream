@@ -202,7 +202,11 @@ class ServerDashboardData
             } catch (ex: Exception) {
                 // An older helper, or Tower not reachable: the page keeps showing Sonarr and Seerr
                 Timber.d(ex, "Server page: Harbor could not be read")
-                if (_harbor.value == null) _harbor.value = com.github.damontecres.wholphin.services.HarborGlance(linked = false)
+                if (_harbor.value == null) {
+                    _harbor.value =
+                        com.github.damontecres.wholphin.services
+                            .HarborGlance(linked = false)
+                }
             }
         }
 

@@ -137,7 +137,13 @@ internal fun harborNeeds(
             key = "harbor-ask-${a.id}",
             text = a.name,
             light = Light.WARN,
-            supporting = listOfNotNull("${a.who} asked", a.kind.ifBlank { null }, a.what.ifBlank { null }, a.year?.toString()).joinToString(" · "),
+            supporting =
+                listOfNotNull(
+                    "${a.who} asked",
+                    a.kind.ifBlank { null },
+                    a.what.ifBlank { null },
+                    a.year?.toString(),
+                ).joinToString(" · "),
             poster = a.poster,
             actions = listOf("Approve" to { onAnswer(a.id, true) }, "Turn down" to { onAnswer(a.id, false) }),
         )
