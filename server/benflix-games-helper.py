@@ -60,6 +60,11 @@ try:  # Books: manga, ebooks and audiobooks, your places, and asking for books, 
 except ImportError:
     books = None
 
+try:  # Harbor's music, books and manga pages (Harbor redesign 3), in benflix_harbor_media.py next to this file
+    import benflix_harbor_media as harbor_media
+except Exception:
+    harbor_media = None
+
 try:  # Benflix Server page tools (admin only), in benflix_server_tools.py next to this file
     import benflix_server_tools as tools
 except ImportError:
@@ -240,7 +245,7 @@ BOOK_PAGE_RULES = "script-src 'none'; object-src 'none'; base-uri 'self'; form-a
 
 # Benflix: bump this (and SETUP_NEEDED in the app's TowerSetupCheck.kt and web server.js) whenever a change only
 # starts working after Ben runs the setup command on Tower again. Older helpers say 0 (they don't send it).
-SETUP_VERSION = 19
+SETUP_VERSION = 20
 # 2026-11-16: autosetup now also syncs Recyclarr settings from GitHub (this line makes Tower pick that up)
 # 2026-11-16: autosetup now also syncs Benflix custom formats (files.txt) for English or original audio only
 # 2026-11-21: autosetup now also keeps Harbor on its newest build
@@ -1489,6 +1494,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.quick_connect(method, path)
             if method == "GET" and path == "/api/web/version":
                 return self.send(200, web.status() if web is not None else {"ready": False})
+            if path.startswith("/api/harbor-media/"):
+                # Harbor's music, books and manga pages (Harbor redesign 3): Harbor signs with its own Glowfin key
+                if harbor_media is None or books is None or music is None or tools is None:
+                    raise HelperError(503, "Harbor's music and books pages need the helper's newest files. They arrive with Tower's next hourly update.")
+                if not harbor_media.harbor_key_ok(self.headers.get("X-Harbor-Key", ""), tools._harbor_where):
+                    raise HelperError(401, "Only Harbor can use this.")
+                answer = harbor_media.route(method, path, query, self.read_json)
+                if len(answer) == 3:
+                    return self.send(answer[0], answer[1], answer[2])
+                return self.send(answer[0], answer[1])
             token = self.headers.get("X-Benflix-Token", "")
             if not token and method in ("GET", "HEAD") and (
                 (path.startswith("/api/web/jf/") and "/Images/" in path)
@@ -2715,6 +2730,9 @@ if __name__ == "__main__":
         music.start(jellyfin_call)
     if books is not None:
         books.start(jellyfin_call)
+        if harbor_media is not None and music is not None:
+            # Harbor's music, books and manga pages (Ben 2026-11-30)
+            harbor_media.start(books._dir)
     if care is not None:
         care.start(
             jellyfin_call,
