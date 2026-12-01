@@ -182,7 +182,12 @@ fun PlaybackDialog(
                     add(
                         PanelLine.Row(
                             label = "Subtitles are wrong",
-                            note = if (subtitlesOn) "Wrong words? Different ones are fetched, and Harbor is told" else "Tower looks for subtitles",
+                            note =
+                                if (subtitlesOn) {
+                                    "Wrong words? Different ones are fetched, and Harbor is told"
+                                } else {
+                                    "Tower looks for subtitles"
+                                },
                             onClick = { onPlaybackActionClick.invoke(PlaybackAction.FindBetterSubtitles) },
                         ),
                     )
