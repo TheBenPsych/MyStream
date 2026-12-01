@@ -169,6 +169,20 @@ def _front(sessions, now):
     shows.discard("")
     if not shows:
         return
+    # Fixer 14: once Harbor does Sonarr's job it knows which downloads belong to which show, so it moves them itself
+    if _tools is not None and ((_tools.harbor_link() or {}).get("sonarr") or {}).get("by") == "harbor":
+        names = sorted({(s.get("NowPlayingItem") or {}).get("SeriesName") for s in sessions if (s.get("NowPlayingItem") or {}).get("SeriesName")})
+        key = "|".join(names)
+        if _fronted.get(key) and now - _fronted[key] < 600:
+            return
+        try:
+            moved = (_tools._harbor_call("POST", "/harbor/front", {"shows": names}) or {}).get("moved") or 0
+            _fronted[key] = now
+            if moved:
+                log(f"Harbor moved {moved} download(s) to the front because someone is watching that show")
+        except Exception as e:  # noqa: BLE001
+            log(f"couldn't ask Harbor to move downloads to the front ({e})")
+        return
     try:
         import benflix_onepace_get as qbit
 

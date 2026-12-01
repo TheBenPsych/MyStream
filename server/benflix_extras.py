@@ -567,8 +567,27 @@ def _to_host(hint, inside):
     return best[1] + inside[len(best[0]):] if best else None
 
 
+def _harbor_shows():
+    """Fixer 10: Harbor does Sonarr's job (the switch-over), so paths are Harbor's and Harbor searches its sites"""
+    try:
+        return ((_tools.harbor_link() or {}).get("sonarr") or {}).get("by") == "harbor"
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _host_series_path(series):
-    return _to_host("sonarr", str(series.get("path") or "").rstrip("/"))
+    return _to_host("harbor" if _harbor_shows() else "sonarr", str(series.get("path") or "").rstrip("/"))
+
+
+def _harbor_packs(series):
+    """Packs for a show from Harbor's own search sites (its Sonarr-style hand search), shaped like Prowlarr's answer"""
+    out = []
+    for r in _arr("GET", f"/api/v3/release?seriesId={series['id']}&seasonNumber=1", timeout=240) or []:
+        h = str(r.get("infoHash") or "").lower()
+        if not h:
+            continue
+        out.append(dict(r, magnetUrl="magnet:?xt=urn:btih:" + h + "&dn=" + urllib.parse.quote(r.get("title") or "")))
+    return out
 
 
 RUNNER = r"""
@@ -860,13 +879,26 @@ def _hunt(series, show):
     missing = [n for n, sp in lab.items() if not sp["have"] and sp["aired"] and (all_sp or sp["label"] == "story")]
     if not missing:
         return "has every special it needs"
-    if not _prowlarr_ready():
+    harbor = _harbor_shows()
+    if not harbor and not _prowlarr_ready():
         return "can't look for packs: Prowlarr isn't connected to the helper yet"
     if qbit is None:
         return "can't look for packs: qBittorrent isn't connected"
     title, terms = _search_terms(series)
     words = [w for w in _norm(title).split() if w not in ("the", "a", "an", "and", "of")]
     seen, found = set(), []
+    if harbor:
+        try:
+            pool = _harbor_packs(series)
+        except Exception as e:  # noqa: BLE001
+            return f"Harbor's search for packs didn't work: {e}"
+        terms = []
+        for r in pool:
+            key = r.get("infoHash") or r.get("guid") or r.get("title")
+            if key in seen or str(r.get("protocol") or "torrent") != "torrent" or int(r.get("seeders") or 0) < 2:
+                continue
+            seen.add(key)
+            found.append(r)
     for term in terms:
         q = urllib.parse.urlencode([("query", term), ("type", "search"), ("limit", "100"), ("categories", "5000"), ("categories", "5070")])
         try:
@@ -1680,7 +1712,7 @@ def card():
         level, headline, reason = "bad", "Something got in the way", problem
     elif asks:
         level, headline, reason = "warn", f"{len(asks)} video{'s' if len(asks) != 1 else ''} need{'s' if len(asks) == 1 else ''} you to say what {'it is' if len(asks) == 1 else 'they are'}", "Glowfin doesn't guess when a name could be more than one special."
-    elif not _prowlarr_ready():
+    elif not _prowlarr_ready() and not _harbor_shows():
         level, headline, reason = "warn", "Sorting works. Pack hunting is waiting for Prowlarr", "Tower connects Prowlarr on its next hourly update."
     else:
         level, headline, reason = "ok", "Specials and bonus videos are sorted by themselves", "Finished season and complete-series packs are checked every 10 minutes."

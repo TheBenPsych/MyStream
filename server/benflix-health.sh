@@ -379,6 +379,27 @@ harbor_mode() { # $1 = watch or full
   rm -rf "$tmp"
 }
 
+recyclarr_point() { # $1 = radarr or sonarr, $2 = harbor or old (fixer 6: Recyclarr keeps the TRaSH rules in step in Harbor)
+  local app=/mnt/user/appdata/recyclarr sec keep cfg key port ip
+  sec=$app/secrets.yml; keep=$app/secrets-old-apps.yml
+  [ -f "$sec" ] || return
+  [ -f "$keep" ] || cp -p "$sec" "$keep"
+  if [ "$2" = harbor ]; then
+    cfg=$(harbor_cfg); key=$(head -n1 "$cfg/arr-key-$1" 2>/dev/null | tr -cd 'a-f0-9')
+    port=$(timeout 10 docker port harbor 2>/dev/null | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p' | head -n1)
+    ip=$(sed -n "s:^$1_url\: http\://\([^:/]*\).*:\1:p" "$keep" | head -n1)
+    [ -n "$key" ] && [ -n "$ip" ] || { note "Harbor asked: Recyclarr to Harbor for $1 (ok=0, no key yet)"; return; }
+    grep -v "^$1_" "$sec" >"$sec.part"
+    printf '%s_url: http://%s:%s/%s\n%s_key: %s\n' "$1" "$ip" "${port:-6262}" "$1" "$1" "$key" >>"$sec.part"
+  else
+    grep -v "^$1_" "$sec" >"$sec.part"
+    grep "^$1_" "$keep" >>"$sec.part"
+  fi
+  chown 99:100 "$sec.part" 2>/dev/null; chmod 600 "$sec.part"; mv "$sec.part" "$sec"
+  note "Harbor asked: Recyclarr $1 to $2 (ok=1)"
+  (timeout 600 docker exec recyclarr recyclarr sync >/dev/null 2>&1 &)
+}
+
 harbor_asks() {
   local cfg d f base action name names did=0
   [ -S /var/run/docker.sock ] || return
@@ -398,6 +419,11 @@ harbor_asks() {
       # The switch-over (fixer pick 3): Harbor asks to be set up again in full mode (its media folder writable) or
       # back in watch mode, the same way the install command does it, keeping its port, media folder and build.
       case "$name" in watch | full) harbor_mode "$name" ;; esac
+      did=1
+      continue
+    fi
+    if [ "$action" = recyclarr ]; then
+      case "$name" in radarr-harbor | radarr-old | sonarr-harbor | sonarr-old) recyclarr_point "${name%-*}" "${name#*-}" ;; esac
       did=1
       continue
     fi

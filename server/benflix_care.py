@@ -686,8 +686,18 @@ def fix_subtitles(item_id, index=None, auto=False):
 LANG2 = {"eng": "en", "spa": "es", "fre": "fr", "fra": "fr", "ger": "de", "deu": "de", "ita": "it", "por": "pt", "jpn": "ja", "dut": "nl", "nld": "nl"}
 
 
+def _harbor_subs():
+    """Fixer 16: once Bazarr's job has moved to Harbor, "Get different subtitles" asks Harbor instead"""
+    try:
+        import benflix_server_tools as tools
+
+        return ((tools.harbor_link() or {}).get("bazarr") or {}).get("by") == "harbor"
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def bazarr_ok():
-    return bool(os.environ.get("BAZARR_URL") and os.environ.get("BAZARR_KEY"))
+    return _harbor_subs() or bool(os.environ.get("BAZARR_URL") and os.environ.get("BAZARR_KEY"))
 
 
 def _bazarr(method, path, params=None, timeout=30):
@@ -764,6 +774,8 @@ def better_subtitles(item_id, index=None):
     sub = next((x for x in streams if x.get("Type") == "Subtitle" and x.get("Index") == index), None)
     lang3 = str((sub or {}).get("Language") or "eng").lower()
     lang = LANG2.get(lang3, lang3[:2])
+    if _harbor_subs():
+        return _better_from_harbor(item_id, video, sub, lang, lang3)
     kind, ids, entry = _bazarr_target(video)
     gone = _base((sub or {}).get("Path")) if sub and sub.get("IsExternal") else ""
     how = "searched"
@@ -808,6 +820,33 @@ def better_subtitles(item_id, index=None):
     except CareError:
         extra = ""
     return {"changed": True, "message": "Bazarr got new subtitles." + extra}
+
+
+def _better_from_harbor(item_id, video, sub, lang, lang3):
+    """Harbor turns the subtitle on screen down (kept 7 days in its holding folder) and looks for another"""
+    import benflix_server_tools as tools
+
+    try:
+        how = (tools._harbor_call("POST", "/harbor/subtitles/better", {"video": video["Path"], "subtitle": (sub or {}).get("Path") if (sub or {}).get("IsExternal") else "", "language": lang}, timeout=60) or {}).get("how")
+    except tools.ToolError as e:
+        raise CareError(502, f"Harbor couldn't get different subtitles: {e.message}")
+    log(f"harbor {_nice_name(video)}: subtitles {how}")
+    _post(f"/Items/{item_id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None")
+    new = None
+    for _ in range(20):
+        time.sleep(6)
+        new = _english_external(item_id, lang3)
+        if new and _base(new.get("Path")) != _base((sub or {}).get("Path")):
+            break
+        new = None
+    if not new:
+        return {"changed": how == "blocked", "message": "Harbor is looking for different subtitles. New ones show up in Subtitles when it finds some."}
+    try:
+        lined = fix_subtitles(item_id, new.get("Index"))
+        extra = " Tower moved them to line up with the voices too." if lined.get("changed") else " They already line up with the voices."
+    except CareError:
+        extra = ""
+    return {"changed": True, "message": "Harbor got new subtitles." + extra}
 
 
 def _auto_sync(it):
@@ -878,7 +917,7 @@ def sync_request(item_id, index, better=False, who=""):
         job = {"state": "waiting", "message": "Tower is lining the subtitles up with the voices. It takes a minute or two.", "at": time.time()}
         _sync_jobs[item_id] = job
         if better:
-            job["message"] = "Tower asked Bazarr for different subtitles. It can take a couple of minutes."
+            job["message"] = "Tower asked " + ("Harbor" if _harbor_subs() else "Bazarr") + " for different subtitles. It can take a couple of minutes."
         _sync_queue.append((item_id, index, better, who))
     _sync_wake.set()
     return job
