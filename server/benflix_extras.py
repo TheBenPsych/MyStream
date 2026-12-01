@@ -1158,6 +1158,23 @@ def undo_last():
         last = sorts[-1] if sorts else None
     if not last:
         return "Nothing to put back."
+    if last.get("restore"):  # shifted episode numbers: link each file back under its old name
+        back = [{"do": "link", "src": dst, "dst": src} for src, dst in last["restore"] if dst]
+        done = _run_ops(back)
+        _run_ops([{"do": "remove", "dst": dst} for src, dst in last["restore"] if dst and str(done.get(src, "")).startswith(("linked", "copied", "there"))])
+        with _lock:
+            if _state.get("sorts") and _state["sorts"][-1] is last:
+                _state["sorts"].pop()
+            info = (_state.get("shifted") or {}).get(str(last.get("series")))
+            if info:
+                info["off"] = True
+        _save()
+        series = next((s for s in _series_all() if s.get("id") == last.get("series")), None)
+        if series:
+            _refresh(series)
+        kept = sum(1 for src, dst in last["restore"] if not dst)
+        return (f"Put back {last.get('show')}'s episodes where Sonarr had them and stopped fixing that show."
+                + (f" {kept} second cop{'ies' if kept != 1 else 'y'} taken out can't come back from here." if kept else ""))
     results = _run_ops([{"do": "remove", "dst": d} for d in last["made"]])
     removed = sum(1 for v in results.values() if v == "removed")
     with _lock:
@@ -1202,6 +1219,313 @@ def _answer(key, choice):
     return f"Filed it as {what}."
 
 
+# ---------------------------------------------------------------- shifted episode numbers (Ben 2026-11-30)
+#
+# Some anime shows on TheTVDB count a special in the overall ("absolute") episode count: Angel Beats! has
+# Hell's Kitchen as number 3 and Stairway to Heaven as number 6, Steins;Gate 0 has Open the Missing Link as
+# number 1. Anime downloads are named by that overall count ("Steins Gate 0 - 04"), so Sonarr files them one or
+# two slots off and searches for the wrong numbers. For single-season shows like these the number in the file's
+# name is the real episode, so Glowfin files every download by it: misplaced files are moved, finished downloads
+# Sonarr won't take are imported into the right episode, and missing episodes are searched by their real number.
+# Long shows whose specials really are numbered episodes (One Piece) have several seasons and are never touched.
+
+SHIFT_SPECIALISH = re.compile(r"(?i)\b(OVA|OAD|OAV|SP|Specials?|Extras?|Picture[ ._-]Drama|Recap|Movie|NC[ ._-]?OP|NC[ ._-]?ED)\b|\b\d{1,3}\.5\b")
+SHIFT_SEASON = re.compile(r"(?i)\bS\d{1,2}(?:[ ._-]?E\d+)?\b|\bseason[ ._-]?\d|\b\d+(?:st|nd|rd|th)[ ._-]season\b|\bpart[ ._-]?\d\b|\bcour[ ._-]?\d\b")
+SHIFT_NOISE = re.compile(r"\[[0-9A-Fa-f]{8}\]|\b(?:19|20)\d\d\b|\b\d{3,4}p\b|\b[xh]\.?26[45]\b|\b10[ ._-]?bit\b|\b\d\.\d\b|\b\d{3,4}x\d{3,4}\b")
+SHIFT_DASH = re.compile(r" - 0*(\d{1,4})(?:v\d)?(?=$|[ _.\-\])\[(])")
+SHIFT_BARE = re.compile(r"(?:^|[ _.\-\[(])(?:E|EP|Episode ?)?0*(\d{1,4})(?:v\d)?(?=$|[ _.\-\])\[(])")
+SHIFT_EVERY = 6 * 3600  # how often Glowfin searches a show's missing episodes itself
+
+
+def _real_number(name):
+    """"[HorribleSubs] Steins Gate 0 - 04 [720p].mkv" -> 4. None for specials, season-numbered names and packs."""
+    stem = os.path.splitext(os.path.basename(str(name or "").replace("\\", "/")))[0]
+    if not stem or SHIFT_SEASON.search(stem) or SHIFT_SPECIALISH.search(stem):
+        return None
+    clean = SHIFT_NOISE.sub(" ", stem.replace("_", " "))
+    hits = SHIFT_DASH.findall(clean) or SHIFT_BARE.findall(clean)
+    n = int(hits[-1]) if hits else 0
+    return n or None
+
+
+def _absolute_order(tvdb):
+    """True when the fan-made anime lists say this show's downloads follow TheTVDB's overall count (long shows)"""
+
+    def fetch():
+        if anime is None:
+            return False
+        try:
+            anime._load_lists()
+            root = ET.parse(os.path.join(anime._dir or "", "anime-list-master.xml")).getroot()
+        except Exception:  # noqa: BLE001
+            return False
+        return any(a.get("tvdbid") == str(tvdb) and a.get("defaulttvdbseason") == "a" for a in root.iter("anime"))
+
+    return _cached("absorder", tvdb, DAY, fetch)
+
+
+def _shifted(series, fresh=False):
+    """The show's regular episodes in order when TheTVDB's overall count has a special inside it, else None"""
+    if str(series.get("seriesType") or "") != "anime":
+        return None
+    eps = _episodes(series["id"], fresh=fresh)
+    regs = sorted((e for e in eps if (e.get("seasonNumber") or 0) > 0 and e.get("episodeNumber")), key=lambda e: (e["seasonNumber"], e["episodeNumber"]))
+    if not regs or len({e["seasonNumber"] for e in regs}) != 1 or len(regs) > 150:
+        return None
+    top = max(int(e.get("absoluteEpisodeNumber") or 0) for e in regs)
+    inside = [e for e in eps if e.get("seasonNumber") == 0 and 0 < int(e.get("absoluteEpisodeNumber") or 0) <= top]
+    if not inside or _absolute_order(series.get("tvdbId")):
+        return None
+    return regs
+
+
+def _episode_name(series, ep, ext):
+    return f"{_safe(series.get('title'))} - S{ep['seasonNumber']:02d}E{ep['episodeNumber']:02d} - {_safe(ep.get('title') or 'Episode')}{ext}"
+
+
+def _fix_files(series, regs):
+    """Files Sonarr put in the slot of their overall number -> moved to their real episode. -> (moved, doubles)"""
+    sid = series["id"]
+    files = {f["id"]: f for f in _arr("GET", f"/api/v3/episodefile?seriesId={sid}") or []}
+    eps = _episodes(sid, fresh=True)
+    on_file = {}
+    for e in eps:
+        if e.get("episodeFileId"):
+            on_file.setdefault(e["episodeFileId"], []).append(e)
+    moves = []
+    for fid, f in files.items():
+        n = _real_number(os.path.basename(str(f.get("originalFilePath") or "")))
+        if not n or n > len(regs):
+            continue
+        target = regs[n - 1]
+        here = on_file.get(fid) or []
+        if any(e["id"] == target["id"] for e in here):
+            continue
+        if not any(int(e.get("absoluteEpisodeNumber") or 0) == n for e in here):
+            continue  # Sonarr filed it some other way: not this mix-up
+        moves.append((f, target))
+    if not moves:
+        return 0, 0
+    root = _host_series_path(series)
+    if not root:
+        raise RuntimeError(f"couldn't find {series.get('title')}'s folder on Tower")
+    leaving = {f["id"] for f, _ in moves}
+    folder = None
+    for f in files.values():
+        if f.get("seasonNumber") == regs[0]["seasonNumber"] and f.get("path"):
+            folder = os.path.basename(os.path.dirname(f["path"]))
+            break
+    folder = f"{root}/{folder or 'Season %02d' % regs[0]['seasonNumber']}"
+    sources = {_to_host("sonarr", f["path"]) for f, _ in moves}
+    links, removes, restore, doubles = [], [], [], 0
+    taken = set()
+    for f, target in moves:
+        src = _to_host("sonarr", f["path"])
+        if not src:
+            continue
+        busy = target.get("episodeFileId") and target["episodeFileId"] not in leaving
+        if busy or target["id"] in taken:
+            removes.append({"do": "remove", "dst": src})  # a second copy of an episode that's already in its spot
+            restore.append([src, None])
+            doubles += 1
+            continue
+        taken.add(target["id"])
+        dst = f"{folder}/{_episode_name(series, target, os.path.splitext(src)[1].lower())}"
+        if dst in sources:
+            dst = os.path.splitext(dst)[0] + " - fixed" + os.path.splitext(dst)[1]
+        links.append({"do": "link", "src": src, "dst": dst})
+        removes.append({"do": "remove", "dst": src})
+        restore.append([src, dst])
+    done = _run_ops(links)
+    bad = [d for d, how in done.items() if not str(how).startswith(("linked", "copied"))]
+    if bad:  # don't remove anything if a single new name couldn't be made
+        _run_ops([{"do": "remove", "dst": d} for d, how in done.items() if str(how).startswith(("linked", "copied"))])
+        raise RuntimeError(f"couldn't move {os.path.basename(bad[0])}: {done[bad[0]]}")
+    _run_ops(removes)
+    moved = len(links)
+    with _lock:
+        _state.setdefault("sorts", []).append({
+            "at": time.time(), "show": series.get("title"), "series": sid, "release": "the shifted episode numbers",
+            "made": [], "restore": restore, "specials": 0, "bonus": 0, "moved": moved, "doubles": doubles,
+        })
+    _save()
+    _refresh(series)
+    return moved, doubles
+
+
+def _fix_queue(series, regs):
+    """Finished downloads Sonarr won't take (its slot is already full) -> imported into their real episode"""
+    sid = series["id"]
+    q = _arr("GET", f"/api/v3/queue?pageSize=100&seriesIds={sid}") or {}
+    have = {e["id"] for e in _episodes(sid, fresh=True) if e.get("hasFile")}
+    out = []
+    for r in q.get("records") or []:
+        if r.get("trackedDownloadState") not in ("importBlocked", "importPending", "importFailed") and r.get("trackedDownloadStatus") != "warning":
+            continue
+        did = r.get("downloadId")
+        if not did or str(r.get("status")) != "completed":
+            continue
+        items = _arr("GET", f"/api/v3/manualimport?downloadId={urllib.parse.quote(did)}&seriesId={sid}&filterExistingFiles=true", timeout=120) or []
+        for it in items:
+            n = _real_number(it.get("name") or it.get("path"))
+            if not n or n > len(regs) or regs[n - 1]["id"] in have:
+                continue
+            have.add(regs[n - 1]["id"])
+            out.append({
+                "path": it.get("path"), "folderName": it.get("folderName"), "seriesId": sid, "episodeIds": [regs[n - 1]["id"]],
+                "quality": it.get("quality"), "languages": it.get("languages") or [], "releaseGroup": it.get("releaseGroup"),
+                "downloadId": did, "indexerFlags": it.get("indexerFlags") or 0, "releaseType": "singleEpisode",
+            })
+    if out:
+        _arr("POST", "/api/v3/command", {"name": "ManualImport", "files": out, "importMode": "auto"})
+        _cache.pop(("eps", sid), None)
+    return len(out)
+
+
+def _hunt_shifted(series, regs, info):
+    """Missing episodes are searched by their real number, preferring a full-season pack with people sharing it"""
+    now = time.time()
+    if now < float(info.get("next") or 0):
+        return None
+    info["next"] = now + SHIFT_EVERY
+    today = time.strftime("%Y-%m-%d")
+    missing = [(n, e) for n, e in enumerate(regs, 1) if not e.get("hasFile") and e.get("monitored") and str(e.get("airDate") or "9999")[:10] <= today]
+    if not missing:
+        return None
+    q = _arr("GET", f"/api/v3/queue?pageSize=100&seriesIds={series['id']}") or {}
+    busy = [r for r in q.get("records") or [] if str(r.get("status")) not in ("completed", "failed")]
+    if busy:
+        info["next"] = now + 1800
+        return f"waiting on {len(busy)} download{'s' if len(busy) != 1 else ''} that {'are' if len(busy) != 1 else 'is'} still coming in"
+    tried = info.setdefault("tried", [])
+
+    def ok(r):
+        if r.get("guid") in tried or int(r.get("seeders") or 0) < 1:
+            return False
+        return all(re.search(r"(?i)existing file|upgrade|cutoff|already", str(x)) for x in r.get("rejections") or [])
+
+    def grab(r, what):
+        _arr("POST", "/api/v3/release", {"guid": r["guid"], "indexerId": r.get("indexerId")}, timeout=60)
+        tried.append(r["guid"])
+        del tried[:-200]
+        return f"getting {what} from \"{r.get('title')}\" ({r.get('seeders')} sharing)"
+
+    if len(missing) * 2 >= len(regs):
+        rel = _arr("GET", f"/api/v3/release?seriesId={series['id']}&seasonNumber={regs[0]['seasonNumber']}", timeout=180) or []
+        packs = [r for r in rel if r.get("fullSeason") and ok(r) and int(r.get("seeders") or 0) >= 3]
+        if packs:
+            best = max(packs, key=lambda r: (bool(re.search(r"(?i)\b(BD|blu-?ray|bdrip)\b", r.get("title") or "")), int(r.get("seeders") or 0)))
+            return grab(best, "the whole season")
+    by_abs = {int(e["absoluteEpisodeNumber"]): e for e in _episodes(series["id"]) if e.get("absoluteEpisodeNumber")}
+    said = []
+    for n, ep in missing[:3]:
+        look = by_abs.get(n) or ep  # Sonarr finds "- 04" when asked for the episode it counts as number 4
+        rel = _arr("GET", f"/api/v3/release?episodeId={look['id']}", timeout=180) or []
+        fits = [r for r in rel if not r.get("fullSeason") and _real_number(r.get("title")) == n and ok(r)]
+        if fits:
+            said.append(grab(max(fits, key=lambda r: int(r.get("seeders") or 0)), f"episode {n}"))
+    return "; ".join(said) or f"no download with people sharing found for episode {missing[0][0]} yet"
+
+
+def shift_round(only=None):
+    """Every 10 minutes: find shows with shifted numbers and fix them. -> what it did, in words"""
+    with _lock:
+        known = _state.setdefault("shifted", {})
+    said = []
+    for s in _series_all():
+        if only and s.get("id") != only:
+            continue
+        if str(s.get("seriesType") or "") != "anime":
+            continue
+        key = str(s["id"])
+        try:
+            regs = _shifted(s, fresh=bool(only))
+        except Exception as e:  # noqa: BLE001
+            log(f"{s.get('title')}: couldn't read the episode list: {e}")
+            continue
+        with _lock:
+            info = known.get(key)
+            if not regs:
+                if info:
+                    known.pop(key, None)
+                continue
+            if not info:
+                info = known[key] = {"title": s.get("title"), "found": time.time()}
+        info["count"] = len(regs)
+        if info.get("off"):
+            info["here"] = sum(1 for e in regs if e.get("hasFile"))
+            continue
+        try:
+            moved, doubles = _fix_files(s, regs)
+            if moved or doubles:
+                info["said"] = f"Moved {moved} episode{'s' if moved != 1 else ''} to their real spot" + (f" and took out {doubles} second cop{'ies' if doubles != 1 else 'y'}" if doubles else "")
+                info["at"] = time.time()
+                said.append(f"{s.get('title')}: {info['said'].lower()}")
+                regs = _shifted(s, fresh=True) or regs
+            took = _fix_queue(s, regs)
+            if took:
+                info["said"] = f"Put {took} finished download{'s' if took != 1 else ''} into the right episode"
+                info["at"] = time.time()
+                said.append(f"{s.get('title')}: {info['said'].lower()}")
+            hunted = _hunt_shifted(s, regs, info)
+            if hunted:
+                info["hunt"] = hunted
+            info.pop("problem", None)
+        except Exception as e:  # noqa: BLE001
+            info["problem"] = str(e)
+            log(f"{s.get('title')}: shifted numbers fix didn't work: {e}")
+        info["here"] = sum(1 for e in (_shifted(s) or regs) if e.get("hasFile"))
+    _save()
+    return "; ".join(said)
+
+
+def _shift_rows():
+    with _lock:
+        known = {k: dict(v) for k, v in (_state.get("shifted") or {}).items()}
+    rows = []
+    for key, info in sorted(known.items(), key=lambda x: str(x[1].get("title"))):
+        here, count = info.get("here", 0), info.get("count", 0)
+        if info.get("off"):
+            rows.append({"light": "off", "t": f"{info.get('title')}: left alone", "s": "TheTVDB counts a special as an episode here, so Sonarr may put files one spot off. Glowfin isn't fixing this show.",
+                         "acts": [{"label": "Fix this show", "do": f"shift:on:{key}"}]})
+            continue
+        bits = [f"{here} of {count} episodes here. TheTVDB counts a special as an episode, so Glowfin files each download by the number in its name."]
+        if info.get("said"):
+            bits.append(info["said"] + ".")
+        if info.get("hunt"):
+            bits.append(info["hunt"][0].upper() + info["hunt"][1:] + ".")
+        if info.get("problem"):
+            bits.append(f"Last try didn't work: {info['problem']}.")
+        rows.append({"light": "bad" if info.get("problem") else ("ok" if here >= count else "warn"), "t": f"{info.get('title')}: shifted episode numbers", "s": " ".join(bits),
+                     "acts": [{"label": "Fix now", "do": f"shift:fix:{key}"}, {"label": "Leave this show alone", "do": f"shift:off:{key}"}]})
+    return rows
+
+
+def _shift_do(what, key):
+    with _lock:
+        info = (_state.get("shifted") or {}).get(key)
+    if not info:
+        return "That show doesn't need fixing any more."
+    if what == "off":
+        info["off"] = True
+        _save()
+        return f"Glowfin will leave {info.get('title')} alone."
+    if not key.isdigit():
+        return "Glowfin didn't understand that button."
+    info.pop("off", None)
+    info["next"] = 0
+    _save()
+
+    def run():
+        try:
+            shift_round(only=int(key))
+        except Exception as e:  # noqa: BLE001
+            log(f"fix now: {e}")
+
+    threading.Thread(target=run, name="shift-fix", daemon=True).start()
+    return f"Fixing {info.get('title')} now. Look again in a minute."
+
+
 # ---------------------------------------------------------------- loop
 
 
@@ -1218,6 +1542,7 @@ def check(sort=True):
         if sort and qbit is not None:
             sort_round()
             _hunts()
+            shift_round()
         with _lock:
             _view.update({"problem": None, "last": time.time()})
     except Exception as e:  # noqa: BLE001
@@ -1329,6 +1654,7 @@ def card():
         acts += [{"label": "It's a bonus video", "do": f"bonus:{key}"}, {"label": "Leave it", "do": f"leave:{key}"}]
         rows.append({"light": "warn", "t": what, "s": sub, "acts": acts})
     rows += _progress()
+    rows += _shift_rows()
     for tvdb, sh in sorted(shows.items(), key=lambda x: -float(x[1].get("at") or 0))[:12]:
         s = next((x for x in by_id.values() if str(x.get("tvdbId")) == tvdb), None)
         if not s:
@@ -1344,6 +1670,10 @@ def card():
         rows.append({"light": "ok" if have >= len(want) else "off", "t": sh.get("title") or s.get("title"), "s": line, "acts": []})
     for so in reversed(sorts[-8:]):
         extra = f" ({so['copied']} copied because they're on another drive)" if so.get("copied") else ""
+        if so.get("restore"):
+            rows.append({"light": "ok", "t": f"{so.get('show')}: moved {so.get('moved', 0)} episodes to their real spot",
+                         "s": time.strftime("%b %d, %I:%M %p", time.localtime(so.get("at") or 0)) + (f". Took out {so['doubles']} second copies." if so.get("doubles") else "."), "acts": []})
+            continue
         rows.append({"light": "ok", "t": f"{so.get('show')}: filed {so.get('specials', 0)} specials and {so.get('bonus', 0)} bonus videos",
                      "s": f"From {so.get('release')}, {time.strftime('%b %d, %I:%M %p', time.localtime(so.get('at') or 0))}{extra}.", "acts": []})
     if problem:
@@ -1384,6 +1714,9 @@ def card_do(do):
         _save()
         return "Pack hunting is on." if do == "hunt:on" else "Pack hunting is off. Finished packs are still sorted."
     kind, _, rest = do.partition(":")
+    if kind == "shift":
+        what, _, key = rest.partition(":")
+        return _shift_do(what, key)
     if kind == "list":
         _open.add(rest)
         return "Here are the show's specials. Press This one on the right one."
