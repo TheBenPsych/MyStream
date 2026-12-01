@@ -341,6 +341,89 @@ power_check() {
   [ -n "$z" ] && echo "$(($(rapl_get "$z" long_term) / 1000000)) $(($(rapl_get "$z" short_term) / 1000000))" >"$TMPD/cpuw"
 }
 
+# --------------------------------------------------------------------------- Harbor's Tower page (2026-12-01)
+# Harbor can't see Unraid or Docker, so once a minute this writes tower.json next to the black box: the drives
+# (from Unraid's own disks.ini), the apps, how many app updates wait in Unraid (Ben presses Update himself; nothing
+# here updates anything), and the parity check and mover times. Harbor's Restart / Start / Stop buttons leave a
+# small ask file in Harbor's own config folder (tower-asks/<action>__<name>.want); it is done here only when the
+# name is one of Tower's apps, and only restart, start or stop.
+
+harbor_cfg() { # Harbor's config folder on Tower, or nothing
+  local c
+  if [ -f "$TMPD/harbor-cfg" ] && [ -z "$(find "$TMPD/harbor-cfg" -mmin +10 2>/dev/null)" ]; then
+    cat "$TMPD/harbor-cfg"; return
+  fi
+  c=$(timeout 10 docker inspect harbor --format '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Source}}{{end}}{{end}}' 2>/dev/null)
+  echo "$c" >"$TMPD/harbor-cfg"
+  echo "$c"
+}
+
+harbor_asks() {
+  local cfg d f base action name names did=0
+  [ -S /var/run/docker.sock ] || return
+  cfg=$(harbor_cfg); [ -n "$cfg" ] && [ -d "$cfg/tower-asks" ] || return
+  d="$cfg/tower-asks"
+  for f in "$d"/*.want; do
+    [ -f "$f" ] || continue
+    base=$(basename "$f" .want); action=${base%%__*}; name=${base#*__}
+    if [ -n "$(find "$f" -mmin +10 2>/dev/null)" ]; then rm -f "$f"; continue; fi
+    rm -f "$f"
+    case "$action" in restart | start | stop) ;; *) continue ;; esac
+    printf '%s' "$name" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$' || continue
+    [ -n "$names" ] || names=$(timeout 20 docker ps -a --format '{{.Names}}' 2>/dev/null)
+    printf '%s\n' "$names" | grep -qxF "$name" || continue
+    [ "$name" = harbor ] && [ "$action" != restart ] && continue
+    local ok=0
+    case "$action" in
+      restart) timeout 120 docker restart -t 15 "$name" >/dev/null 2>&1 && ok=1 ;;
+      start) timeout 120 docker start "$name" >/dev/null 2>&1 && ok=1 ;;
+      stop) timeout 120 docker stop -t 30 "$name" >/dev/null 2>&1 && ok=1 ;;
+    esac
+    note "Harbor asked: $action $name (ok=$ok)"
+    echo "$(date +%s)|$name|$action|$ok" >>"$TMPD/asks-done"
+    did=1
+  done
+  [ -f "$TMPD/asks-done" ] && tail -n 20 "$TMPD/asks-done" >"$TMPD/asks-done.tmp" && mv "$TMPD/asks-done.tmp" "$TMPD/asks-done"
+  [ "$did" = 1 ] && tower_file
+}
+
+tower_file() {
+  local dir drives apps upd par parcron mover ver asks pl t
+  dir=$(bb_dir); [ -n "$dir" ] || return
+  ver=$(sed -n 's/^version="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/unraid-version 2>/dev/null | head -1)
+  drives=$(awk '
+    function q(s) { gsub(/["\\]/, "", s); return "\"" s "\"" }
+    function nm(s) { return (s ~ /^[0-9]+$/) ? s : 0 }
+    function nn(s) { return (s ~ /^[0-9]+$/) ? s : "null" }
+    function flush() {
+      if (n != "") printf "%s{\"name\":%s,\"type\":%s,\"device\":%s,\"size_kb\":%s,\"fs_size_kb\":%s,\"fs_free_kb\":%s,\"temp\":%s,\"errors\":%s,\"status\":%s,\"color\":%s,\"rotational\":%s}", (c++ ? "," : ""), q(n), q(v["type"]), q(v["device"]), nm(v["size"]), nm(v["fsSize"]), nm(v["fsFree"]), nn(v["temp"]), nm(v["numErrors"]), q(v["status"]), q(v["color"]), nm(v["rotational"])
+      split("", v); n = ""
+    }
+    /^\[/ { flush(); n = $0; gsub(/[\[\]"]/, "", n); next }
+    /=/ { k = $0; sub(/=.*/, "", k); val = $0; sub(/^[^=]*=/, "", val); gsub(/^"|"$/, "", val); v[k] = val }
+    END { flush() }' /var/local/emhttp/disks.ini 2>/dev/null)
+  apps=""
+  if [ -S /var/run/docker.sock ]; then
+    apps=$(timeout 15 docker ps -a --format '{{.Names}}	{{.State}}	{{.Status}}	{{.Image}}' 2>/dev/null | awk -F'\t' '
+      function q(s) { gsub(/["\\]/, "", s); return "\"" s "\"" }
+      { printf "%s{\"name\":%s,\"state\":%s,\"status\":%s,\"image\":%s}", (NR > 1 ? "," : ""), q($1), q($2), q($3), q($4) }')
+  fi
+  upd=null
+  [ -f /var/lib/docker/unraid-update-status.json ] && upd=$(grep -o '"status": *"false"' /var/lib/docker/unraid-update-status.json | wc -l)
+  par=null
+  pl=$(tail -n 1 /boot/config/parity-checks.log 2>/dev/null)
+  if [ -n "$pl" ]; then
+    t=$(date -d "$(echo "$pl" | cut -d'|' -f1)" +%s 2>/dev/null)
+    [ -n "$t" ] && par=$(printf '{"last":%s,"secs":%s,"code":%s,"errors":%s}' "$t" "$(num "$(echo "$pl" | cut -d'|' -f2)")" "$(num "$(echo "$pl" | cut -d'|' -f4)")" "$(num "$(echo "$pl" | cut -d'|' -f5)")")
+  fi
+  parcron=$(grep -v '^#' /boot/config/plugins/dynamix/parity-check.cron 2>/dev/null | awk 'NF >= 5 {print $1, $2, $3, $4, $5; exit}')
+  mover=$(sed -n 's/^shareMoverSchedule="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /boot/config/share.cfg 2>/dev/null | head -1)
+  asks=$(awk -F'|' '{printf "%s{\"t\":%s,\"name\":\"%s\",\"action\":\"%s\",\"ok\":%s}", (NR > 1 ? "," : ""), $1, $2, $3, ($4 == 1 ? "true" : "false")}' "$TMPD/asks-done" 2>/dev/null)
+  printf '{"t":%s,"unraid":%s,"drives":[%s],"apps":[%s],"updates":%s,"parity":%s,"parity_cron":%s,"mover_cron":%s,"asks_done":[%s]}\n' \
+    "$(date +%s)" "$(jstr "$ver")" "$drives" "$apps" "$(num "$upd")" "$par" "$(jstr "$parcron")" "$(jstr "$mover")" "$asks" >"$dir/tower.tmp" \
+    && mv "$dir/tower.tmp" "$dir/tower.json"
+}
+
 run() {
   exec 9>/tmp/benflix-health.lock
   flock -n 9 || exit 0
@@ -353,6 +436,8 @@ run() {
   while :; do
     sample $([ "$i" = 0 ] && echo 1 || echo 0)
     [ "$i" = 0 ] && status
+    [ "$i" = 0 ] && tower_file
+    harbor_asks
     i=$((i + 1))
     [ $(($(date +%s) - start)) -ge 48 ] && break
     sleep 10
