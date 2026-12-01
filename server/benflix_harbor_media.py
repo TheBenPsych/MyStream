@@ -1131,6 +1131,13 @@ def route(method, path, query, read_json):
             return 200, kinds()
         if method == "GET" and path == "/api/harbor-media/reading":
             return 200, reading(q("name"))
+        if method == "GET" and path == "/api/harbor-media/link-test":
+            import benflix_server_tools as tools
+
+            try:
+                return 200, tools.link_test()
+            except tools.ToolError as e:
+                return e.status, {"error": e.message}
     except MediaError as e:
         return e.status, {"error": e.message}
     except books.BooksError as e:

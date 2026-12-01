@@ -295,6 +295,7 @@ def _plain_status(state, status, code=None, oom=False):
 KNOWN_ADDRESSES = {
     "sonarr": lambda: [ARRS["sonarr"][0] + "/ping"] if ARRS["sonarr"][0] else [],
     "radarr": lambda: [ARRS["radarr"][0] + "/ping"] if ARRS["radarr"][0] else [],
+    "harbor": lambda: [_harbor_where()[0] + "/api/v1/health"] if _harbor_where()[0] else [],
     "slskd": lambda: [os.environ.get("SLSKD_URL", "").rstrip("/") + "/health"] if os.environ.get("SLSKD_URL") else [],
     "lidarr": lambda: [os.environ.get("LIDARR_URL", "").rstrip("/") + "/ping"] if os.environ.get("LIDARR_URL") else [],
 }
@@ -431,14 +432,154 @@ def restart_app(name):
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# The Harbor link (fixer pick 2, "Connect Glowfin to Harbor"). Harbor answers in Radarr's, Sonarr's and Lidarr's own
+# language at /radarr, /sonarr and /lidarr. Once an app is switched over to Harbor (fixer pick 3, done on Harbor's
+# switch-over page, one app at a time), Harbor's link answer says so and every fixer here talks to Harbor instead,
+# with the key Harbor made for Glowfin. Before that, everything keeps using the old app, exactly as today.
+# ---------------------------------------------------------------------------
+
+LINK_SECONDS = 300
+_link = {"at": 0.0, "apps": {}}
+
+
+def harbor_link(fresh=False):
+    """Harbor's link answer: {"radarr": {"by": "old"|"harbor", "path", "key", "note"}, ...}; {} when Harbor isn't there."""
+    if not fresh and time.time() - _link["at"] < LINK_SECONDS:
+        return _link["apps"]
+    try:
+        apps = (_harbor_call("GET", "/harbor/link", timeout=15) or {}).get("apps") or {}
+    except ToolError:
+        apps = _link["apps"] if time.time() - _link["at"] < 3600 else {}
+    _link.update(at=time.time(), apps=apps)
+    _follow_lidarr(apps)
+    return apps
+
+
+def _harbor_side(app):
+    """(url, key) of Harbor's look-alike for an app, or (None, None)."""
+    a = (harbor_link() or {}).get(app) or {}
+    base, _ = _harbor_where()
+    if not base or not a.get("path") or not a.get("key"):
+        return None, None
+    return base + a["path"], a["key"]
+
+
+def arr_target(app):
+    """Where the fixers send an app's calls: Harbor once the app is switched over, else the old app."""
+    a = (harbor_link() or {}).get(app) or {}
+    if a.get("by") == "harbor":
+        url, key = _harbor_side(app)
+        if url:
+            return url, key, "Harbor"
+    url, key = ARRS.get(app, ("", ""))
+    return url, key, "Sonarr" if app == "sonarr" else "Radarr"
+
+
+def _follow_lidarr(apps):
+    """benflix_music keeps Lidarr's address in two module values; point them at Harbor after Lidarr's switch."""
+    try:
+        import benflix_music as music
+    except Exception:
+        return
+    if not hasattr(music, "_LIDARR_OLD"):
+        music._LIDARR_OLD = (music.LIDARR_URL, music.LIDARR_KEY)
+    a = (apps or {}).get("lidarr") or {}
+    base, _ = _harbor_where()
+    if a.get("by") == "harbor" and base and a.get("path") and a.get("key"):
+        music.LIDARR_URL, music.LIDARR_KEY = base + a["path"], a["key"]
+    else:
+        music.LIDARR_URL, music.LIDARR_KEY = music._LIDARR_OLD
+
+
+# Every call the fixers make, tried on Harbor without changing anything (GETs only). name -> path builder.
+_LINK_TESTS = {
+    "radarr": [
+        ("Is it there", lambda s: "/api/v3/system/status"),
+        ("All movies", lambda s: "/api/v3/movie"),
+        ("One movie by TMDB number", lambda s: f"/api/v3/movie?tmdbId={s.get('tmdb') or 603}"),
+        ("One movie's page", lambda s: f"/api/v3/movie/{s.get('movie') or 1}"),
+        ("A movie's history", lambda s: f"/api/v3/history/movie?movieId={s.get('movie') or 1}"),
+        ("Look up a new movie", lambda s: "/api/v3/movie/lookup/tmdb?tmdbId=603"),
+        ("Downloads list", lambda s: "/api/v3/queue?page=1&pageSize=20"),
+        ("A movie's downloads", lambda s: f"/api/v3/queue/details?movieId={s.get('movie') or 1}&includeMovie=true"),
+        ("Folders", lambda s: "/api/v3/rootfolder"),
+        ("Quality profiles", lambda s: "/api/v3/qualityprofile"),
+        ("Skipped groups list", lambda s: "/api/v3/releaseprofile"),
+        ("Download apps", lambda s: "/api/v3/downloadclient"),
+    ],
+    "sonarr": [
+        ("Is it there", lambda s: "/api/v3/system/status"),
+        ("All shows", lambda s: "/api/v3/series"),
+        ("One show by TVDB number", lambda s: f"/api/v3/series?tvdbId={s.get('tvdb') or 81189}"),
+        ("A show's episodes", lambda s: f"/api/v3/episode?seriesId={s.get('series') or 1}"),
+        ("A show's files", lambda s: f"/api/v3/episodefile?seriesId={s.get('series') or 1}"),
+        ("A season's history", lambda s: f"/api/v3/history/series?seriesId={s.get('series') or 1}&seasonNumber=1"),
+        ("Downloads list", lambda s: "/api/v3/queue?page=1&pageSize=20"),
+        ("A show's downloads", lambda s: f"/api/v3/queue/details?seriesId={s.get('series') or 1}&includeSeries=true&includeEpisode=true"),
+        ("File names", lambda s: "/api/v3/config/naming"),
+        ("Skipped groups list", lambda s: "/api/v3/releaseprofile"),
+        ("Download apps", lambda s: "/api/v3/downloadclient"),
+    ],
+    "lidarr": [
+        ("Is it there", lambda s: "/api/v1/system/status"),
+        ("All artists", lambda s: "/api/v1/artist"),
+        ("An artist's albums", lambda s: f"/api/v1/album?artistId={s.get('artist') or 1}"),
+        ("Downloads list", lambda s: "/api/v1/queue?page=1&pageSize=20"),
+    ],
+}
+
+
+def _try_get(url, key, timeout=20):
+    req = urllib.request.Request(url, headers={"X-Api-Key": key, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            return True, json.loads(raw) if raw else None, ""
+    except urllib.error.HTTPError as e:
+        return False, None, f"answered {e.code}"
+    except (urllib.error.URLError, OSError):
+        return False, None, "no answer"
+    except ValueError:
+        return False, None, "answer wasn't readable"
+
+
+def link_test():
+    """Tries every call the fixers make on Harbor's Radarr, Sonarr and Lidarr addresses. Changes nothing."""
+    apps = harbor_link(fresh=True)
+    if not apps:
+        raise ToolError(503, "Harbor isn't linked yet.")
+    out = {}
+    for app, tests in _LINK_TESTS.items():
+        a = apps.get(app) or {}
+        url, key = _harbor_side(app)
+        row = {"by": a.get("by") or "old", "checks": [], "ok": False, "note": a.get("note") or ""}
+        if not url:
+            row["note"] = row["note"] or "Harbor hasn't handed Glowfin a key for this yet."
+            out[app] = row
+            continue
+        seeds = {}
+        ok, first, _ = _try_get(url + ("/api/v3/movie" if app == "radarr" else "/api/v3/series" if app == "sonarr" else "/api/v1/artist"), key, 60)
+        if ok and isinstance(first, list) and first:
+            f = first[0]
+            seeds = {"movie": f.get("id"), "series": f.get("id"), "artist": f.get("id"), "tmdb": f.get("tmdbId"), "tvdb": f.get("tvdbId")}
+        good = 0
+        for name, path in tests:
+            ok, _, why = _try_get(url + path(seeds), key, 60)
+            good += 1 if ok else 0
+            row["checks"].append({"app": app, "name": name, "ok": ok, "note": why})
+        row["ok"] = good == len(tests)
+        out[app] = row
+    return {"apps": out, "ran": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+
+
 def arr_ready(app):
-    url, key = ARRS[app]
+    url, key, _ = arr_target(app)
     return bool(url and key)
 
 
 def _arr(app, method, path, body=None, timeout=20):
-    url, key = ARRS[app]
-    nice = "Sonarr" if app == "sonarr" else "Radarr"
+    url, key, nice = arr_target(app)
     if not (url and key):
         raise ToolError(503, f"{nice} isn't connected to the helper yet. Run the Glowfin setup command on the server again.")
     data = json.dumps(body).encode() if body is not None else None
@@ -454,6 +595,9 @@ def _arr(app, method, path, body=None, timeout=20):
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
+            if nice == "Harbor":
+                _link["at"] = 0.0  # Harbor may have a new key: ask again next time
+                raise ToolError(502, "Harbor didn't accept Glowfin's key. It fixes itself within a few minutes.")
             raise ToolError(502, f"{nice} didn't accept the helper's key. Run the Glowfin setup command again.")
         raise ToolError(502, f"{nice} answered with an error ({e.code}).")
     except (urllib.error.URLError, OSError):
