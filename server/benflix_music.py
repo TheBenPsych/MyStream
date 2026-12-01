@@ -167,6 +167,11 @@ def start(jellyfin_call):
             log(f"looking again for {n} music asks that weren't found before")
         _write("refind.json", {"version": REFIND_VERSION})
     _state["admin"] = _read("admin.json") or {}
+    # Check 2026-12-01: a playlist still being read when Tower's helper restarted (it updates itself hourly) stayed on
+    # "Reading the songs" for ever. It carries on from the song it got to.
+    for p in _state["playlists"]:
+        if p.get("state") == "reading":
+            threading.Thread(target=_playlist_read, args=(p,), name="music-playlist", daemon=True).start()
     if os.path.isdir(MEDIA):
         for d in (MUSIC, DROP, LEFT):
             try:
@@ -1947,6 +1952,8 @@ def _step(r, queue):
                 r["note"] = None  # Lidarr is still deciding; the tidy step checks the files
             return
         files = _album_files(album_id)
+        if files and s == "searching" and not _new_files_here(r, files):
+            files = []  # Only songs from earlier asks are here so far: keep waiting for the new copy
         if files:
             r["state"] = "tidying"
             _finish(r, files)
@@ -1970,6 +1977,20 @@ def _step(r, queue):
         files = _album_files(album_id)
         if files:
             _finish(r, files)
+
+
+def _new_files_here(r, files):
+    """Check 2026-12-01: an album that already had songs from earlier asks (like "Ask for the rest" after 3 of 12)
+    counted as arrived straight away, so the album said "In your music" with only the old songs, and a second song
+    from it gave up after three quick looks. Only files that came in after this ask count, unless the asked-for
+    song (or, for an album, every song) is already there."""
+    since = (r.get("files_after") or r.get("created") or 0) - 60
+    if any(not _added(f) or _added(f) >= since for f in files):
+        return True
+    tracks = _tracks(r["album_id"])
+    if r["kind"] == "song":
+        return bool(_pick_tracks(tracks, _wanted_title(r)))
+    return bool(tracks) and all(t.get("hasFile") for t in tracks)
 
 
 def _add_to_lidarr(r):
@@ -2832,6 +2853,10 @@ def _slsk_find(r):
     return cands[:6]
 
 
+def _has_word(text, word):
+    return f" {word} " in f" {text} "
+
+
 def _slsk_search(text, r):
     sid = str(uuid.uuid4())
     slskd("POST", "/searches", {"id": sid, "searchText": text, "searchTimeout": 15000, "responseLimit": 100, "fileLimit": 10000})
@@ -2863,7 +2888,9 @@ def _slsk_search(text, r):
                 continue
             if artist_words and not any(w in npath.split() for w in artist_words):
                 continue
-            if any(w in nbase and w not in want_title for w in SLSK_WORDS):
+            # Whole words only (check 2026-12-01): "cover" inside "Discovery" or "demo" inside "Demon Days" threw
+            # away every good copy whose file name had that album in it
+            if any(_has_word(nbase, w) and not _has_word(want_title, w) for w in SLSK_WORDS):
                 continue
             if _alt_bits(os.path.splitext(base)[0].replace("_", " ")) - _alt_bits(_wanted_title(r)):
                 continue
@@ -3489,8 +3516,8 @@ def sort_files(files, root, mode, say, convert=False, look_up=True):
                 undo.append(["made", None, dest])
                 undo.append(["move", path, kept])
             else:
-                dest = os.path.splitext(dest)[0] + os.path.splitext(path)[1]
-                _move(path, _free_name(dest))
+                dest = _free_name(os.path.splitext(dest)[0] + os.path.splitext(path)[1])
+                _move(path, dest)
                 undo.append(["move", path, dest])
         else:
             _move(path, dest)
@@ -4043,6 +4070,8 @@ def playlist_import(link, name, make=True):
 def _playlist_read(p):
     """Matches every song to the catalogue, keeps ones already on Benflix, asks for the rest"""
     for s in p["songs"]:
+        if s.get("state"):
+            continue  # Done before a restart
         try:
             if s.get("deezer"):
                 t = deezer(f"/track/{s['deezer']}")
@@ -5420,7 +5449,7 @@ def _mood_fits(t, s):
 # Ben 2026-11-16: songs from a 2015 Greatest Hits or a remaster counted as 2010s songs. MusicBrainz knows when each
 # recording first came out; the music catalogue (Deezer) knows its beats per minute. Nothing changes in the files.
 
-MUSICBRAINZ = "https://musicbrainz.org/ws/2/recording"
+MB_RECORDINGS = "https://musicbrainz.org/ws/2/recording"  # (its own name: it once reused MUSICBRAINZ and broke the id look-ups above)
 INFO_PER_RUN = 1500
 _info = {"at": 0, "data": {}}
 
@@ -5449,7 +5478,7 @@ def _song_bpm(song):
 def _first_year(artist, title):
     q = f'recording:"{title}" AND artist:"{artist}"'
     try:
-        got = _http(MUSICBRAINZ + "?" + urllib.parse.urlencode({"query": q, "fmt": "json", "limit": 15}),
+        got = _http(MB_RECORDINGS + "?" + urllib.parse.urlencode({"query": q, "fmt": "json", "limit": 15}),
                     headers={"User-Agent": "Benflix/1.0 (https://github.com/TheBenPsych/MyStream)"}, timeout=20) or {}
     except Exception:  # noqa: BLE001 - one song not found never stops the rest
         return None

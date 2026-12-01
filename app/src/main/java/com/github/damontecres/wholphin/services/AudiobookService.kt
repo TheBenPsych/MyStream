@@ -91,6 +91,17 @@ class AudiobookService
         private var lastSaveAt = 0L
         private var listenedSinceSave = 0.0
         private var shake: SensorEventListener? = null
+        private var errorTries = 0
+
+        /** Play, and when an earlier problem stopped the player, load the same spot again first */
+        private fun wake(p: ExoPlayer) {
+            if (p.playbackState == Player.STATE_IDLE && p.mediaItemCount > 0) {
+                errorTries = 0
+                _now.update { it?.copy(problem = null, loading = true) }
+                p.prepare()
+            }
+            p.play()
+        }
 
         init {
             current = this
@@ -114,7 +125,12 @@ class AudiobookService
                     p.addListener(
                         object : Player.Listener {
                             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                                _now.update { it?.copy(playing = isPlaying, loading = false) }
+                                if (isPlaying) errorTries = 0
+                                _now.update { n ->
+                                    n?.let { x ->
+                                        x.copy(playing = isPlaying, loading = false, problem = if (isPlaying) null else x.problem)
+                                    }
+                                }
                                 if (!isPlaying) scope.launch { save() }
                             }
 
@@ -129,6 +145,21 @@ class AudiobookService
 
                             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                                 Timber.w(error, "Audiobook couldn't play")
+                                // Check 2026-12-01: a part that wouldn't load (Tower busy, Wi-Fi blip) left the player
+                                // stopped for good, and Play did nothing. Try the same spot again twice by itself.
+                                if (errorTries < 2 && _now.value != null) {
+                                    errorTries++
+                                    scope.launch {
+                                        delay(2_000L * errorTries)
+                                        onMain {
+                                            if (player === p && _now.value != null) {
+                                                p.prepare()
+                                                p.play()
+                                            }
+                                        }
+                                    }
+                                    return
+                                }
                                 _now.update {
                                     it?.copy(
                                         problem = "Couldn't play this part of the book. Tower may be busy; try again.",
@@ -146,7 +177,7 @@ class AudiobookService
             chapter: Int? = null,
         ) {
             if (_now.value?.id == page.tile.id && chapter == null) {
-                onMain { player?.play() }
+                onMain { player?.let { wake(it) } }
                 return
             }
             // One thing plays at a time: music stops (Back on the player keeps the audiobook going)
@@ -406,7 +437,7 @@ class AudiobookService
             scope.launch {
                 onMain {
                     val p = player ?: return@onMain
-                    if (p.isPlaying) p.pause() else p.play()
+                    if (p.isPlaying) p.pause() else wake(p)
                 }
             }
         }

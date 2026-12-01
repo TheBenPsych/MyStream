@@ -2185,24 +2185,31 @@ def _thumb(src_bytes, key, w):
     if os.path.isfile(out):
         with open(out, "rb") as f:
             return f.read()
-    tmp_in = out + ".in"
+    # Check 2026-12-01: the page being read and the "next 3 pages" helper could make the same page at once, and
+    # a page asked for while ffmpeg was still writing it came out cut off (and a phone saving the chapter kept
+    # the broken page). Each run now writes its own spare file and only a finished picture takes the real name.
+    mine = f"{out}.{threading.get_ident()}"
+    tmp_in, tmp_out = mine + ".in", mine + ".jpg"
     try:
         with open(tmp_in, "wb") as f:
             f.write(src_bytes)
         r = subprocess.run(
-            ["ffmpeg", "-v", "quiet", "-y", "-i", tmp_in, "-vf", f"scale='min({w},iw)':-2", "-frames:v", "1", "-q:v", "4", "-f", "image2", out],
+            ["ffmpeg", "-v", "quiet", "-y", "-i", tmp_in, "-vf", f"scale='min({w},iw)':-2", "-frames:v", "1", "-q:v", "4", "-f", "image2", tmp_out],
             capture_output=True, timeout=60,
         )
-        if r.returncode == 0 and os.path.isfile(out):
-            with open(out, "rb") as f:
-                return f.read()
+        if r.returncode == 0 and os.path.isfile(tmp_out) and os.path.getsize(tmp_out) > 0:
+            with open(tmp_out, "rb") as f:
+                data = f.read()
+            os.replace(tmp_out, out)
+            return data
     except (OSError, subprocess.TimeoutExpired):
         pass
     finally:
-        try:
-            os.remove(tmp_in)
-        except OSError:
-            pass
+        for spare in (tmp_in, tmp_out):
+            try:
+                os.remove(spare)
+            except OSError:
+                pass
     return src_bytes
 
 
@@ -2499,25 +2506,34 @@ def ask(user_id, user_name, is_admin, body, for_person=None):
     if key.startswith("al:"):
         raise BooksError(400, "Manga can't be asked for any more. Books and audiobooks can.")
     with _lock:
-        for r in _state["requests"]:
-            if r["key"] == key and r["state"] not in ("no", "cant"):
-                r["types"] = sorted(set(r["types"]) | set(types))
+        r = next((x for x in _state["requests"] if x["key"] == key and x["state"] not in ("no", "cant")), None)
+        if r is not None:
+            more = set(types) - set(r["types"])
+            r["types"] = sorted(set(r["types"]) | set(types))
+            if not more or r["state"] == "waiting":
                 return {"request": request_view(r, is_admin), "words": "Already asked for."}
-        r = {
-            "id": uuid.uuid4().hex[:10],
-            "key": key,
-            "name": str(body.get("name") or "")[:200],
-            "author": str(body.get("author") or "")[:200],
-            "year": body.get("year"),
-            "cover": body.get("cover"),
-            "types": types,
-            "user": user_id,
-            "who": user_name,
-            "at": int(time.time()),
-            "state": "waiting" if not is_admin else "searching",
-        }
-        _state["requests"].insert(0, r)
-        del _state["requests"][300:]
+            # Check 2026-12-01: asking for the audiobook of a book already asked for as an ebook (or the other way
+            # round) only added the word to the list, so the second format was never looked for. Ben's ask looks
+            # for it now; someone else's waits for Ben's yes like any new ask.
+            r.update(state="searching" if is_admin else "waiting", at=int(time.time()))
+            for k in ("problem", "pickedAt", "title", "readyAt"):
+                r.pop(k, None)
+        else:
+            r = {
+                "id": uuid.uuid4().hex[:10],
+                "key": key,
+                "name": str(body.get("name") or "")[:200],
+                "author": str(body.get("author") or "")[:200],
+                "year": body.get("year"),
+                "cover": body.get("cover"),
+                "types": types,
+                "user": user_id,
+                "who": user_name,
+                "at": int(time.time()),
+                "state": "waiting" if not is_admin else "searching",
+            }
+            _state["requests"].insert(0, r)
+            del _state["requests"][300:]
     _save_state()
     if r["state"] == "searching":
         threading.Thread(target=_send, args=(r,), daemon=True).start()
@@ -2555,8 +2571,10 @@ def retry(rid):
             raise BooksError(404, "That request is gone.")
         r["state"] = "searching"
         r["at"] = int(time.time())
-        r.pop("problem", None)
-        r.pop("pickedAt", None)
+        for k in ("problem", "pickedAt", "ch", "chIds", "searchedAt"):
+            # Check 2026-12-01: the old Chaptarr ids stayed, so when Try again hit a hiccup the request sat on
+            # "Waiting for Tower" for good (only asks with no ids are sent again by themselves)
+            r.pop(k, None)
     _save_state()
     threading.Thread(target=_send, args=(r,), daemon=True).start()
     return {"ok": True}
@@ -3073,14 +3091,24 @@ def _check_chaptarr(active):
         if any(i in downloading for i in ids):
             new = "downloading"
         else:
+            # Check 2026-12-01: when the ebook came in, the request said "Downloading" for good and the audiobook
+            # twin was never looked for again (the hidden-download pick and the 12-hour looks only run while
+            # "Searching"). A download that failed also left it on "Downloading". Now it stays "Searching" until
+            # every format asked for has a file.
+            have, known = 0, 0
             for i in ids:
                 try:
                     b = ch("GET", f"/api/v1/book/{i}") or {}
-                    if ((b.get("statistics") or {}).get("bookFileCount") or 0) > 0:
-                        new = "downloading" if not r.get("title") else "ready"
-                        break
                 except Exception:
-                    pass
+                    continue
+                known += 1
+                if ((b.get("statistics") or {}).get("bookFileCount") or 0) > 0 or b.get("hasFiles"):
+                    have += 1
+            if known == len(ids):
+                if have == len(ids):
+                    new = "downloading" if not r.get("title") else "ready"
+                elif r["state"] == "downloading":
+                    new = "searching"
         if new != r["state"]:
             r["state"] = new
             changed = True
@@ -3104,8 +3132,51 @@ def _send(r):
     _save_state()
 
 
+def _tidy_unasked_once():
+    """Check 2026-12-01: before Glowfin switched off "get every book by this author", Chaptarr had switched on
+    lots of books nobody asked for (foreign editions, box sets, the rest of the series) for the authors of
+    Glowfin's requests. They're still waiting there, so Chaptarr could grab them any time. Once: books of those
+    authors that are switched on, have no file, and aren't (a twin of) a book someone asked for are switched off.
+    Books that already have a file are left alone."""
+    if _state.get("unasked_tidied", 0) >= 1 or not can_ask():
+        return
+    asked_ids = {i for r in _state["requests"] for i in _ids(r)}
+    try:
+        asked, authors = [], set()
+        for i in asked_ids:
+            try:
+                b = ch("GET", f"/api/v1/book/{i}") or {}
+            except BooksError as e:
+                if "404" in e.message:
+                    continue  # Gone from Chaptarr
+                raise
+            asked.append(b)
+            if b.get("authorId"):
+                authors.add(b["authorId"])
+        off = 0
+        for aid in authors:
+            extra = [
+                b["id"] for b in ch("GET", f"/api/v1/book?authorId={aid}") or []
+                if b.get("monitored") and b.get("id") not in asked_ids and not b.get("hasFiles")
+                and not ((b.get("statistics") or {}).get("bookFileCount") or 0)
+                and not any(_same_book(b, x) for x in asked)
+            ]
+            if extra:
+                ch("PUT", "/api/v1/book/monitor", {"bookIds": extra, "monitored": False})
+                off += len(extra)
+    except BooksError as e:
+        log(f"Couldn't tidy the books nobody asked for yet (tries again later): {e.message}")
+        return
+    _state["unasked_tidied"] = 1
+    _save_state()
+    if off:
+        log(f"Switched off {off} books in Chaptarr that nobody asked for (they had no file)")
+
+
 def check_requests():
     """Every few minutes: how far along Chaptarr is with each request, and whether it's arrived"""
+    if CH_URL:
+        _tidy_unasked_once()
     active = [r for r in _state["requests"] if r["state"] in ("searching", "downloading", "problem")]
     if not active:
         return
