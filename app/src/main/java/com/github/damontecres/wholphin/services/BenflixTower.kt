@@ -36,6 +36,91 @@ data class TowerDownload(
     val episodes: Int = 1,
 )
 
+/**
+ * Harbor on the TV (Harbor redesign 3, part 6; Ben 2026-11-30): what Harbor says, read through the helper.
+ * [linked] is false until Harbor is on Tower and has made its key for Glowfin; the Server page then shows
+ * what it showed before (Sonarr and Seerr).
+ */
+data class HarborGlance(
+    val linked: Boolean,
+    val alerts: List<HarborAlert> = emptyList(),
+    val cpuTemp: Int? = null,
+    val arcTemp: Int? = null,
+    val arcJobs: Int = 0,
+    val memUsedGb: Int? = null,
+    val memAllGb: Int? = null,
+    /** "mains", "battery" or null when Tower can't tell */
+    val power: String? = null,
+    val needs: List<HarborAsk> = emptyList(),
+    val coming: List<HarborComing> = emptyList(),
+)
+
+/** A Tower problem line: [red] needs you now, else it can wait */
+data class HarborAlert(
+    val red: Boolean,
+    val title: String,
+    val text: String,
+)
+
+/** A request waiting for Ben in Harbor */
+data class HarborAsk(
+    val id: Int,
+    val name: String,
+    val kind: String,
+    val year: Int?,
+    val who: String,
+    val what: String,
+    val poster: String?,
+)
+
+/** Something downloading in Harbor */
+data class HarborComing(
+    val name: String,
+    val progress: Float,
+    /** Seconds left, when Harbor knows */
+    val eta: Int?,
+    val stuck: Boolean,
+)
+
+internal fun harborGlanceOf(j: JSONObject): HarborGlance {
+    if (!j.optBoolean("linked")) return HarborGlance(linked = false)
+    val t = j.optJSONObject("tiles") ?: JSONObject()
+    return HarborGlance(
+        linked = true,
+        alerts =
+            j.optJSONArray("alerts")?.objects().orEmpty().map {
+                HarborAlert(red = it.optString("level") == "red", title = it.optString("title"), text = it.optString("text"))
+            },
+        cpuTemp = t.intOrNull("cpu_temp"),
+        arcTemp = t.intOrNull("arc_temp"),
+        arcJobs = t.optInt("arc_jobs"),
+        memUsedGb = t.intOrNull("mem_used_gb"),
+        memAllGb = t.intOrNull("mem_all_gb"),
+        power = t.textOrNull("power"),
+        needs =
+            j.optJSONArray("needs")?.objects().orEmpty().map {
+                HarborAsk(
+                    id = it.optInt("id"),
+                    name = it.optString("name"),
+                    kind = it.optString("kind"),
+                    year = it.intOrNull("year")?.takeIf { y -> y > 0 },
+                    who = it.optString("who", "Someone"),
+                    what = it.optString("what"),
+                    poster = it.textOrNull("poster"),
+                )
+            },
+        coming =
+            j.optJSONArray("coming")?.objects().orEmpty().map {
+                HarborComing(
+                    name = it.optString("name"),
+                    progress = it.optDouble("progress", 0.0).toFloat().coerceIn(0f, 1f),
+                    eta = it.intOrNull("eta")?.takeIf { s -> s > 0 },
+                    stuck = it.optBoolean("stuck"),
+                )
+            },
+    )
+}
+
 /** One drive's health, from the Scrutiny app on Tower (Idea Box 24) */
 data class DriveHealth(
     val name: String,
@@ -219,6 +304,19 @@ class BenflixTower
                         ?.objects()
                         .orEmpty()
                         .map { driveOf(it) }
+            }
+
+        /** Harbor on the TV (part 6): Tower's problem lines, tiles, requests and Coming in, from Harbor */
+        suspend fun harborGlance(fresh: Boolean = false): HarborGlance =
+            atHome { harborGlanceOf(helper.getJson("/api/admin/harbor/glance" + if (fresh) "?fresh=1" else "")) }
+
+        /** Approve ([yes]) or turn down a request in Harbor; answers Harbor's view afterwards */
+        suspend fun harborAnswer(
+            id: Int,
+            yes: Boolean,
+        ): HarborGlance =
+            atHome {
+                harborGlanceOf(helper.postJson("/api/admin/harbor/answer", JSONObject().put("id", id).put("yes", yes)))
             }
 
         /** Each of these returns the helper's message in plain words, like "Sonarr restarted." */

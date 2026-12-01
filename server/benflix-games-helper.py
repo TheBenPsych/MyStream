@@ -1339,6 +1339,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, tools.drives(fresh=(query.get("fresh") or ["0"])[0] == "1"))
         if method == "GET" and path == "/api/admin/harbor":
             return self.send(200, tools.harbor())
+        # Harbor on the TV (part 6): the Server page's Tower line, tiles, requests and Coming in, from Harbor
+        if method == "GET" and path == "/api/admin/harbor/glance":
+            return self.send(200, tools.harbor_glance(fresh=(query.get("fresh") or ["0"])[0] == "1"))
+        if method == "POST" and path == "/api/admin/harbor/answer":
+            body = self.read_json()
+            if not str(body.get("id") or "").isdigit():
+                raise HelperError(400, "Which request?")
+            return self.send(200, tools.harbor_answer(int(body["id"]), bool(body.get("yes"))))
         if method == "GET" and path == "/api/admin/tower":
             return self.send(200, tools.tower(fresh=(query.get("fresh") or ["0"])[0] == "1"))
         m = re.fullmatch(r"/api/admin/apps/([\w.-]+)/restart", path)

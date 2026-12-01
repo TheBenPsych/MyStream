@@ -184,10 +184,42 @@ class ServerDashboardData
         private val _towerProblem = MutableStateFlow<String?>(null)
         val towerProblem: StateFlow<String?> = _towerProblem
 
+        /** Harbor on the TV (part 6): what Harbor says, null until asked or when the helper is too old to know */
+        private val _harbor = MutableStateFlow<com.github.damontecres.wholphin.services.HarborGlance?>(null)
+        val harbor: StateFlow<com.github.damontecres.wholphin.services.HarborGlance?> = _harbor
+
         /** Asks the helper on Tower again (after restarting an app or fixing a download) */
         fun refreshTower(fresh: Boolean = true) {
             scope.launch(WholphinDispatchers.IO) { loadTower(fresh) }
+            scope.launch(WholphinDispatchers.IO) { loadHarbor(fresh) }
         }
+
+        private suspend fun loadHarbor(fresh: Boolean) {
+            try {
+                _harbor.value = towerTools.harborGlance(fresh)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                // An older helper, or Tower not reachable: the page keeps showing Sonarr and Seerr
+                Timber.d(ex, "Server page: Harbor could not be read")
+                if (_harbor.value == null) _harbor.value = com.github.damontecres.wholphin.services.HarborGlance(linked = false)
+            }
+        }
+
+        /** Approve or turn down a request in Harbor from the remote; false when it didn't work */
+        suspend fun harborAnswer(
+            id: Int,
+            yes: Boolean,
+        ): Boolean =
+            try {
+                _harbor.value = towerTools.harborAnswer(id, yes)
+                true
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Server page: Harbor answer failed")
+                false
+            }
 
         private suspend fun loadTower(fresh: Boolean) {
             try {

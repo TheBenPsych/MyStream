@@ -463,6 +463,14 @@ fun ServerStatusPage(
         .collectAsState()
     val tower by data.tower.collectAsState()
     val towerProblem by data.towerProblem.collectAsState()
+    // Harbor on the TV (part 6): when Harbor is on Tower, Overview reads it instead of Sonarr and Seerr
+    val harbor by data.harbor.collectAsState()
+    val hb = harbor?.takeIf { it.linked }
+    val harborScope = androidx.compose.runtime.rememberCoroutineScope()
+    var harborMiss by remember { mutableStateOf(false) }
+    val answerHarbor: (Int, Boolean) -> Unit = { id, yes ->
+        harborScope.launch { harborMiss = !data.harborAnswer(id, yes) }
+    }
     val tracks by towerViewModel.tracks.collectAsState()
     val speedState by speedCheck.state.collectAsState()
     val tracksProblem by towerViewModel.tracksProblem.collectAsState()
@@ -632,64 +640,71 @@ fun ServerStatusPage(
             }
         }
     val requestNeeds =
-        remember(requests, lookYourself) {
+        remember(requests, lookYourself, hb, harborMiss) {
             val waiting = requests.orEmpty().filter { it.status == pendingStatus }
-            buildList {
-                if (waiting.size > 1) {
-                    add(
-                        NeedLine(
-                            key = "req-all",
-                            text = "${waiting.size} requests are waiting for you",
-                            light = Light.WARN,
-                            actions = listOf("Yes to all" to requestsViewModel::approveAll),
-                        ),
-                    )
+            if (hb != null) {
+                buildList {
+                    if (harborMiss) add(NeedLine("harbor-miss", "Harbor didn't take that answer", Light.WARN, "Try again in a moment"))
+                    addAll(harborNeeds(hb, answerHarbor))
                 }
-                waiting.forEach { r ->
-                    add(
-                        NeedLine(
-                            key = "req-${r.request.id}",
-                            text = r.item?.title ?: "A request",
-                            light = Light.WARN,
-                            supporting =
-                                "Asked by ${r.who}" + (
-                                    r.item
-                                        ?.releaseDate
-                                        ?.year
-                                        ?.let { " · $it" } ?: ""
-                                ),
-                            poster = r.item?.posterUrl,
-                            actions =
-                                listOf(
-                                    "Yes" to { requestsViewModel.answer(r, true) },
-                                    "No" to { requestsViewModel.answer(r, false) },
-                                ),
-                        ),
-                    )
-                }
-                if (lookYourself.isNotEmpty()) {
-                    val n = lookYourself.size
-                    add(
-                        NeedLine(
-                            key = "look-yourself",
-                            text =
-                                if (n == 1) {
-                                    "1 request has been searching for 2 weeks"
-                                } else {
-                                    "$n requests have been searching for 2 weeks"
-                                },
-                            light = Light.WARN,
-                            supporting = "Look for it yourself in Requests",
-                            actions =
-                                listOf(
-                                    "Go" to {
-                                        viewModel.navigationManager.navigateTo(
-                                            com.github.damontecres.wholphin.ui.nav.Destination.Requests,
-                                        )
+            } else {
+                buildList {
+                    if (waiting.size > 1) {
+                        add(
+                            NeedLine(
+                                key = "req-all",
+                                text = "${waiting.size} requests are waiting for you",
+                                light = Light.WARN,
+                                actions = listOf("Yes to all" to requestsViewModel::approveAll),
+                            ),
+                        )
+                    }
+                    waiting.forEach { r ->
+                        add(
+                            NeedLine(
+                                key = "req-${r.request.id}",
+                                text = r.item?.title ?: "A request",
+                                light = Light.WARN,
+                                supporting =
+                                    "Asked by ${r.who}" + (
+                                        r.item
+                                            ?.releaseDate
+                                            ?.year
+                                            ?.let { " · $it" } ?: ""
+                                    ),
+                                poster = r.item?.posterUrl,
+                                actions =
+                                    listOf(
+                                        "Yes" to { requestsViewModel.answer(r, true) },
+                                        "No" to { requestsViewModel.answer(r, false) },
+                                    ),
+                            ),
+                        )
+                    }
+                    if (lookYourself.isNotEmpty()) {
+                        val n = lookYourself.size
+                        add(
+                            NeedLine(
+                                key = "look-yourself",
+                                text =
+                                    if (n == 1) {
+                                        "1 request has been searching for 2 weeks"
+                                    } else {
+                                        "$n requests have been searching for 2 weeks"
                                     },
-                                ),
-                        ),
-                    )
+                                light = Light.WARN,
+                                supporting = "Look for it yourself in Requests",
+                                actions =
+                                    listOf(
+                                        "Go" to {
+                                            viewModel.navigationManager.navigateTo(
+                                                com.github.damontecres.wholphin.ui.nav.Destination.Requests,
+                                            )
+                                        },
+                                    ),
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -697,13 +712,15 @@ fun ServerStatusPage(
         when {
             header == null -> Light.UNKNOWN
             healthNeeds.any { it.light == Light.BAD } -> Light.BAD
+            hb?.alerts.orEmpty().any { it.red } -> Light.BAD
+            hb?.alerts.orEmpty().isNotEmpty() -> Light.WARN
             healthNeeds.isNotEmpty() -> Light.WARN
             else -> Light.GOOD
         }
     val bannerReason =
         healthNeeds.firstOrNull()?.let { first ->
             first.text + if (healthNeeds.size > 1) " (and ${healthNeeds.size - 1} more below)" else ""
-        }
+        } ?: hb?.alerts?.firstOrNull()?.title
     val ago by produceState(agoText(updatedAt), updatedAt) {
         while (true) {
             value = agoText(updatedAt)
@@ -796,92 +813,104 @@ fun ServerStatusPage(
     }
     val pendingCount = requests.orEmpty().count { it.status == pendingStatus }
     val glance =
-        run {
-            val t = tower
-            val broken = brokenApps(t)
-            val used = disks.orEmpty().sumOf { it.usedBytes }
-            val free = disks.orEmpty().sumOf { it.freeBytes }
-            val going = t?.downloads?.size
-            val stuck = t?.downloads.orEmpty().count { it.stuck }
-            listOf(
-                GlanceTile(
-                    label = "Tower",
-                    icon = BenflixIcon.SERVER,
-                    value =
-                        when {
-                            header?.online == false -> "Off?"
-                            t == null -> "…"
-                            broken.isNotEmpty() || t.healthLevel == "bad" -> "Problem"
-                            t.healthLevel == "warn" -> "Check"
-                            else -> "OK"
-                        },
-                    valueLight =
-                        when {
-                            header?.online == false -> Light.BAD
-                            t == null -> null
-                            broken.isNotEmpty() || t.healthLevel == "bad" -> Light.BAD
-                            t.healthLevel == "warn" -> Light.WARN
-                            else -> Light.GOOD
-                        },
-                    line =
-                        when {
-                            broken.isNotEmpty() -> "${broken.size} app(s) down"
-                            t?.cpu != null -> "Processor ${t.cpu}% busy"
-                            else -> "Health and parts"
-                        },
-                    onClick = { frame.pick(ServerSection.HEALTH.key) },
-                ),
-                GlanceTile(
-                    label = "Space",
-                    icon = BenflixIcon.STATS,
-                    value = if (used + free > 0) "${(used * 100 / (used + free)).toInt()}%" else "…",
-                    valueLight = if (disks.orEmpty().any { it.nearlyFull }) Light.WARN else null,
-                    line = if (used + free > 0) "${sizeText(free)} free" else "Disk space",
-                    onClick = { frame.pick(ServerSection.LIBRARY.key) },
-                ),
-                GlanceTile(
-                    label = "Watching",
-                    icon = BenflixIcon.PLAY,
-                    value = watching?.size?.toString() ?: "…",
-                    line =
-                        watching
-                            ?.takeIf { it.isNotEmpty() }
-                            ?.map { it.who }
-                            ?.distinct()
-                            ?.joinToString(", ") ?: "Nobody right now",
-                    onClick = { frame.pick(ServerSection.NOW.key) },
-                ),
-                GlanceTile(
-                    label = "Downloads",
-                    icon = BenflixIcon.DOWNLOAD,
-                    value = going?.toString() ?: "…",
-                    line =
-                        if (stuck > 0) {
-                            "$stuck stuck"
-                        } else if (going == 0) {
-                            "Nothing going"
-                        } else {
-                            "None stuck"
-                        },
-                    lineLight = if (stuck > 0) Light.WARN else null,
-                    onClick = { openTool(ServerTool.DOWNLOADS) },
-                ),
-                GlanceTile(
-                    label = "Requests",
-                    icon = BenflixIcon.REQUESTS,
-                    value = if (seerrActive) pendingCount.toString() else "–",
-                    line =
-                        when {
-                            !seerrActive -> "Seerr isn't connected"
-                            pendingCount == 0 -> "None waiting"
-                            else -> "Waiting for you"
-                        },
-                    lineLight = if (seerrActive && pendingCount > 0) Light.WARN else null,
-                    onClick = {
-                        viewModel.navigationManager.navigateTo(com.github.damontecres.wholphin.ui.nav.Destination.Requests)
-                    },
-                ),
+        if (hb != null) {
+            harborTiles(
+                hb = hb,
+                watching = watching?.size,
+                freeBytes = disks?.takeIf { it.isNotEmpty() }?.sumOf { it.freeBytes },
+                spaceLow = disks.orEmpty().any { it.nearlyFull },
+                onTower = { frame.pick(ServerSection.HEALTH.key) },
+                onWatching = { frame.pick(ServerSection.NOW.key) },
+                onSpace = { frame.pick(ServerSection.LIBRARY.key) },
             )
+        } else {
+            run {
+                val t = tower
+                val broken = brokenApps(t)
+                val used = disks.orEmpty().sumOf { it.usedBytes }
+                val free = disks.orEmpty().sumOf { it.freeBytes }
+                val going = t?.downloads?.size
+                val stuck = t?.downloads.orEmpty().count { it.stuck }
+                listOf(
+                    GlanceTile(
+                        label = "Tower",
+                        icon = BenflixIcon.SERVER,
+                        value =
+                            when {
+                                header?.online == false -> "Off?"
+                                t == null -> "…"
+                                broken.isNotEmpty() || t.healthLevel == "bad" -> "Problem"
+                                t.healthLevel == "warn" -> "Check"
+                                else -> "OK"
+                            },
+                        valueLight =
+                            when {
+                                header?.online == false -> Light.BAD
+                                t == null -> null
+                                broken.isNotEmpty() || t.healthLevel == "bad" -> Light.BAD
+                                t.healthLevel == "warn" -> Light.WARN
+                                else -> Light.GOOD
+                            },
+                        line =
+                            when {
+                                broken.isNotEmpty() -> "${broken.size} app(s) down"
+                                t?.cpu != null -> "Processor ${t.cpu}% busy"
+                                else -> "Health and parts"
+                            },
+                        onClick = { frame.pick(ServerSection.HEALTH.key) },
+                    ),
+                    GlanceTile(
+                        label = "Space",
+                        icon = BenflixIcon.STATS,
+                        value = if (used + free > 0) "${(used * 100 / (used + free)).toInt()}%" else "…",
+                        valueLight = if (disks.orEmpty().any { it.nearlyFull }) Light.WARN else null,
+                        line = if (used + free > 0) "${sizeText(free)} free" else "Disk space",
+                        onClick = { frame.pick(ServerSection.LIBRARY.key) },
+                    ),
+                    GlanceTile(
+                        label = "Watching",
+                        icon = BenflixIcon.PLAY,
+                        value = watching?.size?.toString() ?: "…",
+                        line =
+                            watching
+                                ?.takeIf { it.isNotEmpty() }
+                                ?.map { it.who }
+                                ?.distinct()
+                                ?.joinToString(", ") ?: "Nobody right now",
+                        onClick = { frame.pick(ServerSection.NOW.key) },
+                    ),
+                    GlanceTile(
+                        label = "Downloads",
+                        icon = BenflixIcon.DOWNLOAD,
+                        value = going?.toString() ?: "…",
+                        line =
+                            if (stuck > 0) {
+                                "$stuck stuck"
+                            } else if (going == 0) {
+                                "Nothing going"
+                            } else {
+                                "None stuck"
+                            },
+                        lineLight = if (stuck > 0) Light.WARN else null,
+                        onClick = { openTool(ServerTool.DOWNLOADS) },
+                    ),
+                    GlanceTile(
+                        label = "Requests",
+                        icon = BenflixIcon.REQUESTS,
+                        value = if (seerrActive) pendingCount.toString() else "–",
+                        line =
+                            when {
+                                !seerrActive -> "Seerr isn't connected"
+                                pendingCount == 0 -> "None waiting"
+                                else -> "Waiting for you"
+                            },
+                        lineLight = if (seerrActive && pendingCount > 0) Light.WARN else null,
+                        onClick = {
+                            viewModel.navigationManager.navigateTo(com.github.damontecres.wholphin.ui.nav.Destination.Requests)
+                        },
+                    ),
+                )
+            }
         }
     val statusWords =
         when {
@@ -1086,9 +1115,11 @@ fun ServerStatusPage(
         }
         when (section) {
             ServerSection.OVERVIEW -> {
+                hb?.let { harborAlertItem(it.alerts) }
                 item(key = "glance") { ServerGlanceTiles(glance) }
                 setupNeed?.let { need -> item(key = "setup-card") { ServerSetupCard(need) } }
                 needsYouItems(healthNeeds + signinNeeds + requestNeeds)
+                hb?.let { harborComingItems(it.coming) }
                 problemReportItems(
                     reports = reports,
                     viewModel = toolsViewModel,

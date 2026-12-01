@@ -3442,6 +3442,18 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 .srv-glance b { font-size: 30px; font-weight: 600; margin-top: 4px; }
 .srv-glance .s { margin-top: auto; font-size: 14px; color: var(--ink); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srv-glance .ok, .srv-glance b.ok { color: var(--ok); } .srv-glance .warn { color: var(--check); opacity: 1; } .srv-glance .bad { color: var(--bad); opacity: 1; }
+/* Harbor on the Server page (Harbor redesign 3, part 6): the Tower line, six tiles, Coming in */
+.srv-glances.six { grid-template-columns: repeat(6, 1fr); }
+.srv-hb-alert { display: flex; align-items: center; gap: 14px; margin: 18px 0 0; padding: 14px 18px; border-radius: var(--r-p); border: 1px solid; font-size: 16px; color: var(--ink); }
+.srv-hb-alert.bad { border-color: rgba(255,122,122,.55); background: rgba(255,122,122,.12); } .srv-hb-alert.bad .i { color: var(--bad); }
+.srv-hb-alert.warn { border-color: rgba(232,212,77,.55); background: rgba(232,212,77,.10); } .srv-hb-alert.warn .i { color: var(--check); }
+.srv-hb-alert .i { width: 22px; height: 22px; flex: none; } .srv-hb-alert .grow { flex: 1; min-width: 0; } .srv-hb-alert b { font-weight: 600; }
+.srv-coming { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 8px 0 16px; }
+.srv-come { background: var(--raise); border-radius: var(--r-p); padding: 14px 16px; min-width: 0; }
+.srv-come .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srv-come .bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.12); margin: 10px 0 8px; overflow: hidden; }
+.srv-come .bar i { display: block; height: 100%; border-radius: 99px; background: var(--ok); } .srv-come .bar i.warn { background: var(--check); }
+.srv-come .s { font-size: 14px; color: var(--ink2); } .srv-come .s.warn { color: var(--check); }
 .srv-glance:hover, .srv-glance:focus-visible { background: #fff; color: var(--dark); box-shadow: 0 0 0 3px rgba(var(--aquargb),.6); outline: none; }
 .srv-glance:hover .l, .srv-glance:focus-visible .l { color: var(--onwhite); }
 .srv-glance:hover .ok, .srv-glance:focus-visible .ok { color: #1f9d58; } .srv-glance:hover .warn, .srv-glance:focus-visible .warn { color: #8a6a00; } .srv-glance:hover .bad, .srv-glance:focus-visible .bad { color: #c62828; }
@@ -3467,6 +3479,8 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 @media (max-width: 900px) {
   .srv-glances { grid-template-columns: 1fr 1fr; }
   .srv-glances .srv-glance:last-child { grid-column: span 2; }
+  .srv-glances.six .srv-glance:last-child { grid-column: auto; }
+  .srv-coming { grid-template-columns: 1fr; }
   .srv-status .h { font-size: 22px; }
   .srv-tabs { flex-wrap: nowrap; overflow-x: auto; }
   .srv-tabs a { flex: none; padding: 7px 14px; font-size: 14px; }
