@@ -177,11 +177,12 @@ fun PlaybackDialog(
                         ),
                     )
                     // One button for new subtitles: Bazarr throws out the ones on screen and gets different
-                    // ones (Jellyfin's own search has nothing to search with on Tower, so it's gone)
+                    // ones (Jellyfin's own search has nothing to search with on Tower, so it's gone).
+                    // Ben 2026-11-30: called "Subtitles are wrong", and Harbor is told too (its Subtitles page)
                     add(
                         PanelLine.Row(
-                            label = "Find other subtitles",
-                            note = if (subtitlesOn) "Bazarr deletes these and gets different ones" else "Bazarr looks for subtitles",
+                            label = "Subtitles are wrong",
+                            note = if (subtitlesOn) "Wrong words? Different ones are fetched, and Harbor is told" else "Tower looks for subtitles",
                             onClick = { onPlaybackActionClick.invoke(PlaybackAction.FindBetterSubtitles) },
                         ),
                     )
