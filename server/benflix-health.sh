@@ -358,6 +358,27 @@ harbor_cfg() { # Harbor's config folder on Tower, or nothing
   echo "$c"
 }
 
+harbor_mode() { # $1 = watch or full
+  local img port media cur tmp
+  cur=$(timeout 10 docker inspect harbor --format '{{index .Config.Labels "harbor.mode"}}' 2>/dev/null)
+  [ "$cur" = "$1" ] && return
+  img=$(timeout 10 docker inspect harbor --format '{{.Config.Image}}' 2>/dev/null)
+  case "$img" in ghcr.io/thebenpsych/harbor:*) ;; *) return ;; esac
+  port=$(timeout 10 docker port harbor 2>/dev/null | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p' | head -n1)
+  media=$(timeout 10 docker inspect harbor --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' 2>/dev/null)
+  tmp=$(mktemp -d) || return
+  if curl -fsSL -m 60 https://raw.githubusercontent.com/TheBenPsych/HolyArrs/main/deploy/harbor/harbor-install.sh -o "$tmp/i.sh" &&
+    grep -q "Harbor install" "$tmp/i.sh"; then
+    if HARBOR_MODE="$1" HARBOR_PORT="${port:-6262}" HARBOR_MEDIA="$media" HARBOR_IMAGE="$img" \
+      timeout 900 bash "$tmp/i.sh" </dev/null >"$tmp/out.txt" 2>&1; then
+      note "Harbor asked: set up again in $1 mode (ok=1)"
+    else
+      note "Harbor asked: set up again in $1 mode (ok=0): $(tail -n 3 "$tmp/out.txt" | tr '\n' ' ')"
+    fi
+  fi
+  rm -rf "$tmp"
+}
+
 harbor_asks() {
   local cfg d f base action name names did=0
   [ -S /var/run/docker.sock ] || return
@@ -370,6 +391,13 @@ harbor_asks() {
     rm -f "$f"
     if [ "$action" = copyoff ]; then
       printf '%s' "$name" | grep -Eq '^disk[0-9]{1,2}$' && copy_off "$name"
+      did=1
+      continue
+    fi
+    if [ "$action" = mode ]; then
+      # The switch-over (fixer pick 3): Harbor asks to be set up again in full mode (its media folder writable) or
+      # back in watch mode, the same way the install command does it, keeping its port, media folder and build.
+      case "$name" in watch | full) harbor_mode "$name" ;; esac
       did=1
       continue
     fi
