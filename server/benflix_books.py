@@ -1148,6 +1148,10 @@ def audio_book(t):
         else:
             chapters.append({"title": chapter_name(f, tags, t["name"], i), "file": i, "start": 0.0, "length": secs, "at": total})
         total += secs
+    named = CHAPTER_NAMES.get(t.get("id")) or []
+    if named and len(named) == len(chapters):
+        for c, n in zip(chapters, named):
+            c["title"] = n
     missing = 0
     if tracks and max(tracks) > len(t["files"]):
         missing = max(tracks) - len(t["files"])
@@ -2617,6 +2621,10 @@ def ch(method, path, body=None, timeout=60):
 
 
 _ch_setup = {"at": 0}
+# Set by Harbor's music and books pages (benflix_harbor_media.py, Ben 2026-11-30):
+FOLLOWED_AUTHORS = set()  # author_key()s whose new books come in by themselves
+FAVOURITE_NARRATORS = []  # when there are two copies, the one read by one of these wins
+CHAPTER_NAMES = {}  # audiobook id -> chapter names Harbor gave loose files with no names
 
 
 def _ch_defaults():
@@ -2892,7 +2900,10 @@ def _author_formats(aid, kinds, keep):
             })
             if not a.get(f"{k}MetadataProfileId"):
                 change[f"{k}MetadataProfileId"] = d.get(f"{k}_meta") or d.get("meta")
+    followed = author_key(a.get("authorName") or "") in FOLLOWED_AUTHORS
     for k in ("ebook", "audiobook"):
+        if followed:
+            break  # Ben follows this author in Harbor: their new books come in by themselves
         if a.get(f"{k}MonitorFuture") or a.get(f"{k}MonitorNewItems") not in (None, "none"):
             change.update({f"{k}MonitorFuture": False, f"{k}MonitorNewItems": "none"})
     if not change:
@@ -3064,7 +3075,8 @@ def _pick_release(r):
         picks = [x for x in shown if x.get("downloadAllowed", True)] + [x for x in hidden if ok(x)]
         if not picks:
             continue
-        pick = max(picks, key=lambda x: (bool(x.get("approved")), last and last in norm(x.get("title")), min(x.get("seeders") or 0, 50), -(x.get("ageHours") or 0)))
+        fav = [norm(n) for n in FAVOURITE_NARRATORS if n]
+        pick = max(picks, key=lambda x: (bool(x.get("approved")), any(f in norm(x.get("title")) for f in fav), last and last in norm(x.get("title")), min(x.get("seeders") or 0, 50), -(x.get("ageHours") or 0)))
         try:
             ch("POST", "/api/v1/release", {"guid": pick.get("guid"), "indexerId": pick.get("indexerId"), "bookId": bid}, timeout=120)
             log(f"Picked {pick.get('title')} for {r['name']} (Chaptarr had hidden it)")
