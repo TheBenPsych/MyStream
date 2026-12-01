@@ -1598,7 +1598,6 @@ class PlaybackViewModel
             }
         }
 
-        /** Benflix: the last episode of a show ended. True if the "You finished the show!" card is showing */
         /**
          * Benflix (Ben 2026-12-01): sound and subtitles picked for a movie, or for a show, are kept until it's
          * finished. A movie played to the end, or a show's last episode played to the end, forgets them.
@@ -1647,6 +1646,7 @@ class PlaybackViewModel
             itemPlaybackDao.saveItem(saved.copy(audioIndex = TrackIndex.UNSPECIFIED, subtitleIndex = TrackIndex.UNSPECIFIED))
         }
 
+        /** Benflix: the last episode of a show ended. True if the "You finished the show!" card is showing */
         internal suspend fun showFinishedShow(): Boolean {
             if (!this::currentItem.isInitialized) return false
             val item = (currentItem as? PlaylistItem.Media)?.item ?: return false
