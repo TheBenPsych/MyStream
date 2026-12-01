@@ -149,9 +149,24 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   }, extra || {})).catch(() => {});
 
   // Ask Jellyfin how to play it, then start
-  const load = async (atSeconds, noDirect) => {
+  let loadTurn = 0;
+  const load = async (atSeconds, noDirect, retried) => {
+    const turn = ++loadTurn;
     msg("Starting…");
     if (hls) { hls.destroy(); hls = null; }
+    // Switching sound (or subtitles, or quality) while Tower converts the video: stop Tower's old conversion
+    // first, like Jellyfin's own player does. Left running, Tower could keep handing out the old pieces (with
+    // the old sound in them), so a new sound track only took on the second pick.
+    if (playSession && method !== "DirectPlay" && B.me) {
+      const old = playSession;
+      playSession = null;
+      v.pause();
+      await Promise.race([
+        B.jf("DELETE", `/Videos/ActiveEncodings?deviceId=${enc("benflix-web-" + B.me.device)}&playSessionId=${enc(old)}`).catch(() => {}),
+        new Promise((r) => setTimeout(r, 3000)),
+      ]);
+      if (turn !== loadTurn || !here()) return;
+    }
     $$("track", v).forEach((t) => t.remove());
     // The first sound track in the file is the only one a browser plays when it plays the file as it is
     const firstSound = (streams) => (streams || []).find((s) => s.Type === "Audio" && !s.IsExternal);
@@ -163,7 +178,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       MaxStreamingBitrate: QUALITY[settings.quality || "auto"] || QUALITY.auto,
       EnableDirectPlay: !forceStream && (settings.quality || "auto") === "auto", EnableDirectStream: true, EnableTranscoding: true, AutoOpenLiveStream: true,
     });
-    if (!here()) return;
+    if (!here() || turn !== loadTurn) return; // a newer pick came in while Tower answered: that one wins
     source = (info.MediaSources || []).find((x) => B.q("source") && x.Id === B.q("source")) || (info.MediaSources || [])[0];
     if (!source) throw new Error("Tower couldn't find a way to play this.");
     playSession = info.PlaySessionId;
@@ -182,7 +197,11 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     }
     // Picked sound isn't the file's first one, but Jellyfin offered the plain file (which would play the
     // first one while the list shows the picked one): ask again for a stream with the picked sound in it
-    if (!forceStream && otherSound(source.MediaStreams) && source.SupportsDirectPlay && !source.TranscodingUrl) return load(atSeconds, true);
+    if (!forceStream && otherSound(source.MediaStreams) && source.SupportsDirectPlay && !source.TranscodingUrl) return load(atSeconds, true, retried);
+    // Tower's stream must carry the picked sound track. If it named a different one, ask once more for a
+    // freshly converted stream with ours in it
+    const sentSound = /[?&]AudioStreamIndex=(\d+)/i.exec(source.TranscodingUrl || "");
+    if (!retried && audioIndex != null && sentSound && +sentSound[1] !== audioIndex) return load(atSeconds, true, true);
     if (subIndex == null) {
       subIndex = B.autoSub(source.MediaStreams, source.DefaultSubtitleStreamIndex ?? -1, audioIndex);
       // Japanese voices: the full English subtitles may be the track labelled "Japanese" (looks inside once)
