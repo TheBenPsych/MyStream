@@ -229,7 +229,8 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       method = /videocodec=copy|copytimestamps/i.test(source.TranscodingUrl) && !/TranscodeReasons=.*Video/i.test(source.TranscodingUrl) ? "DirectStream" : "Transcode";
       const url = streamUrl(withKey(source.TranscodingUrl));
       if (window.Hls && Hls.isSupported()) {
-        hls = new Hls({ startPosition: atSeconds || 0, maxBufferLength: 40, backBufferLength: 60 });
+        hls = new Hls({ startPosition: atSeconds || 0, maxBufferLength: 40, backBufferLength: 60, enableCEA708Captions: false, enableWebVTT: false });
+        hls.subtitleDisplay = false; // our own subtitle tracks only (see showSubs)
         hls.loadSource(url);
         hls.attachMedia(v);
         hls.on(Hls.Events.ERROR, (e, d) => {
@@ -257,7 +258,15 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     v.play().catch(() => { msg(""); B.toast("Press play to start."); });
     report("", {});
   };
-  const showSubs = () => { Array.from(v.textTracks).forEach((t, i) => { const tr = $$("track", v)[i]; t.mode = tr && +tr.dataset.index === subIndex ? "showing" : "disabled"; }); moveCues(); };
+  // Each subtitle line-up belongs to one <track> we added. Any other one (a track the stream player adds on its
+  // own, or one left over from before a switch) is switched off, so "Off" really means off
+  const showSubs = () => {
+    const mine = new Map($$("track", v).map((tr) => [tr.track, +tr.dataset.index]));
+    Array.from(v.textTracks).forEach((t) => { t.mode = mine.has(t) && mine.get(t) === subIndex ? "showing" : "disabled"; });
+    moveCues();
+  };
+  // Subtitles Tower draws into the picture itself (picture subtitles) can only go away with a new stream
+  const burnedIn = () => !!source && method !== "DirectPlay" && /SubtitleMethod=Encode/i.test(source.TranscodingUrl || "");
 
   // ---------- Subtitle timing: move the words earlier or later by hand (kept for this video in this browser) ----------
   const delayKey = "benflix-subdelay-" + it.Id;
@@ -699,7 +708,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       if (s) {
         const idx = +s.dataset.s, st = subs.find((x) => x.Index === idx);
         subIndex = idx; p.remove();
-        if (idx === -1 || (st && st.DeliveryMethod === "External")) { showSubs(); return report("/Progress"); } // tell Tower straight away
+        if (!burnedIn() && (idx === -1 || (st && st.DeliveryMethod === "External"))) { showSubs(); return report("/Progress"); } // tell Tower straight away
         return load(v.currentTime).catch((err) => msg(B.say(err))); // picture subtitles are drawn in by the server
       }
       if (qq) { settings.quality = qq.dataset.q; B.setWebSetting("quality", qq.dataset.q); p.remove(); return load(v.currentTime).catch((err) => msg(B.say(err))); }
@@ -812,11 +821,15 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const toggleSubs = () => {
     const subs = B.menuSubs((source && source.MediaStreams) || [], lastSub); // not the signs and songs ones
     if (!subs.length) return B.toast("No subtitles for this one.");
-    if (subIndex !== -1) { lastSub = subIndex; subIndex = -1; showSubs(); return B.toast("Subtitles off"); }
+    if (subIndex !== -1) {
+      lastSub = subIndex; subIndex = -1; B.toast("Subtitles off");
+      if (burnedIn()) return load(v.currentTime).catch((err) => msg(B.say(err))); // drawn into the picture: new stream without them
+      return showSubs();
+    }
     const pick = subs.find((x) => x.Index === lastSub) || subs.find((x) => /^(en|eng)$/i.test(x.Language || "")) || subs[0];
     subIndex = pick.Index;
     B.toast("Subtitles: " + B.subLabel(pick, (source && source.MediaStreams) || []));
-    if (pick.DeliveryMethod === "External") showSubs();
+    if (pick.DeliveryMethod === "External" && !burnedIn()) showSubs();
     else load(v.currentTime).catch((err) => msg(B.say(err))); // picture subtitles are drawn in by the server
   };
   const KEYS = [
