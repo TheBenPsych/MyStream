@@ -1118,6 +1118,149 @@ def harbor():
     }
 
 
+# ---------------------------------------------------------------------------
+# Harbor on the TV (Harbor redesign 3, part 6; Ben 2026-11-30): the Server page's Tower line, tiles, requests
+# to approve and "Coming in" are read from Harbor. Harbor makes its own key for Glowfin and keeps it in its
+# config folder (glowfin-key), which the helper sees read-only under /appdata. Nobody copies a key by hand.
+# ---------------------------------------------------------------------------
+
+APPDATA = "/appdata"  # /mnt/user/appdata on Tower, read-only
+_harbor_link = {"at": 0.0, "base": None, "key": None}
+_harbor_glance = {"at": 0.0, "data": None}
+HARBOR_GLANCE_SECONDS = 15
+HARBOR_COMING = ("waiting", "downloading", "stalled", "paused")
+
+
+def _harbor_where():
+    """Harbor's address (from the helper, which shares Tower's network) and its Glowfin key, or (None, None)."""
+    if time.time() - _harbor_link["at"] < 300 and _harbor_link["base"]:
+        return _harbor_link["base"], _harbor_link["key"]
+    base = key = None
+    try:
+        info = _docker("GET", "/containers/harbor/json", timeout=10) or {}
+    except ToolError:
+        info = {}
+    if (info.get("State") or {}).get("Running"):
+        port = "6262"
+        for b in ((info.get("HostConfig") or {}).get("PortBindings") or {}).get("6262/tcp") or []:
+            port = b.get("HostPort") or port
+        base = f"http://127.0.0.1:{port}"
+        config = next((m.get("Source") for m in info.get("Mounts") or [] if m.get("Destination") == "/config"), "")
+        # /mnt/user/appdata/harbor, /mnt/cache/appdata/harbor... are all /appdata/harbor here
+        m = re.match(r"^/mnt/[^/]+/appdata/(.+)$", config or "")
+        for folder in ([os.path.join(APPDATA, m.group(1))] if m else []) + [os.path.join(APPDATA, "harbor")]:
+            try:
+                with open(os.path.join(folder, "glowfin-key"), encoding="utf-8") as f:
+                    key = f.read().strip() or None
+                break
+            except OSError:
+                continue
+    _harbor_link.update(at=time.time(), base=base, key=key)
+    return base, key
+
+
+def _harbor_call(method, path, body=None, timeout=12):
+    base, key = _harbor_where()
+    if not base or not key:
+        raise ToolError(503, "Harbor isn't linked yet.")
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(base + "/api/v1" + path, data=data, method=method)
+    req.add_header("X-Api-Key", key)
+    req.add_header("Accept", "application/json")
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            _harbor_link["at"] = 0.0  # Harbor may have made a new key: read the file again next time
+        try:
+            words = json.loads(e.read() or b"{}").get("error") or ""
+        except ValueError:
+            words = ""
+        raise ToolError(502, words or f"Harbor answered {e.code}.")
+    except (urllib.error.URLError, OSError):
+        _harbor_link["at"] = 0.0
+        raise ToolError(502, "Couldn't reach Harbor.")
+    return json.loads(raw) if raw else {}
+
+
+def _harbor_poster(p):
+    p = p or ""
+    if p.startswith("https://"):
+        return p
+    m = re.search(r"/api/v1/artwork/tmdb/w\d+/([^/?]+)$", p)
+    return f"https://image.tmdb.org/t/p/w185/{m.group(1)}" if m else None
+
+
+def harbor_glance(fresh=False):
+    """What the Server page shows from Harbor: {"linked": bool, "alerts", "tiles", "needs", "coming"}."""
+    if not fresh and _harbor_glance["data"] is not None and time.time() - _harbor_glance["at"] < HARBOR_GLANCE_SECONDS:
+        return _harbor_glance["data"]
+    try:
+        tower = _harbor_call("GET", "/harbor/home/tower")
+    except ToolError as e:
+        out = {"linked": False, "why": e.message}
+        _harbor_glance.update(at=time.time(), data=out)
+        return out
+    needs, coming = [], []
+    try:
+        for a in (_harbor_call("GET", "/asks?state=asked") or {}).get("asks") or []:
+            who = (a.get("asked_by") or {}).get("name") or "Someone"
+            needs.append(
+                {
+                    "id": a.get("id"),
+                    "name": a.get("name") or "A request",
+                    "kind": {"movie": "Movie", "show": "Show", "artist": "Music"}.get(a.get("kind"), (a.get("kind") or "").title()),
+                    "year": a.get("year"),
+                    "who": who,
+                    "what": a.get("season_words") or a.get("album_words") or "",
+                    "poster": _harbor_poster(a.get("poster")),
+                    "asked_at": a.get("asked_at") or "",
+                }
+            )
+    except ToolError:
+        pass
+    try:
+        rows = (_harbor_call("GET", "/downloads/view?limit=100") or {}).get("downloads") or []
+        for d in rows:
+            if d.get("phase") not in HARBOR_COMING or (d.get("progress") or 0) >= 1:
+                continue
+            name = d.get("title") or d.get("name") or "A download"
+            eps = d.get("episodes") or []
+            if len(eps) == 1 and isinstance(eps[0], dict) and eps[0].get("season") is not None:
+                e = eps[0]
+                name += f" S{e.get('season')} E{e.get('episode') or e.get('number') or ''}".rstrip(" E")
+            coming.append(
+                {
+                    "name": name,
+                    "progress": max(0.0, min(1.0, float(d.get("progress") or 0))),
+                    "eta": int(d.get("eta") or 0) if (d.get("eta") or 0) > 0 else None,
+                    "stuck": d.get("phase") in ("stalled", "paused"),
+                }
+            )
+        coming.sort(key=lambda c: -c["progress"])
+    except (ToolError, ValueError, TypeError):
+        pass
+    alerts = [
+        {"level": a.get("level"), "title": a.get("title") or "", "text": a.get("text") or ""}
+        for a in tower.get("alerts") or []
+        if a.get("level") in ("red", "amber")
+    ]
+    alerts.sort(key=lambda a: a["level"] != "red")
+    out = {"linked": True, "alerts": alerts, "tiles": tower.get("tiles") or {}, "needs": needs, "coming": coming[:6]}
+    _harbor_glance.update(at=time.time(), data=out)
+    return out
+
+
+def harbor_answer(ask_id, yes):
+    """Approve or turn down a request in Harbor, from the TV remote."""
+    _harbor_call("POST", f"/asks/{int(ask_id)}/{'approve' if yes else 'turn-down'}", {})
+    _harbor_glance["at"] = 0.0
+    return harbor_glance(fresh=True)
+
+
 def _forget():
     with _lock:
         _cache["at"] = 0.0

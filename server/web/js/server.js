@@ -255,14 +255,17 @@ PAGES.overview = (el) => {
   let tryAll = false;
   const draw = async (fresh) => {
     try {
-      const [t, sessions, info, reqs, signs, tryCard] = await Promise.all([
+      const [t, sessions, info, reqs, signs, tryCard, harborNow] = await Promise.all([
         tower(fresh).catch((e) => ({ problems: [B.say(e)] })),
         jf("GET", "/Sessions?activeWithinSeconds=960").catch(() => null),
         jf("GET", "/System/Info").catch(() => null),
         jf("GET", "/JellyfinEnhanced/jellyseerr/request?take=50&filter=pending").catch(() => null),
         call("GET", "api/admin/care/signins").catch(() => null),
         call("GET", "api/admin/card/try").catch(() => null),
+        // Harbor on the TV (part 6): when Harbor is on Tower, its Tower line, tiles, requests and Coming in
+        call("GET", "api/admin/harbor/glance" + (fresh ? "?fresh=1" : "")).catch(() => null),
       ]);
+      const hb = harborNow && harborNow.linked ? harborNow : null;
       if (current !== "overview") return;
       const watching = (Array.isArray(sessions) ? sessions : []).filter((s) => s.NowPlayingItem);
       const apps = t.apps || [];
@@ -279,7 +282,7 @@ PAGES.overview = (el) => {
       if (setupWaiting) health.push(["warn", "Tower needs the setup command", "The yellow card above has it, with Copy", ""]);
       (t.drives_bad || []).forEach((d) => health.push([d.words.startsWith("Failing") ? "bad" : "warn", `Drive ${d.name}: ${d.words}`, d.where, `<a class="btn small white" href="#/server/tools/drives">Go</a>`]));
       disksFull.forEach((d) => health.push(["warn", `The disk with ${d.name} is nearly full`, `${bytes(d.free)} free`, `<a class="btn small" href="#/server/library/library">Go</a>`]));
-      const asks = pending.map((r) => ["warn", (r.media && (r.media.title || r.media.name)) || "A request", `Asked by ${(r.requestedBy && (r.requestedBy.displayName || r.requestedBy.username)) || "someone"}`, `<button class="btn small white" data-rq="${r.id}" data-yes="1">Yes</button><button class="btn small" data-rq="${r.id}">No</button>`]);
+      const asks = hb ? (hb.needs || []).map((a) => ["warn", a.name || "A request", [`${a.who || "Someone"} asked`, a.kind, a.what, a.year].filter(Boolean).join(" · "), `<button class="btn small white" data-hb="${a.id}" data-yes="1">Approve</button><button class="btn small" data-hb="${a.id}">Turn down</button>`]) : pending.map((r) => ["warn", (r.media && (r.media.title || r.media.name)) || "A request", `Asked by ${(r.requestedBy && (r.requestedBy.displayName || r.requestedBy.username)) || "someone"}`, `<button class="btn small white" data-rq="${r.id}" data-yes="1">Yes</button><button class="btn small" data-rq="${r.id}">No</button>`]);
       // Idea Box 25 "New sign-in alert": a family account signed in on a device Tower hasn't seen before
       const ago = (secs) => {
         if (!secs) return "";
@@ -291,10 +294,11 @@ PAGES.overview = (el) => {
       // Safety copy and away check only speak up here when one has a problem
       (t.notes || []).forEach((n) => health.push([n.light === "bad" ? "bad" : "warn", n.t, n.s, `<a class="btn small white" href="#/server/tools/${esc(n.go)}">Go</a>`]));
       if (t.health && (t.health.level === "warn" || t.health.level === "bad")) health.push([t.health.level, t.health.headline, "Server > Health has the details", `<a class="btn small white" href="#/server/health/health">Go</a>`]);
-      const bad = health.some((h) => h[0] === "bad");
-      const level = !info && !sessions ? "bad" : bad ? "bad" : health.length ? "warn" : "ok";
+      const hbAlerts = (hb && hb.alerts) || [];
+      const bad = health.some((h) => h[0] === "bad") || hbAlerts.some((a) => a.level === "red");
+      const level = !info && !sessions ? "bad" : bad ? "bad" : health.length || hbAlerts.length ? "warn" : "ok";
       const headline = level === "ok" ? "Everything is running" : level === "warn" ? "Something needs a look" : "Something isn't working";
-      const reason = health.length ? health[0][1] + (health.length > 1 ? ` (and ${health.length - 1} more below)` : "") : "";
+      const reason = health.length ? health[0][1] + (health.length > 1 ? ` (and ${health.length - 1} more below)` : "") : hbAlerts.length ? hbAlerts[0].title : "";
       // Server redesign (Ben 2026-11-28): one big line, five glance tiles, then Needs you
       const used = (t.disks || []).reduce((n, d) => n + (d.used || 0), 0), free = (t.disks || []).reduce((n, d) => n + (d.free || 0), 0);
       const going = (t.downloads || []).length;
@@ -303,7 +307,19 @@ PAGES.overview = (el) => {
       const who = [...new Set(watching.map((s) => s.UserName || "Someone"))].join(", ");
       let html = problemsNote(t.problems);
       html += `<div class="srv-status ${level}"><span class="big-dot"></span><div class="grow"><div class="h">${esc(headline)}</div><div class="r">${esc([reason, info ? `${info.ServerName} · Jellyfin ${info.Version}` : ""].filter(Boolean).join(" · "))}</div></div></div>`;
-      html += `<div class="srv-glances">
+      if (hb) {
+        const a = hbAlerts[0];
+        if (a) html += `<div class="srv-hb-alert ${a.level === "red" ? "bad" : "warn"}">${B.I("server")}<div class="grow"><b>${esc(a.title)}</b> ${esc(a.text || "")}</div>${hbAlerts.length > 1 ? `<span class="dim">+${hbAlerts.length - 1} more</span>` : ""}</div>`;
+        const tl = hb.tiles || {}, deg = (v) => (v == null ? "–" : `${v}°C`), hot = (v, w, r) => (v == null ? "" : v >= r ? "bad" : v >= w ? "warn" : "");
+        html += `<div class="srv-glances six">
+          ${glance("#/server/health", "server", "Processor", deg(tl.cpu_temp), hot(tl.cpu_temp, 80, 90), "Heat")}
+          ${glance("#/server/health", "star", "Arc", deg(tl.arc_temp), hot(tl.arc_temp, 85, 95), !tl.arc_jobs ? "Resting" : tl.arc_jobs === 1 ? "1 job" : `${tl.arc_jobs} jobs`)}
+          ${glance("#/server/health", "chart", "Memory", tl.mem_used_gb == null ? "–" : `${tl.mem_used_gb} GB`, "", tl.mem_all_gb ? `of ${tl.mem_all_gb} GB` : "In use")}
+          ${glance("#/server/watching", "play", "Watching", String(watching.length), "", who || "Nobody right now")}
+          ${glance("#/server/library", "list", "Space", used + free ? bytes(free) : "–", disksFull.length ? "warn" : "", "Free")}
+          ${glance("#/server/health", "heart", "Power", tl.power === "mains" ? "Mains" : tl.power === "battery" ? "Battery" : "–", tl.power === "battery" ? "bad" : "", tl.power === "battery" ? "Power is out" : "Power")}
+        </div>`;
+      } else html += `<div class="srv-glances">
         ${glance("#/server/health", "server", "Tower", healthWord[1], healthWord[0], down.length ? `${down.length} app${down.length === 1 ? "" : "s"} down` : "Health and parts", down.length ? "bad" : "")}
         ${glance("#/server/library", "chart", "Space", used + free ? Math.round(100 * used / (used + free)) + "%" : "…", disksFull.length ? "warn" : "", used + free ? `${bytes(free)} free` : "Disk space")}
         ${glance("#/server/watching", "play", "Watching", String(watching.length), "", who || "Nobody right now")}
@@ -313,6 +329,9 @@ PAGES.overview = (el) => {
       if (setupWaiting) html += setupCard(setupWaiting);
       const needs = health.concat(newSigns, asks);
       html += `<h3 class="srv-rowname">Needs you${needs.length ? ` <small>${needs.length === 1 ? "1 thing" : needs.length + " things"}</small>` : ""}</h3><div class="srv-needs">${needs.map((n) => need(...n)).join("") || need("", "All good! Nothing needs you right now.", "", "")}</div>`;
+      const coming = (hb && hb.coming) || [];
+      const eta = (s) => { const m = Math.ceil(s / 60); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.floor(m / 1440)} day${m >= 2880 ? "s" : ""}`; };
+      if (coming.length) html += `<h3 class="srv-rowname">Coming in <small>${coming.length === 1 ? "1 thing" : coming.length + " things"}</small></h3><div class="srv-coming">${coming.map((c) => `<div class="srv-come"><div class="t">${esc(c.name)}</div><div class="bar"><i class="${c.stuck ? "warn" : ""}" style="width:${Math.max(2, Math.round(c.progress * 100))}%"></i></div><div class="s ${c.stuck ? "warn" : ""}">${c.stuck ? `Stuck at ${Math.round(c.progress * 100)}%` : c.eta ? `${eta(c.eta)} left` : `${Math.round(c.progress * 100)}%`}</div></div>`).join("")}</div>`;
       // "Try these on a real screen" (Ben 2026-11-21): new things only the test robot has checked
       if (tryCard && (tryCard.rows || []).length) html += `<section class="srv-card" id="tryCard" style="margin:16px 0"><h3>Try these on a real screen${tryCard.count ? ` <span class="cnt">${tryCard.count}</span>` : ""}</h3><div class="s dim" style="margin:-4px 0 4px">${esc(tryCard.intro || "")}</div>${cardHtml("try", tryCard, { plain: true, max: tryAll ? 999 : 4 })}<div class="acts" style="display:flex;gap:8px;margin-top:4px">${(tryCard.rows || []).length > 4 && !tryAll ? `<button class="btn small" id="tryMore">See all ${tryCard.rows.length}</button>` : ""}${tryCard.copy ? `<button class="btn small" data-copy="${esc(tryCard.copy)}">Copy the not-right list for Claude</button>` : ""}</div></section>`;
       $("#ov").innerHTML = html;
@@ -321,7 +340,16 @@ PAGES.overview = (el) => {
     }
   };
   el.onclick = async (e) => {
-    const r = e.target.closest("[data-rq]"), d = e.target.closest("[data-replace]"), sg = e.target.closest("[data-sign]");
+    const r = e.target.closest("[data-rq]"), d = e.target.closest("[data-replace]"), sg = e.target.closest("[data-sign]"), hbq = e.target.closest("[data-hb]");
+    if (hbq) {
+      const yes = !!hbq.dataset.yes;
+      B.busy(hbq, async () => {
+        await call("POST", "api/admin/harbor/answer", { id: Number(hbq.dataset.hb), yes });
+        draw(false);
+        return yes ? "Approved. Harbor is on it." : "Turned down.";
+      });
+      return;
+    }
     const tc = e.target.closest("[data-card]"), cp = e.target.closest("[data-copy]");
     if (e.target.id === "tryMore") { tryAll = true; draw(false); return; }
     if (cp) { navigator.clipboard.writeText(cp.dataset.copy).then(() => B.toast("Copied. Paste it to Claude."), () => B.toast("Couldn't copy. Tell Claude which ones are not right.")); return; }

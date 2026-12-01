@@ -714,4 +714,4 @@ internal fun ToolPageHeader(
     }
 }
 
-private const val WIDE_DP = 720
+internal const val WIDE_DP = 720
