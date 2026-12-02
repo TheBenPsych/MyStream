@@ -711,7 +711,14 @@ internal fun DoorRow(
                     // (worked out once per poster, not on every redraw of the row)
                     val dateChip =
                         row.chips[item.id.toString()]
-                            ?: if (row.dates.isEmpty()) null else remember(row.dates, item.id) { releasedChip(row.dates[item.id.toString()]) }
+                            ?: if (row.dates.isEmpty()) {
+                                null
+                            } else {
+                                remember(
+                                    row.dates,
+                                    item.id,
+                                ) { releasedChip(row.dates[item.id.toString()]) }
+                            }
                     DoorPoster(
                         item = item,
                         width = posterWidth,
