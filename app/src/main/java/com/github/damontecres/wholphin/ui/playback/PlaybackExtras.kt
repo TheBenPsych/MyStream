@@ -143,12 +143,17 @@ internal fun PlaybackViewModel.watchForMovieNext(item: BaseItem) {
     movieNextJob?.cancel()
     outroReached = false
     mutableState.update { it.copy(movieNext = null) }
-    if (item.type != BaseItemKind.MOVIE) return
+    // Ben 2026-12-02: played from the holiday row, so the next title in that row comes next (movies and episodes)
+    val holidayNext =
+        com.github.damontecres.wholphin.ui.door.HolidayQueue
+            .nextAfter(item)
+    holidayNextId = holidayNext?.id
+    if (item.type != BaseItemKind.MOVIE && holidayNext == null) return
     movieNextJob =
         viewModelScope.launchIO {
             val userId = serverRepository.currentUser?.id
             val inCollection =
-                try {
+                holidayNext ?: try {
                     userId?.let { collectionLookup?.collectionFor(it, item.id) }?.let { collection ->
                         val index = collection.items.indexOfFirst { it.id == item.id }
                         collection.items.drop(index + 1).firstOrNull()

@@ -699,7 +699,10 @@ internal fun DoorRow(
                         item = item,
                         width = posterWidth,
                         showName = showName,
-                        onClick = { onClick(item) },
+                        onClick = {
+                            HolidayQueue.clear()
+                            onClick(item)
+                        },
                         onFocus = { onFocus(index, item) },
                         modifier = mod,
                         stripes = stripes,
@@ -707,13 +710,27 @@ internal fun DoorRow(
                 } else {
                     // (worked out once per poster, not on every redraw of the row)
                     val dateChip =
-                        if (row.dates.isEmpty()) null else remember(row.dates, item.id) { releasedChip(row.dates[item.id.toString()]) }
+                        row.chips[item.id.toString()]
+                            ?: if (row.dates.isEmpty()) {
+                                null
+                            } else {
+                                remember(
+                                    row.dates,
+                                    item.id,
+                                ) { releasedChip(row.dates[item.id.toString()]) }
+                            }
                     DoorPoster(
                         item = item,
                         width = posterWidth,
                         showName = showName,
-                        onClick = { onClick(item) },
-                        onFocus = { onFocus(index, item) },
+                        onClick = {
+                            holidayChain(row, item)
+                            onClick(item)
+                        },
+                        onFocus = {
+                            holidayChain(row, item)
+                            onFocus(index, item)
+                        },
                         modifier = mod,
                         stripes = stripes,
                         dateChip = dateChip,
@@ -727,6 +744,17 @@ internal fun DoorRow(
             }
         }
     }
+}
+
+/**
+ * Ben 2026-12-02: picking (or landing on) a title in the holiday row lines up the rest of the row to play after it;
+ * picking anything in another row ends that
+ */
+private fun holidayChain(
+    row: DoorRowData,
+    item: BaseItem,
+) {
+    if (row.key == DoorViewModel.HOLIDAY) HolidayQueue.choose(row.items, item) else HolidayQueue.clear()
 }
 
 /** "1h 52m" */

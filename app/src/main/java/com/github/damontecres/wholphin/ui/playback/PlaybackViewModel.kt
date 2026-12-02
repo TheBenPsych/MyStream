@@ -599,7 +599,12 @@ class PlaybackViewModel
                 goToNext(markLeftWatched = false)
             }
 
-            if (!isPlaylist) {
+            // Ben 2026-12-02: a movie or holiday episode played from the holiday row is followed by the next title in
+            // that row (see watchForMovieNext), not by the show's next episode
+            val fromHolidayRow =
+                com.github.damontecres.wholphin.ui.door.HolidayQueue
+                    .isPlaying(BaseItem(queriedItem, false))
+            if (!isPlaylist && !fromHolidayRow) {
                 val result = playlistCreator.createFrom(queriedItem)
                 if (result is PlaylistCreationResult.Success && result.playlist.items.isNotEmpty()) {
                     mutableState.update {
@@ -1351,6 +1356,17 @@ class PlaybackViewModel
 
                         null -> {
                             Timber.v("No next up")
+                            // Ben 2026-12-02: playing through the holiday row: the next title starts now
+                            val holidayNext = state.value.movieNext
+                            val holidayGoesOn =
+                                holidayNext != null &&
+                                    holidayNext.id == holidayNextId &&
+                                    shouldAutoPlayNextUp() &&
+                                    BenflixAutoplayChain.allowed()
+                            if (holidayGoesOn) {
+                                onMain { autoPlayMovieNext() }
+                                return@launchDefault
+                            }
                             // Benflix: the last episode of a show? Say so and offer something like it
                             if (!showFinishedShow()) navigationManager.goBack()
                         }
@@ -1391,6 +1407,9 @@ class PlaybackViewModel
         @Volatile internal var outroReached = false
         internal var movieNextJob: Job? = null
 
+        /** Ben 2026-12-02: the Up next title is the next one in the holiday row (null when it isn't) */
+        @Volatile internal var holidayNextId: UUID? = null
+
         fun dismissMovieNext() {
             mutableState.update { it.copy(movieNext = null) }
         }
@@ -1411,6 +1430,8 @@ class PlaybackViewModel
         fun playMovieNext() {
             val next = state.value.movieNext ?: return
             mutableState.update { it.copy(movieNext = null) }
+            com.github.damontecres.wholphin.ui.door.HolidayQueue
+                .movedTo(next)
             // Swap this player for the new movie, so Back still goes to where you were before
             navigationManager.goBack()
             navigationManager.navigateTo(Destination.Playback(next.id, 0L))

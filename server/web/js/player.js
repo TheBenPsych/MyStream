@@ -553,8 +553,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   // Keep the request itself, so a second ask while the first is still loading waits for the same
   // answer (before, it got "nothing" and the player left, landing back on the episode before).
   let nextAsk = null;
+  // Ben 2026-12-02: picked in the holiday row, so the next title in that row plays next
+  let holidayNext = null;
   const findNext = () => {
     if (!nextAsk) nextAsk = (async () => {
+      holidayNext = B.holidayNext ? await B.holidayNext(it).catch(() => null) : null;
+      if (holidayNext) return holidayNext;
       if (isEp) {
         const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&StartItemId=${it.Id}&Limit=12&Fields=Overview`);
         const list = (r.Items || []).filter((x) => x.Id !== it.Id);
@@ -582,7 +586,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const ends = mins ? ` · Ends at ${B.clock(new Date(Date.now() + mins * 60000))}` : "";
     $("#pl").classList.add("endscr");
     box.innerHTML = `<div class="endart" style="background-image:url('${B.thumb(n, 1280)}')"></div><div class="endwords">
-      <div class="endhead">${isEp ? "Next episode" : "Watch next"}</div>
+      <div class="endhead">${n === holidayNext ? "Up next in the holiday row" : isEp ? "Next episode" : "Watch next"}</div>
       <div class="endname">${esc(n.Type === "Episode" ? `S${n.ParentIndexNumber} E${n.IndexNumber} · ${n.Name}` : n.Name)}</div>
       ${mins ? `<div class="dim">${mins} min${ends}</div>` : ""}
       ${n.Overview ? `<div class="endov">${esc(n.Overview)}</div>` : ""}
@@ -598,7 +602,11 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     }
   };
   // Swap this episode for the next one in the browser history, so Back never lands on the one before
-  const goNext = (n) => { if (away()) return B.dropKept(); finish(); B.go(`#/play/${n.Id}`, { replace: true }); };
+  const goNext = (n) => {
+    if (away()) return B.dropKept();
+    if (holidayNext && n === holidayNext && B.holidayMovedTo) B.holidayMovedTo(n);
+    finish(); B.go(`#/play/${n.Id}`, { replace: true });
+  };
   $("#pNx") && ($("#pNx").onclick = async () => { const n = await findNext(); if (n) goNext(n); else B.toast("That was the last episode."); });
   // Previous episode (clean-up, Ben 2026-11-18): the episode before in the show, dimmed on the first one
   let prevEp = null;
