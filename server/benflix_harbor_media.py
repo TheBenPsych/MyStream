@@ -23,6 +23,9 @@ import benflix_books as books
 import benflix_music as music
 
 _lock = threading.RLock()
+# Requests talk to Harbor (checklist line 17): the games helper hands these in when it starts
+REQUESTS_FOLLOW = None  # () -> {"ok", "note"}: points Requests at Harbor or back at Seerr, as Harbor says
+REQUESTS_TEST = None  # () -> link-test row for "seerr"
 _dir = None  # /booksdata/harbor: this module's own notes (follows, narrator, checks, drafts, drop log)
 _state = {"authors": [], "narrators": [], "checks": {}, "fixed": [], "drafts": {}, "keep": [], "drop": [], "named": {}}
 _log_lines = []
@@ -1174,9 +1177,19 @@ def route(method, path, query, read_json):
             import benflix_server_tools as tools
 
             try:
-                return 200, tools.link_test()
+                out = tools.link_test()
             except tools.ToolError as e:
                 return e.status, {"error": e.message}
+            if REQUESTS_TEST is not None:
+                try:
+                    out.setdefault("apps", {})["seerr"] = REQUESTS_TEST()
+                except Exception as e:
+                    out.setdefault("apps", {})["seerr"] = {"by": "old", "ok": False, "checks": [], "note": f"Glowfin's helper tripped testing Requests ({e})"}
+            return 200, out
+        if method == "POST" and path == "/api/harbor-media/requests-follow":
+            if REQUESTS_FOLLOW is None:
+                return 503, {"error": "Glowfin's helper hasn't started Requests yet"}
+            return 200, REQUESTS_FOLLOW()
     except MediaError as e:
         return e.status, {"error": e.message}
     except books.BooksError as e:

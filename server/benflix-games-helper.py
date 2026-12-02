@@ -409,7 +409,9 @@ def _add_seerr_ids(token, people):
     missing = [p["id"] for p in people if p["id"].replace("-", "").lower() not in ids]
     if missing:
         try:
-            _seerr(link, "POST", "/user/import-from-jellyfin", {"jellyfinUserIds": [m.replace("-", "") for m in missing]})
+            # "people" carries the names, so Harbor's Requests door can bring them in too (Seerr ignores it)
+            named = [{"id": p["id"].replace("-", ""), "name": p["name"]} for p in people if p["id"] in missing]
+            _seerr(link, "POST", "/user/import-from-jellyfin", {"jellyfinUserIds": [m.replace("-", "") for m in missing], "people": named})
             ids = match()
         except Exception as e:
             print(f"Request for: couldn't bring {len(missing)} profile(s) into Seerr ({e!r})", flush=True)
@@ -417,6 +419,180 @@ def _add_seerr_ids(token, people):
         sid = ids.get(p["id"].replace("-", "").lower())
         if sid:
             p["seerr"] = sid
+
+
+# ---------------------------------------------------------------- Requests talk to Harbor (checklist line 17)
+# Ben 2026-12-01: Glowfin's Requests pages talk to Harbor directly. Harbor answers Seerr's language at
+# <Harbor>/seerr (its Requests door), so once Seerr is moved on Harbor's switch-over page, the helper points the
+# Jellyfin Enhanced plugin (which carries Requests for the TV, phone and browser) at that door, and brings every
+# profile into Harbor. Seerr's own address and key are kept, and go back on "Put it back".
+REQUESTS_DOOR_FILE = os.path.join(SAVES, ".benflix", "requests-door.json")
+_door_lock = threading.Lock()
+
+
+def _admin_token():
+    return (getattr(skips, "_admin", None) or {}).get("token") if skips is not None else None
+
+
+def _je_config(token):
+    """(plugin id, settings) of the Jellyfin Enhanced plugin, or (None, None)"""
+    status, data, _ = jellyfin_call("GET", "/Plugins", token=token, device_id="benflix-helper")
+    if status != 200:
+        return None, None
+    plugin = next((x for x in json.loads(data or b"[]") if "enhanced" in str(x.get("Name", "")).lower()), None)
+    if not plugin:
+        return None, None
+    status, data, _ = jellyfin_call("GET", f"/Plugins/{plugin.get('Id')}/Configuration", token=token, device_id="benflix-helper")
+    if status != 200:
+        return None, None
+    return plugin.get("Id"), json.loads(data or b"{}")
+
+
+def is_harbor_door(link):
+    """True when Requests already go to Harbor's door (an address ending in /seerr)"""
+    return bool(link) and any(u.rstrip("/").endswith("/seerr") for u in link[0])
+
+
+def _door_address(old_urls, harbor_base):
+    """Harbor's door as Jellyfin reaches it: the host Jellyfin used for Seerr, with Harbor's port"""
+    port = urllib.parse.urlsplit(harbor_base).port or 6262
+    for u in old_urls:
+        parts = urllib.parse.urlsplit(u if "://" in u else "http://" + u)
+        host = parts.hostname or ""
+        if not host or host in ("localhost", "127.0.0.1"):
+            continue
+        if host.lower() in ("seerr", "jellyseerr", "overseerr"):  # a Docker network name: Harbor's is "harbor"
+            host = "harbor"
+        return f"{parts.scheme or 'http'}://{host}:{port}/seerr"
+    tower = os.environ.get("BENFLIX_TOWER_IP", "").strip()
+    return f"http://{tower}:{port}/seerr" if tower else None
+
+
+def _door_state():
+    try:
+        with open(REQUESTS_DOOR_FILE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _door_save(state):
+    try:
+        os.makedirs(os.path.dirname(REQUESTS_DOOR_FILE), exist_ok=True)
+        with open(REQUESTS_DOOR_FILE + ".tmp", "w") as f:
+            json.dump(state, f)
+        os.replace(REQUESTS_DOOR_FILE + ".tmp", REQUESTS_DOOR_FILE)
+    except OSError:
+        pass
+
+
+def requests_follow():
+    """Points Requests at Harbor or back at Seerr, as Harbor's switch-over page says. {"ok", "note", "where"}"""
+    if tools is None:
+        return {"ok": False, "note": "The helper's Tower tools aren't loaded"}
+    token = _admin_token()
+    if not token:
+        return {"ok": False, "note": "The helper needs Ben's sign-in first (open Glowfin once as Ben)"}
+    apps = tools.harbor_link(fresh=True) or {}
+    if "seerr" not in apps:  # Harbor didn't answer (or is older): leave Requests where they are
+        return {"ok": False, "note": "Harbor didn't say where Requests go"}
+    door = apps.get("seerr") or {}
+    base, _ = tools._harbor_where()
+    with _door_lock:
+        pid, conf = _je_config(token)
+        if not pid:
+            return {"ok": False, "note": "Jellyfin Enhanced isn't installed in Jellyfin"}
+        urls = [u.strip().rstrip("/") for u in re.split(r"[\s,;]+", str(conf.get("JellyseerrUrls") or "")) if u.strip()]
+        key = str(conf.get("JellyseerrApiKey") or "").strip()
+        state = _door_state()
+        on_door = is_harbor_door((urls, key))
+        if door.get("by") == "harbor":
+            if not (base and door.get("path") and door.get("key")):
+                return {"ok": False, "note": "Harbor hasn't handed Glowfin its Requests door yet"}
+            if not on_door:
+                state["old"] = {"urls": "\n".join(urls), "key": key, "enabled": bool(conf.get("JellyseerrEnabled"))}
+            want = _door_address(urls or (state.get("old") or {}).get("urls", "").split("\n"), base)
+            if not want:
+                return {"ok": False, "note": "The helper couldn't tell Tower's address for Jellyfin"}
+            if urls != [want] or key != door["key"] or not conf.get("JellyseerrEnabled"):
+                conf["JellyseerrUrls"], conf["JellyseerrApiKey"], conf["JellyseerrEnabled"] = want, door["key"], True
+                status, _, _ = jellyfin_call("POST", f"/Plugins/{pid}/Configuration", token=token, body=json.dumps(conf).encode(), device_id="benflix-helper")
+                if status >= 300:
+                    return {"ok": False, "note": f"Jellyfin didn't save Jellyfin Enhanced's settings ({status})"}
+                state.update(on=True, at=time.time())
+                _door_save(state)
+                _doctor_log(f"Requests now go to Harbor ({want})")
+            with _lock:
+                _family[0] = 0.0  # everyone's Requests number is Harbor's now
+            try:
+                family_people(token)  # brings every grown-up profile into Harbor
+            except Exception as e:
+                return {"ok": True, "note": f"Requests go to Harbor; bringing profiles in waits ({e})", "where": "harbor"}
+            return {"ok": True, "where": "harbor"}
+        old = state.get("old") or {}
+        if on_door and old.get("urls") and old.get("key"):
+            conf["JellyseerrUrls"], conf["JellyseerrApiKey"] = old["urls"], old["key"]
+            conf["JellyseerrEnabled"] = old.get("enabled", True)
+            status, _, _ = jellyfin_call("POST", f"/Plugins/{pid}/Configuration", token=token, body=json.dumps(conf).encode(), device_id="benflix-helper")
+            if status >= 300:
+                return {"ok": False, "note": f"Jellyfin didn't save Jellyfin Enhanced's settings ({status})"}
+            state.update(on=False, at=time.time())
+            _door_save(state)
+            with _lock:
+                _family[0] = 0.0
+            _doctor_log("Requests went back to Seerr")
+        return {"ok": True, "where": "seerr"}
+
+
+def requests_follow_loop():
+    """Every 5 minutes: Requests follow Harbor's switch-over page (Move or Put it back) even if Harbor's nudge was missed"""
+    time.sleep(90)
+    while True:
+        try:
+            if tools is not None and _admin_token() and (tools.harbor_link() or {}).get("seerr"):
+                out = requests_follow()
+                if not out.get("ok"):
+                    print(f"Requests follow: {out.get('note')}", flush=True)
+        except Exception as e:
+            print(f"Requests follow problem ({e!r})", flush=True)
+        time.sleep(300)
+
+
+def requests_door_test():
+    """The switch-over page's "Glowfin is ready" check: the door answers with its key, and every profile is found"""
+    if tools is None:
+        return {"by": "old", "ok": False, "note": "The helper's Tower tools aren't loaded", "checks": []}
+    apps = tools.harbor_link(fresh=False) or {}
+    door = apps.get("seerr") or {}
+    base, _ = tools._harbor_where()
+    row = {"by": door.get("by") or "old", "ok": False, "note": "", "checks": []}
+    if not (base and door.get("path") and door.get("key")):
+        row["note"] = "Harbor hasn't handed Glowfin its Requests door yet."
+        return row
+    token = _admin_token()
+    pid, conf = _je_config(token) if token else (None, None)
+    row["checks"].append({"app": "seerr", "name": "Jellyfin Enhanced found", "ok": bool(pid)})
+    link = ([base + door["path"]], door["key"])
+    try:
+        users = (_seerr(link, "GET", "/user?take=1000") or {}).get("results") or []
+        row["checks"].append({"app": "seerr", "name": "Harbor's Requests door answers", "ok": True})
+    except Exception as e:
+        row["checks"].append({"app": "seerr", "name": "Harbor's Requests door answers", "ok": False, "note": str(e)[:120]})
+        row["note"] = "Glowfin's helper couldn't reach Harbor's Requests door."
+        return row
+    if not pid:
+        row["note"] = "Jellyfin Enhanced isn't installed in Jellyfin, so the TVs couldn't reach Harbor's Requests."
+        return row
+    row["ok"] = True
+    try:
+        people = family_people(token) if token else []
+        linked = {str(u.get("jellyfinUserId") or "").lower() for u in users}
+        missing = [p["name"] for p in people if p["id"].replace("-", "").lower() not in linked]
+        row["note"] = ("Everyone's profile is ready in Harbor." if not missing else
+                       f"{len(missing)} profile(s) join Harbor when Seerr moves: {', '.join(missing[:6])}.")
+    except Exception:
+        pass
+    return row
 
 
 def asking_for(token, body):
@@ -2669,6 +2845,8 @@ def request_doctor(admin):
         try:
             token = (admin() or (None, None))[0]
             link = _seerr_link(token) if token else None
+            if link and is_harbor_door(link):
+                link = None  # Harbor holds requests now and looks after these itself
             if link:
                 state = _doctor_state()
                 for job in (_doctor_anime_routing, _doctor_retry_failed):
@@ -2733,6 +2911,7 @@ if __name__ == "__main__":
         if harbor_media is not None and music is not None:
             # Harbor's music, books and manga pages (Ben 2026-11-30)
             harbor_media.start(books._dir)
+            harbor_media.REQUESTS_FOLLOW, harbor_media.REQUESTS_TEST = requests_follow, requests_door_test
     if care is not None:
         care.start(
             jellyfin_call,
@@ -2842,5 +3021,6 @@ if __name__ == "__main__":
         daemon=True,
     ).start()
     threading.Thread(target=wifi_finder, daemon=True).start()
+    threading.Thread(target=requests_follow_loop, name="requests-follow", daemon=True).start()
     print(f"Benflix games helper on port {PORT} (RomM {ROMM_URL}, Jellyfin {JELLYFIN_URL})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

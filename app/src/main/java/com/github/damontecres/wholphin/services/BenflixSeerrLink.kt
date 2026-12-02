@@ -199,6 +199,17 @@ class BenflixSeerrLink
             }
         }
 
+        /**
+         * Opening Requests: a saved direct Seerr address that stopped answering (Seerr moved to Harbor on Tower)
+         * switches to Jellyfin Enhanced, which follows Harbor. Nothing happens when Requests already use it.
+         */
+        suspend fun whenSeerrStops() {
+            val state = seerrServerRepository.connection.value.connection
+            val current = (state as? SeerrConnectionStatus.Success)?.current ?: return
+            if (current.server.id == JELLYFIN_ENHANCED_SERVER_ID) return
+            afterAddressChange()
+        }
+
         /** Quick Connect people: connect with the password they type on the Requests tab */
         suspend fun connectWithPassword(password: String): Boolean {
             val user = serverRepository.currentUser ?: return false
