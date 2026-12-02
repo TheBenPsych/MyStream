@@ -147,8 +147,18 @@ internal fun LetterLine(
                         .focusRequester(state.keys[index])
                         .onFocusChanged {
                             if (it.isFocused) {
-                                state.last = index
-                                onKeyFocused(index)
+                                // The focus was handed to the page (opening Search from the side menu lands on the
+                                // mic, the key nearest the top left) rather than moved here with an arrow: go on
+                                // to the A, or the key you were last on
+                                if (index != state.target() &&
+                                    !com.github.damontecres.wholphin.ui.util.LastRemoteKey
+                                        .arrowJustNow()
+                                ) {
+                                    state.focusLast()
+                                } else {
+                                    state.last = index
+                                    onKeyFocused(index)
+                                }
                             }
                         },
             )
