@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -552,6 +553,13 @@ fun SongRow(
                 }.graphicsLayer { translationX = swipe.value }
         }
 
+    // Dislikes (Ben 2026-12-02): a disliked song stays in the list, faded, with a small "Disliked" mark
+    val me by remember(context) {
+        com.github.damontecres.wholphin.services
+            .musicService(context)
+            .musicMe.state
+    }.collectAsState()
+    val disliked = song.type == org.jellyfin.sdk.model.api.BaseItemKind.AUDIO && song.id.toString() in me.dislikedIds
     val coverPx = with(LocalDensity.current) { 44.dp.roundToPx() }
     val cover = remember(song.id, withCover) { if (withCover) imageUrlService.musicCover(song, coverPx) else null }
     Surface(
@@ -579,7 +587,10 @@ fun SongRow(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = if (big) 10.dp else 6.dp),
+            modifier =
+                Modifier
+                    .padding(horizontal = 10.dp, vertical = if (big) 10.dp else 6.dp)
+                    .then(if (disliked && !isCurrent) Modifier.graphicsLayer { alpha = 0.5f } else Modifier),
         ) {
             val nameColor =
                 when {
@@ -634,7 +645,22 @@ fun SongRow(
                     )
                 }
             }
-            if (liked) {
+            if (disliked) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    com.github.damontecres.wholphin.ui.components.BenflixIconImage(
+                        BenflixIcon.THUMB_DOWN,
+                        color = BenflixColors.Warning,
+                        size = 16.dp,
+                    )
+                    Text(
+                        "Disliked",
+                        color = BenflixColors.Warning,
+                        fontSize = BenflixType.small,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            } else if (liked) {
                 Image(
                     imageVector = BenflixHeartFilled,
                     contentDescription = "Liked",

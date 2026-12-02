@@ -218,8 +218,9 @@ fun MusicCollectionPage(
             if (editing) songs.indices.toList() else shownSongs(songs, find, SONG_SORTS[sortAt % SONG_SORTS.size], style)
         }
     val shown = remember(shownIdx, songs) { shownIdx.mapNotNull { songs.getOrNull(it) } }
+    val meNow by actions.me.collectAsState()
     val play: (Int, Boolean) -> Unit = { index, shuffle ->
-        actions.playList(shown, index, shuffle, state.item, sourceName, place = place)
+        actions.playList(shown, index, shuffle, state.item, sourceName, place = place, picked = !shuffle)
     }
 
     // Redesign 2: albums use the shared title page frame (playlists and mixes keep this page, they can be long)
@@ -442,18 +443,38 @@ fun MusicCollectionPage(
                             )
                         }
                     }
-                    items(state.adds, key = { "add-${it.id}" }) { song ->
+                    items(
+                        state.adds.filterNot { s ->
+                            state.catalogue &&
+                                meNow.notForMe.any { it.first.equals(s.artist, true) && it.second.equals(s.title, true) }
+                        },
+                        key = { "add-${it.id}" },
+                    ) { song ->
                         // Ben 2026-11-16: each one has a 30-second taste beside it
-                        Box(Modifier.padding(start = side - 16.dp, bottom = 6.dp)) {
-                            androidx.compose.runtime.CompositionLocalProvider(
-                                com.github.damontecres.wholphin.ui.discover.LocalSongPreview provides viewModel.preview,
-                            ) {
-                                // Ben 2026-11-17: Discover weekly and Release radar work like Songs to add. Pressing a song asks for
-                                // it ("Ask for it" on the row turns into "Asked for"), and the round play button beside it plays 30
-                                // seconds. The heart that used to ask read like a Like, so it's gone.
-                                com.github.damontecres.wholphin.ui.discover.CatalogueSongRow(
-                                    song = song,
-                                    onClick = { viewModel.askToAdd(song) },
+                        // Dislikes (Ben 2026-12-02): Discover weekly / Release radar songs get "Not for me" beside them
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        ) {
+                            Box(Modifier.padding(start = side - 16.dp).weight(1f, fill = false)) {
+                                androidx.compose.runtime.CompositionLocalProvider(
+                                    com.github.damontecres.wholphin.ui.discover.LocalSongPreview provides viewModel.preview,
+                                ) {
+                                    // Ben 2026-11-17: Discover weekly and Release radar work like Songs to add. Pressing a song asks for
+                                    // it ("Ask for it" on the row turns into "Asked for"), and the round play button beside it plays 30
+                                    // seconds. The heart that used to ask read like a Like, so it's gone.
+                                    com.github.damontecres.wholphin.ui.discover.CatalogueSongRow(
+                                        song = song,
+                                        onClick = { viewModel.askToAdd(song) },
+                                    )
+                                }
+                            }
+                            if (state.catalogue) {
+                                MusicButton(
+                                    label = "Not for me",
+                                    icon = BenflixIcon.THUMB_DOWN,
+                                    onClick = { actions.setNotForMe(song.artist, song.title, true) },
                                 )
                             }
                         }

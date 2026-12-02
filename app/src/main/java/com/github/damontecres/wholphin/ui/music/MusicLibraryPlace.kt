@@ -190,6 +190,23 @@ class MusicLibraryViewModel
             }
         }
 
+        /** Disliked (Ben 2026-12-02): take a song's dislike back */
+        fun undislike(d: com.github.damontecres.wholphin.services.MusicDislike) {
+            val id = runCatching { java.util.UUID.fromString(d.id) }.getOrNull() ?: return
+            viewModelScope.launchIO {
+                musicMe.dislike(id, d.name, d.artist, false)
+                BenflixNotices.pill("\u201c${d.name.ifBlank { "That song" }}\u201d can play in your mixes again")
+            }
+        }
+
+        /** Disliked > Artists: play this artist in my mixes again */
+        fun unblockArtist(name: String) {
+            viewModelScope.launchIO {
+                musicMe.noArtist(name, false)
+                BenflixNotices.pill("$name can play in your mixes again")
+            }
+        }
+
         fun pin(entry: LibraryEntry) {
             if (entry.place.kind == "liked") {
                 BenflixNotices.pill("Liked songs is always pinned first")
@@ -363,6 +380,8 @@ fun MusicLibraryPlace(
                     add("recent" to "Recently played")
                     if (state.beingFound.isNotEmpty()) add("found" to "Being found")
                     if (!isTv) add("downloaded" to "Downloaded")
+                    // Dislikes (Ben 2026-12-02): the songs and artists you said no to, to take back
+                    if (me.dislikes.isNotEmpty() || me.noArtists.isNotEmpty()) add("disliked" to "Disliked")
                 }
             }
         if (chips.isNotEmpty()) {
@@ -382,7 +401,7 @@ fun MusicLibraryPlace(
                 }
             }
         }
-        if (chip != "recent" && chip != "found" && chip != "downloaded") {
+        if (chip != "recent" && chip != "found" && chip != "downloaded" && chip != "disliked") {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = side, top = 6.dp),
@@ -423,6 +442,18 @@ fun MusicLibraryPlace(
                         )
                     }
                 }
+            }
+
+            "disliked" -> {
+                DislikedList(
+                    dislikes = me.dislikes,
+                    artists = me.noArtists,
+                    side = side,
+                    first = first,
+                    onSong = viewModel::undislike,
+                    onArtist = viewModel::unblockArtist,
+                    modifier = body,
+                )
             }
 
             "downloaded" -> {
@@ -502,15 +533,28 @@ fun MusicLibraryPlace(
                         modifier = body,
                     ) {
                         itemsIndexed(list, key = { _, e -> e.place.key }) { i, e ->
-                            LibraryRow(
-                                title = tileName(e.tile),
-                                line = e.line,
-                                cover = { TileCover(e.tile, 56.dp, Modifier.fillMaxSize()) },
-                                pinned = e.place.kind == "liked" || e.place.key in pinned,
-                                onClick = { open(e) },
-                                onLongClick = { viewModel.pin(e) },
-                                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                            )
+                            Column {
+                                LibraryRow(
+                                    title = tileName(e.tile),
+                                    line = e.line,
+                                    cover = { TileCover(e.tile, 56.dp, Modifier.fillMaxSize()) },
+                                    pinned = e.place.kind == "liked" || e.place.key in pinned,
+                                    onClick = { open(e) },
+                                    onLongClick = { viewModel.pin(e) },
+                                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                                )
+                                // Disliked sits right under Liked songs (when there's anything in it)
+                                if (e.place.kind == "liked" && playlistsTab && (me.dislikes.isNotEmpty() || me.noArtists.isNotEmpty())) {
+                                    LibraryRow(
+                                        title = "Disliked",
+                                        line = dislikedLine(me.dislikes.size, me.noArtists.size),
+                                        cover = { ActionCover("Disliked", BenflixIcon.THUMB_DOWN, Modifier.fillMaxSize()) },
+                                        pinned = false,
+                                        onClick = { chip = "disliked" },
+                                        onLongClick = null,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -628,6 +672,99 @@ private fun placeLine(kind: String): String =
         "mix" -> "Made for you"
         else -> ""
     }
+
+private fun dislikedLine(
+    songs: Int,
+    artists: Int,
+): String =
+    listOfNotNull(
+        songs.takeIf { it > 0 }?.let { if (it == 1) "1 song" else "$it songs" },
+        artists.takeIf { it > 0 }?.let { if (it == 1) "1 artist" else "$it artists" },
+    ).joinToString(" · ")
+
+/**
+ * Your library > Disliked (Ben 2026-12-02): two tabs, Songs (thumbs-down songs) and Artists (Don't play this
+ * artist). Pressing one takes it back.
+ */
+@Composable
+private fun DislikedList(
+    dislikes: List<com.github.damontecres.wholphin.services.MusicDislike>,
+    artists: List<String>,
+    side: androidx.compose.ui.unit.Dp,
+    first: FocusRequester,
+    onSong: (com.github.damontecres.wholphin.services.MusicDislike) -> Unit,
+    onArtist: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showArtists by rememberSaveable { mutableStateOf(dislikes.isEmpty() && artists.isNotEmpty()) }
+    Column(modifier) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = side, top = 10.dp),
+        ) {
+            DoorChip(
+                label = "Songs (${dislikes.size})",
+                door = BenflixDoor.MUSIC,
+                selected = !showArtists,
+                onClick = { showArtists = false },
+            )
+            DoorChip(
+                label = "Artists (${artists.size})",
+                door = BenflixDoor.MUSIC,
+                selected = showArtists,
+                onClick = { showArtists = true },
+            )
+        }
+        Text(
+            if (showArtists) {
+                "These artists stay out of your mixes. Press one to let them back in."
+            } else {
+                "These songs are skipped in your mixes and shuffles. Press one to take the dislike back."
+            },
+            color = BenflixColors.Muted,
+            fontSize = BenflixType.small,
+            modifier = Modifier.padding(start = side, end = 8.dp, top = 8.dp),
+        )
+        val rows =
+            if (showArtists) {
+                artists.map { it to "Artist" }
+            } else {
+                dislikes.asReversed().map {
+                    it.name.ifBlank { "A song" } to
+                        it.artist
+                }
+            }
+        if (rows.isEmpty()) {
+            MusicEmptyLine(
+                if (showArtists) "No artists turned off." else "No disliked songs.",
+                Modifier.padding(horizontal = side, vertical = 12.dp),
+            )
+            return@Column
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            itemsIndexed(rows, key = { i, r -> "$showArtists-$i-${r.first}" }) { i, (title, line) ->
+                LibraryRow(
+                    title = title,
+                    line = line,
+                    cover = { ActionCover(title, if (showArtists) BenflixIcon.PERSON else BenflixIcon.THUMB_DOWN, Modifier.fillMaxSize()) },
+                    pinned = false,
+                    onClick = {
+                        if (showArtists) {
+                            onArtist(artists[i])
+                        } else {
+                            onSong(dislikes.asReversed()[i])
+                        }
+                    },
+                    onLongClick = null,
+                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                )
+            }
+        }
+    }
+}
 
 /** One line in Your library: a small cover, the name and what it is, and a violet dot when it's pinned */
 @Composable

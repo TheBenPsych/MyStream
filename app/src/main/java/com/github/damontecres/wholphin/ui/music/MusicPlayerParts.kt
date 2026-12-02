@@ -196,8 +196,9 @@ fun RoundWordButton(
     filledHeart: Boolean = false,
     lit: Boolean = false,
     size: Dp = 48.dp,
+    sideRoom: Dp = 16.dp,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = size + 16.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = size + sideRoom)) {
         val shape = CircleShape
         Surface(
             onClick = onClick,
@@ -382,20 +383,48 @@ private fun PlainCircle(
     }
 }
 
-/** Like, Play on, Stop, More (Ben's picks) */
+/**
+ * Like, Dislike, Play on, Stop, More (Ben's picks; Dislike added 2026-12-02). Right after a dislike the Dislike
+ * button says Undo for 8 seconds, and the remote is still on it, so one more press brings the song back.
+ */
 @Composable
 fun PlayerRoundButtons(
     viewModel: MusicNowPlayingViewModel,
     liked: Boolean,
     size: Dp = 48.dp,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-        RoundWordButton(if (liked) "Liked" else "Like", BenflixIcon.HEART, onClick = viewModel::like, filledHeart = liked, size = size)
-        RoundWordButton("Play on", BenflixIcon.TV, onClick = { viewModel.playOnOpen.value = true }, size = size)
-        RoundWordButton("Stop", BenflixIcon.STOP, onClick = viewModel::stop, size = size)
-        RoundWordButton("More", BenflixIcon.MORE_VERT, onClick = viewModel::openMenu, size = size)
+    val lastDisliked by viewModel.musicService.lastDisliked.collectAsState()
+    val undoOpen = lastDisliked != null
+    androidx.compose.runtime.LaunchedEffect(lastDisliked) {
+        val at = lastDisliked?.second ?: return@LaunchedEffect
+        kotlinx.coroutines.delay((DISLIKE_UNDO_MS - (System.currentTimeMillis() - at)).coerceAtLeast(0L))
+        viewModel.musicService.clearLastDisliked()
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+        RoundWordButton(
+            if (liked) "Liked" else "Like",
+            BenflixIcon.HEART,
+            onClick = viewModel::like,
+            filledHeart = liked,
+            size = size,
+            sideRoom = 12.dp,
+        )
+        RoundWordButton(
+            if (undoOpen) "Undo" else "Dislike",
+            if (undoOpen) BenflixIcon.UNDO else BenflixIcon.THUMB_DOWN,
+            onClick = { if (undoOpen) viewModel.undoDislike() else viewModel.dislike() },
+            lit = undoOpen,
+            size = size,
+            sideRoom = 12.dp,
+        )
+        RoundWordButton("Play on", BenflixIcon.TV, onClick = { viewModel.playOnOpen.value = true }, size = size, sideRoom = 12.dp)
+        RoundWordButton("Stop", BenflixIcon.STOP, onClick = viewModel::stop, size = size, sideRoom = 12.dp)
+        RoundWordButton("More", BenflixIcon.MORE_VERT, onClick = viewModel::openMenu, size = size, sideRoom = 12.dp)
     }
 }
+
+/** How long Undo stays after a dislike */
+const val DISLIKE_UNDO_MS = 8_000L
 
 /** The panel's four tabs. TV: like title pages, the tab switches as soon as the remote lands on it. */
 @Composable

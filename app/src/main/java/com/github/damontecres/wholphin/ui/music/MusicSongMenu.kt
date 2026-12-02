@@ -97,9 +97,18 @@ class MusicActionsViewModel
             sourceName: String?,
             openNow: Boolean = false,
             place: com.github.damontecres.wholphin.services.MusicPlace? = null,
+            /** OK on one song: it plays even if disliked (the rest of a disliked list is skipped) */
+            picked: Boolean = startIndex > 0,
         ) {
             viewModelScope.launchIO {
-                musicService.playList(songs, startIndex, shuffled, source?.id ?: songs.getOrNull(startIndex)?.id, sourceName)
+                musicService.playList(
+                    songs,
+                    startIndex,
+                    shuffled,
+                    source?.id ?: songs.getOrNull(startIndex)?.id,
+                    sourceName,
+                    picked = picked,
+                )
                 // Music redesign 3: what you played from goes to the top of Jump back in and Recently played
                 (place ?: source?.let { musicPlaceOf(it, sourceName) })?.let { musicMe.played(it) }
                 // Ben: Play or Shuffle goes straight to Now playing (once the music has started)
@@ -178,6 +187,55 @@ class MusicActionsViewModel
             musicService.setLiked(song.id, liked)
             onMain { then() }
         }
+
+        /** Dislikes (Ben 2026-12-02): this profile's thumbs-downs, for fading song rows */
+        val me get() = musicMe.state
+
+        fun isDisliked(song: BaseItem): Boolean = musicMe.isDisliked(song.id)
+
+        /** Dislike a song from a list (it stays in the list, faded) or take a dislike back */
+        fun setDisliked(
+            song: BaseItem,
+            disliked: Boolean,
+        ) = viewModelScope.launchIO {
+            musicService.setDisliked(song, disliked)
+            com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                if (disliked) "Disliked. It won't play in your mixes or shuffles." else "Dislike taken back",
+            )
+        }
+
+        fun songArtist(song: BaseItem): String? = song.data.albumArtist ?: song.data.artists?.firstOrNull()
+
+        fun isNoArtist(name: String) = musicMe.isNoArtist(name)
+
+        fun setNoArtist(
+            name: String,
+            on: Boolean,
+        ) = viewModelScope.launchIO {
+            musicMe.noArtist(name, on)
+            com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                if (on) "$name won't play in your mixes" else "$name can play in your mixes again",
+            )
+        }
+
+        /** "Not for me" on a Discover weekly / Release radar song */
+        fun setNotForMe(
+            artist: String,
+            title: String,
+            on: Boolean,
+        ) = viewModelScope.launchIO {
+            musicMe.notForMe(artist, title, on)
+            com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                if (on) "Got it. That one won't be suggested again." else "It can be suggested again",
+            )
+        }
+
+        fun isNotForMe(
+            artist: String,
+            title: String,
+        ) = musicMe.isNotForMe(artist, title)
+
+        fun loadMe() = viewModelScope.launchIO { musicMe.load() }
 
         fun goToArtist(song: BaseItem) {
             val artist = song.data.albumArtists?.firstOrNull() ?: song.data.artistItems?.firstOrNull() ?: return
@@ -311,6 +369,30 @@ fun SongMenu(
                     },
                 ),
             )
+            // Dislikes (Ben 2026-12-02): kept out of mixes, radios and shuffles; disliking takes it out of Liked songs
+            val disliked = actions.isDisliked(song)
+            add(
+                DialogItem(
+                    headlineContent = { Text(if (disliked) "Remove dislike" else "Dislike song") },
+                    onClick = {
+                        actions.setDisliked(song, !disliked)
+                        if (!disliked && liked) onLikedChanged(false)
+                        onDismiss()
+                    },
+                ),
+            )
+            actions.songArtist(song)?.takeIf { it.isNotBlank() }?.let { who ->
+                val off = actions.isNoArtist(who)
+                add(
+                    DialogItem(
+                        headlineContent = { Text(if (off) "Play $who in my mixes again" else "Don't play this artist") },
+                        onClick = {
+                            actions.setNoArtist(who, !off)
+                            onDismiss()
+                        },
+                    ),
+                )
+            }
             if (!isTv) {
                 val saved = actions.downloads.find(song.id) != null
                 add(

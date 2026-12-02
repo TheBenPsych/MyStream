@@ -683,11 +683,11 @@ B.dropdown = (anchor, options, current, onPick, opts = {}) => {
 };
 // Notices (Redesign 2, approved three levels): quick "done" words are one white pill at the bottom for 3 seconds
 let toastTimer;
-B.toast = (text) => {
+B.toast = (text, ms) => {
   let t = $("#toast");
   if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
   t.textContent = text; t.classList.remove("hidden");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), 3000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), ms || 3000);
 };
 // Tap on the shoulder: a small card under the top bar on the right for 7 seconds, with a thin timer line.
 // It never takes the keyboard's focus; clicking it opens it. One at a time, oldest first.

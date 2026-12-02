@@ -23,6 +23,14 @@ data class MusicPlace(
     val key get() = "$kind:$id"
 }
 
+/** A song this profile gave a thumbs-down (Ben 2026-12-02) */
+data class MusicDislike(
+    val id: String,
+    val name: String,
+    val artist: String,
+    val at: Double = 0.0,
+)
+
 data class MusicSearchWords(
     val q: String,
     val at: Double,
@@ -36,8 +44,15 @@ data class MusicMeState(
     val noArtists: List<String> = emptyList(),
     /** Songs asked for from Songs to add on your own playlists: playlist id to (artist, title) */
     val adds: Map<String, List<Pair<String, String>>> = emptyMap(),
+    /** Disliked songs, newest last */
+    val dislikes: List<MusicDislike> = emptyList(),
+    /** Discover weekly / Release radar songs said "Not for me" to: (artist, title) */
+    val notForMe: List<Pair<String, String>> = emptyList(),
     val loaded: Boolean = false,
-)
+) {
+    /** Disliked song ids, for quick checks while lists play */
+    val dislikedIds: Set<String> by lazy { dislikes.mapTo(HashSet()) { it.id } }
+}
 
 /**
  * Music redesign 3 (Ben 2026-11-16): what this profile played (Jump back in, Recently played), pinned in Your
@@ -161,6 +176,63 @@ class MusicMe
             )
         }
 
+        fun isDisliked(id: java.util.UUID): Boolean = id.toString() in _state.value.dislikedIds
+
+        /** The ids of every disliked song (for skipping them in shuffles, play-throughs and radios) */
+        fun dislikedIds(): Set<java.util.UUID> =
+            _state.value.dislikes
+                .mapNotNull { runCatching { java.util.UUID.fromString(it.id) }.getOrNull() }
+                .toSet()
+
+        /**
+         * Thumbs-down on a song (Ben 2026-12-02): it stays out of this profile's mixes, radios and shuffles, and is
+         * skipped when an album or playlist plays through. [on] false takes the dislike back.
+         */
+        suspend fun dislike(
+            id: java.util.UUID,
+            name: String,
+            artist: String,
+            on: Boolean,
+        ) {
+            val key = id.toString()
+            _state.update { st ->
+                val rest = st.dislikes.filterNot { it.id == key }
+                st.copy(dislikes = if (on) rest + MusicDislike(key, name, artist, System.currentTimeMillis() / 1000.0) else rest)
+            }
+            post(
+                "/api/music/me/dislike",
+                JSONObject()
+                    .put("id", key)
+                    .put("name", name)
+                    .put("artist", artist)
+                    .put("on", on),
+            )
+        }
+
+        fun isNotForMe(
+            artist: String,
+            title: String,
+        ): Boolean = _state.value.notForMe.any { it.first.equals(artist.trim(), true) && it.second.equals(title.trim(), true) }
+
+        /** "Not for me" on a Discover weekly / Release radar song: never suggested to this profile again */
+        suspend fun notForMe(
+            artist: String,
+            title: String,
+            on: Boolean,
+        ) {
+            _state.update { st ->
+                val rest = st.notForMe.filterNot { it.first.equals(artist.trim(), true) && it.second.equals(title.trim(), true) }
+                st.copy(notForMe = if (on) rest + (artist.trim() to title.trim()) else rest)
+            }
+            post(
+                "/api/music/me/notforme",
+                JSONObject()
+                    .put("artist", artist)
+                    .put("title", title)
+                    .put("on", on),
+            )
+        }
+
         /** Skip learning: [songId] was skipped in its first 30 seconds (3 times and it stays out of the mixes) */
         suspend fun skipped(songId: java.util.UUID) {
             try {
@@ -204,6 +276,16 @@ class MusicMe
                                     o.optJSONArray(k).objects().map { it.optString("artist") to it.optString("title") }
                                 }
                             }.orEmpty(),
+                    dislikes =
+                        j.optJSONArray("dislikes").objects().mapNotNull { d ->
+                            d.optString("id").takeIf { it.isNotBlank() }?.let {
+                                MusicDislike(it, d.optString("name"), d.optString("artist"), d.optDouble("at", 0.0))
+                            }
+                        },
+                    notForMe =
+                        j.optJSONArray("notforme").objects().mapNotNull { d ->
+                            d.optString("title").takeIf { it.isNotBlank() }?.let { d.optString("artist") to it }
+                        },
                     loaded = true,
                 )
         }
