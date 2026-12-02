@@ -349,7 +349,11 @@ fun SearchPage(
         delay(FIRST_FOCUS_MS)
         // Phones: only an empty Search puts you in the box. Coming back with results (from a title, or after
         // watching) used to pop the phone's keyboard up over them every time.
-        if (isTv) letters.focusLast() else if (query.isBlank()) focusRequesters.getOrNull(SEARCH_ROW)?.tryRequestFocus()
+        if (isTv) {
+            letters.focusLast()
+        } else if (query.isBlank()) {
+            focusRequesters.getOrNull(SEARCH_ROW)?.tryRequestFocus()
+        }
     }
     val typed = { text: String ->
         trying = null
@@ -977,7 +981,6 @@ fun SearchResultPlaceholder(
         )
     }
 }
-
 
 /** Glowfin new look (Search, TV), at the TCL's 960 by 540 */
 private val BOX_TOP = 22.dp
