@@ -273,6 +273,11 @@ class BenflixRequestsViewModel
             viewModelScope.launch(WholphinDispatchers.IO) {
                 // Not connected yet: Jellyfin Enhanced on the server may be able to connect us right away
                 if (!seerrService.active.first() && seerrLink.viaJellyfinEnhanced()) return@launch
+                // Connected straight to Seerr: if Seerr stopped (moved to Harbor), follow Jellyfin Enhanced instead
+                if (seerrService.active.first()) {
+                    seerrLink.whenSeerrStops()
+                    return@launch
+                }
                 val userId = serverRepository.currentUser?.id ?: return@launch
                 canConnect.value = seerrLink.sharedUrl(userId) != null
             }
