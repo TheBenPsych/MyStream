@@ -97,8 +97,105 @@ class MusicService
             if (audio != null && player.currentPosition < SKIP_LEARN_MS && !KidsMode.isActive && !GuestMode.isActive) {
                 defaultScope.launch { musicMeLazy.get().skipped(audio.id) }
             }
+            movedForward = true
             player.seekToNext()
             wake()
+        }
+
+        // ---------- Dislikes (Ben 2026-12-02) ----------
+
+        /** This profile's music likes and dislikes on Tower (song rows read it to fade disliked songs) */
+        val musicMe: MusicMe get() = musicMeLazy.get()
+
+        /** The song the person picked on purpose (OK on it, or Undo): it plays even when disliked */
+        @Volatile
+        private var pickedKey: Long? = null
+
+        /** The last move was forward (Next, or a song ending), so a disliked song there is passed over */
+        @Volatile
+        private var movedForward = false
+
+        /** The song just disliked on Now playing and when (for its 8 seconds of Undo), or null */
+        private val _lastDisliked = MutableStateFlow<Pair<AudioItem, Long>?>(null)
+        val lastDisliked: StateFlow<Pair<AudioItem, Long>?> = _lastDisliked
+
+        private fun isDisliked(id: UUID) = !KidsMode.isActive && !GuestMode.isActive && musicMeLazy.get().isDisliked(id)
+
+        /** Drops disliked songs from [songs], but keeps [keep] (a song picked on purpose) */
+        private fun withoutDisliked(
+            songs: List<BaseItem>,
+            keep: UUID? = null,
+        ): List<BaseItem> {
+            if (KidsMode.isActive || GuestMode.isActive) return songs
+            val gone = musicMeLazy.get().dislikedIds()
+            if (gone.isEmpty()) return songs
+            return songs.filter { it.id == keep || it.id !in gone }
+        }
+
+        /**
+         * The Dislike button on Now playing: the playing song gets a thumbs-down (and leaves Liked songs), and the
+         * next song starts straight away. [undoDislike] within 8 seconds brings it back.
+         */
+        fun dislikeCurrent() {
+            val audio = _state.value.currentAudio ?: return
+            val name = audio.title.orEmpty()
+            val artist = audio.artistNames.orEmpty()
+            _lastDisliked.value = audio to System.currentTimeMillis()
+            defaultScope.launch(WholphinDispatchers.IO) {
+                musicMeLazy.get().dislike(audio.id, name, artist, true)
+                if (audio.id in likedIds) setLiked(audio.id, false)
+            }
+            onMainNow {
+                movedForward = true
+                if (player.hasNextMediaItem()) {
+                    player.seekToNext()
+                    wake()
+                } else {
+                    player.pause()
+                }
+            }
+        }
+
+        /** Undo on Now playing: the dislike is taken back and the song plays again from the start */
+        fun undoDislike() {
+            val (audio, _) = _lastDisliked.value ?: return
+            _lastDisliked.value = null
+            defaultScope.launch(WholphinDispatchers.IO) {
+                musicMeLazy.get().dislike(audio.id, audio.title.orEmpty(), audio.artistNames.orEmpty(), false)
+            }
+            onMainNow {
+                val at =
+                    (0 until player.mediaItemCount).lastOrNull {
+                        (player.getMediaItemAt(it).localConfiguration?.tag as? AudioItem)?.key ==
+                            audio.key
+                    }
+                if (at != null) {
+                    pickedKey = audio.key
+                    movedForward = false
+                    player.seekTo(at, 0L)
+                    wake()
+                    player.play()
+                }
+            }
+        }
+
+        /** Undo's time is up */
+        fun clearLastDisliked() {
+            _lastDisliked.value = null
+        }
+
+        /** Takes back a dislike from a song list or Your library (nothing skips) */
+        suspend fun setDisliked(
+            song: BaseItem,
+            disliked: Boolean,
+        ) {
+            val artist = song.data.albumArtist ?: song.data.artists?.firstOrNull() ?: ""
+            musicMeLazy.get().dislike(song.id, song.title.orEmpty(), artist, disliked)
+            if (disliked && (song.id in likedIds || song.data.userData?.isFavorite == true)) setLiked(song.id, false)
+        }
+
+        private fun onMainNow(block: () -> Unit) {
+            defaultScope.launch(WholphinDispatchers.Main) { block() }
         }
 
         /** After a song failed to load the player sits stopped: get it ready again (skips and jumps then work) */
@@ -217,6 +314,18 @@ class MusicService
                 reason: Int,
             ) {
                 val audio = mediaItem?.localConfiguration?.tag as? AudioItem
+                // Dislikes: a disliked song reached by the list playing on (or Next) is passed over, unless it was
+                // picked on purpose. Previous never skips, so you can always go back to one.
+                val forward =
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                        (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && movedForward)
+                movedForward = false
+                if (audio != null && forward && audio.key != pickedKey && isDisliked(audio.id) && player.hasNextMediaItem()) {
+                    movedForward = true
+                    player.seekToNext()
+                    return
+                }
+                if (audio != null && audio.key != pickedKey) pickedKey = null
                 if (audio != null) added.remove(audio.key)
                 _state.update { it.copy(currentAudio = audio, liked = audio?.let { a -> a.id in likedIds } ?: false) }
                 audio?.let { checkLiked(it.id) }
@@ -293,6 +402,7 @@ class MusicService
                             ).content.items
                             .map { BaseItem(it, false) }
                             .filter { it.id !in queued }
+                            .let { withoutDisliked(it) }
                             .take(40)
                     if (items.isNotEmpty()) {
                         val ac3 = preferAc3Surround()
@@ -323,20 +433,37 @@ class MusicService
             shuffled: Boolean,
             sourceId: UUID?,
             sourceName: String?,
+            picked: Boolean = startIndex > 0,
         ) {
-            val songs = items.filter { it.type == BaseItemKind.AUDIO }
-            if (songs.isEmpty()) return
+            val all = items.filter { it.type == BaseItemKind.AUDIO }
+            if (all.isEmpty()) return
+            // Dislikes (Ben 2026-12-02): disliked songs are left out, except the one song picked on purpose.
+            // A list where every song is disliked still plays (that was asked for).
+            musicMeLazy.get().load()
+            val chosen = all.getOrNull(startIndex.coerceIn(0, all.size - 1))?.takeIf { picked }
+            val songs = withoutDisliked(all, keep = chosen?.id).ifEmpty { all }
+            val start =
+                (
+                    chosen?.let { c -> songs.indexOfFirst { it.id == c.id } }
+                        ?: if (startIndex >
+                            0
+                        ) {
+                            songs.indexOfFirst { it.id == all[startIndex.coerceAtMost(all.size - 1)].id }
+                        } else {
+                            0
+                        }
+                ).coerceIn(0, songs.size - 1)
             val ac3 = preferAc3Surround()
-            val start = startIndex.coerceIn(0, songs.size - 1)
             val ordered =
                 if (shuffled) {
-                    val first = if (startIndex > 0) songs[start] else songs.random()
+                    val first = if (chosen != null) songs[start] else songs.random()
                     listOf(first) + (songs - first).shuffled()
                 } else {
                     songs.drop(start)
                 }
             val mediaItems = ordered.map { convert(it, ac3) }
             generation++
+            pickedKey = if (chosen != null) (mediaItems.first().localConfiguration?.tag as? AudioItem)?.key else null
             this.sourceId = sourceId
             withContext(WholphinDispatchers.Main) {
                 // The person's own Up next songs that haven't played yet
@@ -596,7 +723,9 @@ class MusicService
                             fields = SongListFields,
                         ).content.items
                         .map { BaseItem(it, false) }
-                setQueue(items, false)
+                // Dislikes stay out of radios (the song the radio started from always plays)
+                musicMeLazy.get().load()
+                setQueue(withoutDisliked(items, keep = itemId), false)
             }
 
         /**
@@ -807,6 +936,10 @@ class MusicService
          */
         suspend fun playIndex(index: Int) {
             onMain {
+                // Picked on purpose from Up next: plays even when disliked
+                if (index in 0 until player.mediaItemCount) {
+                    pickedKey = (player.getMediaItemAt(index).localConfiguration?.tag as? AudioItem)?.key
+                }
                 player.seekTo(index, 0L)
                 wake()
                 player.play()

@@ -122,9 +122,20 @@ object BenflixNotices {
     internal val pillText: StateFlow<Pair<String, Long>?> get() = pillState
 
     /** A quick "done" message: one white Benflix pill at the bottom for 3 seconds */
-    fun pill(text: CharSequence?) {
+    fun pill(text: CharSequence?) = pill(text, PILL_MS)
+
+    /** How long the last pill stays up */
+    @Volatile
+    internal var pillShowMs = PILL_MS
+
+    /** The pill for [showMs] (Music dislikes keep theirs up for the 8 seconds of Undo) */
+    fun pill(
+        text: CharSequence?,
+        showMs: Long,
+    ) {
         val words = text?.toString()?.trim().orEmpty()
         if (words.isEmpty()) return
+        pillShowMs = showMs
         pillState.value = words to System.nanoTime()
     }
 
@@ -263,7 +274,7 @@ private fun Pill(modifier: Modifier = Modifier) {
     LaunchedEffect(pill) {
         if (pill == null) return@LaunchedEffect
         visible = true
-        delay(BenflixNotices.PILL_MS)
+        delay(BenflixNotices.pillShowMs)
         visible = false
     }
     AnimatedVisibility(

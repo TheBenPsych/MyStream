@@ -529,7 +529,7 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
         if is_kids:
             return 403, {"error": "No music on the Kids profile."}
         try:
-            return 200, mixes_for(token, user_id)
+            return 200, _drop_disliked(user_id, mixes_for(token, user_id), "mixes")
         except Exception as e:
             log(f"Made for you problem: {e!r}")
             return 200, {"mixes": []}
@@ -538,7 +538,7 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
         if is_kids:
             return 403, {"error": "No music on the Kids profile."}
         try:
-            return 200, themes_for(token, user_id, is_admin)
+            return 200, _drop_disliked(user_id, themes_for(token, user_id, is_admin), "themes")
         except Exception as e:
             log(f"themed playlists problem: {e!r}")
             return 200, {"themes": []}
@@ -4240,7 +4240,7 @@ def _mix_artist(song):
     return (a[0].get("Name"), a[0].get("Id")) if a else (song.get("AlbumArtist"), None)
 
 
-def _mix(key, name, line, songs, limit=30):
+def _mix_songs(key, name, line, songs, limit=30):
     seen, ids, covers = set(), [], []
     for s in songs:
         if s["Id"] in seen:
@@ -4340,7 +4340,23 @@ def mixes_for(token, user_id):
         ok = lambda x: norm(_mix_artist(x)[0]) not in blocked  # noqa: E731
         played, liked, fresh, lately = ([x for x in lst if ok(x)] for lst in (played, liked, fresh, lately))
     # Skip learning (Music redesign 3): songs skipped early again and again stay out
-    skipped = _skipped(user_id)
+    skipped = _skipped(user_id) | _disliked(user_id)
+    less = _less_artists(user_id)
+
+    def _mix(key, name, line, songs, limit=30):
+        # 3 dislikes for an artist: at most 2 of their songs in any one mix
+        if less:
+            kept, per = [], {}
+            for x in songs:
+                a = norm(_mix_artist(x)[0] or "")
+                if a in less:
+                    per[a] = per.get(a, 0) + 1
+                    if per[a] > LESS_PER_MIX:
+                        continue
+                kept.append(x)
+            songs = kept
+        return _mix_songs(key, name, line, songs, limit)
+
     if skipped:
         played, liked, fresh, lately = ([x for x in lst if x["Id"] not in skipped] for lst in (played, liked, fresh, lately))
     pool = {s["Id"]: s for s in played + liked + fresh}
@@ -4355,6 +4371,9 @@ def mixes_for(token, user_id):
         name, aid = _mix_artist(s)
         if name:
             weight[(name, aid)] = weight.get((name, aid), 0) + 3
+    for a in list(weight):
+        if norm(a[0] or "") in less:
+            weight[a] = weight[a] / 4
     top = [a for a, _ in sorted(weight.items(), key=lambda x: -x[1])]
     mixes = []
 
@@ -4424,7 +4443,7 @@ def mixes_for(token, user_id):
     mixes.append(repeat)
     for i, (name, aid) in enumerate([a for a in top if a[1]][:2]):
         j = _as_user(token, f"/Items/{aid}/InstantMix?UserId={user_id}&Limit=40&{SONG_FIELDS}") or {}
-        radio = [x for x in j.get("Items") or [] if x.get("Id") and (xmas_ok or not _is_christmas(x)) and norm(_mix_artist(x)[0]) not in blocked]
+        radio = [x for x in j.get("Items") or [] if x.get("Id") and (xmas_ok or not _is_christmas(x)) and norm(_mix_artist(x)[0]) not in blocked and x["Id"] not in skipped]
         mixes.append(_mix(f"radio-{i + 1}", f"{name} radio", f"{name} and music like it", radio))
     # The decade they play most (by the year each song first came out, when Tower knows it)
     decades = {}
@@ -4562,7 +4581,63 @@ def me_get(user_id):
         "pins": (mine.get("pins") or [])[:ME_PIN_MAX],
         "noartists": mine.get("noartists") or [],
         "adds": mine.get("adds") or {},
+        "dislikes": mine.get("dislikes") or [],
+        "notforme": mine.get("notforme") or [],
     }
+
+
+# Dislikes (Ben 2026-12-02): a thumbs-down on a song keeps it out of this profile's mixes, radios, themed playlists
+# and shuffles (the app skips it when playing an album or playlist through too). It still plays when picked on
+# purpose. 3 dislikes for one artist and that artist shows up less in the mixes (at most 2 songs a mix).
+DISLIKES_MAX = 3000
+DISLIKES_LESS = 3
+LESS_PER_MIX = 2
+
+
+def _disliked(user_id):
+    """Song ids this profile gave a thumbs-down"""
+    try:
+        return {d.get("id") for d in (_me_all().get(user_id) or {}).get("dislikes") or [] if d.get("id")}
+    except Exception:
+        return set()
+
+
+def _less_artists(user_id):
+    """Artists with 3 or more disliked songs (lowercase, simple letters): fewer of their songs in the mixes"""
+    try:
+        n = {}
+        for d in (_me_all().get(user_id) or {}).get("dislikes") or []:
+            a = norm(d.get("artist") or "")
+            if a:
+                n[a] = n.get(a, 0) + 1
+        return {a for a, c in n.items() if c >= DISLIKES_LESS}
+    except Exception:
+        return set()
+
+
+def _not_for_me(user_id):
+    """Songs not on Glowfin this profile said "Not for me" to on Discover weekly or Release radar (artist|title)"""
+    try:
+        return {norm(d.get("artist") or "") + "|" + norm(d.get("title") or "") for d in (_me_all().get(user_id) or {}).get("notforme") or []}
+    except Exception:
+        return set()
+
+
+def _drop_disliked(user_id, answer, key):
+    """Takes disliked songs out of a Made for you or themed answer (kept in memory, so a new dislike shows at once)"""
+    gone = _disliked(user_id)
+    if not gone or not isinstance(answer, dict):
+        return answer
+    out = dict(answer)
+    lists = []
+    for m in answer.get(key) or []:
+        songs = m.get("songs")
+        if not m.get("catalogue") and isinstance(songs, list) and any(isinstance(i, str) and i in gone for i in songs):
+            m = dict(m)
+            m["songs"] = [i for i in songs if not (isinstance(i, str) and i in gone)]
+        lists.append(m)
+    out[key] = lists
+    return out
 
 
 SKIP_DAYS = 60
@@ -4652,6 +4727,32 @@ def me_route(method, path, user_id, read_json):
             if n == SKIPS_OUT:
                 with _mix_lock:
                     _mixes.pop(user_id, None)
+        elif path == "/api/music/me/dislike":
+            # Thumbs-down on a song (Ben 2026-12-02): {"id", "name", "artist", "on"}
+            song = str(body.get("id") or "")
+            if not re.fullmatch(r"[\w-]{8,64}", song):
+                raise MusicError(400, "Which song?")
+            rest = [d for d in mine.get("dislikes") or [] if d.get("id") != song]
+            if body.get("on", True):
+                rest.append({"id": song, "name": " ".join(str(body.get("name") or "").split())[:160], "artist": " ".join(str(body.get("artist") or "").split())[:120], "at": now})
+            mine["dislikes"] = rest[-DISLIKES_MAX:]
+            with _mix_lock:
+                _mixes.pop(user_id, None)
+            with _theme_lock:
+                _themes.pop(user_id, None)
+        elif path == "/api/music/me/notforme":
+            # "Not for me" on Discover weekly / Release radar: that song is never suggested to this profile again
+            artist = " ".join(str(body.get("artist") or "").split())[:120]
+            title = " ".join(str(body.get("title") or "").split())[:160]
+            if not title:
+                raise MusicError(400, "Which song?")
+            rest = [d for d in mine.get("notforme") or [] if not (norm(d.get("artist")) == norm(artist) and norm(d.get("title")) == norm(title))]
+            if body.get("on", True):
+                rest.append({"artist": artist, "title": title, "at": now})
+            mine["notforme"] = rest[-DISLIKES_MAX:]
+            with _weekly_lock:
+                _weekly.pop((user_id, "dw"), None)
+                _weekly.pop((user_id, "rr"), None)
         elif path == "/api/music/me/noartist":
             # Don't play this artist in my mixes (Music redesign 3): Made for you leaves them out from now on
             name = " ".join(str(body.get("name") or "").split())[:120]
@@ -5341,7 +5442,8 @@ def _not_owned(token, user_id, songs, n):
         have.add(_theme_song_key(x))
     _mark_asked(out, extra_have=have)
     blocked = _no_artists(user_id)
-    return [x for x in out["songs"] if not x.get("have") and norm(x.get("artist")) not in blocked][:n]
+    nope = _not_for_me(user_id)
+    return [x for x in out["songs"] if not x.get("have") and norm(x.get("artist")) not in blocked and norm(x.get("artist")) + "|" + norm(x.get("title")) not in nope][:n]
 
 
 def discover_weekly(token, user_id):

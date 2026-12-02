@@ -22,6 +22,9 @@
     // Glowfin (M1): Repeat (two arrows round a loop) and Lyrics (a microphone), centred in their 24 x 24 box
     repeat: '<path d="M17 2.5l3 3-3 3M4 11.5v-1a5 5 0 0 1 5-5h11M7 21.5l-3-3 3-3M20 12.5v1a5 5 0 0 1-5 5H4"/>',
     lyrics: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    // Dislikes (Ben 2026-12-02): a thumbs-down, and Undo's curved arrow
+    dislike: '<path d="M7 13v-9H4v9zM7 13l4 7a2 2 0 0 0 2.5-2.5L13 14h5.5a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 17.3 4H7"/>',
+    undo: '<path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   };
   // The shared title page (title.js) draws icons from the main set, so lend it shuffle
   if (typeof P === "object" && !P.shuffle && ICON.shuffle) P.shuffle = ICON.shuffle;
@@ -139,16 +142,21 @@
   };
   // Bumped by Stop and by starting a new list, so a mix that arrives late can't restart or change it
   let gen = 0;
-  M.playList = (songs, start, shuffle, title, place) => {
+  M.playList = (songs, start, shuffle, title, place, picked) => {
     gen++;
     // Music redesign 3: what you played from goes to the top of Jump back in and Recently played (on every screen)
     if (place && place.kind) B.musicPlayed(place);
     songs = (songs || []).filter((s) => s.Type === "Audio");
     if (!songs.length) return;
     start = Math.max(0, Math.min(start || 0, songs.length - 1));
+    // Dislikes (Ben 2026-12-02): disliked songs are left out, except the one song picked on purpose
+    if (picked == null) picked = start > 0;
+    const chosen = picked ? songs[start] : null;
+    const kept = songs.filter((s) => s === chosen || !isDisliked(s.Id));
+    if (kept.length) { songs = kept; start = chosen ? songs.indexOf(chosen) : 0; }
     let list = songs.slice(start);
     if (shuffle) {
-      const first = start > 0 ? songs[start] : songs[Math.floor(Math.random() * songs.length)];
+      const first = chosen || songs[Math.floor(Math.random() * songs.length)];
       const rest = songs.filter((s) => s !== first).sort(() => Math.random() - 0.5);
       list = [first].concat(rest);
     }
@@ -156,6 +164,7 @@
     const keep = M.queue.slice(M.index + 1).filter((s) => M.added.has(s._key));
     list.forEach((s, i) => { list[i] = Object.assign({}, s, { _key: Math.random() }); });
     M.queue = [list[0]].concat(keep, list.slice(1));
+    pickedKey = chosen ? list[0]._key : null;
     M.thenTitle = title || "";
     M.sourceId = null;
     load(0);
@@ -178,11 +187,58 @@
     draw();
     B.toast(`Plays next: ${s.Name}`);
   };
-  M.next = () => {
+  M.next = (noLearn) => {
     // Skip learning (Music redesign 3): a song skipped in its first 30 seconds 3 times stays out of your mixes
     const cur = M.current();
-    if (cur && pos() < 30 && B.me && !B.me.kids) B.call("POST", "api/music/me/skip", { id: cur.Id }).catch(() => {});
-    if (M.index + 1 < M.queue.length) load(M.index + 1); else keepGoing(true);
+    if (!noLearn && cur && pos() < 30 && B.me && !B.me.kids) B.call("POST", "api/music/me/skip", { id: cur.Id }).catch(() => {});
+    // Dislikes: disliked songs further on are passed over (unless picked on purpose)
+    let i = M.index + 1;
+    while (i < M.queue.length - 1 && M.queue[i]._key !== pickedKey && isDisliked(M.queue[i].Id)) i++;
+    if (i < M.queue.length) load(i); else keepGoing(true);
+  };
+  // ---------- dislikes (Ben 2026-12-02) ----------
+  // Saved per profile on Tower (api/music/me/dislike), the same list the TV and phones use
+  let pickedKey = null;
+  function isDisliked(id) {
+    if (!B.me || B.me.kids || B.me.guest) return false;
+    return !!(me && (me.dislikes || []).some((d) => d.id === id));
+  }
+  M.isDisliked = isDisliked;
+  M.undo = null; // { song, at } for the 8 seconds of Undo
+  let undoTimer = null;
+  const setDisliked = async (s, on) => {
+    const mine = me || (me = { recents: [], searches: [], pins: [] });
+    const artist = (s.AlbumArtist || (s.Artists || [])[0] || "");
+    mine.dislikes = (mine.dislikes || []).filter((d) => d.id !== s.Id).concat(on ? [{ id: s.Id, name: s.Name || "", artist, at: Date.now() / 1000 }] : []);
+    $$(`.srow[data-sid="${s.Id}"]`).forEach((r) => r.classList.toggle("dis", on));
+    if (on && (M.liked.has(s.Id) || (s.UserData || {}).IsFavorite)) {
+      try { await B.jf("DELETE", `/Users/${B.uid()}/FavoriteItems/${enc(s.Id)}`); M.liked.delete(s.Id); s.UserData = Object.assign(s.UserData || {}, { IsFavorite: false }); $$(`[data-heart="${s.Id}"]`).forEach((h) => h.classList.remove("on")); } catch (e) {}
+    }
+    await meSave("api/music/me/dislike", { id: s.Id, name: s.Name || "", artist, on });
+  };
+  M.setDisliked = setDisliked;
+  // The Dislike button (bar, Now playing, D key): the playing song is disliked and the next one starts; Undo for 8 s
+  M.dislike = () => {
+    const s = M.current();
+    if (!s) return;
+    if (M.undo) return M.undoDislike();
+    const at = M.index, key = s._key;
+    M.undo = { song: s, key, at };
+    setDisliked(s, true);
+    B.toast(`Skipped "${s.Name}". It won't play in your mixes or shuffles. Press Undo (or D) to bring it back.`, 8000);
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { M.undo = null; draw(); }, 8000);
+    if (M.index + 1 < M.queue.length) M.next(true); else { audio.pause(); draw(); }
+  };
+  M.undoDislike = () => {
+    const u = M.undo;
+    if (!u) return;
+    M.undo = null;
+    clearTimeout(undoTimer);
+    setDisliked(u.song, false);
+    B.toast("Brought it back");
+    const i = M.queue.findIndex((x) => x._key === u.key);
+    if (i >= 0) { pickedKey = u.key; load(i); } else draw();
   };
   M.prev = () => { if (pos() > 4 || M.index === 0) seek(0); else load(M.index - 1); };
   M.toggle = () => {
@@ -214,7 +270,7 @@
     const mine = gen;
     try {
       const have = new Set(M.queue.map((s) => s.Id));
-      const mix = ((await B.get(`/Items/${enc(M.sourceId || last.Id)}/InstantMix?UserId=${B.uid()}&Limit=60&${SONG_FIELDS}`)).Items || []).filter((s) => !have.has(s.Id) && s.Type === "Audio").slice(0, 40);
+      const mix = ((await B.get(`/Items/${enc(M.sourceId || last.Id)}/InstantMix?UserId=${B.uid()}&Limit=60&${SONG_FIELDS}`)).Items || []).filter((s) => !have.has(s.Id) && s.Type === "Audio" && !isDisliked(s.Id)).slice(0, 40);
       if (mix.length && mine === gen) {
         M.queue = M.queue.concat(mix.map((s) => Object.assign({}, s, { _key: Math.random() })));
         M.thenTitle = `More like ${last.Name}`;
@@ -318,7 +374,7 @@
       // Lyrics, Up next, Play on, Stop, More and the volume, over the line of square towers. Narrow windows and
       // phones get two rows (the buttons scroll sideways) instead of fewer buttons.
       bar.innerHTML = `<button class="mbar-open" data-open title="Now playing"><span class="mbar-cover"></span><span class="mbar-words"><b></b><small></small></span></button>
-        <div class="mbar-ctl"><button class="circle mheart" data-a="like" title="Like (L)">${I("heart")}</button><button class="circle mshuf" data-a="shuffle" title="Shuffle">${icon("shuffle")}</button><button class="circle" data-a="prev" title="Previous song">${icon("prev")}</button><button class="circle white" data-a="toggle" title="Play or pause (Space)"></button><button class="circle" data-a="next" title="Next song">${I("next")}</button><button class="circle mrep" data-a="repeat" title="Repeat">${icon("repeat")}</button>
+        <div class="mbar-ctl"><button class="circle mheart" data-a="like" title="Like (L)">${I("heart")}</button><button class="circle mdis" data-a="dislike" title="Dislike (D)">${icon("dislike")}</button><button class="circle mshuf" data-a="shuffle" title="Shuffle">${icon("shuffle")}</button><button class="circle" data-a="prev" title="Previous song">${icon("prev")}</button><button class="circle white" data-a="toggle" title="Play or pause (Space)"></button><button class="circle" data-a="next" title="Next song">${I("next")}</button><button class="circle mrep" data-a="repeat" title="Repeat">${icon("repeat")}</button>
         <span class="mbar-sep"></span><button class="circle" data-a="lyrics" title="Lyrics">${icon("lyrics")}</button><button class="circle" data-a="upnext" title="Up next">${icon("queue")}</button><button class="circle" data-a="playon" title="Play on a TV or phone">${I("tv")}</button><button class="circle" data-a="stop" title="Stop">${icon("stop")}</button><button class="circle" data-a="more" title="More">${I("more")}</button>${B.volume("", "circle")}</div>
         <canvas class="mbar-towers"></canvas>`;
       bar.addEventListener("click", (e) => {
@@ -345,6 +401,8 @@
     $(".mbar-words small", bar).textContent = artistOf(s);
     $("[data-a=toggle]", bar).innerHTML = audio.paused ? I("play") : I("pause");
     $(".mheart", bar).classList.toggle("on", M.liked.has(s.Id));
+    const dis = $(".mdis", bar);
+    if (dis) { dis.innerHTML = icon(M.undo ? "undo" : "dislike"); dis.title = M.undo ? "Undo the dislike (D)" : "Dislike (D)"; dis.classList.toggle("on", !!M.undo); }
     markModes(bar);
     drawNow();
   }
@@ -355,6 +413,7 @@
     else if (a === "next") M.next();
     else if (a === "toggle") M.toggle();
     else if (a === "like") M.like();
+    else if (a === "dislike") M.dislike();
     else if (a === "stop") M.stop();
     else if (a === "queue") { closeNow(); B.go("#/upnext"); }
     else if (a === "similar") { openNow(); showTab("like"); }
@@ -504,7 +563,7 @@
             <div class="np-kick">NOW PLAYING</div><div class="np-t"></div><div class="np-a"></div>
             <div class="np-prog"><span class="np-now">0:00</span><canvas class="np-line" title="Click to jump (Shift + Left/Right: 10 seconds)"></canvas><span class="np-len">0:00</span></div>
             <div class="np-ctl"><button class="circle np-shuf" data-a="shuffle" title="Shuffle">${icon("shuffle")}</button><button class="circle" data-a="prev" title="Previous song (Left)">${icon("prev")}</button><button class="circle white big" data-a="toggle" title="Play or pause (Space)"></button><button class="circle" data-a="next" title="Next song (Right)">${I("next")}</button><button class="circle np-rep" data-a="repeat" title="Repeat">${icon("repeat")}</button>${B.volume("", "circle")}</div>
-            <div class="np-round">${roundBtn("like", I("heart"), "Like", "mheart")}${roundBtn("playon", I("tv"), "Play on")}${roundBtn("stop", icon("stop"), "Stop")}${roundBtn("more", I("more"), "More")}</div>
+            <div class="np-round">${roundBtn("like", I("heart"), "Like", "mheart")}${roundBtn("dislike", icon("dislike"), "Dislike", "mdis")}${roundBtn("playon", I("tv"), "Play on")}${roundBtn("stop", icon("stop"), "Stop")}${roundBtn("more", I("more"), "More")}</div>
           </div>
           <div class="np-panel">
             <div class="np-tabs"></div>
@@ -524,7 +583,7 @@
         const jump = e.target.closest("[data-jump]");
         if (jump) { seek(+jump.dataset.jump); return; }
         const play = e.target.closest("[data-playat]");
-        if (play) { load(+play.dataset.playat); return; }
+        if (play) { const q = M.queue[+play.dataset.playat]; if (q) pickedKey = q._key; load(+play.dataset.playat); return; }
         if (e.target.closest("[data-openq]")) { closeNow(); B.go("#/upnext"); }
       });
       document.body.appendChild(np);
@@ -637,6 +696,8 @@
       const liked = M.liked.has(s.Id);
       $(".np-round .mheart", np).classList.toggle("on", liked);
       $(".np-round .mheart small", np).textContent = liked ? "Liked" : "Like";
+      const dis = $(".np-round .mdis", np);
+      if (dis) { $(".circle", dis).innerHTML = icon(M.undo ? "undo" : "dislike"); $("small", dis).textContent = M.undo ? "Undo" : "Dislike"; dis.classList.toggle("on", !!M.undo); }
       markModes($(".np-ctl", np));
       drawNpPanel(full);
     }
@@ -762,6 +823,7 @@
     const open = np && np.classList.contains("on");
     if (e.key === " " && (open || t === document.body)) { e.preventDefault(); M.toggle(); }
     else if (e.key === "l" || e.key === "L") { e.preventDefault(); M.like(); }
+    else if (e.key === "d" || e.key === "D") { e.preventDefault(); M.dislike(); }
     else if (open && e.key === "ArrowLeft") { e.preventDefault(); if (e.shiftKey) seek(pos() - 10); else M.prev(); }
     else if (open && e.key === "ArrowRight") { e.preventDefault(); if (e.shiftKey) seek(pos() + 10); else M.next(); }
     else if (open && e.key === "Escape") { e.preventDefault(); closeNow(); }
@@ -814,16 +876,25 @@
     opts = opts || {};
     const now = M.current() && M.current().Id === s.Id;
     const fav = (s.UserData || {}).IsFavorite || M.liked.has(s.Id);
-    return `<div class="srow ${now ? "now" : ""}" data-i="${i}">
+    const dis = isDisliked(s.Id);
+    return `<div class="srow ${now ? "now" : ""} ${dis ? "dis" : ""}" data-i="${i}" data-sid="${esc(s.Id)}">
       <span class="sn">${now ? '<span class="bars"><i></i><i></i><i></i><i></i></span>' : opts.cover ? (cover(s, 80) ? `<img class="sc" src="${cover(s, 80)}" alt="" loading="lazy" decoding="async"${artistArt(s, 80) ? ` data-alt="${esc(artistArt(s, 80))}" onerror="this.onerror=null;this.src=this.dataset.alt"` : ""}>` : `<span class="sc"></span>`) : esc(opts.number != null ? opts.number : i + 1)}</span>
       <span class="st"><b>${esc(s.Name)}</b>${opts.artist ? `<small>${esc(artistOf(s))}</small>` : ""}</span>
+      <span class="sdis">${icon("dislike")}Disliked</span>
       <button class="sh ${fav ? "on" : ""}" data-heart="${esc(s.Id)}" title="Like">${I("heart")}</button>
+      <button class="sd" data-dis="${esc(s.Id)}" title="${dis ? "Remove dislike" : "Dislike"}">${icon("dislike")}</button>
       <span class="sl">${len(s.RunTimeTicks)}</span>
       <button class="sm" data-more="${i}" title="More">${I("more")}</button>
     </div>`;
   };
   const songMenu = (anchor, s, extra) => {
     const opts = [{ label: "Play next", value: "next" }, { label: "Add to Up next", value: "add" }, { label: "Add to a playlist", value: "pl" }, { label: M.liked.has(s.Id) || (s.UserData || {}).IsFavorite ? "Unlike" : "Like", value: "like" }];
+    // Dislikes (Ben 2026-12-02)
+    if (!B.me.kids && !B.me.guest) {
+      opts.push({ label: isDisliked(s.Id) ? "Remove dislike" : "Dislike song", value: "dislike" });
+      const who = s.AlbumArtist || (s.Artists || [])[0];
+      if (who) opts.push({ label: ((me || {}).noartists || []).some((n) => n.toLowerCase() === who.toLowerCase()) ? `Play ${who} in my mixes again` : "Don't play this artist", value: "noartist" });
+    }
     opts.push({ label: "Start a radio", value: "radio" });
     if (s.AlbumArtists && s.AlbumArtists[0]) opts.push({ label: "Go to artist", value: "artist" });
     if (s.AlbumId) opts.push({ label: "Go to album", value: "album" });
@@ -836,6 +907,15 @@
       if (v === "next") M.playNext(s);
       else if (v === "add") M.addToUpNext(s);
       else if (v === "like") M.like(s.Id, !(M.liked.has(s.Id) || (s.UserData || {}).IsFavorite)).then(() => { s.UserData = Object.assign(s.UserData || {}, { IsFavorite: M.liked.has(s.Id) }); });
+      else if (v === "dislike") { const on = !isDisliked(s.Id); setDisliked(s, on); B.toast(on ? "Disliked. It won't play in your mixes or shuffles." : "Dislike taken back"); }
+      else if (v === "noartist") {
+        const who = s.AlbumArtist || (s.Artists || [])[0];
+        const on = !((me || {}).noartists || []).some((n) => n.toLowerCase() === who.toLowerCase());
+        const mine = me || (me = { recents: [], searches: [], pins: [] });
+        mine.noartists = (mine.noartists || []).filter((n) => n.toLowerCase() !== who.toLowerCase()).concat(on ? [who] : []);
+        meSave("api/music/me/noartist", { name: who, on });
+        B.toast(on ? `${who} won't play in your mixes` : `${who} can play in your mixes again`);
+      }
       else if (v === "artist") B.go(`#/artist/${s.AlbumArtists[0].Id}`);
       else if (v === "album") B.go(`#/album/${s.AlbumId}`);
       else if (v === "pl") addToPlaylist(anchor, [s]);
@@ -849,8 +929,8 @@
   const startRadio = async (s) => {
     try {
       const j = await B.get(`/Items/${enc(s.Id)}/InstantMix?UserId=${B.uid()}&Limit=50&${SONG_FIELDS}`);
-      const list = [s].concat(((j && j.Items) || []).filter((x) => x.Id !== s.Id && x.Type === "Audio"));
-      M.playList(list, 0, false, `${s.Name} radio`); M.sourceId = null; openNow();
+      const list = [s].concat(((j && j.Items) || []).filter((x) => x.Id !== s.Id && x.Type === "Audio" && !isDisliked(x.Id)));
+      M.playList(list, 0, false, `${s.Name} radio`, null, true); M.sourceId = null; openNow();
     } catch (e) { B.toast("Couldn't start a radio from that song. Try again in a minute."); }
   };
   const redoSong = async (s) => {
@@ -943,10 +1023,12 @@
     root.addEventListener("click", (e) => {
       const h = e.target.closest("[data-heart]");
       if (h) { e.stopPropagation(); const s = songs.find((x) => x.Id === h.dataset.heart); const on = !h.classList.contains("on"); M.like(h.dataset.heart, on).then(() => { if (s) s.UserData = Object.assign(s.UserData || {}, { IsFavorite: on }); }); return; }
+      const d = e.target.closest("[data-dis]");
+      if (d) { e.stopPropagation(); const s = songs.find((x) => x.Id === d.dataset.dis); if (s) { const on = !isDisliked(s.Id); setDisliked(s, on); d.title = on ? "Remove dislike" : "Dislike"; B.toast(on ? "Disliked. It won't play in your mixes or shuffles." : "Dislike taken back"); } return; }
       const m = e.target.closest("[data-more]");
       if (m) { e.stopPropagation(); return songMenu(m, songs[+m.dataset.more], extra && extra(+m.dataset.more)); }
       const r = e.target.closest(".srow:not(.ghost)");
-      if (r && r.dataset.i != null) { M.playList(songs, +r.dataset.i, false, title, place); M.sourceId = sourceId; refreshRows(root, songs); }
+      if (r && r.dataset.i != null) { M.playList(songs, +r.dataset.i, false, title, place, true); M.sourceId = sourceId; refreshRows(root, songs); }
     });
     // Music redesign 3: on phones, swipe a song to the right to add it to the queue
     swipe(root, null, (e) => {
@@ -978,6 +1060,8 @@
     try { const j = await B.call("GET", "api/music/me"); if (j && j.recents) { me = j; meAt = Date.now(); } } catch (e) { /* older Tower: works from memory */ }
     return me || (me = { recents: [], searches: [], pins: [] });
   };
+  // Dislikes need this profile's list before anything plays: fetch it once a profile is signed in
+  const meWarm = setInterval(() => { if (me) return clearInterval(meWarm); if (B.me && !B.me.kids) { clearInterval(meWarm); B.musicMe().catch(() => {}); } }, 2000);
   const meSave = async (path, body) => {
     try { const j = await B.call("POST", path, body); if (j && j.recents) { me = j; meAt = Date.now(); } } catch (e) { if (e && e.message && /pin/i.test(e.message)) B.toast(B.say(e)); }
   };
@@ -1173,7 +1257,9 @@
         [entry({ kind: "songs", id: "", name: "All songs" }, "Every song, A to Z", 0, 1)]);
     let allAlbums = null, allArtists = null;
     const chips = (tab === "all" ? [["playlists", "Playlists"], ["albums", "Albums"], ["artists", "Artists"]] : [])
-      .concat(listsTab ? [["recent", "Recently played"]].concat(found.length ? [["found", "Being found"]] : []) : []);
+      .concat(listsTab ? [["recent", "Recently played"]].concat(found.length ? [["found", "Being found"]] : []) : [])
+      .concat(listsTab && ((mine.dislikes || []).length || (mine.noartists || []).length) ? [["disliked", "Disliked"]] : []);
+    let disTab = (mine.dislikes || []).length ? "songs" : "artists";
     const order = (list) => {
       const pins = (me || NO_ME).pins || [];
       const liked1 = list.filter((e) => e.p.kind === "liked");
@@ -1205,8 +1291,20 @@
       $("#lchips").innerHTML = chips.map(([k, l]) => `<button class="chip ${k === chip ? "on" : ""}" data-chip="${k}" style="--accent:var(--music)">${esc(l)}</button>`).join("");
       $("[data-l=sort]").textContent = `Sort: ${LIB_SORTS[sort]}`;
       $("[data-l=view]").innerHTML = grid ? `${I("list")} List` : `${I("film")} Grid`;
-      $(".mlib-sort").hidden = chip === "recent" || chip === "found";
+      $(".mlib-sort").hidden = chip === "recent" || chip === "found" || chip === "disliked";
       const body = $("#lbody");
+      // Dislikes (Ben 2026-12-02): Songs (thumbs-down) and Artists (Don't play this artist); press one to take it back
+      if (chip === "disliked") {
+        shown = [];
+        const ds = ((me || NO_ME).dislikes || []).slice().reverse(), as = (me || NO_ME).noartists || [];
+        const rows = disTab === "songs"
+          ? ds.map((d) => `<button class="mlib-row" data-undis="${esc(d.id)}"><span class="qa">${icon("dislike")}</span><span><b>${esc(d.name || "A song")}</b><small>${esc(d.artist || "")}</small></span></button>`)
+          : as.map((n) => `<button class="mlib-row" data-unart="${esc(n)}"><span class="qa">${I("user")}</span><span><b>${esc(n)}</b><small>Artist</small></span></button>`);
+        body.innerHTML = `<div class="mchips"><button class="chip ${disTab === "songs" ? "on" : ""}" data-distab="songs" style="--accent:var(--music)">Songs (${ds.length})</button><button class="chip ${disTab === "artists" ? "on" : ""}" data-distab="artists" style="--accent:var(--music)">Artists (${as.length})</button></div>
+          <p class="dim">${disTab === "songs" ? "These songs are skipped in your mixes and shuffles. Press one to take the dislike back." : "These artists stay out of your mixes. Press one to let them back in."}</p>
+          ${rows.length ? `<div class="mlib-list">${rows.join("")}</div>` : `<p class="dim">${disTab === "songs" ? "No disliked songs." : "No artists turned off."}</p>`}`;
+        return;
+      }
       if (chip === "recent") {
         const days = {};
         const today = new Date().toDateString(), yest = new Date(Date.now() - 86400000).toDateString();
@@ -1237,11 +1335,29 @@
         list = allArtists;
       }
       shown = order(list);
-      body.innerHTML = shown.length ? (grid ? `<div class="mgrid">${shown.map(cardHtml).join("")}</div>` : `<div class="mlib-list">${shown.map(rowHtml).join("")}</div>`) : `<p class="dim">Nothing here yet.</p>`;
+      const disRow = () => { const ds = ((me || NO_ME).dislikes || []).length, as = ((me || NO_ME).noartists || []).length; return listsTab && (ds || as) ? `<button class="mlib-row" data-chip="disliked"><span class="qa">${icon("dislike")}</span><span><b>Disliked</b><small>${esc([ds ? `${ds} song${ds === 1 ? "" : "s"}` : "", as ? `${as} artist${as === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "))}</small></span></button>` : ""; };
+      // Disliked sits right under Liked songs
+      body.innerHTML = shown.length ? (grid ? `<div class="mgrid">${shown.map(cardHtml).join("")}</div>` : `<div class="mlib-list">${shown.map((e, i) => rowHtml(e, i) + (e.p.kind === "liked" ? disRow() : "")).join("")}</div>`) : `<p class="dim">Nothing here yet.</p>`;
     };
     $(".mpage").addEventListener("click", async (e) => {
       const c = e.target.closest("[data-chip]");
       if (c) { chip = chip === c.dataset.chip ? tab : c.dataset.chip; return draw(); }
+      const dt = e.target.closest("[data-distab]");
+      if (dt) { disTab = dt.dataset.distab; return draw(); }
+      const ud = e.target.closest("[data-undis]");
+      if (ud) {
+        const d = ((me || NO_ME).dislikes || []).find((x) => x.id === ud.dataset.undis);
+        if (d) { await setDisliked({ Id: d.id, Name: d.name, AlbumArtist: d.artist }, false); B.toast(`"${d.name || "That song"}" can play in your mixes again`); }
+        return draw();
+      }
+      const ua = e.target.closest("[data-unart]");
+      if (ua) {
+        const who = ua.dataset.unart, mn = me || NO_ME;
+        mn.noartists = (mn.noartists || []).filter((n) => n !== who);
+        await meSave("api/music/me/noartist", { name: who, on: false });
+        B.toast(`${who} can play in your mixes again`);
+        return draw();
+      }
       const l = e.target.closest("[data-l]"); if (!l) return;
       if (l.dataset.l === "sort") { sort = (sort + 1) % LIB_SORTS.length; draw(); }
       if (l.dataset.l === "view") { grid = !grid; try { localStorage.setItem("benflix-mlib-grid", grid ? "1" : "0"); } catch (err) { /* private window */ } draw(); }
@@ -1666,7 +1782,8 @@
     if (!list.length) { box.innerHTML = `<p class="dim">${mix.key === "release-radar" ? "No new songs from the artists you play this week. Follow a few artists to get more here." : "Play some more music and new picks show up here next Monday."}</p>`; return; }
     // Ben 2026-11-17: a clear Ask for it button (the heart that used to ask read like a Like)
     const askBtn = (x) => x.asked ? `<span class="sl">${esc(x.asked)}</span>` : `<button class="btn small white" data-mixask="${esc(String(x.id))}">${I("plus")} Ask for it</button>`;
-    box.innerHTML = list.map((x, i) => `<div class="srow"><span class="sn">${x.cover ? `<img class="sc" src="${esc(x.cover)}" alt="" loading="lazy" decoding="async">` : `<span class="sc"></span>`}</span><span class="st"><b>${esc(x.title)}</b><small>${esc([x.artist, x.album].filter(Boolean).join(" · "))}</small></span>${B.previewBtn(x.id)}<span data-slot>${askBtn(x)}</span></div>`).join("");
+    // Dislikes (Ben 2026-12-02): "Not for me" takes a song away and it's never suggested again
+    box.innerHTML = list.map((x, i) => `<div class="srow"><span class="sn">${x.cover ? `<img class="sc" src="${esc(x.cover)}" alt="" loading="lazy" decoding="async">` : `<span class="sc"></span>`}</span><span class="st"><b>${esc(x.title)}</b><small>${esc([x.artist, x.album].filter(Boolean).join(" · "))}</small></span>${B.previewBtn(x.id)}<span data-slot>${askBtn(x)}</span><button class="btn small" data-nope="${esc(String(x.id))}" title="Never suggest this one again">${icon("dislike")} Not for me</button></div>`).join("");
     const waiting = () => list.filter((x) => !x.asked).map((x) => x.id);
     $(".mhero-btns").addEventListener("click", (e) => {
       const b = e.target.closest("[data-h]"); if (!b) return;
@@ -1674,6 +1791,15 @@
       if (b.dataset.h === "stop") B.previewStop();
     });
     box.addEventListener("click", async (e) => {
+      const n = e.target.closest("[data-nope]");
+      if (n) {
+        const x = list.find((y) => String(y.id) === n.dataset.nope); if (!x) return;
+        B.previewStop();
+        n.closest(".srow").remove();
+        const i = list.indexOf(x); if (i >= 0) list.splice(i, 1);
+        meSave("api/music/me/notforme", { artist: x.artist || "", title: x.title || "", on: true });
+        return B.toast("Got it. That one won't be suggested again.");
+      }
       // data-mixask, not data-ask: data-ask is the movie/show Ask panel's (requests.js), which opened a "(400)" panel here
       const b = e.target.closest("[data-mixask]"); if (!b || b.disabled) return;
       const x = list.find((y) => String(y.id) === b.dataset.mixask); if (!x) return;

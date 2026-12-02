@@ -423,7 +423,7 @@ fun MusicArtistPage(
                 isCurrent = music.currentAudio?.id == song.id,
                 isPlaying = music.status == NowPlayingStatus.PLAYING,
                 liked = song.id in state.liked,
-                onClick = { actions.playList(list, index, false, artist, name, place = place) },
+                onClick = { actions.playList(list, index, false, artist, name, place = place, picked = true) },
                 onMore = { menuFor = song },
                 modifier = Modifier.weight(1f),
             )

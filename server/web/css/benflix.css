@@ -723,6 +723,17 @@ textarea.field { min-height: 90px; resize: vertical; }
 .srow .sl { color: var(--ink2); font-variant-numeric: tabular-nums; font-size: 14px; }
 .srow .sh, .srow .sm { border: 0; background: none; color: var(--ink2); cursor: pointer; padding: 6px; border-radius: 8px; }
 .srow .sh:hover, .srow .sm:hover { color: var(--ink); background: var(--pg3); }
+/* Dislikes (Ben 2026-12-02): a disliked song stays in the list, faded, with a small "Disliked" mark; a thumbs-down on hover */
+.srow .sd { border: 0; background: none; color: var(--ink2); cursor: pointer; padding: 6px; border-radius: 8px; visibility: hidden; }
+.srow:hover .sd, .srow .sd:focus-visible, .srow.dis .sd { visibility: visible; }
+.srow .sd:hover { color: var(--ink); background: var(--pg3); }
+.srow .sdis { display: none; align-items: center; gap: 4px; color: #E8D44D; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.srow .sdis svg.i { width: 15px; height: 15px; }
+.srow.dis .sdis { display: inline-flex; }
+.srow.dis .sn, .srow.dis .st, .srow.dis .sl { opacity: .5; }
+.srow.dis .sd { color: #E8D44D; }
+.mbar .mdis.on, .np-rb.mdis.on .circle { color: #E8D44D; }
+@media (hover: none) { .srow .sd { display: none; } }
 .bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; }
 .bars i { width: 4px; background: var(--music); border-radius: 2px; animation: mbars .9s ease-in-out infinite; }
 .bars i:nth-child(2) { animation-delay: -.3s; } .bars i:nth-child(3) { animation-delay: -.6s; }

@@ -362,6 +362,22 @@ class MusicNowPlayingViewModel
             viewModelScope.launch { musicService.setLiked(audio.id, !musicService.state.value.liked) }
         }
 
+        /** Dislike (Ben 2026-12-02): thumbs-down on the playing song, the next song starts, 8 seconds of Undo */
+        fun dislike() {
+            val audio = musicService.state.value.currentAudio ?: return
+            musicService.dislikeCurrent()
+            com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                "Skipped \u201c${audio.title ?: "that song"}\u201d. It won't play in your mixes or shuffles.",
+                DISLIKE_UNDO_MS,
+            )
+        }
+
+        fun undoDislike() {
+            musicService.undoDislike()
+            com.github.damontecres.wholphin.ui.components.BenflixNotices
+                .pill("Brought it back")
+        }
+
         /** Stop was pressed here: this page leaves by itself, so the "nothing playing" check mustn't leave too */
         @Volatile
         var stopping = false

@@ -86,6 +86,12 @@ enum class BenflixIcon(
     ),
     THUMB("M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 2.5 2.5L13 10h5.5a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.3 20H7"),
 
+    /** Music dislike (Ben 2026-12-02): the thumb above, upside down */
+    THUMB_DOWN("M7 13v-9H4v9zM7 13l4 7a2 2 0 0 0 2.5-2.5L13 14h5.5a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 17.3 4H7"),
+
+    /** Undo: a curved arrow going back */
+    UNDO("M9 14L4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"),
+
     // Polish round (Nov 2026): the rest of the app's icons in the same rounded line style
     TRASH("M4 7h16M9 7V4.5h6V7", "M6 7l1 13h10l1-13", "M10 11v5M14 11v5"),
     MORE_VERT("M12 6h.01M12 12h.01M12 18h.01"),
@@ -193,6 +199,7 @@ private val IconCentreShift: Map<String, Pair<Float, Float>> =
         "PLAY" to (-1.25f to 0f),
         "BELL" to (0f to -1.5f),
         "THUMB" to (-0.26f to 0.04f),
+        "THUMB_DOWN" to (-0.26f to -0.04f),
         "TRASH" to (0f to -0.25f),
         "STAR" to (0f to 0.45f),
         "PENCIL" to (0.5f to -0.5f),
