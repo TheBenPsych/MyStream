@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.search
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -46,6 +48,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 /*
  * Glowfin new look, Search (Ben picked 2026-11-22): on a TV the letters sit on ONE line under the search box
@@ -114,7 +117,16 @@ internal fun LetterLine(
             listOf(SPACE, DELETE, if (numbers) TO_LETTERS else TO_NUMBERS)
     Row(
         horizontalArrangement = Arrangement.spacedBy(KEY_GAP),
-        modifier = modifier.fillMaxWidth().height(KEY_HEIGHT),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(KEY_HEIGHT)
+                // Ben 2026-12-01 ("very slow moving between letters"): the focus coming into the line from somewhere
+                // else (the side menu, the line under it, the results) lands on the key you were last on (the A the
+                // first time). This used to be a 400 ms timer on the whole page, which also caught quick presses
+                // along the letters and threw every other one back.
+                .focusProperties { onEnter = { state.keys.getOrNull(state.target())?.tryRequestFocus() } }
+                .focusGroup(),
     ) {
         keys.forEachIndexed { index, key ->
             LetterKeyButton(
@@ -135,8 +147,18 @@ internal fun LetterLine(
                         .focusRequester(state.keys[index])
                         .onFocusChanged {
                             if (it.isFocused) {
-                                onKeyFocused(index)
-                                state.last = index
+                                // The focus was handed to the page (opening Search from the side menu lands on the
+                                // mic, the key nearest the top left) rather than moved here with an arrow: go on
+                                // to the A, or the key you were last on
+                                if (index != state.target() &&
+                                    !com.github.damontecres.wholphin.ui.util.LastRemoteKey
+                                        .arrowJustNow()
+                                ) {
+                                    state.focusLast()
+                                } else {
+                                    state.last = index
+                                    onKeyFocused(index)
+                                }
                             }
                         },
             )

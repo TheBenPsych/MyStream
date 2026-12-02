@@ -234,7 +234,12 @@ fun SearchPage(
             // Pressing a recent search or a finished name: once the results are in, go to the first one
             val result = state.combinedResults
             if (result is SearchResult.Success || result is SearchResult.SuccessSeerr) {
-                onMain { focusRequesters.getOrNull(COMBINED_ROW)?.tryRequestFocus() }
+                onMain {
+                    // Only once per press. It used to run again every time more results joined in (music, Ask
+                    // for it) and every time you came back to Search (after a title or a video), pulling the
+                    // remote off the letters or the card you came back to.
+                    if (focusRequesters.getOrNull(COMBINED_ROW)?.tryRequestFocus() == true) searchClicked = false
+                }
             }
         }
     }
@@ -324,20 +329,31 @@ fun SearchPage(
         onDispose { RemoteShortcuts.onSearchKeyHere = null }
     }
 
-    // Ben's rule: Search opens on the letters. Coming from the side menu the focus is handed to the page as a whole,
-    // which picks the key nearest the top left (the mic), so a key focused just as the page gets the focus moves on
-    // to the A (or the key you were last on).
-    val pageFocus = remember { longArrayOf(0L, 0L) } // [0] = 1 while the page has the focus, [1] = when it arrived
+    // Ben's rule: Search opens on the letters (the letters line itself sends the focus on to the A, or the key you
+    // were last on, whenever the focus comes into it from somewhere else, see LetterLine)
     var pageHasFocus by remember { mutableStateOf(false) }
+    var resultsFocused by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (restoreKey != null) {
             // Back from a title: the row puts the focus back on the card. If it can't, the letters come back.
+            val openedAt = android.os.SystemClock.uptimeMillis()
             delay(RESTORE_GIVE_UP_MS)
-            if (!pageHasFocus && isTv) untuck()
+            // Ben 2026-12-01: after watching something, Search could come back with the letters tucked away and
+            // the remote on nothing (or on the small box) when the card couldn't be found in time on the TV. If
+            // the remote isn't in the results by now and you haven't pressed anything, the letters come back.
+            val untouched =
+                com.github.damontecres.wholphin.ui.util.LastRemoteKey.pressAt < openedAt
+            if (isTv && (!pageHasFocus || (!resultsFocused && untouched))) untuck()
             return@LaunchedEffect
         }
         delay(FIRST_FOCUS_MS)
-        if (isTv) letters.focusLast() else focusRequesters.getOrNull(position.row)?.tryRequestFocus()
+        // Phones: only an empty Search puts you in the box. Coming back with results (from a title, or after
+        // watching) used to pop the phone's keyboard up over them every time.
+        if (isTv) {
+            letters.focusLast()
+        } else if (query.isBlank()) {
+            focusRequesters.getOrNull(SEARCH_ROW)?.tryRequestFocus()
+        }
     }
     val typed = { text: String ->
         trying = null
@@ -449,8 +465,6 @@ fun SearchPage(
             modifier
                 .fillMaxSize()
                 .onFocusChanged {
-                    if (it.hasFocus && pageFocus[0] == 0L) pageFocus[1] = System.currentTimeMillis()
-                    pageFocus[0] = if (it.hasFocus) 1L else 0L
                     pageHasFocus = it.hasFocus
                 }.onPreviewKeyEvent { event ->
                     // TV: a keyboard, or the remote's number buttons, type straight into the box
@@ -575,12 +589,6 @@ fun SearchPage(
                             onQueryChange = typed,
                             onMic = voice,
                             state = letters,
-                            onKeyFocused = { index ->
-                                // Handed over from the side menu: go on to the A (or the key you were last on)
-                                if (System.currentTimeMillis() - pageFocus[1] < FOCUS_ARRIVED_MS && index != letters.target()) {
-                                    letters.focusLast()
-                                }
-                            },
                         )
                         if (query.isBlank()) {
                             RecentLine(
@@ -619,7 +627,10 @@ fun SearchPage(
                     Modifier
                         .fillMaxSize()
                         .padding(top = resultsTop)
-                        .onFocusChanged { if (it.hasFocus) inResults = true },
+                        .onFocusChanged {
+                            resultsFocused = it.hasFocus
+                            if (it.hasFocus) inResults = true
+                        },
                 )
             }
         } else {
@@ -971,9 +982,6 @@ fun SearchResultPlaceholder(
     }
 }
 
-/** A focus that reaches a key this soon after arriving on the Search page was handed over, not moved there */
-private const val FOCUS_ARRIVED_MS = 400L
-
 /** Glowfin new look (Search, TV), at the TCL's 960 by 540 */
 private val BOX_TOP = 22.dp
 private val BIG_BOX = 500.dp
@@ -986,4 +994,4 @@ private const val MAX_NAMES = 6
 private const val PREVIEW_DELAY_MS = 250L
 private const val FIRST_FOCUS_MS = 60L
 private const val LETTERS_BACK_MS = 50L
-private const val RESTORE_GIVE_UP_MS = 1_500L
+private const val RESTORE_GIVE_UP_MS = 2_500L

@@ -59,6 +59,7 @@ import com.github.damontecres.wholphin.ui.music.CoverImage
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.music.musicCardLine
 import com.github.damontecres.wholphin.ui.music.musicCover
+import com.github.damontecres.wholphin.ui.nav.playButtonPlays
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -518,6 +519,9 @@ private fun SearchRow(
                         Modifier
                             .then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
                             .then(if (line.key == restoreKey) Modifier.focusRequester(restore) else Modifier)
+                            // The remote's Play button starts a movie or show straight from Search too (it did
+                            // nothing here before)
+                            .playButtonPlays((line as? ResultLine.Item)?.item)
                             .onFocusChanged { if (it.isFocused) onFocusLine(line) },
                 )
             }
@@ -532,7 +536,7 @@ private fun SearchRow(
 
 /** Most cards in one row; the rest are in See all */
 private const val ROW_MAX = 10
-private const val RESTORE_TRIES = 8
+private const val RESTORE_TRIES = 25
 private const val RESTORE_WAIT_MS = 80L
 
 /** What the top of the page says about one result */
