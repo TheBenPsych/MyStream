@@ -36,6 +36,7 @@ object PageRows {
         when (page) {
             Page.HOME -> {
                 listOf(
+                    DoorViewModel.HOLIDAY to "Holiday row (Christmas and more)",
                     DoorViewModel.NEW to "Recently added",
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
@@ -48,6 +49,7 @@ object PageRows {
 
             Page.MOVIES -> {
                 listOf(
+                    DoorViewModel.HOLIDAY to "Holiday row (Christmas and more)",
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
                     DoorViewModel.BECAUSE to "Because you watched…",
@@ -61,6 +63,7 @@ object PageRows {
 
             Page.SHOWS -> {
                 listOf(
+                    DoorViewModel.HOLIDAY to "Holiday row (Christmas and more)",
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
                     DoorViewModel.NEW_EPISODES to "New episodes",

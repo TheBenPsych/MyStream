@@ -290,7 +290,7 @@ B.route(/^\/movies$/, async (m, nav) => {
   const anime = await B.animeIds("Movie");
   const notAnime = (x) => !anime.has(x.Id);
   const fewer = B.me.kids;
-  const [resume, fresh, top, because, best, stand, missing, loved, justOut] = await Promise.all([
+  const [resume, fresh, top, because, best, stand, missing, loved, justOut, holiday] = await Promise.all([
     q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=20&Fields=${F}`).catch(() => []),
     fromLibs(main.concat(standLibs), "Movie", "DateCreated").then((l) => l.sort(newestFirst("DateCreated"))),
     fewer ? [] : B.trending("Movie").catch(() => []),
@@ -300,11 +300,13 @@ B.route(/^\/movies$/, async (m, nav) => {
     fewer ? [] : B.trendingMissing("movies"),
     fewer ? null : lovedRow("Movie", (id) => !anime.has(id)).catch(() => null),
     fewer ? [] : B.justReleased({ movies: true, keep: (it) => !anime.has(it.Id) }),
+    B.holidayRow("movies", notAnime).catch(() => ""),
   ]);
   if (!B.alive(nav)) return;
   const keep = resume.filter(notAnime);
   pageRows([
     B.row("Keep watching", keep.map((it) => B.posterCard(it, { progress: true }))),
+    holiday,
     B.row("Top 10 movies this week", B.top10(top)),
     B.row("Just released", justOut),
     because ? B.row(`Because you watched ${because.name}`, because.items.map((it) => B.posterCard(it))) : "",
@@ -327,7 +329,7 @@ B.route(/^\/shows$/, async (m, nav) => {
   const anime = await B.animeIds("Series");
   const notAnime = (ep) => !anime.has(ep.SeriesId || ep.Id);
   const fewer = B.me.kids;
-  const [resume, next, latestEps, fresh, because, best, missing, top, loved, released] = await Promise.all([
+  const [resume, next, latestEps, fresh, because, best, missing, top, loved, released, holiday] = await Promise.all([
     q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then((l) => l.filter((e) => !B.watchedEp(e))).catch(() => []),
     q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=false`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
     q(`/Items?userId=${u}&IncludeItemTypes=Episode&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=80&Fields=DateCreated,SeriesId,UserData&Filters=IsUnplayed`).catch(() => []),
@@ -338,6 +340,7 @@ B.route(/^\/shows$/, async (m, nav) => {
     fewer ? [] : B.trending("Series").catch(() => []),
     fewer ? null : lovedRow("Series", (id) => !anime.has(id)).catch(() => null),
     fewer ? [] : B.justReleased({ shows: true, keep: (it) => !anime.has(it.Id) }),
+    B.holidayRow("shows", notAnime).catch(() => ""),
   ]);
   if (!B.alive(nav)) return;
   const one = (list) => { const seen = new Set(); return list.filter((e) => notAnime(e) && !seen.has(e.SeriesId) && seen.add(e.SeriesId)); };
@@ -357,6 +360,7 @@ B.route(/^\/shows$/, async (m, nav) => {
   };
   pageRows([
     B.row("Keep watching", cont.map(epCard)),
+    holiday,
     B.row("Top 10 shows this week", B.top10(top)),
     B.row("Just released", released),
     B.row("Up next", nextUp.map(epCard)),

@@ -225,6 +225,8 @@ B.loadHomeRows = async (nav) => {
   // Speed check 2026-11-24: the first three rows draw as soon as they're ready, and the slower rows (Top 10,
   // Just released, trending, anime) join below them when they arrive, so Home never waits for its slowest row.
   // Everything is asked for at the same time (anime airing and Because you watched used to wait their turn).
+  // Ben 2026-12-02: the holiday row (Christmas all of December) goes right under Up next when it's ready
+  const holiday = B.holidayRow ? B.holidayRow("all").catch(() => "") : Promise.resolve("");
   const later = Promise.all([
     B.trending ? B.trending("Movie").catch(() => []) : [],
     B.trending ? B.trending("Series").catch(() => []) : [],
@@ -259,6 +261,13 @@ B.loadHomeRows = async (nav) => {
   B.wireDescribe(cont[0] || next[0] || fresh[0]);
   const f = $("#rows .poster"); if (f) f.focus({ preventScroll: true });
   B.loadHomeNotices(nav);
+  holiday.then((html) => {
+    const rows = $("#rows");
+    if (!html || !B.alive(nav) || !rows || $("#holidayRow")) return;
+    // Right under Up next (or Keep watching, or at the top when neither is there)
+    const above = [...rows.querySelectorAll(":scope > section.rowx")].filter((sec) => /^(Keep watching|Up next)/.test(((sec.querySelector("h3") || {}).textContent) || "")).pop();
+    if (above) above.insertAdjacentHTML("afterend", html); else rows.insertAdjacentHTML("afterbegin", html);
+  });
   const [topM, topS, again, missing, released, airing, bec] = await later;
   const rows = $("#rows");
   if (!B.alive(nav) || !rows) return;
