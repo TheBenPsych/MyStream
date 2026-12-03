@@ -35,6 +35,7 @@ import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.components.BenflixPanelDialog
+import com.github.damontecres.wholphin.ui.components.CalmIconGrey
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
 import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
@@ -147,9 +148,18 @@ fun PhoneBottomBar(
                         // Glowfin: the tab you're on sits on the glow
                         GlowfinIconImage(
                             tab.icon,
-                            color = if (on) Color.White else Glowfin.Dim,
+                            color =
+                                if (on) {
+                                    Color.White
+                                } else if (GlowfinTheme.calm) {
+                                    CalmIconGrey
+                                } else {
+                                    Glowfin.Dim
+                                },
                             size = 24.dp,
                             contentDescription = null,
+                            // Calm G4 (Ben 2026-12-02): line icons, the filled twin on the tab you're on
+                            filled = on,
                         )
                         // On phones a white dot sits on More when an app update is ready
                         if (tab.key == TAB_MORE && moreDot) {

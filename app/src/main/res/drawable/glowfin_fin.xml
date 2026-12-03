@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/brand/calm-logo.js (calm Glowfin logo, batch 3b). Don't edit by hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path android:pathData="M0,89.844 C18.75,60.156 45.313,27.344 96.875,10.156 C85.938,38.281 82.813,64.844 100,89.844 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="89.844" android:endX="100" android:endY="10.156">
+                <item android:offset="0" android:color="#FFA55BE0" />
+                <item android:offset="0.6" android:color="#FF1FA8E6" />
+                <item android:offset="1" android:color="#FF3FE0E8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

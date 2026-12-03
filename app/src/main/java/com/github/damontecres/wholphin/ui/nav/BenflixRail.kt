@@ -84,6 +84,7 @@ import com.github.damontecres.wholphin.ui.BenflixIntroState
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.components.BenflixMark
+import com.github.damontecres.wholphin.ui.components.CalmIconGrey
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
 import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
@@ -948,9 +949,11 @@ private fun RailButton(
                                     // Calm H9 (Ben 2026-12-02): your page is white on its dark square
                                     on -> if (GlowfinTheme.calm) Glowfin.Text else Glowfin.Aqua
 
-                                    else -> Glowfin.Dim
+                                    else -> if (GlowfinTheme.calm) CalmIconGrey else Glowfin.Dim
                                 },
                             size = ICON * scale,
+                            // Calm G4 (Ben 2026-12-02): line icons, the filled twin on the page you're on
+                            filled = on,
                         )
                     }
                     if (open) {

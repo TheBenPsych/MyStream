@@ -31,13 +31,17 @@ svg.i { width: 1.2em; height: 1.2em; flex: none; stroke: currentColor; fill: non
 
 /* ---------- logo ---------- */
 @font-face { font-family: "Glowfin Anton"; src: url("../fonts/glowfin_anton.ttf") format("truetype"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Glowfin Logo"; src: url("../fonts/glowfin_sora_light.ttf") format("truetype"); font-weight: 300; font-display: swap; }
-@font-face { font-family: "Glowfin Logo"; src: url("../fonts/glowfin_sora_semibold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+/* The logo's own letters (calm G2, Ben 2026-12-02): Quicksand, only for the word "Glowfin" */
+@font-face { font-family: "Glowfin Logo"; src: url("../fonts/glowfin_quicksand_medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Glowfin Logo"; src: url("../fonts/glowfin_quicksand_bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 /* Glowfin logo (approved 2026-11-18): the fin mark, "Glow" light white + "fin" in the purple-to-cyan fade; Kids adds a small tag on the bottom line */
-.logo { display: inline-flex; align-items: baseline; gap: .3em; font-family: "Glowfin Logo", sans-serif; font-weight: 300; color: var(--ink); white-space: nowrap; line-height: 1; }
-.logo .fin { width: 1.3em; height: 1.25em; display: block; align-self: center; }
-.logo .lw b { font-weight: 600; background: linear-gradient(100deg, var(--violet), var(--blue) 60%, var(--aqua)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.logo .kt { display: none; position: relative; top: -.37em; font-weight: 600; font-size: .36em; line-height: 1.25; padding: 0 .55em; margin-left: -.05em; border-radius: var(--r-pill); color: #0B0C12; background: linear-gradient(100deg, var(--violet), var(--blue) 60%, var(--aqua)); }
+.logo { display: inline-flex; align-items: baseline; gap: .3em; font-family: "Glowfin Logo", sans-serif; font-weight: 500; letter-spacing: -.01em; color: var(--ink); white-space: nowrap; line-height: 1; }
+.logo .fin { width: 1.3em; height: 1.3em; display: block; align-self: center; }
+.logo .fin.big, #intro .logo .fin, .who .logo .fin, .signin .logo .fin { display: none; }
+#intro .logo .fin.big, .who .logo .fin.big, .signin .logo .fin.big { display: block; }
+.logo .lw b { font-weight: 700; background: linear-gradient(100deg, var(--violet), var(--blue) 60%, var(--aqua)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Kids pill (calm G6): one soft aqua, on the word's baseline */
+.logo .kt { display: none; position: relative; top: -.37em; font-weight: 700; font-size: .36em; line-height: 1.25; padding: 0 .55em; margin-left: -.05em; border-radius: var(--r-pill); color: #04141A; background: #3FD8F0; }
 html.kids .logo .kt { display: inline-block; }
 
 /* ---------- top bar ---------- */
@@ -108,6 +112,8 @@ input.field.inline { width: auto; flex: 1; min-width: 180px; }
 #intro.on .logo { opacity: 1; }
 #intro.glide .logo { transform: translateY(calc(-50vh + 90px)) scale(.6); }
 #intro.done { opacity: 0; transition: opacity .25s; }
+html.calm #intro { background: #000; }
+html.calm #intro .logo { transition: opacity .4s ease; }
 
 /* ---------- sign in ---------- */
 .signin { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
@@ -2029,9 +2035,12 @@ html.kids, html.kids body, html.kids h1, html.kids h2, html.kids h3 { font-famil
 .pic.sea { background: none; }
 .pic.sea svg.sea { width: 100%; height: 100%; display: block; }
 .who .person:hover .pic, .who .person:focus-visible .pic { box-shadow: 0 0 0 4px var(--tray), 0 0 0 7px var(--aqua), 0 0 30px 6px rgba(var(--violetrgb), .55); }
-/* Two-tone icons */
-svg.gi path.gf { fill: currentColor; fill-opacity: .28; stroke: none; }
-svg.gi path.gd { stroke-width: 3.6; }
+/* Calm menu icons (batch 3b G4): line drawings, the filled twin on the page you're on */
+svg.gi .gs { display: none; }
+svg.gi .gdot { fill: currentColor; stroke: none; }
+svg.gi .gfill { fill: currentColor; stroke-width: .6; }
+.rl-i.on svg.gi .gl, .bt.on svg.gi .gl { display: none; }
+.rl-i.on svg.gi .gs, .bt.on svg.gi .gs { display: inline; }
 /* The menu: still icons, a round glow on the one you're on (a pill once it's open), an aqua dot for where you are */
 .brail { background: linear-gradient(90deg, var(--tray) 70%, rgba(var(--trayrgb), 0)); }
 .brail:hover, .brail:focus-within, .brail.always, body.nav-panel .brail { background: var(--deep); box-shadow: none; border-right: 1px solid var(--line); }
@@ -2611,7 +2620,7 @@ body:not(.nav-panel) .brail.tucked:not(.always):not(:focus-within) .rl-logo .log
 .rl-i.on:hover, .rl-i.on:focus-visible { color: #fff; }
 /* Ben 2026-11-18: the plain blue was too close to the grey icons, so the page you're on uses the logo's gradient */
 .rl-i.on:not(:hover):not(:focus-visible) svg.gi path { stroke: url(#rlOn); }
-.rl-i.on:not(:hover):not(:focus-visible) svg.gi path.gf { fill: url(#rlOn); fill-opacity: .35; stroke: none; }
+.rl-i.on:not(:hover):not(:focus-visible) svg.gi .gfill, .rl-i.on:not(:hover):not(:focus-visible) svg.gi .gdot { fill: url(#rlOn); }
 
 /* Ben 2026-11-18 (approved music-reach-1): the Now playing spot under the logo while a song plays */
 .rl-now { padding: 0 8px; margin-bottom: 4px; }
@@ -3176,7 +3185,7 @@ body:not(.nav-panel) .brail.tucked:not(.always):not(:focus-within)::before { wid
 .rl-i.on, .rl-i.on svg.i { color: var(--aqua); }
 .rl-i.on:hover svg.i, .rl-i.on:focus-visible svg.i { color: var(--night); }
 .rl-i.on:not(:hover):not(:focus-visible) svg.gi path { stroke: currentColor; }
-.rl-i.on:not(:hover):not(:focus-visible) svg.gi path.gf { fill: currentColor; fill-opacity: .28; stroke: none; }
+.rl-i.on:not(:hover):not(:focus-visible) svg.gi .gfill, .rl-i.on:not(:hover):not(:focus-visible) svg.gi .gdot { fill: currentColor; }
 .rl-me.on { background: none; box-shadow: none; }
 .rl-me.on:hover, .rl-me.on:focus-visible { background: #fff; box-shadow: inset 0 0 0 3px rgba(var(--aquargb), .6); }
 /* Wide screens that keep the menu open: the page sits beside it, so nothing behind needs dimming */
@@ -3590,7 +3599,7 @@ html.calm:not(.kids) .top10 .num text { stroke: #D8DADD; stroke-width: 3.5px; }
 /* The side menu: dim grey icons, your page white on a dark square (a small aqua dot by its name when open), the one
    you point at white with black words */
 html.calm:not(.kids) .rl-i { color: var(--ink2); font-weight: 500; }
-html.calm:not(.kids) .rl-i svg.i { color: #6E737B; }
+html.calm:not(.kids) .rl-i svg.i { color: #A7ABB2; }
 html.calm:not(.kids) .rl-i:hover, html.calm:not(.kids) .rl-i:focus-visible, html.calm:not(.kids) .rl-i.on:hover, html.calm:not(.kids) .rl-i.on:focus-visible { background: #fff; color: #000; box-shadow: none; }
 html.calm:not(.kids) .rl-i:hover svg.i, html.calm:not(.kids) .rl-i:focus-visible svg.i { color: #000; }
 html.calm:not(.kids) .rl-i.on, html.calm:not(.kids) .rl-i.on svg.i { color: #fff; }
