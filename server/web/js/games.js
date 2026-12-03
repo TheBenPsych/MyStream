@@ -214,7 +214,7 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     rows.innerHTML = [
       `<section class="rowx"><h3>Consoles</h3><div class="tiles2">${consoles.map((c) => `<a class="tile2" href="#/console/${enc(c.slug)}" style="flex-direction:column;align-items:flex-start;justify-content:flex-end"><span class="tname">${esc(c.name)}</span><small class="dim" style="font-size:14px;font-weight:600">${c.games.length} games${slowNote(c.slug) ? " · may be slow" : ""}</small></a>`).join("") || '<div class="empty">No consoles that play in a browser yet.</div>'}</div></section>`,
       powerLine(data.consoles),
-      all.length > 1 ? `<div class="wrap"><button class="btn" id="gSpin" style="white-space:normal;max-width:100%">${I("pad")} Game roulette <span class="dim" style="font-weight:500">· spin for a random game</span></button></div>` : "",
+      all.length > 1 ? `<div class="wrap"><button class="btn" id="gSpin" style="white-space:normal;max-width:100%">${I("pad")} ${B.isCalm() ? "Surprise me" : "Game roulette"} <span class="dim" style="font-weight:500">· ${B.isCalm() ? "a random game to play" : "spin for a random game"}</span></button></div>` : "",
       // Idea Box 25: the best-loved games two or more can play at once
       B.row("Games for two", all.filter((g) => g.players >= 2).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20).map((g) => gameCard(g))),
       B.row("Arcade machines", arcade.slice(0, 30).map((g) => gameCard(g))),

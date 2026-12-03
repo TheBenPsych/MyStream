@@ -58,6 +58,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 
@@ -137,6 +138,8 @@ internal fun GamesTopArea(
         coverRatio = ratio.coerceIn(0.5f, 1.5f),
         modifier = modifier,
         edge = edge,
+        // Calm W1: no cover in the top corner
+        showCover = !GlowfinTheme.calm,
     ) { t, m -> GameTopCover(t, m) }
 }
 
@@ -152,7 +155,8 @@ private fun gameTopWords(p: GamePreview): CoverTopWords {
         facts = listOfNotNull(p.kicker.takeIf { it.isNotBlank() }, with).joinToString(" · "),
         tag = p.line,
         story = p.about,
-        extra = p.top3.takeIf { it.isNotEmpty() }?.joinToString("   "),
+        // Calm W1: the short strip keeps to the name, what it plays with and one line
+        extra = p.top3.takeIf { it.isNotEmpty() && !GlowfinTheme.calm }?.joinToString("   "),
     )
 }
 

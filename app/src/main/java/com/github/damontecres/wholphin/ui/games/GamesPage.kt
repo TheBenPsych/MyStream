@@ -97,6 +97,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -284,7 +285,9 @@ fun GamesPage(
     val headerTop = LocalTopBarOverlap.current
     val tvTop = doorPageTop(headerTop, tabsInHeader = true)
     val withTop = forYou || tab == TAB_EMBER
-    val topAreaHeight = coverTopHeight(config.screenHeightDp.dp, tvTop)
+    // Calm W1 (Ben 2026-12-02): a short top strip with no corner cover (the books rule), so the covers can be bigger
+    val calmGames = GlowfinTheme.calm
+    val topAreaHeight = if (calmGames) tvTop + CALM_GAMES_TOP else coverTopHeight(config.screenHeightDp.dp, tvTop)
     val rowFit =
         if (isTv) {
             tvRowCardFit(
@@ -295,7 +298,12 @@ fun GamesPage(
         } else {
             Dp.Unspecified
         }
-    val cardHeight = if (isTv) 160.dp.fitTo(rowFit) else 154.dp
+    val cardHeight =
+        when {
+            isTv && calmGames -> (CALM_GAME_WIDTH / BoxArt.DEFAULT_RATIO).fitTo(rowFit)
+            isTv -> 160.dp.fitTo(rowFit)
+            else -> 154.dp
+        }
     // TV For you: the top area already says the game's name and console, so the cards have none under them
     // (like Movies and Shows), which keeps each row short enough to show whole
     // Glowfin new look (Ben 2026-11-22, "just cover art"): For you has no names under the cards on phones either
@@ -424,12 +432,14 @@ fun GamesPage(
                     // Glowfin new look: the cover of the game you're on top right, the words about it on the left
                     GamesTopArea(
                         preview = (shown?.takeIf { forYou || it.key == "EMBER" }) ?: first,
-                        height = coverTopHeight(config.screenHeightDp.dp, top),
+                        height = if (calmGames) top + CALM_GAMES_TOP else coverTopHeight(config.screenHeightDp.dp, top),
                         overlap = top,
                         // (lines up with the tiles under it: the page edge plus the rows' own 8)
                         edge = if (isTv) BenflixSpace.tvEdge + 8.dp else 16.dp,
                     )
                 }
+                // Calm W9 Quick Join: on phones, a Join card on top of Games while a TV game waits for players
+                if (!isTv) QuickJoinCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 // Ben 2026-11-18: like Movies and Shows on TV, the row you move to jumps up whole (name and all) right
                 // under the top area. The rows inside still slide sideways the normal way.
                 val defaultSpec = LocalBringIntoViewSpec.current
@@ -648,8 +658,9 @@ fun GamesPage(
                                                 }
                                             if (spinGames.size > 1) {
                                                 ActionTile(
-                                                    title = "Game roulette",
-                                                    subtitle = "Spin for a random game",
+                                                    // Calm W2: roulette is "Surprise me"
+                                                    title = if (GlowfinTheme.calm) "Surprise me" else "Game roulette",
+                                                    subtitle = if (GlowfinTheme.calm) "A random game to play" else "Spin for a random game",
                                                     onClick = { spinning = true },
                                                 )
                                             }
@@ -934,23 +945,47 @@ internal fun ActionTile(
     onClick: () -> Unit,
 ) {
     val shape = BenflixShapes.Card
+    val calm = GlowfinTheme.calm
+    var lit by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, BenflixColors.Focus), shape = shape),
+            if (calm) {
+                ClickableSurfaceDefaults.border()
+            } else {
+                ClickableSurfaceDefaults.border(
+                    focusedBorder = Border(BorderStroke(3.dp, BenflixColors.Focus), shape = shape),
+                )
+            },
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Glowfin.Raise,
+                focusedContainerColor = if (calm) BenflixColors.FocusFill else Glowfin.FocusRow,
             ),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Glowfin.Raise, focusedContainerColor = Glowfin.FocusRow),
-        modifier = Modifier.glowFocus(shape).size(width = 280.dp, height = 84.dp),
+        modifier =
+            Modifier
+                .then(if (calm) Modifier else Modifier.glowFocus(shape))
+                .size(width = 280.dp, height = 84.dp)
+                .onFocusChanged { lit = it.isFocused },
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(title, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = Glowfin.Text)
-            Text(subtitle, fontSize = BenflixType.small, color = BenflixColors.Soft)
+            val dark = calm && lit
+            Text(
+                title,
+                fontSize = BenflixType.lead,
+                fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
+                color = if (dark) BenflixColors.OnFocusFill else Glowfin.Text,
+            )
+            Text(
+                subtitle,
+                fontSize = BenflixType.small,
+                color = if (dark) BenflixColors.OnFocusFill.copy(alpha = .65f) else BenflixColors.Soft,
+            )
         }
     }
 }
@@ -1098,7 +1133,7 @@ internal fun RowName(
     Text(
         text = text,
         fontSize = if (isTv) BenflixType.rowName else BenflixType.lead,
-        fontWeight = FontWeight.Bold,
+        fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.Bold,
         color = BenflixColors.Text,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -1146,3 +1181,9 @@ internal fun PlayersTag(
                 ).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
+
+/** Calm W1: the short top strip under the tabs (name, what it plays with, one line) */
+private val CALM_GAMES_TOP = 132.dp
+
+/** Calm W1: covers in the For you rows are 140 wide on TV (as big as the room under the strip allows) */
+private val CALM_GAME_WIDTH = 140.dp

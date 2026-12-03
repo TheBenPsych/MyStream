@@ -68,6 +68,23 @@ fun EmberRoadPage(
     val isTv = rememberIsTv()
     // Phones can join from the moment a TV opens the game
     LaunchedEffect(isTv) { if (isTv) viewModel.startHost() }
+    // Calm W9 Quick Join: phones hear the TV waits for players while its lobby is open; a phone that tapped Join on
+    // the bar goes straight to joining
+    com.github.damontecres.wholphin.ui.games.QuickJoinHost(
+        waiting = viewModel.screen == EmberScreen.LOBBY,
+        kind = "ember",
+        game = "Ember Road",
+        kidsOk = true,
+    )
+    LaunchedEffect(viewModel.screen) {
+        if (!isTv &&
+            viewModel.screen == EmberScreen.TITLE &&
+            com.github.damontecres.wholphin.services.QuickJoin.joining
+                ?.kind == "ember"
+        ) {
+            viewModel.goTo(EmberScreen.PHONE)
+        }
+    }
     // Music stops when the app goes to the background
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -195,6 +212,15 @@ private fun TitleScreen(
                     focusRequester = first,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+                    // Calm W8 (Ben 2026-12-02): how far the journey is, as the thin aqua line
+                    val far = (saved.route.size.toFloat() / saved.legs.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.github.damontecres.wholphin.ui.detail.title
+                            .CalmProgressBar(progress = far, width = 140.dp)
+                        Text("Land ${saved.route.size} of ${saved.legs}", color = EmberDim, fontSize = 14.sp)
+                    }
+                }
             }
             EmberButton(
                 if (saved != null) "New journey (starts over)" else "New journey",

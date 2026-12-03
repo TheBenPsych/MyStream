@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,14 @@ fun EmberPhoneScreen(vm: EmberViewModel) {
     DisposableEffect(client) {
         client.start()
         onDispose { client.stop() }
+    }
+    // Quick Join: the phone tapped Join on the bar, so it joins that TV as soon as it shows up
+    LaunchedEffect(tvs) {
+        if (view == null) {
+            com.github.damontecres.wholphin.services.QuickJoin
+                .pickTv(tvs) { it.name }
+                ?.let { client.join(it) }
+        }
     }
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),

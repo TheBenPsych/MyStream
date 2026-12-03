@@ -61,6 +61,8 @@ import com.github.damontecres.wholphin.services.ServerGame
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 /**
@@ -116,7 +118,11 @@ internal fun Leaderboards(
                         if (top.isEmpty()) {
                             listOf("No scores yet")
                         } else {
-                            top.mapIndexed { i, e -> "${listOf("🥇", "🥈", "🥉")[i]} ${e.name} ${shortScore(e.score)}" }
+                            // Calm W7 (Ben 2026-12-02): no medals, plain numbers
+                            top.mapIndexed { i, e ->
+                                val mark = if (GlowfinTheme.calm) "${i + 1}." else listOf("🥇", "🥈", "🥉")[i]
+                                "$mark ${e.name} ${shortScore(e.score)}"
+                            }
                         },
                     highlight = top.isNotEmpty(),
                 )
@@ -143,22 +149,44 @@ internal fun BoardPanel(
     content: @Composable () -> Unit,
 ) {
     val shape = BenflixShapes.Panel
+    // Calm W7 (Ben 2026-12-02): two plain lists, no coloured boxes or glow; the remote's half gets the raised grey
+    val calm = GlowfinTheme.calm
     Surface(
         onClick = {},
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, BenflixColors.Focus), shape = shape)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF16161A), focusedContainerColor = Color(0xFF1C1C22)),
+        border =
+            if (calm) {
+                ClickableSurfaceDefaults.border()
+            } else {
+                ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, BenflixColors.Focus), shape = shape))
+            },
+        colors =
+            if (calm) {
+                ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Glowfin.Raise)
+            } else {
+                ClickableSurfaceDefaults.colors(containerColor = Color(0xFF16161A), focusedContainerColor = Color(0xFF1C1C22))
+            },
         modifier = modifier,
     ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(colour.copy(alpha = .55f), Color(0xFF16161A), Color(0xFF16161A))))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .then(
+                    if (calm) {
+                        Modifier
+                    } else {
+                        Modifier.background(Brush.verticalGradient(listOf(colour.copy(alpha = .55f), Color(0xFF16161A), Color(0xFF16161A))))
+                    },
+                ).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Text(title, fontSize = BenflixType.rowName, fontWeight = FontWeight.Black, color = Color.White)
+            Text(
+                if (calm) title.replace(Regex("^[^A-Za-z]+"), "") else title,
+                fontSize = BenflixType.rowName,
+                fontWeight = if (calm) FontWeight.Medium else FontWeight.Black,
+                color = Color.White,
+            )
             Text(subtitle, fontSize = BenflixType.tag, color = BenflixColors.Soft, modifier = Modifier.padding(bottom = 4.dp))
             content()
         }
@@ -205,10 +233,11 @@ internal fun BoardLine(
                 Text(
                     text,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.Bold,
                     color =
                         when {
                             !highlight -> Color.White.copy(alpha = .5f)
+                            i == 0 && GlowfinTheme.calm -> Color.White
                             i == 0 -> Color(0xFFFFD54F)
                             else -> Color.White.copy(alpha = .9f)
                         },
@@ -345,6 +374,17 @@ internal fun SortChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+        // Calm W2 (Ben 2026-12-02): the same quiet tool line as the Movies grid: plain words, the one picked white,
+        // the remote's spot a white pill
+        com.github.damontecres.wholphin.ui.door.DoorChip(
+            label = text,
+            door = com.github.damontecres.wholphin.ui.theme.BenflixDoor.GAMES,
+            selected = selected,
+            onClick = onClick,
+        )
+        return
+    }
     val shape = RoundedCornerShape(20.dp)
     Surface(
         onClick = onClick,
