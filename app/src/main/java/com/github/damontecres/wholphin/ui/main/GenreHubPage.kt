@@ -294,6 +294,28 @@ fun GenreTile(
     modifier: Modifier = Modifier,
 ) {
     val shape = BenflixShapes.Card
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+        // Calm Q8 (Ben 2026-12-02): a real picture from your library with a dark fade and the white name, no tint
+        val art =
+            com.github.damontecres.wholphin.ui.search.rememberBrowseArt(
+                key = "genre-${genre.name}",
+                genres = listOf(genre.serverName),
+                types = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+            )
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(shape),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            border =
+                com.github.damontecres.wholphin.ui.door
+                    .doorFocusBorder(shape),
+            modifier = modifier.size(170.dp, 96.dp),
+        ) {
+            com.github.damontecres.wholphin.ui.search
+                .BrowseArtTile(name = genre.title, url = art)
+        }
+        return
+    }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),

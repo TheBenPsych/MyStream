@@ -498,6 +498,7 @@ const paintGenreArt = async (nav, q) => {
   };
   await Promise.all([one(), one(), one(), one()]);
 };
+B.paintGenreArt = paintGenreArt;
 const genreTile = (href, name) => `<a class="tile2" style="width:auto" data-g="${esc(name)}" href="${href}"><span class="tname">${esc(name)}</span></a>`;
 
 // The Anime page's Genres and tags tab: genres found in the anime libraries

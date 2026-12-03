@@ -48,6 +48,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 /*
@@ -115,12 +116,21 @@ internal fun LetterLine(
     val keys =
         listOfNotNull(onMic?.let { MIC }) + (if (numbers) NUMBERS else LETTERS) +
             listOf(SPACE, DELETE, if (numbers) TO_LETTERS else TO_NUMBERS)
+    // Calm Q1 (Ben 2026-12-02): the letters sit together on one dark strip with no outline round each key
+    val calm = GlowfinTheme.calm
     Row(
-        horizontalArrangement = Arrangement.spacedBy(KEY_GAP),
+        horizontalArrangement = Arrangement.spacedBy(if (calm) 2.dp else KEY_GAP),
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(KEY_HEIGHT)
+                .then(
+                    if (calm) {
+                        Modifier.background(Glowfin.Raise, CALM_STRIP_SHAPE).padding(CALM_STRIP_PAD)
+                    } else {
+                        Modifier
+                    },
+                )
                 // Ben 2026-12-01 ("very slow moving between letters"): the focus coming into the line from somewhere
                 // else (the side menu, the line under it, the results) lands on the key you were last on (the A the
                 // first time). This used to be a 400 ms timer on the whole page, which also caught quick presses
@@ -131,6 +141,7 @@ internal fun LetterLine(
         keys.forEachIndexed { index, key ->
             LetterKeyButton(
                 key = key,
+                calm = calm,
                 onClick = {
                     when (key.id) {
                         "mic" -> onMic?.invoke()
@@ -169,29 +180,38 @@ internal fun LetterLine(
 @Composable
 private fun RowScope.LetterKeyButton(
     key: LetterKey,
+    calm: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // Calm Q1: keys are just letters on the strip; the key you're on is white with a black letter, no ring, no glow.
+    // Mic, Space, Delete and 123 are soft grey so the letters read first.
+    val shape = if (calm) CALM_KEY_SHAPE else KEY_SHAPE
+    val idle = if (calm && key.wide) Glowfin.Dim else Glowfin.Text
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        shape = ClickableSurfaceDefaults.shape(KEY_SHAPE),
+        shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = Color.White.copy(alpha = .1f),
-                contentColor = Glowfin.Text,
+                containerColor = if (calm) Color.Transparent else Color.White.copy(alpha = .1f),
+                contentColor = idle,
                 focusedContainerColor = Color.White,
                 focusedContentColor = Glowfin.Ink,
                 pressedContainerColor = Color.White,
                 pressedContentColor = Glowfin.Ink,
             ),
         border =
-            ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color.White.copy(alpha = .12f)), shape = KEY_SHAPE),
-                focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = KEY_SHAPE),
-            ),
+            if (calm) {
+                ClickableSurfaceDefaults.border()
+            } else {
+                ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, Color.White.copy(alpha = .12f)), shape = KEY_SHAPE),
+                    focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = KEY_SHAPE),
+                )
+            },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier
@@ -204,7 +224,7 @@ private fun RowScope.LetterKeyButton(
             if (icon != null) {
                 BenflixIconImage(
                     icon,
-                    if (focused) Glowfin.Ink else Glowfin.Text,
+                    if (focused) Glowfin.Ink else idle,
                     16.dp,
                     contentDescription =
                         when (key.id) {
@@ -217,7 +237,13 @@ private fun RowScope.LetterKeyButton(
                 Text(
                     text = key.text.orEmpty(),
                     fontSize = if (key.wide) BenflixType.tag else BenflixType.body,
-                    fontWeight = if (key.wide) FontWeight.ExtraBold else FontWeight.Bold,
+                    fontWeight =
+                        when {
+                            calm && focused -> FontWeight.SemiBold
+                            calm -> FontWeight.Normal
+                            key.wide -> FontWeight.ExtraBold
+                            else -> FontWeight.Bold
+                        },
                     maxLines = 1,
                 )
             }
@@ -237,17 +263,20 @@ internal fun SearchPill(
     onClick: (() -> Unit)? = null,
 ) {
     val shape = BenflixShapes.Pill
+    // Calm Q1: the box is a plain dark pill with no outline; only the thin aqua line shows where letters go
+    val calm = GlowfinTheme.calm
+    val boxFill = if (calm) Glowfin.Raise else Color.White.copy(alpha = .12f)
     val inside: @Composable (Color) -> Unit = { ink ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         ) {
-            BenflixIconImage(BenflixIcon.SEARCH, ink, 16.dp)
+            BenflixIconImage(BenflixIcon.SEARCH, if (calm && ink == Glowfin.Text) Glowfin.Dim else ink, 16.dp)
             if (query.isEmpty()) {
                 Text(
                     text = "Search movies, shows, music, books and people",
-                    color = ink.copy(alpha = .62f),
+                    color = if (calm) Glowfin.Dim else ink.copy(alpha = .62f),
                     fontSize = BenflixType.body,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -273,8 +302,8 @@ internal fun SearchPill(
         Box(
             modifier
                 .height(PILL_HEIGHT)
-                .background(Color.White.copy(alpha = .12f), shape)
-                .border(1.dp, Color.White.copy(alpha = .2f), shape),
+                .background(boxFill, shape)
+                .then(if (calm) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = .2f), shape)),
         ) { inside(Glowfin.Text) }
         return
     }
@@ -284,16 +313,20 @@ internal fun SearchPill(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = Color.White.copy(alpha = .12f),
+                containerColor = boxFill,
                 contentColor = Glowfin.Text,
                 focusedContainerColor = Color.White,
                 focusedContentColor = Glowfin.Ink,
             ),
         border =
-            ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color.White.copy(alpha = .2f)), shape = shape),
-                focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = shape),
-            ),
+            if (calm) {
+                ClickableSurfaceDefaults.border()
+            } else {
+                ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, Color.White.copy(alpha = .2f)), shape = shape),
+                    focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = shape),
+                )
+            },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier.height(PILL_HEIGHT).onFocusChanged { focused = it.isFocused },
     ) { inside(if (focused) Glowfin.Ink else Glowfin.Text) }
@@ -322,7 +355,7 @@ internal fun RecentLine(
             item(key = "label") {
                 Text(
                     text = "Recent",
-                    color = Glowfin.Text.copy(alpha = .7f),
+                    color = if (GlowfinTheme.calm) Glowfin.Dim else Glowfin.Text.copy(alpha = .7f),
                     fontSize = BenflixType.small,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(end = 2.dp),
@@ -336,6 +369,12 @@ internal fun RecentLine(
             }
         }
         if (onBrowse != null) {
+            // Calm Q1: a thin divider keeps Browse apart from your recent searches
+            if (GlowfinTheme.calm && recent.isNotEmpty()) {
+                item(key = "divider") {
+                    Box(Modifier.padding(horizontal = 4.dp).size(width = 1.dp, height = 18.dp).background(Glowfin.Line))
+                }
+            }
             item(key = "browse") {
                 LinePill(text = AnnotatedString("Browse genres and moods"), onClick = onBrowse, ghost = true)
             }
@@ -362,6 +401,8 @@ internal fun FinishedNamesLine(
         items(names, key = { it }) { name ->
             LinePill(
                 text = withTypedBold(name, query),
+                // Calm Q2: the letters you typed in white, the rest of the name in grey (all black when you're on it)
+                calmText = { lit -> withTypedWhite(name, query, lit) },
                 onClick = { onPick(name) },
                 modifier = Modifier.onFocusChanged { if (it.isFocused) onTry(name) },
             )
@@ -378,28 +419,47 @@ internal fun LinePill(
     round: Boolean = false,
     ghost: Boolean = false,
     contentDescription: String? = null,
+    calmText: ((Boolean) -> AnnotatedString)? = null,
 ) {
     val shape = BenflixShapes.Pill
+    // Calm Q1/Q2: dark grey pills with no outline; the one you're on is plain white with black words
+    val calm = GlowfinTheme.calm
+    var lit by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (ghost) Color.Transparent else Glowfin.Ink.copy(alpha = .4f),
-                contentColor = if (round) Glowfin.Text.copy(alpha = .65f) else Glowfin.Text,
+                containerColor =
+                    when {
+                        calm -> Glowfin.Raise
+                        ghost -> Color.Transparent
+                        else -> Glowfin.Ink.copy(alpha = .4f)
+                    },
+                contentColor =
+                    when {
+                        round && calm -> Glowfin.Dim
+                        round -> Glowfin.Text.copy(alpha = .65f)
+                        else -> Glowfin.Text
+                    },
                 focusedContainerColor = Color.White,
                 focusedContentColor = Glowfin.Ink,
                 pressedContainerColor = Color.White,
                 pressedContentColor = Glowfin.Ink,
             ),
         border =
-            ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color.White.copy(alpha = if (ghost) .3f else .16f)), shape = shape),
-                focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = shape),
-            ),
+            if (calm) {
+                ClickableSurfaceDefaults.border()
+            } else {
+                ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, Color.White.copy(alpha = if (ghost) .3f else .16f)), shape = shape),
+                    focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = shape),
+                )
+            },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier
+                .onFocusChanged { lit = it.isFocused }
                 .height(LINE_HEIGHT)
                 .then(if (round) Modifier.width(LINE_HEIGHT) else Modifier)
                 .then(contentDescription?.let { d -> Modifier.semantics { this.contentDescription = d } } ?: Modifier),
@@ -409,9 +469,9 @@ internal fun LinePill(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = text,
+                text = if (calm && calmText != null) calmText(lit) else text,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (calm) (if (lit) FontWeight.Medium else FontWeight.Normal) else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -431,7 +491,7 @@ internal fun MicPill(
         shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = Color.White.copy(alpha = .12f),
+                containerColor = if (GlowfinTheme.calm) Glowfin.Raise else Color.White.copy(alpha = .12f),
                 contentColor = Glowfin.Text,
                 focusedContainerColor = Color.White,
                 focusedContentColor = Glowfin.Ink,
@@ -448,6 +508,9 @@ internal fun MicPill(
 /** TV, bottom right before you type: a phone with Glowfin open can type into the TV's Search */
 @Composable
 internal fun PhoneTypeHint(modifier: Modifier = Modifier) {
+    // Calm Q1: quiet grey words in the corner
+    val calm = GlowfinTheme.calm
+    val ink = if (calm) Glowfin.Dim else Glowfin.Text.copy(alpha = .62f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -456,13 +519,13 @@ internal fun PhoneTypeHint(modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .size(width = 11.dp, height = 18.dp)
-                .border(1.5.dp, Glowfin.Text.copy(alpha = .62f), RoundedCornerShape(3.dp)),
+                .border(1.5.dp, ink, RoundedCornerShape(3.dp)),
         )
         Text(
-            text = "Phone with Glowfin open? Type there",
-            color = Glowfin.Text.copy(alpha = .62f),
+            text = if (calm) "Type on your phone" else "Phone with Glowfin open? Type there",
+            color = ink,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
         )
     }
 }
@@ -474,3 +537,6 @@ internal val KEY_HEIGHT = 34.dp
 private val KEY_GAP = 3.dp
 private const val WIDE_WEIGHT = 1.45f
 private val KEY_SHAPE = RoundedCornerShape(7.dp)
+private val CALM_KEY_SHAPE = RoundedCornerShape(8.dp)
+private val CALM_STRIP_SHAPE = RoundedCornerShape(12.dp)
+private val CALM_STRIP_PAD = 3.dp

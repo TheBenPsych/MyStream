@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -84,6 +88,9 @@ import com.github.damontecres.wholphin.ui.onMain
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -434,6 +441,10 @@ fun SearchPage(
                     viewModel.lastOpened = it
                     viewModel.resultsWereFocused = isTv
                 },
+                onDidYouMean = { name ->
+                    keyboardController?.hide()
+                    pickSuggestion(name)
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -500,7 +511,7 @@ fun SearchPage(
                     text = "Browse genres and moods",
                     color = BenflixColors.Text,
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.ExtraBold,
                     modifier = Modifier.padding(start = 24.dp, bottom = 6.dp),
                 )
                 SearchStart(
@@ -521,7 +532,21 @@ fun SearchPage(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val overlap = LocalTopBarOverlap.current
                 // + 26dp for the score icons under the year and time (Ben 2026-11-24)
-                val topHeight = (maxHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp) + 26.dp
+                // Calm Q3 (Ben 2026-12-02, the fixed next-row-peek rule): the top has one fixed size worked out from
+                // the row under it, so long names or stories never push the rows and the next row always peeks in
+                val fixedTop = !KidsLook.on
+                val topHeight =
+                    if (fixedTop) {
+                        (maxHeight - SEARCH_ROW_BLOCK - SEARCH_ROW_PEEK).coerceIn(overlap + 170.dp, overlap + 230.dp)
+                    } else {
+                        (maxHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp) + 26.dp
+                    }
+                val topWords =
+                    if (fixedTop) {
+                        Modifier.height(topHeight - overlap - 10.dp).clipToBounds()
+                    } else {
+                        Modifier
+                    }
                 val linesTop = BOX_TOP + PILL_HEIGHT + 10.dp
                 val resultsTop = if (tucked) topHeight else linesTop + KEY_HEIGHT + 8.dp + LINE_HEIGHT + 14.dp
                 var brightArt by remember { mutableStateOf(false) }
@@ -537,7 +562,8 @@ fun SearchPage(
                             modifier =
                                 Modifier
                                     .padding(start = BenflixSpace.tvEdge, end = BenflixSpace.tvEdge, top = overlap + 2.dp)
-                                    .widthIn(max = 560.dp),
+                                    .widthIn(max = 560.dp)
+                                    .then(topWords),
                         )
                     } else {
                         DoorArtUrl(url = top.artUrl, onBright = { brightArt = it })
@@ -546,7 +572,8 @@ fun SearchPage(
                             modifier =
                                 Modifier
                                     .padding(start = BenflixSpace.tvEdge, end = BenflixSpace.tvEdge, top = overlap + 2.dp)
-                                    .widthIn(max = 560.dp),
+                                    .widthIn(max = 560.dp)
+                                    .then(topWords),
                         )
                     }
                 }
@@ -615,9 +642,9 @@ fun SearchPage(
                     if (query.isBlank()) {
                         Text(
                             text = "Results show here as you type",
-                            color = BenflixColors.Text.copy(alpha = .55f),
+                            color = if (GlowfinTheme.calm) Glowfin.Dim else BenflixColors.Text.copy(alpha = .55f),
                             fontSize = BenflixType.lead,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
                             modifier = Modifier.padding(start = BenflixSpace.tvEdge, top = resultsTop + 40.dp),
                         )
                         PhoneTypeHint(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp))
@@ -750,14 +777,30 @@ private fun SearchTopWords(
         if (focus.facts.isNotBlank()) {
             Text(
                 text = focus.facts,
-                color = BenflixColors.Text,
+                // Calm Q3: plain grey facts, like Home's top
+                color = if (GlowfinTheme.calm) BenflixColors.Soft else BenflixColors.Text,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (focus.ask) {
+        if (focus.ask && GlowfinTheme.calm) {
+            // Calm Q5 (Ben 2026-12-02): one small yellow dot beside "Not on Glowfin yet" (white once asked for)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(if (focus.asked) BenflixColors.Text else SEARCH_ASK_YELLOW, RoundedCornerShape(50)),
+                )
+                Text(
+                    text = if (focus.asked) "Asked for, on its way" else "Not on Glowfin yet · OK to ask for it",
+                    color = BenflixColors.Soft,
+                    fontSize = BenflixType.small,
+                    maxLines = 1,
+                )
+            }
+        } else if (focus.ask) {
             DoorTag(
                 text = if (focus.asked) "Asked for, on its way" else "Not on Glowfin yet · OK to ask for it",
                 yellow = !focus.asked,
@@ -806,6 +849,7 @@ fun SearchCombinedResults(
     restoreKey: String? = null,
     onRestored: () -> Unit = {},
     onOpened: (String) -> Unit = {},
+    onDidYouMean: (String) -> Unit = {},
 ) {
     if (askFor != null &&
         result is SearchResult.Success &&
@@ -833,6 +877,7 @@ fun SearchCombinedResults(
             restoreKey = restoreKey,
             onRestored = onRestored,
             onOpened = onOpened,
+            onDidYouMean = onDidYouMean,
             modifier = modifier,
         )
         return
@@ -841,11 +886,16 @@ fun SearchCombinedResults(
         SearchResult.NoQuery -> {}
 
         SearchResult.Searching -> {
-            SearchResultPlaceholder(
-                title = stringResource(R.string.results),
-                message = stringResource(R.string.searching),
-                modifier = modifier.padding(16.dp),
-            )
+            if (!KidsLook.on) {
+                // Calm Q9 (Ben 2026-12-02): grey shapes of the rows show at once, no spinner, no words (like Home)
+                SearchWaitingRows(modifier)
+            } else {
+                SearchResultPlaceholder(
+                    title = stringResource(R.string.results),
+                    message = stringResource(R.string.searching),
+                    modifier = modifier.padding(16.dp),
+                )
+            }
         }
 
         is SearchResult.Error -> {
@@ -958,6 +1008,30 @@ private fun <T : CardGridItem> SearchGrid(
     }
 }
 
+/** Calm Q9: two grey rows in the results' own shape while the first answer comes back */
+@Composable
+private fun SearchWaitingRows(modifier: Modifier = Modifier) {
+    val isTv = rememberIsTv()
+    val shape = RoundedCornerShape(8.dp)
+    val (w, h) = if (isTv) 104.dp to 156.dp else 100.dp to 150.dp
+    Column(
+        verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 16.dp),
+        modifier = modifier.padding(top = 8.dp).clipToBounds(),
+    ) {
+        repeat(2) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(start = if (isTv) 4.dp else 16.dp),
+            ) {
+                Box(Modifier.size(width = 120.dp, height = 16.dp).background(BenflixColors.Raised, RoundedCornerShape(6.dp)))
+                Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp)) {
+                    repeat(8) { Box(Modifier.size(width = w, height = h).background(BenflixColors.Raised, shape)) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SearchResultPlaceholder(
     title: String,
@@ -990,6 +1064,13 @@ private val SMALL_BOX = 190.dp
 /** Room left at the top right for the header's clock */
 private val CLOCK_ROOM = 184.dp
 private const val TOP_SHARE = 0.52f
+
+/** Calm Q3: one result row's height (name line, poster, gaps), and how much of the next row peeks in under it */
+private val SEARCH_ROW_BLOCK = 226.dp
+private val SEARCH_ROW_PEEK = 54.dp
+
+/** "Not on Glowfin yet" (the same yellow as the dot on Ask for it cards) */
+private val SEARCH_ASK_YELLOW = Color(0xFFF2B33D)
 private const val MAX_NAMES = 6
 private const val PREVIEW_DELAY_MS = 250L
 private const val FIRST_FOCUS_MS = 60L

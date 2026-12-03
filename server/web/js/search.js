@@ -11,6 +11,10 @@
 "use strict";
 
 const recentKey = () => "benflix.search." + B.me.id;
+// Calm Search (Ben 2026-12-02, batch 6): the same calm rules as the TV. Colours only on the calm look; the order and
+// the loading shapes on every theme (Kids keeps its own look).
+const CALM_GENRES = ["Action", "Comedy", "Animation", "Horror", "Science Fiction", "Drama", "Family", "Documentary", "Thriller", "Romance", "Fantasy", "Crime"];
+const KIDS_HIDE = ["Horror", "Thriller", "Crime"];
 // Design check (Ben 2026-11-24): Back from a result lands on the same results and the same card straight away,
 // instead of "Looking…" while everything is asked for again. The last results are kept for 10 minutes.
 let lastShown = null;
@@ -26,7 +30,7 @@ B.route(/^\/search/, async (m, nav) => {
   dtop.hidden = !box.value.trim();
   // The top describes the result you point at: library titles like Home, things to ask for like Requests
   const tmdbArt = (r) => (r && r.backdropPath ? `https://image.tmdb.org/t/p/w1280${r.backdropPath}` : "");
-  const plainDescribe = (x) => `<div class="dt-name"><div class="t">${esc(x.name)}</div></div><div class="meta">${x.sub ? `<span>${esc(x.sub)}</span>` : ""}</div>${x.ask ? `<div class="dt-tag sx-ask">${x.asked ? "Asked for, on its way" : "Not on Glowfin yet · click to ask for it"}</div>` : ""}`;
+  const plainDescribe = (x) => `<div class="dt-name"><div class="t">${esc(x.name)}</div></div><div class="meta">${x.sub ? `<span>${esc(x.sub)}</span>` : ""}</div>${x.ask ? `<div class="dt-tag sx-ask${x.asked ? " asked" : ""}">${x.asked ? "Asked for, on its way" : "Not on Glowfin yet · click to ask for it"}</div>` : ""}`;
   B.wireDescribe(null, {
     describe: (it) => (it._plain ? plainDescribe(it._plain) : it.mediaType ? B.rqDescribe(it) : B.describe(it)),
     art: (it) => (it._plain ? "" : it.mediaType ? tmdbArt(it) : B.backdrop(it, 1600)),
@@ -49,11 +53,22 @@ B.route(/^\/search/, async (m, nav) => {
     $("#skinds").innerHTML = "";
     dtop.hidden = true;
     // Opens nearly empty: recent searches as pills (each with ✕) and the Browse genres and moods pill
-    $("#sres").innerHTML = `<div class="wrap row sx-recent">${recent.length ? `<span class="dim sx-lab">Recent</span>` : ""}${recent.map((r) => `<span class="rchip"><button class="pill" data-recent="${esc(r)}">${esc(r)}</button><button class="pill rx" data-unrecent="${esc(r)}" title="Remove" aria-label="Remove ${esc(r)}">✕</button></span>`).join("")}<button class="pill ghost" data-browse>Browse genres and moods</button></div>
+    $("#sres").innerHTML = `<div class="wrap row sx-recent">${recent.length ? `<span class="dim sx-lab">Recent</span>` : ""}${recent.map((r) => `<span class="rchip"><button class="pill" data-recent="${esc(r)}">${esc(r)}</button><button class="pill rx" data-unrecent="${esc(r)}" title="Remove" aria-label="Remove ${esc(r)}">✕</button></span>`).join("")}${recent.length ? `<i class="sx-div" aria-hidden="true"></i>` : ""}<button class="pill ghost" data-browse>Browse genres and moods</button></div>
       <div class="wrap dim sx-empty">Results show here as you type</div>`;
   };
   // Browse genres and moods: moods, genres, channel types, consoles and Watch in order on their own view
   const browse = () => {
+    if (B.calmLayout()) {
+      // Calm Q8: Channel types and Consoles as dark pills on one line, then the genres as real pictures (no tint)
+      const gs = CALM_GENRES.filter((g) => !(kids && KIDS_HIDE.includes(g)));
+      $("#sres").innerHTML = `<section class="rowx"><h3>Browse genres and moods</h3>
+        <div class="sx-blinks">${kids ? "" : `<a class="pill" href="#/browse/movies/genres">Movie genres</a><a class="pill" href="#/browse/shows/genres">Show genres</a><a class="pill" href="#/live">Channel types</a><a class="pill" href="#/games">Consoles</a>`}</div>
+        <div class="grid sx-genres">${gs.map((g) => `<a class="tile2" data-g="${esc(g)}" href="#/grid/movies?genre=${enc(g)}&title=${enc(g === "Science Fiction" ? "Sci-fi" : g)}"><span class="tname">${esc(g === "Science Fiction" ? "Sci-fi" : g)}</span></a>`).join("")}</div></section>
+        <div class="wrap"><button class="pill ghost" data-unbrowse>‹ Back to Search</button></div>`;
+      if (B.paintGenreArt) B.paintGenreArt(nav, "IncludeItemTypes=Movie,Series");
+      const f = $("#sres .sx-blinks a, #sres .tile2"); if (f) f.focus();
+      return;
+    }
     $("#sres").innerHTML = `<section class="rowx"><h3>Browse genres and moods</h3><div class="tiles2">
         <a class="tile2" href="#/browse/movies/genres">Movie genres</a><a class="tile2" href="#/browse/shows/genres">Show genres</a>
         <a class="tile2" href="#/live">Channel types</a><a class="tile2" href="#/games">Consoles</a></div></section>
@@ -61,13 +76,20 @@ B.route(/^\/search/, async (m, nav) => {
     const f = $("#sres .tile2"); if (f) f.focus();
   };
   let games = null, seq = 0, lastAsk = [], lastDoors = [], plainSeq = 0;
+  // Calm Q9: rows that come back later join at the end for this search, so the row you're on never jumps
+  let arrival = { q: null, order: [] };
+  const skeleton = () => `<div class="sx-wait" aria-hidden="true">${[0, 1].map(() => `<div class="sx-wrow"><i class="sx-wname"></i><div class="sx-wstrip">${"<i></i>".repeat(8)}</div></div>`).join("")}</div>`;
   const plain = (x) => (x || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[(\[].*?[)\]]/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
   const run = async (text) => {
     const my = ++seq;
     const t = text.trim();
     if (!t) return before();
     dtop.hidden = false;
-    $("#best").innerHTML = `<span class="dim">Looking…</span>`;
+    if (B.calmLayout()) {
+      // Calm Q9: grey shapes of the rows at once, no "Looking…" (only when nothing is showing yet)
+      $("#best").innerHTML = "";
+      if (!$("#sres .srow")) $("#sres").innerHTML = skeleton();
+    } else $("#best").innerHTML = `<span class="dim">Looking…</span>`;
     const u = B.uid(), F = B.FIELDS;
     // Search speed (Ben 2026-11-21): everything is asked for at once. What Tower itself knows (movies, shows, music,
     // channels, books, people) is shown the moment it answers; Ask for it, plain-words results and the games list come
@@ -114,6 +136,8 @@ B.route(/^\/search/, async (m, nav) => {
     const typo = t.length >= 3 && !described.length && ![...movies, ...shows].some((x) => (x.Name || "").toLowerCase().includes(low)) ? best : null;
     // Plain-words searches say so; a typo offers the closest name
     if (more) $("#best").innerHTML = described.length ? `<span class="idea">Searching by idea</span> <b>${esc(words.label)}</b> <span class="dim">· ${described.length} found</span>`
+      // Calm Q6: grey words with the suggestion as a pill you can press (it searches that name)
+      : typo && B.isCalm() ? `<span class="dim">Did you mean</span> <button class="pill sg" data-sugg="${esc(typo.Name)}">${esc(typo.Name)}</button>`
       : typo ? `Did you mean <a href="${B.hrefOf(typo)}"><b>${esc(typo.Name)}</b></a>? <span class="dim">· ${esc([typo.Type === "Series" ? "Show" : "Movie", typo.ProductionYear].filter(Boolean).join(" · "))}</span>` : "";
     // Books and audiobooks on Tower: the name, author or series has the words
     const pt = plain(t);
@@ -141,7 +165,7 @@ B.route(/^\/search/, async (m, nav) => {
       const isAsk = /data-(m)?ask=/.test(attrs || "");
       const shape = round ? "rd" : square ? "sq" : "";
       return {
-        c: `<${tag} class="poster scard ${shape}" ${attrs || ""} title="${esc(name)}"><div class="im">${img ? `<img class="art" src="${img}" alt="" loading="lazy" decoding="async">` : `<div class="noart"><span class="nt">${esc(name)}</span></div>`}${isAsk ? `<span class="askp">${asked ? "Asked" : "Ask"}</span>` : ""}</div><div class="cap"><span class="nm">${esc(name)}</span><small>${esc(sub || "")}</small></div></${end}>`,
+        c: `<${tag} class="poster scard ${shape}" ${attrs || ""} title="${esc(name)}"><div class="im">${img ? `<img class="art" src="${img}" alt="" loading="lazy" decoding="async">` : `<div class="noart"><span class="nt">${esc(name)}</span></div>`}${isAsk ? `<span class="askp${asked ? " asked" : ""}">${asked ? "Asked" : "Ask"}</span>` : ""}</div><div class="cap"><span class="nm">${esc(name)}</span><small>${esc(sub || "")}</small></div></${end}>`,
         l: `<${tag} class="sline big" ${attrs || ""} title="${esc(name)}"><span class="pic ${square ? "sq" : ""}" ${img ? `style="background-image:url('${img}')"` : ""}></span><span class="txt"><b>${esc(name)}</b><small>${esc(sub || "")}</small>${asked ? `<em>Asked</em>` : ""}</span></${end}>`,
       };
     };
@@ -185,12 +209,18 @@ B.route(/^\/search/, async (m, nav) => {
       [games === null ? Object.assign({ wait: true }, DOORS.games) : DOORS.games, gl.map(gameLine)],
       ...(kids ? [] : [
         [{ name: "Books", color: "#7AA7FF" }, books.map(bookLine)],
-        [{ name: "Ask for it: movies and shows", short: "Ask for it", color: "#F1F2F5", wait: !more }, askTitles],
+        // Calm Q5: the row is named just "Ask for it" (the top says if it's a movie or a show)
+        [{ name: B.isCalm() ? "Ask for it" : "Ask for it: movies and shows", short: "Ask for it", color: "#F1F2F5", wait: !more }, askTitles],
         [{ name: "Ask for it: music", color: "#7AA7FF", quiet: true }, askMusic],
         [{ name: "People", color: "#9AA0AE" }, people.map(personLine)],
       ]),
     ];
     let full = rows.filter((d) => d[1].length);
+    if (B.calmLayout()) {
+      if (arrival.q !== t) arrival = { q: t, order: [] };
+      full.forEach((d) => { if (!arrival.order.includes(d[0].name)) arrival.order.push(d[0].name); });
+      full.sort((a, b) => arrival.order.indexOf(a[0].name) - arrival.order.indexOf(b[0].name));
+    }
     const none = rows.filter((d) => !d[1].length && !d[0].quiet && !d[0].wait);
     // Nothing on Glowfin (people aside): the Ask for it rows come first, and say so
     const isAsk = (d) => /^Ask for it/.test(d[0].name);
@@ -205,12 +235,15 @@ B.route(/^\/search/, async (m, nav) => {
     const MAX = 10;
     const row = ([door, list]) => `<section class="rowx srow${/^Ask for it/.test(door.name) ? " sx-askrow" : ""}" data-n="${esc(door.name)}" data-k="${esc(/^Ask for it/.test(door.name) ? "Ask for it" : door.name)}" style="--c:${/^Ask for it/.test(door.name) ? "#F2B33D" : door.color}"${kind && kind !== (/^Ask for it/.test(door.name) ? "Ask for it" : door.name) ? " hidden" : ""}><h3><i class="bar"></i>${esc(door.name)} <small class="dim">${list.length}</small>${list.length > MAX ? `<button class="more" data-seeall="${esc(door.name)}">See all ›</button>` : ""}</h3>
       <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>
-      <div class="strip">${list.slice(0, MAX).map((x) => x.c).join("")}${list.length > MAX ? `<button class="poster see" data-seeall="${esc(door.name)}">See all</button>` : ""}</div>
+      <div class="strip">${list.slice(0, MAX).map((x) => x.c).join("")}${list.length > MAX ? `<button class="poster see" data-seeall="${esc(door.name)}">See all<small class="sx-n">${list.length}</small></button>` : ""}</div>
       <button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button></section>`;
     // Still waiting and nothing to show yet: what's on screen stays until there is
     if (!more && !full.length) return;
     lastDoors = rows;
-    const html = `${askOnly ? `<div class="wrap dim sx-none">Nothing on Glowfin called “${esc(t)}”, so Ask for it comes first</div>` : ""}${!askOnly && full.length && none.length ? `<div class="wrap dim" style="margin:0;padding-top:10px;padding-bottom:10px">Nothing in ${none.map((d) => esc(d[0].short || d[0].name)).join(" · ")}</div>` : ""}
+    const calm = B.isCalm();
+    const noneNames = none.map((d) => esc(d[0].short || d[0].name));
+    const sentence = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
+    const html = `${askOnly ? `<div class="wrap dim sx-none">${calm ? `Nothing on Glowfin called “${esc(t)}” yet` : `Nothing on Glowfin called “${esc(t)}”, so Ask for it comes first`}</div>` : ""}${!askOnly && full.length && none.length ? `<div class="wrap dim sx-nothing" style="margin:0;padding-top:10px;padding-bottom:10px">Nothing in ${calm ? sentence(noneNames) + "." : noneNames.join(" · ")}</div>` : ""}
     ${full.map(row).join("")}
     ${!full.length ? `<div class="wrap empty">Nothing found for “${esc(t)}”. Check the spelling${kids ? "" : ", or ask for it on the Requests page"}.</div>` : ""}`;
     lastAsk = mAsk;
@@ -247,6 +280,11 @@ B.route(/^\/search/, async (m, nav) => {
   box.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { history.replaceState(null, "", "#/search?q=" + enc(box.value)); run(box.value); }, 250); };
   box.onkeydown = (e) => { if (e.key === "Enter") { remember(); const f = $("#sres .strip a, #sres .strip button"); if (f) f.focus(); } };
   $("#schips").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-sugg]");
+    if (!c) return;
+    box.value = c.dataset.sugg; remember(); history.replaceState(null, "", "#/search?q=" + enc(box.value)); run(box.value);
+  });
+  $("#best").addEventListener("click", (e) => {
     const c = e.target.closest("[data-sugg]");
     if (!c) return;
     box.value = c.dataset.sugg; remember(); history.replaceState(null, "", "#/search?q=" + enc(box.value)); run(box.value);
