@@ -34,6 +34,7 @@ import shutil
 import threading
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -42,6 +43,7 @@ from datetime import datetime, timezone
 LISTS_URL = "https://raw.githubusercontent.com/Anime-Lists/anime-lists/master/anime-list-master.xml"
 IDS_URL = "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json"
 ANILIST_URL = "https://graphql.anilist.co"
+JIKAN_URL = "https://api.jikan.moe/v4"  # MyAnimeList's free reader (no key): first source for every anime fact (Ben 2026-12-02)
 AFL_URL = "https://www.animefillerlist.com"
 EVERY = 600  # seconds between looks
 CHECK_AFTER = 180  # wait this long after a move before reading Jellyfin back
@@ -71,7 +73,7 @@ _log_lines = []
 _state = {}  # saved: moves, keep, picks, started, known movies, checks
 _lists = {"movies": {}, "shows": {}, "loaded": 0}  # tmdb movie -> entries; tvdb -> entries
 _ids = {}  # anidb -> {"anilist", "mal"}
-_fribb = {"anilist": {}, "tv": {}, "movie": {}, "tvdb": {}}  # AniList number <-> TheTVDB / TMDB numbers (watch order)
+_fribb = {"anilist": {}, "mal": {}, "tv": {}, "movie": {}, "tvdb": {}}  # AniList / MAL number <-> TheTVDB / TMDB numbers (watch order)
 _cache = {}  # (kind, key) -> (time, value)
 _view = {"rows": [], "ready": [], "pick": [], "waiting": [], "bad": [], "last": None, "problem": None}
 _status = {"busy": False}
@@ -305,18 +307,19 @@ def _load_lists(force=False):
     try:
         ids = json.loads(_get_url(IDS_URL, timeout=120))
         _ids.clear()
-        by_anilist, by_tv, by_movie, by_tvdb = {}, {}, {}, {}
+        by_anilist, by_mal, by_tv, by_movie, by_tvdb = {}, {}, {}, {}, {}
         for row in ids if isinstance(ids, list) else []:
             if row.get("anidb_id"):
                 _ids[int(row["anidb_id"])] = {"anilist": row.get("anilist_id"), "mal": row.get("mal_id")}
-            if not row.get("anilist_id"):
+            if not row.get("anilist_id") and not isinstance(row.get("mal_id"), int):
                 continue
             tmdb = row.get("themoviedb_id") if isinstance(row.get("themoviedb_id"), dict) else {}
             # Some rows give a list of numbers ("movie": [225745]); the first is the one
             tmdb = {k: (v[0] if isinstance(v, list) and v else v) for k, v in tmdb.items()}
             season = row.get("season") if isinstance(row.get("season"), dict) else {}
             slim = {
-                "anilist": int(row["anilist_id"]),
+                "anilist": int(row["anilist_id"]) if row.get("anilist_id") else None,
+                "mal": row.get("mal_id") if isinstance(row.get("mal_id"), int) else None,
                 "anidb": row.get("anidb_id"),
                 "tvdb": row.get("tvdb_id") if isinstance(row.get("tvdb_id"), int) else None,
                 "tvdb_season": season.get("tvdb") if isinstance(season.get("tvdb"), int) else None,
@@ -324,7 +327,10 @@ def _load_lists(force=False):
                 "tmdb_season": season.get("tmdb") if isinstance(season.get("tmdb"), int) else None,
                 "tmdb_movie": tmdb.get("movie") if isinstance(tmdb.get("movie"), int) else None,
             }
-            by_anilist[slim["anilist"]] = slim
+            if slim["anilist"]:
+                by_anilist[slim["anilist"]] = slim
+            if slim["mal"]:
+                by_mal[slim["mal"]] = slim
             if slim["tmdb_tv"]:
                 by_tv.setdefault(slim["tmdb_tv"], []).append(slim)
             if slim["tmdb_movie"]:
@@ -332,7 +338,7 @@ def _load_lists(force=False):
             if slim["tvdb"]:
                 by_tvdb.setdefault(slim["tvdb"], []).append(slim)
         with _lock:
-            _fribb.update({"anilist": by_anilist, "tv": by_tv, "movie": by_movie, "tvdb": by_tvdb})
+            _fribb.update({"anilist": by_anilist, "mal": by_mal, "tv": by_tv, "movie": by_movie, "tvdb": by_tvdb})
     except Exception as e:  # noqa: BLE001
         log(f"couldn't download the AniList number list ({e}); labels will say Not sure more often")
     log(f"anime lists read: {len(movies)} movies that belong to shows")
@@ -1531,6 +1537,184 @@ def _anilist_walk(root):
     return _cached("franchise", int(root), DAY, fetch)
 
 
+# ---------------------------------------------------------------- MyAnimeList first (Ben 2026-12-02)
+# Every anime fact starts at MyAnimeList (through Jikan, its free reader); AniList only fills in when MAL has
+# no entry or hasn't answered within 2 seconds. Tower keeps MAL's answers on disk (a week, a day for shows still
+# airing), so the app and Harbor never call MAL themselves and a title page never waits on it.
+
+MAL_TYPES = {"tv": "TV", "movie": "MOVIE", "ova": "OVA", "ona": "ONA", "special": "SPECIAL", "tv special": "SPECIAL", "music": "MUSIC", "cm": "MUSIC", "pv": "MUSIC"}
+MAL_LINKS = {
+    "sequel": "SEQUEL",
+    "prequel": "PREQUEL",
+    "parent story": "PARENT",
+    "full story": "PARENT",
+    "side story": "SIDE_STORY",
+    "alternative version": "ALTERNATIVE",
+    "spin-off": "SPIN_OFF",
+    "summary": "SUMMARY",
+}
+MAL_WAIT = 2.0  # seconds a title page waits for MAL before AniList answers instead
+_jikan_gate = threading.Lock()
+_jikan_last = [0.0]
+_mal_walks = {}  # MAL root -> thread walking it right now
+
+
+def _jikan(path):
+    """One Jikan answer, or None when MAL has no such entry. Spaced to stay under Jikan's 60 a minute."""
+    for attempt in range(3):
+        with _jikan_gate:
+            wait = 1.05 - (time.time() - _jikan_last[0])
+            if wait > 0:
+                time.sleep(wait)
+            _jikan_last[0] = time.time()
+        try:
+            return json.loads(_get_url(JIKAN_URL + path, timeout=20))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+                time.sleep(3 + attempt * 3)
+                continue
+            raise
+    return None
+
+
+def _minutes(text):
+    """ "24 min per ep" -> 24, "1 hr 47 min" -> 107 """
+    text = str(text or "")
+    hours = re.search(r"(\d+)\s*hr", text)
+    mins = re.search(r"(\d+)\s*min", text)
+    total = (int(hours.group(1)) * 60 if hours else 0) + (int(mins.group(1)) if mins else 0)
+    return total or None
+
+
+def _mal_shape(d):
+    """A Jikan anime entry in the same shape the watch order reads from AniList"""
+    kind = str(d.get("type") or "").lower()
+    fmt = MAL_TYPES.get(kind, "SPECIAL")
+    mins = _minutes(d.get("duration"))
+    if fmt == "TV" and mins and mins < 15:
+        fmt = "TV_SHORT"
+    english = d.get("title_english") or next((t.get("title") for t in d.get("titles") or [] if t.get("type") == "English"), None)
+    status = str(d.get("status") or "").lower()
+    start = ((d.get("aired") or {}).get("prop") or {}).get("from") or {}
+    jpg = (d.get("images") or {}).get("jpg") or {}
+    edges = []
+    for group in d.get("relations") or []:
+        rel = MAL_LINKS.get(str(group.get("relation") or "").strip().lower(), "OTHER")
+        for e in group.get("entry") or []:
+            if e.get("mal_id"):
+                edges.append({"relationType": rel, "node": {"id": int(e["mal_id"]), "type": "ANIME" if e.get("type") == "anime" else "MANGA"}})
+    return {
+        "id": int(d["mal_id"]),
+        "format": fmt,
+        "episodes": d.get("episodes"),
+        "duration": mins,
+        "status": "NOT_YET_RELEASED" if "not yet" in status else ("RELEASING" if "airing" in status and "finished" not in status else "FINISHED"),
+        "startDate": {"year": start.get("year"), "month": start.get("month"), "day": start.get("day")},
+        "title": {"romaji": d.get("title"), "english": english, "native": d.get("title_japanese")},
+        "coverImage": {"large": jpg.get("large_image_url") or jpg.get("image_url")},
+        "bannerImage": None,
+        "score": d.get("score"),
+        "relations": {"edges": edges},
+    }
+
+
+def _mal_entry(mal_id):
+    """One MAL anime, from Tower's saved copy when it's fresh enough, otherwise from Jikan (then saved)"""
+    name = f"mal/anime-{int(mal_id)}.json"
+    saved = _read(name)
+    if saved and saved.get("m"):
+        age = time.time() - (saved.get("at") or 0)
+        if age < (DAY if saved["m"].get("status") == "RELEASING" else WEEK):
+            return saved["m"]
+    try:
+        raw = _jikan(f"/anime/{int(mal_id)}/full")
+    except Exception as e:  # noqa: BLE001
+        log(f"MyAnimeList didn't answer for {mal_id} ({e})")
+        return (saved or {}).get("m")
+    data = (raw or {}).get("data")
+    if not data:
+        return (saved or {}).get("m")
+    m = _mal_shape(data)
+    if _dir:
+        os.makedirs(os.path.join(_dir, "mal"), exist_ok=True)
+    _write(name, {"at": time.time(), "m": m})
+    return m
+
+
+def _mal_walk_now(root):
+    """Every anime linked to `root` on MAL (sequels, side stories, retellings, spin-offs). Slow: Jikan is spaced."""
+    seen, todo = {}, [int(root)]
+    while todo and len(seen) < FRANCHISE_MAX:
+        nid = todo.pop(0)
+        m = _mal_entry(nid)
+        if not m:
+            if nid == int(root):
+                return {}
+            continue
+        seen[nid] = m
+        for edge in m["relations"]["edges"]:
+            node = edge["node"]
+            if node["type"] == "ANIME" and edge["relationType"] in FRANCHISE_FOLLOW and node["id"] not in seen and node["id"] not in todo:
+                todo.append(node["id"])
+    return seen
+
+
+def _mal_walk(root, wait=MAL_WAIT):
+    """The MAL franchise of `root` from Tower's saved copy, or a fresh walk if it finishes within `wait` seconds.
+    A walk that takes longer carries on in the background and is saved, so the next look gets MAL."""
+    root = int(root)
+    name = f"mal/walk-{root}.json"
+    saved = _read(name)
+    if saved and saved.get("ids") and time.time() - (saved.get("at") or 0) < DAY:
+        media = {}
+        for i in saved["ids"]:
+            m = (_read(f"mal/anime-{int(i)}.json") or {}).get("m")
+            if m:
+                media[int(i)] = m
+        if root in media:
+            return media
+    result = {}
+
+    def walk():
+        try:
+            media = _mal_walk_now(root)
+            if media:
+                _write(name, {"at": time.time(), "ids": sorted(media)})
+            result["media"] = media
+        except Exception as e:  # noqa: BLE001
+            log(f"MyAnimeList walk from {root} stopped ({e})")
+        finally:
+            with _lock:
+                _mal_walks.pop(root, None)
+
+    with _lock:
+        t = _mal_walks.get(root)
+        if t is None:
+            t = threading.Thread(target=walk, name=f"mal-{root}", daemon=True)
+            _mal_walks[root] = t
+            t.start()
+    t.join(wait)
+    return result.get("media") or None
+
+
+def mal_info(mal_id):
+    """One anime's MAL facts (English name, score, cover) for the app and Harbor: GET /api/specials/mal?id="""
+    m = _mal_entry(mal_id)
+    if not m:
+        return None
+    return {
+        "mal": m["id"],
+        "title": m["title"].get("english") or m["title"].get("romaji") or "",
+        "japanese": m["title"].get("native") or m["title"].get("romaji") or "",
+        "score": m.get("score"),
+        "cover": m["coverImage"].get("large") or "",
+        "kind": FORMAT_WORDS.get(m["format"], "Special"),
+        "year": m["startDate"].get("year"),
+    }
+
+
 def _edges(m):
     return [(e.get("relationType"), (e.get("node") or {}).get("id")) for e in (m.get("relations") or {}).get("edges") or []]
 
@@ -1636,11 +1820,19 @@ def _franchise_order(media, root):
 
 
 def _root_for(query):
-    """The AniList number to start from, from ?anilist=, ?tmdb=&kind=tv|movie or ?tvdb="""
+    """Where to start: {"mal": n, "anilist": n} (either may be None), from ?mal=, ?anilist=, ?tmdb=&kind=tv|movie or ?tvdb="""
     _load_lists()
     one = lambda k: (query.get(k) or [""])[0]  # noqa: E731
+
+    def both(row):
+        return {"mal": row.get("mal"), "anilist": row.get("anilist")} if row else None
+
+    if one("mal").isdigit():
+        mal = int(one("mal"))
+        return {"mal": mal, "anilist": (_fribb["mal"].get(mal) or {}).get("anilist")}
     if one("anilist").isdigit():
-        return int(one("anilist"))
+        anilist = int(one("anilist"))
+        return {"mal": (_fribb["anilist"].get(anilist) or {}).get("mal"), "anilist": anilist}
     rows = []
     if one("tmdb").isdigit():
         tmdb = int(one("tmdb"))
@@ -1650,18 +1842,18 @@ def _root_for(query):
         if not rows and kind != "tv":
             rows = _fribb["movie"].get(tmdb) or []
         if not rows and kind != "tv":
-            # Movies the Fribb list doesn't know: the anime lists say which AniDB entry, then AniList
+            # Movies the Fribb list doesn't know: the anime lists say which AniDB entry, then MAL / AniList
             for e in _lists["movies"].get(tmdb) or []:
-                anilist = (_ids.get(e["anidb"]) or {}).get("anilist")
-                if anilist:
-                    return int(anilist)
+                known = _ids.get(e["anidb"]) or {}
+                if known.get("mal") or known.get("anilist"):
+                    return {"mal": known.get("mal"), "anilist": known.get("anilist")}
     if not rows and one("tvdb").isdigit():
         rows = _fribb["tvdb"].get(int(one("tvdb"))) or []
     if not rows:
         return None
-    # The first season, if the show is split over several AniList entries
+    # The first season, if the show is split over several entries
     rows = sorted(rows, key=lambda r: (r.get("tmdb_season") in (None, 0), r.get("tmdb_season") or 99, r.get("tvdb_season") or 99))
-    return rows[0]["anilist"]
+    return both(rows[0])
 
 
 def _piece_state(row, fmt, token, in_movies, radarr, series, eps_for):
@@ -1713,13 +1905,13 @@ def _piece_state(row, fmt, token, in_movies, radarr, series, eps_for):
     return {"state": "unknown", "ask": None}
 
 
-def _special_by_name(m, ordered, p, series):
+def _special_by_name(m, ordered, p, series, key="anilist"):
     """An OVA or special the number lists don't know: look for it by name in the Specials of the nearest show"""
     names = [x for x in ((m.get("title") or {}).get("english"), (m.get("title") or {}).get("romaji")) if x]
     near = []
     at = ordered.index(p)
     for q in ordered[at::-1] + ordered[at + 1 :]:
-        row = _fribb["anilist"].get(q["id"])
+        row = _fribb[key].get(q["id"])
         if row and row.get("tvdb") and row["tvdb"] not in near:
             near.append(row["tvdb"])
     for tvdb in near[:2]:
@@ -1747,10 +1939,24 @@ def _special_by_name(m, ordered, p, series):
 def franchise(root, token=None):
     """The whole franchise of one anime, in watch order, with what's here"""
     _load_lists()
-    media = _anilist_walk(root)
+    if not isinstance(root, dict):
+        root = {"anilist": int(root), "mal": (_fribb["anilist"].get(int(root)) or {}).get("mal")}
+    # MyAnimeList first; AniList when MAL has no entry or is still being read (its walk carries on and is saved)
+    media, key = None, "mal"
+    if root.get("mal"):
+        media = _mal_walk(root["mal"])
+    if not media and root.get("anilist"):
+        key = "anilist"
+        try:
+            media = _anilist_walk(root["anilist"])
+        except Exception as e:  # noqa: BLE001
+            log(f"AniList didn't answer either ({e})")
+            media = None
     if not media:
-        return {"anime": False, "pieces": []}
-    ordered = _franchise_order(media, root)
+        building = bool(root.get("mal")) and root["mal"] in _mal_walks
+        return {"anime": bool(building), "building": building, "pieces": []}
+    root_id = int(root[key])
+    ordered = _franchise_order(media, root_id)
     ready = _arr_ready()
     radarr = _radarr_by_tmdb() if ready else {}
     series = _series_by_tvdb() if ready else {}
@@ -1767,10 +1973,10 @@ def franchise(root, token=None):
     for p in ordered:
         m = p["m"]
         fmt = m.get("format") or ""
-        row = _fribb["anilist"].get(p["id"])
+        row = _fribb[key].get(p["id"])
         st = _piece_state(row, fmt, token, in_movies, radarr, series, _episodes)
         if st["state"] == "unknown" and fmt not in ("TV", "TV_SHORT"):
-            st = _special_by_name(m, ordered, p, series) or st
+            st = _special_by_name(m, ordered, p, series, key) or st
         out_yet = m.get("status") not in ("NOT_YET_RELEASED",) and _when(m) <= now
         if not out_yet and st["state"] != "here":
             st = {"state": "soon", "ask": st.get("ask") if st.get("ask") and st["ask"]["kind"] != "special" else None}
@@ -1785,8 +1991,10 @@ def franchise(root, token=None):
         year = (m.get("startDate") or {}).get("year")
         out.append(
             {
-                "anilist": p["id"],
+                "anilist": p["id"] if key == "anilist" else ((row or {}).get("anilist") or 0),
+                "mal": p["id"] if key == "mal" else ((row or {}).get("mal") or 0),
                 "title": title,
+                "japanese": (m.get("title") or {}).get("native") or (m.get("title") or {}).get("romaji") or "",
                 "kind": FORMAT_WORDS.get(fmt, "Special"),
                 "format": fmt,
                 "year": year,
@@ -1801,7 +2009,7 @@ def franchise(root, token=None):
                 "tmdb": (row or {}).get("tmdb_movie") if fmt == "MOVIE" else (row or {}).get("tmdb_tv"),
                 "tvdb": (row or {}).get("tvdb"),
                 "season": (row or {}).get("tvdb_season"),
-                "root": p["id"] == int(root),
+                "root": p["id"] == root_id,
             }
         )
     # "Watch after": the story piece before each one
@@ -1818,7 +2026,8 @@ def franchise(root, token=None):
         "name": next((x["title"] for x in out if x["part"] == "story" and x["format"] in ("TV", "TV_SHORT")), out[0]["title"] if out else ""),
         "pieces": out,
         "story_missing": sum(1 for x in story if x["state"] == "missing" and x["ask"]),
-        "sources": "AniList (how the pieces connect), Fribb anime list (TheTVDB / TMDB numbers), Sonarr, Radarr, Jellyfin",
+        "source": "MyAnimeList" if key == "mal" else "AniList",
+        "sources": ("MyAnimeList" if key == "mal" else "AniList") + " (how the pieces connect), Fribb anime list (TheTVDB / TMDB numbers), Sonarr, Radarr, Jellyfin",
     }
 
 
@@ -1858,6 +2067,10 @@ def route(method, path, query, read_json, is_admin, is_kids):
                 for x in info["pieces"]:
                     x["ask"] = None
             return 200, info
+        if method == "GET" and path == "/api/specials/mal":
+            mal = (query.get("id") or [""])[0]
+            info = mal_info(int(mal)) if mal.isdigit() else None
+            return (200, info) if info else (404, {"error": "MyAnimeList has no such anime."})
         if method == "GET" and path == "/api/specials/show":
             tvdb = _tvdb_for(query)
             if not tvdb or not _arr_ready():
