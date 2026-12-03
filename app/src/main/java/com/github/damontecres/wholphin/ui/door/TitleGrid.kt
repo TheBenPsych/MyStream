@@ -2,18 +2,22 @@ package com.github.damontecres.wholphin.ui.door
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -34,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -48,6 +53,8 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
+import com.github.damontecres.wholphin.ui.components.GlowfinIcon
+import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
 import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -106,8 +113,9 @@ private sealed interface GridEntry {
 
 /**
  * Benflix redesign: the combined title grid used by All movies, All shows, See all and My List.
- * Slim chips (sort, Anime, Watching), a slim info line and a small search box on top; the grid has
- * headings that follow the sort (letters for A to Z). The chips are remembered per person.
+ * Calm M3 (Ben 2026-12-02): one quiet line of words on top (Search, sort, Anime, Watching) with the count on the
+ * right; the grid has plain headings that follow the sort, and A to Z letters down the right edge. The picks are
+ * remembered per person.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -125,6 +133,12 @@ fun TitleGrid(
     noun: Pair<String, String>? = null,
     /** Cards as big as the For you rows (fewer across) */
     bigCards: Boolean = false,
+    /** Calm M3: shown inside a page's tabs (Movies, Shows, Anime), where the tab already names it */
+    inTab: Boolean = false,
+    /** What an empty list says (My List tells you how to add something) */
+    emptyText: String? = null,
+    /** Calm M5: Collections says the lit box set's name and how many above the grid */
+    boxSetLine: Boolean = false,
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -187,140 +201,157 @@ fun TitleGrid(
     // Back from a title: the remote goes back to the poster that was opened, not to the top of the grid
     LaunchedEffect(Unit) { if (isTv && items.isNotEmpty() && !ReturnSpot.settle()) first.tryRequestFocus() }
 
+    // The poster the remote is on (Collections says its name and how many above the grid)
+    var lit by remember { mutableStateOf<BaseItem?>(null) }
     Column(modifier = modifier.fillMaxSize()) {
-        Text(
-            text = title,
-            color = BenflixColors.Text,
-            fontSize = BenflixType.rowName,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
-        )
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            contentPadding = PaddingValues(end = 16.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            item { GridChip(label = "Sort: ${sort.label}", onClick = { pickSort = true }) }
-            if (animeIds.isNotEmpty()) {
-                item {
-                    GridChip(
-                        label = anime.label,
-                        selected = anime != AnimeFilter.ALL,
-                        onClick = {
-                            anime = AnimeFilter.entries[(anime.ordinal + 1) % AnimeFilter.entries.size]
-                            save("anime", anime.name)
-                        },
-                    )
-                }
-            }
-            if (!movies) {
-                item {
-                    GridChip(
-                        label = watching.label,
-                        selected = watching != WatchingFilter.ALL,
-                        onClick = {
-                            watching = WatchingFilter.entries[(watching.ordinal + 1) % WatchingFilter.entries.size]
-                            save("watching", watching.name)
-                        },
-                    )
-                }
-            }
-            item { SearchBox(value = search, onValueChange = { search = it }) }
+        // Calm M3 (Ben 2026-12-02): inside a page's tabs the tab already says what this is, so no big title
+        if (!inTab) {
+            Text(
+                text = title,
+                color = BenflixColors.Text,
+                fontSize = BenflixType.rowName,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+            )
         }
         val count = shown.size
         val (one, many) = noun ?: if (movies) ("movie" to "movies") else ("show" to "shows")
         val word = if (count == 1) one else many
         val watched = remember(shown) { shown.count { it.data.userData?.played == true } }
-        Text(
-            text = "%,d %s · %,d watched · %s".format(count, word, watched, sort.label),
-            color = BenflixColors.Muted,
-            fontSize = BenflixType.small,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
-        )
-        if (letters.size > 1) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                contentPadding = PaddingValues(end = 16.dp),
-                modifier = Modifier.padding(bottom = 6.dp),
-            ) {
-                items(letters, key = { it.first }) { (letter, index) ->
-                    GridChip(
-                        label = letter,
-                        small = true,
-                        onClick = { scope.launch { gridState.scrollToItem(index) } },
-                    )
-                }
+        // Calm M3: the chips become one quiet line of words (Search, sort, Anime, Watching), only the one the remote is
+        // on turns into a white pill; the count sits small and grey on the right
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+        ) {
+            SearchWord(value = search, onValueChange = { search = it })
+            ToolWord(label = "${sort.label} \u25BE", onClick = { pickSort = true })
+            if (animeIds.isNotEmpty()) {
+                ToolWord(
+                    label = anime.label,
+                    on = anime != AnimeFilter.ALL,
+                    onClick = {
+                        anime = AnimeFilter.entries[(anime.ordinal + 1) % AnimeFilter.entries.size]
+                        save("anime", anime.name)
+                    },
+                )
             }
+            if (!movies) {
+                ToolWord(
+                    label = watching.label,
+                    on = watching != WatchingFilter.ALL,
+                    onClick = {
+                        watching = WatchingFilter.entries[(watching.ordinal + 1) % WatchingFilter.entries.size]
+                        save("watching", watching.name)
+                    },
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text =
+                    if (noun == null ||
+                        watched > 0
+                    ) {
+                        "%,d %s · %,d watched".format(count, word, watched)
+                    } else {
+                        "%,d %s".format(count, word)
+                    },
+                color = BenflixColors.Soft,
+                fontSize = BenflixType.small,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
+                modifier = Modifier.padding(end = 16.dp),
+            )
+        }
+        if (boxSetLine && isTv) {
+            // Calm M5: the box set the remote is on, and how many of it you've watched, in one line above the grid
+            BoxSetLine(lit)
         }
         if (shown.isEmpty()) {
             Text(
-                text = if (items.isEmpty()) "Nothing here yet" else "Nothing matches",
-                color = BenflixColors.Muted,
+                text = if (items.isEmpty()) emptyText ?: "Nothing here yet" else "Nothing matches",
+                color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = 16.dp).widthIn(max = 640.dp),
             )
             return@Column
         }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val columns =
-                when {
-                    // The For you rows' card size: 120dp on TVs, about 3.5 across on phones
-                    bigCards && isTv -> ((maxWidth + 12.dp) / (BIG_CARD + 12.dp)).toInt().coerceIn(4, 8)
+        Row(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                val columns =
+                    when {
+                        // The For you rows' card size: 120dp on TVs, about 3.5 across on phones
+                        bigCards && isTv -> ((maxWidth + 12.dp) / (BIG_CARD + 12.dp)).toInt().coerceIn(4, 8)
 
-                    bigCards -> ((maxWidth / 128.dp).toInt()).coerceIn(2, 6)
+                        bigCards -> ((maxWidth / 128.dp).toInt()).coerceIn(2, 6)
 
-                    isTv -> 8
+                        isTv -> 8
 
-                    else -> ((maxWidth / 110.dp).toInt()).coerceIn(3, 8)
-                }
-            val width = (maxWidth - 12.dp * (columns - 1) - 8.dp) / columns
-            val firstTitle = remember(entries) { entries.indexOfFirst { it is GridEntry.Title } }
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Fixed(columns),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp, end = 8.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                // Speed check (Ben 2026-11-28): one list of entries instead of one entry per poster, so a library
-                // of thousands isn't registered title by title every time the sort or the search box changes
-                items(
-                    count = entries.size,
-                    key = { index ->
+                        else -> ((maxWidth / 110.dp).toInt()).coerceIn(3, 8)
+                    }
+                val width = (maxWidth - 12.dp * (columns - 1) - 8.dp) / columns
+                val firstTitle = remember(entries) { entries.indexOfFirst { it is GridEntry.Title } }
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Fixed(columns),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp, end = 8.dp, start = 4.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    // Speed check (Ben 2026-11-28): one list of entries instead of one entry per poster, so a library
+                    // of thousands isn't registered title by title every time the sort or the search box changes
+                    items(
+                        count = entries.size,
+                        key = { index ->
+                            when (val entry = entries[index]) {
+                                is GridEntry.Heading -> "h-${entry.text}-$index"
+                                is GridEntry.Title -> entry.item.id.toString()
+                            }
+                        },
+                        span = { index -> if (entries[index] is GridEntry.Heading) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                        contentType = { index -> if (entries[index] is GridEntry.Heading) "heading" else "title" },
+                    ) { index ->
                         when (val entry = entries[index]) {
-                            is GridEntry.Heading -> "h-${entry.text}-$index"
-                            is GridEntry.Title -> entry.item.id.toString()
-                        }
-                    },
-                    span = { index -> if (entries[index] is GridEntry.Heading) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-                    contentType = { index -> if (entries[index] is GridEntry.Heading) "heading" else "title" },
-                ) { index ->
-                    when (val entry = entries[index]) {
-                        is GridEntry.Heading -> {
-                            Text(
-                                text = entry.text,
-                                color = BenflixColors.Soft,
-                                fontSize = BenflixType.lead,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
-
-                        is GridEntry.Title -> {
-                            Box(contentAlignment = Alignment.TopCenter) {
-                                DoorPoster(
-                                    item = entry.item,
-                                    width = width,
-                                    showName = !isTv,
-                                    onClick = { onClick(entry.item) },
-                                    stripes = isTv,
-                                    modifier = if (index == firstTitle) Modifier.focusRequester(first) else Modifier,
+                            is GridEntry.Heading -> {
+                                // Calm M3: headings ("This week", "A", "1990s") are plain white words
+                                Text(
+                                    text = entry.text,
+                                    color = BenflixColors.Text,
+                                    fontSize = BenflixType.lead,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(top = 8.dp),
                                 )
                             }
+
+                            is GridEntry.Title -> {
+                                Box(contentAlignment = Alignment.TopCenter) {
+                                    DoorPoster(
+                                        item = entry.item,
+                                        width = width,
+                                        showName = !isTv,
+                                        onClick = { onClick(entry.item) },
+                                        stripes = isTv,
+                                        onFocus = if (boxSetLine) ({ lit = entry.item }) else null,
+                                        modifier = if (index == firstTitle) Modifier.focusRequester(first) else Modifier,
+                                    )
+                                }
+                            }
                         }
+                    }
+                }
+            }
+            if (letters.size > 1) {
+                // Calm M3: A to Z letters sit down the right edge in grey
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                    modifier = Modifier.width(LETTERS_WIDTH).fillMaxHeight(),
+                ) {
+                    items(letters, key = { it.first }) { (letter, index) ->
+                        LetterWord(letter = letter, onClick = { scope.launch { gridState.scrollToItem(index) } })
                     }
                 }
             }
@@ -463,12 +494,12 @@ private fun headingFor(
         }
     }
 
+/** Calm M3: one quiet word in the grid's tool line; the remote turns it into a white pill with black words */
 @Composable
-private fun GridChip(
+private fun ToolWord(
     label: String,
     onClick: () -> Unit,
-    selected: Boolean = false,
-    small: Boolean = false,
+    on: Boolean = false,
 ) {
     val shape = BenflixShapes.Pill
     Surface(
@@ -476,53 +507,65 @@ private fun GridChip(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) BenflixColors.Text else BenflixColors.Raised,
-                contentColor = if (selected) BenflixColors.Tray else BenflixColors.Text,
-                focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-                pressedContainerColor = BenflixColors.Text,
-                pressedContentColor = BenflixColors.Tray,
+                containerColor = Color.Transparent,
+                contentColor = if (on) BenflixColors.Text else BenflixColors.Soft,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
             ),
-        border = doorFocusBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(
             text = label,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = if (small) 10.dp else 14.dp, vertical = if (small) 4.dp else 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
 }
 
+/** Calm M3: Search is a word with the search icon, not a box; it opens the same keyboard */
 @Composable
-private fun SearchBox(
+private fun SearchWord(
     value: String,
     onValueChange: (String) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Pill
+    val ink =
+        if (focused) {
+            BenflixColors.OnFocusFill
+        } else if (value.isNotEmpty()) {
+            BenflixColors.Text
+        } else {
+            BenflixColors.Soft
+        }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        textStyle = TextStyle(color = BenflixColors.Text, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold),
-        cursorBrush = SolidColor(BenflixColors.Text),
+        textStyle = TextStyle(color = ink, fontSize = BenflixType.small, fontWeight = FontWeight.Medium),
+        cursorBrush = SolidColor(ink),
         modifier =
             Modifier
-                .width(180.dp)
+                .width(if (focused || value.isNotEmpty()) 190.dp else 110.dp)
                 .onFocusChanged { focused = it.isFocused }
-                .background(BenflixColors.Raised, shape)
-                .border(if (focused) 3.dp else 1.dp, if (focused) BenflixColors.Focus else BenflixColors.Line, shape),
+                .background(if (focused) BenflixColors.FocusFill else Color.Transparent, shape),
         decorationBox = { inner ->
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                GlowfinIconImage(GlowfinIcon.SEARCH, color = ink, size = 15.dp)
                 Box {
                     if (value.isEmpty()) {
                         Text(
-                            "Search this list",
-                            color = BenflixColors.Muted,
+                            "Search",
+                            color = ink,
                             fontSize = BenflixType.small,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -535,7 +578,74 @@ private fun SearchBox(
     )
 }
 
+/** Calm M3: one letter down the right edge; the remote turns it white */
+@Composable
+private fun LetterWord(
+    letter: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = BenflixColors.Soft,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = Modifier.size(LETTERS_WIDTH - 4.dp, 20.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Text(text = letter, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * Calm M5 (Ben 2026-12-02): the box set the remote is on, with "3 movies · 2 watched", in one line above the grid.
+ * Always the same height, so the grid never moves. No names under the covers.
+ */
+@Composable
+private fun BoxSetLine(item: BaseItem?) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().height(28.dp).padding(start = 4.dp),
+    ) {
+        if (item == null) return@Row
+        Text(
+            text = item.title.orEmpty(),
+            color = BenflixColors.Text,
+            fontSize = BenflixType.body,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        boxSetCount(item)?.let {
+            Text(text = it, color = BenflixColors.Soft, fontSize = BenflixType.small, maxLines = 1)
+        }
+    }
+}
+
+/** "3 movies · 2 watched" for a box set (just "3 movies" when nothing is watched yet) */
+internal fun boxSetCount(item: BaseItem): String? {
+    val total = item.data.childCount ?: return null
+    if (total <= 0) return null
+    val unwatched = item.data.userData?.unplayedItemCount
+    val watched = if (unwatched != null) (total - unwatched).coerceIn(0, total) else 0
+    val movies = if (total == 1) "1 movie" else "$total movies"
+    return if (watched > 0) "$movies · $watched watched" else movies
+}
+
 private const val PREFS = "benflix-grid"
+
+/** Calm M3: the A to Z letters down the right edge */
+private val LETTERS_WIDTH = 26.dp
 
 /** A For you row card's width on TVs */
 private val BIG_CARD = 120.dp

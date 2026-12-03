@@ -31,6 +31,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 
@@ -40,6 +41,8 @@ fun DoorBrowsePage(
     destination: Destination.DoorBrowse,
     preferences: UserPreferences,
     modifier: Modifier = Modifier,
+    /** Calm M3: shown inside the page's tabs, which already name it */
+    inTab: Boolean = false,
     viewModel: DoorViewModel = hiltViewModel(key = "browse-${destination.door}-${destination.what}"),
 ) {
     val door = BenflixDoor.entries.firstOrNull { it.name == destination.door } ?: BenflixDoor.MOVIES
@@ -47,24 +50,24 @@ fun DoorBrowsePage(
     val movies = door == BenflixDoor.MOVIES
     when (destination.what) {
         DoorViewModel.BROWSE_ALL -> {
-            AllTitlesPage(door, movies, viewModel, modifier)
+            AllTitlesPage(door, movies, viewModel, modifier, inTab)
             return
         }
 
         // Glowfin Anime page: its Shows and Movies tabs
         DoorViewModel.BROWSE_ANIME_SHOWS -> {
-            AllTitlesPage(door, false, viewModel, modifier)
+            AllTitlesPage(door, false, viewModel, modifier, inTab)
             return
         }
 
         DoorViewModel.BROWSE_ANIME_MOVIES -> {
-            AllTitlesPage(door, true, viewModel, modifier)
+            AllTitlesPage(door, true, viewModel, modifier, inTab)
             return
         }
 
         // Ben 2026-11-18: every movie box set, one card each (opens to its movies)
         DoorViewModel.BROWSE_COLLECTIONS -> {
-            BoxSetsPage(door, viewModel, modifier)
+            BoxSetsPage(door, viewModel, modifier, inTab)
             return
         }
     }
@@ -97,8 +100,14 @@ fun DoorBrowsePage(
             DoorViewModel.BROWSE_STUDIOS -> if (movies) "Studios" else "Networks"
             else -> "Collections"
         }
+    // Calm M8 (Ben 2026-12-02): Anime's Genres and tags: calm genre cards, then every tag as a plain pill
+    if (anime && destination.what == DoorViewModel.BROWSE_GENRES) {
+        AnimeGenresTags(lib, viewModel, modifier)
+        return
+    }
     Column(modifier = modifier.fillMaxSize()) {
-        PageTitle(title)
+        // Calm M3: inside the page's tabs the tab already names it
+        if (!inTab) PageTitle(title)
         val content = Modifier.fillMaxSize()
         when (destination.what) {
             DoorViewModel.BROWSE_GENRES -> {
@@ -143,6 +152,7 @@ private fun AllTitlesPage(
     movies: Boolean,
     viewModel: DoorViewModel,
     modifier: Modifier = Modifier,
+    inTab: Boolean = false,
 ) {
     // Speed check (Ben 2026-11-28): the list from a moment ago shows at once (also when you come Back from a title);
     // Tower is only asked again when that list is more than half a minute old, and the answer swaps in quietly
@@ -178,6 +188,7 @@ private fun AllTitlesPage(
         modifier = modifier,
         // Ben 2026-11-18: Anime's Shows and Movies tabs use the same big cards as its For you rows
         bigCards = anime,
+        inTab = inTab,
     )
 }
 
@@ -187,6 +198,7 @@ private fun BoxSetsPage(
     door: BenflixDoor,
     viewModel: DoorViewModel,
     modifier: Modifier = Modifier,
+    inTab: Boolean = false,
 ) {
     val kept = remember(door) { viewModel.keptBoxSets() }
     var loaded by remember(door) { mutableStateOf(kept?.items) }
@@ -207,6 +219,8 @@ private fun BoxSetsPage(
         onClick = { viewModel.navigationManager.navigateTo(it.destination()) },
         modifier = modifier,
         noun = "collection" to "collections",
+        inTab = inTab,
+        boxSetLine = true,
     )
 }
 
@@ -215,6 +229,8 @@ private fun BoxSetsPage(
 fun DoorRowGridPage(
     destination: Destination.DoorRowGrid,
     modifier: Modifier = Modifier,
+    /** Calm M3: shown inside the page's tabs (My List), which already name it */
+    inTab: Boolean = false,
     viewModel: DoorViewModel = hiltViewModel(key = "grid-${destination.door}-${destination.key}"),
 ) {
     val door = BenflixDoor.entries.firstOrNull { it.name == destination.door } ?: BenflixDoor.MOVIES
@@ -252,8 +268,19 @@ fun DoorRowGridPage(
         onClick = { viewModel.navigationManager.navigateTo(it.destination()) },
         modifier = modifier,
         noun = if (history) "title" to "titles" else null,
+        inTab = inTab,
+        // Calm M7 (Ben 2026-12-02): an empty My List says how to add something, in one sentence
+        emptyText = if (mine) myListEmpty(rememberIsTv()) else null,
     )
 }
+
+/** Calm M7: what an empty My List says (a remote holds OK, a finger holds the poster) */
+internal fun myListEmpty(tv: Boolean): String =
+    if (tv) {
+        "Nothing on your list yet. Press and hold OK on any poster and pick Add to My List."
+    } else {
+        "Nothing on your list yet. Press and hold any poster and pick Add to My List."
+    }
 
 @Composable
 private fun PageTitle(title: String) {

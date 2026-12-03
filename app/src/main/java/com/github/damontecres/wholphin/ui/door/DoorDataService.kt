@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
@@ -781,6 +782,49 @@ class DoorDataService
                     limit = ROW,
                 ),
             )
+
+        /** Calm M8 (Ben 2026-12-02): every tag used in these libraries, A to Z (Anime's Genres and tags) */
+        suspend fun tags(
+            userId: UUID,
+            parentIds: List<UUID>,
+        ): List<String> =
+            safe {
+                parentIds
+                    .flatMap { parentId ->
+                        api.filterApi
+                            .getQueryFiltersLegacy(
+                                userId = userId,
+                                parentId = parentId,
+                                includeItemTypes = listOf(BaseItemKind.SERIES, BaseItemKind.MOVIE),
+                            ).content.tags
+                            .orEmpty()
+                    }.map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinctBy { it.lowercase() }
+                    .sortedBy { it.lowercase() }
+            }
+
+        /** Calm M8: the shows and movies in these libraries with one tag, A to Z */
+        suspend fun withTag(
+            userId: UUID,
+            parentIds: List<UUID>,
+            tag: String,
+        ): List<BaseItem> =
+            fromLibraries(parentIds) { parentId ->
+                GetItemsRequest(
+                    userId = userId,
+                    parentId = parentId,
+                    includeItemTypes = listOf(BaseItemKind.SERIES, BaseItemKind.MOVIE),
+                    recursive = true,
+                    tags = listOf(tag),
+                    sortBy = listOf(ItemSortBy.SORT_NAME),
+                    sortOrder = listOf(SortOrder.ASCENDING),
+                    fields = SlimItemFields,
+                    enableUserData = true,
+                    limit = EVERYTHING_LIMIT,
+                )
+            }.distinctBy { it.id }
+                .sortedBy { it.sortName.ifBlank { it.name.orEmpty() }.lowercase() }
 
         /** Every title in these libraries for the All movies / All shows grid (no stories, to stay light) */
         suspend fun everything(

@@ -70,6 +70,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BluePurpleLook
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
@@ -176,7 +177,12 @@ internal fun DoorArtUrl(
             }
         }
     }
-    if (calm) {
+    // Calm D1 (Ben 2026-12-03): every layout goes to every theme, so the picture sits up and right on all of them
+    // (Kids keeps its own look until its own batch). The fades use the theme's own background colour.
+    if (!KidsLook.on) {
+        val ink = Glowfin.Ink
+        val boxLeft = remember(ink) { boxLeft(ink) }
+        val boxBottom = remember(ink) { boxBottom(ink) }
         // Picture up and right (Ben 2026-12-02): the whole picture sits in the top right corner, sized to the space
         // above the rows, instead of filling the screen with its bottom half hidden under the rows. It fades into
         // black on the left (behind the words) and at the bottom (into the rows). Same on every browsing tab.
@@ -195,8 +201,8 @@ internal fun DoorArtUrl(
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
                         drawContent()
-                        drawRect(BOX_LEFT)
-                        drawRect(BOX_BOTTOM)
+                        drawRect(boxLeft)
+                        drawRect(boxBottom)
                         // a soft shade in the top right corner so the clock stays easy to read
                         drawRect(
                             Brush.radialGradient(
@@ -247,9 +253,11 @@ internal fun DoorInfo(
     brightArt: Boolean,
     modifier: Modifier = Modifier,
     name: String = item.title.orEmpty(),
+    /** The space between the lines (For you on Movies, Shows and Anime is a little tighter: its tabs take room) */
+    gap: Dp = 6.dp,
 ) {
     val edge = if (brightArt) WORD_EDGE else SOFT_EDGE
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(gap), modifier = modifier) {
         DoorName(name, easy = easy, edge = edge)
         val facts = remember(item) { doorFacts(item) }
         if (facts.isNotEmpty()) {
@@ -280,7 +288,8 @@ internal fun DoorInfo(
                 text = story,
                 color = STORY,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Light,
+                // Calm C1 (Ben 2026-12-03): Lexend Light only from 18 up; the story is normal weight
+                fontWeight = if (BenflixType.body.value >= 18f) FontWeight.Light else FontWeight.Normal,
                 lineHeight = BenflixType.body * 1.4f,
                 style = TextStyle(shadow = edge),
                 maxLines = 2,
@@ -518,19 +527,19 @@ private const val ART_BOX_RATIO = 16f / 9f
 private const val ART_BOX_MAX_WIDTH = .62f
 
 /** The picture box melts into black on its left side, behind the words */
-private val BOX_LEFT =
+private fun boxLeft(ink: Color) =
     Brush.horizontalGradient(
-        0f to Color.Black,
-        .18f to Color.Black.copy(alpha = .55f),
+        0f to ink,
+        .18f to ink.copy(alpha = .55f),
         .42f to Color.Transparent,
     )
 
 /** ...and at its bottom, into the rows */
-private val BOX_BOTTOM =
+private fun boxBottom(ink: Color) =
     Brush.verticalGradient(
         .62f to Color.Transparent,
-        .9f to Color.Black.copy(alpha = .85f),
-        1f to Color.Black,
+        .9f to ink.copy(alpha = .85f),
+        1f to ink,
     )
 
 /** The same shade for the other themes, in the theme's own background colour (Ben 2026-11-28: no purple on Slate or Classic) */

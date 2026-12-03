@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.nav
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -249,9 +251,14 @@ private fun SheetRow(
     }
 }
 
-/** The phone's More sheet: the doors that aren't tabs, Search, Requests, My List and your profile */
+/**
+ * Calm X1 (Ben 2026-12-02, built with batch 4 so every later batch has it): the phone's More tab is a full calm page
+ * instead of a sheet. A Search box on top (on phones Search lives here), then every other place as a plain line, with a
+ * grey word on the right when something needs you ("2 waiting"), then your picture and name, which opens your page
+ * (Settings and the Server page live there). The bottom bar stays: Home, Movies, Shows, Anime, More.
+ */
 @Composable
-fun PhoneMoreSheet(
+fun PhoneMorePage(
     doors: List<BenflixDoor>,
     showSearch: Boolean,
     showRequests: Boolean,
@@ -261,79 +268,135 @@ fun PhoneMoreSheet(
     user: JellyfinUser,
     userImageUrl: String?,
     userName: String,
-    minutesWatched: Long?,
-    /** Ben 2026-11-18: tapping your picture opens the Me page (Settings, Help and the rest live there). Null = Kids/Guest */
+    /** Tapping your picture opens the Me page (Settings, Help and the rest live there). Null = Kids/Guest */
     onMe: (() -> Unit)?,
     /** Ben 2026-11-18 (approved update-button-1): Update is the first line when a new version is ready */
     onUpdate: (() -> Unit)? = null,
     onDoor: (BenflixDoor) -> Unit,
     onSearch: () -> Unit,
-    /** Glowfin: Anime has its own spot (null = hidden, like Kids' easy mode) */
+    /** Glowfin: Anime has its own spot here only when it isn't on the bar (null = not here) */
     onAnime: (() -> Unit)? = null,
     onRequests: () -> Unit,
     onMyList: () -> Unit,
     onSwitchProfile: () -> Unit,
-    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    BenflixPanelDialog(onDismissRequest = onDismiss) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.verticalScroll(rememberScrollState()),
-        ) {
-            if (onUpdate != null) {
-                SheetRow(BenflixIcon.DOWNLOAD, "Update", Glowfin.Aqua, "New version", onUpdate)
-            }
-            if (showSearch) SheetRow(null, "Search", BenflixColors.Soft, null, onSearch, glowIcon = GlowfinIcon.SEARCH)
-            if (onAnime != null) SheetRow(null, "Anime", BenflixColors.Soft, null, onAnime, glowIcon = GlowfinIcon.ANIME)
-            doors.forEach { door ->
-                SheetRow(null, door.title, BenflixColors.Soft, null, { onDoor(door) }, glowIcon = door.glowIcon())
-            }
-            if (showRequests) {
-                SheetRow(null, "Requests", BenflixColors.Soft, requestsNote, onRequests, glowIcon = GlowfinIcon.REQUESTS)
-            }
-            if (showMyList) SheetRow(BenflixIcon.HEART, "My List", BenflixColors.Soft, null, onMyList)
-            Box(
-                Modifier
-                    .padding(vertical = 8.dp)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(BenflixColors.Line),
-            )
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier =
+            modifier
+                .background(Glowfin.Ink)
+                // (a tap on an empty spot stays on this page, never reaching the page underneath)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = "More",
+            color = BenflixColors.Text,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+        )
+        if (showSearch) {
+            // On phones Search lives here: a plain box that opens the search page
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier =
                     Modifier
-                        .then(if (onMe != null) Modifier.clickable(onClick = onMe) else Modifier)
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .height(44.dp)
+                        .background(Glowfin.Deep, BenflixShapes.Pill)
+                        .clickable(onClick = onSearch)
+                        .padding(horizontal = 14.dp),
             ) {
-                UserIconCardImage(
-                    id = user.id,
-                    name = userName,
-                    imageUrl = userImageUrl,
-                    modifier = Modifier.size(44.dp),
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = userName,
-                        color = BenflixColors.Text,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    minutesWatched?.let {
-                        Text(watchedWords(it), color = BenflixColors.Muted, fontSize = 12.sp, maxLines = 1)
-                    }
-                }
-                if (onMe != null) {
-                    Text("Your page  ›", color = BenflixColors.Soft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
+                GlowfinIconImage(GlowfinIcon.SEARCH, color = BenflixColors.Soft, size = 17.dp)
+                Text("Search", color = BenflixColors.Soft, fontSize = 15.sp, maxLines = 1)
             }
-            if (onMe == null) SheetRow(BenflixIcon.SWITCH, "Switch profile", BenflixColors.Soft, null, onSwitchProfile)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
         }
+        if (onUpdate != null) {
+            MoreLine(null, "Update", "New version", onUpdate, benflixIcon = BenflixIcon.DOWNLOAD, noteColor = Glowfin.Aqua)
+        }
+        if (onAnime != null) MoreLine(GlowfinIcon.ANIME, "Anime", null, onAnime)
+        doors.forEach { door -> MoreLine(door.glowIcon(), door.title, null, { onDoor(door) }) }
+        if (showRequests) MoreLine(GlowfinIcon.REQUESTS, "Requests", requestsNote, onRequests)
+        if (showMyList) MoreLine(null, "My List", null, onMyList, benflixIcon = BenflixIcon.HEART)
+        Spacer(Modifier.height(14.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onMe ?: onSwitchProfile)
+                    .padding(vertical = 8.dp),
+        ) {
+            UserIconCardImage(
+                id = user.id,
+                name = userName,
+                imageUrl = userImageUrl,
+                modifier = Modifier.size(40.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = userName,
+                    color = BenflixColors.Text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (onMe != null) "Your page, Settings, Server page" else "Switch profile",
+                    color = BenflixColors.Soft,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BenflixIconImage(if (onMe != null) BenflixIcon.CHEVRON else BenflixIcon.SWITCH, color = BenflixColors.Soft, size = 16.dp)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** One plain line on the phone's More page: a line icon, the place's name, and a grey word on the right if needed */
+@Composable
+private fun MoreLine(
+    icon: GlowfinIcon?,
+    label: String,
+    note: String?,
+    onClick: () -> Unit,
+    benflixIcon: BenflixIcon? = null,
+    noteColor: Color = BenflixColors.Soft,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 4.dp),
+    ) {
+        if (icon != null) {
+            GlowfinIconImage(icon, color = CalmIconGrey, size = 22.dp)
+        } else if (benflixIcon != null) {
+            BenflixIconImage(benflixIcon, color = CalmIconGrey, size = 22.dp)
+        }
+        Text(
+            text = label,
+            color = BenflixColors.Text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        note?.let { Text(text = it, color = noteColor, fontSize = 13.sp, maxLines = 1) }
     }
 }
 

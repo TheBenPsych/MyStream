@@ -134,8 +134,9 @@ val CalmLook =
         line = Color(0xFF24262A),
         focusRow = Color(0xFF2A2C30),
         text = Color(0xFFF2F3F5),
-        soft = Color(0xFFA7ABB2),
-        dim = Color(0xFF6E737B),
+        // Calm C1 (Ben 2026-12-03): grey words are never darker than about 70% white, so they read on a TCL
+        soft = Color(0xFFC2C5CA),
+        dim = Color(0xFFAAAEB5),
         glowA = Color(0xFF3FD8F0),
         glowB = Color(0xFF3FD8F0),
         glowC = Color(0xFF3FD8F0),

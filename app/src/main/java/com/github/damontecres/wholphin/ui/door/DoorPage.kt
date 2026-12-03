@@ -241,15 +241,15 @@ private fun DoorSectionPage(
     val browse = { what: String -> Destination.DoorBrowse(door.name, what) }
     when (key) {
         SEC_ALL -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_ALL), preferences, inner)
+            DoorBrowsePage(browse(DoorViewModel.BROWSE_ALL), preferences, inner, inTab = true)
         }
 
         SEC_GENRES -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_GENRES), preferences, inner)
+            DoorBrowsePage(browse(DoorViewModel.BROWSE_GENRES), preferences, inner, inTab = true)
         }
 
         SEC_COLLECTIONS -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_COLLECTIONS), preferences, inner)
+            DoorBrowsePage(browse(DoorViewModel.BROWSE_COLLECTIONS), preferences, inner, inTab = true)
         }
 
         SEC_FAMOUS -> {
@@ -257,15 +257,15 @@ private fun DoorSectionPage(
         }
 
         SEC_MY_LIST -> {
-            DoorRowGridPage(Destination.DoorRowGrid(door.name, DoorViewModel.MY_LIST, "My List"), inner)
+            DoorRowGridPage(Destination.DoorRowGrid(door.name, DoorViewModel.MY_LIST, "My List"), inner, inTab = true)
         }
 
         SEC_ANIME_SHOWS -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_ANIME_SHOWS), preferences, inner)
+            DoorBrowsePage(browse(DoorViewModel.BROWSE_ANIME_SHOWS), preferences, inner, inTab = true)
         }
 
         SEC_ANIME_MOVIES -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_ANIME_MOVIES), preferences, inner)
+            DoorBrowsePage(browse(DoorViewModel.BROWSE_ANIME_MOVIES), preferences, inner, inTab = true)
         }
     }
 }
@@ -398,16 +398,28 @@ internal fun WideDoor(
         val overlap = LocalTopBarOverlap.current
         // Glowfin new look (part 2): the top describes the card you're on, then the first row. The top stays
         // locked while the rows move, so the page never jumps. About half the screen, like the approved design.
+        val rowBlock = ROW_NAME_HEIGHT + posterWidth / POSTER_RATIO + ROW_GAP
         val topHeight =
             if (topFree && !easy) {
                 // Calm Home H8 (Ben 2026-12-02): the top has one fixed size and the top of the next row always peeks in
                 // under the first one. A long name, a 2-line story or a tag can never push the rows down.
-                val rowBlock = ROW_NAME_HEIGHT + posterWidth / POSTER_RATIO + ROW_GAP
                 (maxHeight - rowBlock - NEXT_ROW_PEEK).coerceIn(FREE_TOP_MIN, FREE_TOP_MAX)
+            } else if (!easy) {
+                // Calm M1 + M2 (Ben 2026-12-02, a fixed design rule): For you on Movies, Shows and Anime has the same
+                // fixed-size top, so the next row's name and the top of its posters always peek in at the bottom
+                (maxHeight - rowBlock - DOOR_ROW_PEEK).coerceIn(overlap + DOOR_WORDS_MIN, overlap + DOOR_WORDS_MAX)
             } else {
-                (maxHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp) + (if (easy) 0.dp else SCORE_ROW)
+                (maxHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp)
             }
-        val wordsTop = if (topFree && !easy) FREE_WORDS_TOP else overlap + 2.dp
+        val wordsTop =
+            when {
+                topFree && !easy -> FREE_WORDS_TOP
+
+                // (the tabs sit in the header's row, so the words start right under them)
+                !easy -> overlap - DOOR_WORDS_RISE
+
+                else -> overlap + 2.dp
+            }
         var brightArt by remember { mutableStateOf(false) }
         // The art of the card you're on fills the whole page, behind the tabs and the rows too
         ShownArt(
@@ -416,7 +428,8 @@ internal fun WideDoor(
             first = first,
             pageHeight = maxHeight,
             onBright = { brightArt = it },
-            shadeFrom = if (topFree && !easy) LOW_ROWS_SHADE_FROM else BOTTOM_SHADE_FROM,
+            // Calm M2: For you's rows sit low like Home's, so its picture fades the same way
+            shadeFrom = if (!easy) LOW_ROWS_SHADE_FROM else BOTTOM_SHADE_FROM,
         )
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(topHeight).clipToBounds()) {
@@ -427,6 +440,7 @@ internal fun WideDoor(
                     first = first,
                     easy = easy,
                     brightArt = brightArt,
+                    tight = !topFree,
                     modifier = Modifier.padding(start = SIDE, end = SIDE, top = wordsTop).widthIn(max = 560.dp),
                 )
             }
@@ -510,6 +524,7 @@ private fun ShownInfo(
     easy: Boolean,
     brightArt: Boolean,
     modifier: Modifier,
+    tight: Boolean = false,
 ) {
     val item = shown.value?.takeIf { it.id in onPage } ?: first
     if (item == null) {
@@ -517,7 +532,14 @@ private fun ShownInfo(
         return
     }
     val now = name.value?.takeIf { it.id in onPage } ?: item
-    DoorInfo(item = item, easy = easy, brightArt = brightArt, modifier = modifier, name = now.title.orEmpty())
+    DoorInfo(
+        item = item,
+        easy = easy,
+        brightArt = brightArt,
+        modifier = modifier,
+        name = now.title.orEmpty(),
+        gap = if (tight) 4.dp else 6.dp,
+    )
 }
 
 /**
@@ -933,14 +955,25 @@ private val FREE_TOP_MAX = 300.dp
 /** Calm H8: how much of the next row always shows (its name and the top of its posters) */
 private val NEXT_ROW_PEEK = 70.dp
 
+/**
+ * Calm M2: on For you the tabs take the header's row, so the words get a little less room; the next row still always
+ * shows its name and the top of its posters
+ */
+private val DOOR_ROW_PEEK = 54.dp
+
+/** Calm M2: the For you top's words area, smallest and largest (a 960x540 TV gets about 188 under the tabs) */
+private val DOOR_WORDS_MIN = 176.dp
+private val DOOR_WORDS_MAX = 240.dp
+
+/** Calm M2: the words start this far above the header's bottom edge (the tabs end there) */
+private val DOOR_WORDS_RISE = 4.dp
+
 /** A row's name line (row name text + its 8dp gap) above the posters */
 private val ROW_NAME_HEIGHT = 36.dp
 
 /** The gap between rows on TV */
 private val ROW_GAP = 14.dp
 
-/** Room for the row of score icons under the year and time (Ben 2026-11-24) */
-private val SCORE_ROW = 26.dp
 private const val FIRST_FOCUS_WAIT_MS = 4_000L
 private const val WAITING_ROWS = 3
 private const val WAITING_CARDS = 9

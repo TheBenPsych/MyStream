@@ -36,6 +36,15 @@ val FocusRingWidth = 3.dp
 // New look (Ben 2026-11-22): lit posters and cards get a white outline; lit buttons are white with the aqua ring
 private fun ring(shape: Shape) = Border(border = BorderStroke(FocusRingWidth, BenflixColors.Outline), inset = 0.dp, shape = shape)
 
+/**
+ * Calm C2 (Ben 2026-12-03, the same ring as Who's watching): on the calm look the white ring sits just outside the
+ * poster, with a thin black gap between, so it never melts into a pale poster. [calmShadow] paints the black gap.
+ */
+val CalmRingGap = 2.5.dp
+
+/** How far in a lit card's white ring sits: just outside past the black gap on the calm look, else on the edge */
+fun calmRingInset(): Dp = if (GlowfinTheme.calm && !KidsLook.on) -CalmRingGap else 0.dp
+
 /** The ring for a clickable Surface (posters, cards, rows) */
 @Composable
 fun benflixFocusBorder(shape: Shape) = ClickableSurfaceDefaults.border(focusedBorder = ring(shape))
