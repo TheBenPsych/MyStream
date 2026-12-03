@@ -324,9 +324,22 @@ fun EpisodeDetailsContent(
                     },
                 )
             }
-            if (people.isNotEmpty()) {
-                add(TitleTab("Cast and crew") { scope -> TitleCastRow(scope, people, openPerson) })
-            }
+            // Calm T3: the story and the cast (round faces) together in About
+            add(
+                TitleTab("About", info = true) { scope ->
+                    com.github.damontecres.wholphin.ui.detail.title.TitleOverview(
+                        scope = scope,
+                        title = ep.name.orEmpty(),
+                        story = dto.overview,
+                        strip = emptyList(),
+                    )
+                    if (people.isNotEmpty()) {
+                        com.github.damontecres.wholphin.ui.detail.title
+                            .TitleRowName("Cast and crew", scope, top = true)
+                        TitleCastRow(scope, people, openPerson)
+                    }
+                },
+            )
         }
     TitlePage(
         title = ep.name.orEmpty(),

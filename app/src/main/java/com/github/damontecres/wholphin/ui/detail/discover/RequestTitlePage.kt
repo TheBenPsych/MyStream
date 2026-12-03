@@ -321,7 +321,7 @@ fun RequestTitlePage(
             )
             if (franchise != null) {
                 add(
-                    TitleTab("Watch order") { scope ->
+                    TitleTab("Watch order", scrolls = false) { scope ->
                         com.github.damontecres.wholphin.ui.detail.series
                             .WatchOrderSection(scope, watchOrder)
                     },

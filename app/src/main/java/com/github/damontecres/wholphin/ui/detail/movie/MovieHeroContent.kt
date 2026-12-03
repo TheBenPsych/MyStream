@@ -129,8 +129,9 @@ fun MovieHeroContent(
         }
     val watchOrder: com.github.damontecres.wholphin.ui.detail.series.WatchOrderViewModel =
         androidx.hilt.lifecycle.viewmodel.compose
-            .hiltViewModel(key = "watch-order-${watchQuery ?: movie.id}")
-    androidx.compose.runtime.LaunchedEffect(watchQuery) { watchQuery?.let { watchOrder.load(it) } }
+            .hiltViewModel(key = "watch-order-${movie.id}")
+    // Calm B3: the page opens at once; the tab appears when Tower answers (any movie in a series, not only anime)
+    androidx.compose.runtime.LaunchedEffect(movie.id) { watchOrder.load(movie.id, watchQuery) }
     val franchise = watchOrder.info.collectAsState().value
     // Ben 2026-11-22: the Rate button shows the choice you just made right away (likes, and loved = on My List),
     // instead of waiting for the server copy, which could come back stale and flip it back to "Rate"
@@ -207,57 +208,56 @@ fun MovieHeroContent(
     val reviews =
         com.github.damontecres.wholphin.ui.detail.title
             .rememberTitleReviews(movie, "movie")
-    // Glowfin D1: the rows under the buttons, top to bottom
+    // Calm T3 (Ben 2026-12-02): Watch order, More like this, About. Cast and crew sit inside About as round faces;
+    // the other rows (Ask for similar, the collection, the director's other films) sit inside More like this.
     val tabs =
         buildList {
             if (franchise != null && !guest) {
                 add(
-                    TitleTab("Watch order", note = franchise.name.takeIf { it.isNotBlank() }) { scope ->
+                    TitleTab("Watch order", scrolls = false) { scope ->
                         com.github.damontecres.wholphin.ui.detail.series
                             .WatchOrderSection(scope, watchOrder)
                     },
                 )
             }
-            if (!easy && state.people.isNotEmpty()) {
-                add(TitleTab("Cast and crew") { scope -> TitleCastRow(scope, state.people, actions.openPerson) })
-            }
-            if (!easy && !guest && reviews.isNotEmpty()) {
+            val askSimilar = !easy && !guest && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())
+            val finish = franchise == null && collection != null && collection.items.size > 1
+            val director = !easy && state.fromDirector.isNotEmpty()
+            if (state.similar.isNotEmpty() || askSimilar || finish || director) {
                 add(
-                    TitleTab(
-                        "What people said",
-                    ) { scope ->
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleReviewsRow(scope, reviews)
-                    },
-                )
-            }
-            if (state.similar.isNotEmpty()) {
-                add(TitleTab("More like this") { scope -> TitlePosterRow(scope, state.similar, actions.openItem) })
-            }
-            if (!easy && !guest && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())) {
-                add(
-                    TitleTab(askForSimilarName(state.askKind, show = false), note = "Not on Glowfin yet") { scope ->
-                        AskForSimilarRow(
-                            best = state.discovered,
-                            more = state.discoveredMore,
-                            side = scope.side,
-                            showName = !scope.wide,
-                            onClick = actions.openAsk,
-                        )
-                    },
-                )
-            }
-            if (collection != null && collection.items.size > 1) {
-                add(
-                    TitleTab("Finish the collection", note = collection.name) { scope ->
-                        TitlePosterRow(scope = scope, items = collection.items, onClick = actions.openItem, current = movie)
-                    },
-                )
-            }
-            if (!easy && state.fromDirector.isNotEmpty()) {
-                add(
-                    TitleTab("More from ${state.directorName ?: "the director"}") { scope ->
-                        TitlePosterRow(scope, state.fromDirector, actions.openItem)
+                    TitleTab("More like this") { scope ->
+                        val several = listOf(state.similar.isNotEmpty(), askSimilar, finish, director).count { it } > 1
+                        TitlePosterRow(scope, state.similar, actions.openItem, name = if (several) "More like this" else null)
+                        if (finish && collection != null) {
+                            TitlePosterRow(
+                                scope = scope,
+                                items = collection.items,
+                                onClick = actions.openItem,
+                                current = movie,
+                                name = collection.name,
+                            )
+                        }
+                        if (director) {
+                            TitlePosterRow(
+                                scope,
+                                state.fromDirector,
+                                actions.openItem,
+                                name = "More from ${state.directorName ?: "the director"}",
+                            )
+                        }
+                        if (askSimilar) {
+                            com.github.damontecres.wholphin.ui.detail.title.TitleRowName(
+                                askForSimilarName(state.askKind, show = false) + " · not on Glowfin yet",
+                                scope,
+                            )
+                            AskForSimilarRow(
+                                best = state.discovered,
+                                more = state.discoveredMore,
+                                side = scope.side,
+                                showName = !scope.wide,
+                                onClick = actions.openAsk,
+                            )
+                        }
                     },
                 )
             }
@@ -266,10 +266,21 @@ fun MovieHeroContent(
                     TitleOverview(
                         scope = scope,
                         title = movie.title.orEmpty(),
-                        story = null,
+                        story = dto.overview,
                         strip = strip,
                         details = remember(movie, isAdmin) { titleDetails(movie, isAdmin) },
                     )
+                    if (!easy && state.people.isNotEmpty()) {
+                        com.github.damontecres.wholphin.ui.detail.title
+                            .TitleRowName("Cast and crew", scope, top = true)
+                        TitleCastRow(scope, state.people, actions.openPerson)
+                    }
+                    if (!easy && !guest && reviews.isNotEmpty()) {
+                        com.github.damontecres.wholphin.ui.detail.title
+                            .TitleRowName("What people said", scope, top = true)
+                        com.github.damontecres.wholphin.ui.detail.title
+                            .TitleReviewsRow(scope, reviews)
+                    }
                 },
             )
         }

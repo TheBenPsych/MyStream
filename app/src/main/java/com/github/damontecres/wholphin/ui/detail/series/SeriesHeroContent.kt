@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,28 +16,25 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +56,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.detail.AskForSimilarRow
 import com.github.damontecres.wholphin.ui.detail.askForSimilarName
-import com.github.damontecres.wholphin.ui.detail.title.LocalTitleDownTarget
+import com.github.damontecres.wholphin.ui.detail.title.CalmWordTab
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleCastRow
@@ -80,8 +76,6 @@ import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.tryRequestFocus
-import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.PersonKind
 
@@ -142,8 +136,9 @@ fun SeriesHeroContent(
         }
     val watchOrder: com.github.damontecres.wholphin.ui.detail.series.WatchOrderViewModel =
         androidx.hilt.lifecycle.viewmodel.compose
-            .hiltViewModel(key = "watch-order-${watchQuery ?: series.id}")
-    androidx.compose.runtime.LaunchedEffect(watchQuery) { watchQuery?.let { watchOrder.load(it) } }
+            .hiltViewModel(key = "watch-order-${series.id}")
+    // Calm B3: the page opens at once; the tab appears when Tower answers (anime, and shows with spin-offs)
+    androidx.compose.runtime.LaunchedEffect(series.id) { watchOrder.load(series.id, watchQuery) }
     val franchise = watchOrder.info.collectAsState().value
     // Ben 2026-11-22: the Rate button shows the choice you just made right away (likes, and loved = on My List),
     // instead of waiting for the server copy, which could come back stale and flip it back to "Rate"
@@ -159,6 +154,8 @@ fun SeriesHeroContent(
                     icon = BenflixIcon.PLAY,
                     onClick = actions.playNext,
                     note = state.progress?.words(),
+                    // Calm T2: the aqua line under the buttons for how much of the show you've watched
+                    progress = state.progress?.takeIf { it.started }?.let { showSeen(series) },
                 ),
             )
             // Idea Box 25: back after three weeks or more? A quick reminder of the last episodes watched
@@ -241,7 +238,7 @@ fun SeriesHeroContent(
             }
             if (franchise != null && !guest) {
                 add(
-                    TitleTab("Watch order", note = franchise.name.takeIf { it.isNotBlank() && it != series.title }) { scope ->
+                    TitleTab("Watch order", scrolls = false) { scope ->
                         WatchOrderSection(scope, watchOrder)
                     },
                 )
@@ -251,48 +248,54 @@ fun SeriesHeroContent(
             if (bonus.isNotEmpty() && actions.openExtra != null) {
                 add(TitleTab("Bonus") { scope -> BonusRow(scope, bonus, actions.openExtra) })
             }
-            if (!easy && state.people.isNotEmpty()) {
-                add(TitleTab("Cast and crew") { scope -> TitleCastRow(scope, state.people, actions.openPerson) })
-            }
-            if (!easy && !guest && reviews.isNotEmpty()) {
+            // Calm T3: Ask for similar sits inside More like this
+            val askSimilar = !easy && !guest && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())
+            if (state.similar.isNotEmpty() || askSimilar) {
                 add(
-                    TitleTab(
-                        "What people said",
-                    ) { scope ->
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleReviewsRow(scope, reviews)
+                    TitleTab("More like this") { scope ->
+                        val both = state.similar.isNotEmpty() && askSimilar
+                        TitlePosterRow(scope, state.similar, actions.openItem, name = if (both) "More like this" else null)
+                        if (askSimilar) {
+                            com.github.damontecres.wholphin.ui.detail.title.TitleRowName(
+                                askForSimilarName(state.askKind, show = true) + " · not on Glowfin yet",
+                                scope,
+                            )
+                            AskForSimilarRow(
+                                best = state.discovered,
+                                more = state.discoveredMore,
+                                side = scope.side,
+                                showName = !scope.wide,
+                                onClick = actions.openAsk,
+                            )
+                        }
                     },
                 )
             }
-            if (state.similar.isNotEmpty()) {
-                add(TitleTab("More like this") { scope -> TitlePosterRow(scope, state.similar, actions.openItem) })
-            }
-            if (!easy && !guest && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())) {
-                add(
-                    TitleTab(askForSimilarName(state.askKind, show = true), note = "Not on Glowfin yet") { scope ->
-                        AskForSimilarRow(
-                            best = state.discovered,
-                            more = state.discoveredMore,
-                            side = scope.side,
-                            showName = !scope.wide,
-                            onClick = actions.openAsk,
-                        )
-                    },
-                )
-            }
-            if (anime && !easy) {
-                add(TitleTab("Characters and voices") { scope -> AnimeRows(series, Modifier.padding(start = scope.side)) })
-            }
+            // Calm T3 (Ben 2026-12-02): Cast and crew and Characters and voices are round faces inside About
             add(
                 TitleTab("About", info = true) { scope ->
                     TitleOverview(
                         scope = scope,
                         title = series.title.orEmpty(),
-                        story = null,
+                        story = series.data.overview,
                         strip = strip,
                         extra = if (anime && !easy) ({ AnimeFacts(series) }) else null,
                         details = remember(series, state.isAdmin) { titleDetails(series, state.isAdmin, show = true) },
                     )
+                    if (!easy && state.people.isNotEmpty()) {
+                        com.github.damontecres.wholphin.ui.detail.title
+                            .TitleRowName("Cast and crew", scope, top = true)
+                        TitleCastRow(scope, state.people, actions.openPerson)
+                    }
+                    if (anime && !easy) {
+                        AnimeRows(series, Modifier.padding(start = scope.side, top = 14.dp), withMovies = franchise == null)
+                    }
+                    if (!easy && !guest && reviews.isNotEmpty()) {
+                        com.github.damontecres.wholphin.ui.detail.title
+                            .TitleRowName("What people said", scope, top = true)
+                        com.github.damontecres.wholphin.ui.detail.title
+                            .TitleReviewsRow(scope, reviews)
+                    }
                 },
             )
         }
@@ -452,7 +455,15 @@ fun SeriesHeroContent(
     }
 }
 
-/** Season chips, the focused episode's story, then one row of wide episode pictures */
+/**
+ * Calm T4/T5/T8 (Ben 2026-12-02): the season line, then the episodes.
+ * TV: seasons as plain words (white for the one you're on, a thin line under each for how much you've watched,
+ * aqua part way, grey when finished). Very long seasons put their episode groups at the END of the same line,
+ * after a thin divider, so the episode row sits in exactly the same spot on every show (T5 round 2). One row of
+ * episode pictures (outline for the remote, nothing grows, round tick when watched), and one line under it for
+ * the episode the remote is on: name, length and the start of its story.
+ * Phones and upright tablets: the same season line you swipe, then the episodes as a list, a picture each.
+ */
 @Composable
 private fun EpisodesSection(
     seasons: List<BaseItem?>,
@@ -470,7 +481,7 @@ private fun EpisodesSection(
     val all = remember(episodes) { episodes.distinctBy { it.id } }
     // Some anime seasons already count on from the season before (S2 starts at E25): no "#" then
     val offset = remember(all, numberOffset) { numberOffset?.takeIf { all.firstOrNull { !it.isSpecial() }?.data?.indexNumber == 1 } }
-    // Long seasons (more than 50 episodes) get group chips: 1-25, 26-50, ... (approved ep-chunks)
+    // Long seasons (more than 50 episodes) get groups: 1-25, 26-50, ... at the end of the season line
     val groups = remember(all) { if (all.size > LONG_SEASON) all.indices.chunked(GROUP_SIZE) else emptyList() }
     val firstUnwatched = remember(all) { all.indexOfFirst { !it.played }.coerceAtLeast(0) }
     var group by remember(seasonIndex, all.size) { mutableStateOf(if (groups.isEmpty()) 0 else firstUnwatched / GROUP_SIZE) }
@@ -478,124 +489,171 @@ private fun EpisodesSection(
         remember(all, group, groups) {
             if (groups.isEmpty()) all else groups.getOrNull(group)?.map { all[it] }.orEmpty()
         }
-    val shown = focused ?: shownEpisodes.firstOrNull { !it.played } ?: shownEpisodes.firstOrNull()
     val startIndex = remember(shownEpisodes) { shownEpisodes.indexOfFirst { !it.played }.coerceAtLeast(0) }
     val rowState = androidx.compose.runtime.key(seasonIndex, group) { rememberLazyListState(initialFirstVisibleItemIndex = startIndex) }
-    val cardWidth =
-        if (big) {
-            300.dp
-        } else if (wide) {
-            // Fits the title page's tab area (the bottom 40% of the screen)
-            210.dp
-        } else {
-            200.dp
-        }
-    // Ben 2026-11-22 (TV photo): Down from Resume skipped the season buttons and landed on 1-25.
-    // Down from the buttons now always lands on the season you are on (scrolling it into view first).
-    val seasonRow = rememberLazyListState()
+    val cardWidth = if (big) 260.dp else 196.dp
+    // Down from the tabs lands on the season you're on (the line remembers it)
+    val seasonRow = rememberLazyListState(initialFirstVisibleItemIndex = (seasonIndex - 1).coerceAtLeast(0))
     val selectedSeason = remember { FocusRequester() }
-    var selectedShown by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val downTarget = LocalTitleDownTarget.current
-    if (downTarget != null && seasons.size > 1) {
-        val target = rememberUpdatedState(seasonIndex)
-        val shown = rememberUpdatedState(selectedShown)
-        DisposableEffect(downTarget) {
-            val enter = {
-                if (shown.value) {
-                    selectedSeason.tryRequestFocus()
-                } else {
-                    scope.launch {
-                        seasonRow.scrollToItem((target.value - 1).coerceAtLeast(0))
-                        withFrameNanos { }
-                        selectedSeason.tryRequestFocus()
-                    }
-                    true
-                }
-            }
-            downTarget.enter = enter
-            onDispose { if (downTarget.enter === enter) downTarget.enter = null }
-        }
-    }
     Column(Modifier.fillMaxWidth()) {
-        if (seasons.size > 1) {
-            LazyRow(
-                state = seasonRow,
-                contentPadding = PaddingValues(horizontal = side),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 12.dp),
-            ) {
-                itemsIndexed(seasons) { index, season ->
-                    val selected = index == seasonIndex
-                    if (selected) {
-                        DisposableEffect(Unit) {
-                            selectedShown = true
-                            onDispose { selectedShown = false }
-                        }
-                    }
-                    SeasonChip(
-                        text = season?.name ?: "Season ${index + 1}",
-                        seen = remember(season) { season?.let(::seasonSeen) },
-                        selected = selected,
-                        onClick = { onPickSeason(index) },
-                        modifier = if (selected) Modifier.focusRequester(selectedSeason) else Modifier,
+        LazyRow(
+            state = seasonRow,
+            contentPadding = PaddingValues(start = side - 14.dp, end = side),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .padding(bottom = if (wide) 8.dp else 10.dp)
+                    .focusRestorer(selectedSeason),
+        ) {
+            itemsIndexed(seasons, key = { index, _ -> "season-$index" }) { index, season ->
+                val selected = index == seasonIndex
+                CalmWordTab(
+                    text = season?.name ?: "Season ${index + 1}",
+                    selected = selected,
+                    wide = wide,
+                    small = true,
+                    seen = remember(season) { season?.let(::seasonSeen) },
+                    onClick = { onPickSeason(index) },
+                    modifier = if (selected) Modifier.focusRequester(selectedSeason) else Modifier,
+                )
+            }
+            if (groups.isNotEmpty()) {
+                item(key = "divider") {
+                    Box(
+                        Modifier
+                            .padding(horizontal = 10.dp)
+                            .size(width = 1.dp, height = 16.dp)
+                            .background(BenflixColors.Line),
                     )
                 }
-            }
-        } else {
-            SectionTitle(seasons.firstOrNull()?.name ?: "Episodes", side)
-        }
-        if (groups.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = side),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 12.dp),
-            ) {
-                itemsIndexed(groups) { index, range ->
+                itemsIndexed(groups, key = { index, _ -> "group-$index" }) { index, range ->
                     // The episode numbers on the cards, so a season that counts on (E26 to E75) isn't labelled 1-25
                     val numbers = range.mapNotNull { i -> all[i].takeIf { !it.isSpecial() }?.data?.indexNumber }
                     val from = numbers.minOrNull() ?: (range.first() + 1)
                     val to = numbers.maxOrNull() ?: (range.last() + 1)
-                    GroupChip(
+                    CalmWordTab(
                         text = "$from–$to",
                         selected = index == group,
+                        wide = wide,
+                        small = true,
+                        underline = false,
                         onClick = { group = index },
                     )
                 }
             }
         }
-        shown?.let { ep ->
-            Text(
-                text =
-                    listOfNotNull(
-                        episodeNumber(ep, offset),
-                        ep.name,
-                        ep.data.overview?.takeIf { it.isNotBlank() },
-                    ).joinToString(" · "),
-                color = BenflixColors.Soft,
-                fontSize = BenflixType.small,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .padding(start = side, end = side, bottom = 14.dp)
-                        .widthIn(max = 900.dp),
-            )
+        if (wide) {
+            LazyRow(
+                state = rowState,
+                contentPadding = PaddingValues(horizontal = side),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                itemsIndexed(shownEpisodes, key = { _, it -> it.id.toString() }) { _, ep ->
+                    EpisodeCard(
+                        episode = ep,
+                        number = episodeNumber(ep, offset),
+                        width = cardWidth,
+                        onClick = { onPlay(ep) },
+                        onLongClick = onHold?.let { hold -> { hold(ep) } },
+                        onFocus = { focused = ep },
+                        lit = focused?.id == ep.id,
+                    )
+                }
+            }
+            // One line under the row: the episode the remote is on
+            val shown = focused
+            Box(Modifier.height(26.dp).padding(start = side, end = side, top = 6.dp)) {
+                if (shown != null) {
+                    val text =
+                        remember(shown, offset) {
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                withStyle(
+                                    androidx.compose.ui.text
+                                        .SpanStyle(color = Color.White, fontWeight = FontWeight.Medium),
+                                ) {
+                                    append(listOfNotNull(episodeNumber(shown, offset), shown.name).joinToString(" · "))
+                                }
+                                val more = listOfNotNull(runtimeWords(shown), shown.data.overview?.takeIf { it.isNotBlank() })
+                                if (more.isNotEmpty()) append(" · " + more.joinToString(" · "))
+                            }
+                        }
+                    Text(
+                        text = text,
+                        color = BenflixColors.Soft,
+                        fontSize = BenflixType.small,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 900.dp),
+                    )
+                }
+            }
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = side),
+            ) {
+                shownEpisodes.forEach { ep ->
+                    EpisodeListRow(
+                        episode = ep,
+                        number = episodeNumber(ep, offset),
+                        onClick = { onPlay(ep) },
+                        onLongClick = onHold?.let { hold -> { hold(ep) } },
+                    )
+                }
+            }
         }
-        LazyRow(
-            state = rowState,
-            contentPadding = PaddingValues(horizontal = side),
+    }
+}
+
+/** "24m", "1 h 2 m" */
+private fun runtimeWords(episode: BaseItem): String? {
+    val ticks = episode.data.runTimeTicks ?: return null
+    val minutes = (ticks / 600_000_000L).toInt()
+    if (minutes <= 0) return null
+    return if (minutes < 60) "${minutes}m" else "${minutes / 60} h ${minutes % 60} m"
+}
+
+/** Phones (T8): one episode as a line you tap, its picture on the left */
+@Composable
+private fun EpisodeListRow(
+    episode: BaseItem,
+    number: String?,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+) {
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = BenflixColors.Text,
+                focusedContainerColor = BenflixColors.FocusRow,
+                focusedContentColor = BenflixColors.Text,
+                pressedContainerColor = BenflixColors.FocusRow,
+                pressedContentColor = BenflixColors.Text,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            itemsIndexed(shownEpisodes, key = { _, it -> it.id.toString() }) { _, ep ->
-                EpisodeCard(
-                    episode = ep,
-                    number = episodeNumber(ep, offset),
-                    width = cardWidth,
-                    onClick = { onPlay(ep) },
-                    onLongClick = onHold?.let { hold -> { hold(ep) } },
-                    onFocus = { focused = ep },
+            EpisodePicture(episode, 128.dp)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = listOfNotNull(number, episode.name).joinToString(" · "),
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.small,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                runtimeWords(episode)?.let {
+                    Text(text = it, color = BenflixColors.Soft, fontSize = BenflixType.tag, modifier = Modifier.padding(top = 3.dp))
+                }
             }
         }
     }
@@ -613,65 +671,10 @@ private fun seasonSeen(season: BaseItem): Float? {
     return if (seen == 0) null else seen.toFloat() / all
 }
 
-@Composable
-private fun SeasonChip(
-    text: String,
-    seen: Float?,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = BenflixShapes.Pill
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) BenflixColors.Shows else BenflixColors.Raised,
-                contentColor = if (selected) BenflixColors.OnShows else BenflixColors.Soft,
-                focusedContainerColor = if (selected) BenflixColors.Shows else BenflixColors.FocusRow,
-                focusedContentColor = if (selected) BenflixColors.OnShows else BenflixColors.Text,
-            ),
-        border = doorFocusBorder(shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-    ) {
-        Text(
-            text = text,
-            fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-        )
-        // Drawn over the bottom edge, inside the button: no extra height or width, so nothing below moves
-        if (seen != null) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 3.dp),
-            ) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (selected) Color(0x2E000000) else Color(0x24FFFFFF)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(seen)
-                            .fillMaxHeight()
-                            .background(if (selected) BenflixColors.OnShows else BenflixColors.Shows),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** A wide episode picture with "E5 · Name" under it, a progress line and a small tick when watched */
+/**
+ * A wide episode picture with "E5 · Name" under it (calm T4): white outline for the remote and nothing grows,
+ * an aqua line for how far you are and a small round tick when watched.
+ */
 @Composable
 internal fun EpisodeCard(
     episode: BaseItem,
@@ -680,20 +683,8 @@ internal fun EpisodeCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     onFocus: () -> Unit,
+    lit: Boolean = false,
 ) {
-    val imageUrlService = LocalImageUrlService.current
-    val density = LocalDensity.current
-    val height = width * 9f / 16f
-    val url =
-        remember(episode.id) {
-            imageUrlService.getItemImageUrl(
-                episode,
-                ImageType.PRIMARY,
-                fillWidth = with(density) { width.roundToPx() },
-                useSeriesForPrimary = false,
-            )
-        }
-    val progress = remember(episode) { episode.progress() }
     val upcoming = episode.data.premiereDay?.isAfter(java.time.LocalDate.now()) == true
     val shape = BenflixShapes.Card
     Column(Modifier.width(width)) {
@@ -710,87 +701,16 @@ internal fun EpisodeCard(
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             modifier =
                 Modifier
-                    .size(width, height)
+                    .size(width, width * 9f / 16f)
                     .onFocusChanged { if (it.isFocused) onFocus() },
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                var failed by remember(episode.id) { mutableStateOf(false) }
-                if (url != null && episode.hasOwnPicture() && !failed) {
-                    AsyncImage(
-                        model = url,
-                        contentDescription = episode.name,
-                        contentScale = ContentScale.Crop,
-                        alpha = if (upcoming) 0.4f else 1f,
-                        onError = { failed = true },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    // No picture of its own: the show's backdrop with a big episode number
-                    EpisodeStandIn(episode, width)
-                }
-                if (episode.isSpecial()) {
-                    Text(
-                        // Anime movies filed in the show's Specials get MOVIE (Ben 2026-11-22)
-                        text =
-                            if (com.github.damontecres.wholphin.services.NextEpisode
-                                    .isMovieSpecial(episode.data)
-                            ) {
-                                "MOVIE"
-                            } else {
-                                // Glowfin Specials & bonus: Tower's label (part of the story, extra, skippable)
-                                SpecialLabels.tag(episode.data.seriesId, episode.data.indexNumber)?.let { "SPECIAL · $it" } ?: "SPECIAL"
-                            },
-                        color = BenflixColors.Tray,
-                        fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(6.dp)
-                                .background(BenflixColors.Text, BenflixShapes.Small)
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-                if (episode.played) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .size(18.dp)
-                                .background(BenflixColors.Text, CircleShape),
-                    ) { BenflixIconImage(BenflixIcon.CHECK, color = BenflixColors.Tray, size = 13.dp) }
-                }
-                if (progress != null) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(8.dp)
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(BenflixShapes.Small)
-                            .background(Color(0x99000000)),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(progress)
-                                .height(4.dp)
-                                .background(BenflixColors.Text),
-                        )
-                    }
-                }
-            }
-        }
+        ) { EpisodePictureInside(episode, width) }
         Text(
             text = listOfNotNull(number, episode.name).joinToString(" · "),
-            color = if (upcoming) BenflixColors.Muted else BenflixColors.Text,
+            color = if (lit) BenflixColors.Text else BenflixColors.Soft,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 7.dp),
         )
         if (upcoming) {
             episode.data.premiereDay?.let {
@@ -808,18 +728,101 @@ internal fun EpisodeCard(
     }
 }
 
+/** Phones: an episode picture on its own (in the episode list) */
 @Composable
-private fun SectionTitle(
-    title: String,
-    side: Dp,
+private fun EpisodePicture(
+    episode: BaseItem,
+    width: Dp,
 ) {
-    Text(
-        text = title,
-        color = BenflixColors.Text,
-        fontSize = BenflixType.lead,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = side, end = side, bottom = 8.dp),
-    )
+    Box(
+        Modifier
+            .size(width, width * 9f / 16f)
+            .clip(BenflixShapes.Card)
+            .background(BenflixColors.Raised),
+    ) { EpisodePictureInside(episode, width) }
+}
+
+/** What's inside an episode picture: the picture (or the stand-in), SPECIAL / MOVIE tag, tick and progress */
+@Composable
+private fun EpisodePictureInside(
+    episode: BaseItem,
+    width: Dp,
+) {
+    val imageUrlService = LocalImageUrlService.current
+    val density = LocalDensity.current
+    val url =
+        remember(episode.id) {
+            imageUrlService.getItemImageUrl(
+                episode,
+                ImageType.PRIMARY,
+                fillWidth = with(density) { width.roundToPx() },
+                useSeriesForPrimary = false,
+            )
+        }
+    val progress = remember(episode) { episode.progress() }
+    val upcoming = episode.data.premiereDay?.isAfter(java.time.LocalDate.now()) == true
+    Box(Modifier.fillMaxSize()) {
+        var failed by remember(episode.id) { mutableStateOf(false) }
+        if (url != null && episode.hasOwnPicture() && !failed) {
+            AsyncImage(
+                model = url,
+                contentDescription = episode.name,
+                contentScale = ContentScale.Crop,
+                alpha = if (upcoming) 0.4f else 1f,
+                onError = { failed = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            // No picture of its own: the show's backdrop with a big episode number
+            EpisodeStandIn(episode, width)
+        }
+        if (episode.isSpecial()) {
+            Text(
+                // Anime movies filed in the show's Specials get MOVIE (Ben 2026-11-22)
+                text =
+                    if (com.github.damontecres.wholphin.services.NextEpisode
+                            .isMovieSpecial(episode.data)
+                    ) {
+                        "MOVIE"
+                    } else {
+                        // Glowfin Specials & bonus: Tower's label (part of the story, extra, skippable)
+                        SpecialLabels.tag(episode.data.seriesId, episode.data.indexNumber)?.let { "SPECIAL · $it" } ?: "SPECIAL"
+                    },
+                color = BenflixColors.Text,
+                fontSize = BenflixType.tag,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.sp,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .background(Color(0xB0000000), BenflixShapes.Small)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+        if (episode.played) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(7.dp)
+                        .size(20.dp)
+                        .background(Color(0xB0000000), CircleShape),
+            ) { BenflixIconImage(BenflixIcon.CHECK, color = Color.White, size = 13.dp) }
+        }
+        if (progress != null) {
+            com.github.damontecres.wholphin.ui.detail.title.CalmProgressBar(
+                progress = progress,
+                width = width - 16.dp,
+                track = Color.White.copy(alpha = .25f),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 8.dp, bottom = 7.dp),
+            )
+        }
+    }
 }
 
 /** "2019 to 2023 · 4 seasons · TV-14 · Drama · Ended" */
@@ -931,34 +934,10 @@ private fun animeOffset(
     return total
 }
 
-@Composable
-private fun GroupChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    // Approved gc-square: squarer white chips for groups (seasons stay round and blue)
-    val shape = BenflixShapes.Card
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) BenflixColors.Text else BenflixColors.Raised,
-                contentColor = if (selected) BenflixColors.Tray else BenflixColors.Soft,
-                focusedContainerColor = if (selected) BenflixColors.Text else BenflixColors.FocusRow,
-                focusedContentColor = if (selected) BenflixColors.Tray else BenflixColors.Text,
-            ),
-        border = doorFocusBorder(shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-    ) {
-        Text(
-            text = text,
-            fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-    }
+/** How much of the whole show you've watched, 0 to 1, or null when unknown */
+private fun showSeen(series: BaseItem): Float? {
+    val all = series.data.recursiveItemCount ?: return null
+    val unplayed = series.data.userData?.unplayedItemCount ?: return null
+    if (all <= 0) return null
+    return ((all - unplayed).coerceIn(0, all).toFloat() / all).takeIf { it > 0f }
 }

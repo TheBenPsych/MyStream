@@ -264,6 +264,7 @@ def _library(token, user):
                     pct = max(0.0, min(1.0, 1 - unplayed / total))
                 one = {
                     "id": it.get("Id"),
+                    "type": kind,
                     "name": it.get("Name") or "",
                     "year": it.get("ProductionYear"),
                     "played": bool(ud.get("Played")),
@@ -500,7 +501,7 @@ def _from_anime(info, lib, token, user):
                 except Exception:  # noqa: BLE001
                     season_mine = None
                 if season_mine:
-                    mine = {**season_mine, "series": show["id"], "id": show["id"]}
+                    mine = {**season_mine, "series": show["id"], "id": show["id"], "type": "Series"}
                     # Owned seasons keep Jellyfin's own name when it says more than "Season 2"
                     if not re.fullmatch(r"(?i)season \d+", season_mine["name"].strip()):
                         p = {**p, "title": f"{season_mine['name']}"}
@@ -548,6 +549,7 @@ def _track(order, this_ids, token, user):
         mine = p.pop("mine", None) or {}
         p.pop("show", None)
         p["item"] = mine.get("series") or mine.get("id")
+        p["item_type"] = mine.get("type") or ""
         p["this"] = bool(mine.get("id")) and mine.get("id") in this_ids
         if p is nxt:
             open_at = i

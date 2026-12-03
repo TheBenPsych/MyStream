@@ -1,62 +1,54 @@
 package com.github.damontecres.wholphin.ui.detail.title
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.onFocusedBoundsChanged
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -65,6 +57,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
 import com.github.damontecres.wholphin.ui.nav.underRail
@@ -72,30 +65,33 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /*
- * Glowfin title pages, D1 "Wholphin classic" (Ben picked 2026-11-18, sheet glowfin-ui/ui-9-title-pages.html).
+ * Calm title pages (calm redesign batch 5, Ben 2026-12-02): movies, shows and episodes.
  *
- * TV (and phones on their side): the still picture fills the screen, faded on the left and at the bottom.
- * Over it: the title, the info line with the scores, 3 lines of the story, the buttons. Under the buttons
- * every part of the page is a plain row, one after another (a show's season chips and episodes first,
- * then Cast and crew, More like this, Ask for similar...). It is ONE list, so Down always moves to the
- * next row and Up walks back to the buttons; going back to the buttons brings the whole top back.
- * The rows are drawn only as they come into view, so a weak TV only builds what is on screen.
- *
- * Phones: the picture across the top, the words, a full width Play button, a row of icon buttons, the
- * story, then the same rows. A slim Play bar shows once Play scrolls away.
+ * TV (and phones or tablets on their side), drawn at the TCL's 960 x 540 with everything in fixed places, so
+ * nothing on the page ever moves or jumps (T1):
+ *   - the still picture fills the screen and fades to black on the left and at the bottom, like Home
+ *   - the full logo (or the name) top left, under it the facts in soft grey, then the scores as icons with the
+ *     quiet quality tags
+ *   - the buttons (T2): the main one white with its words (A1: it dims to light grey once the remote moves to
+ *     another button, so only one thing is ever bright white); the rest are solid dark circles with a line icon,
+ *     their word shows only while the remote is on them
+ *   - under the buttons one quiet line with an aqua bar for how far you are ("1,071 episodes left · 378 h")
+ *   - plain-word tabs (T3): Episodes, Watch order, Bonus, More like this, About. A tab opens as soon as the
+ *     remote lands on it; the tab's content fills the rest of the screen
+ * Phones and upright tablets (T8): the picture across the top fading to black, the logo, facts, a full-width
+ * white button, dark round icon buttons with a word under, tabs you swipe, then the tab's content. Tapping
+ * opens at once; a slim Play bar shows once the white button has scrolled away.
  */
 
 /**
- * Where Down from the buttons should land. Ben 2026-11-22 (TV photo, One Piece): Down from Resume went past
- * the season buttons straight onto the 1-25 group buttons. The first row can set this (a show's season
- * buttons do, landing on the season you are on); when nothing is set Down works as before.
+ * Kept for the episode rows that used to send Down from the buttons straight to their season. The calm page has
+ * its tab line right under the buttons, so this is only set and never needed now.
  */
 class TitleDownTarget {
     var enter: (() -> Boolean)? = null
@@ -103,7 +99,16 @@ class TitleDownTarget {
 
 val LocalTitleDownTarget = staticCompositionLocalOf<TitleDownTarget?> { null }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** TV: where things sit, in dp from the top of the 540-high screen (the pick page's places) */
+private val CALM_LOGO_TOP = 36.dp
+private val CALM_LOGO_H = 78.dp
+private val CALM_INFO_TOP = 124.dp
+private val CALM_SCORE_TOP = 150.dp
+private val CALM_BUTTONS_TOP = 184.dp
+private val CALM_LINE_TOP = 232.dp
+private val CALM_TABS_TOP = 262.dp
+private val CALM_BODY_TOP = 310.dp
+
 @Composable
 internal fun WideRowsTitlePage(
     title: String,
@@ -122,19 +127,16 @@ internal fun WideRowsTitlePage(
     modifier: Modifier,
 ) {
     val isTv = rememberIsTv()
-    // TV: the same left edge as Home and the Movies/Shows pages (Ben 2026-11-20: it started further right)
     val side = if (isTv) TitleTvSide else BenflixSpace.tvEdge
-    val listState = rememberLazyListState()
-    val coroutines = rememberCoroutineScope()
     val firstButton = remember { FocusRequester() }
+    val selectedTab = remember { FocusRequester() }
     var focusedButton by remember { mutableStateOf<Int?>(null) }
-    var storyFocused by remember { mutableStateOf(false) }
-    var showDetails by remember { mutableStateOf(false) }
-    // A very bright picture: the words get a faint edge so they stand out
+    // The tab you're on is kept by name, so a tab that turns up later (Watch order fills in) doesn't move you
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val tab = sections.indexOfFirst { it.name == picked }.takeIf { it >= 0 } ?: 0
     var brightArt by remember { mutableStateOf(false) }
     val baseText = LocalTextStyle.current
     val headText = remember(brightArt, baseText) { if (brightArt) baseText.copy(shadow = WORD_EDGE) else baseText }
-    val downTarget = remember { TitleDownTarget() }
     LaunchedEffect(Unit) {
         if (isTv) {
             delay(60)
@@ -142,337 +144,400 @@ internal fun WideRowsTitlePage(
             if (!ReturnSpot.settle()) firstButton.tryRequestFocus()
         }
     }
-    // Once the rows cover the picture it dims, so the row names stay easy to read
-    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 160 } }
-    val pictureAlpha by animateFloatAsState(if (scrolled) .3f else 1f, tween(250), label = "titlePicture")
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(BenflixColors.Tray)) {
-        val h = maxHeight
         val w = maxWidth
         // (under the side menu too, Ben 2026-11-23: no hard line where the menu ends)
         Box(
             Modifier
                 .fillMaxSize()
                 .underRail()
-                .background(BenflixColors.Tray)
-                .graphicsLayer { alpha = pictureAlpha },
+                .background(BenflixColors.Tray),
         ) {
-            TitlePictureView(picture, wide = true, soft = true, onBright = { brightArt = it })
+            TitlePictureView(picture, wide = true, soft = true, calm = true, onBright = { brightArt = it })
         }
-        // Ben 2026-11-18: moving along the buttons (Play, Trailer, My List, More) made the page bob up and down:
-        // each button asked the list to scroll it into view, then the "back to the top" scroll pulled it up
-        // again. While a button has the focus the list doesn't scroll for it at all; the top just stays put.
-        val defaultSpec = LocalBringIntoViewSpec.current
-        // Ben 2026-11-18: About (words only, nothing to press) sat below the last row and the remote could never
-        // scroll down to it. Now reaching the last row you can press scrolls the page right to the end.
-        var focusedRow by remember { mutableStateOf<Int?>(null) }
-        val lastPressable = sections.indexOfLast { !it.info }
-        // Ben 2026-11-22: on anime pages the last row you can press holds three rows (Watch order: movies,
-        // Fan genres, Characters and voices). Jumping to the end as soon as it had the focus pushed the
-        // movies off the top, so the focus sat on something you couldn't see. Now it only jumps to the end
-        // when the thing you're on still fits on screen after the jump; otherwise the page scrolls normally.
-        val sectionHeights = remember { mutableStateMapOf<Int, Int>() }
-        var lastSection by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        var focusedGap by remember { mutableStateOf(0) }
-        val viewport = with(LocalDensity.current) { h.roundToPx() }
-        val bottomPad = with(LocalDensity.current) { 56.dp.roundToPx() }
-        val tail = (lastPressable + 1..sections.lastIndex).sumOf { sectionHeights[it] ?: 0 } + bottomPad
-        val fitsAtEnd = focusedGap <= viewport / 2 && focusedGap + tail <= viewport
-        val toEnd = focusedRow != null && focusedRow == lastPressable && lastPressable < sections.lastIndex && fitsAtEnd
-        LaunchedEffect(toEnd) {
-            if (toEnd) listState.animateScrollToItem(sections.size)
-        }
-        // Ben 2026-11-21 (TV photo): Down from the buttons onto Cast and crew left the row half off the screen.
-        // The "hold still" answer was only refreshed when the page next redrew, so the row's own "show me"
-        // request was often still answered with "stay put". It reads what has the focus right now instead.
-        val lastRow = rememberUpdatedState(sections.lastIndex)
-        val lastPress = rememberUpdatedState(lastPressable)
-        val endFits = rememberUpdatedState(fitsAtEnd)
-        val holdOnButtons =
-            remember(defaultSpec) {
-                HoldStillSpec(defaultSpec) {
-                    val row = focusedRow
-                    focusedButton != null || storyFocused || (row != null && row == lastPress.value && row < lastRow.value && endFits.value)
-                }
-            }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides holdOnButtons, LocalTitleDownTarget provides downTarget) {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(bottom = 56.dp),
-                modifier = Modifier.fillMaxSize(),
+        CompositionLocalProvider(LocalTextStyle provides headText) {
+            // The full logo (any shape) in a fixed box, or the name when there's no logo
+            TitleBox(
+                title = title,
+                wide = true,
+                height = CALM_LOGO_H,
+                width = 330.dp,
+                anyShape = true,
+                modifier = Modifier.padding(start = side, top = CALM_LOGO_TOP),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier =
+                    Modifier
+                        .padding(start = side, end = side, top = CALM_INFO_TOP)
+                        .widthIn(max = w * .66f)
+                        .height(22.dp),
             ) {
-                item(key = "head", contentType = "head") {
-                    CompositionLocalProvider(LocalTextStyle provides headText) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    // Ben's "fresh" pick: the first row (seasons, or a movie's first row) peeks at the bottom
-                                    .heightIn(min = h * .84f)
-                                    // Ben 2026-11-23: the title sits up in the top left corner, level with the clock
-                                    .padding(start = side, end = side, top = TITLE_TOP),
-                        ) {
-                            // The title box: always the same size and spot, so the page never moves
-                            // Ben 2026-11-23 (logo plan): the full logo, any shape, in a slightly bigger fixed box
-                            TitleBox(title = title, wide = true, height = 100.dp, width = 340.dp, anyShape = true)
-                            Spacer(Modifier.weight(1f))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.widthIn(max = w * .62f),
-                            ) {
-                                InfoLine(info, null)
-                                QualityChips()
-                            }
-                            // Ben 2026-11-24: the age rating, scores and "94% for you" sit in one row under the year line
-                            // (they were in the top right, under the clock)
-                            TitleScoreRow(rating = rating, scores = scores)
-                            infoExtra?.let { Box(Modifier.widthIn(max = w * .6f)) { it() } }
-                            if (!story.isNullOrBlank() || sections.any { it.info }) {
-                                StoryOpener(
-                                    story = story,
-                                    wide = true,
-                                    onOpen = { showDetails = true },
-                                    onFocus = {
-                                        storyFocused = it
-                                        if (it) coroutines.launch { listState.backToTop() }
-                                    },
-                                    modifier = Modifier.widthIn(max = w * .5f),
-                                )
-                            }
-                            Column(Modifier.padding(top = 4.dp)) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier =
-                                        Modifier
-                                            .focusRestorer(firstButton)
-                                            .onPreviewKeyEvent {
-                                                it.type == KeyEventType.KeyDown &&
-                                                    it.key == Key.DirectionDown &&
-                                                    downTarget.enter?.invoke() == true
-                                            },
-                                ) {
-                                    buttons.forEachIndexed { index, b ->
-                                        TitleButtonView(
-                                            button = b,
-                                            primary = index == 0,
-                                            big = big,
-                                            onFocus = {
-                                                if (it) {
-                                                    focusedButton = index
-                                                    // Back up on the buttons: show the whole top again
-                                                    coroutines.launch { listState.backToTop() }
-                                                } else if (focusedButton == index) {
-                                                    focusedButton = null
-                                                }
-                                            },
-                                            modifier = if (index == 0) Modifier.focusRequester(firstButton) else Modifier,
-                                        )
-                                    }
-                                }
-                                val focused = focusedButton?.let { buttons.getOrNull(it) }
-                                val line = focused?.off ?: focused?.note ?: statusLine
-                                Box(Modifier.height(26.dp).padding(top = 8.dp)) {
-                                    if (!line.isNullOrBlank()) {
-                                        Text(
-                                            text = line,
-                                            color = if (focused?.off != null) BenflixColors.Soft else BenflixColors.Muted,
-                                            fontSize = BenflixType.small,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
+                InfoLine(info, null)
+                infoExtra?.let { Box { it() } }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(start = side, top = CALM_SCORE_TOP).height(22.dp),
+            ) {
+                ScoreIcons(rating = rating, scores = scores)
+                QualityChips()
+            }
+        }
+        // The buttons
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier =
+                Modifier
+                    .padding(start = side, top = CALM_BUTTONS_TOP)
+                    .height(42.dp)
+                    .focusRestorer(firstButton),
+        ) {
+            buttons.forEachIndexed { index, b ->
+                CalmTitleButton(
+                    button = b,
+                    primary = index == 0,
+                    big = big,
+                    // A1: the main button is bright white only while nothing else on the page has the remote
+                    lit = index == 0 && (focusedButton == null || focusedButton == 0),
+                    onFocus = {
+                        if (it) {
+                            focusedButton = index
+                        } else if (focusedButton == index) {
+                            focusedButton = null
                         }
-                    }
-                }
-                sections.forEachIndexed { index, section ->
-                    item(key = "row-${section.name}", contentType = "row") {
-                        // (the rows' own sideways scrolling stays as it was)
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
+                    },
+                    modifier = if (index == 0) Modifier.focusRequester(firstButton) else Modifier,
+                )
+            }
+        }
+        // One quiet line: how far you are (aqua), or why the button the remote is on is greyed out
+        val focused = focusedButton?.let { buttons.getOrNull(it) }
+        val main = buttons.firstOrNull()
+        val line =
+            when {
+                focused != null && focused !== main -> focused.off ?: focused.note
+                else -> main?.note ?: statusLine
+            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(start = side, end = side, top = CALM_LINE_TOP).height(20.dp),
+        ) {
+            val progress = main?.progress
+            if (progress != null && (focused == null || focused === main)) CalmProgressBar(progress, 110.dp)
+            if (!line.isNullOrBlank()) {
+                Text(
+                    text = line,
+                    color = BenflixColors.Soft,
+                    fontSize = BenflixType.small,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        // The tabs, and the tab's content under them
+        if (sections.isNotEmpty()) {
+            CalmTabLine(
+                tabs = sections,
+                tab = tab,
+                onTab = { picked = sections.getOrNull(it)?.name },
+                wide = true,
+                selected = selectedTab,
+                modifier = Modifier.padding(start = side - 14.dp, end = side, top = CALM_TABS_TOP),
+            )
+            Box(
+                Modifier
+                    .padding(top = CALM_BODY_TOP)
+                    .fillMaxSize(),
+            ) {
+                androidx.compose.runtime.key(sections.getOrNull(tab)?.name) {
+                    val section = sections.getOrNull(tab)
+                    if (section != null) {
+                        val scope = TitleTabScope(side = side, wide = true)
+                        if (section.scrolls) {
                             Column(
                                 Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 22.dp)
-                                    .onSizeChanged { sectionHeights[index] = it.height }
-                                    .then(
-                                        if (index == lastPressable) {
-                                            Modifier
-                                                .onGloballyPositioned { lastSection = it }
-                                                .onFocusedBoundsChanged { focused ->
-                                                    val box = lastSection
-                                                    if (focused != null && box != null && box.isAttached && focused.isAttached) {
-                                                        focusedGap = (box.size.height - box.localPositionOf(focused, Offset.Zero).y).toInt()
-                                                    }
-                                                }
-                                        } else {
-                                            Modifier
-                                        },
-                                    ).onFocusChanged {
-                                        if (it.hasFocus) {
-                                            focusedRow = index
-                                        } else if (focusedRow == index) {
-                                            focusedRow = null
-                                        }
-                                    },
-                            ) {
-                                if (section.heading) RowHeading(section.name, section.note, side)
-                                section.content(TitleTabScope(side = side, wide = true))
-                            }
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 24.dp),
+                            ) { section.content(scope) }
+                        } else {
+                            Box(Modifier.fillMaxSize()) { section.content(scope) }
                         }
                     }
                 }
             }
         }
-        val topAlpha by animateFloatAsState(if (scrolled) 0f else 1f, tween(250), label = "titleTop")
-        // Down into the rows: the top shrinks to a small title and the facts (a plain fade, no blur)
-        if (scrolled || topAlpha < 1f) {
-            MiniTop(
-                title = title,
-                info = info,
-                side = side,
-                modifier = Modifier.align(Alignment.TopStart).graphicsLayer { alpha = 1f - topAlpha },
-            )
-        }
     }
-    if (showDetails) {
-        TitleDetailsPanel(
-            title = title,
-            story = story,
-            details = sections.filter { it.info },
-            onDismiss = { showDetails = false },
+}
+
+/** The thin aqua line for how far you are (a grey track under it) */
+@Composable
+internal fun CalmProgressBar(
+    progress: Float,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    track: Color = Color.White.copy(alpha = .18f),
+) {
+    Box(
+        modifier
+            .width(width)
+            .height(3.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(track),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(progress.coerceIn(.03f, 1f))
+                .fillMaxHeight()
+                .background(Glowfin.Aqua),
         )
     }
 }
 
 /**
- * The age rating and scores as bare icons (Ben 2026-11-24): one row under the year line, the same as on Home,
- * Movies, Shows and Anime. The "for you" percent was removed (Ben 2026-11-26).
+ * A calm title page button (T2). The main one is white with its words (light grey while the remote is on another
+ * button, A1). The others are solid dark circles with a line icon; the remote on one turns it white and its word
+ * shows. Kids (big) keeps the words on every button. Greyed-out buttons fade but can still be reached.
  */
 @Composable
-private fun TitleScoreRow(
-    rating: String?,
-    scores: List<StripPart>,
+internal fun CalmTitleButton(
+    button: TitleButton,
+    primary: Boolean,
+    big: Boolean,
+    lit: Boolean,
+    onFocus: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    fill: Boolean = false,
+    onOffTap: (String) -> Unit = {},
 ) {
-    if (rating.isNullOrBlank() && scores.none { !it.value.isNullOrBlank() }) return
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    var hasFocus by remember { mutableStateOf(false) }
+    val shape = BenflixShapes.Pill
+    val off = button.off
+    val dimWhite = Color(0xFFBFC2C7)
+    val container =
+        when {
+            primary && (lit || hasFocus) -> BenflixColors.FocusFill
+            primary -> dimWhite
+            else -> BenflixColors.Raised
+        }
+    val content = if (primary) BenflixColors.OnFocusFill else BenflixColors.Text
+    val showWords = primary || big || hasFocus || fill
+    Surface(
+        onClick = { if (off != null) onOffTap(off) else button.onClick() },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = container,
+                contentColor = content,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        border = doorFocusBorder(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier =
+            modifier
+                .alpha(if (off != null) .42f else 1f)
+                .onFocusChanged {
+                    hasFocus = it.isFocused
+                    onFocus(it.isFocused)
+                },
     ) {
-        ScoreIcons(rating = rating, scores = scores)
+        val tint = if (hasFocus) BenflixColors.OnFocusFill else content
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, if (fill) Alignment.CenterHorizontally else Alignment.Start),
+            modifier =
+                Modifier
+                    .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+                    .height(
+                        if (big) {
+                            48.dp
+                        } else if (fill) {
+                            46.dp
+                        } else {
+                            40.dp
+                        },
+                    ).padding(
+                        start = if (showWords) (if (big) 20.dp else 14.dp) else 11.dp,
+                        end = if (showWords) (if (big) 22.dp else 18.dp) else 11.dp,
+                    ),
+        ) {
+            BenflixIconImage(button.icon, color = tint, size = if (big) 22.dp else 18.dp)
+            if (showWords) {
+                Text(
+                    text = button.label,
+                    color = tint,
+                    fontSize = if (big) BenflixType.lead else BenflixType.body,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
-/** The small top once you've gone down into the rows: a small logo (or the name) and the facts */
+/** Phones (T8): a dark round icon button with a small grey word under it */
 @Composable
-private fun MiniTop(
-    title: String,
-    info: String,
-    side: Dp,
-    modifier: Modifier = Modifier,
+internal fun CalmPhoneIconButton(
+    button: TitleButton,
+    onOffTap: (String) -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to BenflixColors.Tray.copy(alpha = .92f),
-                        .7f to BenflixColors.Tray.copy(alpha = .7f),
-                        1f to Color.Transparent,
-                    ),
-                ).padding(start = side, end = side, top = 14.dp, bottom = 18.dp),
+    val off = button.off
+    Surface(
+        onClick = { if (off != null) onOffTap(off) else button.onClick() },
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = BenflixColors.Text,
+                focusedContainerColor = Color.Transparent,
+                focusedContentColor = BenflixColors.Text,
+                pressedContainerColor = Color.Transparent,
+                pressedContentColor = BenflixColors.Text,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = Modifier.alpha(if (off != null) .42f else 1f),
     ) {
-        TitleBox(title = title, wide = true, height = 32.dp, width = 180.dp)
-        if (info.isNotBlank()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.widthIn(min = 64.dp).padding(4.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(BenflixColors.Raised),
+            ) { BenflixIconImage(button.icon, color = BenflixColors.Text, size = 20.dp) }
             Text(
-                text = info,
+                text = button.label,
                 color = BenflixColors.Soft,
-                fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = BenflixType.tag,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 84.dp),
             )
         }
     }
 }
 
 /**
- * The story, 3 lines (5 on phones), with "Story and details ›" under it so it's clear there's more.
- * TV: Up from the buttons lands on it and OK opens the panel. Phones: tap. Browser: click.
+ * The plain-word tab line (T3, same as Movies and Shows M1): grey words, the open tab white with a short white
+ * line under it, a white pill where the remote is. On TV a tab opens as soon as the remote lands on it.
  */
 @Composable
-private fun StoryOpener(
-    story: String?,
+internal fun CalmTabLine(
+    tabs: List<TitleTab>,
+    tab: Int,
+    onTab: (Int) -> Unit,
     wide: Boolean,
-    onOpen: () -> Unit,
-    onFocus: (Boolean) -> Unit,
+    selected: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
-    val shape = BenflixShapes.Card
-    Surface(
-        onClick = onOpen,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = BenflixColors.Text,
-                focusedContainerColor = Color.White.copy(alpha = .1f),
-                focusedContentColor = BenflixColors.Text,
-                pressedContainerColor = Color.White.copy(alpha = .1f),
-                pressedContentColor = BenflixColors.Text,
-            ),
-        border = doorFocusBorder(shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.offset(x = (-8).dp).onFocusChanged { onFocus(it.isFocused) },
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = if (wide) PaddingValues(0.dp) else PaddingValues(horizontal = BenflixSpace.phoneEdge - 14.dp),
+        modifier = modifier.fillMaxWidth().focusRestorer(selected),
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            if (!story.isNullOrBlank()) {
-                Text(
-                    text = story,
-                    color = BenflixColors.Soft,
-                    fontSize = BenflixType.body,
-                    lineHeight = BenflixType.body * 1.4f,
-                    maxLines = if (wide) 3 else 5,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = "Story and details ›",
-                color = BenflixColors.Text,
-                fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
+        itemsIndexed(tabs, key = { _, it -> it.name }) { index, t ->
+            CalmWordTab(
+                text = t.name,
+                selected = index == tab,
+                wide = wide,
+                onClick = { onTab(index) },
+                onFocus = { if (wide && index != tab) onTab(index) },
+                modifier = if (index == tab) Modifier.focusRequester(selected) else Modifier,
             )
         }
     }
 }
 
+/**
+ * One plain word you can pick (tabs, seasons, episode groups). [seen] draws a thin line under the word for how
+ * much of it you've watched (aqua part way, grey when finished).
+ */
+@Composable
+internal fun CalmWordTab(
+    text: String,
+    selected: Boolean,
+    wide: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onFocus: () -> Unit = {},
+    seen: Float? = null,
+    small: Boolean = false,
+    underline: Boolean = true,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = if (selected) BenflixColors.Text else BenflixColors.Soft,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier =
+            modifier
+                .onFocusChanged {
+                    focused = it.isFocused
+                    if (it.isFocused) onFocus()
+                }.drawBehind {
+                    val pad = 14.dp.toPx()
+                    val thick = 2.dp.toPx()
+                    if (selected && underline && !focused) {
+                        drawRoundRect(
+                            Color.White,
+                            topLeft = Offset(pad, size.height - thick),
+                            size = Size((size.width - pad * 2).coerceAtLeast(thick), thick),
+                            cornerRadius = CornerRadius(thick / 2f),
+                        )
+                    } else if (seen != null && !focused) {
+                        val done = seen >= .999f
+                        drawRoundRect(
+                            if (done) Color.White.copy(alpha = .34f) else Glowfin.Aqua,
+                            topLeft = Offset(pad, size.height - thick - 1.dp.toPx()),
+                            size = Size(((size.width - pad * 2) * seen).coerceAtLeast(thick), thick),
+                            cornerRadius = CornerRadius(thick / 2f),
+                        )
+                    }
+                },
+    ) {
+        Text(
+            text = text,
+            fontSize =
+                if (small) {
+                    BenflixType.small
+                } else if (wide) {
+                    BenflixType.body
+                } else {
+                    BenflixType.small
+                },
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = if (wide) 6.dp else 5.dp).padding(bottom = 2.dp),
+        )
+    }
+}
+
 /** The faint edge on the words over a very bright picture (a plain text shadow, cheap on weak TVs) */
 private val WORD_EDGE = Shadow(color = Color.Black.copy(alpha = .45f), offset = Offset(0f, 1.5f), blurRadius = 3f)
-
-/** Scrolls like [base], except not at all while [hold] says so */
-@OptIn(ExperimentalFoundationApi::class)
-private class HoldStillSpec(
-    private val base: BringIntoViewSpec,
-    private val hold: () -> Boolean,
-) : BringIntoViewSpec {
-    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float>
-        get() = base.scrollAnimationSpec
-
-    override fun calculateScrollDistance(
-        offset: Float,
-        size: Float,
-        containerSize: Float,
-    ): Float = if (hold()) 0f else base.calculateScrollDistance(offset, size, containerSize)
-}
 
 @Composable
 internal fun PhoneRowsTitlePage(
@@ -495,7 +560,9 @@ internal fun PhoneRowsTitlePage(
     val listState = rememberLazyListState()
     var playGone by remember { mutableStateOf(false) }
     var why by remember { mutableStateOf<String?>(null) }
-    var showDetails by remember { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val tab = sections.indexOfFirst { it.name == picked }.takeIf { it >= 0 } ?: 0
+    val selectedTab = remember { FocusRequester() }
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(BenflixColors.Tray)) {
         val h = maxHeight
         LazyColumn(
@@ -508,58 +575,68 @@ internal fun PhoneRowsTitlePage(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(h * .30f),
-                    ) { TitlePictureView(picture, wide = false, soft = true) }
+                            .height((h * .3f).coerceAtMost(240.dp)),
+                    ) { TitlePictureView(picture, wide = false, soft = true, calm = true) }
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(start = side, end = side),
                     ) {
-                        // Upright phones: the title box gets the full width (Ben 2026-11-24: the score box beside it moved
-                        // under the year line)
-                        TitleBox(title = title, wide = false, width = 220.dp, anyShape = true)
+                        TitleBox(title = title, wide = false, height = 56.dp, width = 220.dp, anyShape = true)
                         InfoLine(info, null)
-                        TitleScoreRow(rating = rating, scores = scores)
-                        QualityChips()
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ScoreIcons(rating = rating, scores = scores)
+                            QualityChips()
+                        }
                         infoExtra?.invoke()
                         buttons.firstOrNull()?.let { b ->
-                            TitleButtonView(
+                            CalmTitleButton(
                                 button = b,
                                 primary = true,
                                 big = big,
+                                lit = true,
                                 fill = true,
                                 onFocus = {},
                                 onOffTap = { why = it },
                                 modifier =
                                     Modifier
+                                        .padding(top = 6.dp)
                                         .fillMaxWidth()
                                         .onGloballyPositioned { playGone = it.positionInRoot().y + it.size.height < 0f },
                             )
                         }
-                        if (buttons.size > 1) {
-                            Row(
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                buttons.drop(1).forEach { b ->
-                                    PhoneIconButton(b, onOffTap = { why = it })
-                                }
+                        val main = buttons.firstOrNull()
+                        val line = why ?: main?.note ?: statusLine
+                        if (!line.isNullOrBlank() || main?.progress != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                main?.progress?.takeIf { why == null }?.let { CalmProgressBar(it, 90.dp) }
+                                if (!line.isNullOrBlank()) Text(text = line, color = BenflixColors.Soft, fontSize = BenflixType.small)
                             }
                         }
-                        val line = why ?: statusLine
-                        if (!line.isNullOrBlank()) {
-                            Text(text = line, color = BenflixColors.Muted, fontSize = BenflixType.small)
-                        }
-                        if (!story.isNullOrBlank() || sections.any { it.info }) {
-                            StoryOpener(story = story, wide = false, onOpen = { showDetails = true }, onFocus = {})
+                        if (buttons.size > 1) {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            ) {
+                                buttons.drop(1).forEach { b -> CalmPhoneIconButton(b, onOffTap = { why = it }) }
+                            }
                         }
                     }
                 }
             }
-            sections.forEach { section ->
-                item(key = "row-${section.name}", contentType = "row") {
-                    Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
-                        if (section.heading) RowHeading(section.name, section.note, side)
-                        section.content(TitleTabScope(side = side, wide = false))
+            if (sections.isNotEmpty()) {
+                item(key = "tabs", contentType = "tabs") {
+                    CalmTabLine(
+                        tabs = sections,
+                        tab = tab,
+                        onTab = { picked = sections.getOrNull(it)?.name },
+                        wide = false,
+                        selected = selectedTab,
+                        modifier = Modifier.padding(top = 14.dp, bottom = 10.dp),
+                    )
+                }
+                item(key = "tab-${sections.getOrNull(tab)?.name}", contentType = "tab") {
+                    Column(Modifier.fillMaxWidth()) {
+                        sections.getOrNull(tab)?.content?.invoke(TitleTabScope(side = side, wide = false))
                     }
                 }
             }
@@ -582,63 +659,13 @@ internal fun PhoneRowsTitlePage(
                     text = title,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TitleButtonView(button = play, primary = true, big = false, onFocus = {}, onOffTap = { why = it })
+                CalmTitleButton(button = play, primary = true, big = false, lit = true, onFocus = {}, onOffTap = { why = it })
             }
         }
     }
-    if (showDetails) {
-        TitleDetailsPanel(
-            title = title,
-            story = story,
-            details = sections.filter { it.info },
-            onDismiss = { showDetails = false },
-        )
-    }
 }
-
-/** Scroll back to the very top (only when it isn't there already, so nothing moves for no reason) */
-private suspend fun LazyListState.backToTop() {
-    if (firstVisibleItemIndex != 0 || firstVisibleItemScrollOffset != 0) animateScrollToItem(0)
-}
-
-/** A row's name in the title font, with an optional quiet note beside it */
-@Composable
-private fun RowHeading(
-    name: String,
-    note: String?,
-    side: Dp,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.padding(start = side, end = side, bottom = 10.dp),
-    ) {
-        Text(
-            text = name,
-            color = BenflixColors.Text,
-            fontSize = BenflixType.lead,
-            fontFamily = GlowfinDisplayFont,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (!note.isNullOrBlank()) {
-            Text(
-                text = note,
-                color = BenflixColors.Muted,
-                fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** How far down the title box starts on TV: level with the clock (the page goes up behind the header) */
-private val TITLE_TOP = 18.dp
