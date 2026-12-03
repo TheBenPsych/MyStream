@@ -87,6 +87,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
@@ -264,7 +265,7 @@ private fun BooksForYou(
                     rowName = BenflixType.lead,
                     around = 8.dp,
                 )
-            (106.dp / BOOK_RATIO).fitTo(fit) * BOOK_RATIO
+            ((if (GlowfinTheme.calm) CALM_BOOK_WIDTH else 106.dp) / BOOK_RATIO).fitTo(fit) * BOOK_RATIO
         } else {
             cardWidth(wide)
         }
@@ -432,7 +433,20 @@ private const val TOP_AREA_WAIT_MS = 500L
 private fun booksTopHeight(
     overlap: Dp,
     screenHeight: Dp,
-): Dp = coverTopHeight(screenHeight, overlap)
+): Dp =
+    // Calm U7 round 2 (Ben 2026-12-02): a short 3-line top (name, author and facts, how far you are), so the books
+    // below can be bigger
+    if (GlowfinTheme.calm) {
+        overlap + CALM_TOP_WORDS
+    } else {
+        coverTopHeight(screenHeight, overlap)
+    }
+
+/** Calm U7: the short top's words (name box, author, facts, progress line) */
+private val CALM_TOP_WORDS = 150.dp
+
+/** Calm U7: Keep going books are 150 wide on TV (as big as the room under the short top allows) */
+private val CALM_BOOK_WIDTH = 150.dp
 
 /** Name, author, "Book · 2019 · Book 2 of The Drift · ebook and audiobook", and how far you are in the tag */
 private fun bookTopWords(t: BookTile): CoverTopWords =
@@ -454,6 +468,7 @@ private fun bookTopWords(t: BookTile): CoverTopWords =
                 if (t.linked != null) "ebook and audiobook" else null,
             ).joinToString(" · "),
         tag = bookTag(t),
+        progress = t.progress.takeIf { t.status == "reading" && it > 0.005f && !t.isManga },
     )
 
 /** "64% read" (or listened), "Finished", "+2 new", "New for you" */

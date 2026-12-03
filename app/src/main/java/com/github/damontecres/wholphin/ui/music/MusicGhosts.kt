@@ -57,6 +57,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -209,20 +210,30 @@ fun AskPill(
         onClick = { if (!done) onClick() },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (done) BenflixColors.Raised else MusicAskColor.copy(alpha = .18f),
-                contentColor = if (done) BenflixColors.Muted else MusicAskColor,
-                focusedContainerColor = if (done) BenflixColors.PanelHigh else MusicAskColor,
-                focusedContentColor = if (done) BenflixColors.Soft else BenflixColors.Tray,
-            ),
-        border = doorFocusBorder(shape),
+            if (GlowfinTheme.calm) {
+                // Calm U4: a quiet dark pill; the remote turns it white
+                ClickableSurfaceDefaults.colors(
+                    containerColor = BenflixColors.Raised,
+                    contentColor = if (done) BenflixColors.Muted else BenflixColors.Text,
+                    focusedContainerColor = BenflixColors.FocusFill,
+                    focusedContentColor = BenflixColors.OnFocusFill,
+                )
+            } else {
+                ClickableSurfaceDefaults.colors(
+                    containerColor = if (done) BenflixColors.Raised else MusicAskColor.copy(alpha = .18f),
+                    contentColor = if (done) BenflixColors.Muted else MusicAskColor,
+                    focusedContainerColor = if (done) BenflixColors.PanelHigh else MusicAskColor,
+                    focusedContentColor = if (done) BenflixColors.Soft else BenflixColors.Tray,
+                )
+            },
+        border = if (GlowfinTheme.calm) ClickableSurfaceDefaults.border() else doorFocusBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier,
     ) {
         Text(
             text = words,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 180.dp),
@@ -240,14 +251,30 @@ fun CatalogueAlbumCard(
     MusicCardFrame(
         name = album.title,
         line =
-            album.asked ?: listOf(album.year, if (album.type == "album") "" else album.type.replaceFirstChar { it.uppercase() })
-                .filter { it.isNotBlank() }
+            album.asked ?: listOf(
+                album.year,
+                if (album.type == "album") "" else album.type.replaceFirstChar { it.uppercase() },
+                if (GlowfinTheme.calm) "Not on Glowfin yet" else "",
+            ).filter { it.isNotBlank() }
                 .joinToString(" · "),
         size = size,
         onClick = onClick,
     ) {
         Box(Modifier.size(size)) {
             CoverImage(album.cover, Modifier.fillMaxSize())
+            if (GlowfinTheme.calm) {
+                // Calm U4 (Ben 2026-12-02): the same small yellow dot as Search (Q5) instead of a coloured tag
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(7.dp)
+                        .size(13.dp)
+                        .background(Color.Black, CircleShape)
+                        .padding(2.dp)
+                        .background(CALM_ASK_YELLOW, CircleShape),
+                )
+                return@Box
+            }
             Box(Modifier.fillMaxSize().background(Color(0x66000000), BenflixShapes.Card))
             Text(
                 "Not on Glowfin",
@@ -369,3 +396,6 @@ fun CoverWash(
             .background(Brush.verticalGradient(0f to tint.forPageTop().copy(alpha = .55f), 1f to Color.Transparent)),
     )
 }
+
+/** Calm (Q5/U4): the yellow of "not on Glowfin yet", the same as Search */
+private val CALM_ASK_YELLOW = Color(0xFFF2B33D)

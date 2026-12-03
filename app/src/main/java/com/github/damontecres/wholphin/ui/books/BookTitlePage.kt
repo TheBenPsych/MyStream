@@ -1,7 +1,9 @@
 package com.github.damontecres.wholphin.ui.books
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -68,6 +73,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import kotlinx.coroutines.delay
 
@@ -475,6 +482,10 @@ private fun ChapterChip(
     saved: Boolean,
     onClick: () -> Unit,
 ) {
+    if (GlowfinTheme.calm) {
+        CalmChapterTile(label, done, current, isNew, saved, onClick)
+        return
+    }
     val shape = BenflixShapes.Pill
     val ink =
         when {
@@ -518,6 +529,64 @@ private fun ChapterChip(
             }
             if (saved) BenflixIconImage(BenflixIcon.DOWNLOAD, color = ink, size = 13.dp)
             if (done) BenflixIconImage(BenflixIcon.CHECK, color = if (current) ink else BenflixColors.Books, size = 13.dp)
+        }
+    }
+}
+
+/**
+ * Calm U9 (Ben 2026-12-02): a chapter is a simple dark tile: a grey tick on read ones, the one you're on white, new
+ * ones a small aqua dot instead of a NEW tag. The remote turns any tile white.
+ */
+@Composable
+private fun CalmChapterTile(
+    label: String,
+    done: Boolean,
+    current: Boolean,
+    isNew: Boolean,
+    saved: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = BenflixShapes.Small
+    var lit by remember { mutableStateOf(false) }
+    val white = current || lit
+    val ink =
+        when {
+            white -> BenflixColors.OnFocusFill
+            done -> BenflixColors.Muted
+            else -> BenflixColors.Text
+        }
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = if (current) BenflixColors.FocusFill else BenflixColors.Raised,
+                contentColor = ink,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = Modifier.onFocusChanged { lit = it.isFocused },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp).widthIn(min = 22.dp, max = 260.dp),
+        ) {
+            if (isNew && !done) {
+                Box(Modifier.size(7.dp).background(Glowfin.Aqua, CircleShape))
+            }
+            Text(
+                text = label,
+                color = ink,
+                fontSize = BenflixType.small,
+                fontWeight = if (white) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (saved) BenflixIconImage(BenflixIcon.DOWNLOAD, color = ink, size = 13.dp)
+            if (done) BenflixIconImage(BenflixIcon.CHECK, color = if (white) ink else BenflixColors.Muted, size = 13.dp)
         }
     }
 }

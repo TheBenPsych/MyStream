@@ -3858,3 +3858,24 @@ html.calm:not(.kids) .guide .prog .pbar { height: 2px; background: var(--aqua); 
 html.calm:not(.kids) .guide .nowl { width: 1.5px; background: rgba(255, 255, 255, .55); box-shadow: none; }
 html.calm:not(.kids) .nnrow .nnnow { font-weight: 500; }
 html.calm:not(.kids) .nnrow .nnnext { color: var(--ink3); }
+
+/* ===== Calm Music, Books and Manga (batch 8, Ben 2026-12-02): U1-U12 ===== */
+html.calm:not(.kids) .mcard .im.calmpl { background: var(--pl); color: rgba(255, 255, 255, .82); place-items: start; padding: 9%; }
+html.calm:not(.kids) .mcard .im.calmpl::before { content: ""; position: absolute; width: 84%; height: 84%; right: -16%; top: -12%; border-radius: 50%; background: rgba(255, 255, 255, .09); }
+html.calm:not(.kids) .mcard .im.calmpl svg.i { width: 20%; height: 20%; position: relative; }
+html.calm:not(.kids) .mcard .im.calmpl b { position: absolute; left: 9%; right: 9%; bottom: 8%; color: #fff; font-weight: 500; font-size: 14px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html.calm:not(.kids) .srow .st b { font-weight: 500; }
+html.calm:not(.kids) .srow.now .st b { color: var(--ink); }
+html.calm:not(.kids) .srow.now .bars i, html.calm:not(.kids) .srow.now .bars b { background: var(--aqua); }
+html.calm:not(.kids) .srow:hover, html.calm:not(.kids) .srow:focus-visible { background: #fff; color: #000; outline: none; }
+html.calm:not(.kids) .srow:hover .st small, html.calm:not(.kids) .srow:hover .sl, html.calm:not(.kids) .srow:hover .sn { color: #444; }
+html.calm:not(.kids) .mnot .mnot-tag { left: auto; right: 7px; top: 7px; bottom: auto; width: 9px; height: 9px; padding: 0; font-size: 0; border-radius: 50%; background: #F2B33D; box-shadow: 0 0 0 2px #000; }
+html.calm:not(.kids) .mnot .cap2::after { content: " · Not on Glowfin yet"; color: var(--ink3); }
+html.calm:not(.kids) .mchips .chip, html.calm:not(.kids) .bkpage .chip { background: none; border: 0; color: var(--ink2); font-weight: 400; box-shadow: none; }
+html.calm:not(.kids) .mchips .chip.on, html.calm:not(.kids) .bkpage .chip.on { color: var(--ink); font-weight: 600; }
+html.calm:not(.kids) .mchips .chip:hover, html.calm:not(.kids) .bkpage .chip:hover, html.calm:not(.kids) .mchips .chip:focus-visible, html.calm:not(.kids) .bkpage .chip:focus-visible { background: #fff; color: #000; outline: none; }
+html.calm:not(.kids) .poster.bk .prog { left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0; }
+html.calm:not(.kids) .poster.bk .prog i { background: var(--aqua); }
+html.calm:not(.kids) .bkhome .poster.bk { width: 150px; }
+html.calm:not(.kids) .mtitle, html.calm:not(.kids) .mhero-words b { font-weight: 600; }
+html.calm:not(.kids) .mkick { color: var(--ink3); letter-spacing: 0; text-transform: none; font-weight: 400; }

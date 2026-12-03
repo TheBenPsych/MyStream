@@ -66,6 +66,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -836,6 +837,8 @@ private fun LibraryTextButton(
     onClick: () -> Unit,
 ) {
     val shape = BenflixShapes.Pill
+    // Calm U2: the sort is one quiet word like the Movies grid's; the remote turns it into a white pill
+    val calm = GlowfinTheme.calm
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -843,16 +846,22 @@ private fun LibraryTextButton(
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = BenflixColors.Soft,
-                focusedContainerColor = BenflixColors.FocusRow,
-                focusedContentColor = BenflixColors.Text,
+                focusedContainerColor = if (calm) BenflixColors.FocusFill else BenflixColors.FocusRow,
+                focusedContentColor = if (calm) BenflixColors.OnFocusFill else BenflixColors.Text,
             ),
-        border = focusRing(shape),
+        border = if (calm) ClickableSurfaceDefaults.border() else focusRing(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            BenflixIconImage(BenflixIcon.MENU, color = BenflixColors.Soft, size = 16.dp, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text(label, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
+            if (!calm) {
+                BenflixIconImage(BenflixIcon.MENU, color = BenflixColors.Soft, size = 16.dp, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                if (calm) "$label \u25BE" else label,
+                fontSize = BenflixType.small,
+                fontWeight = if (calm) FontWeight.Normal else FontWeight.Bold,
+            )
         }
     }
 }

@@ -733,6 +733,8 @@
     marquee: ["#E8B04A", "#E8B04A", "#E8B04A", "#E8B04A", "#E8B04A"],
     neon: ["#00E5FF", "#00E5FF", "#00E5FF", "#80A1E5", "#FF3DCB"],
   })[B.theme ? B.theme() : ""] || ["#A55BE0", "#6282E3", "#1FA8E6", "#2FC4E7", "#3FE0E8"];
+  // Calm U5 (Ben 2026-12-02): the towers keep their shape, white for what's played
+  if (B.isCalm && B.isCalm()) COLORS.fill("#FFFFFF");
   const levels = [];
   let towersOn = false;
   function startTowers() {
@@ -837,7 +839,9 @@
   };
   const albumCard = (a) => card(a, `#/album/${a.Id}`, a.AlbumArtist || a.ProductionYear || "");
   const artistCard = (a) => card(a, `#/artist/${a.Id}`, "Artist").replace('class="mcard"', 'class="mcard round"');
-  const playlistCard = (p) => card(p, `#/playlist/${p.Id}`, p.ChildCount ? `${p.ChildCount} songs` : "Playlist");
+  const playlistCard = (p) => (B.isCalm()
+    ? `<a class="mcard" href="#/playlist/${p.Id}" data-id="${esc(p.Id)}" title="${esc(p.Name)}">${B.calmPlCover(p.Name, "list")}<div class="cap"><span class="nm">${esc(p.Name)}</span><small>${esc(p.ChildCount ? `${p.ChildCount} songs` : "Playlist")}</small></div></a>`
+    : card(p, `#/playlist/${p.Id}`, p.ChildCount ? `${p.ChildCount} songs` : "Playlist"));
   // Mix and theme covers: up to four album covers in a square (one cover fills it, two or three repeat).
   // A mix with no covers yet (a holiday Ben is still filling) gets its own colour instead of a grey square.
   // Glowfin: night blues and violets only
@@ -853,7 +857,16 @@
     while (c.length < 4) c.push(c[c.length - 2] || c[0]);
     return c;
   };
+  // Calm U1 (Ben 2026-12-02 note): playlists and mixes get their own calm cover: one deep colour fixed per playlist,
+  // a soft circle, a line icon for the kind and the white name (albums keep their real covers)
+  const CALM_PL = ["#1D2B4F", "#173B3F", "#3A1F3D", "#3D2A1A", "#1F3524", "#2B2550", "#402028", "#243440"];
+  B.calmPlCover = (name, icon) => {
+    let h = 0;
+    for (const ch of String(name || "").toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return `<div class="im calmpl" style="--pl:${CALM_PL[h % CALM_PL.length]}">${I(icon)}<b>${esc(name)}</b></div>`;
+  };
   const mixCard = (m) => {
+    if (B.isCalm()) return `<a class="mcard mix" href="#/mix/${enc(m.key)}">${B.calmPlCover(m.name, "note")}<div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
     const covers = B.mixCovers(m.covers);
     const [a, b] = mixTint(m.key);
     const art = covers.length === 1
@@ -862,7 +875,7 @@
     const look = covers.length ? "" : ` empty" style="background:linear-gradient(135deg, ${a}, ${b})`;
     return `<a class="mcard mix" href="#/mix/${enc(m.key)}"><div class="im collage${look}">${covers.length ? art : `<i>${esc(m.name)}</i>`}<b>${esc(m.name)}</b></div><div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
   };
-  const likedCard = (n) => `<a class="mcard" href="#/liked"><div class="im liked">${I("heart")}</div><div class="cap"><span class="nm">Liked songs</span><small>${n} songs</small></div></a>`;
+  const likedCard = (n) => `<a class="mcard" href="#/liked">${B.isCalm() ? B.calmPlCover("Liked songs", "heart") : `<div class="im liked">${I("heart")}</div>`}<div class="cap"><span class="nm">Liked songs</span><small>${n} songs</small></div></a>`;
   B.musicMixes = () => B.cached("music-mixes-" + B.me.id + new Date().toDateString(), 3600000, async () => ((await B.call("GET", "api/music/mixes")) || {}).mixes || []);
   // Themed playlists (Ben 2026-11-16): holidays in season, decades, genres, moods, throwbacks
   B.musicThemes = () => B.cached("music-themes-" + B.me.id + new Date().toDateString(), 3600000, async () => (await B.call("GET", "api/music/themes")) || { themes: [] });

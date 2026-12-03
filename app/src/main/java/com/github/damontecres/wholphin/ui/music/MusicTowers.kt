@@ -13,11 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.services.MusicSpectrum
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -35,6 +37,9 @@ private val TowerColors
             lerp(Glowfin.Blue, Glowfin.Aqua, 0.5f),
             Glowfin.Aqua,
         )
+
+/** Calm U5: every played square white */
+private val CalmTowerColors = List(5) { Color.White }
 
 /** The loudness of tower [i] of [n], from the 32 measured bands */
 private fun level(
@@ -112,19 +117,21 @@ fun TowerLine(
             if (settled) break
         }
     }
+    // Calm U5 (Ben 2026-12-02): same tower shape, white for what's played and soft grey for the rest
+    val calm = GlowfinTheme.calm
     Canvas(modifier = modifier) {
         if (frame < 0L) return@Canvas
         val gapX = size.width / towers * 0.25f
         val w = (size.width - gapX * (towers - 1)) / towers
         // Five rows of thin squares, one glow colour each, violet at the bottom up to aqua at the top (the
         // approved sheet). Tiny lines (the pill, the mini bar) get fewer rows so the squares stay visible.
-        val colors = TowerColors
+        val colors = if (calm) CalmTowerColors else TowerColors
         val rows = (size.height / 4.dp.toPx()).toInt().coerceIn(2, colors.size)
         val gapY = size.height * 0.08f
         val block = (size.height - gapY * (rows - 1)) / rows
         val corner = CornerRadius(minOf(w, block) * 0.3f, minOf(w, block) * 0.3f)
         val litTowers = (progress.coerceIn(0f, 1f) * towers).toInt()
-        val grey = BenflixColors.Muted.copy(alpha = 0.45f)
+        val grey = if (calm) Color.White.copy(alpha = 0.22f) else BenflixColors.Muted.copy(alpha = 0.45f)
         for (i in 0 until towers) {
             val x = i * (w + gapX)
             val played = i < litTowers
