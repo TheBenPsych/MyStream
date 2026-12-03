@@ -3544,7 +3544,7 @@ html.th-classic:not(.kids) #doorTop .art::after, html.th-classic:not(.kids) .gho
      filling the screen with its bottom half hidden. It melts into black on the left and at the bottom, with a soft
      shade in the corner for the clock. Same as the TV, on every browsing tab. */
   html.calm:not(.kids) #doorTop .art, html.calm:not(.kids) .ghome #doorTop .art {
-    inset: 0 0 auto auto; height: 58vh; width: min(62vw, calc(58vh * 16 / 9)); background-size: cover; background-position: center top;
+    inset: 0 0 auto auto; height: var(--art-h, 58vh); width: min(66vw, calc(var(--art-h, 58vh) * 16 / 9)); background-size: cover; background-position: center top;
   }
   html.calm:not(.kids) #doorTop .art::after, html.calm:not(.kids) .ghome #doorTop .art::after {
     background: linear-gradient(rgba(0,0,0,.12), rgba(0,0,0,.12)), radial-gradient(circle at 100% 0, rgba(0,0,0,.4), rgba(0,0,0,0) 45%), linear-gradient(90deg, #000 0%, rgba(0,0,0,.55) 18%, rgba(0,0,0,0) 42%), linear-gradient(180deg, rgba(0,0,0,0) 62%, rgba(0,0,0,.85) 90%, #000 100%);
