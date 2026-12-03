@@ -66,7 +66,7 @@ object BenflixIntroState {
  * If Who's watching isn't on screen (a slow server, or the app went straight to Home), the logo fades away.
  * It waits until the notes are loaded and the screen is drawing, then plays every frame and every
  * note in step; a slow TV plays the whole thing a little slower instead of skipping (see [IntroPace]).
- * New animations stay on even in Lite mode (Ben's rule, Nov 2026).
+ * New animations stay on even in Lite mode (Ben's rule, Nov 2026). Calm look: a shorter fade and hold (G5).
  */
 @Composable
 fun BenflixIntro(
@@ -80,6 +80,11 @@ fun BenflixIntro(
     var logoRect by remember { mutableStateOf<Rect?>(null) }
     var markRect by remember { mutableStateOf<Rect?>(null) }
     var target by remember { mutableStateOf<Pair<Rect, Rect>?>(null) }
+    // Calm startup (Ben 2026-12-02, batch 3b G5): the calm logo fades in once on black in under half a second,
+    // then goes straight to Who's watching (a shorter hold)
+    val calm = GlowfinTheme.calm
+    val fadeMs = if (calm) CALM_FADE_MS else FADE_MS
+    val holdMs = if (calm) CALM_HOLD_MS else HOLD_MS
     LaunchedEffect(Unit) {
         BenflixIntroState.setRunning(true)
         try {
@@ -93,10 +98,10 @@ fun BenflixIntro(
             val f = pace.stretch
             val spent = (System.nanoTime() - began) / 1_000_000f
             // The logo fades in, then it holds
-            runIntroTimeline(((FADE_MS + HOLD_MS) * f - spent).coerceAtLeast(FADE_MS * f), pace, byTheClock = true) { t ->
+            runIntroTimeline(((fadeMs + holdMs) * f - spent).coerceAtLeast(fadeMs * f), pace, byTheClock = true) { t ->
                 // Ben 2026-11-18: no glow around the fin (it looked odd and popped off at the end). Just the
                 // plain logo, exactly as it looks on Who's watching, so the hand-off is seamless.
-                logoAlpha.floatValue = (t / (FADE_MS * f)).coerceIn(0f, 1f)
+                logoAlpha.floatValue = (t / (fadeMs * f)).coerceIn(0f, 1f)
             }
             // Wait for Who's watching to be ready and settled (a slow server goes on anyway)
             val whoMark = waitForSettled(WAIT_FOR_PAGE_MS) { BenflixIntroState.whoMark }
@@ -208,6 +213,8 @@ private const val INTRO_LOGO_HEIGHT = 56
 
 private const val FADE_MS = 300f
 private const val HOLD_MS = 700f
+private const val CALM_FADE_MS = 400f
+private const val CALM_HOLD_MS = 300f
 private const val GLIDE_MS = 500f
 private const val FADE_OUT_MS = 300f
 private const val WAIT_FOR_PAGE_MS = 900L

@@ -1,21 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Made by sharp.js (project files: benflix/rename/icon-sharp). Don't edit by hand. -->
+<!-- Made by tools/brand/calm-logo.js (calm Glowfin logo, batch 3b). Don't edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="160"
-    android:viewportHeight="160">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M49.04,90.75 C59.36,74.41 73.98,56.35 102.36,46.89 C96.34,62.37 94.62,76.99 104.08,90.75 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M53.512,95.222H101.328A1.892,1.892 0 0 1 101.328,99.006H53.512A1.892,1.892 0 0 1 53.512,95.222Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M59.274,101.414H95.566A1.634,1.634 0 0 1 95.566,104.682H59.274A1.634,1.634 0 0 1 59.274,101.414Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M66.756,106.918H89.804A1.376,1.376 0 0 1 89.804,109.67H66.756A1.376,1.376 0 0 1 66.756,106.918Z" />
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M35.436,62.586 C42.398,51.564 52.26,39.381 71.403,33 C67.343,43.442 66.182,53.304 72.564,62.586 Z" />
+    <path android:fillColor="#BFFFFFFF" android:pathData="M36.596,65.486 H71.404 A1.16,1.16 0 0 1 71.404,67.807 H36.596 A1.16,1.16 0 0 1 36.596,65.486 Z" />
+    <path android:fillColor="#80FFFFFF" android:pathData="M41.063,69.547 H68.097 A0.986,0.986 0 0 1 68.097,71.519 H41.063 A0.986,0.986 0 0 1 41.063,69.547 Z" />
+    <path android:fillColor="#4DFFFFFF" android:pathData="M46.168,73.26 H64.152 A0.87,0.87 0 0 1 64.152,75 H46.168 A0.87,0.87 0 0 1 46.168,73.26 Z" />
 </vector>

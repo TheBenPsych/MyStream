@@ -10,9 +10,12 @@ B.intro = () => new Promise((done) => {
   el.innerHTML = B.logo();
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add("on"));
+  // Calm startup (Ben 2026-12-02, batch 3b G5): the calm logo fades in once on black, then goes straight to
+  // Who's watching (no glide)
+  const calm = document.documentElement.classList.contains("calm");
   setTimeout(() => {
-    if (!lite) el.classList.add("glide");
-    setTimeout(() => { el.classList.add("done"); done(); setTimeout(() => el.remove(), 300); }, lite ? 250 : 750);
+    if (!lite && !calm) el.classList.add("glide");
+    setTimeout(() => { el.classList.add("done"); done(); setTimeout(() => el.remove(), 300); }, lite || calm ? 250 : 750);
   }, 700);
 });
 

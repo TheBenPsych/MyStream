@@ -1,6 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Made by sharp.js (project files: benflix/rename/icon-sharp). Don't edit by hand. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/ic_launcher_glow" />
-    <item android:drawable="@drawable/ic_launcher_fin" />
-</layer-list>
+<!-- Made by tools/brand/calm-logo.js (calm Glowfin logo, batch 3b). Don't edit by hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M35.436,62.586 C42.398,51.564 52.26,39.381 71.403,33 C67.343,43.442 66.182,53.304 72.564,62.586 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="35.436" android:startY="62.586" android:endX="72.564" android:endY="33">
+                <item android:offset="0" android:color="#FFA55BE0" />
+                <item android:offset="0.6" android:color="#FF1FA8E6" />
+                <item android:offset="1" android:color="#FF3FE0E8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M36.596,65.486 H71.404 A1.16,1.16 0 0 1 71.404,67.807 H36.596 A1.16,1.16 0 0 1 36.596,65.486 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="35.436" android:startY="25.459" android:endX="72.564" android:endY="25.459">
+                <item android:offset="0" android:color="#BFA55BE0" />
+                <item android:offset="1" android:color="#BF3FE0E8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M41.063,69.547 H68.097 A0.986,0.986 0 0 1 68.097,71.519 H41.063 A0.986,0.986 0 0 1 41.063,69.547 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="40.077" android:startY="25.459" android:endX="69.083" android:endY="25.459">
+                <item android:offset="0" android:color="#80A55BE0" />
+                <item android:offset="1" android:color="#803FE0E8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M46.168,73.26 H64.152 A0.87,0.87 0 0 1 64.152,75 H46.168 A0.87,0.87 0 0 1 46.168,73.26 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="45.298" android:startY="25.459" android:endX="65.022" android:endY="25.459">
+                <item android:offset="0" android:color="#4DA55BE0" />
+                <item android:offset="1" android:color="#4D3FE0E8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

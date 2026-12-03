@@ -74,7 +74,9 @@ const DOORS = {
   games: { key: "games", name: "Games", desc: "Play in your browser", color: "#7AA7FF", icon: "pad" },
 };
 B.DOORS = DOORS;
-B.logo = () => `<span class="logo"><img class="fin" src="web/img/glowfin-mark.svg" alt=""><span class="lw">Glow<b>fin</b></span><span class="kt">kids</span></span>`;
+// Calm logo (Ben 2026-12-02, batch 3b G1/G2/G7): the crisp fin alone at small sizes, the fin on its three water
+// lines on the big logos (startup, Who's watching, signing in); the word in Quicksand
+B.logo = () => `<span class="logo"><img class="fin" src="web/img/glowfin-fin.svg" alt=""><img class="fin big" src="web/img/glowfin-mark.svg" alt=""><span class="lw">Glow<b>fin</b></span><span class="kt">kids</span></span>`;
 
 // ---------- profiles (people signed in on this browser) ----------
 // Each person keeps their own Jellyfin sign-in, like profiles on the TV.
