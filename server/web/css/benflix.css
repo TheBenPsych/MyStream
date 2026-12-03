@@ -3716,3 +3716,96 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
 .mo-me .pic, .mo-me img { width: 44px; height: 44px; border-radius: 50%; flex: none; }
 .mo-me b { display: block; font-weight: 500; }
 .mo-me small { display: block; color: var(--ink2); font-size: 13px; margin-top: 2px; }
+
+/* ---------- Calm title pages (calm redesign batch 5, Ben 2026-12-03) ----------
+   Every non-Kids theme (D1): the picture up right with a fade from the left and down to the page colour, the full
+   logo, info line, score icons, one white main button and dark round buttons (their word shows when you point at
+   them), then plain word tabs: Episodes, Watch order, Bonus, More like this, About. A1: while you point at another
+   button the main one dims to light grey, so only one button is ever white. */
+.tp-calm .tp-line, .tp-calm .tp-name .t2 { display: none; }
+.tp-calm .tp-name .t { font-weight: 600; letter-spacing: -.01em; }
+.tp-calm .meta { color: var(--ink2); font-weight: 400; }
+.tp-calm .tp-why { color: var(--ink3); }
+.tp-calm .tp-sub { margin-top: 26px; }
+.tp-calm .tp-sub:empty { display: none; }
+.tp-calm .tp-tab { color: var(--ink2); font-weight: 400; font-size: 18px; border-bottom-width: 2.5px; border-radius: 0; }
+.tp-calm .tp-tab.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.tp-calm .tp-tab:focus-visible { outline: 0; background: #fff; color: #000; border-radius: 8px; border-bottom-color: transparent; padding-left: 10px; padding-right: 10px; margin: 0 -8px; }
+@media (min-width: 701px) {
+  .tp-calm .tp-hero { height: min(76vh, 740px); min-height: 520px; background-position: right top; }
+  .tp-calm .tp-hero::before { background: linear-gradient(90deg, var(--tray) 0%, rgba(var(--trayrgb),.88) 30%, rgba(var(--trayrgb),.44) 56%, rgba(var(--trayrgb),0) 78%), linear-gradient(0deg, var(--tray) 0%, rgba(var(--trayrgb),0) 42%); }
+  .tp-calm .main { display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: calc(var(--bar) + 20px) var(--gutter) 0; }
+  .tp-calm .tp-name { max-width: 46%; }
+  .tp-calm .tp-name .tp-logo { max-height: 96px; }
+  .tp-calm .meta, .tp-calm .tp-icons, .tp-calm .tp-chips { margin: 0; }
+  .tp-calm .btns { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+  .tp-calm .btns .btn.big { height: 48px; min-width: 48px; padding: 0 14px; border-radius: 24px; background: var(--raise, var(--pg3)); color: var(--ink); font-size: 15px; font-weight: 500; box-shadow: none; transition: none; }
+  .tp-calm .btns .btn.big > span:not(.tp-left) { display: none; }
+  .tp-calm .btns .btn.big:focus-visible { background: #fff; color: #000; outline: 0; padding: 0 20px; }
+  .tp-calm .btns .btn.big:focus-visible > span:not(.tp-left) { display: inline; }
+  .tp-calm .btns [data-tpb="0"].btn.big { padding: 0 28px; border-radius: 10px; background: #fff; color: #000; font-weight: 600; }
+  .tp-calm .btns [data-tpb="0"].btn.big > span:not(.tp-left) { display: inline; }
+  .tp-calm .btns:has(.btn:not([data-tpb="0"]):focus-visible) [data-tpb="0"].btn.big { background: #BFC2C7; }
+  .tp-calm .btns .tp-prog { background: rgba(0,0,0,.16); }
+  .tp-calm .btns .tp-prog i { background: var(--aqua); }
+  .tp-calm .tp-tabs { margin-top: 14px; gap: 30px; }
+}
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  .tp-calm .btns .btn.big:hover { background: #fff; color: #000; padding: 0 20px; }
+  .tp-calm .btns .btn.big:hover > span:not(.tp-left) { display: inline; }
+  .tp-calm .btns:has(.btn:not([data-tpb="0"]):hover) [data-tpb="0"].btn.big { background: #BFC2C7; }
+  .tp-calm .tp-tab:hover { color: var(--ink); }
+}
+/* Seasons as plain words, the watched line under each, the episode groups at the end of the same line */
+.tp-calm #seasons { gap: 4px 22px; align-items: center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.tp-calm #seasons .chip { border: 0; background: none; border-radius: 0; padding: 6px 0 10px; color: var(--ink2); font-weight: 400; font-size: 16px; white-space: nowrap; flex: none; }
+.tp-calm #seasons .chip.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2.5px 0 var(--ink); }
+.tp-calm #seasons .chip .seen { left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.12); }
+.tp-calm #seasons .chip .seen i { background: var(--aqua); }
+.tp-calm #seasons .chip.on .seen { display: none; }
+.tp-calm #seasons .chip:focus-visible { outline: 0; background: #fff; color: #000; border-radius: 8px; padding: 6px 10px 10px; margin: 0 -10px; box-shadow: none; }
+.tp-calm .tp-gsep { flex: none; width: 1px; height: 20px; background: var(--line); }
+.tp-calm .tp-gsep:has(+ .tp-groups:empty) { display: none; }
+.tp-calm .tp-groups { display: contents; }
+.tp-calm #seasons .chip.tp-gw { font-size: 15px; }
+@media (hover: hover) and (pointer: fine) { .tp-calm #seasons .chip:hover { color: var(--ink); } }
+
+/* Calm Watch order: a numbered list with where you are, "X of Y watched · next" on top */
+.wo2 { padding: 0 var(--gutter); max-width: 1000px; }
+.wo2-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 2px 0 14px; }
+.wo2-bar { width: 120px; height: 4px; border-radius: 2px; background: var(--pg4); overflow: hidden; flex: none; }
+.wo2-bar i, .wo2-pr i { display: block; height: 100%; background: var(--aqua); border-radius: 2px; }
+.wo2-sum { color: var(--ink); font-size: 16px; flex: 1; min-width: 200px; }
+.wo2-pill { border: 0; border-radius: 999px; padding: 8px 16px; background: var(--raise, var(--pg3)); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.wo2-pill:focus-visible, .wo2-ask:focus-visible { outline: 0; box-shadow: 0 0 0 2.5px var(--tray), 0 0 0 5px #fff; }
+.wo2-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 64vh; overflow-y: auto; scrollbar-width: thin; }
+.wo2-row { display: flex; align-items: center; gap: 16px; padding: 11px 14px; border-radius: 8px; }
+.wo2-row.open { background: var(--raise, var(--pg3)); }
+.wo2-n { width: 28px; flex: none; text-align: right; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.wo2-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wo2-t > a, .wo2-t > span { color: var(--ink); font-size: 16px; font-weight: 500; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo2-t > a:focus-visible { outline: 0; background: #fff; color: #000; border-radius: 6px; padding: 0 6px; margin: 0 -6px; }
+.wo2-t small { color: var(--ink3); font-size: 13px; }
+.wo2-row.quiet .wo2-t > a, .wo2-row.quiet .wo2-t > span { color: var(--ink2); font-weight: 400; }
+.wo2-st { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--ink2); font-size: 14px; white-space: nowrap; }
+.wo2-st svg.i { width: 16px; height: 16px; }
+.wo2-st.next { color: var(--ink); font-weight: 600; }
+.wo2-st.quiet { color: var(--ink3); }
+.wo2-st .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.wo2-st .dot.green { background: #5BD17A; }
+.wo2-st .dot.aqua { background: var(--aqua); }
+.wo2-pr { width: 48px; height: 4px; border-radius: 2px; background: var(--pg4); overflow: hidden; }
+.wo2-ask { flex: none; border: 0; border-radius: 999px; padding: 6px 14px; background: #fff; color: #000; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.wo2-part { padding: 16px 14px 6px; color: var(--ink3); font-size: 13px; }
+.wo2-src { color: var(--ink3); font-size: 13px; margin: 12px 0 0; }
+@media (hover: hover) and (pointer: fine) {
+  .wo2-row:not(.open):hover { background: var(--pg2); }
+  .wo2-pill:hover { background: #fff; color: #000; }
+}
+@media (max-width: 700px) {
+  .wo2 { padding: 0 16px; }
+  .wo2-list { max-height: none; overflow: visible; }
+  .wo2-row { gap: 12px; padding: 10px 8px; }
+  .wo2-n { width: 22px; }
+  .wo2-st { font-size: 13px; }
+}
