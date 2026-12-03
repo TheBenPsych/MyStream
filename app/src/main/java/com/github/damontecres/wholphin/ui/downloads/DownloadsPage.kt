@@ -62,6 +62,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -290,6 +291,44 @@ fun DownloadsPage(
             )
             return@Column
         }
+        // Calm X4 (Ben 2026-12-02): one calm list per kind with plain-word tabs, space used at the bottom
+        val calm = GlowfinTheme.calm
+        val kinds =
+            listOfNotNull(
+                CALM_VIDEOS.takeIf { items.isNotEmpty() },
+                CALM_MANGA.takeIf { manga.isNotEmpty() },
+                CALM_MUSIC.takeIf { songs.isNotEmpty() },
+            )
+        var kindPicked by remember { mutableStateOf<String?>(null) }
+        val kind = kindPicked?.takeIf { it in kinds } ?: kinds.firstOrNull()
+        val shows = { k: String -> !calm || kind == k }
+        if (calm && kinds.size > 1) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            ) {
+                kinds.forEach { k ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { kindPicked = k }.padding(vertical = 4.dp),
+                    ) {
+                        Text(
+                            k,
+                            fontSize = BenflixType.body,
+                            fontWeight = if (k == kind) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (k == kind) Color.White else Color(0xFFAAAEB5),
+                        )
+                        Box(
+                            Modifier
+                                .padding(top = 4.dp)
+                                .width(28.dp)
+                                .height(2.dp)
+                                .background(if (k == kind) Color.White else Color.Transparent),
+                        )
+                    }
+                }
+            }
+        }
         // Free up space (Ben 2026-11-21): how much room the downloads take, and one press to delete what's been watched
         val used = remember(visible, manga, tick / 5) { service.bytesUsed(visible) + viewModel.manga.bytesUsed(manga) }
         val watched = remember(items, tick / 5) { items.filter { service.isWatched(it.itemId) } }
@@ -299,11 +338,13 @@ fun DownloadsPage(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         ) {
-            Text(
-                text = "Using ${sizeWords(used)} on this phone",
-                fontSize = BenflixType.small,
-                color = Color(0xFFB3B3B3),
-            )
+            if (!calm) {
+                Text(
+                    text = "Using ${sizeWords(used)} on this phone",
+                    fontSize = BenflixType.small,
+                    color = Color(0xFFB3B3B3),
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (watched.isNotEmpty()) {
                     Text(
@@ -355,7 +396,7 @@ fun DownloadsPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
-            if (manga.isNotEmpty()) {
+            if (manga.isNotEmpty() && shows(CALM_MANGA)) {
                 item(key = "manga") {
                     MangaDownloads(
                         saved = manga,
@@ -365,7 +406,7 @@ fun DownloadsPage(
                     )
                 }
             }
-            if (songs.isNotEmpty()) {
+            if (songs.isNotEmpty() && shows(CALM_MUSIC)) {
                 item(key = "music-title") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -460,7 +501,7 @@ fun DownloadsPage(
                         )
                     }
                 }
-                if (items.isNotEmpty()) {
+                if (items.isNotEmpty() && !calm) {
                     item(key = "video-title") {
                         Text(
                             "Movies and shows",
@@ -472,7 +513,7 @@ fun DownloadsPage(
                     }
                 }
             }
-            items(items, key = { it.itemId }) { item ->
+            items(if (shows(CALM_VIDEOS)) items else emptyList(), key = { it.itemId }) { item ->
                 val status = remember(item, tick) { service.status(item) }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -539,6 +580,24 @@ fun DownloadsPage(
                             fontSize = BenflixType.small,
                             color = if (status == DownloadStatus.Failed) Color(0xFFFF8A8A) else Color(0xFFB3B3B3),
                         )
+                        // Calm X4: the aqua line only while something is saving
+                        if (calm && status is DownloadStatus.Downloading && !status.waitingForWifi) {
+                            Box(
+                                Modifier
+                                    .padding(top = 6.dp)
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(BenflixShapes.Pill)
+                                    .background(Color(0x33FFFFFF)),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth((status.percent / 100f).coerceIn(0f, 1f))
+                                        .height(3.dp)
+                                        .background(Glowfin.Aqua),
+                                )
+                            }
+                        }
                     }
                     Text(
                         text = stringResource(R.string.fa_trash_can),
@@ -552,6 +611,16 @@ fun DownloadsPage(
                     )
                 }
             }
+        }
+        if (calm) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val free = remember(tick / 5) { freeBytes(context) }
+            Text(
+                text = "${sizeWords(used)} used" + (free?.let { " · ${sizeWords(it)} free on this phone" } ?: ""),
+                fontSize = BenflixType.small,
+                color = Color(0xFFAAAEB5),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
         DownloadsMusicBar(viewModel)
     }
@@ -820,6 +889,18 @@ private fun DownloadsMusicBar(viewModel: DownloadsViewModel) {
         MusicButton(null, BenflixIcon.NEXT, onClick = { viewModel.musicService.player.seekToNextMediaItem() })
     }
 }
+
+private const val CALM_VIDEOS = "Movies and shows"
+private const val CALM_MANGA = "Manga"
+private const val CALM_MUSIC = "Music"
+
+/** Calm X4: free space left on the phone, or null if it can't be read */
+private fun freeBytes(context: android.content.Context): Long? =
+    try {
+        android.os.StatFs(context.filesDir.absolutePath).availableBytes
+    } catch (_: Exception) {
+        null
+    }
 
 /** "1.4 GB" / "320 MB" */
 internal fun sizeWords(bytes: Long): String =

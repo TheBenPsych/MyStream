@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -230,6 +231,37 @@ fun NamedBack(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/** Calm X2: the small round Back over a phone title page's picture */
+@Composable
+fun RoundBack(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = androidx.compose.foundation.shape.CircleShape
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor =
+                    androidx.compose.ui.graphics
+                        .Color(0xB3000000),
+                contentColor = BenflixColors.Text,
+                focusedContainerColor = BenflixColors.FocusRow,
+                focusedContentColor = BenflixColors.Text,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier.size(40.dp),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(40.dp),
+        ) {
+            BenflixIconImage(BenflixIcon.BACK, color = BenflixColors.Text, size = 20.dp, contentDescription = "Back")
         }
     }
 }

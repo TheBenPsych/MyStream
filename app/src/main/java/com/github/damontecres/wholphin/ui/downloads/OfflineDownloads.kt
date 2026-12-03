@@ -320,17 +320,29 @@ fun OfflineScreen(
                     .align(Alignment.Center)
                     .padding(horizontal = 32.dp),
         ) {
-            com.github.damontecres.wholphin.ui.nav.BenflixLogo(
-                modifier = Modifier.padding(bottom = 24.dp),
-            )
-            // New look: the soft little picture behind the wifi sign
-            com.github.damontecres.wholphin.ui.components.SoftArtTile {
+            // Calm X5 (Ben 2026-12-02): the same calm empty page as Live TV, Books and Requests: a grey icon, two lines
+            val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
+            if (calm) {
                 Text(
                     text = stringResource(R.string.fa_wifi),
                     fontFamily = FontAwesome,
-                    fontSize = 44.sp,
-                    color = BenflixColors.Text,
+                    fontSize = 48.sp,
+                    color = Color(0xFF6E737B),
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
+            } else {
+                com.github.damontecres.wholphin.ui.nav.BenflixLogo(
+                    modifier = Modifier.padding(bottom = 24.dp),
+                )
+                // New look: the soft little picture behind the wifi sign
+                com.github.damontecres.wholphin.ui.components.SoftArtTile {
+                    Text(
+                        text = stringResource(R.string.fa_wifi),
+                        fontFamily = FontAwesome,
+                        fontSize = 44.sp,
+                        color = BenflixColors.Text,
+                    )
+                }
             }
             Text(
                 text = stringResource(R.string.offline_title),
@@ -340,15 +352,20 @@ fun OfflineScreen(
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = stringResource(if (isTv) R.string.offline_body_tv else R.string.offline_body),
+                text =
+                    if (calm && !isTv) {
+                        "Glowfin can't reach Tower right now. What you saved still plays."
+                    } else {
+                        stringResource(if (isTv) R.string.offline_body_tv else R.string.offline_body)
+                    },
                 fontSize = BenflixType.body,
-                color = Color(0xFFB3B3B3),
+                color = if (calm) Color(0xFFC2C5CA) else Color(0xFFB3B3B3),
                 textAlign = TextAlign.Center,
             )
             if (!isTv) {
                 OfflineButton(
                     icon = R.string.fa_download,
-                    label = stringResource(R.string.offline_go_to_downloads),
+                    label = if (calm) "Watch my downloads" else stringResource(R.string.offline_go_to_downloads),
                     primary = true,
                     onClick = { openDownloads = true },
                     modifier = Modifier.padding(top = 12.dp).focusRequester(focus),

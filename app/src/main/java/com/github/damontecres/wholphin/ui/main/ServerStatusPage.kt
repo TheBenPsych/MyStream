@@ -1185,7 +1185,7 @@ fun ServerStatusPage(
     }
 
     val config = androidx.compose.ui.platform.LocalConfiguration.current
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= WIDE_SMALLEST_DP
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val edge = if (isTv) 0.dp else 12.dp
     DoorFrame(
         state = frame,

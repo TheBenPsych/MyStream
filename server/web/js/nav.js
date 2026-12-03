@@ -16,7 +16,8 @@
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // The doors' own few extra icons (Collections, Audiobooks, Guide) come from js/doors.js
   const I = (n) => (B.doorIcon ? B.doorIcon(n) : B.I(n));
-  const narrow = () => matchMedia("(max-width: 760px)").matches;
+  // Calm F1/F3 (Ben 2026-12-02): narrow windows and upright touch tablets get the phone bar
+  const narrow = () => B.phoneLayout();
   // Pages that fill the whole window (the player, a game, a book, signing in) have no menu
   const FULL = /^#\/(who|signin|play|playgame|read|lobby\/)/;
   // Glowfin menu order (ui-2): Movies, Shows, (Anime), Live TV, Music, Games, Books
@@ -164,8 +165,8 @@
     }
     paintBar();
   };
-  // Wide touch screens (a tablet on its side) keep the rail open with names: there's nothing to point with
-  const alwaysOpen = () => matchMedia("(hover: none) and (min-width: 1100px)").matches;
+  // Wide touch screens (a tablet on its side, F3) keep the rail open with names: there's nothing to point with
+  const alwaysOpen = () => B.touchScreen() && !B.phoneLayout();
 
   // Ben 2026-11-18: picking a page from the menu tucks the menu away for good and lands on the first card of
   // the page's first row (it used to stay open, or open itself again, while the new page loaded)

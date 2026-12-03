@@ -44,6 +44,7 @@ import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -132,7 +133,9 @@ fun MePage(modifier: Modifier = Modifier) {
                     Text(watchedWords(it), color = Glowfin.Dim, fontSize = if (wide) 15.sp else 13.sp, maxLines = 1)
                 }
                 Spacer(Modifier.height(2.dp))
-                MePill(text = "Switch profile", icon = BenflixIcon.SWITCH, onClick = model.onSwitchProfile)
+                // Calm X3 (Ben 2026-12-02): a small dark Switch on phones
+                val calmPhone = GlowfinTheme.calm && !wide
+                MePill(text = if (calmPhone) "Switch" else "Switch profile", icon = BenflixIcon.SWITCH, onClick = model.onSwitchProfile)
             }
         }
         val perRow = if (wide) 3 else 1
@@ -175,6 +178,11 @@ private fun MeTile(
 ) {
     val shape = RoundedCornerShape(14.dp)
     val admin = item.title == "Server"
+    // Calm X3 (Ben 2026-12-02): on a phone, a plain list with a short grey line under each and notes as grey words
+    if (GlowfinTheme.calm && !tall) {
+        CalmMeLine(item, admin, modifier)
+        return
+    }
     Surface(
         onClick = item.onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -230,6 +238,61 @@ private fun MeTile(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Calm X3: one plain line of the phone Me page, with a thin grey line under it */
+@Composable
+private fun CalmMeLine(
+    item: ProfileMenuItem,
+    admin: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Surface(
+        onClick = item.onClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = Glowfin.Text,
+                focusedContainerColor = Glowfin.FocusRow,
+                focusedContentColor = Glowfin.Text,
+                pressedContainerColor = Glowfin.FocusRow,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier.heightIn(min = 60.dp),
+    ) {
+        Column {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            ) {
+                BenflixIconImage(item.icon, color = if (admin) GlowfinAdminYellow else Glowfin.Text, size = 22.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = item.title,
+                        color = if (admin) GlowfinAdminYellow else Glowfin.Text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    item.line?.let {
+                        Text(it, color = Glowfin.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                item.note?.let { Text(it, color = Glowfin.Dim, fontSize = 13.sp, maxLines = 1) }
+            }
+            Box(
+                Modifier
+                    .padding(start = 48.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Glowfin.Line),
+            )
         }
     }
 }

@@ -117,7 +117,7 @@ fun DoorPage(
     val easy = kids
     val isTv = rememberIsTv()
     val config = LocalConfiguration.current
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val onClick: (BaseItem) -> Unit = { viewModel.navigationManager.navigateTo(it.destination()) }
     val onSeeAll: (DoorRowData) -> Unit = { row ->
         viewModel.navigationManager.navigateTo(Destination.DoorRowGrid(door.name, row.key, row.title))

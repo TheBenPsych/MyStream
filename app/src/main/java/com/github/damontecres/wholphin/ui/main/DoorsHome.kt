@@ -257,7 +257,7 @@ fun DoorsHomePage(
     val isTv = rememberIsTv()
     val config = LocalConfiguration.current
     // Phones turned sideways and tablets use the TV layout
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
 
     // The start-up light-up (approved in-light), once, right after a profile is picked: the rail's door icons
     // light up in their colours top to bottom, one after another, and the

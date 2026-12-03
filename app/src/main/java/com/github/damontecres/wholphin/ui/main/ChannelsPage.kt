@@ -249,7 +249,7 @@ fun ChannelsPage(
         }
     val isTv = rememberIsTv()
     val config = androidx.compose.ui.platform.LocalConfiguration.current
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     // New look (Part 4): the art of the show on now (or the one you're on) fills the page behind everything
     val artPick = remember { mutableStateOf<LivePick?>(null) }
     val deep = remember { mutableStateOf(false) }
