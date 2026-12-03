@@ -34,8 +34,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.KeyEventType
@@ -164,7 +166,8 @@ fun SignInScreens(
                 .fillMaxSize()
                 .background(BenflixColors.Tray),
         ) {
-            NightSea(modifier = Modifier.fillMaxSize())
+            // Calm redesign batch 3 (L3, L4): plain black, no night sea
+            if (!GlowfinTheme.calm) NightSea(modifier = Modifier.fillMaxSize())
             BenflixWordLogo(
                 height = if (isTv) 26.dp else 22.dp,
                 modifier =
@@ -199,12 +202,16 @@ fun SignInScreens(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = if (phoneAllowed) Modifier.weight(0.58f) else Modifier.widthIn(max = 520.dp),
                     ) {
-                        Text(
-                            text = if (phoneAllowed) "Or type it in" else "Sign in to $serverName",
-                            color = BenflixColors.Text,
-                            fontSize = BenflixType.rowName,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
+                        if (GlowfinTheme.calm && phoneAllowed) {
+                            Text(text = "Or type it in", color = BenflixColors.Soft, fontSize = BenflixType.lead)
+                        } else {
+                            Text(
+                                text = if (phoneAllowed) "Or type it in" else "Sign in to $serverName",
+                                color = BenflixColors.Text,
+                                fontSize = BenflixType.rowName,
+                                fontWeight = if (GlowfinTheme.calm) FontWeight.SemiBold else FontWeight.ExtraBold,
+                            )
+                        }
                         TvField(
                             label = "Name",
                             value = name,
@@ -331,7 +338,7 @@ private fun PhoneHalf(
         color = BenflixColors.Text,
         fontSize = BenflixType.pageTitle,
         lineHeight = BenflixType.pageTitle * 1.15f,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = if (GlowfinTheme.calm) FontWeight.SemiBold else FontWeight.ExtraBold,
     )
     Line("On your phone, open Glowfin, then My Glowfin › Quick Connect, and type this code:")
     PhoneCode(code = code, problem = problem, onTryAgain = onTryAgain)
@@ -369,9 +376,15 @@ private fun PhoneCode(
                 modifier =
                     Modifier
                         .size(width = 44.dp, height = 54.dp)
-                        .background(BenflixColors.Raised, RoundedCornerShape(8.dp)),
+                        // Calm (L3): the code letters sit in darker grey boxes
+                        .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, RoundedCornerShape(8.dp)),
             ) {
-                Text(c.toString(), color = BenflixColors.Text, fontSize = BenflixType.pageTitle, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    c.toString(),
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.pageTitle,
+                    fontWeight = if (GlowfinTheme.calm) FontWeight.SemiBold else FontWeight.ExtraBold,
+                )
             }
         }
     }
@@ -401,38 +414,79 @@ private fun TvField(
         } else {
             value
         }
-    val shape = RoundedCornerShape(8.dp)
+    val calm = GlowfinTheme.calm
+    val shape = if (calm) CalmSetup.Shape else RoundedCornerShape(8.dp)
+    val aqua = CalmSetup.Aqua
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (active) BenflixColors.FocusRow else BenflixColors.Raised,
+                containerColor =
+                    if (calm) {
+                        if (active) BenflixColors.Raised else BenflixColors.Panel
+                    } else if (active) {
+                        BenflixColors.FocusRow
+                    } else {
+                        BenflixColors.Raised
+                    },
                 contentColor = BenflixColors.Text,
-                focusedContainerColor = BenflixColors.FocusRow,
+                focusedContainerColor = if (calm) BenflixColors.Raised else BenflixColors.FocusRow,
                 focusedContentColor = BenflixColors.Text,
             ),
         border = doorFocusBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.fillMaxWidth(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                // Calm (L3): the box you're typing in has a thin aqua edge down its left side
+                .then(
+                    if (calm && active) {
+                        Modifier.drawWithContent {
+                            drawContent()
+                            drawRect(
+                                aqua,
+                                size =
+                                    androidx.compose.ui.geometry
+                                        .Size(3.dp.toPx(), size.height),
+                            )
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
             Text(label, color = BenflixColors.Muted, fontSize = BenflixType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                text = shown.ifEmpty { " " },
-                color = BenflixColors.Text,
-                fontSize = BenflixType.lead,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Box(
-                Modifier
-                    .padding(top = 2.dp)
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .background(if (active) BenflixColors.Text else Color.Transparent),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = shown.ifEmpty { if (calm) "" else " " },
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.lead,
+                    fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (calm) {
+                    // ...and a thin aqua cursor where the next letter goes
+                    Box(
+                        Modifier
+                            .padding(start = 2.dp)
+                            .size(width = 2.dp, height = 20.dp)
+                            .background(if (active) aqua else Color.Transparent),
+                    )
+                }
+            }
+            if (!calm) {
+                Box(
+                    Modifier
+                        .padding(top = 2.dp)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(if (active) BenflixColors.Text else Color.Transparent),
+                )
+            }
         }
     }
 }
@@ -450,6 +504,10 @@ private fun PhoneField(
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(focusFirst) { if (focusFirst) focus.tryRequestFocus() }
+    if (GlowfinTheme.calm) {
+        CalmPhoneField(label, value, onValue, password, onDone, tag, focus)
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         Text(label, color = BenflixColors.Muted, fontSize = BenflixType.small)
         BasicTextField(
@@ -483,6 +541,64 @@ private fun PhoneField(
     }
 }
 
+/**
+ * Calm (L4): a dark grey box with the name over the typing, a thin aqua edge and cursor while you type in it
+ */
+@Composable
+private fun CalmPhoneField(
+    label: String,
+    value: String,
+    onValue: (String) -> Unit,
+    password: Boolean,
+    onDone: () -> Unit,
+    tag: String,
+    focus: FocusRequester,
+) {
+    var typing by remember { mutableStateOf(false) }
+    val aqua = CalmSetup.Aqua
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(if (typing) BenflixColors.Raised else BenflixColors.Panel, CalmSetup.Shape)
+            .drawWithContent {
+                drawContent()
+                if (typing) {
+                    drawRect(
+                        aqua,
+                        size =
+                            androidx.compose.ui.geometry
+                                .Size(3.dp.toPx(), size.height),
+                    )
+                }
+            }.padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(label, color = BenflixColors.Muted, fontSize = BenflixType.small)
+        BasicTextField(
+            value = value,
+            onValueChange = onValue,
+            singleLine = true,
+            textStyle = TextStyle(color = BenflixColors.Text, fontSize = BenflixType.lead, fontWeight = FontWeight.Medium),
+            cursorBrush = SolidColor(aqua),
+            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions =
+                KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
+                    imeAction = if (password) ImeAction.Go else ImeAction.Next,
+                ),
+            keyboardActions = KeyboardActions(onGo = { onDone() }, onNext = { onDone() }),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .focusRequester(focus)
+                    .onFocusChanged { typing = it.isFocused }
+                    .testTag(tag),
+        )
+    }
+}
+
 /** Why signing in didn't work, in plain words, with one button */
 @Composable
 internal fun ProblemCard(
@@ -497,10 +613,28 @@ internal fun ProblemCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(BenflixColors.Raised, RoundedCornerShape(12.dp))
+                .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, RoundedCornerShape(12.dp))
                 .padding(16.dp),
     ) {
-        Text(problem.title, color = ERROR_RED, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold)
+        if (GlowfinTheme.calm) {
+            // Calm (L6): a small yellow dot instead of a red title
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .background(CALM_WARNING, androidx.compose.foundation.shape.CircleShape),
+                )
+                Text(
+                    problem.title,
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.lead,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 10.dp),
+                )
+            }
+        } else {
+            Text(problem.title, color = ERROR_RED, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold)
+        }
         Text(problem.line, color = BenflixColors.Soft, fontSize = BenflixType.body, lineHeight = BenflixType.body * 1.35f)
         SignInButton(problem.button, white = true, modifier = Modifier.focusRequester(focus)) { onClick() }
     }
@@ -901,4 +1035,7 @@ private fun Key(
 }
 
 private val ERROR_RED = Color(0xFFFF8A8A)
+
+/** Calm look: the small yellow dot for something that needs a look */
+private val CALM_WARNING = Color(0xFFF2C14E)
 private const val LAST_LETTER_MS = 1000L

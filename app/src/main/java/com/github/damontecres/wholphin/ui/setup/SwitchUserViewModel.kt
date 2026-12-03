@@ -410,6 +410,15 @@ class SwitchUserViewModel
             }
         }
 
+        /**
+         * Calm redesign batch 3 (L8): "Stay in Kids" on the Leaving Kids page goes straight back to Kids, still
+         * signed in the way it was. Stays on Who's watching if nobody is signed in.
+         */
+        fun stayInKids() {
+            val current = serverRepository.current.value ?: return
+            setupNavigationManager.navigateTo(SetupDestination.AppContent(current))
+        }
+
         /** Save a picked profile picture here and on their Jellyfin account, then show the new one */
         fun pickPicture(
             user: JellyfinUser,

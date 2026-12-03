@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -19,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The 8 picture colours (two ends of a soft gradient), in the same order as the profile colours
+ * The 8 picture colours (two ends of a bright gradient), in the same order as the profile colours
  * (ProfileThemeChoices), so a colour someone already picked keeps its place.
  */
 val SeaColours: List<Pair<Color, Color>> =
@@ -31,55 +30,120 @@ val SeaColours: List<Pair<Color, Color>> =
         Color(0xFF6C6FE8) to Color(0xFFA55BE0),
         Color(0xFFE05BB5) to Color(0xFFA55BE0),
         Color(0xFF5FD08A) to Color(0xFF1FA8E6),
-        Color(0xFF5A6488) to Color(0xFF2D3354),
+        // Calm redesign batch 3: the slate colour is a little brighter, like the rest
+        Color(0xFF7B86B8) to Color(0xFF3A4270),
     )
 
 /** Kids always get the rainbow */
 const val SEA_KIDS = -1
 
 private val Rainbow = listOf(Color(0xFFF0A04B), Color(0xFFE05BB5), Color(0xFFA55BE0), Color(0xFF3FE0E8))
-private val Night = Color(0xFF0B0D1A)
-private val EyeInk = Color(0xFF14172E)
-private val Blush = Color(0xFFFF7AA2)
+private val EyeInk = Color(0xFF1A1D33)
 private const val CIRCLE = "M0 50a50 50 0 1 0 100 0a50 50 0 1 0 -100 0z"
-private const val RIM = "M1 50a49 49 0 1 0 98 0a49 49 0 1 0 -98 0z"
+private const val SHADOW = "M20 86a30 5 0 1 0 60 0a30 5 0 1 0 -60 0z"
 
-private const val WAVE = "M0 80 Q25 72 50 80 T100 80 V100 H0Z"
-private val Bubbles =
-    listOf(
-        Triple("M78.6 24a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0z", .5f, 1.4f),
-        Triple("M86 34a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z", .45f, 1.2f),
-        Triple("M13.6 30a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0z", .35f, 1.2f),
+/** Mixes two colours the way the design page does (straight across red, green and blue) */
+private fun mix(
+    a: Color,
+    b: Color,
+    t: Float,
+): Color =
+    Color(
+        red = a.red + (b.red - a.red) * t,
+        green = a.green + (b.green - a.green) * t,
+        blue = a.blue + (b.blue - a.blue) * t,
     )
 
-/** The colours one picture uses: the animal's tints of the main colour, and the deep background */
+/** A gradient that runs across one part's own box, like the drawings' gradients do */
+private class BoxGradient(
+    val x1: Float,
+    val y1: Float,
+    val x2: Float,
+    val y2: Float,
+    val stops: List<Pair<Float, Color>>,
+)
+
+/** The colours one picture uses: the animal's tints of the main colour, and the bright background */
 private class SeaPalette(
     colour: Int,
 ) {
     private val kids = colour == SEA_KIDS
     private val pair = SeaColours.getOrElse(colour) { SeaColours[0] }
     private val main = if (kids) Color(0xFFA55BE0) else pair.first
-    val deep: List<Color> =
-        if (kids) Rainbow.map { lerp(it, Night, .45f) } else listOf(lerp(pair.first, Night, .5f), lerp(pair.second, Night, .35f))
 
-    fun role(c: Char): Color? =
+    /** The background, from bottom left to top right */
+    val back: List<Color> =
+        if (kids) {
+            Rainbow.map { mix(it, Color.Black, .28f) }
+        } else {
+            listOf(mix(pair.first, Color.Black, .28f), mix(pair.second, Color.Black, .06f))
+        }
+
+    val body =
+        BoxGradient(
+            .2f,
+            0f,
+            .6f,
+            1f,
+            listOf(0f to Color.White, .55f to mix(main, Color.White, .86f), 1f to mix(main, Color.White, .62f)),
+        )
+    val fin = BoxGradient(0f, 0f, 1f, 1f, listOf(0f to mix(main, Color.White, .7f), 1f to mix(main, Color.White, .42f)))
+
+    fun gradient(c: Char): BoxGradient? =
         when (c) {
-            'b' -> lerp(main, Color.White, .5f)
-            's' -> lerp(main, Color.White, .2f)
-            'l' -> lerp(main, Color.White, .82f)
-            'e' -> EyeInk
+            'B' -> body
+            'F' -> fin
+            else -> null
+        }
+
+    fun solid(c: Char): Color? =
+        when (c) {
+            'd' -> mix(main, Color.Black, .15f)
+            'l' -> mix(main, Color.White, .35f)
+            'h' -> mix(main, Color.White, .5f)
             'w' -> Color.White
-            'k' -> Blush
+            'e' -> EyeInk
+            'x' -> Color.Black
             else -> null
         }
 }
 
+/** Each part's box (left, top, right, bottom), worked out once */
+private val boxes = ConcurrentHashMap<String, FloatArray>()
+
+private fun boxOf(d: String): FloatArray =
+    boxes.getOrPut(d) {
+        val r = android.graphics.RectF()
+        androidx.core.graphics.PathParser
+            .createPathFromPathData(d)
+            .computeBounds(r, true)
+        floatArrayOf(r.left, r.top, r.right, r.bottom)
+    }
+
+private fun BoxGradient.ends(d: String): Pair<Offset, Offset> {
+    val b = boxOf(d)
+    val w = b[2] - b[0]
+    val h = b[3] - b[1]
+    return Offset(b[0] + x1 * w, b[1] + y1 * h) to Offset(b[0] + x2 * w, b[1] + y2 * h)
+}
+
+private fun BoxGradient.brush(d: String): Brush {
+    val (start, end) = ends(d)
+    return Brush.linearGradient(*stops.toTypedArray(), start = start, end = end)
+}
+
+private fun SeaPalette.brush(
+    c: Char,
+    d: String,
+): Brush? = gradient(c)?.brush(d) ?: solid(c)?.let { SolidColor(it) }
+
 private val drawn = ConcurrentHashMap<Pair<SeaFriend, Int>, ImageVector>()
 
 /**
- * A sea friend in the Storybook style (ui-5 S3): the animal in soft tints of [colour] (a [SeaColours] index,
- * or [SEA_KIDS]) on a deep version of that colour, with a little wave and a few bubbles. Built once per
- * animal and colour and kept, and drawn from a cached picture, so a row of them stays quick on older TVs.
+ * A detailed sea friend (calm redesign batch 3): the animal in white fading into soft tints of [colour] (a
+ * [SeaColours] index, or [SEA_KIDS]) on a bright version of that colour, with a soft light from the top left and
+ * a faint shadow under it. Built once per animal and colour and kept, and drawn from a cached picture, so a row
+ * of them stays quick on older TVs.
  */
 fun seaFriendVector(
     friend: SeaFriend,
@@ -87,7 +151,6 @@ fun seaFriendVector(
 ): ImageVector =
     drawn.getOrPut(friend to colour) {
         val palette = SeaPalette(colour)
-        val deep = palette.deep
         val builder =
             ImageVector.Builder(
                 name = "sea-${friend.name}-$colour",
@@ -99,25 +162,24 @@ fun seaFriendVector(
         builder.addGroup(clipPathData = addPathNodes(CIRCLE))
         builder.addPath(
             pathData = addPathNodes(CIRCLE),
-            fill = Brush.linearGradient(deep, start = Offset(0f, 100f), end = Offset(100f, 0f)),
+            fill = Brush.linearGradient(palette.back, start = Offset(0f, 100f), end = Offset(100f, 0f)),
         )
         builder.addPath(
-            pathData = addPathNodes(WAVE),
-            fill = SolidColor(Color.White),
-            fillAlpha = .08f,
+            pathData = addPathNodes(CIRCLE),
+            fill =
+                Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = 0f)),
+                    center = Offset(35f, 20f),
+                    radius = 75f,
+                ),
         )
-        Bubbles.forEach { (d, a, w) ->
-            builder.addPath(pathData = addPathNodes(d), stroke = SolidColor(Color.White), strokeAlpha = a, strokeLineWidth = w)
-        }
-        builder.addGroup(translationX = 9f, translationY = 9f, scaleX = .82f, scaleY = .82f)
+        builder.addPath(pathData = addPathNodes(SHADOW), fill = SolidColor(Color.Black), fillAlpha = .16f)
         friend.parts.forEach { part ->
-            val fill = palette.role(part.fill)
-            val stroke = palette.role(part.stroke)
             builder.addPath(
                 pathData = addPathNodes(part.d),
-                fill = fill?.let { SolidColor(it) },
+                fill = palette.brush(part.fill, part.d),
                 fillAlpha = part.alpha,
-                stroke = stroke?.let { SolidColor(it) },
+                stroke = palette.brush(part.stroke, part.d),
                 strokeAlpha = part.alpha,
                 strokeLineWidth = part.width,
                 strokeLineCap = if (part.roundCap) StrokeCap.Round else StrokeCap.Butt,
@@ -125,8 +187,6 @@ fun seaFriendVector(
             )
         }
         builder.clearGroup()
-        builder.clearGroup()
-        builder.addPath(pathData = addPathNodes(RIM), stroke = SolidColor(Color.White), strokeAlpha = .18f, strokeLineWidth = 2f)
         builder.build()
     }
 
@@ -168,47 +228,69 @@ fun seaFriendBitmap(
     val circle = path(CIRCLE)
     canvas.save()
     canvas.clipPath(circle)
-    val deep = palette.deep.map { it.toArgb() }.toIntArray()
+    val back = palette.back.map { it.toArgb() }.toIntArray()
     canvas.drawPath(
         circle,
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.LinearGradient(0f, 100f, 100f, 0f, deep, null, android.graphics.Shader.TileMode.CLAMP)
+            shader = android.graphics.LinearGradient(0f, 100f, 100f, 0f, back, null, android.graphics.Shader.TileMode.CLAMP)
+        },
+    )
+    canvas.drawPath(
+        circle,
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            shader =
+                android.graphics.RadialGradient(
+                    35f,
+                    20f,
+                    75f,
+                    Color.White.copy(alpha = .28f).toArgb(),
+                    Color.White.copy(alpha = 0f).toArgb(),
+                    android.graphics.Shader.TileMode.CLAMP,
+                )
         },
     )
 
-    fun fillPaint(
-        c: Color,
+    fun paint(
+        role: Char,
+        d: String,
         a: Float,
-    ) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.FILL
-        color = c.copy(alpha = c.alpha * a).toArgb()
+    ): android.graphics.Paint? {
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val g = palette.gradient(role)
+        if (g != null) {
+            val (start, end) = g.ends(d)
+            p.shader =
+                android.graphics.LinearGradient(
+                    start.x,
+                    start.y,
+                    end.x,
+                    end.y,
+                    g.stops.map { it.second.toArgb() }.toIntArray(),
+                    g.stops.map { it.first }.toFloatArray(),
+                    android.graphics.Shader.TileMode.CLAMP,
+                )
+            p.alpha = (a * 255).toInt()
+            return p
+        }
+        val c = palette.solid(role) ?: return null
+        p.color = c.copy(alpha = c.alpha * a).toArgb()
+        return p
     }
-
-    fun strokePaint(
-        c: Color,
-        a: Float,
-        w: Float,
-        roundCap: Boolean = false,
-        roundJoin: Boolean = false,
-    ) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
-        color = c.copy(alpha = c.alpha * a).toArgb()
-        strokeWidth = w
-        strokeCap = if (roundCap) android.graphics.Paint.Cap.ROUND else android.graphics.Paint.Cap.BUTT
-        strokeJoin = if (roundJoin) android.graphics.Paint.Join.ROUND else android.graphics.Paint.Join.MITER
-    }
-    canvas.drawPath(path(WAVE), fillPaint(Color.White, .08f))
-    Bubbles.forEach { (d, a, w) -> canvas.drawPath(path(d), strokePaint(Color.White, a, w)) }
-    canvas.save()
-    canvas.translate(9f, 9f)
-    canvas.scale(.82f, .82f)
+    paint('x', SHADOW, .16f)?.let { canvas.drawPath(path(SHADOW), it) }
     friend.parts.forEach { part ->
         val p = path(part.d)
-        palette.role(part.fill)?.let { canvas.drawPath(p, fillPaint(it, part.alpha)) }
-        palette.role(part.stroke)?.let { canvas.drawPath(p, strokePaint(it, part.alpha, part.width, part.roundCap, part.roundJoin)) }
+        paint(part.fill, part.d, part.alpha)?.let {
+            it.style = android.graphics.Paint.Style.FILL
+            canvas.drawPath(p, it)
+        }
+        paint(part.stroke, part.d, part.alpha)?.let {
+            it.style = android.graphics.Paint.Style.STROKE
+            it.strokeWidth = part.width
+            it.strokeCap = if (part.roundCap) android.graphics.Paint.Cap.ROUND else android.graphics.Paint.Cap.BUTT
+            it.strokeJoin = if (part.roundJoin) android.graphics.Paint.Join.ROUND else android.graphics.Paint.Join.MITER
+            canvas.drawPath(p, it)
+        }
     }
     canvas.restore()
-    canvas.restore()
-    canvas.drawPath(path(RIM), strokePaint(Color.White, .18f, 2f))
     return bitmap
 }
