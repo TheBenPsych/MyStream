@@ -97,22 +97,33 @@ internal fun DoorArt(
 ) {
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
-    // Loaded at the screen's own height (TV size), never bigger
-    val url =
-        remember(item?.id, pageHeight) {
-            item?.let {
-                val fill = with(density) { pageHeight.roundToPx() }
-                // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture, so you
-                // know exactly where you'll land (its show's picture when the episode has none)
-                val episodePicture =
-                    if (it.type == BaseItemKind.EPISODE && it.data.imageTags?.get(ImageType.PRIMARY) != null) {
-                        imageUrlService.getItemImageUrl(it, ImageType.PRIMARY, fillHeight = fill, useSeriesForPrimary = false)
-                    } else {
-                        null
-                    }
-                episodePicture ?: imageUrlService.getItemImageUrl(it, ImageType.BACKDROP, fillHeight = fill)
-            }
+    // Loaded at the screen's own height (TV size), never bigger. While a new picture is being picked the old one stays.
+    var url by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(item?.id, pageHeight) {
+        val title = item
+        if (title == null) {
+            url = null
+            return@LaunchedEffect
         }
+        val fill = with(density) { pageHeight.roundToPx() }
+        val backdrop = imageUrlService.getItemImageUrl(title, ImageType.BACKDROP, fillHeight = fill)
+        // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture, so you know exactly
+        // where you'll land. Blurry episode fix (Ben 2026-12-03): only when that picture is big enough to fill the
+        // screen sharply; small guide pictures (often 400 or 720 wide) use the show's big picture instead.
+        val tag = title.data.imageTags?.get(ImageType.PRIMARY)
+        val episodePicture =
+            if (title.type == BaseItemKind.EPISODE && tag != null) {
+                val width = imageUrlService.primaryImageWidth(title.id, tag)
+                if (width >= MIN_EPISODE_ART_WIDTH || backdrop == null) {
+                    imageUrlService.getItemImageUrl(title, ImageType.PRIMARY, fillHeight = fill, useSeriesForPrimary = false)
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+        url = episodePicture ?: backdrop
+    }
     DoorArtUrl(url = url, onBright = onBright, shadeFrom = shadeFrom)
 }
 
@@ -151,11 +162,62 @@ internal fun DoorArtUrl(
         remember(dim) {
             if (dim > 0f) ColorFilter.tint(Color.Black.copy(alpha = dim), BlendMode.SrcAtop) else null
         }
+    val crossfade: @Composable (Modifier) -> Unit = { mod ->
+        Crossfade(targetState = shownUrl, animationSpec = tween(if (calm) CALM_FADE_MS else ART_FADE_MS), label = "doorArt") { picture ->
+            if (picture != null) {
+                AsyncImage(
+                    model = picture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    colorFilter = filter,
+                    modifier = mod,
+                )
+            }
+        }
+    }
+    if (calm) {
+        // Picture up and right (Ben 2026-12-02): the whole picture sits in the top right corner, sized to the space
+        // above the rows, instead of filling the screen with its bottom half hidden under the rows. It fades into
+        // black on the left (behind the words) and at the bottom (into the rows). Same on every browsing tab.
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .stayPut(),
+        ) {
+            val boxHeight = maxHeight * ART_BOX_SHARE
+            val boxWidth = (boxHeight * ART_BOX_RATIO).coerceAtMost(maxWidth * ART_BOX_MAX_WIDTH)
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .width(boxWidth)
+                    .height(boxHeight)
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(BOX_LEFT)
+                        drawRect(BOX_BOTTOM)
+                        // a soft shade in the top right corner so the clock stays easy to read
+                        drawRect(
+                            Brush.radialGradient(
+                                0f to Color.Black.copy(alpha = .4f),
+                                1f to Color.Transparent,
+                                center = Offset(size.width, 0f),
+                                radius = size.height * .9f,
+                            ),
+                        )
+                    },
+            ) {
+                crossfade(Modifier.fillMaxSize())
+            }
+        }
+        return
+    }
     val left = LEFT_SHADE
-    val bottom = if (calm) CALM_BOTTOM else BenflixShade.bottom(shadeFrom)
+    val bottom = BenflixShade.bottom(shadeFrom)
     // Side menu A (Ben 2026-11-24): the art stays put while the open menu pushes the words and rows right
     // Speed check (Ben 2026-11-28): the art and its shades are flattened into one saved picture that is only painted
-    // again when the art itself changes. Calm H14: the two shades are painted by one piece instead of two layers.
+    // again when the art itself changes.
     Box(
         Modifier
             .fillMaxSize()
@@ -168,18 +230,7 @@ internal fun DoorArtUrl(
                 drawRect(bottom)
             },
     ) {
-        Crossfade(targetState = shownUrl, animationSpec = tween(if (calm) CALM_FADE_MS else ART_FADE_MS), label = "doorArt") { picture ->
-            if (picture != null) {
-                AsyncImage(
-                    model = picture,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
-                    colorFilter = filter,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+        crossfade(Modifier.fillMaxSize())
     }
 }
 
@@ -461,12 +512,25 @@ private val CALM_LEFT =
         .62f to Color.Transparent,
     )
 
-/** ...and the picture fades to black going down, so the rows sit on black */
-private val CALM_BOTTOM =
+/** Picture up and right: how tall the picture box is (share of the page), its shape, and the widest it may get */
+private const val ART_BOX_SHARE = .58f
+private const val ART_BOX_RATIO = 16f / 9f
+private const val ART_BOX_MAX_WIDTH = .62f
+
+/** The picture box melts into black on its left side, behind the words */
+private val BOX_LEFT =
+    Brush.horizontalGradient(
+        0f to Color.Black,
+        .18f to Color.Black.copy(alpha = .55f),
+        .42f to Color.Transparent,
+    )
+
+/** ...and at its bottom, into the rows */
+private val BOX_BOTTOM =
     Brush.verticalGradient(
-        .34f to Color.Transparent,
-        .52f to Color.Black.copy(alpha = .75f),
-        .74f to Color.Black,
+        .62f to Color.Transparent,
+        .9f to Color.Black.copy(alpha = .85f),
+        1f to Color.Black,
     )
 
 /** The same shade for the other themes, in the theme's own background colour (Ben 2026-11-28: no purple on Slate or Classic) */
@@ -492,6 +556,9 @@ private const val ART_FADE_MS = 400
 private const val ART_GAP_MS = 150L
 private const val CALM_FADE_MS = 200
 private const val CALM_DIM = .12f
+
+/** Episode pictures narrower than this look blurry stretched over a TV, so the show's big picture is used */
+private const val MIN_EPISODE_ART_WIDTH = 1280
 private const val CALM_DIM_BRIGHT = .28f
 
 /** The name's size, and the smaller size for names longer than [LONG_NAME] letters (Ben's H8 rule) */

@@ -150,10 +150,15 @@ B.wireDescribe = (first, opts) => {
     if (src) {
       const img = new Image();
       const startedAt = Date.now();
+      // Blurry episode fix (Ben 2026-12-03): a small episode picture (many guides give 400 or 720 wide) looks blurry
+      // stretched over the screen, so the show's big picture is used instead
+      const fallback = !opts.art && src === episodeArt(it) ? B.backdrop(it, 1600) : "";
+      let url = src;
       img.onload = () => {
+        if (fallback && url !== fallback && img.naturalWidth < 1280) { url = fallback; img.src = fallback; return; }
         // (calm: the page already waited until you stopped, so the new picture simply fades in)
         const wait = hadPicture && !B.isCalm() ? Math.max(0, 500 - (Date.now() - startedAt)) : 0;
-        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${src}')`; art.classList.add("on"); } }, wait);
+        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.add("on"); } }, wait);
       };
       img.src = src;
     }
