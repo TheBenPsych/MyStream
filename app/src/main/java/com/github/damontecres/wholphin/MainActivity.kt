@@ -383,10 +383,7 @@ class MainActivity : AppCompatActivity() {
                                                 com.github.damontecres.wholphin.ui.main.MessageLayer(
                                                     currentDestination = navigationManager.backStack.lastOrNull(),
                                                 )
-                                                // Benflix: "Benflix got better" once this TV or phone is a few days behind
-                                                com.github.damontecres.wholphin.ui.main.UpdateReadyLayer(
-                                                    currentDestination = navigationManager.backStack.lastOrNull(),
-                                                )
+                                                // Ben 2026-12-03: no update pop-up. A new version shows as Update in the side menu only.
                                                 // Benflix: "Your request is here!"
                                                 com.github.damontecres.wholphin.ui.main.RequestArrivedLayer(
                                                     currentDestination = navigationManager.backStack.lastOrNull(),

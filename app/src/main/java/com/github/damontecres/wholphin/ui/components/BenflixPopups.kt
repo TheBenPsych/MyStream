@@ -17,7 +17,6 @@ object BenflixPopups {
     const val REQUEST_ARRIVED = 35
     const val CANT_FIND = 34
     const val WRAPPED = 32
-    const val UPDATE = 30
     const val TIP = 10
 }
 

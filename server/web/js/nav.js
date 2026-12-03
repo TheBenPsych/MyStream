@@ -39,6 +39,7 @@
     requests: [["M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z"], ["M12 8.3v7.4", "M8.3 12h7.4"]],
     settings: [["M12.74 2.83L14.83 3.25L15.19 5.77L16.54 6.67L19.00 6.04L20.19 7.81L18.66 9.85L18.98 11.44L21.17 12.74L20.75 14.83L18.23 15.19L17.33 16.54L17.96 19.00L16.19 20.19L14.15 18.66L12.56 18.98L11.26 21.17L9.17 20.75L8.81 18.23L7.46 17.33L5.00 17.96L3.81 16.19L5.34 14.15L5.02 12.56L2.83 11.26L3.25 9.17L5.77 8.81L6.67 7.46L6.04 5.00L7.81 3.81L9.85 5.34L11.44 5.02Z"], ["M12 9.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 1 0 0-5.4z"]],
     more: [[], ["M5 12h.01", "M12 12h.01", "M19 12h.01"]],
+    update: [["M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z"], ["M12 7.6v7.6", "M8.6 11.8 12 15.2l3.4-3.4"]],
   };
   const SHIFT = { search: [-0.25, -0.25], movies: [0.15, 0.35], shows: [0, 0.6], music: [0.4, -0.2], games: [0, -0.97], books: [0, -0.7] };
   const G = (n) => {
@@ -76,7 +77,7 @@
   };
 
   // ---------- the rail ----------
-  let rail, panel, bar, openDoor = null, reqCount = 0, nowSong = null;
+  let rail, panel, bar, openDoor = null, reqCount = 0, nowSong = null, updateReady = false;
   // music.js tells the menu what's playing ({ name, artist, art, playing }, or null when nothing is)
   B.railNow = (n) => {
     const same = JSON.stringify(n || null) === JSON.stringify(nowSong);
@@ -103,6 +104,7 @@
       ${doors().map((d) => `<button type="button" class="rl-i rl-door ${spot === d.key ? "on" : ""} ${openDoor === d.key ? "open" : ""}" data-door="${d.key}" title="${esc(d.name)}">${G(d.key)}<span class="rl-t">${esc(d.name)}</span></button>${d.key === "shows" && !kids ? item("anime", "anime", "Anime", ANIME) : ""}`).join("")}
       ${kids ? "" : item("requests", "requests", "Requests", "", `<b class="rl-count" ${reqCount ? "" : "hidden"}>${reqCount}</b>`)}
       <div class="rl-gap"></div>
+      ${updateReady && !kids ? `<button type="button" class="rl-i rl-update" data-k="update" title="Update">${G("update")}<span class="rl-t">Update</span></button>` : ""}
       <button type="button" class="rl-i rl-me ${spot === "me" ? "on" : ""}" data-k="me" title="${esc(B.me ? B.me.name : "")}">${B.me ? B.picHtml(B.me, "", 100) : ""}<span class="rl-t">${esc(B.me ? B.me.name : "")}</span></button>`;
   };
   const paint = () => {
@@ -191,6 +193,7 @@
       if (B.music && B.music.openNow) B.music.openNow();
       return;
     }
+    if (k.dataset.k === "update") { e.preventDefault(); location.reload(); return; }
     if (k.dataset.k === "me") {
       // Ben 2026-11-18: your picture tucks the menu away and lands on the Me page's first tile (My watching),
       // with the mouse too. The menu stays tucked until the pointer leaves it.
@@ -255,6 +258,7 @@
     const shown = tabs().map((t) => t.key);
     const rest = doors().filter((d) => !shown.includes(d.key));
     const p = B.side(`<div class="sheet">
+      ${updateReady && !kids ? `<button type="button" class="sh-row" data-update style="--c:${TEAL}">${G("update")}<span>Update</span><small>New version</small></button>` : ""}
       ${kids ? "" : sheetRow("#/search", "search", "Search")}
       ${rest.map((d) => sheetRow("#/" + d.key, d.key, d.name)).join("")}
       ${kids ? "" : sheetRow("#/requests", "requests", "Requests", "", reqCount ? String(reqCount) : "")}
@@ -263,6 +267,7 @@
     </div>`);
     p.classList.add("navsheet");
     p.addEventListener("click", (e) => {
+      if (e.target.closest("[data-update]")) { location.reload(); return; }
       if (e.target.closest("[data-me]")) { B.closeAll(); B.openMenu(); return; }
       if (e.target.closest("a")) B.closeAll();
     });
@@ -275,6 +280,21 @@
     reqCount = n;
     paint();
   };
+
+  // ---------- Update (Ben 2026-12-03): no pop-up, ever. When Tower has a newer browser Glowfin than the one
+  // this tab opened with, an Update spot shows in the side menu (and the phone's More sheet). It reloads the page.
+  let firstBuild;
+  const checkUpdate = async () => {
+    try {
+      const s = await B.call("GET", "api/web/version");
+      const build = (s && s.build) || null;
+      if (firstBuild === undefined) { firstBuild = build; return; }
+      const ready = !!build && build !== firstBuild;
+      if (ready !== updateReady) { updateReady = ready; paint(); }
+    } catch (e) { /* Tower busy or away: try again later */ }
+  };
+  setTimeout(checkUpdate, 5000);
+  setInterval(checkUpdate, 20 * 60 * 1000);
 
   // ---------- start-up: the icons light up one after another (replaces the doors growing on Home) ----------
   let lighting = false;

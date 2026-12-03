@@ -13,6 +13,7 @@ Benflix in a web browser: the files for the web version and the bits of the help
 Only uses the Python standard library.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -45,7 +46,7 @@ TYPES = {
 
 _lock = threading.Lock()
 _live = None  # folder the helper serves from right now (newest download, or None = the setup copy)
-_status = {"source": "setup", "checked": None, "problem": None}
+_status = {"source": "setup", "checked": None, "problem": None, "build": None}
 
 
 def _fetch(url, timeout=30):
@@ -69,15 +70,19 @@ def update():
         if "index.html" not in names:
             raise ValueError("files.txt doesn't list index.html")
         folder = os.path.join(CACHE, str(int(time.time())))
+        # A fingerprint of every file, so an open browser tab can tell when a newer version is here
+        # (it then shows Update in the side menu; no pop-up)
+        build = hashlib.sha1()
         for n in names:
             data = _fetch(RAW + "/" + n)
+            build.update(n.encode() + b"\0" + data)
             dest = os.path.join(folder, n)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "wb") as f:
                 f.write(data)
         with _lock:
             old, _live = _live, folder
-            _status.update(source="github", checked=int(time.time()), problem=None)
+            _status.update(source="github", checked=int(time.time()), problem=None, build=build.hexdigest()[:12])
         if old and old != folder:
             shutil.rmtree(old, ignore_errors=True)
         return True

@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Benflix: a quiet "there's an update" notice instead of a pop-up.
+ * Ben 2026-12-03: never an update pop-up. While a new version is waiting, Update shows in the side menu
+ * (TV and tablet rail, and the phone's More sheet), and nowhere else asks.
+ * Older notes: a quiet "there's an update" notice instead of a pop-up.
  * - A small red "!" sits on the settings cogwheel (TV) or on My Benflix (phone), on Settings in the
  *   My Benflix menu (phone), and on Help in Settings, so you can follow the "!" to the update.
  * - When an update is first found, a tip bubble says where to find it for a few seconds, then goes away.

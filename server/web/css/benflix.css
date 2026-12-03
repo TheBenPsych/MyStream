@@ -3534,3 +3534,6 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 }
 /* Classic's flat backdrop (Ben 2026-11-28): one even dim over a page's top picture instead of the fade from the left */
 html.th-classic:not(.kids) #doorTop .art::after, html.th-classic:not(.kids) .ghome #doorTop .art::after { background: rgba(var(--trayrgb), .58); }
+
+/* Update (Ben 2026-12-03): no update pop-up; the side menu shows Update while a newer version is waiting */
+.brail .rl-update { color: var(--live); }
