@@ -1,31 +1,24 @@
 package com.github.damontecres.wholphin.ui.setup
 
-import android.Manifest
 import android.content.res.Resources
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,45 +30,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.tv.material3.ListItem
-import androidx.tv.material3.ListItemDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinServer
-import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
-import com.github.damontecres.wholphin.ui.components.CircularProgress
+import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.components.BenflixWordLogo
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
-import com.github.damontecres.wholphin.ui.components.EditTextBox
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
-import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.LoadingSpinner
-import com.github.damontecres.wholphin.ui.components.TextButton
 import com.github.damontecres.wholphin.ui.dimAndBlur
-import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.ui.serverSupportedMessage
-import com.github.damontecres.wholphin.ui.touch.dialogWidth
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixSpace
+import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.LoadingState
 import org.jellyfin.sdk.model.ServerVersion
-import timber.log.Timber
 
 @Composable
 fun SwitchServerContent(
@@ -109,6 +97,11 @@ fun SwitchServerContent(
     }
 }
 
+/**
+ * Calm S8 (Ben approved 2026-12-02): "Pick a server" as a simple list instead of cards. Each row has the name and
+ * the address in grey, "used last" in words, and the one the remote is on is white. "Add a server" opens the same
+ * calm Looking / Is this your server? / address screens as a brand-new device. Hold OK on a server to remove it.
+ */
 @Composable
 private fun SwitchServerContentInternal(
     state: SwitchServerState,
@@ -116,121 +109,116 @@ private fun SwitchServerContentInternal(
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
+    val isTv = rememberIsTv()
     val focusRequesters =
         remember(state.servers.size) { List(state.servers.size + 1) { FocusRequester() } }
     var showAddServer by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<JellyfinServer?>(null) }
     var focusedIndex by rememberInt(0)
+    if (showAddServer) {
+        FirstServerScreen(
+            state = state,
+            viewModel = viewModel,
+            modifier = modifier,
+            onBack = {
+                viewModel.clearAddServerState()
+                showAddServer = false
+            },
+        )
+        return
+    }
+    val usedLast =
+        remember(state.servers) {
+            state.servers
+                .filter { it.server.lastUsed != null }
+                .maxByOrNull { it.server.lastUsed!! }
+                ?.server
+                ?.id
+        }
     Box(
-        modifier = modifier.dimAndBlur(showAddServer || showDeleteDialog != null),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(BenflixColors.Tray)
+                .dimAndBlur(showDeleteDialog != null),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+        BenflixWordLogo(
+            height = if (isTv) 22.dp else 20.dp,
             modifier =
                 Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = if (isTv) 40.dp else BenflixSpace.phoneEdge, top = if (isTv) 26.dp else 18.dp),
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    // Center the content like the Select User screen
-                    .align(Alignment.Center)
-                    .padding(16.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = if (isTv) 66.dp else 72.dp, bottom = 90.dp, start = 16.dp, end = 16.dp),
         ) {
-            // Match SwitchUser header height (title + subtitle) to align icons vertically across screens
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.select_server),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                // Invisible subtitle placeholder to mirror the server name line on the Select User screen
-                Text(
-                    text = "Server placeholder",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.Transparent,
-                )
+            Text(
+                text = "Pick a server",
+                color = BenflixColors.Text,
+                fontSize = if (isTv) 28.sp else 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 20.dp),
+            )
+            LaunchedEffect(state.loading) {
+                if (state.loading == LoadingState.Success) focusRequesters.firstOrNull()?.tryRequestFocus()
             }
-
-            // Horizontal scrollable list of server icons - centered
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
             ) {
-                val focusRequester = remember { FocusRequester() }
-                val firstServerFocus = remember { FocusRequester() }
-                LaunchedEffect(state.loading) {
-                    val state = state
-                    when (state.loading) {
-                        is LoadingState.Error,
-                        LoadingState.Loading,
-                        LoadingState.Pending,
-                        -> Unit
-
-                        LoadingState.Success -> focusRequesters.firstOrNull()?.tryRequestFocus()
-                    }
+                state.servers.forEachIndexed { index, server ->
+                    val words =
+                        listOfNotNull(
+                            server.server.url,
+                            when (server.status) {
+                                ServerConnectionStatus.Pending -> "checking"
+                                is ServerConnectionStatus.Error -> "can't reach it right now"
+                                is ServerConnectionStatus.Success -> null
+                            },
+                            "used last".takeIf { server.server.id == usedLast },
+                        ).joinToString(" · ")
+                    ServerRow(
+                        name = server.server.name?.ifBlank { null } ?: server.server.url,
+                        line = words,
+                        icon = BenflixIcon.SERVER,
+                        onClick = {
+                            when (server.status) {
+                                is ServerConnectionStatus.Success -> viewModel.switchServer(server.server)
+                                ServerConnectionStatus.Pending -> Unit
+                                is ServerConnectionStatus.Error -> viewModel.testServer(server.server)
+                            }
+                        },
+                        onLongClick = { showDeleteDialog = server.server },
+                        modifier =
+                            Modifier
+                                .onFocusChanged { if (it.isFocused) focusedIndex = index }
+                                .focusRequester(focusRequesters[index]),
+                    )
                 }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
+                ServerRow(
+                    name = "Add a server",
+                    line = null,
+                    icon = BenflixIcon.PLUS,
+                    onClick = { showAddServer = true },
+                    onLongClick = null,
                     modifier =
                         Modifier
-                            .wrapContentWidth()
-                            .focusRestorer(firstServerFocus)
-                            .focusRequester(focusRequester),
-                ) {
-                    itemsIndexed(state.servers) { index, server ->
-                        ServerIconCard(
-                            server = server.server,
-                            connectionStatus = server.status,
-                            serverVersionSupported = server.versionSupported,
-                            isCurrentServer = false, // TODO: Determine current server if needed
-                            onClick = {
-                                when (server.status) {
-                                    is ServerConnectionStatus.Success -> {
-                                        viewModel.switchServer(server.server)
-                                    }
-
-                                    ServerConnectionStatus.Pending -> {
-                                        // Do nothing while pending
-                                    }
-
-                                    is ServerConnectionStatus.Error -> {
-                                        viewModel.testServer(server.server)
-                                    }
-                                }
-                            },
-                            onLongClick = {
-                                showDeleteDialog = server.server
-                            },
-                            allowDelete = true,
-                            modifier =
-                                Modifier
-                                    .onFocusChanged {
-                                        if (it.isFocused) focusedIndex = index
-                                    }.focusRequester(focusRequesters[index]),
-                        )
-                    }
-                    // Add Server card - always rightmost
-                    item {
-                        AddServerCard(
-                            onClick = { showAddServer = true },
-                            modifier =
-                                Modifier
-                                    .onFocusChanged {
-                                        if (it.isFocused) focusedIndex = -1
-                                    }.focusRequester(focusRequesters.last()),
-                        )
-                    }
-                }
+                            .onFocusChanged { if (it.isFocused) focusedIndex = -1 }
+                            .focusRequester(focusRequesters.last()),
+                )
             }
-            // Non-focusable spacer to mirror the space occupied by the "Switch Servers" button
-            Spacer(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                // approximate TV button height
+            Text(
+                text = if (isTv) "Hold OK on a server to remove it" else "Press and hold a server to remove it",
+                color = BenflixColors.Muted,
+                fontSize = BenflixType.small,
+                modifier = Modifier.padding(top = 24.dp),
             )
         }
 
@@ -282,208 +270,65 @@ private fun SwitchServerContentInternal(
                 elevation = 5.dp,
             )
         }
-
-        if (showAddServer) {
-            AddServerDialog(
-                onDismissRequest = { showAddServer = false },
-                viewModel = viewModel,
-            )
-        }
     }
 }
 
+/** One row of the server list: a white row when the remote is on it, soft grey words otherwise */
 @Composable
-private fun AddServerDialog(
-    onDismissRequest: () -> Unit,
-    viewModel: SwitchServerViewModel,
+private fun ServerRow(
+    name: String,
+    line: String?,
+    icon: BenflixIcon,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.state.collectAsState()
-    var showEnterAddress by remember { mutableStateOf(false) }
-
-    val permissionLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission(),
-        ) { isGranted ->
-            if (isGranted) {
-                viewModel.discoverServers()
-            } else {
-                showEnterAddress = true
-            }
-        }
-
-    LaunchedEffect(Unit) {
-        viewModel.clearAddServerState()
-        if (!showEnterAddress) {
-            if (viewModel.hasPermission) {
-                viewModel.discoverServers()
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
-                permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-            } else {
-                Timber.w(
-                    "No ACCESS_LOCAL_NETWORK permission, but API <%s: %s",
-                    Build.VERSION_CODES.CINNAMON_BUN,
-                    Build.VERSION.SDK_INT,
-                )
-            }
-        }
-    }
-
-    val buttonFocusRequester = remember { FocusRequester() }
-
-    // Default focus to first discovered server if available
-    LaunchedEffect(showEnterAddress) {
-        if (!showEnterAddress) {
-            buttonFocusRequester.tryRequestFocus()
-        }
-    }
-
-    BasicDialog(
-        onDismissRequest = {
-            showEnterAddress = false
-            viewModel.clearAddServerState()
-            onDismissRequest.invoke()
-        },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        elevation = 10.dp,
+    var lit by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = ROW_WORDS,
+                focusedContainerColor = Color.White,
+                focusedContentColor = Color.Black,
+                pressedContainerColor = BenflixColors.Soft,
+                pressedContentColor = Color.Black,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .onFocusChanged { lit = it.isFocused },
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier =
-                Modifier
-                    .padding(16.dp)
-                    .fillMaxWidth(dialogWidth(.4f)),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
         ) {
-            if (!showEnterAddress) {
-                // Show discovered servers first
-                Text(
-                    text = stringResource(R.string.discovered_servers),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-
-                if (state.discoveredServers.isEmpty()) {
+            BenflixIconImage(icon, color = if (lit) ROW_ICON_LIT else BenflixColors.Soft, size = 24.dp)
+            Column {
+                Text(text = name, fontSize = BenflixType.lead, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (line != null) {
                     Text(
-                        text = stringResource(R.string.searching),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = line,
+                        color = if (lit) ROW_ICON_LIT else BenflixColors.Muted,
+                        fontSize = BenflixType.tag,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                } else {
-                    LazyColumn(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 300.dp),
-                    ) {
-                        items(
-                            state.discoveredServers.size,
-                            key = { state.discoveredServers[it].url },
-                        ) { index ->
-                            val server = state.discoveredServers[index]
-                            val focusRequester = remember { FocusRequester() }
-                            LaunchedEffect(Unit) { if (index == 0) focusRequester.tryRequestFocus() }
-
-                            ListItem(
-                                enabled = true,
-                                selected = false,
-                                headlineContent = {
-                                    Text(
-                                        text =
-                                            server.name?.ifBlank { null }
-                                                ?: server.url,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                },
-                                supportingContent = {
-                                    Text(
-                                        text = server.url,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                },
-                                onClick = {
-                                    viewModel.addServer(server.url, showToast = true)
-                                },
-                                modifier = Modifier.focusRequester(focusRequester),
-                                scale = ListItemDefaults.scale(focusedScale = 1f),
-                            )
-                        }
-                    }
-                }
-
-                TextButton(
-                    onClick = {
-                        showEnterAddress = true
-                    },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    Text(text = stringResource(R.string.enter_server_address))
-                }
-            } else {
-                // Show enter server address form
-                val addServerState = state.addServerState
-                var url by remember { mutableStateOf("") }
-                val submit = {
-                    viewModel.addServer(url, showToast = false)
-                }
-                val textBoxFocusRequester = remember { FocusRequester() }
-
-                LaunchedEffect(Unit) {
-                    textBoxFocusRequester.tryRequestFocus()
-                }
-                LaunchedEffect(url) {
-                    viewModel.clearAddServerState()
-                }
-
-                Text(
-                    text = stringResource(R.string.enter_server_url),
-                )
-                EditTextBox(
-                    value = url,
-                    onValueChange = { url = it },
-                    keyboardOptions =
-                        KeyboardOptions(
-                            capitalization = KeyboardCapitalization.None,
-                            autoCorrectEnabled = false,
-                            keyboardType = KeyboardType.Uri,
-                            imeAction = ImeAction.Go,
-                        ),
-                    keyboardActions =
-                        KeyboardActions(
-                            onGo = { submit.invoke() },
-                        ),
-                    modifier =
-                        Modifier
-                            .testTag("server_url_text")
-                            .focusRequester(textBoxFocusRequester)
-                            .fillMaxWidth(),
-                )
-                when (val st = addServerState) {
-                    is LoadingState.Error -> {
-                        Text(
-                            text =
-                                st.message ?: st.exception?.localizedMessage
-                                    ?: "An error occurred",
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-
-                    else -> {}
-                }
-                TextButton(
-                    onClick = { submit.invoke() },
-                    enabled = url.isNotNullOrBlank() && addServerState == LoadingState.Pending,
-                    modifier = Modifier,
-                ) {
-                    if (addServerState == LoadingState.Loading) {
-                        CircularProgress(Modifier.size(32.dp))
-                    } else {
-                        Text(text = stringResource(R.string.submit))
-                    }
                 }
             }
         }
     }
 }
+
+private val ROW_WORDS = Color(0xFFD8DADD)
+private val ROW_ICON_LIT = Color(0xFF444444)
 
 fun serverErrorMessage(
     server: ServerState?,

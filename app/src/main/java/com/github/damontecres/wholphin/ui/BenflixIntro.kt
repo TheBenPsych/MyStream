@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.ui.components.BenflixWordLogo
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.util.StartupTimer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -129,15 +130,22 @@ fun BenflixIntro(
                 .fillMaxSize()
                 .graphicsLayer { alpha = screenAlpha.floatValue }
                 .background(BenflixColors.Tray)
-                .background(
-                    // Glowfin: a soft night-blue light behind the logo, on the deep ink background
-                    androidx.compose.ui.graphics.Brush.radialGradient(
-                        listOf(
-                            androidx.compose.ui.graphics
-                                .Color(0xFF1A1D3A),
-                            BenflixColors.Tray,
-                        ),
-                    ),
+                .then(
+                    // Calm look (Ben 2026-12-02, S1): plain black, no glow behind the logo
+                    if (GlowfinTheme.calm) {
+                        Modifier
+                    } else {
+                        Modifier.background(
+                            // Glowfin: a soft night-blue light behind the logo, on the deep ink background
+                            androidx.compose.ui.graphics.Brush.radialGradient(
+                                listOf(
+                                    androidx.compose.ui.graphics
+                                        .Color(0xFF1A1D3A),
+                                    BenflixColors.Tray,
+                                ),
+                            ),
+                        )
+                    },
                 ),
         )
         BenflixWordLogo(

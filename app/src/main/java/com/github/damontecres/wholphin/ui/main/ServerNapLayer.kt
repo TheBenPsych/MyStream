@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,8 +36,10 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.ServerNap
 import com.github.damontecres.wholphin.services.SetupDestination
 import com.github.damontecres.wholphin.services.SetupNavigationManager
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -128,7 +131,7 @@ class ServerNapViewModel
         }
 
         companion object {
-            private const val CHECK_EVERY_S = 15
+            const val CHECK_EVERY_S = 15
             private const val HIDE_MS = 10 * 60_000L
         }
     }
@@ -165,39 +168,49 @@ fun ServerNapLayer(viewModel: ServerNapViewModel = hiltViewModel()) {
                     .fillMaxSize()
                     .background(com.github.damontecres.wholphin.ui.theme.BenflixColors.Tray),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.widthIn(max = 620.dp).padding(24.dp),
-            ) {
-                com.github.damontecres.wholphin.ui.nav
-                    .BenflixLogo(height = 44.dp)
-                Text(
-                    "The server is taking a nap, or being worked on",
-                    fontSize = BenflixType.rowName,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
+            if (GlowfinTheme.calm) {
+                CalmNap(
+                    countdown = countdown,
+                    isTv = isTv,
+                    focus = focus,
+                    onTryNow = viewModel::tryNow,
+                    onDownloads = viewModel::hideForAWhile,
                 )
-                Text(
-                    "Nothing is wrong with your TV. Glowfin will keep checking and bring you back as soon as it's up.",
-                    fontSize = BenflixType.lead,
-                    color = Color(0xFFD8D8F0),
-                    textAlign = TextAlign.Center,
-                )
-                Text("Checking again in $countdown seconds…", fontSize = BenflixType.body, color = Color(0xFFA19D99))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    Button(
-                        onClick = viewModel::tryNow,
-                        modifier = Modifier.focusRequester(focus),
-                        scale = ButtonDefaults.scale(focusedScale = 1f),
-                    ) {
-                        Text("Try now")
-                    }
-                    if (!isTv) {
-                        OutlinedButton(
-                            onClick = viewModel::hideForAWhile,
-                            scale = OutlinedButtonDefaults.scale(focusedScale = 1f),
-                        ) { Text("Watch my downloads") }
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.widthIn(max = 620.dp).padding(24.dp),
+                ) {
+                    com.github.damontecres.wholphin.ui.nav
+                        .BenflixLogo(height = 44.dp)
+                    Text(
+                        "The server is taking a nap, or being worked on",
+                        fontSize = BenflixType.rowName,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        "Nothing is wrong with your TV. Glowfin will keep checking and bring you back as soon as it's up.",
+                        fontSize = BenflixType.lead,
+                        color = Color(0xFFD8D8F0),
+                        textAlign = TextAlign.Center,
+                    )
+                    Text("Checking again in $countdown seconds…", fontSize = BenflixType.body, color = Color(0xFFA19D99))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                        Button(
+                            onClick = viewModel::tryNow,
+                            modifier = Modifier.focusRequester(focus),
+                            scale = ButtonDefaults.scale(focusedScale = 1f),
+                        ) {
+                            Text("Try now")
+                        }
+                        if (!isTv) {
+                            OutlinedButton(
+                                onClick = viewModel::hideForAWhile,
+                                scale = OutlinedButtonDefaults.scale(focusedScale = 1f),
+                            ) { Text("Watch my downloads") }
+                        }
                     }
                 }
             }
@@ -205,6 +218,72 @@ fun ServerNapLayer(viewModel: ServerNapViewModel = hiltViewModel()) {
         LaunchedEffect(Unit) {
             delay(200)
             focus.tryRequestFocus()
+        }
+    }
+}
+
+/**
+ * Calm nap page (Ben approved S7, 2026-12-02): the same friendly words, the countdown also as a thin aqua line that
+ * shrinks, "Try now" a plain white button and "Watch my downloads" dark grey, stacked on a phone so they're easy to tap.
+ */
+@Composable
+private fun CalmNap(
+    countdown: Int,
+    isTv: Boolean,
+    focus: FocusRequester,
+    onTryNow: () -> Unit,
+    onDownloads: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.widthIn(max = 620.dp).padding(horizontal = 24.dp),
+    ) {
+        com.github.damontecres.wholphin.ui.components
+            .BenflixWordLogo(height = if (isTv) 30.dp else 28.dp)
+        Text(
+            "The server is taking a nap, or being worked on",
+            fontSize = if (isTv) 24.sp else 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 22.dp),
+        )
+        Text(
+            "Nothing is wrong with your TV. Glowfin will keep checking and bring you back as soon as it's up.",
+            fontSize = BenflixType.body,
+            color = BenflixColors.Soft,
+            textAlign = TextAlign.Center,
+            lineHeight = BenflixType.body * 1.45f,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            "Checking again in $countdown second${if (countdown == 1) "" else "s"}",
+            fontSize = BenflixType.small,
+            color = BenflixColors.Muted,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        com.github.damontecres.wholphin.ui.setup.CalmDrainLine(
+            left = countdown / ServerNapViewModel.CHECK_EVERY_S.toFloat(),
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(top = 22.dp),
+        ) {
+            com.github.damontecres.wholphin.ui.setup.CalmButton(
+                "Try now",
+                white = true,
+                modifier = Modifier.widthIn(min = 220.dp).focusRequester(focus),
+                onClick = onTryNow,
+            )
+            if (!isTv) {
+                com.github.damontecres.wholphin.ui.setup.CalmButton(
+                    "Watch my downloads",
+                    modifier = Modifier.widthIn(min = 220.dp),
+                    onClick = onDownloads,
+                )
+            }
         }
     }
 }
