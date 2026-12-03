@@ -3560,6 +3560,15 @@ html.th-classic:not(.kids) #doorTop .art::after, html.th-classic:not(.kids) .gho
   html.calm:not(.kids) #doorTop .art::after, html.calm:not(.kids) .ghome #doorTop .art::after {
     background: linear-gradient(rgba(0,0,0,.12), rgba(0,0,0,.12)), linear-gradient(90deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.66) 30%, rgba(0,0,0,0) 62%), linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 46%, rgba(0,0,0,.75) 76%, #000 100%);
   }
+  /* Picture up and right (Ben 2026-12-02): the whole picture sits in the top right corner above the rows, instead of
+     filling the screen with its bottom half hidden. It melts into black on the left and at the bottom, with a soft
+     shade in the corner for the clock. Same as the TV, on every browsing tab. */
+  html.calm:not(.kids) #doorTop .art, html.calm:not(.kids) .ghome #doorTop .art {
+    inset: 0 0 auto auto; height: 58vh; width: min(62vw, calc(58vh * 16 / 9)); background-size: cover; background-position: center top;
+  }
+  html.calm:not(.kids) #doorTop .art::after, html.calm:not(.kids) .ghome #doorTop .art::after {
+    background: linear-gradient(rgba(0,0,0,.12), rgba(0,0,0,.12)), radial-gradient(circle at 100% 0, rgba(0,0,0,.4), rgba(0,0,0,0) 45%), linear-gradient(90deg, #000 0%, rgba(0,0,0,.55) 18%, rgba(0,0,0,0) 42%), linear-gradient(180deg, rgba(0,0,0,0) 62%, rgba(0,0,0,.85) 90%, #000 100%);
+  }
 }
 html.calm:not(.kids) .brail::after { background: rgba(11,11,12,.97); }
 html.calm:not(.kids) #doorTop .art { transition: opacity .2s linear; }
