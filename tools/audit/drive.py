@@ -667,7 +667,7 @@ def sign_in():
             tap(n)
             time.sleep(2)
             continue
-        n = find(root, r"^Add Server$")
+        n = find(root, r"^Add Server$|^Add a server$")
         if n is not None:
             tap(n)
             time.sleep(3)

@@ -283,17 +283,31 @@ private fun Pill(modifier: Modifier = Modifier) {
         exit = fadeOut(BenflixMotion.exit()),
         modifier = modifier.navigationBarsPadding().padding(bottom = 32.dp, start = 16.dp, end = 16.dp),
     ) {
+        // Calm look (Ben 2026-12-02, S2): a quiet dark grey pill with soft words instead of a bright white one
+        val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
         Text(
             text = pill?.first.orEmpty(),
-            color = BenflixColors.Tray,
+            color = if (calm) CALM_PILL_TEXT else BenflixColors.Tray,
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.Bold,
+            fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier =
                 Modifier
                     .widthIn(max = 560.dp)
-                    .background(BenflixColors.Text, BenflixShapes.Pill)
-                    .padding(horizontal = 22.dp, vertical = 11.dp),
+                    .background(
+                        if (calm) BenflixColors.Raised else BenflixColors.Text,
+                        if (calm) {
+                            androidx.compose.foundation.shape
+                                .RoundedCornerShape(percent = 50)
+                        } else {
+                            BenflixShapes.Pill
+                        },
+                    ).padding(horizontal = if (calm) 18.dp else 22.dp, vertical = if (calm) 9.dp else 11.dp),
         )
     }
 }
+
+/** The calm pill's words: soft white on dark grey */
+private val CALM_PILL_TEXT =
+    androidx.compose.ui.graphics
+        .Color(0xFFD8DADD)

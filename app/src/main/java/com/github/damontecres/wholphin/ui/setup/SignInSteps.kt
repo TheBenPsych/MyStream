@@ -68,6 +68,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -515,12 +516,13 @@ internal fun Question(
         color = BenflixColors.Text,
         fontSize = BenflixType.pageTitle,
         lineHeight = BenflixType.pageTitle * 1.15f,
-        fontWeight = FontWeight.ExtraBold,
+        // Calm look: semi-bold questions with soft grey hints
+        fontWeight = if (GlowfinTheme.calm) FontWeight.SemiBold else FontWeight.ExtraBold,
         textAlign = TextAlign.Center,
     )
     Text(
         text = hint,
-        color = BenflixColors.Muted,
+        color = if (GlowfinTheme.calm) BenflixColors.Soft else BenflixColors.Muted,
         fontSize = BenflixType.body,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
@@ -537,8 +539,14 @@ internal fun Answer(
     isTv: Boolean,
     onDone: () -> Unit,
     fieldTag: String = "sign_in_text",
+    /** Calm S9: whole pieces of an address typed with one press (TV only), shown above the keyboard */
+    quickKeys: List<String> = emptyList(),
 ) {
     val boxWidth = 520.dp
+    if (GlowfinTheme.calm) {
+        CalmAnswer(value, onValue, password, error, isTv, onDone, fieldTag, quickKeys, boxWidth)
+        return
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.widthIn(max = boxWidth).fillMaxWidth(),
@@ -648,6 +656,10 @@ internal fun SignInButton(
     icon: BenflixIcon? = null,
     onClick: () -> Unit,
 ) {
+    if (GlowfinTheme.calm) {
+        CalmButton(label, modifier, white, big, enabled, icon, onClick)
+        return
+    }
     val shape = BenflixShapes.Card
     Surface(
         onClick = onClick,
@@ -705,7 +717,7 @@ private val SYMBOLS = listOf("!#$%&*()+=", "?/\\:;\"<>[]", "{}^~`|,'_@").map { r
  * QWERTY), then Shift, symbols, Space, Delete and Done. Hold Delete to clear.
  */
 @Composable
-private fun SignInKeyboard(
+internal fun SignInKeyboard(
     value: String,
     onValue: (String) -> Unit,
     onDone: () -> Unit,
@@ -714,6 +726,7 @@ private fun SignInKeyboard(
     key: Dp = 44.dp,
     gap: Dp = 6.dp,
     keyHeight: Dp = 40.dp,
+    quickKeys: List<String> = emptyList(),
 ) {
     // A Talk key, only where the TV can turn speech into words
     val context = LocalContext.current
@@ -781,6 +794,14 @@ private fun SignInKeyboard(
                     }
                 },
         ) {
+            if (quickKeys.isNotEmpty()) {
+                // Calm S9 (Ben 2026-12-02): one press types a whole piece of the address
+                Row(horizontalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.padding(bottom = 4.dp)) {
+                    quickKeys.forEach { q ->
+                        Key(q, quickKeyWidth(q), quick = true) { type(latest[0] + q) }
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 NUMBERS.forEachIndexed { i, n ->
                     Key(n, key, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { type(latest[0] + n) }
@@ -834,8 +855,13 @@ private fun Key(
     white: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     height: Dp = LocalKeyHeight.current,
+    quick: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (GlowfinTheme.calm) {
+        CalmKey(label, width, height, modifier, selected, quick, onLongClick, onClick)
+        return
+    }
     val shape = BenflixShapes.Card
     val lit = selected || white
     Surface(

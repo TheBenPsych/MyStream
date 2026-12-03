@@ -20,6 +20,7 @@ import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.util.LoadingState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -190,8 +191,28 @@ class SwitchServerViewModel
             inputUrl: String,
             showToast: Boolean,
         ) {
+            addJob?.cancel()
             _state.update { it.copy(addServerState = LoadingState.Loading) }
-            viewModelScope.launchIO {
+            addJob =
+                viewModelScope.launchIO {
+                    addServerNow(inputUrl, showToast)
+                }
+        }
+
+        /** Calm S6: Cancel on the Connecting screen stops trying and goes back to fix the address */
+        fun cancelAddServer() {
+            addJob?.cancel()
+            addJob = null
+            clearAddServerState()
+        }
+
+        private var addJob: Job? = null
+
+        private suspend fun addServerNow(
+            inputUrl: String,
+            showToast: Boolean,
+        ) {
+            run {
                 try {
                     val scores =
                         jellyfin.discovery.getRecommendedServers(inputUrl).sortedBy { it.score }
@@ -249,6 +270,8 @@ class SwitchServerViewModel
                         _state.update { it.copy(addServerState = LoadingState.Error(message)) }
                         if (showToast) showToast(context, message)
                     }
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Error creating API for $inputUrl")
                     _state.update { it.copy(addServerState = LoadingState.Error(exception = ex)) }
