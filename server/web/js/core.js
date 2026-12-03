@@ -1044,7 +1044,7 @@ B.holidayRow = async (kind, keep) => {
   const cards = B.keep(list).map((it) => {
     if (it.Type !== "Episode") return B.posterCard(it);
     const chip = !it.ParentIndexNumber ? "Special" : `S${it.ParentIndexNumber} E${it.IndexNumber}`;
-    return B.posterCard(Object.assign({}, it, { Name: it.SeriesName }), { href: B.hrefOf(it), chip, noTick: false });
+    return B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), chip, noTick: false });
   });
   return B.row(HOL[key].row, cards, { id: "holidayRow" });
 };

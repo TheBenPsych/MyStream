@@ -17,7 +17,7 @@ B.describe = (it) => {
   const bits = [];
   if (it.Type === "Episode") {
     bits.push(`S${it.ParentIndexNumber || 0} E${it.IndexNumber || 0}`);
-    if (it.Name) bits.push(it.Name);
+    if (it.EpisodeName || it.Name) bits.push(it.EpisodeName || it.Name);
   } else {
     if (it.ProductionYear) bits.push(it.ProductionYear);
     if (it.Type === "Series" && it.ChildCount) bits.push(`${it.ChildCount} season${it.ChildCount === 1 ? "" : "s"}`);
@@ -60,7 +60,7 @@ B.describeCalm = (it) => {
     else if (it.Type !== "Series" && it.RunTimeTicks) bits.push(B.len(B.minutes(it.RunTimeTicks)));
     if (it.Genres && it.Genres.length) bits.push(it.Genres[0]);
   }
-  const where = it.Type === "Episode" ? [`S${it.ParentIndexNumber || 0} · E${it.IndexNumber || 0}`, it.Name ? `\u201C${it.Name}\u201D` : ""].filter(Boolean).join(" ") : "";
+  const where = it.Type === "Episode" ? [`S${it.ParentIndexNumber || 0} · E${it.IndexNumber || 0}`, (it.EpisodeName || it.Name) ? `\u201C${it.EpisodeName || it.Name}\u201D` : ""].filter(Boolean).join(" ") : "";
   const started = ud.PlaybackPositionTicks && it.RunTimeTicks && ud.PlayedPercentage > 1 && ud.PlayedPercentage < 99;
   let left = "";
   if (started) {
@@ -182,7 +182,14 @@ B.wireDescribe = (first, opts) => {
   B.page().addEventListener("focusin", pointAt);
   // Ben 2026-11-18 (Wholphin style): the top area stays locked; only the rows scroll, under it
   const rows = top.parentElement && top.parentElement.querySelector(":scope > .rows");
-  const fit = () => { if (rows) rows.style.height = Math.max(200, window.innerHeight - rows.getBoundingClientRect().top - (window.scrollY || 0)) + "px"; };
+  // Browser picture like the TV (Ben 2026-12-03): the top right picture reaches down to the first row and a little
+  // behind it (as on the TV), so on a wide monitor it isn't left small with a black gap above the rows
+  const fit = () => {
+    if (!rows) return;
+    const rowsTop = rows.getBoundingClientRect().top;
+    rows.style.height = Math.max(200, window.innerHeight - rowsTop - (window.scrollY || 0)) + "px";
+    top.style.setProperty("--art-h", Math.round(Math.max(window.innerHeight * 0.5, rowsTop + window.innerHeight * 0.11)) + "px");
+  };
   if (rows) {
     document.body.classList.add("locked-top");
     fit();
@@ -458,7 +465,7 @@ B.route(/^\/anime$/, async (m, nav) => {
   const cont = resumeM.filter((x) => movieIds.has(x.Id)).concat(resumeE.concat(next).filter((e) => showIds.has(e.SeriesId)))
     .filter((x) => { const k = x.SeriesId || x.Id; if (seen.has(k)) return false; seen.add(k); return true; });
   const card = (it) => (it.Type === "Episode"
-    ? B.posterCard(Object.assign({}, it, { Name: it.SeriesName }), { href: B.hrefOf(it), sub: `S${it.ParentIndexNumber} E${it.IndexNumber}`, noTick: true, progress: true })
+    ? B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), sub: `S${it.ParentIndexNumber} E${it.IndexNumber}`, noTick: true, progress: true })
     : B.posterCard(it, { progress: true }));
   const fresh = freshShows.concat(films).sort(newestFirst("DateCreated")).slice(0, 20);
   pageRows([
