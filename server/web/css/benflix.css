@@ -3598,3 +3598,39 @@ html.calm:not(.kids) .rl-i.on .rl-t::after { content: ""; display: inline-block;
 .side.calm-hold > h3, .side.calm-hold > p.dim, .side.calm-hold > .x { display: none; }
 .side.calm-hold .opt { background: none; margin-bottom: 2px; padding: 10px 12px; font-weight: 500; color: var(--ink2); }
 .side.calm-hold .opt:hover, .side.calm-hold .opt:focus-visible { background: #fff; color: #000; outline: none; }
+
+/* ---------- Calm Login (Ben 2026-12-02, calm redesign batch 3: L1-L6) ----------
+   Who's watching and signing in on plain black, no night sea. The picture you point at gets a thin white ring
+   with a black gap (no glow, nothing grows); names grey, the one you're on white. Phones: two big circles per
+   row, a tap opens the profile straight away. The box you type in gets a thin aqua edge and cursor; problems a
+   small yellow dot. */
+html.calm:not(.kids) .who .nsea, html.calm:not(.kids) .signin .nsea { display: none; }
+html.calm:not(.kids) .who h1 { font-weight: 600; }
+html.calm:not(.kids) .who .person { color: var(--ink2); font-weight: 400; }
+html.calm:not(.kids) .who .person .pic { transition: none; }
+html.calm:not(.kids) .who .person:focus-visible .pic { box-shadow: 0 0 0 3px #000, 0 0 0 6px #fff; }
+html.calm:not(.kids) .who .person:focus-visible { color: #fff; font-weight: 500; }
+@media (hover: hover) {
+  html.calm:not(.kids) .who .person:hover .pic { box-shadow: 0 0 0 3px #000, 0 0 0 6px #fff; }
+  html.calm:not(.kids) .who .person:hover { color: #fff; }
+}
+html.calm:not(.kids) .who #addSomeone, html.calm:not(.kids) .signin #toWho { background: var(--pg3); color: #fff; text-decoration: none; border-radius: 10px; padding: 11px 22px; font-size: 15px; font-weight: 500; }
+html.calm:not(.kids) .who #addSomeone:focus-visible, html.calm:not(.kids) .signin #toWho:focus-visible { background: #fff; color: #000; outline: none; }
+@media (hover: hover) {
+  html.calm:not(.kids) .who #addSomeone:hover, html.calm:not(.kids) .signin #toWho:hover { background: #fff; color: #000; }
+}
+@media (max-width: 600px) {
+  html.calm:not(.kids) .who .people { display: grid; grid-template-columns: repeat(2, 120px); gap: 28px 40px; justify-content: center; }
+  html.calm:not(.kids) .who .person, html.calm:not(.kids) .who .person.small { width: 120px; padding-top: 0; font-size: 15px; }
+  html.calm:not(.kids) .who .person .pic, html.calm:not(.kids) .who .person.small .pic { width: 110px; height: 110px; }
+  html.calm:not(.kids) .who .person:focus-visible .pic { box-shadow: none; }
+}
+html.calm:not(.kids) .signin .half h2 { font-weight: 600; }
+html.calm:not(.kids) .signin .card.two .half.type h2 { font-size: 18px; font-weight: 400; color: var(--ink2); }
+html.calm:not(.kids) .signin .field { background: var(--pg2); border: 0; border-radius: 10px; caret-color: var(--aqua); }
+html.calm:not(.kids) .signin .field:focus { background: var(--pg3); box-shadow: inset 3px 0 0 var(--aqua); outline: none; }
+html.calm:not(.kids) .signin .field.bad { box-shadow: inset 3px 0 0 #F2C14E; }
+html.calm:not(.kids) .signin .code b { background: var(--pg2); border: 0; font-weight: 600; }
+html.calm:not(.kids) .signin .problem { background: var(--pg2); border: 0; border-radius: 12px; }
+html.calm:not(.kids) .signin .problem b { color: #fff; font-weight: 600; }
+html.calm:not(.kids) .signin .problem b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #F2C14E; margin-right: 10px; vertical-align: 2px; }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -142,6 +144,9 @@ fun SwitchUserContent(
                 }
             }
             val isTvLayout = rememberIsTv()
+            // Calm redesign batch 3 (L1, L2): plain black, no night sea; phones get two big circles per row
+            val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
+            val phoneGrid = calm && !isTvLayout
             Box(
                 modifier =
                     modifier
@@ -149,7 +154,7 @@ fun SwitchUserContent(
                         .dimAndBlur(showAddUser || switchUserWithPin != null),
             ) {
                 // Ben 2026-11-18: the still "night sea" sits behind the profiles (drawn, nothing to load)
-                NightSea(modifier = Modifier.fillMaxSize())
+                if (!calm) NightSea(modifier = Modifier.fillMaxSize())
                 // Ben: the logo sits top left, exactly where the top bar's logo is, so after you pick a
                 // profile the doors grow out of it in place. The intro's logo glides into this spot,
                 // so it stays hidden until it lands
@@ -169,21 +174,38 @@ fun SwitchUserContent(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = if (isTvLayout) 40.dp else 32.dp),
+                            .then(
+                                if (phoneGrid) {
+                                    Modifier
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(top = 72.dp, bottom = 32.dp)
+                                } else {
+                                    Modifier
+                                },
+                            ).padding(horizontal = 16.dp, vertical = if (isTvLayout) 40.dp else 32.dp),
                 ) {
-                    androidx.compose.foundation.layout
-                        .Spacer(Modifier.weight(1f))
+                    if (!phoneGrid) {
+                        androidx.compose.foundation.layout
+                            .Spacer(Modifier.weight(1f))
+                    }
                     Text(
                         text = stringResource(R.string.select_user),
                         style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = if (calm) FontWeight.SemiBold else FontWeight.ExtraBold,
                         color = BenflixColors.Text,
                         textAlign = TextAlign.Center,
                     )
                     androidx.compose.foundation.layout
-                        .Spacer(Modifier.height(36.dp))
+                        .Spacer(Modifier.height(if (phoneGrid) 44.dp else 36.dp))
                     androidx.compose.runtime.CompositionLocalProvider(
-                        LocalProfileTileSize provides if (isTvLayout) 132.dp else 92.dp,
+                        LocalProfileTileSize provides
+                            if (isTvLayout) {
+                                132.dp
+                            } else if (phoneGrid) {
+                                110.dp
+                            } else {
+                                92.dp
+                            },
                     ) {
                         UserList(
                             users = state.users,
@@ -224,8 +246,10 @@ fun SwitchUserContent(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    androidx.compose.foundation.layout
-                        .Spacer(Modifier.weight(1.3f))
+                    if (!phoneGrid) {
+                        androidx.compose.foundation.layout
+                            .Spacer(Modifier.weight(1.3f))
+                    }
                 }
                 val resources = LocalResources.current
                 val message =
@@ -271,6 +295,12 @@ fun SwitchUserContent(
     }
     switchUserWithPin?.let { user ->
         PinEntryDialog(
+            who = state.users.firstOrNull { it.user.id == user.id },
+            leavingKids = com.github.damontecres.wholphin.services.KidsMode.isActive,
+            onStayInKids = {
+                switchUserWithPin = null
+                viewModel.stayInKids()
+            },
             heading =
                 if (com.github.damontecres.wholphin.services.KidsMode.isActive) {
                     "Leaving ${com.github.damontecres.wholphin.services.KidsMode.displayName} for ${user.name ?: "a grown-up"}"

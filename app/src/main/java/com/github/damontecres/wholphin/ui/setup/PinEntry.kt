@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.setup
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -28,20 +31,25 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.TextButton
 import com.github.damontecres.wholphin.ui.playback.isEnterKey
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 @Composable
 fun PinEntry(
@@ -52,8 +60,15 @@ fun PinEntry(
 ) {
     var input by remember { mutableStateOf("") }
     val isTv = rememberIsTv()
+    val calm = GlowfinTheme.calm
+    val keys =
+        remember {
+            androidx.compose.ui.focus
+                .FocusRequester()
+        }
+    if (calm) androidx.compose.runtime.LaunchedEffect(Unit) { keys.tryRequestFocus() }
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (calm) 14.dp else 8.dp),
         modifier = modifier,
     ) {
         if (heading != null) {
@@ -67,7 +82,8 @@ fun PinEntry(
         }
         Text(
             text = stringResource(R.string.enter_pin),
-            style = MaterialTheme.typography.headlineLarge,
+            style = if (calm) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
+            fontWeight = if (calm) FontWeight.SemiBold else null,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
@@ -86,59 +102,73 @@ fun PinEntry(
             )
         }
 
-        TextButton(
-            onClick = onClickServerAuth,
-            modifier =
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .onKeyEvent {
-                        if (isPinDeleteKey(it)) {
-                            // Benflix: Back takes off the last press (and closes when nothing is entered)
-                            if (input.isEmpty()) return@onKeyEvent false
-                            if (it.type == KeyEventType.KeyUp) {
-                                input = input.dropLast(1)
-                                onTextChange.invoke(input)
-                            }
-                            return@onKeyEvent true
-                        }
+        // The remote's presses land on this button (it has the focus), which turns them into the PIN
+        val pinKeys =
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .focusRequester(keys)
+                .onKeyEvent {
+                    if (isPinDeleteKey(it)) {
+                        // Benflix: Back takes off the last press (and closes when nothing is entered)
+                        if (input.isEmpty()) return@onKeyEvent false
                         if (it.type == KeyEventType.KeyUp) {
-                            var str = input
-                            str +=
-                                when (it.key) {
-                                    Key.DirectionUp -> "U"
-                                    Key.DirectionRight -> "R"
-                                    Key.DirectionDown -> "D"
-                                    Key.DirectionLeft -> "L"
-                                    Key.Zero, Key.NumPad0 -> "0"
-                                    Key.One, Key.NumPad1 -> "1"
-                                    Key.Two, Key.NumPad2 -> "2"
-                                    Key.Three, Key.NumPad3 -> "3"
-                                    Key.Four, Key.NumPad4 -> "4"
-                                    Key.Five, Key.NumPad5 -> "5"
-                                    Key.Six, Key.NumPad6 -> "6"
-                                    Key.Seven, Key.NumPad7 -> "7"
-                                    Key.Eight, Key.NumPad8 -> "8"
-                                    Key.Nine, Key.NumPad9 -> "9"
-                                    else -> return@onKeyEvent false
-                                }
-                            onTextChange.invoke(str)
-                            input = str
-                            return@onKeyEvent true
-                        } else {
-                            return@onKeyEvent false
+                            input = input.dropLast(1)
+                            onTextChange.invoke(input)
                         }
-                    },
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+                        return@onKeyEvent true
+                    }
+                    if (it.type == KeyEventType.KeyUp) {
+                        var str = input
+                        str +=
+                            when (it.key) {
+                                Key.DirectionUp -> "U"
+                                Key.DirectionRight -> "R"
+                                Key.DirectionDown -> "D"
+                                Key.DirectionLeft -> "L"
+                                Key.Zero, Key.NumPad0 -> "0"
+                                Key.One, Key.NumPad1 -> "1"
+                                Key.Two, Key.NumPad2 -> "2"
+                                Key.Three, Key.NumPad3 -> "3"
+                                Key.Four, Key.NumPad4 -> "4"
+                                Key.Five, Key.NumPad5 -> "5"
+                                Key.Six, Key.NumPad6 -> "6"
+                                Key.Seven, Key.NumPad7 -> "7"
+                                Key.Eight, Key.NumPad8 -> "8"
+                                Key.Nine, Key.NumPad9 -> "9"
+                                else -> return@onKeyEvent false
+                            }
+                        onTextChange.invoke(str)
+                        input = str
+                        return@onKeyEvent true
+                    } else {
+                        return@onKeyEvent false
+                    }
+                }
+        if (calm) {
+            // Calm (L5): a dark grey button, white when the remote is on it, with the note under it in grey
+            CalmButton(label = stringResource(R.string.use_server_credentials), onClick = onClickServerAuth, modifier = pinKeys)
+            Text(
+                text = stringResource(R.string.will_remove_pin),
+                fontSize = BenflixType.tag,
+                color = BenflixColors.Muted,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        } else {
+            TextButton(
+                onClick = onClickServerAuth,
+                modifier = pinKeys,
             ) {
-                Text(
-                    text = stringResource(R.string.use_server_credentials),
-                )
-                Text(
-                    text = stringResource(R.string.will_remove_pin),
-                    fontSize = BenflixType.tag,
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.use_server_credentials),
+                    )
+                    Text(
+                        text = stringResource(R.string.will_remove_pin),
+                        fontSize = BenflixType.tag,
+                    )
+                }
             }
         }
     }
@@ -298,21 +328,36 @@ private fun PadKey(
     size: androidx.compose.ui.unit.Dp = PAD_KEY,
     onClick: () -> Unit,
 ) {
+    // Calm (L5): numbers are plain grey on a very dark circle, Delete and the arrows dark grey, OK white
+    val calm = GlowfinTheme.calm
+    val back =
+        when {
+            !calm -> if (highlight) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.12f)
+            highlight -> Color.White
+            small -> BenflixColors.Raised
+            else -> BenflixColors.Panel
+        }
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier
                 .size(size)
                 .clip(BenflixShapes.Pill)
-                .background(if (highlight) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.12f))
+                .background(back)
                 .clickable(onClick = onClick),
     ) {
         Text(
             text = label,
             fontSize = if (small) 16.sp else 26.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
             fontFamily = if (icon) FontAwesome else null,
-            color = if (highlight) MaterialTheme.colorScheme.onPrimary else Color.White,
+            color =
+                when {
+                    !calm -> if (highlight) MaterialTheme.colorScheme.onPrimary else Color.White
+                    highlight -> Color.Black
+                    small -> Color.White
+                    else -> CalmSetup.KeyWords
+                },
         )
     }
 }
@@ -347,19 +392,20 @@ fun PinArrowRow(modifier: Modifier = Modifier) {
     ) {
         val arrows =
             listOf(R.string.fa_arrow_left_long, R.string.fa_arrow_up_long, R.string.fa_arrow_right_long, R.string.fa_arrow_down_long)
+        val calm = GlowfinTheme.calm
         arrows.forEach {
             Text(
                 text = stringResource(it),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (calm) BenflixColors.Soft else MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.headlineSmall,
                 fontFamily = FontAwesome,
             )
         }
         Text(
             text = stringResource(R.string.pin_digits_hint),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+            color = if (calm) BenflixColors.Soft else MaterialTheme.colorScheme.onSurface,
+            style = if (calm) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+            fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
         )
     }
 }
@@ -369,6 +415,31 @@ fun PinEntryDots(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
+    if (GlowfinTheme.calm) {
+        // Calm (L5): at least four dots that fill aqua as you type, so you can count the presses
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier.defaultMinSize(minHeight = 40.dp),
+        ) {
+            repeat(maxOf(4, count)) { i ->
+                Box(
+                    modifier =
+                        Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (i < count) {
+                                    Modifier.background(CalmSetup.Aqua)
+                                } else {
+                                    Modifier.border(2.dp, CalmSetup.OffWords, CircleShape)
+                                },
+                            ),
+                )
+            }
+        }
+        return
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         modifier =
@@ -398,7 +469,16 @@ fun PinEntryDialog(
     onTextChange: (String) -> Unit,
     onClickServerAuth: () -> Unit,
     heading: String? = null,
+    /** Whose PIN it is (their picture shows above it on the calm look) */
+    who: JellyfinUserAndImage? = null,
+    /** Kids is on: the calm look first shows the Leaving Kids page */
+    leavingKids: Boolean = false,
+    onStayInKids: () -> Unit = onDismissRequest,
 ) {
+    if (GlowfinTheme.calm) {
+        CalmPinScreen(onDismissRequest, onTextChange, onClickServerAuth, who, leavingKids, onStayInKids)
+        return
+    }
     // Benflix: the shared side panel on TV, a sheet on phones
     BasicDialog(
         onDismissRequest = onDismissRequest,
@@ -421,5 +501,98 @@ private fun PinEntryPreview() {
             onClickServerAuth = {},
             modifier = Modifier,
         )
+    }
+}
+
+/**
+ * Calm redesign batch 3 (L5, L8): the PIN on a plain black page with your picture above it so you know whose PIN
+ * it is. Leaving Kids first gets its own calm page with "Stay in Kids" right there.
+ */
+@Composable
+private fun CalmPinScreen(
+    onDismissRequest: () -> Unit,
+    onTextChange: (String) -> Unit,
+    onClickServerAuth: () -> Unit,
+    who: JellyfinUserAndImage?,
+    leavingKids: Boolean,
+    onStayInKids: () -> Unit,
+) {
+    var asking by remember { mutableStateOf(leavingKids) }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismissRequest,
+        properties =
+            androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(24.dp),
+            ) {
+                if (asking) {
+                    val enter =
+                        remember {
+                            androidx.compose.ui.focus
+                                .FocusRequester()
+                        }
+                    androidx.compose.runtime.LaunchedEffect(Unit) { enter.tryRequestFocus() }
+                    SeaFriendImage(
+                        friend = SeaFriend.STARFISH,
+                        colour = SEA_KIDS,
+                        contentDescription = null,
+                        modifier = Modifier.size(96.dp).clip(CircleShape),
+                    )
+                    Text(
+                        text = "Leaving ${KidsMode.displayName} for ${who?.user?.name ?: "a grown-up"}",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    Text(
+                        text = "Ask a grown-up to enter their PIN",
+                        fontSize = BenflixType.body,
+                        color = BenflixColors.Soft,
+                        textAlign = TextAlign.Center,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(top = 16.dp),
+                    ) {
+                        CalmButton(label = "Enter PIN", white = true, modifier = Modifier.focusRequester(enter)) { asking = false }
+                        CalmButton(label = "Stay in ${KidsMode.displayName}", onClick = onStayInKids)
+                    }
+                } else {
+                    if (who != null) {
+                        UserIconCardImage(
+                            id = who.user.id,
+                            name = who.user.name,
+                            imageUrl = who.imageUrl,
+                            modifier = Modifier.size(72.dp),
+                        )
+                        Text(
+                            text = who.user.name.orEmpty(),
+                            fontSize = BenflixType.body,
+                            color = BenflixColors.Soft,
+                        )
+                    }
+                    PinEntry(
+                        onTextChange = onTextChange,
+                        onClickServerAuth = onClickServerAuth,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.theme.themeIndex
@@ -94,79 +96,104 @@ fun UserList(
 ) {
     var showDeleteDialog by remember { mutableStateOf<JellyfinUserAndImage?>(null) }
     var pickPictureFor by remember { mutableStateOf<JellyfinUserAndImage?>(null) }
+    val calm = GlowfinTheme.calm
+    val isTv =
+        com.github.damontecres.wholphin.ui.touch
+            .rememberIsTv()
 
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        // Horizontal scrollable list of user icons - centered
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
+    if (calm && !isTv) {
+        // Calm redesign batch 3 (L2): phones get two big circles per row; a tap opens the profile straight away
+        PhoneWhoGrid(
+            users = users,
+            onSwitchUser = onSwitchUser,
+            onHold = { showDeleteDialog = it },
+            onAddUser = onAddUser,
+            onSwitchServer = onSwitchServer,
+            kidsUser = kidsUser,
+            onKids = onKids,
+            showBigKids = showBigKids,
+            onBigKids = onBigKids,
+            showGuest = showGuest,
+            onGuest = onGuest,
+            modifier = modifier,
+        )
+    } else {
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            val focusRequester = remember { FocusRequester() }
-            val firstFocusRequester = remember { FocusRequester() }
-            if (users.isNotEmpty()) {
-                LaunchedEffect(Unit) { focusRequester.tryRequestFocus() }
-            }
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(24.dp), // Spacing to accommodate 20% scale
-                contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp), // Room for the 20% zoom
-                modifier =
-                    Modifier
-                        .wrapContentWidth()
-                        .focusRestorer(firstFocusRequester)
-                        .focusRequester(focusRequester),
+            // Horizontal scrollable list of user icons - centered
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
             ) {
-                // Focus starts on whoever watched last
-                val startIndex = users.indexOfFirst { it.user.id == currentUser?.id }.coerceAtLeast(0)
-                itemsIndexed(users) { index, user ->
-                    UserIconCard(
-                        user = user,
-                        isCurrentUser = user.user.id == currentUser?.id,
-                        onClick = { onSwitchUser.invoke(user.user) },
-                        onLongClick = { showDeleteDialog = user },
-                        modifier = if (index == startIndex) Modifier.focusRequester(firstFocusRequester) else Modifier,
-                    )
+                val focusRequester = remember { FocusRequester() }
+                val firstFocusRequester = remember { FocusRequester() }
+                if (users.isNotEmpty()) {
+                    LaunchedEffect(Unit) { focusRequester.tryRequestFocus() }
                 }
-                kidsUser?.let { grownUp ->
-                    item {
-                        SmallerTile { KidsProfileCard(onClick = { onKids.invoke(grownUp) }) }
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(24.dp), // Spacing to accommodate 20% scale
+                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp), // Room for the 20% zoom
+                    modifier =
+                        Modifier
+                            .wrapContentWidth()
+                            .focusRestorer(firstFocusRequester)
+                            .focusRequester(focusRequester),
+                ) {
+                    // Focus starts on whoever watched last
+                    val startIndex = users.indexOfFirst { it.user.id == currentUser?.id }.coerceAtLeast(0)
+                    itemsIndexed(users) { index, user ->
+                        UserIconCard(
+                            user = user,
+                            isCurrentUser = user.user.id == currentUser?.id,
+                            onClick = { onSwitchUser.invoke(user.user) },
+                            onLongClick = { showDeleteDialog = user },
+                            modifier = if (index == startIndex) Modifier.focusRequester(firstFocusRequester) else Modifier,
+                        )
                     }
-                    if (showBigKids) {
+                    kidsUser?.let { grownUp ->
                         item {
-                            SmallerTile { KidsProfileCard(onClick = { onBigKids.invoke(grownUp) }, big = true) }
+                            SmallerTile { KidsProfileCard(onClick = { onKids.invoke(grownUp) }) }
                         }
-                    }
-                    if (showGuest) {
-                        item {
-                            SmallerTile { GuestProfileCard(onClick = { onGuest.invoke(grownUp) }) }
+                        if (showBigKids) {
+                            item {
+                                SmallerTile { KidsProfileCard(onClick = { onBigKids.invoke(grownUp) }, big = true) }
+                            }
+                        }
+                        if (showGuest) {
+                            item {
+                                SmallerTile { GuestProfileCard(onClick = { onGuest.invoke(grownUp) }) }
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Redesign 2 (su-family): one small line says how to change your picture
-        if (users.isNotEmpty()) {
-            val isTv =
-                com.github.damontecres.wholphin.ui.touch
-                    .rememberIsTv()
-            Text(
-                text = if (isTv) "Hold OK on a picture to change it" else "Press and hold a picture to change it",
-                fontSize = BenflixType.small,
-                color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Muted,
-                textAlign = TextAlign.Center,
-            )
-        }
-        // Small links under the row: add someone, or change server
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            WhoLink(text = "Add someone", onClick = onAddUser)
-            WhoLink(text = "Change server", onClick = onSwitchServer)
+            // Redesign 2 (su-family): one small line says how to change your picture
+            if (users.isNotEmpty()) {
+                Text(
+                    text = if (isTv) "Hold OK on a picture to change it" else "Press and hold a picture to change it",
+                    fontSize = BenflixType.small,
+                    color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Muted,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            // Small links under the row: add someone, or change server
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(if (calm) 12.dp else 16.dp, Alignment.CenterHorizontally),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (calm) {
+                    // Calm (L1): dark grey buttons, white when the remote is on them
+                    CalmButton(label = "Add someone", onClick = onAddUser)
+                    CalmButton(label = "Change server", onClick = onSwitchServer)
+                } else {
+                    WhoLink(text = "Add someone", onClick = onAddUser)
+                    WhoLink(text = "Change server", onClick = onSwitchServer)
+                }
+            }
         }
     }
     showDeleteDialog?.let { user ->
@@ -234,6 +261,101 @@ private fun SmallerTile(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * Calm redesign batch 3 (L2), phones: two big circles per row, easy to tap. Nothing is lit: a tap opens the
+ * profile straight away, press and hold changes the picture. Add someone is a circle with a +.
+ */
+@Composable
+private fun PhoneWhoGrid(
+    users: List<JellyfinUserAndImage>,
+    onSwitchUser: (JellyfinUser) -> Unit,
+    onHold: (JellyfinUserAndImage) -> Unit,
+    onAddUser: () -> Unit,
+    onSwitchServer: () -> Unit,
+    kidsUser: JellyfinUser?,
+    onKids: (JellyfinUser) -> Unit,
+    showBigKids: Boolean,
+    onBigKids: (JellyfinUser) -> Unit,
+    showGuest: Boolean,
+    onGuest: (JellyfinUser) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tiles =
+        buildList<@Composable () -> Unit> {
+            users.forEach { user ->
+                add {
+                    UserIconCard(
+                        user = user,
+                        isCurrentUser = true,
+                        onClick = { onSwitchUser.invoke(user.user) },
+                        onLongClick = { onHold.invoke(user) },
+                    )
+                }
+            }
+            kidsUser?.let { grownUp ->
+                add { KidsProfileCard(onClick = { onKids.invoke(grownUp) }) }
+                if (showBigKids) add { KidsProfileCard(onClick = { onBigKids.invoke(grownUp) }, big = true) }
+                if (showGuest) add { GuestProfileCard(onClick = { onGuest.invoke(grownUp) }) }
+            }
+            add { AddSomeoneCard(onClick = onAddUser) }
+        }
+    val size = LocalProfileTileSize.current
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(28.dp),
+    ) {
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                row.forEach { tile ->
+                    Box(Modifier.width(size), contentAlignment = Alignment.TopCenter) { tile() }
+                }
+                // A lone last circle keeps its column, so the two columns stay lined up
+                if (row.size == 1) Box(Modifier.width(size))
+            }
+        }
+        Text(
+            text = "Press and hold a picture to change it",
+            fontSize = BenflixType.small,
+            color = BenflixColors.Muted,
+            textAlign = TextAlign.Center,
+        )
+        CalmButton(label = "Change server", onClick = onSwitchServer)
+    }
+}
+
+/** Phones (L2): Add someone as a dark grey circle with a + */
+@Composable
+private fun AddSomeoneCard(onClick: () -> Unit) {
+    val cardSize = LocalProfileTileSize.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(cardSize * 0.1f + 10.dp),
+    ) {
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.size(cardSize),
+            shape = ClickableSurfaceDefaults.shape(shape = ProfileTileShape),
+            colors =
+                ClickableSurfaceDefaults.colors(
+                    containerColor = BenflixColors.Raised,
+                    focusedContainerColor = BenflixColors.Raised,
+                ),
+            border = profileBorder(),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                com.github.damontecres.wholphin.ui.components.BenflixIconImage(
+                    BenflixIcon.PLUS,
+                    color = BenflixColors.Soft,
+                    size = cardSize * .4f,
+                )
+            }
+        }
+        ProfileName("Add someone", false, cardSize)
+    }
+}
+
 /** How big the Kids, Big kids and Guest pictures are next to the grown-ups' */
 private const val SMALL_TILE = 0.78f
 
@@ -289,6 +411,9 @@ fun AvatarPickerDialog(
     val starter = benflixAvatarFor(userId, name)
     var preview by remember { mutableStateOf(current ?: BenflixAvatars.indexOf(starter).coerceAtLeast(0)) }
     val colour = seaColourIndex(userId, BenflixAvatars.getOrElse(preview) { BenflixAvatars[0] })
+    // Calm redesign batch 3 (L7): no glow; the picture or colour the remote is on gets the thin white ring with a
+    // black gap, the one you have now a thin grey ring, and the colours are plain dots
+    val calm = GlowfinTheme.calm
     com.github.damontecres.wholphin.ui.touch.Dialog(onDismissRequest = onDismissRequest) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -296,9 +421,9 @@ fun AvatarPickerDialog(
             modifier =
                 Modifier
                     .background(
-                        com.github.damontecres.wholphin.ui.theme.Glowfin.Deep,
+                        if (calm) Color.Black else com.github.damontecres.wholphin.ui.theme.Glowfin.Deep,
                         BenflixShapes.Panel,
-                    ).padding(24.dp),
+                    ).padding(if (calm) 32.dp else 24.dp),
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -306,11 +431,12 @@ fun AvatarPickerDialog(
                 Text(
                     text = "Pick your sea friend",
                     style = MaterialTheme.typography.titleLarge,
+                    fontWeight = if (calm) FontWeight.SemiBold else null,
                 )
                 val firstFocus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
                 SeaFriend.entries.chunked(4).forEachIndexed { rowIndex, row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (calm) 20.dp else 14.dp)) {
                         row.forEachIndexed { col, friend ->
                             val index = rowIndex * 4 + col
                             Surface(
@@ -325,23 +451,27 @@ fun AvatarPickerDialog(
                                         focusedContainerColor = Color.Transparent,
                                     ),
                                 border =
-                                    ClickableSurfaceDefaults.border(
-                                        border =
-                                            androidx.tv.material3.Border(
-                                                androidx.compose.foundation.BorderStroke(
-                                                    3.dp,
-                                                    if (index == current) Color.White else Color.Transparent,
+                                    if (calm) {
+                                        pickRing(index == current)
+                                    } else {
+                                        ClickableSurfaceDefaults.border(
+                                            border =
+                                                androidx.tv.material3.Border(
+                                                    androidx.compose.foundation.BorderStroke(
+                                                        3.dp,
+                                                        if (index == current) Color.White else Color.Transparent,
+                                                    ),
                                                 ),
-                                            ),
-                                        focusedBorder =
-                                            androidx.tv.material3.Border(
-                                                androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),
-                                            ),
-                                    ),
+                                            focusedBorder =
+                                                androidx.tv.material3.Border(
+                                                    androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),
+                                                ),
+                                        )
+                                    },
                                 modifier =
                                     Modifier
-                                        .glowFocus(CircleShape, spread = 10.dp)
-                                        .size(68.dp)
+                                        .then(if (calm) Modifier else Modifier.glowFocus(CircleShape, spread = 10.dp))
+                                        .size(if (calm) 76.dp else 68.dp)
                                         .onFocusChanged { if (it.isFocused) preview = index }
                                         .then(if (index == (current ?: 0)) Modifier.focusRequester(firstFocus) else Modifier),
                                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
@@ -359,9 +489,9 @@ fun AvatarPickerDialog(
                 Text(
                     text = "Colour",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
+                    color = if (calm) BenflixColors.Soft else com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(if (calm) 16.dp else 12.dp)) {
                     com.github.damontecres.wholphin.ui.theme.ProfileThemeChoices.forEachIndexed { i, accent ->
                         val (a, b) = SeaColours[i]
                         Surface(
@@ -377,40 +507,56 @@ fun AvatarPickerDialog(
                                     focusedContainerColor = Color.Transparent,
                                 ),
                             border =
-                                ClickableSurfaceDefaults.border(
-                                    border =
-                                        androidx.tv.material3.Border(
-                                            androidx.compose.foundation.BorderStroke(
-                                                2.dp,
-                                                if (i == colour) Color.White else Color.Transparent,
+                                if (calm) {
+                                    pickRing(i == colour, white = true)
+                                } else {
+                                    ClickableSurfaceDefaults.border(
+                                        border =
+                                            androidx.tv.material3.Border(
+                                                androidx.compose.foundation.BorderStroke(
+                                                    2.dp,
+                                                    if (i == colour) Color.White else Color.Transparent,
+                                                ),
                                             ),
-                                        ),
-                                    focusedBorder =
-                                        androidx.tv.material3.Border(
-                                            androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),
-                                        ),
-                                ),
+                                        focusedBorder =
+                                            androidx.tv.material3.Border(
+                                                androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),
+                                            ),
+                                    )
+                                },
                             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                             modifier = Modifier.size(32.dp),
                         ) {
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .padding(4.dp)
+                                    .padding(if (calm) 0.dp else 4.dp)
                                     .background(
-                                        androidx.compose.ui.graphics.Brush
-                                            .linearGradient(listOf(a, b)),
+                                        if (calm) {
+                                            androidx.compose.ui.graphics
+                                                .SolidColor(a)
+                                        } else {
+                                            androidx.compose.ui.graphics.Brush
+                                                .linearGradient(listOf(a, b))
+                                        },
                                         CircleShape,
                                     ),
                             )
                         }
                     }
                 }
-                Button(onClick = {
-                    onPick.invoke(null)
-                    onDismissRequest.invoke()
-                }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                    Text(stringResource(R.string.use_automatic_picture))
+                if (calm) {
+                    CalmButton(label = stringResource(R.string.use_automatic_picture), onClick = {
+                        onPick.invoke(null)
+                        onDismissRequest.invoke()
+                    })
+                } else {
+                    Button(onClick = {
+                        onPick.invoke(null)
+                        onDismissRequest.invoke()
+                    }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
+                        Text(stringResource(R.string.use_automatic_picture))
+                    }
                 }
             }
             // The big preview: the animal the remote is on, in your colour
@@ -507,7 +653,7 @@ private fun UserIconCard(
             interactionSource = interactionSource,
             modifier =
                 Modifier
-                    .glowFocus(ProfileTileShape, spread = 14.dp)
+                    .profileGlow()
                     .size(cardSize),
             shape = ClickableSurfaceDefaults.shape(shape = ProfileTileShape),
             colors =
@@ -515,18 +661,7 @@ private fun UserIconCard(
                     containerColor = userColor.copy(alpha = if (isCurrentUser) 1f else 0.85f),
                     focusedContainerColor = userColor,
                 ),
-            border =
-                ClickableSurfaceDefaults.border(
-                    focusedBorder =
-                        Border(
-                            border =
-                                BorderStroke(
-                                    width = 3.dp,
-                                    color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Focus,
-                                ),
-                            shape = ProfileTileShape,
-                        ),
-                ),
+            border = profileBorder(),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         ) {
             Box(
@@ -561,20 +696,94 @@ private fun UserIconCard(
         }
 
         // Username below the card
-        Text(
-            text = user.user.name ?: user.user.id.toString(),
-            style = MaterialTheme.typography.bodyLarge.copy(shadow = ReadableTextShadow),
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier =
-                Modifier
-                    .width(cardSize)
-                    .padding(horizontal = 4.dp),
+        val focused by interactionSource.collectIsFocusedAsState()
+        ProfileName(user.user.name ?: user.user.id.toString(), focused, cardSize)
+    }
+}
+
+/**
+ * Calm (L7): the ring in the picture chooser. The one the remote is on gets a white ring with a black gap; the one
+ * you have now a thinner grey ring ([white] for the colour dots, which ring the chosen one in white).
+ */
+@Composable
+private fun pickRing(
+    chosen: Boolean,
+    white: Boolean = false,
+): androidx.tv.material3.ClickableSurfaceBorder =
+    ClickableSurfaceDefaults.border(
+        border =
+            if (chosen) {
+                Border(
+                    border = BorderStroke(2.dp, if (white) Color.White else BenflixColors.Soft),
+                    inset = (-5).dp,
+                    shape = CircleShape,
+                )
+            } else {
+                Border.None
+            },
+        focusedBorder = Border(border = BorderStroke(3.dp, Color.White), inset = (-6).dp, shape = CircleShape),
+    )
+
+/**
+ * Calm redesign batch 3 (L1): the picture the remote is on gets a thin white ring with a black gap and no glow
+ * (nothing grows). Other looks keep their coloured outline.
+ */
+@Composable
+private fun profileBorder(): androidx.tv.material3.ClickableSurfaceBorder =
+    if (GlowfinTheme.calm) {
+        ClickableSurfaceDefaults.border(
+            focusedBorder = Border(border = BorderStroke(3.dp, Color.White), inset = (-6).dp, shape = ProfileTileShape),
+        )
+    } else {
+        ClickableSurfaceDefaults.border(
+            focusedBorder = Border(border = BorderStroke(width = 3.dp, color = profileBorderColor()), shape = ProfileTileShape),
         )
     }
+
+/** The soft glow round the lit picture (none on the calm look, which only has the white ring) */
+@Composable
+private fun Modifier.profileGlow(): Modifier = if (GlowfinTheme.calm) this else glowFocus(ProfileTileShape, spread = 14.dp)
+
+/** A name under a picture. Calm (L1): grey, and white on the one the remote is on; no shadow on the black page */
+@Composable
+private fun ProfileName(
+    text: String,
+    focused: Boolean,
+    width: androidx.compose.ui.unit.Dp,
+) {
+    val calm = GlowfinTheme.calm
+    Text(
+        text = text,
+        style =
+            if (calm) {
+                MaterialTheme.typography.bodyLarge
+            } else {
+                MaterialTheme.typography.bodyLarge.copy(shadow = ReadableTextShadow)
+            },
+        fontWeight =
+            if (!calm) {
+                FontWeight.Bold
+            } else if (focused) {
+                FontWeight.Medium
+            } else {
+                FontWeight.Normal
+            },
+        color =
+            if (!calm) {
+                MaterialTheme.colorScheme.onSurface
+            } else if (focused) {
+                Color.White
+            } else {
+                BenflixColors.Soft
+            },
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            Modifier
+                .width(width)
+                .padding(horizontal = 4.dp),
+    )
 }
 
 @Composable
@@ -734,6 +943,7 @@ private fun KidsProfileCard(
     big: Boolean = false,
 ) {
     val cardSize = LocalProfileTileSize.current
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -741,20 +951,10 @@ private fun KidsProfileCard(
     ) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.glowFocus(ProfileTileShape, spread = 14.dp).size(cardSize),
+            interactionSource = interactionSource,
+            modifier = Modifier.profileGlow().size(cardSize),
             shape = ClickableSurfaceDefaults.shape(shape = ProfileTileShape),
-            border =
-                ClickableSurfaceDefaults.border(
-                    focusedBorder =
-                        Border(
-                            border =
-                                BorderStroke(
-                                    width = 3.dp,
-                                    color = profileBorderColor(),
-                                ),
-                            shape = ProfileTileShape,
-                        ),
-                ),
+            border = profileBorder(),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         ) {
             SeaFriendImage(
@@ -774,17 +974,8 @@ private fun KidsProfileCard(
                         ),
             )
         }
-        Text(
-            text = if (big) "Big kids" else stringResource(R.string.kids_profile),
-            style = MaterialTheme.typography.bodyLarge.copy(shadow = ReadableTextShadow),
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .width(cardSize)
-                    .padding(horizontal = 4.dp),
-        )
+        val focused by interactionSource.collectIsFocusedAsState()
+        ProfileName(if (big) "Big kids" else stringResource(R.string.kids_profile), focused, cardSize)
     }
 }
 
@@ -795,6 +986,8 @@ private fun GuestProfileCard(
     modifier: Modifier = Modifier,
 ) {
     val cardSize = LocalProfileTileSize.current
+    val calm = GlowfinTheme.calm
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -802,38 +995,28 @@ private fun GuestProfileCard(
     ) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.glowFocus(ProfileTileShape, spread = 14.dp).size(cardSize),
+            interactionSource = interactionSource,
+            modifier = Modifier.profileGlow().size(cardSize),
             shape = ClickableSurfaceDefaults.shape(shape = ProfileTileShape),
             colors =
                 ClickableSurfaceDefaults.colors(
-                    containerColor = Color(0xFF2D3354),
-                    focusedContainerColor = Color(0xFF5A6488),
+                    containerColor = if (calm) BenflixColors.Raised else Color(0xFF2D3354),
+                    focusedContainerColor = if (calm) BenflixColors.Raised else Color(0xFF5A6488),
                 ),
-            border =
-                ClickableSurfaceDefaults.border(
-                    focusedBorder =
-                        Border(
-                            border = BorderStroke(width = 3.dp, color = profileBorderColor()),
-                            shape = ProfileTileShape,
-                        ),
-                ),
+            border = profileBorder(),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Text(text = "?", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    text = "?",
+                    fontSize = if (calm) (cardSize.value * .4f).sp else 56.sp,
+                    fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
+                    color = if (calm) BenflixColors.Soft else Color.White,
+                )
             }
         }
-        Text(
-            text = "Guest",
-            style = MaterialTheme.typography.bodyLarge.copy(shadow = ReadableTextShadow),
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .width(cardSize)
-                    .padding(horizontal = 4.dp),
-        )
+        val focused by interactionSource.collectIsFocusedAsState()
+        ProfileName("Guest", focused, cardSize)
     }
 }
 
