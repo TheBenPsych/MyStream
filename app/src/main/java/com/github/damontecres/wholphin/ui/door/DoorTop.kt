@@ -97,22 +97,33 @@ internal fun DoorArt(
 ) {
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
-    // Loaded at the screen's own height (TV size), never bigger
-    val url =
-        remember(item?.id, pageHeight) {
-            item?.let {
-                val fill = with(density) { pageHeight.roundToPx() }
-                // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture, so you
-                // know exactly where you'll land (its show's picture when the episode has none)
-                val episodePicture =
-                    if (it.type == BaseItemKind.EPISODE && it.data.imageTags?.get(ImageType.PRIMARY) != null) {
-                        imageUrlService.getItemImageUrl(it, ImageType.PRIMARY, fillHeight = fill, useSeriesForPrimary = false)
-                    } else {
-                        null
-                    }
-                episodePicture ?: imageUrlService.getItemImageUrl(it, ImageType.BACKDROP, fillHeight = fill)
-            }
+    // Loaded at the screen's own height (TV size), never bigger. While a new picture is being picked the old one stays.
+    var url by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(item?.id, pageHeight) {
+        val title = item
+        if (title == null) {
+            url = null
+            return@LaunchedEffect
         }
+        val fill = with(density) { pageHeight.roundToPx() }
+        val backdrop = imageUrlService.getItemImageUrl(title, ImageType.BACKDROP, fillHeight = fill)
+        // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture, so you know exactly
+        // where you'll land. Blurry episode fix (Ben 2026-12-03): only when that picture is big enough to fill the
+        // screen sharply; small guide pictures (often 400 or 720 wide) use the show's big picture instead.
+        val tag = title.data.imageTags?.get(ImageType.PRIMARY)
+        val episodePicture =
+            if (title.type == BaseItemKind.EPISODE && tag != null) {
+                val width = imageUrlService.primaryImageWidth(title.id, tag)
+                if (width >= MIN_EPISODE_ART_WIDTH || backdrop == null) {
+                    imageUrlService.getItemImageUrl(title, ImageType.PRIMARY, fillHeight = fill, useSeriesForPrimary = false)
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+        url = episodePicture ?: backdrop
+    }
     DoorArtUrl(url = url, onBright = onBright, shadeFrom = shadeFrom)
 }
 
@@ -492,6 +503,9 @@ private const val ART_FADE_MS = 400
 private const val ART_GAP_MS = 150L
 private const val CALM_FADE_MS = 200
 private const val CALM_DIM = .12f
+
+/** Episode pictures narrower than this look blurry stretched over a TV, so the show's big picture is used */
+private const val MIN_EPISODE_ART_WIDTH = 1280
 private const val CALM_DIM_BRIGHT = .28f
 
 /** The name's size, and the smaller size for names longer than [LONG_NAME] letters (Ben's H8 rule) */

@@ -10,6 +10,8 @@ import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageFormat
 import org.jellyfin.sdk.model.api.ImageType
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -278,6 +280,34 @@ class ImageUrlService
                 foregroundLayer = foregroundLayer,
                 imageIndex = imageIndex,
             )
+        }
+
+        private val primaryWidths = ConcurrentHashMap<String, Int>()
+
+        /**
+         * How many pixels wide the item's own main picture really is (0 when unknown). Many episode pictures from the
+         * guides are small (400 or 720 wide), and stretched over a whole TV they look blurry. Remembered per picture.
+         */
+        suspend fun primaryImageWidth(
+            itemId: UUID,
+            tag: String?,
+        ): Int {
+            val key = "$itemId/$tag"
+            primaryWidths[key]?.let { return it }
+            val width =
+                try {
+                    api.imageApi
+                        .getItemImageInfos(itemId)
+                        .content
+                        .firstOrNull { it.imageType == ImageType.PRIMARY }
+                        ?.width ?: 0
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    return 0
+                }
+            primaryWidths[key] = width
+            return width
         }
 
         fun getUserImageUrl(userId: UUID) = api.imageApi.getUserImageUrl(userId)
