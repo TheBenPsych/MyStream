@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,11 +40,16 @@ import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.cards.doorColor
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.components.LocalHoldAnchor
 import com.github.damontecres.wholphin.ui.components.PosterHoldMenu
+import com.github.damontecres.wholphin.ui.components.PosterPlace
 import com.github.damontecres.wholphin.ui.nav.playButtonPlays
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.calmShadow
 import com.github.damontecres.wholphin.ui.theme.focusStripes
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
@@ -158,7 +165,11 @@ fun DoorPoster(
     val newLabel = remember(item) { item.newLabel() }
     // Benflix: holding a poster (finger on phones, OK on TV) opens its menu, unless the page has its own
     var timesHeld by remember(item.id) { mutableIntStateOf(0) }
-    if (onLongClick == null && timesHeld > 0) PosterHoldMenu(item, timesHeld)
+    // Calm D6 (Ben 2026-12-02): the hold menu opens right beside this poster on TV
+    val place = remember { PosterPlace() }
+    if (onLongClick == null && timesHeld > 0) {
+        CompositionLocalProvider(LocalHoldAnchor provides place) { PosterHoldMenu(item, timesHeld) }
+    }
     Column(modifier = modifier.playButtonPlays(item).width(width)) {
         Surface(
             onClick = onClick,
@@ -174,6 +185,9 @@ fun DoorPoster(
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             modifier =
                 Modifier
+                    // Calm H2 (Ben 2026-12-02): a plain shadow under the poster you're on (nothing grows)
+                    .calmShadow(PosterShape) { focused }
+                    .onPlaced { place.coordinates = it }
                     .size(width, height)
                     .then(if (stripes) Modifier.focusStripes { focused } else Modifier)
                     .onFocusChanged {
@@ -190,7 +204,18 @@ fun DoorPoster(
                     small = width <= 90.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (newLabel != null) {
+                if (newLabel != null && GlowfinTheme.calm) {
+                    // Calm H11 (Ben 2026-12-02): a small aqua dot in the corner instead of the NEW pill
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(7.dp)
+                            .size(12.dp)
+                            .background(Color.Black, CircleShape)
+                            .padding(2.dp)
+                            .background(Glowfin.Aqua, CircleShape),
+                    )
+                } else if (newLabel != null) {
                     Text(
                         text = newLabel,
                         color = BenflixColors.Tray,
@@ -252,7 +277,8 @@ fun DoorPoster(
                             Modifier
                                 .fillMaxWidth(progress)
                                 .height(4.dp)
-                                .background(BenflixColors.Text),
+                                // Calm H1: aqua is for progress
+                                .background(if (GlowfinTheme.calm) Glowfin.Aqua else BenflixColors.Text),
                         )
                     }
                 }

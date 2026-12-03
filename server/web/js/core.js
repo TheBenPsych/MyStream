@@ -805,13 +805,13 @@ B.doorOf = (it) => {
 })();
 // Redesign 2 (rc-q-hold): the same hold menu on every kind of card. Right-click (or hold a finger on a phone)
 // any card: open, play, watched, My List, and for Ben's profile Pick a picture.
-B.cardMenu = (it, href) => {
+B.cardMenu = (it, href, card) => {
   if (!it || !B.tpMore) return;
   const ud = it.UserData || {};
   const video = it.Type === "Movie" || it.Type === "Episode" || it.Type === "Video";
   const watchable = video || it.Type === "Series" || it.Type === "Season";
   const word = /^(MusicAlbum|Book|AudioBook|Playlist)$/.test(it.Type) ? "cover" : /^(Movie|Series|Season|BoxSet)$/.test(it.Type) ? "poster" : "picture";
-  B.tpMore(it.Name || "", [
+  const panel = B.tpMore(it.Name || "", [
     href ? { label: "Open", icon: "right", href } : null,
     video ? { label: ud.PlaybackPositionTicks > 0 && !ud.Played ? "Resume" : "Play", icon: "play", onClick: () => B.go(`#/play/${it.Id}${ud.PlaybackPositionTicks > 0 && !ud.Played ? "?resume=1" : ""}`) } : null,
     // Glowfin (Idea Box 26): out of Keep watching without marking it watched
@@ -822,6 +822,16 @@ B.cardMenu = (it, href) => {
     B.me && B.me.admin && B.fixItem && it.Type !== "Playlist" ? { label: "Pick a " + word, icon: "swap", youOnly: true, onClick: () => B.fixItem(Object.assign(it, { fixTab: "Primary" })) } : null,
     B.me && B.me.admin && !B.me.kids && B.kidsChoice && watchable ? { label: "Kids profile", icon: "star", youOnly: true, onClick: () => B.kidsChoice(it) } : null,
   ]);
+  // Calm D6 (Ben 2026-12-02): with a mouse, the menu is a plain black list right beside the poster
+  if (panel && card && B.isCalm && B.isCalm() && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    const r = card.getBoundingClientRect();
+    panel.classList.add("calm-hold");
+    const w = panel.offsetWidth, h = panel.offsetHeight, edge = 16;
+    const x = r.right + 16 + w <= innerWidth - edge ? r.right + 16 : Math.max(edge, r.left - 16 - w);
+    const y = Math.max(edge, Math.min(r.top, innerHeight - edge - h));
+    panel.style.left = `${Math.round(x)}px`;
+    panel.style.top = `${Math.round(y)}px`;
+  }
 };
 (() => {
   const CARDS = "a.poster[data-id], a.wide[data-id], a.mcard[data-id], a.chcard[data-id]";
@@ -829,7 +839,7 @@ B.cardMenu = (it, href) => {
   const open = (card) => {
     const it = B.items && B.items[card.dataset.id];
     if (!it || !it.Type) return false;
-    B.cardMenu(it, card.getAttribute("href"));
+    B.cardMenu(it, card.getAttribute("href"), card);
     return true;
   };
   document.addEventListener("contextmenu", (e) => {

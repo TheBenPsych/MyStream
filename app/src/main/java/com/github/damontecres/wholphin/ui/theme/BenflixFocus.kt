@@ -97,7 +97,8 @@ fun Modifier.focusStripes(on: Boolean): Modifier = if (!on) this else focusStrip
 fun Modifier.focusStripes(on: () -> Boolean): Modifier =
     drawWithContent {
         drawContent()
-        if (!on()) return@drawWithContent
+        // Calm look (Ben 2026-12-02): just the white outline and a plain shadow, no stripes
+        if (!on() || GlowfinTheme.calm) return@drawWithContent
         val brush = if (KidsLook.on) SolidColor(BenflixColors.Focus) else Glowfin.GlowAcross
         var y = size.height + 3.5.dp.toPx()
         STRIPES.forEach { (wide, tall, alpha) ->

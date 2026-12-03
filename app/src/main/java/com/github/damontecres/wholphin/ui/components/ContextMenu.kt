@@ -361,6 +361,7 @@ fun ContextMenu(
         onDismissRequest = onDismissRequest,
         dismissOnClick = false,
         waitToLoad = contextMenu.fromLongClick,
+        anchor = LocalHoldAnchor.current,
         // Benflix on phones: holding a poster shows quick info (rating, length, story) above the choices
         header =
             if (!isTv) {

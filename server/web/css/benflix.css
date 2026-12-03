@@ -1901,6 +1901,22 @@ body.nav-on:has(.brail.always) .np, body.nav-on:has(.brail.always) .lb, body.nav
   --night: #0B0D1A; --nightrgb: 11,13,26; --snow: #ECEEFB; --edge: #262A45; --rowlit: #222645;
   --glowring: 0 0 0 3px var(--aqua), 0 0 22px 4px rgba(var(--violetrgb), .5);
 }
+/* Calm Glowfin (Ben 2026-12-02, calm redesign batch 1): Glowfin's own look now. A pure black page, dark grey panels
+   and buttons, white and soft grey words, aqua only for progress, the tab you're on and small dots. What you point
+   at is white with a plain shadow; nothing glows and nothing grows. The earlier night blue is still a theme
+   ("Night blue", the plain :root above). Kids keeps its own look. */
+html.calm:not(.kids) {
+  --tray: #000000; --trayrgb: 0,0,0; --pg2: #121314; --pg3: #1C1D1F; --pg4: #2A2C30; --line: #24262A;
+  --ink: #F2F3F5; --ink2: #A7ABB2; --ink3: #6E737B; --dark: #000000;
+  --deep: #121314; --raise: #1C1D1F; --violet: #3FD8F0; --blue: #3FD8F0; --aqua: #3FD8F0;
+  --glow: var(--aqua);
+  --aquargb: 63,216,240; --violetrgb: 63,216,240; --bluergb: 63,216,240; --onwhite: #000000;
+  --night: #000000; --nightrgb: 0,0,0; --snow: #F2F3F5; --edge: #24262A; --rowlit: #2A2C30;
+  --movies: #F2F3F5; --shows: #F2F3F5; --live: #F2F3F5; --games: #F2F3F5; --music: #F2F3F5; --books: #F2F3F5;
+  --onmusic: #000000;
+  --r: 8px; --r2: 14px; --r-s: 6px; --r-c: 8px; --r-p: 14px; --r-pill: 8px;
+  --glowring: 0 0 0 2.5px #fff, 0 10px 24px rgba(0,0,0,.8);
+}
 /* Sunset (Ben 2026-11-27): the same Glowfin in rose > orange > gold on a warm dark. Kids keeps its own look. */
 html.th-sunset:not(.kids) {
   --tray: #140B12; --trayrgb: 20,11,18; --pg2: #1F121B; --pg3: #2B1A25; --pg4: #38222F; --line: #3B2733;
@@ -3534,3 +3550,51 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 }
 /* Classic's flat backdrop (Ben 2026-11-28): one even dim over a page's top picture instead of the fade from the left */
 html.th-classic:not(.kids) #doorTop .art::after, html.th-classic:not(.kids) .ghome #doorTop .art::after { background: rgba(var(--trayrgb), .58); }
+
+/* ---------- Calm Home (Ben 2026-12-02, calm redesign batch 1) ----------
+   The same calm rules as the TV: plain black shades over the wallpaper, a fixed top (name 2 lines at most, smaller
+   when long; soft grey facts; time left as plain words with a thin aqua bar; light 2-line story), a quiet side menu
+   (your page white on a dark square, a small aqua dot when open), an aqua dot for new, aqua progress, grey-white
+   Top 10 numbers, the rows you're not on a little darker, and the hold menu as a plain black list beside the poster. */
+@media (min-width: 901px), (orientation: landscape) {
+  html.calm:not(.kids) #doorTop .art::after, html.calm:not(.kids) .ghome #doorTop .art::after {
+    background: linear-gradient(rgba(0,0,0,.12), rgba(0,0,0,.12)), linear-gradient(90deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.66) 30%, rgba(0,0,0,0) 62%), linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 46%, rgba(0,0,0,.75) 76%, #000 100%);
+  }
+}
+html.calm:not(.kids) .brail::after { background: rgba(11,11,12,.97); }
+html.calm:not(.kids) #doorTop .art { transition: opacity .2s linear; }
+html.calm:not(.kids) .door-top .dt-name .t { font-size: clamp(28px, 2.5vw, 44px); font-weight: 600; line-height: 1.08; letter-spacing: -.01em; -webkit-line-clamp: 2; }
+html.calm:not(.kids) .door-top .dt-name .t.long { font-size: clamp(24px, 2.1vw, 37px); }
+html.calm:not(.kids) .door-top .meta { color: var(--ink2); font-weight: 400; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+html.calm:not(.kids) .door-top .meta span + span::before { color: var(--ink3); }
+html.calm:not(.kids) .door-top .ov { color: #D8DADD; font-weight: 300; line-height: 1.4; -webkit-line-clamp: 2; }
+.door-top .dt-left { display: flex; align-items: center; gap: 10px; font-size: 15px; color: #E3E5E8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.door-top .dt-left > b { flex: none; position: relative; width: 120px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.18); }
+.door-top .dt-left > b > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--aqua); }
+.door-top .dt-left > .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--aqua); }
+.door-top .dt-left > span { overflow: hidden; text-overflow: ellipsis; }
+.door-top .info .sk-b { display: block; background: var(--pg3); border-radius: 6px; margin-bottom: 12px; }
+html.calm:not(.kids) .rowx h3 { font-weight: 500; }
+html.calm:not(.kids) .poster .prog i { background: var(--aqua); }
+html.calm:not(.kids) .poster .newp:not(.miss) { left: auto; right: 8px; top: 8px; width: 12px; height: 12px; padding: 0; font-size: 0; border-radius: 50%; background: var(--aqua); box-shadow: 0 0 0 2px #000; }
+html.calm:not(.kids) .top10 .num text { stroke: #D8DADD; stroke-width: 3.5px; }
+/* The side menu: dim grey icons, your page white on a dark square (a small aqua dot by its name when open), the one
+   you point at white with black words */
+html.calm:not(.kids) .rl-i { color: var(--ink2); font-weight: 500; }
+html.calm:not(.kids) .rl-i svg.i { color: #6E737B; }
+html.calm:not(.kids) .rl-i:hover, html.calm:not(.kids) .rl-i:focus-visible, html.calm:not(.kids) .rl-i.on:hover, html.calm:not(.kids) .rl-i.on:focus-visible { background: #fff; color: #000; box-shadow: none; }
+html.calm:not(.kids) .rl-i:hover svg.i, html.calm:not(.kids) .rl-i:focus-visible svg.i { color: #000; }
+html.calm:not(.kids) .rl-i.on, html.calm:not(.kids) .rl-i.on svg.i { color: #fff; }
+html.calm:not(.kids) .rl-i.on:hover svg.i, html.calm:not(.kids) .rl-i.on:focus-visible svg.i { color: #000; }
+html.calm:not(.kids) .rl-i.on:not(:hover):not(:focus-visible) { background: var(--raise); }
+html.calm:not(.kids) .rl-i.on .rl-t::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 10px; border-radius: 50%; background: var(--aqua); vertical-align: middle; }
+/* D4: the rows you're not on are a little darker (one dark layer over each row, not a filter on every poster) */
+@media (hover: hover) and (pointer: fine) {
+  html.calm:not(.kids) .ghome .rows:has(.rowx:hover, .rowx:focus-within) .rowx:not(:hover):not(:focus-within)::after { content: ""; position: absolute; inset: 0; z-index: 2; background: rgba(0,0,0,.38); pointer-events: none; }
+}
+/* D6: the hold (right-click) menu is a plain black list right beside the poster, the line you point at in white */
+@keyframes calmfade { from { opacity: 0; } to { opacity: 1; } }
+.side.calm-hold { right: auto; bottom: auto; width: 300px; max-height: calc(100vh - 32px); padding: 12px 10px; border: 0; border-radius: 12px; background: #0B0B0C; box-shadow: 0 20px 40px rgba(0,0,0,.8); animation: calmfade .15s linear; }
+.side.calm-hold > h3, .side.calm-hold > p.dim, .side.calm-hold > .x { display: none; }
+.side.calm-hold .opt { background: none; margin-bottom: 2px; padding: 10px 12px; font-weight: 500; color: var(--ink2); }
+.side.calm-hold .opt:hover, .side.calm-hold .opt:focus-visible { background: #fff; color: #000; outline: none; }

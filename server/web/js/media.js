@@ -6,8 +6,11 @@
 // Glowfin new look, part 2 (Ben 2026-11-22): Home, Movies, Shows and Anime land straight on a row. The top only
 // describes the poster you're on, like the details pages: a fixed title box (the logo when it's 2 to 5 times wider
 // than tall, else the name), a short facts line, a small aqua tag, a 2-line story and the score pill top right.
+// Calm Home (Ben 2026-12-02): the calm look writes time left as plain words with a thin aqua bar
+B.isCalm = () => document.documentElement.classList.contains("calm") && !(B.me && B.me.kids);
 B.describe = (it) => {
   if (!it) return "";
+  if (B.isCalm()) return B.describeCalm(it);
   const ud = it.UserData || {};
   const bits = [];
   if (it.Type === "Episode") {
@@ -39,6 +42,43 @@ B.describe = (it) => {
     <div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div>${tag ? `<div class="dt-tag">${esc(tag)}</div>` : ""}${pill}
     <div class="ov">${esc(it.Overview || "")}</div>`;
 };
+// Calm Home (Ben 2026-12-02, H4 H5 H8 D2): the name (2 lines at most, smaller past 24 letters), soft grey facts on one
+// line, the score icons, then where you are: 'S11 · E4 "Name" · 14 min left' beside a thin aqua bar, or a small aqua
+// dot and "New on Glowfin". The story is light and 2 lines at most. Every piece has a fixed size.
+B.describeCalm = (it) => {
+  const ud = it.UserData || {};
+  const bits = [];
+  if (it.Type === "Episode") {
+    const y = (it.PremiereDate || "").slice(0, 4);
+    if (y) bits.push(y);
+    if (it.RunTimeTicks) bits.push(B.len(B.minutes(it.RunTimeTicks)));
+  } else {
+    if (it.ProductionYear) bits.push(it.ProductionYear);
+    if (it.Type === "Series" && it.ChildCount) bits.push(`${it.ChildCount} season${it.ChildCount === 1 ? "" : "s"}`);
+    else if (it.Type !== "Series" && it.RunTimeTicks) bits.push(B.len(B.minutes(it.RunTimeTicks)));
+    if (it.Genres && it.Genres.length) bits.push(it.Genres[0]);
+  }
+  const where = it.Type === "Episode" ? [`S${it.ParentIndexNumber || 0} · E${it.IndexNumber || 0}`, it.Name ? `\u201C${it.Name}\u201D` : ""].filter(Boolean).join(" ") : "";
+  const started = ud.PlaybackPositionTicks && it.RunTimeTicks && ud.PlayedPercentage > 1 && ud.PlayedPercentage < 99;
+  let left = "";
+  if (started) {
+    const mins = B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks);
+    const words = [where, mins > 0 ? `${B.len(mins)} left` : ""].filter(Boolean).join(" · ");
+    if (words) left = `<div class="dt-left"><b><i style="width:${Math.round(ud.PlayedPercentage)}%"></i></b><span>${esc(words)}</span></div>`;
+  } else {
+    const added = Date.parse(it.DateLastMediaAdded || it.DateCreated || "");
+    const fresh = !ud.Played && added && Date.now() - added < 7 * 864e5;
+    const words = where && !ud.Played ? where : fresh ? (it.Type === "Series" ? "New episodes on Glowfin" : "New on Glowfin") : "";
+    if (words) left = `<div class="dt-left"><i class="dot"></i><span>${esc(words)}</span></div>`;
+  }
+  const title = it.Type === "Episode" ? `${it.SeriesName || ""}` : it.Name || "";
+  const kids = B.me && B.me.kids;
+  const scores = it.Type === "Episode" ? "" : B.scores(it);
+  const pill = !kids && (it.OfficialRating || scores) ? B.scoreIcons(it.OfficialRating, scores) : "";
+  return `<div class="dt-name"><div class="t${title.length > 24 ? " long" : ""}">${esc(title)}</div></div>
+    <div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div>${pill}${left}
+    <div class="ov">${esc(it.Overview || "")}</div>`;
+};
 // The bare score icons row (age rating outline, then icon + white number, no % signs). Rotten Tomatoes under 60
 // shows the green splat instead of the red tomato.
 B.iconNums = (scores) => String(scores || "").replace(/%<\/b>/g, "</b>").replace(/<span data-s="rt"><b>(\d+)<\/b>/g, (m, n) => (+n < 60 ? `<span data-s="rt" class="splat"><b>${n}</b>` : m));
@@ -59,7 +99,9 @@ B.fitDoorLogo = (box) => {
 // (Requests passes its own describe and art, for Seerr titles that aren't on Glowfin yet)
 B.wireDescribe = (first, opts) => {
   opts = opts || {};
-  const describe = opts.describe || B.describe, artOf = opts.art || ((it) => B.backdrop(it, 1600));
+  // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture
+  const episodeArt = (it) => (B.isCalm() && it.Type === "Episode" && it.ImageTags && it.ImageTags.Primary ? B.img(it.Id, "Primary", { w: 1600, tag: it.ImageTags.Primary }) : "");
+  const describe = opts.describe || B.describe, artOf = opts.art || ((it) => episodeArt(it) || B.backdrop(it, 1600));
   const top = $("#doorTop");
   if (!top) return;
   let timer, shown = null;
@@ -109,7 +151,8 @@ B.wireDescribe = (first, opts) => {
       const img = new Image();
       const startedAt = Date.now();
       img.onload = () => {
-        const wait = hadPicture ? Math.max(0, 500 - (Date.now() - startedAt)) : 0;
+        // (calm: the page already waited until you stopped, so the new picture simply fades in)
+        const wait = hadPicture && !B.isCalm() ? Math.max(0, 500 - (Date.now() - startedAt)) : 0;
         setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${src}')`; art.classList.add("on"); } }, wait);
       };
       img.src = src;
@@ -119,7 +162,14 @@ B.wireDescribe = (first, opts) => {
     const card = e.target.closest("[data-id]");
     if (!card || !B.items[card.dataset.id]) return;
     clearTimeout(timer);
-    timer = setTimeout(() => show(B.items[card.dataset.id]), 350);
+    const it = B.items[card.dataset.id];
+    // Calm H7 (Ben 2026-12-02): the name changes at once; the facts, story and picture change together once you stop
+    if (B.isCalm() && !opts.describe && it !== shown) {
+      const t = $(".info .dt-name .t", top);
+      const name = it.Type === "Episode" ? it.SeriesName || "" : it.Name || "";
+      if (t && t.textContent !== name) { t.textContent = name; t.classList.toggle("long", name.length > 24); }
+    }
+    timer = setTimeout(() => show(it), 350);
   };
   B.page().addEventListener("mouseover", pointAt);
   B.page().addEventListener("focusin", pointAt);
@@ -141,7 +191,8 @@ B.wireDescribe = (first, opts) => {
   });
   show(first);
 };
-const doorTop = () => `<section class="door-top" id="doorTop"><div class="art"></div><div class="info"></div></section>`;
+// Calm H13: until the first poster is described, dark grey bars stand where the name, facts and story will be
+const doorTop = () => `<section class="door-top" id="doorTop"><div class="art"></div><div class="info">${[[300, 34], [240, 16], [120, 14], [420, 14], [360, 14]].map(([w, h]) => `<i class="sk-b" style="width:min(${w}px,80%);height:${h}px"></i>`).join("")}</div></section>`;
 B.doorTop = doorTop;
 
 // ---------- top 10: what's trending (from Requests), on the server; otherwise the best rated lately ----------
