@@ -273,7 +273,8 @@ B.applyLook = () => { const w = B.me ? B.webSettings() : {}; const s = w.textSiz
 // Themes (Ben 2026-11-27): the same short names the TV and phone app saves ("glowfin", "sunset"), kept on the
 // person's account under "glowfin.theme" so a pick made here shows up there and the other way round.
 // Calm redesign (Ben 2026-12-02): calm black is Glowfin's own look now; the earlier night blue stays as "Night blue"
-B.THEMES = [{ value: "glowfin", label: "Glowfin" }, { value: "nightblue", label: "Night blue" }, { value: "sunset", label: "Sunset" }, { value: "ocean", label: "Ocean" }, { value: "berry", label: "Berry" }, { value: "dark", label: "Dark" }, { value: "slate", label: "Slate" }, { value: "classic", label: "Classic" }, { value: "marquee", label: "Marquee" }, { value: "neon", label: "Neon" }];
+// Calm D2 (Ben 2026-12-02): Dark is retired (calm Glowfin is black now); anyone on Dark shows as Glowfin
+B.THEMES = [{ value: "glowfin", label: "Glowfin" }, { value: "nightblue", label: "Night blue" }, { value: "sunset", label: "Sunset" }, { value: "ocean", label: "Ocean" }, { value: "berry", label: "Berry" }, { value: "slate", label: "Slate" }, { value: "classic", label: "Classic" }, { value: "marquee", label: "Marquee" }, { value: "neon", label: "Neon" }];
 B.theme = () => { const t = B.me ? B.webSettings().theme : null; return B.THEMES.some((x) => x.value === t) ? t : "glowfin"; };
 B.themeLook = () => {
   const t = B.theme();
