@@ -63,6 +63,7 @@ import com.github.damontecres.wholphin.ui.nav.playButtonPlays
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -91,6 +92,19 @@ private enum class SearchDoor(
 /** Glowfin new look (Search): the yellow of "Not on Glowfin yet" (Ask for it rows, tags and marks) */
 private val ASK_YELLOW = Color(0xFFF2B33D)
 private val ASK_YELLOW_TEXT = Color(0xFFFFE3A6)
+
+/**
+ * Calm Q5 (Ben 2026-12-02): the movies-and-shows row is named just "Ask for it" (the top says if it's a movie, a show
+ * or a song); songs and albums keep a short name so the two rows can be told apart
+ */
+private val SearchDoor.rowName: String
+    get() =
+        when {
+            !GlowfinTheme.calm -> title
+            this == SearchDoor.ASK -> "Ask for it"
+            this == SearchDoor.ASK_MUSIC -> "Ask for it: music"
+            else -> title
+        }
 
 /** Which kind pill a row belongs to (both Ask for it rows share one pill) */
 private fun SearchDoor.kindKey(): String = if (this == SearchDoor.ASK_MUSIC) SearchDoor.ASK.name else name
@@ -208,6 +222,8 @@ fun SearchDoorResults(
     onRestored: () -> Unit = {},
     /** A result was opened (so Back can land on it again) */
     onOpened: (String) -> Unit = {},
+    /** Pressing the "Did you mean" suggestion searches it */
+    onDidYouMean: (String) -> Unit = {},
 ) {
     val isTv = rememberIsTv()
     val kids = KidsMode.isActive
@@ -282,7 +298,12 @@ fun SearchDoorResults(
     val askOnly =
         found.any { it == SearchDoor.ASK || it == SearchDoor.ASK_MUSIC } &&
             found.none { it != SearchDoor.ASK && it != SearchDoor.ASK_MUSIC && it != SearchDoor.PEOPLE }
-    val ordered = if (askOnly) found.sortedBy { if (it == SearchDoor.ASK || it == SearchDoor.ASK_MUSIC) 0 else 1 } else found
+    val sorted = if (askOnly) found.sortedBy { if (it == SearchDoor.ASK || it == SearchDoor.ASK_MUSIC) 0 else 1 } else found
+    // Calm Q9 (Ben 2026-12-02): rows that come back later (music, books, games, Ask for it) join at the end, so the row
+    // you're looking at never jumps. The order is kept for one search and starts again when the words change.
+    val arrival = remember(query) { mutableListOf<SearchDoor>() }
+    sorted.filterNot { it in arrival }.forEach { arrival.add(it) }
+    val ordered = arrival.filter { it in sorted }
     // The kind pills beside the box: one per kind found, in the rows' order
     val kinds =
         remember(ordered, lines) {
@@ -360,7 +381,24 @@ fun SearchDoorResults(
         modifier = modifier.fillMaxSize(),
     ) {
         // Approved: a typo still finds things, and says what it found
-        if (didYouMean != null) {
+        if (didYouMean != null && GlowfinTheme.calm) {
+            // Calm Q6 (Ben 2026-12-02): grey words with the suggestion as a pill you can press
+            item(key = "didyoumean") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(start = edge(isTv), end = 16.dp),
+                ) {
+                    Text("Did you mean", color = BenflixColors.Soft, fontSize = BenflixType.small)
+                    LinePill(
+                        text =
+                            androidx.compose.ui.text
+                                .AnnotatedString(didYouMean),
+                        onClick = { onDidYouMean(didYouMean) },
+                    )
+                }
+            }
+        } else if (didYouMean != null) {
             item(key = "didyoumean") {
                 Text(
                     text = "Did you mean $didYouMean?",
@@ -405,10 +443,16 @@ fun SearchDoorResults(
         if (askOnly && kind == null) {
             item(key = "askfirst") {
                 Text(
-                    text = "Nothing on Glowfin called \"${query.trim()}\", so Ask for it comes first",
-                    color = BenflixColors.Soft,
+                    // Calm Q6: shorter and grey
+                    text =
+                        if (GlowfinTheme.calm) {
+                            "Nothing on Glowfin called \"${query.trim()}\" yet"
+                        } else {
+                            "Nothing on Glowfin called \"${query.trim()}\", so Ask for it comes first"
+                        },
+                    color = if (GlowfinTheme.calm) BenflixColors.Muted else BenflixColors.Soft,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = edge(isTv), end = 16.dp),
@@ -419,10 +463,16 @@ fun SearchDoorResults(
         if (!askOnly && kind == null && empty.isNotEmpty() && shown.isNotEmpty()) {
             item(key = "nothing") {
                 Text(
-                    text = "Nothing in " + empty.joinToString(" · ") { it.emptyName.orEmpty() },
+                    // Calm Q4: a soft grey sentence
+                    text =
+                        if (GlowfinTheme.calm) {
+                            "Nothing in " + empty.map { it.emptyName.orEmpty() }.joinToSentence() + "."
+                        } else {
+                            "Nothing in " + empty.joinToString(" · ") { it.emptyName.orEmpty() }
+                        },
                     color = BenflixColors.Muted,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
                     modifier = Modifier.padding(start = edge(isTv), end = 16.dp),
                 )
             }
@@ -443,6 +493,9 @@ fun SearchDoorResults(
         }
     }
 }
+
+/** "Music, Books and Games" */
+private fun List<String>.joinToSentence(): String = if (size <= 1) joinToString("") else dropLast(1).joinToString(", ") + " and " + last()
 
 /** Space before the rows start: TV sits beside the side menu, phones keep a normal gutter */
 private fun edge(isTv: Boolean) = if (isTv) 4.dp else 16.dp
@@ -480,26 +533,35 @@ private fun SearchRow(
     }
     val more = lines.size > ROW_MAX
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Calm Q4 (Ben 2026-12-02): a plain white row name and a grey count, no coloured line
+        val calm = GlowfinTheme.calm
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = edge(isTv), end = 16.dp),
         ) {
-            Box(
-                Modifier
-                    .size(width = 4.dp, height = 16.dp)
-                    .background(door.color, BenflixShapes.Small),
-            )
+            if (!calm) {
+                Box(
+                    Modifier
+                        .size(width = 4.dp, height = 16.dp)
+                        .background(door.color, BenflixShapes.Small),
+                )
+            }
             Text(
-                text = door.title,
-                color = if (door.color == ASK_YELLOW) ASK_YELLOW_TEXT else BenflixColors.Text,
-                fontSize = BenflixType.body,
-                fontWeight = FontWeight.ExtraBold,
+                text = door.rowName,
+                color = if (door.color == ASK_YELLOW && !calm) ASK_YELLOW_TEXT else BenflixColors.Text,
+                fontSize = if (calm && isTv) BenflixType.lead else BenflixType.body,
+                fontWeight = if (calm) FontWeight.Medium else FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            Text("${lines.size}", color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
+            Text(
+                "${lines.size}",
+                color = BenflixColors.Muted,
+                fontSize = BenflixType.small,
+                fontWeight = if (calm) FontWeight.Normal else FontWeight.Bold,
+            )
             if (!isTv && more) {
                 Spacer(Modifier.weight(1f))
                 SeeAllChip(onClick = onSeeAll)
@@ -527,7 +589,7 @@ private fun SearchRow(
             }
             if (isTv && more) {
                 item(key = "seeall") {
-                    SeeAllCard(height = cardSize(few.last(), isTv).second, onClick = onSeeAll)
+                    SeeAllCard(height = cardSize(few.last(), isTv).second, count = lines.size, onClick = onSeeAll)
                 }
             }
         }
@@ -726,8 +788,20 @@ private fun ResultPosterCard(
                         modifier = Modifier.padding(8.dp),
                     )
                 }
-                // Not on Glowfin yet: a small white "Ask" (or "Asked") mark in the corner
-                if (line is ResultLine.Ask) {
+                // Calm Q5 (Ben 2026-12-02): one small yellow dot on the corner means "not on Glowfin yet" (white once
+                // asked for), with a thin black ring so it reads on any poster
+                if (line is ResultLine.Ask && GlowfinTheme.calm) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(7.dp)
+                            .size(13.dp)
+                            .background(Color.Black, BenflixShapes.Pill)
+                            .padding(2.dp)
+                            .background(if (look.asked) BenflixColors.Text else ASK_YELLOW, BenflixShapes.Pill),
+                    )
+                } else if (line is ResultLine.Ask) {
+                    // Not on Glowfin yet: a small white "Ask" (or "Asked") mark in the corner
                     Text(
                         text = if (look.asked) "Asked" else "Ask",
                         color = BenflixColors.Tray,
@@ -743,13 +817,25 @@ private fun ResultPosterCard(
                 }
             }
         }
+        // Calm Q4: people keep their round photos with their names under in grey (TV too)
+        if (isTv && GlowfinTheme.calm && shapeOf(line) == CardShape.ROUND) {
+            Text(
+                text = look.name,
+                color = BenflixColors.Soft,
+                fontSize = BenflixType.small,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         // Glowfin new look (Ben: "just cover art"): on TV the top of the page names the card you're on
         if (!isTv) {
             Text(
                 text = look.name,
                 color = BenflixColors.Text,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -771,15 +857,17 @@ private fun ResultPosterCard(
 @Composable
 private fun SeeAllCard(
     height: androidx.compose.ui.unit.Dp,
+    count: Int,
     onClick: () -> Unit,
 ) {
+    val calm = GlowfinTheme.calm
     val shape = RoundedCornerShape(8.dp)
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = BenflixColors.Panel,
+                containerColor = if (calm) BenflixColors.Raised else BenflixColors.Panel,
                 contentColor = BenflixColors.Text,
                 focusedContainerColor = BenflixColors.FocusFill,
                 focusedContentColor = BenflixColors.OnFocusFill,
@@ -788,6 +876,18 @@ private fun SeeAllCard(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = Modifier.size(width = 104.dp, height = height),
     ) {
+        if (calm) {
+            // Calm Q4: a quiet dark card, "See all" with the count under it
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Text("See all", fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
+                Text("$count", fontSize = BenflixType.tag, color = androidx.compose.ui.graphics.Color.Unspecified)
+            }
+            return@Surface
+        }
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Text("See all ›", fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
         }
@@ -1051,7 +1151,7 @@ private fun SeeAllList(
     val first = remember { FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) { first.tryRequestFocus() }
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        DoorHeading(door.title, door.color, lines.size)
+        DoorHeading(door.rowName, door.color, lines.size)
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(top = 10.dp, bottom = 40.dp),
@@ -1091,11 +1191,13 @@ private fun DoorHeading(
     count: Int,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier
-                .size(width = 4.dp, height = 16.dp)
-                .background(if (count == 0) BenflixColors.Line else color, BenflixShapes.Small),
-        )
+        if (!GlowfinTheme.calm) {
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 16.dp)
+                    .background(if (count == 0) BenflixColors.Line else color, BenflixShapes.Small),
+            )
+        }
         Text(
             text = title,
             color = if (count == 0) BenflixColors.Muted else BenflixColors.Text,

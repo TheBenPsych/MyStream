@@ -106,6 +106,8 @@ fun MoodRow(
     selected: HomeMood?,
     onClickMood: (HomeMood) -> Unit,
     modifier: Modifier = Modifier,
+    /** Calm Q8 (Search's Browse page): picture tiles instead of coloured ones */
+    pictures: Boolean = false,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -117,13 +119,44 @@ fun MoodRow(
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
         ) {
             items(HomeMood.entries) { mood ->
-                MoodTile(
-                    mood = mood,
-                    selected = mood == selected,
-                    onClick = { onClickMood(mood) },
-                )
+                if (pictures && com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+                    MoodPictureTile(mood = mood, onClick = { onClickMood(mood) })
+                } else {
+                    MoodTile(
+                        mood = mood,
+                        selected = mood == selected,
+                        onClick = { onClickMood(mood) },
+                    )
+                }
             }
         }
+    }
+}
+
+/** Calm Q8: one mood as a picture from your library with a dark fade and the white name */
+@Composable
+private fun MoodPictureTile(
+    mood: HomeMood,
+    onClick: () -> Unit,
+) {
+    val shape = BenflixShapes.Card
+    val art =
+        com.github.damontecres.wholphin.ui.search.rememberBrowseArt(
+            key = "mood-${mood.name}",
+            genres = mood.genres.orEmpty(),
+            types = mood.types,
+        )
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border =
+            com.github.damontecres.wholphin.ui.door
+                .doorFocusBorder(shape),
+        modifier = Modifier.size(200.dp, 100.dp),
+    ) {
+        com.github.damontecres.wholphin.ui.search
+            .BrowseArtTile(name = stringResource(mood.title), url = art)
     }
 }
 

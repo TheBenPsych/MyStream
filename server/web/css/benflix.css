@@ -3809,3 +3809,60 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
   .wo2-n { width: 22px; }
   .wo2-st { font-size: 13px; }
 }
+/* ---------- Calm Search (Ben 2026-12-02, calm redesign batch 6) ----------
+   Q1 the box is a plain dark pill (no outline), recent searches and Browse are dark grey pills with a thin divider,
+   the tip is quiet grey. Q2 finished names: typed letters white, the rest grey. Q4 plain white row names with a grey
+   count, See all a quiet dark card with the count. Q5 one small yellow dot for "Not on Glowfin yet" (white once
+   asked). Q6 "Did you mean" is grey words and a pill. Q8 Browse: dark pills on one line, genres as real pictures.
+   Q9 grey row shapes while the first answer comes back (every theme but Kids). Q7 (search by idea) keeps its look. */
+html.calm:not(.kids) .srch .sx-box .field { background: var(--pg3); border: 0; }
+html.calm:not(.kids) .srch .sx-box .field::placeholder { color: var(--ink3); }
+html.calm:not(.kids) .srch .sx-box .field:focus { background: #fff; color: #000; box-shadow: none; caret-color: var(--aqua); }
+html.calm:not(.kids) .srch .sx-box svg { color: var(--ink2); opacity: 1; }
+html.calm:not(.kids) .srch .sx-tip { color: var(--ink3); }
+html.calm:not(.kids) .srch .sx-tip kbd { border-color: var(--line); font-weight: 500; }
+html.calm:not(.kids) .srch .sx-lab { font-weight: 400; color: var(--ink2); }
+html.calm:not(.kids) .srch .sx-recent .pill, html.calm:not(.kids) .schips .pill.sg, html.calm:not(.kids) .bestline .pill.sg,
+html.calm:not(.kids) .sx-blinks .pill { background: var(--pg3); border: 0; box-shadow: none; color: var(--ink); font-weight: 400; }
+html.calm:not(.kids) .srch .sx-recent .pill.rx { color: var(--ink3); }
+html.calm:not(.kids) .srch .sx-recent .pill:focus-visible, html.calm:not(.kids) .schips .pill.sg:focus-visible,
+html.calm:not(.kids) .bestline .pill.sg:focus-visible, html.calm:not(.kids) .sx-blinks .pill:focus-visible { background: #fff; color: #000; outline: 0; }
+@media (hover: hover) {
+  html.calm:not(.kids) .srch .sx-recent .pill:hover, html.calm:not(.kids) .schips .pill.sg:hover,
+  html.calm:not(.kids) .bestline .pill.sg:hover, html.calm:not(.kids) .sx-blinks .pill:hover { background: #fff; color: #000; }
+  html.calm:not(.kids) .schips .pill.sg:hover b { color: #000; }
+}
+.sx-div { display: none; }
+html.calm:not(.kids) .srch .sx-div { display: inline-block; width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+html.calm:not(.kids) .srch .sx-empty { color: var(--ink3); font-weight: 400; }
+html.calm:not(.kids) .schips .pill.sg span { color: var(--ink2); }
+html.calm:not(.kids) .schips .pill.sg b { color: #fff; font-weight: 600; }
+html.calm:not(.kids) .schips .pill.sg:focus-visible span, html.calm:not(.kids) .schips .pill.sg:focus-visible b { color: #000; }
+html.calm:not(.kids) .bestline { color: var(--ink2); display: flex; align-items: center; gap: 8px; }
+html.calm:not(.kids) .srch .srow h3 .bar { display: none; }
+html.calm:not(.kids) .srch .srow h3 small { color: var(--ink2); font-weight: 400; }
+html.calm:not(.kids) .srch .sx-askrow h3 { color: #fff; }
+html.calm:not(.kids) .srch .sx-none, html.calm:not(.kids) .srch .sx-nothing { color: var(--ink3); font-weight: 400; }
+html.calm:not(.kids) .srch .poster.see { background: var(--pg3); border: 0; color: var(--ink); font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+html.calm:not(.kids) .srch .poster.see .sx-n { color: var(--ink2); font-size: 13px; font-weight: 400; }
+.srch .poster.see .sx-n { display: none; }
+html.calm:not(.kids) .srch .poster.see .sx-n { display: block; }
+html.calm:not(.kids) .srch .poster.see:focus-visible { background: #fff; color: #000; }
+html.calm:not(.kids) .srch .poster.see:focus-visible .sx-n { color: #333; }
+html.calm:not(.kids) .poster.scard .askp { top: 8px; right: 8px; width: 13px; height: 13px; padding: 0; font-size: 0; border-radius: 50%; background: #F2B33D; box-shadow: 0 0 0 2px #000; }
+html.calm:not(.kids) .poster.scard .askp.asked { background: #fff; }
+html.calm:not(.kids) .srch .dt-tag.sx-ask { background: none; border: 0; padding: 0; color: var(--ink2); font-weight: 400; display: inline-flex; align-items: center; gap: 8px; }
+html.calm:not(.kids) .srch .dt-tag.sx-ask::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #F2B33D; flex: none; }
+html.calm:not(.kids) .srch .dt-tag.sx-ask.asked::before { background: #fff; }
+html.calm:not(.kids) .srch .scard.rd .cap .nm { color: var(--ink2); font-weight: 400; }
+.sx-blinks { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
+.sx-blinks:empty { display: none; }
+.sx-genres { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.sx-genres .tile2 { width: auto; }
+/* Q9: the rows' shapes while the first answer comes back, no spinner and no words */
+.sx-wait { padding: 8px var(--gutter) 0; overflow: hidden; }
+.sx-wrow { margin-bottom: 26px; }
+.sx-wname { display: block; width: 140px; height: 18px; border-radius: 6px; background: var(--pg3); margin-bottom: 14px; }
+.sx-wstrip { display: flex; gap: 14px; overflow: hidden; }
+.sx-wstrip i { flex: none; width: 150px; aspect-ratio: 2 / 3; border-radius: 8px; background: var(--pg3); }
+@media (max-width: 700px) { .sx-wstrip i { width: 104px; } .sx-wait { padding: 8px 16px 0; } }

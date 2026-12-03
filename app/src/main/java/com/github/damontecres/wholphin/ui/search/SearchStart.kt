@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -192,7 +193,27 @@ fun SearchStart(
                 }
             }
         }
-        if (!KidsMode.isActive) {
+        if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+            // Calm Q8 (Ben 2026-12-02): Channel types, Consoles and Watch in order are dark pills on one line
+            item {
+                androidx.compose.foundation.lazy.LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) {
+                    if (!KidsMode.isActive) {
+                        item {
+                            LinePill(AnnotatedString("Genres"), {
+                                navigationManager.navigateTo(Destination.DoorBrowse(BenflixDoor.MOVIES.name, DoorViewModel.BROWSE_GENRES))
+                            })
+                        }
+                        item { LinePill(AnnotatedString("Channel types"), { navigationManager.navigateTo(Destination.Channels) }) }
+                        item { LinePill(AnnotatedString("Consoles"), { navigationManager.navigateTo(Destination.Games) }) }
+                    }
+                    item { LinePill(AnnotatedString("Watch in order"), { navigationManager.navigateTo(Destination.WatchOrder) }) }
+                }
+            }
+        }
+        if (!KidsMode.isActive && !com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("BROWSE")
@@ -215,19 +236,22 @@ fun SearchStart(
                 }
             }
         }
-        item {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(start = 8.dp),
-            ) {
-                StartButton("Watch in order: Marvel, Star Wars and more") { navigationManager.navigateTo(Destination.WatchOrder) }
+        if (!com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+            item {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    StartButton("Watch in order: Marvel, Star Wars and more") { navigationManager.navigateTo(Destination.WatchOrder) }
+                }
             }
         }
         item {
             MoodRow(
                 selected = null,
                 onClickMood = { navigationManager.navigateTo(Destination.Mood(it.name)) },
+                pictures = true,
             )
         }
         item {

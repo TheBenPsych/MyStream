@@ -49,7 +49,13 @@ fun SuggestionChips(
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             ) {
                 Text(
-                    text = withTypedBold(name, query),
+                    // Calm Q10: the letters you typed in white, the rest grey (phones are touch, so never lit)
+                    text =
+                        if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+                            withTypedWhite(name, query, false)
+                        } else {
+                            withTypedBold(name, query)
+                        },
                     fontSize = BenflixType.small,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -74,6 +80,30 @@ internal fun withTypedBold(
             withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(name.substring(0, at)) }
             withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(name.substring(at, at + q.length)) }
             withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(name.substring(at + q.length)) }
+        }
+    }
+}
+
+/**
+ * Calm Q2 (Ben 2026-12-02): a finished name with the letters you typed in white and the rest in grey. On the pill
+ * the remote is on ([lit]) the whole name is black, so it reads on white.
+ */
+internal fun withTypedWhite(
+    name: String,
+    query: String,
+    lit: Boolean,
+): AnnotatedString {
+    val q = query.trim()
+    val at = if (q.isEmpty()) -1 else name.indexOf(q, ignoreCase = true)
+    val strong = if (lit) com.github.damontecres.wholphin.ui.theme.Glowfin.Ink else com.github.damontecres.wholphin.ui.theme.Glowfin.Text
+    val rest = if (lit) com.github.damontecres.wholphin.ui.theme.Glowfin.Ink else com.github.damontecres.wholphin.ui.theme.Glowfin.Dim
+    return buildAnnotatedString {
+        if (at < 0) {
+            withStyle(SpanStyle(color = strong)) { append(name) }
+        } else {
+            withStyle(SpanStyle(color = rest)) { append(name.substring(0, at)) }
+            withStyle(SpanStyle(color = strong, fontWeight = FontWeight.SemiBold)) { append(name.substring(at, at + q.length)) }
+            withStyle(SpanStyle(color = rest)) { append(name.substring(at + q.length)) }
         }
     }
 }
