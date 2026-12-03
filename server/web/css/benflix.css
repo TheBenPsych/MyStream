@@ -1913,7 +1913,8 @@ body.nav-on:has(.brail.always) .np, body.nav-on:has(.brail.always) .lb, body.nav
    ("Night blue", the plain :root above). Kids keeps its own look. */
 html.calm:not(.kids) {
   --tray: #000000; --trayrgb: 0,0,0; --pg2: #121314; --pg3: #1C1D1F; --pg4: #2A2C30; --line: #24262A;
-  --ink: #F2F3F5; --ink2: #A7ABB2; --ink3: #6E737B; --dark: #000000;
+  /* Calm C1 (Ben 2026-12-03): every grey word at least about 70% white */
+  --ink: #F2F3F5; --ink2: #C2C5CA; --ink3: #AAAEB5; --dark: #000000;
   --deep: #121314; --raise: #1C1D1F; --violet: #3FD8F0; --blue: #3FD8F0; --aqua: #3FD8F0;
   --glow: var(--aqua);
   --aquargb: 63,216,240; --violetrgb: 63,216,240; --bluergb: 63,216,240; --onwhite: #000000;
@@ -3652,3 +3653,66 @@ html.calm:not(.kids) .signin .code b { background: var(--pg2); border: 0; font-w
 html.calm:not(.kids) .signin .problem { background: var(--pg2); border: 0; border-radius: 12px; }
 html.calm:not(.kids) .signin .problem b { color: #fff; font-weight: 600; }
 html.calm:not(.kids) .signin .problem b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #F2C14E; margin-right: 10px; vertical-align: 2px; }
+
+/* ---------- Calm batch 4 (Ben 2026-12-02/03): Movies, Shows and Anime ---------- */
+/* M1: plain grey words; the tab you're on white with a short white line; the one you point at a white pill with black words */
+html.calm:not(.kids) .ptabs { gap: 4px; }
+html.calm:not(.kids) .ptabs a, html.calm:not(.kids) #page:has(#doorTop) .ptabs a { padding: 6px 14px 9px; background: none; border: 0; border-radius: 999px; color: var(--ink2); font-weight: 400; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+html.calm:not(.kids) .ptabs a.on, html.calm:not(.kids) #page:has(#doorTop) .ptabs a.on { background: none; color: #fff; font-weight: 600; }
+html.calm:not(.kids) .ptabs a.on::after { display: block; left: 14px; right: 14px; width: auto; margin: 0; bottom: 2px; height: 2.5px; border-radius: 2px; background: #fff; }
+html.calm:not(.kids) .ptabs a:focus-visible, html.calm:not(.kids) .ptabs a.on:focus-visible { background: #fff; color: #000; outline: 0; box-shadow: none; text-shadow: none; }
+html.calm:not(.kids) .ptabs a:focus-visible::after { display: none; }
+@media (hover: hover) {
+  html.calm:not(.kids) .ptabs a:hover, html.calm:not(.kids) .ptabs a.on:hover { background: #fff; color: #000; outline: 0; box-shadow: none; text-shadow: none; }
+  html.calm:not(.kids) .ptabs a:hover::after { display: none; }
+}
+/* M2: the For you top is a fixed height so the next row always peeks under it */
+html.calm:not(.kids) #page:not(:has(.ghome)) .door-top { height: min(calc(100vh - var(--poster-w) * 1.5 - 120px), 520px); min-height: 300px; }
+/* M3: the grid's tools are quiet words, the count on the right, A to Z down the right edge, white headings;
+   a heading that only repeats the tab is hidden */
+html.calm:not(.kids) #page > .ptabs ~ .wrap > .h1.tabh { display: none; }
+html.calm:not(.kids) .gridbar { background: #000; gap: 4px; }
+html.calm:not(.kids) .gridbar .chip, html.calm:not(.kids) .gridbar .chip.on { background: none; border-color: transparent; color: var(--ink2); font-weight: 400; box-shadow: none; }
+html.calm:not(.kids) .gridbar .chip.on { color: #fff; }
+html.calm:not(.kids) .gridbar .chip::after { content: " \25BE"; color: var(--ink3); }
+html.calm:not(.kids) .gridbar .chip:focus-visible { background: #fff; color: #000; box-shadow: none; outline: 0; }
+html.calm:not(.kids) .gridbar .search-in { order: -1; border: 0; background: var(--pg3); width: 170px; }
+html.calm:not(.kids) .gridbar .search-in:focus { background: #fff; color: #000; outline: 0; }
+@media (hover: hover) { html.calm:not(.kids) .gridbar .chip:hover { background: #fff; color: #000; box-shadow: none; } }
+.gridbar .gcount { margin-left: auto; color: var(--ink2); font-size: 14px; white-space: nowrap; }
+html:not(.calm) .gridbar .gcount, html.kids .gridbar .gcount { display: none; }
+html.calm:not(.kids) .grid-head { color: #fff; font-weight: 500; }
+html.calm:not(.kids) .letters button { color: var(--ink2); font-weight: 500; font-size: 11px; }
+/* M4: genre cards are the real picture (no tint) with the name in white at the bottom left */
+html.calm:not(.kids) .tile2 { position: relative; background: var(--pg3) var(--art, none) center / cover no-repeat; font-weight: 500; font-size: 18px; color: #fff; }
+html.calm:not(.kids) .tile2.has-art::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, transparent 45%, rgba(0,0,0,.8)); }
+html.calm:not(.kids) .tile2 .tname { position: relative; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+/* M8: Anime tags as plain dark pills; the one you point at turns white */
+.tagpills { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 40px; }
+.tagpill { padding: 7px 14px; border-radius: 999px; background: var(--pg3); color: var(--ink); font-size: 14px; text-decoration: none; }
+.tagpill:focus-visible { background: #fff; color: #000; outline: 0; }
+@media (hover: hover) { .tagpill:hover { background: #fff; color: #000; } }
+/* M6: famous lists' note is quiet; Tower gathering shows one thin aqua line moving */
+html.calm:not(.kids) .rowx h3 .rnote { color: var(--ink2); font-weight: 400; }
+.empty.gather .scanline { display: block; width: 260px; max-width: 70%; height: 2px; margin: 18px auto 0; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--aqua), transparent) 0 0 / 40% 100% no-repeat, var(--pg3); animation: scanmove 1.6s linear infinite; }
+@keyframes scanmove { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
+/* C2: posters get a white ring with a black gap */
+html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus-visible .im, html.calm:not(.kids) .tile2:focus-visible { box-shadow: 0 0 0 3px #000, 0 0 0 6px #fff; outline: 0; }
+@media (hover: hover) {
+  html.calm:not(.kids) .poster:hover .im, html.calm:not(.kids) .wide:hover .im, html.calm:not(.kids) .tile2:hover { box-shadow: 0 0 0 3px #000, 0 0 0 6px #fff; }
+}
+/* X1: the phone More page */
+.morepage { padding: calc(var(--bar, 56px) + 8px) 16px 110px; max-width: 560px; margin: 0 auto; }
+.morepage h1 { font-size: 26px; font-weight: 600; margin: 0 0 14px; }
+.mo-search { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 999px; background: var(--pg2); color: var(--ink2); text-decoration: none; margin-bottom: 14px; }
+.mo-search svg.i { width: 20px; height: 20px; }
+.mo-list { display: flex; flex-direction: column; }
+.mo-row, .mo-me { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 8px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 17px; text-decoration: none; text-align: left; width: 100%; cursor: pointer; }
+.mo-row > svg.i:first-child { width: 24px; height: 24px; color: var(--ink2); }
+.mo-row span, .mo-me > span { flex: 1; min-width: 0; }
+.mo-row small { color: var(--aqua); font-size: 14px; }
+.mo-row > svg.i:last-child, .mo-me > svg.i:last-child { width: 18px; height: 18px; color: var(--ink3); }
+.mo-me { margin-top: 18px; border: 0; background: var(--pg2); border-radius: 14px; padding: 12px 14px; }
+.mo-me .pic, .mo-me img { width: 44px; height: 44px; border-radius: 50%; flex: none; }
+.mo-me b { display: block; font-weight: 500; }
+.mo-me small { display: block; color: var(--ink2); font-size: 13px; margin-top: 2px; }

@@ -87,6 +87,7 @@
     if (/^#\/(me|settings|server|help|mine|lobby)(\/|\?|$)/.test(hash)) return "me";
     if (/^#\/search/.test(hash)) return "search";
     if (/^#\/requests/.test(hash)) return "requests";
+    if (/^#\/more$/.test(hash)) return "more";
     return doorOf(hash) || "";
   };
 
@@ -260,29 +261,31 @@
     if (!b) return;
     const k = b.dataset.tab;
     if (k === "home") return B.go("#/home");
-    if (k === "more") return moreSheet();
+    if (k === "more") return B.go("#/more");
     if (k === "anime") return B.go(ANIME);
     B.go("#/" + k);
   };
-  const sheetRow = (href, icon, label, color, note) => `<a class="sh-row" href="${esc(href)}" style="--c:${color || "var(--ink2)"}">${G(icon)}<span>${esc(label)}</span>${note ? `<small>${esc(note)}</small>` : ""}</a>`;
-  const moreSheet = () => {
+  // Calm X1 (Ben 2026-12-03): on phones More is a whole page (not a side sheet): the title, a Search box,
+  // the other places one per line, Requests with its number, My List, then you at the bottom.
+  const moreLine = (href, icon, label, note) => `<a class="mo-row" href="${esc(href)}">${G(icon)}<span>${esc(label)}</span>${note ? `<small>${esc(note)}</small>` : ""}${I("right")}</a>`;
+  B.route(/^\/more$/, () => {
+    if (!narrow()) return B.go("#/home", { replace: true });
     const kids = !!(B.me && B.me.kids);
     const shown = tabs().map((t) => t.key);
     const rest = doors().filter((d) => !shown.includes(d.key));
-    const p = B.side(`<div class="sheet">
-      ${kids ? "" : sheetRow("#/search", "search", "Search")}
-      ${rest.map((d) => sheetRow("#/" + d.key, d.key, d.name)).join("")}
-      ${kids ? "" : sheetRow("#/requests", "requests", "Requests", "", reqCount ? String(reqCount) : "")}
-      <div class="sh-sep"></div>
-      <button type="button" class="sh-row sh-me" data-me>${B.me ? B.picHtml(B.me, "", 100) : ""}<span>${esc(B.me ? B.me.name : "")}</span>${I("right")}</button>
-    </div>`);
-    p.classList.add("navsheet");
-    p.addEventListener("click", (e) => {
-      if (e.target.closest("[data-me]")) { B.closeAll(); B.openMenu(); return; }
-      if (e.target.closest("a")) B.closeAll();
-    });
-  };
-
+    B.page().innerHTML = `<div class="morepage">
+      <h1>More</h1>
+      ${kids ? "" : `<a class="mo-search" href="#/search">${I("search")}<span>Search</span></a>`}
+      <div class="mo-list">
+        ${rest.map((d) => moreLine("#/" + d.key, d.key, d.name)).join("")}
+        ${kids ? "" : moreLine("#/requests", "requests", "Requests", reqCount ? `${reqCount} ready` : "")}
+        ${kids ? "" : moreLine("#/grid/movies?mine=1&title=My%20List", "plus", "My List")}
+      </div>
+      <button type="button" class="mo-me" data-me>${B.me ? B.picHtml(B.me, "", 100) : ""}<span><b>${esc(B.me ? B.me.name : "")}</b><small>Your page, Settings, Server page</small></span>${I("right")}</button>
+    </div>`;
+    const me = B.page().querySelector("[data-me]");
+    if (me) me.onclick = () => B.openMenu();
+  });
   // ---------- Requests: the teal number (requests that are ready for you) ----------
   B.setRailCount = (n) => {
     n = Math.max(0, n | 0);

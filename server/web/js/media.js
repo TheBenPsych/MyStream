@@ -474,30 +474,60 @@ B.route(/^\/anime$/, async (m, nav) => {
   const f = $("#rows .poster"); if (f) f.focus({ preventScroll: true });
 });
 
+// Calm M3 (Ben 2026-12-02): a heading that only repeats the tab you're on is hidden on the calm look (the tab says it)
+const tabH = () => (Object.values(B.PAGE_TABS).some((l) => l.some(([, h]) => h === location.hash)) ? " tabh" : "");
+// Calm M4 (Ben 2026-12-02): genre tiles show a real picture from that genre (no tint), the name in white at the bottom.
+// One picture per genre, a few at a time, kept for the visit.
+const genreArt = {};
+const paintGenreArt = async (nav, q) => {
+  const tiles = [...document.querySelectorAll(".tile2[data-g]")];
+  let i = 0;
+  const one = async () => {
+    while (i < tiles.length) {
+      const t = tiles[i++], g = t.dataset.g;
+      if (!B.alive(nav)) return;
+      if (!(g in genreArt)) {
+        const r = await B.get(`/Items?userId=${B.uid()}&Genres=${enc(g)}&${q}&Recursive=true&ImageTypes=Backdrop&SortBy=CommunityRating&SortOrder=Descending&Limit=1&Fields=BackdropImageTags`).catch(() => ({}));
+        const it = (r.Items || [])[0];
+        genreArt[g] = it && it.BackdropImageTags && it.BackdropImageTags.length ? B.img(it.Id, "Backdrop", { index: 0, w: 480, h: 270, q: 80, tag: it.BackdropImageTags[0] }) : "";
+      }
+      if (genreArt[g]) { t.style.setProperty("--art", `url("${genreArt[g]}")`); t.classList.add("has-art"); }
+    }
+  };
+  await Promise.all([one(), one(), one(), one()]);
+};
+const genreTile = (href, name) => `<a class="tile2" style="width:auto" data-g="${esc(name)}" href="${href}"><span class="tname">${esc(name)}</span></a>`;
+
 // The Anime page's Genres and tags tab: genres found in the anime libraries
 B.route(/^\/browse\/anime\/genres$/, async (m, nav) => {
-  B.page().innerHTML = B.top("Anime", DOORS.shows.color) + `<div class="wrap"><div class="h1">Genres and tags</div><div id="t">${B.spinner("wall")}</div></div>`;
+  B.page().innerHTML = B.top("Anime", DOORS.shows.color) + `<div class="wrap"><div class="h1${tabH()}">Genres and tags</div><div id="t">${B.spinner("wall")}</div><div id="tags"></div></div>`;
   B.wireTop();
   const libs = (await B.libs("shows")).filter(B.isAnimeLib);
-  const names = new Set();
+  const names = new Set(), tags = new Set();
   for (const l of libs) {
     const r = await B.get(`/Genres?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=Series&Recursive=true&SortBy=SortName`).catch(() => ({}));
     (r.Items || []).forEach((g) => names.add(g.Name));
+    // Calm M8: the anime's tags too (Jellyfin's filters list)
+    const f = await B.get(`/Items/Filters?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=Series,Movie`).catch(() => ({}));
+    (f.Tags || []).forEach((t) => tags.add(t));
   }
   if (!B.alive(nav)) return;
-  $("#t").innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${[...names].sort().map((g) => `<a class="tile2" style="width:auto" href="#/grid/shows?anime=only&genre=${enc(g)}&title=${enc(g)}">${esc(g)}</a>`).join("") || '<div class="empty">Nothing here yet.</div>'}</div>`;
+  $("#t").innerHTML = `${names.size ? '<div class="grid-head">Genres</div>' : ""}<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${[...names].sort().map((g) => genreTile(`#/grid/shows?anime=only&genre=${enc(g)}&title=${enc(g)}`, g)).join("") || '<div class="empty">Nothing here yet.</div>'}</div>`;
+  if (tags.size) $("#tags").innerHTML = `<div class="grid-head">Tags</div><div class="tagpills">${[...tags].sort((a, b) => a.localeCompare(b)).map((t) => `<a class="tagpill" href="#/grid/shows?anime=only&tag=${enc(t)}&title=${enc(t)}">${esc(t)}</a>`).join("")}</div>`;
+  paintGenreArt(nav, "IncludeItemTypes=Series");
 });
 
 // ---------- Genres / Studios / Networks tiles ----------
 B.route(/^\/browse\/(movies|shows)\/(genres|studios)$/, async (m, nav) => {
   const door = DOORS[m[1]], type = m[1] === "movies" ? "Movie" : "Series";
   const label = m[2] === "genres" ? "Genres" : m[1] === "shows" ? "Networks" : "Studios";
-  B.page().innerHTML = B.top(door.name, door.color) + `<div class="wrap"><div class="h1">${label}</div><div id="t">${B.spinner("wall")}</div></div>`;
+  B.page().innerHTML = B.top(door.name, door.color) + `<div class="wrap"><div class="h1${tabH()}">${label}</div><div id="t">${B.spinner("wall")}</div></div>`;
   B.wireTop();
   const r = await B.get(`/${m[2] === "genres" ? "Genres" : "Studios"}?userId=${B.uid()}&IncludeItemTypes=${type}&Recursive=true&SortBy=SortName`);
   if (!B.alive(nav)) return;
   const key = m[2] === "genres" ? "genre" : "studio";
-  $("#t").innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${(r.Items || []).map((g) => `<a class="tile2" style="width:auto" href="#/grid/${m[1]}?${key}=${enc(g.Name)}&title=${enc(g.Name)}">${esc(g.Name)}</a>`).join("") || '<div class="empty">Nothing here yet.</div>'}</div>`;
+  $("#t").innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${(r.Items || []).map((g) => genreTile(`#/grid/${m[1]}?${key}=${enc(g.Name)}&title=${enc(g.Name)}`, g.Name)).join("") || '<div class="empty">Nothing here yet.</div>'}</div>`;
+  if (key === "genre") paintGenreArt(nav, `IncludeItemTypes=${type}`);
 });
 
 // Glowfin Famous lists (Idea Box 28, Ben 2026-11-24): IMDb Top 250, Oscars, Palme d'Or, Emmys. Tower gathers them
@@ -512,13 +542,13 @@ B.route(/^\/famous\/(movies|shows)$/, async (m, nav) => {
     r = await B.call("GET", `api/famous/${m[1]}`).catch(() => null);
     if (!B.alive(nav)) return;
     if (!r || (r.rows || []).length) break;
-    $("#rows").innerHTML = '<div class="wrap"><div class="empty">Tower is gathering the famous lists. This takes a few minutes the first time.</div></div>';
+    $("#rows").innerHTML = '<div class="wrap"><div class="empty gather">Tower is gathering the famous lists. This takes a few minutes the first time.<i class="scanline"></i></div></div>';
     await new Promise((ok) => setTimeout(ok, 20000));
     if (!B.alive(nav)) return;
   }
   if (!r) { $("#rows").innerHTML = '<div class="wrap"><div class="empty">Could not reach Tower for the famous lists. Try again in a minute.</div></div>'; return; }
   const card = (it) => B.askCard({ mediaType: it.mediaType, id: it.id, title: it.title, posterPath: it.posterPath, releaseDate: it.year ? it.year + "-01-01" : "", mediaInfo: it.jellyfinId ? { status: 5, jellyfinMediaId: it.jellyfinId } : null });
-  pageRows((r.rows || []).map((row) => B.row(row.title, row.items.map(card), { note: `You have ${row.have} of ${row.total}` })));
+  pageRows((r.rows || []).map((row) => B.row(row.title, row.items.map(card), { note: `you have ${row.have} of ${row.total}` })));
 });
 
 // ---------- the All movies / All shows grid ----------
@@ -534,16 +564,17 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   const st = {
     sort: B.q("sort") || (B.q("title") ? (doorKey === "movies" ? "added" : "episode") : saved.sort || (doorKey === "movies" ? "added" : "episode")),
     genre: B.q("genre") || "", studio: B.q("studio") || "", anime: B.q("anime") || (B.q("title") ? "all" : saved.anime || "all"),
-    watched: "all", text: "", mine: B.q("mine") === "1",
+    watched: "all", text: "", mine: B.q("mine") === "1", tag: B.q("tag") || "",
   };
   if (B.q("q")) st.text = B.q("q");
-  B.page().innerHTML = B.top(door.name, door.color) + `<div class="wrap" style="padding-bottom:0"><div class="h1">${esc(title)}</div></div>
+  B.page().innerHTML = B.top(door.name, door.color) + `<div class="wrap" style="padding-bottom:0"><div class="h1${tabH()}">${esc(title)}</div></div>
     <div class="gridbar" style="--accent:${door.color}">
       <button class="chip on" id="gSort"></button>
       ${type === "BoxSet" ? "" : `<button class="chip ${st.genre ? "on" : ""}" id="gGenre">${esc(st.genre || "Genre")}</button>
       ${B.q("anime") ? "" : `<button class="chip ${st.anime !== "all" ? "on" : ""}" id="gAnime"></button>`}
       ${doorKey === "shows" ? `<button class="chip" id="gWatched"></button>` : ""}`}
       <input class="search-in" id="gText" placeholder="Search ${esc(door.name.toLowerCase())}" value="${esc(st.text)}">
+      <span class="gcount" id="gCount"></span>
     </div>
     <div class="slim" id="slim">&nbsp;</div>
     <div class="grid-wrap${st.anime === "only" ? " big-cards" : ""}"><div class="grid-body" id="gBody">${B.spinner("wall")}</div><div class="letters hidden" id="letters"></div></div>`;
@@ -572,10 +603,10 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   }
 
   // Everything in the door, once, with which items are anime
-  const all = await B.cached(`grid-${doorKey}-${type}-${st.mine}-${st.studio}`, 300000, async () => {
+  const all = await B.cached(`grid-${doorKey}-${type}-${st.mine}-${st.studio}-${st.tag}`, 300000, async () => {
     const libs = await B.libs(doorKey);
     const F = "Genres,ProductionYear,DateCreated,DateLastContentAdded,CommunityRating,CriticRating,RunTimeTicks,OfficialRating,Overview,ChildCount,Status,EndDate,SortName";
-    const extra = (st.mine ? "&Filters=IsFavorite" : "") + (st.studio ? `&Studios=${enc(st.studio)}` : "");
+    const extra = (st.mine ? "&Filters=IsFavorite" : "") + (st.studio ? `&Studios=${enc(st.studio)}` : "") + (st.tag ? `&Tags=${enc(st.tag)}` : "");
     const out = [];
     if (type === "BoxSet") {
       const r = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=BoxSet&Recursive=true&Fields=${F}${extra}`);
@@ -627,7 +658,15 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       })())
     ).sort(sorters[st.sort]);
     drawn = 0;
-    $("#gBody").innerHTML = shown.length ? "" : `<div class="empty">Nothing matches. Try another genre, or clear the search box.</div>`;
+    // Calm M7 (Ben 2026-12-02): an empty My List says how to add to it
+    const emptyText = st.mine && !all.length
+      ? `Nothing on your list yet. ${matchMedia("(hover: none)").matches ? "Open any title and tap My List." : "Open any title and press My List."}`
+      : "Nothing matches. Try another genre, or clear the search box.";
+    $("#gBody").innerHTML = shown.length ? "" : `<div class="empty">${emptyText}</div>`;
+    // Calm M3: how many, quietly on the right ("120 movies · 48 watched")
+    const noun = type === "BoxSet" ? "collections" : type === "Movie" ? "movies" : "shows";
+    const seen = shown.filter((it) => (it.UserData || {}).Played).length;
+    if ($("#gCount")) $("#gCount").textContent = shown.length ? `${shown.length} ${shown.length === 1 ? noun.replace(/s$/, "") : noun}${seen ? ` · ${seen} watched` : ""}` : "";
     more();
     const L = $("#letters");
     L.classList.toggle("hidden", st.sort !== "az");
@@ -656,6 +695,13 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   const onPoint = (e) => {
     const c = e.target.closest(".poster[data-id]"); if (!c || !$("#slim")) return;
     const it = B.items[c.dataset.id]; if (!it) return;
+    // Calm M5 (Ben 2026-12-02): a collection says how many movies it has and how many you've seen
+    if (it.Type === "BoxSet") {
+      const n = it.ChildCount || 0, left = (it.UserData || {}).UnplayedItemCount;
+      const box = [n ? `${n} ${n === 1 ? "movie" : "movies"}` : "", n && left != null ? `${Math.max(0, n - left)} watched` : ""].filter(Boolean);
+      $("#slim").innerHTML = `<b>${esc(it.Name)}</b>${box.length ? " · " + esc(box.join(" · ")) : ""}`;
+      return;
+    }
     const bits = [it.ProductionYear, it.RunTimeTicks && it.Type === "Movie" ? B.len(B.minutes(it.RunTimeTicks)) : it.ChildCount ? `${it.ChildCount} seasons` : "", it.Status === "Ended" ? "Ended" : it.Status === "Continuing" ? "Airing" : "", (it.Genres || []).slice(0, 2).join(", "), it.CommunityRating ? `${it.CommunityRating.toFixed(1)} IMDb` : ""].filter(Boolean);
     $("#slim").innerHTML = `<b>${esc(it.Name)}</b> · ${esc(bits.join(" · "))}`;
   };
