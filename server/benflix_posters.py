@@ -270,6 +270,9 @@ def fill_missing(limit=FILL_PER_NIGHT, why="night"):
         return
     _filling.set()
     filled, tried, names = 0, 0, []
+    # Wrong matches first: once re-matched, Jellyfin brings the right poster with it
+    names += [f"{n} (wrong match fixed)" for n in fix_wrong_matches()]
+    filled += len(names)
     # Titles with nothing good online used to be tried again first every night and used up all the turns,
     # so newer titles never got their turn (Ben 2026-11-24, missing logos). Now each one rests a week.
     looked = _read("looked.json", {}) or {}
@@ -320,6 +323,112 @@ def fill_missing(limit=FILL_PER_NIGHT, why="night"):
         log(f"couldn't fill missing pictures: {e}")
     finally:
         _filling.clear()
+
+
+# ---------- Wrong matches (a show or movie matched to an empty online entry) ----------
+# Ben 2026-12-03: his Spanish show "Red Queen" (Reina Roja, Prime Video 2024) was matched to a never-made
+# Peacock "Red Queen" with no pictures, so it had no poster anywhere. A title with no poster at all, and
+# nothing online for it either, is almost always matched to the wrong entry. Then this looks for another
+# entry with the same name and year that does have a poster, and only switches when exactly one fits.
+
+MATCH_PER_RUN = 30
+
+
+def _norm(text):
+    return "".join(ch for ch in (text or "").lower() if ch.isalnum())
+
+
+def _same_entry(a, b):
+    """True when two lists of online ids point at the same entry (any one id the same)"""
+    a = {k.lower(): str(v) for k, v in (a or {}).items() if v}
+    b = {k.lower(): str(v) for k, v in (b or {}).items() if v}
+    return any(a.get(k) == v for k, v in b.items())
+
+
+def pick_better_match(item, results):
+    """The one search result to switch a poster-less title to, or None when it isn't clear.
+    item: {"Name", "OriginalTitle", "ProductionYear", "ProviderIds"}; results: Jellyfin RemoteSearch results."""
+    names = {_norm(item.get("Name")), _norm(item.get("OriginalTitle"))} - {""}
+    year = item.get("ProductionYear")
+    by_site = {}
+    for r in results or []:
+        if not r.get("ImageUrl") or _same_entry(r.get("ProviderIds"), item.get("ProviderIds")):
+            continue
+        if _norm(r.get("Name")) not in names:
+            continue
+        ry = r.get("ProductionYear")
+        if year and ry and abs(int(ry) - int(year)) > 1:
+            continue
+        by_site.setdefault(r.get("SearchProviderName") or "?", []).append(r)
+    # One site at a time (TheMovieDb first), so the same show listed by two sites isn't counted twice
+    for site in sorted(by_site, key=lambda s: 0 if "movie" in s.lower() else 1):
+        found = by_site[site]
+        if len(found) == 1:
+            return found[0]
+        if len(found) > 1:
+            return None
+    return None
+
+
+def _jf_json(method, path, body):
+    token = _admin()[0]
+    if not token:
+        raise PosterError(503, "Tower needs the main profile to sign in on Glowfin once first.")
+    status, data, _ = _jf(method, path, token=token, body=json.dumps(body).encode())
+    if not 200 <= status < 300:
+        raise PosterError(502, f"Jellyfin answered with an error ({status}).")
+    try:
+        return json.loads(data or b"null")
+    except ValueError:
+        return None
+
+
+def fix_wrong_matches(limit=MATCH_PER_RUN):
+    """Re-matches shows and movies that have no poster and nothing online. Returns the names it fixed."""
+    fixed = []
+    looked = _read("looked.json", {}) or {}
+    now = time.time()
+    _, user = _admin()
+    try:
+        skip = _left_alone()
+        tried = 0
+        for it in _everything():
+            if tried >= limit:
+                break
+            iid, kind_of = it.get("Id"), it.get("Type")
+            if kind_of not in ("Movie", "Series") or iid in skip or (it.get("ImageTags") or {}).get("Primary"):
+                continue
+            key = f"{iid}:match"
+            if now - (looked.get(key) or 0) < TRY_AGAIN_DAYS * 86400:
+                continue
+            tried += 1
+            looked[key] = now
+            try:
+                if _best(iid, "Primary"):
+                    continue  # a poster exists online, the night fill will put it on
+                q = urllib.parse.urlencode({"userId": user or "", "Fields": "ProviderIds,OriginalTitle"})
+                full = _get(f"/Items/{iid}?{q}") or {}
+                info = {"Name": full.get("Name")}
+                if full.get("ProductionYear"):
+                    info["Year"] = full["ProductionYear"]
+                results = []
+                for name in {full.get("Name"), full.get("OriginalTitle")} - {None, ""}:
+                    results += _jf_json("POST", f"/Items/RemoteSearch/{kind_of}", {"ItemId": iid, "SearchInfo": dict(info, Name=name)}) or []
+                pick = pick_better_match(full, results)
+                if not pick:
+                    continue
+                _jf_json("POST", f"/Items/RemoteSearch/Apply/{iid}?replaceAllImages=true", pick)
+                fixed.append(full.get("Name") or "?")
+                log(f"re-matched {full.get('Name')} ({full.get('ProductionYear')}) to {pick.get('SearchProviderName')} {pick.get('ProviderIds')}")
+            except PosterError:
+                continue
+    except Exception as e:  # noqa: BLE001
+        log(f"couldn't check for wrong matches: {e}")
+    try:
+        _write("looked.json", looked)
+    except OSError:
+        pass
+    return fixed
 
 
 # ---------- One title's logo, right away ----------
