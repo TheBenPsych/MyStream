@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -25,8 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +58,7 @@ import com.github.damontecres.wholphin.ui.setup.PinEntryCreate
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -231,26 +238,33 @@ fun BedtimeLayer(
     Box(contentAlignment = Alignment.TopEnd, modifier = Modifier.fillMaxSize()) {
         val windDownTurn = popupTurn("winddown", BenflixPopups.WIND_DOWN, kids && windDown)
         AnimatedVisibility(visible = windDownTurn, enter = fadeIn(BenflixMotion.enter()), exit = fadeOut(BenflixMotion.exit())) {
-            Column(
+            val calm = KidsLook.calmKids
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier =
                     Modifier
                         .padding(24.dp)
                         .widthIn(max = 400.dp)
-                        .background(Color(0xF01A1F48), RoundedCornerShape(20.dp))
+                        .background(if (calm) Color(0xF210132A) else Color(0xF01A1F48), RoundedCornerShape(20.dp))
                         .padding(horizontal = 22.dp, vertical = 16.dp),
             ) {
-                // Ben's pick (kd-p-bedtime, restyled K1): gentle. What's on now finishes, then Glowfin says good night.
-                val bedtime =
-                    BenflixBedtime.BEDTIME.format(
-                        java.time.format.DateTimeFormatter
-                            .ofPattern("h:mm"),
+                // Calm C4: one dark card with a small moon
+                if (calm) SmallMoon()
+                Column {
+                    // Ben's pick (kd-p-bedtime, restyled K1): gentle. What's on now finishes, then Glowfin says good night.
+                    val bedtime =
+                        BenflixBedtime.BEDTIME.format(
+                            java.time.format.DateTimeFormatter
+                                .ofPattern("h:mm"),
+                        )
+                    Text("Last episode for tonight", fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        "Bedtime is at $bedtime. What's on now is the last one.",
+                        fontSize = BenflixType.body,
+                        color = if (calm) CALM_NIGHT_SOFT else Color(0xFFB9C2FF),
                     )
-                Text("Last episode for tonight", fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(
-                    "Bedtime is at $bedtime. What's on now is the last one.",
-                    fontSize = BenflixType.body,
-                    color = Color(0xFFB9C2FF),
-                )
+                }
             }
         }
     }
@@ -274,20 +288,28 @@ fun BedtimeLayer(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF0B1030), Color(0xFF1B1446), Color(0xFF050510)))),
+                    .background(
+                        if (KidsLook.calmKids) {
+                            SolidColor(CALM_NIGHT)
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFF0B1030), Color(0xFF1B1446), Color(0xFF050510)))
+                        },
+                    ),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.widthIn(max = 640.dp).padding(24.dp),
             ) {
+                if (KidsLook.calmKids) CalmMoon()
                 Text(text = "Good night!", fontWeight = FontWeight.Bold, fontSize = BenflixType.hero, color = Color.White)
                 Text(
                     text = "Glowfin is sleeping too. See you in the morning!",
                     fontSize = BenflixType.rowName,
-                    color = Color(0xFFD8D8F0),
+                    color = if (KidsLook.calmKids) CALM_NIGHT_SOFT else Color(0xFFD8D8F0),
                     textAlign = TextAlign.Center,
                 )
+                if (KidsLook.calmKids) CalmGrownUpLine()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 16.dp)) {
                     Button(
                         onClick = { askPin = true },
@@ -329,6 +351,59 @@ fun BedtimeLayer(
     }
 }
 
+/** Calm C5: the almost-black Kids night page */
+private val CALM_NIGHT = Color(0xFF07091A)
+private val CALM_NIGHT_SOFT = Color(0xFFC9CDE0)
+private val CALM_NIGHT_GREY = Color(0xFF8A8F98)
+
+/** Calm C5: a big soft moon (a pale circle with a night-coloured bite) */
+@Composable
+private fun CalmMoon() {
+    Canvas(modifier = Modifier.size(120.dp).padding(bottom = 8.dp)) {
+        val r = size.minDimension / 2.6f
+        val c = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(Color(0x22F3E9C6), radius = r * 1.5f, center = c)
+        drawCircle(Color(0xFFF3E9C6), radius = r, center = c)
+        drawCircle(CALM_NIGHT, radius = r * 0.86f, center = Offset(c.x + r * 0.55f, c.y - r * 0.35f))
+    }
+}
+
+/** Calm C4: the small moon on the "Last episode for tonight" card */
+@Composable
+private fun SmallMoon() {
+    Canvas(modifier = Modifier.size(36.dp)) {
+        val r = size.minDimension / 2.2f
+        val c = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(Color(0xFFF3E9C6), radius = r, center = c)
+        drawCircle(Color(0xFF10132A), radius = r * 0.86f, center = Offset(c.x + r * 0.55f, c.y - r * 0.35f))
+    }
+}
+
+/** Calm C5: a soft clock for "That's all for today" */
+@Composable
+private fun CalmClock() {
+    Canvas(modifier = Modifier.size(120.dp).padding(bottom = 8.dp)) {
+        val r = size.minDimension / 2.6f
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val pale = Color(0xFFC9CDE0)
+        drawCircle(pale, radius = r, center = c, style = Stroke(width = r * 0.12f))
+        drawLine(pale, c, Offset(c.x, c.y - r * 0.6f), strokeWidth = r * 0.12f, cap = StrokeCap.Round)
+        drawLine(pale, c, Offset(c.x + r * 0.45f, c.y), strokeWidth = r * 0.12f, cap = StrokeCap.Round)
+    }
+}
+
+/** Calm C5: the small grey line for grown-ups, above their button */
+@Composable
+private fun CalmGrownUpLine() {
+    Text(
+        text = "Grown-ups can add more time with the PIN.",
+        fontSize = BenflixType.small,
+        color = CALM_NIGHT_GREY,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
 /** Kids used up today's screen time: a friendly "That's all for today" with a grown-up button */
 @Composable
 private fun ScreenTimeUp(viewModel: BedtimeViewModel) {
@@ -345,13 +420,20 @@ private fun ScreenTimeUp(viewModel: BedtimeViewModel) {
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF0E2A24), Color(0xFF123B2F), Color(0xFF05100C)))),
+                    .background(
+                        if (KidsLook.calmKids) {
+                            SolidColor(CALM_NIGHT)
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFF0E2A24), Color(0xFF123B2F), Color(0xFF05100C)))
+                        },
+                    ),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.widthIn(max = 640.dp).padding(24.dp),
             ) {
+                if (KidsLook.calmKids) CalmClock()
                 Text(
                     text = "That's all for today!",
                     fontWeight = FontWeight.Bold,
@@ -362,9 +444,10 @@ private fun ScreenTimeUp(viewModel: BedtimeViewModel) {
                 Text(
                     text = "You've watched your Glowfin time for today. Time to go play! See you tomorrow.",
                     fontSize = BenflixType.rowName,
-                    color = Color(0xFFD6F0E6),
+                    color = if (KidsLook.calmKids) CALM_NIGHT_SOFT else Color(0xFFD6F0E6),
                     textAlign = TextAlign.Center,
                 )
+                if (KidsLook.calmKids) CalmGrownUpLine()
                 Button(
                     onClick = { askPin = true },
                     modifier = Modifier.padding(top = 16.dp).focusRequester(focusRequester),

@@ -543,7 +543,7 @@ class LocalGames
             resume: Boolean,
         ) {
             // Every player checks Kids for itself: a game not rated for everyone never starts on Kids
-            if (!KidsMode.allowsGame(game.ref.kids, game.ref.bigKids)) {
+            if (!KidsMode.allowsGame(game.ref.kids)) {
                 Timber.w("Kids: %s isn't a kids game, not starting it", game.ref.name)
                 return
             }
@@ -564,7 +564,6 @@ class LocalGames
                     .putExtra(GameActivity.EXTRA_USER, client.userId)
                     .putExtra(GameActivity.EXTRA_COVER, game.ref.coverUrl ?: "")
                     .putExtra(GameActivity.EXTRA_KIDS, KidsMode.isActive)
-                    .putExtra(GameActivity.EXTRA_BIG_KIDS, KidsMode.isActive && KidsMode.isBig)
             if (from !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             // Coming back from the game returns to the Games tab, not "Who's watching?"
             GameStreamReturn.pending = true

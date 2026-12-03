@@ -10,7 +10,8 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import timber.log.Timber
 
 /**
- * Benflix Guest profile, for friends who come over. It uses the owner's sign-in, but:
+ * Calm E2 (Ben 2026-12-02): the Guest profile is removed (its tile, Home rows and setting are gone), so this stays off.
+ * What it did, for the record: Benflix Guest profile, for friends who come over. It uses the owner's sign-in, but:
  * - nothing watched is saved (no Continue watching, no "watched" ticks, no progress)
  * - likes, My List and favourites can't be changed
  * - the owner's Continue watching and Next up aren't shown
@@ -21,22 +22,6 @@ object GuestMode {
 
     val isActive: Boolean get() = _active.value
 
-    /** Whether the Guest tile shows on Who's watching on this device (on unless turned off) */
-    fun tileOn(context: android.content.Context): Boolean =
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getBoolean(TILE_KEY, true)
-
-    fun setTileOn(
-        context: android.content.Context,
-        on: Boolean,
-    ) = context
-        .getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-        .edit()
-        .putBoolean(TILE_KEY, on)
-        .apply()
-
-    private const val PREFS = "benflix_guest"
-    private const val TILE_KEY = "tile"
-
     /**
      * The one place that says whether admin tools show (Server page, title tools, file paths).
      * Always false for Guest, even when the owner whose sign-in Guest borrows is an admin.
@@ -44,9 +29,12 @@ object GuestMode {
     fun isAdmin(user: com.github.damontecres.wholphin.data.model.ServerUserConfig?): Boolean =
         !isActive && user?.policy?.isAdministrator == true
 
-    fun set(on: Boolean) {
-        if (_active.value != on) Timber.i("Guest mode: %s", on)
-        _active.value = on
+    /** Guest is removed: anything still asking to turn it on is ignored */
+    fun set(
+        @Suppress("UNUSED_PARAMETER") on: Boolean,
+    ) {
+        if (_active.value) Timber.i("Guest mode: off (removed)")
+        _active.value = false
     }
 
     /** Saving progress, watched, likes and favourites: quietly skipped */

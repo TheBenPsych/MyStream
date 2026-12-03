@@ -177,7 +177,7 @@ class SearchViewModel
                                 .filter {
                                     !kids ||
                                         com.github.damontecres.wholphin.services.KidsMode
-                                            .allowsGame(it.kids, it.bigKids)
+                                            .allowsGame(it.kids)
                                 }.map { g ->
                                     SearchGame(
                                         key = "rom-${g.id}",

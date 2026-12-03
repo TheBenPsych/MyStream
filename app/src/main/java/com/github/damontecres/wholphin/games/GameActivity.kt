@@ -268,15 +268,11 @@ class GameActivity : ComponentActivity() {
         // The game has its own process, so Kids is turned on here too: the side show's lists and search
         // then only have movies & shows rated for kids, the same as the rest of Benflix
         // It also checks what this device saved, so Kids stays on even if the start message missed it
-        val (savedKids, savedBig, savedGuest) =
+        val savedKids =
             com.github.damontecres.wholphin.services.ProfileModes
-                .saved(this, intent.getStringExtra(EXTRA_USER))
+                .savedKids(this, intent.getStringExtra(EXTRA_USER))
         val kidsOn = intent.getBooleanExtra(EXTRA_KIDS, false) || savedKids
-        if (kidsOn) KidsMode.set(true, intent.getBooleanExtra(EXTRA_BIG_KIDS, false) || savedBig)
-        if (savedGuest) {
-            com.github.damontecres.wholphin.services.GuestMode
-                .set(true)
-        }
+        if (kidsOn) KidsMode.set(true)
         sideShow =
             SideShow(
                 context = this,
@@ -1973,7 +1969,6 @@ class GameActivity : ComponentActivity() {
 
         /** Kids tile on, and whether it's Big kids (the game runs in its own process, where Kids is otherwise off) */
         const val EXTRA_KIDS = "kids"
-        const val EXTRA_BIG_KIDS = "big_kids"
         private const val PREFS = "game_player"
         private const val BACK_HOLD_MS = 700L
         private val STRIP = 28.dp

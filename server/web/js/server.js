@@ -471,7 +471,7 @@ PAGES.booklists = (el) => {
 const KIDS_MOVIE_RATINGS = ["G", "PG", "PG-13", "R"];
 const KIDS_SHOW_RATINGS = ["TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"];
 PAGES.kidsratings = (el) => {
-  el.innerHTML = `<p class="sub">Kids and Big kids leave out anything with no rating. These family, kids and animation titles have none, so Kids never sees them. Give each one a rating: G, PG, TV-Y, TV-Y7, TV-G and TV-PG are for Kids; PG-13 and TV-14 for Big kids.</p><div id="kr">${loading()}</div>`;
+  el.innerHTML = `<p class="sub">Kids leaves out anything with no rating. These family, kids and animation titles have none, so Kids never sees them. Give each one a rating: G, PG, TV-Y, TV-Y7, TV-G and TV-PG are for Kids.</p><div id="kr">${loading()}</div>`;
   const draw = async () => {
     try {
       const r = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Movie,Series&Recursive=true&Genres=${enc("Family|Kids|Children|Animation")}&HasParentalRating=false&SortBy=SortName&Limit=300&EnableImages=false&Fields=ProductionYear,OfficialRating`);
@@ -501,16 +501,17 @@ PAGES.kidsratings = (el) => {
 };
 
 // ---------- Kids games (Idea Box 24): which games Kids and Big kids get ----------
-// Games rated E start on for Kids, E10+ and Teen for Big kids. Games with no rating start off (listed first), so they
+// Games rated E start on for Kids. Games with no rating start off (listed first), so they
 // can be switched on here. Tower keeps the choices, so every TV, phone and browser follows them.
-const KIDS_GAME_WHO = (g) => (g.kids ? "Kids and Big kids" : g.big ? "Big kids only" : "Not on Kids");
+// Calm D3 (Ben 2026-12-02): Big kids is gone, so a game is simply on or off for Kids
+const KIDS_GAME_WHO = (g) => (g.kids ? "On for Kids" : "Not on Kids");
 PAGES.kidsgames = (el) => {
-  el.innerHTML = `<p class="sub">Games rated E start on for Kids, E10+ and Teen for Big kids. Games with no rating start off, so they're listed first. Pick Change to switch a game on or off.</p><div id="kg">${loading()}</div>`;
+  el.innerHTML = `<p class="sub">Games rated E start on for Kids. Games with no rating start off, so they're listed first. Pick Change to switch a game on or off.</p><div id="kg">${loading()}</div>`;
   let all = [], showAll = false;
   const paint = () => {
     const unrated = all.filter((g) => g.level === "none" && !g.chosen).length;
     const shown = showAll ? all : all.slice(0, 40);
-    $("#kg").innerHTML = `<div class="list"><div class="item"><span class="dot ${unrated ? "warn" : "ok"}"></span><div class="grow"><div class="t">${all.filter((g) => g.kids).length} for Kids, ${all.filter((g) => g.big).length} for Big kids${unrated ? ` · ${unrated} with no rating` : ""}</div></div></div>
+    $("#kg").innerHTML = `<div class="list"><div class="item"><span class="dot ${unrated ? "warn" : "ok"}"></span><div class="grow"><div class="t">${all.filter((g) => g.kids).length} for Kids${unrated ? ` · ${unrated} with no rating` : ""}</div></div></div>
       ${shown.map((g) => `<div class="item"><div class="grow"><div class="t">${esc(g.name)}</div><div class="s">${esc([g.console, g.rating, KIDS_GAME_WHO(g) + (g.chosen ? " (your pick)" : "")].filter(Boolean).join(" · "))}</div></div>
         <div class="acts"><button class="btn small" data-kg="${g.id}">Change</button></div></div>`).join("")}
       ${!showAll && all.length > shown.length ? `<div class="item"><div class="grow"><div class="t">${all.length - shown.length} more</div></div><div class="acts"><button class="btn small" id="kgAll">Show all</button></div></div>` : ""}</div>`;
@@ -518,13 +519,13 @@ PAGES.kidsgames = (el) => {
     el.querySelectorAll("[data-kg]").forEach((b) => {
       b.onclick = () => {
         const g = all.find((x) => x.id === +b.dataset.kg); if (!g) return;
-        const choices = [{ value: "both", label: "Kids and Big kids" }, { value: "big", label: "Big kids only" }, { value: "off", label: "Not on Kids" }];
+        const choices = [{ value: "both", label: "On for Kids" }, { value: "off", label: "Not on Kids" }];
         if (g.chosen) choices.push({ value: "reset", label: "Follow its age rating" });
         B.dropdown(b, choices, null, (v) => B.busy(b, async () => {
           const body = v === "reset" ? { id: g.id, reset: true } : { id: g.id, kids: v === "both", big: v !== "off" };
           await call("POST", "api/games/kids", body);
           await load();
-          return v === "reset" ? `${g.name} follows its age rating again.` : v === "both" ? `${g.name} is on for Kids and Big kids.` : v === "big" ? `${g.name} is on for Big kids.` : `${g.name} is off for Kids.`;
+          return v === "reset" ? `${g.name} follows its age rating again.` : v === "both" ? `${g.name} is on for Kids.` : `${g.name} is off for Kids.`;
         }));
       };
     });

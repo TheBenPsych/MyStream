@@ -147,7 +147,7 @@ fun BenflixPageHeader(
 
                 is HeaderStart.None -> {
                     com.github.damontecres.wholphin.ui.main
-                        .ProfileBadge(scale = scale, showGuestLine = true)
+                        .ProfileBadge(scale = scale)
                 }
 
                 is HeaderStart.Title -> {

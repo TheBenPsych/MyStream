@@ -51,8 +51,8 @@ data class KidsGame(
 )
 
 /**
- * Benflix Server page (People > Kids games), Idea Box 24: every game with a switch for Kids and Big kids. Games rated
- * for everyone start on for Kids, E10+ and Teen ones for Big kids. Games with no rating start off, so they're listed
+ * Benflix Server page (People > Kids games), Idea Box 24: every game with a switch for Kids. Games rated
+ * for everyone start on for Kids. Games with no rating start off, so they're listed
  * first: switch on the ones that are fine. Tower keeps the choices, so every TV, phone and browser follows them.
  */
 @HiltViewModel
@@ -115,8 +115,7 @@ class KidsGamesViewModel
                         load()
                         when {
                             reset -> "${game.name} follows its age rating again."
-                            kids == true -> "${game.name} is on for Kids and Big kids."
-                            big == true -> "${game.name} is on for Big kids."
+                            kids == true -> "${game.name} is on for Kids."
                             else -> "${game.name} is off for Kids."
                         }
                     } catch (ex: CancellationException) {
@@ -137,8 +136,7 @@ internal fun LazyListScope.kidsGamesItems() {
 
 private fun KidsGame.who(): String =
     when {
-        kids -> "Kids and Big kids"
-        big -> "Big kids only"
+        kids -> "On for Kids"
         else -> "Not on Kids"
     }
 
@@ -178,10 +176,10 @@ private fun KidsGamesRows(viewModel: KidsGamesViewModel = hiltViewModel()) {
                 val unrated = list.count { it.level == "none" && !it.chosen }
                 ServerActionRow(
                     headline =
-                        "${list.count { it.kids }} for Kids, ${list.count { it.big }} for Big kids" +
+                        "${list.count { it.kids }} for Kids" +
                             if (unrated > 0) " · $unrated with no rating" else "",
                     supporting =
-                        "Games rated E start on for Kids, E10+ and Teen for Big kids. Games with no rating start off, " +
+                        "Games rated E start on for Kids. Games with no rating start off, " +
                             "so they're listed first. Pick a game to switch it on or off.",
                     leading = { Dot(if (unrated > 0) Light.WARN else Light.GOOD) },
                 )
@@ -229,8 +227,8 @@ private fun KidsGamesRows(viewModel: KidsGamesViewModel = hiltViewModel()) {
                 }
                 val choices =
                     buildList {
-                        add("Kids and Big kids" to { viewModel.set(game, kids = true, big = true, reset = false, onDone = done) })
-                        add("Big kids only" to { viewModel.set(game, kids = false, big = true, reset = false, onDone = done) })
+                        // Calm D3 (Ben 2026-12-02): Big kids is gone, so a game is simply on or off for Kids
+                        add("On for Kids" to { viewModel.set(game, kids = true, big = true, reset = false, onDone = done) })
                         add("Not on Kids" to { viewModel.set(game, kids = false, big = false, reset = false, onDone = done) })
                         if (game.chosen) add("Follow its age rating" to { viewModel.set(game, null, null, reset = true, onDone = done) })
                     }

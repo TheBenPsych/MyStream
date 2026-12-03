@@ -218,11 +218,11 @@ class AdminTitleViewModel
                         saveKids(choice.id, rule, null)
                         when (rule) {
                             KidsMode.TitleRule.LET_THROUGH -> {
-                                "Kids and Big kids can now see ${choice.name}."
+                                "Kids can now see ${choice.name}."
                             }
 
                             KidsMode.TitleRule.HIDE -> {
-                                "${choice.name} is now hidden from Kids and Big kids."
+                                "${choice.name} is now hidden from Kids."
                             }
 
                             KidsMode.TitleRule.FOLLOW -> {
@@ -605,13 +605,13 @@ private fun KidsChoiceDialog(
             listOf(
                 com.github.damontecres.wholphin.ui.components.DialogItem(
                     headlineContent = { line("Let it through") },
-                    supportingContent = { line("Kids and Big kids can see it") },
+                    supportingContent = { line("Kids can see it") },
                     selected = choice.rule == KidsMode.TitleRule.LET_THROUGH,
                     onClick = { viewModel.setKidsRule(choice, KidsMode.TitleRule.LET_THROUGH) },
                 ),
                 com.github.damontecres.wholphin.ui.components.DialogItem(
                     headlineContent = { line("Hide it") },
-                    supportingContent = { line("Kids and Big kids never see it") },
+                    supportingContent = { line("Kids never sees it") },
                     selected = choice.rule == KidsMode.TitleRule.HIDE,
                     onClick = { viewModel.setKidsRule(choice, KidsMode.TitleRule.HIDE) },
                 ),

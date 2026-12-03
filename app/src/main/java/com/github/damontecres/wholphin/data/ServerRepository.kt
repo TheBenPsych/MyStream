@@ -116,7 +116,7 @@ class ServerRepository
                 // profile, like on the web. Before, signing in to it directly showed the grown-up app.
                 val maxRating = userDto.policy?.maxParentalRating
                 if ((maxRating != null || userDto.name?.trim().equals("kids", ignoreCase = true)) && !KidsMode.isActive) {
-                    KidsMode.set(true, big = (maxRating ?: 0) >= 13)
+                    KidsMode.set(true)
                     ProfileModes.save(context, userDto.id)
                 }
                 val updatedServer =
@@ -221,9 +221,10 @@ class ServerRepository
                     val serverAndUsers = serverDao.getServer(serverId)
                     if (serverAndUsers != null) {
                         val user = serverAndUsers.users.firstOrNull { it.id == userId }
-                        if (user != null && !user.isProtected) {
-                            // Benflix: bring back Kids / Guest first (they're only in memory otherwise),
-                            // so a child doesn't come back on the full grown-up sign-in
+                        if (user != null && !user.isProtected && !ProfileModes.leftOnGuest(context, user.id)) {
+                            // Benflix: bring back Kids first (it's only in memory otherwise), so a child doesn't
+                            // come back on the full grown-up sign-in. Calm E2: a device left on Guest (removed) goes
+                            // to Who's watching instead of opening the owner's profile.
                             ProfileModes.restore(context, user.id)
                             changeUser(findMovedServer(serverAndUsers.server), user)
                         } else {

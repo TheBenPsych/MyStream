@@ -24,32 +24,23 @@ object KidsMode {
     val isActive: Boolean
         get() = _active.value
 
-    /** Benflix "Big kids": allows up to PG-13 / TV-14 instead of PG */
-    @Volatile var isBig: Boolean = false
-        private set
-
-    /** The name shown in the menus: "Kids" or "Big kids" */
-    val displayName: String get() = if (isBig) "Big kids" else "Kids"
+    /** The name shown in the menus (Big kids was removed, calm D3, Ben 2026-12-02) */
+    val displayName: String get() = "Kids"
 
     /**
-     * The profile kind for saved-copy names: "off", "kids", "bigkids" or "guest". Guest borrows a grown-up's
+     * The profile kind for saved-copy names: "off", "kids" or "guest". Guest borrows a grown-up's
      * sign-in, so it needs its own saved rows too (otherwise the owner's rows flash up for a visitor).
      */
     val level: String
         get() =
             when {
                 !isActive -> if (GuestMode.isActive) "guest" else "off"
-                isBig -> "bigkids"
                 else -> "kids"
             }
 
-    fun set(
-        on: Boolean,
-        big: Boolean = false,
-    ) {
-        if (_active.value != on || isBig != big) Timber.i("Kids mode: %s, big: %s", on, big)
+    fun set(on: Boolean) {
+        if (_active.value != on) Timber.i("Kids mode: %s", on)
         seriesRatings.clear()
-        isBig = on && big
         _active.value = on
         // The Kids look (Sky and Sunshine) follows straight away, before the next screen is drawn
         com.github.damontecres.wholphin.ui.theme.KidsLook
@@ -57,35 +48,13 @@ object KidsMode {
     }
 
     /**
-     * Benflix games: Kids get games rated for everyone; Big kids also get E10+ and Teen ones
-     * (or whatever the main profile switched on in Server > Tools > Kids games)
+     * Benflix games: Kids get games rated for everyone (or whatever the main profile switched on in
+     * Server > Tools > Kids games)
      */
-    fun allowsGame(
-        kids: Boolean,
-        bigKids: Boolean,
-    ): Boolean = !isActive || kids || (isBig && bigKids)
+    fun allowsGame(kids: Boolean): Boolean = !isActive || kids
 
     /** Highest rating the server is asked for */
-    private val maxRating: String get() = if (isBig) "PG-13" else "PG"
-
-    /** Extra ratings allowed for Big kids */
-    private val BIG_KIDS_RATINGS = setOf("PG-13", "TV-14", "12", "12A", "13", "FSK-12", "M", "PG13")
-
-    /** Whether the "Big kids" tile shows on Who's watching on this device (Parental controls) */
-    fun bigKidsTile(context: android.content.Context): Boolean =
-        context.getSharedPreferences(LEVEL_PREFS, android.content.Context.MODE_PRIVATE).getBoolean(BIG_KIDS_KEY, false)
-
-    fun setBigKidsTile(
-        context: android.content.Context,
-        on: Boolean,
-    ) = context
-        .getSharedPreferences(LEVEL_PREFS, android.content.Context.MODE_PRIVATE)
-        .edit()
-        .putBoolean(BIG_KIDS_KEY, on)
-        .apply()
-
-    private const val LEVEL_PREFS = "benflix_kids_levels"
-    private const val BIG_KIDS_KEY = "big_kids_tile"
+    private const val MAX_RATING = "PG"
 
     /** Ratings allowed in Kids (US movie & TV, plus a few common others) */
     private val ALLOWED_RATINGS =
@@ -144,7 +113,7 @@ object KidsMode {
                 builder.setQueryParameter("fields", "$fields,CustomRating")
             }
             if (request.url.queryParameter("maxOfficialRating") == null) {
-                builder.addQueryParameter("maxOfficialRating", maxRating)
+                builder.addQueryParameter("maxOfficialRating", MAX_RATING)
             }
             // Let the server drop unrated movies & shows too, so pages come back full
             // (otherwise long grids end up with blank gaps). Not for episodes & seasons,
@@ -284,6 +253,6 @@ object KidsMode {
             ratingOf(item)
                 ?: if (type in USES_SERIES_RATING) seriesRatings[item.optString("SeriesId")]?.takeIf { it.isNotEmpty() } else null
         // No rating at all means the server can't tell what it is, so it stays out
-        return rating != null && (rating.uppercase() in ALLOWED_RATINGS || (isBig && rating.uppercase() in BIG_KIDS_RATINGS))
+        return rating != null && rating.uppercase() in ALLOWED_RATINGS
     }
 }

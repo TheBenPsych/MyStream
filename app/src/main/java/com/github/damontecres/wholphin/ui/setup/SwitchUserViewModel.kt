@@ -13,7 +13,6 @@ import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.services.BenflixParentPin
 import com.github.damontecres.wholphin.services.BenflixSeerrLink
 import com.github.damontecres.wholphin.services.DisplayPreferencesService
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -183,24 +182,20 @@ class SwitchUserViewModel
         }
 
         /**
-         * Benflix: switch with Kids / Guest set the way the tile asked. They're on while signing in
-         * (so nothing loads unfiltered), go back to how they were if it fails, and are saved on success.
+         * Benflix: switch with Kids set the way the tile asked. It's on while signing in (so nothing loads
+         * unfiltered), goes back to how it was if it fails, and is saved on success.
          */
         private suspend fun changeUserWithModes(
             kids: Boolean,
-            big: Boolean,
-            guest: Boolean,
             change: suspend () -> CurrentUser,
         ): CurrentUser {
             val wasKids = KidsMode.isActive
-            val wasBig = KidsMode.isBig
-            val wasGuest = GuestMode.isActive
-            ProfileModes.set(kids, big, guest)
+            ProfileModes.set(kids)
             val current =
                 try {
                     change()
                 } catch (ex: Throwable) {
-                    ProfileModes.set(wasKids, wasBig, wasGuest)
+                    ProfileModes.set(wasKids)
                     throw ex
                 }
             ProfileModes.save(context, current.user.id)
@@ -257,14 +252,12 @@ class SwitchUserViewModel
         fun trySwitchUser(
             user: JellyfinUser,
             kids: Boolean = false,
-            bigKids: Boolean = false,
-            guest: Boolean = false,
         ): Deferred<SwitchUserResult> =
             viewModelScope.async(WholphinDispatchers.IO) {
                 try {
                     if (kids) adoptParentalSettings()
                     val current =
-                        changeUserWithModes(kids, bigKids, guest) {
+                        changeUserWithModes(kids) {
                             serverRepository.changeUser(server, user)
                         }
                     setupNavigationManager.navigateTo(SetupDestination.AppContent(current))
@@ -319,7 +312,7 @@ class SwitchUserViewModel
                     // Benflix: keep the password in memory so Requests (Seerr) can sign them in too
                     authenticationResult.user?.id?.let { benflixSeerrLink.rememberPassword(it, password) }
                     val current =
-                        changeUserWithModes(kids = false, big = false, guest = false) {
+                        changeUserWithModes(kids = false) {
                             serverRepository.changeUser(server.url, authenticationResult, existingUser)
                         }
                     setupNavigationManager.navigateTo(SetupDestination.AppContent(current))
@@ -375,7 +368,7 @@ class SwitchUserViewModel
                             QuickConnectDto(secret = quickConnectStatus.secret),
                         )
                         val current =
-                            changeUserWithModes(kids = false, big = false, guest = false) {
+                            changeUserWithModes(kids = false) {
                                 serverRepository.changeUser(
                                     server.url,
                                     authenticationResult,

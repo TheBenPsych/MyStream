@@ -85,12 +85,6 @@ fun UserList(
     modifier: Modifier = Modifier,
     kidsUser: JellyfinUser? = null,
     onKids: (JellyfinUser) -> Unit = {},
-    /** Benflix "Big kids" tile (Parental controls), next to Kids */
-    showBigKids: Boolean = false,
-    onBigKids: (JellyfinUser) -> Unit = {},
-    /** Benflix Guest tile: watch without saving anything to the owner's account */
-    showGuest: Boolean = false,
-    onGuest: (JellyfinUser) -> Unit = {},
     /** A profile picture was picked (null = automatic). Saved to their Jellyfin account so it follows them. */
     onPickPicture: (JellyfinUser, Int?) -> Unit = { user, index -> AvatarChoices.set(user.id, index) },
 ) {
@@ -111,10 +105,6 @@ fun UserList(
             onSwitchServer = onSwitchServer,
             kidsUser = kidsUser,
             onKids = onKids,
-            showBigKids = showBigKids,
-            onBigKids = onBigKids,
-            showGuest = showGuest,
-            onGuest = onGuest,
             modifier = modifier,
         )
     } else {
@@ -156,16 +146,6 @@ fun UserList(
                     kidsUser?.let { grownUp ->
                         item {
                             SmallerTile { KidsProfileCard(onClick = { onKids.invoke(grownUp) }) }
-                        }
-                        if (showBigKids) {
-                            item {
-                                SmallerTile { KidsProfileCard(onClick = { onBigKids.invoke(grownUp) }, big = true) }
-                            }
-                        }
-                        if (showGuest) {
-                            item {
-                                SmallerTile { GuestProfileCard(onClick = { onGuest.invoke(grownUp) }) }
-                            }
                         }
                     }
                 }
@@ -274,10 +254,6 @@ private fun PhoneWhoGrid(
     onSwitchServer: () -> Unit,
     kidsUser: JellyfinUser?,
     onKids: (JellyfinUser) -> Unit,
-    showBigKids: Boolean,
-    onBigKids: (JellyfinUser) -> Unit,
-    showGuest: Boolean,
-    onGuest: (JellyfinUser) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tiles =
@@ -294,8 +270,6 @@ private fun PhoneWhoGrid(
             }
             kidsUser?.let { grownUp ->
                 add { KidsProfileCard(onClick = { onKids.invoke(grownUp) }) }
-                if (showBigKids) add { KidsProfileCard(onClick = { onBigKids.invoke(grownUp) }, big = true) }
-                if (showGuest) add { GuestProfileCard(onClick = { onGuest.invoke(grownUp) }) }
             }
             add { AddSomeoneCard(onClick = onAddUser) }
         }
@@ -940,7 +914,6 @@ fun benflixAvatarFor(
 private fun KidsProfileCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    big: Boolean = false,
 ) {
     val cardSize = LocalProfileTileSize.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -964,59 +937,11 @@ private fun KidsProfileCard(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .clip(ProfileTileShape)
-                        .then(
-                            if (big) {
-                                Modifier.border(BorderStroke(4.dp, Color(0xFF3AA6B0)), ProfileTileShape)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .clip(ProfileTileShape),
             )
         }
         val focused by interactionSource.collectIsFocusedAsState()
-        ProfileName(if (big) "Big kids" else stringResource(R.string.kids_profile), focused, cardSize)
-    }
-}
-
-/** Benflix Guest tile: a plain grey tile with a question mark */
-@Composable
-private fun GuestProfileCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val cardSize = LocalProfileTileSize.current
-    val calm = GlowfinTheme.calm
-    val interactionSource = remember { MutableInteractionSource() }
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(cardSize * 0.1f + 10.dp),
-    ) {
-        Surface(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier = Modifier.profileGlow().size(cardSize),
-            shape = ClickableSurfaceDefaults.shape(shape = ProfileTileShape),
-            colors =
-                ClickableSurfaceDefaults.colors(
-                    containerColor = if (calm) BenflixColors.Raised else Color(0xFF2D3354),
-                    focusedContainerColor = if (calm) BenflixColors.Raised else Color(0xFF5A6488),
-                ),
-            border = profileBorder(),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = "?",
-                    fontSize = if (calm) (cardSize.value * .4f).sp else 56.sp,
-                    fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
-                    color = if (calm) BenflixColors.Soft else Color.White,
-                )
-            }
-        }
-        val focused by interactionSource.collectIsFocusedAsState()
-        ProfileName("Guest", focused, cardSize)
+        ProfileName(stringResource(R.string.kids_profile), focused, cardSize)
     }
 }
 
