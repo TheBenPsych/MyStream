@@ -57,6 +57,7 @@ import com.github.damontecres.wholphin.ui.setup.PinEntryCreate
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -67,7 +68,7 @@ import java.time.format.DateTimeFormatter
 private enum class ParentalStep { CHECK, MENU, PIN }
 
 /**
- * Benflix Parental controls: the parent PIN, the "Big kids" tile and "What Kids watched
+ * Benflix Parental controls: the parent PIN and "What Kids watched
  * this week". When a parent PIN is set, it has to be entered first.
  */
 @Composable
@@ -152,7 +153,6 @@ fun ParentalControlsDialog(
             ParentalStep.MENU -> {
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focus.tryRequestFocus() }
-                var bigKids by remember { mutableStateOf(KidsMode.bigKidsTile(context)) }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier =
@@ -177,17 +177,6 @@ fun ParentalControlsDialog(
                             )
                         },
                         modifier = Modifier.focusRequester(focus),
-                        scale = ListItemDefaults.scale(focusedScale = 1f),
-                    )
-                    ListItem(
-                        selected = false,
-                        onClick = {
-                            bigKids = !bigKids
-                            KidsMode.setBigKidsTile(context, bigKids)
-                        },
-                        headlineContent = { Text("Big kids tile") },
-                        supportingContent = { Text("A second Kids tile on Who's watching that allows up to PG-13, for older children") },
-                        trailingContent = { Switch(checked = bigKids, onCheckedChange = null) },
                         scale = ListItemDefaults.scale(focusedScale = 1f),
                     )
                     // Kids screen time: press to step through Off, 1, 2 and 3 hours a day
@@ -223,18 +212,6 @@ fun ParentalControlsDialog(
                                 },
                             )
                         },
-                        scale = ListItemDefaults.scale(focusedScale = 1f),
-                    )
-                    var guestTile by remember { mutableStateOf(GuestMode.tileOn(context)) }
-                    ListItem(
-                        selected = false,
-                        onClick = {
-                            guestTile = !guestTile
-                            GuestMode.setTileOn(context, guestTile)
-                        },
-                        headlineContent = { Text("Guest tile") },
-                        supportingContent = { Text("For visitors: they can watch anything, and nothing is saved to your account") },
-                        trailingContent = { Switch(checked = guestTile, onCheckedChange = null) },
                         scale = ListItemDefaults.scale(focusedScale = 1f),
                     )
                     // Benflix Books: which books Kids may see (kids-rated books always show)
@@ -336,6 +313,51 @@ private fun KidsWatchedSection(posterUrl: (String) -> String?) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        // Calm C6 (Ben 2026-12-02): with the calm theme, the last week is also listed day by day in plain lines
+        if (GlowfinTheme.calm) KidsWatchedByDay(recent)
+    }
+}
+
+/** Calm C6: "Today · 1 hr 10 min", then what was watched that day with the time, for the last 7 days */
+@Composable
+private fun KidsWatchedByDay(recent: List<KidsWatch>) {
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val days =
+        remember(recent) {
+            recent
+                .groupBy { Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate() }
+                .filterKeys { !it.isBefore(today.minusDays(6)) }
+                .toSortedMap(compareByDescending { it })
+        }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
+        days.forEach { (day, list) ->
+            val total = list.sumOf { it.minutes }
+            val name =
+                when (day) {
+                    today -> "Today"
+                    today.minusDays(1) -> "Yesterday"
+                    else -> day.format(DateTimeFormatter.ofPattern("EEEE"))
+                }
+            val length = if (total >= 60) "${total / 60} hr ${total % 60} min" else "$total min"
+            Text(
+                "$name · $length",
+                fontSize = BenflixType.body,
+                fontWeight = FontWeight.Medium,
+                color = BenflixColors.Text,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            list.forEach { watch ->
+                val clock = Instant.ofEpochMilli(watch.time).atZone(zone).format(DateTimeFormatter.ofPattern("h:mm a"))
+                Text(
+                    "$clock  ${watch.title}",
+                    fontSize = BenflixType.small,
+                    color = BenflixColors.Soft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

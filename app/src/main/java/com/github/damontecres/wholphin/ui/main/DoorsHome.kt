@@ -74,10 +74,10 @@ class HomeDoorsViewModel
 
         private val _family = MutableStateFlow(FamilyHomeData())
 
-        /** What Kids, Easy mode and Guest show under their doors. Each profile has its own (never another's rows). */
+        /** What Kids shows under its doors. Each profile has its own (never another's rows). */
         val family: StateFlow<FamilyHomeData> = _family
 
-        /** The smaller Homes: Keep watching (Kids, Easy mode) or Popular here this week (Guest), and the Kids door lines */
+        /** Kids' smaller Home: Keep watching, picks and the Kids door lines */
         fun loadFamily(kind: FamilyKind) {
             val key = familyKey(kind)
             // Last time's rows for this same profile show at once; anyone else's are never shown
@@ -85,20 +85,10 @@ class HomeDoorsViewModel
             val userId = serverRepository.currentUser?.id ?: return
             viewModelScope.launchIO {
                 try {
-                    val cards =
-                        if (kind == FamilyKind.GUEST) popularCards(userId) else keepWatchingCards(userId)
-                    val lines = if (kind == FamilyKind.KIDS) kidsDoorLines(userId) else emptyMap()
-                    val picks = if (kind == FamilyKind.KIDS) doorData.kidsPicks(userId).map { card(it) } else emptyList()
-                    val recent =
-                        if (kind == FamilyKind.GUEST) {
-                            doorData
-                                .recentlyAdded(userId)
-                                .map { card(it) }
-                                .distinctBy { it.id }
-                                .take(FAMILY_ROW)
-                        } else {
-                            emptyList()
-                        }
+                    val cards = keepWatchingCards(userId)
+                    val lines = kidsDoorLines(userId)
+                    val picks = doorData.kidsPicks(userId).map { card(it) }
+                    val recent = emptyList<FamilyCard>()
                     // Only if this profile is still the one on screen
                     if (familyKey(kind) != key) return@launchIO
                     val data = FamilyHomeData(key = key, cards = cards, picks = picks, recent = recent, lines = lines, loaded = true)
@@ -135,38 +125,6 @@ class HomeDoorsViewModel
                     .distinctBy { it.id }
                     .take(FAMILY_ROW)
             }
-
-        /** Popular here this week: what the household watched most (from Tower), or else what's trending on Benflix */
-        private suspend fun popularCards(userId: java.util.UUID): List<FamilyCard> {
-            val household =
-                try {
-                    val answer = helper.getJson("/api/popular").optJSONArray("items")
-                    (0 until (answer?.length() ?: 0)).mapNotNull {
-                        answer?.optJSONObject(it)?.optString("id")?.let { id -> runCatching { java.util.UUID.fromString(id) }.getOrNull() }
-                    }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.i("Guest popular: %s", ex.message)
-                    emptyList()
-                }
-            val picks = doorData.byIds(userId, household)
-            val items =
-                if (picks.size >= POPULAR_MIN) {
-                    picks
-                } else {
-                    coroutineScope {
-                        val movies =
-                            async { doorData.top10(userId, org.jellyfin.sdk.model.api.BaseItemKind.MOVIE, emptySet(), anime = false) }
-                        val shows =
-                            async { doorData.top10(userId, org.jellyfin.sdk.model.api.BaseItemKind.SERIES, emptySet(), anime = false) }
-                        val m = movies.await()
-                        val s = shows.await()
-                        (0 until maxOf(m.size, s.size)).flatMap { listOfNotNull(m.getOrNull(it), s.getOrNull(it)) }
-                    }
-                }
-            return items.map { card(it) }.distinctBy { it.id }.take(FAMILY_ROW)
-        }
 
         /** Kids doors name a couple of titles from this profile: "Bluey, Frozen and more" */
         private suspend fun kidsDoorLines(userId: java.util.UUID): Map<BenflixDoor, String> =
@@ -236,7 +194,6 @@ class HomeDoorsViewModel
             /** The smaller Homes' rows, kept per profile while Benflix is open */
             private val familyMemory = java.util.concurrent.ConcurrentHashMap<String, FamilyHomeData>()
             private const val FAMILY_ROW = 12
-            private const val POPULAR_MIN = 5
             private const val POSTER_HEIGHT = 240
         }
     }
@@ -270,12 +227,10 @@ fun DoorsHomePage(
 ) {
     val context = LocalContext.current
     val kids by KidsMode.active.collectAsState()
-    val guestOn by GuestMode.active.collectAsState()
-    // Kids, Big kids and Guest get their own Home (Glowfin K1, ui-17). Easy mode is gone.
-    val familyKind = remember(kids, guestOn) { familyKindNow() }
+    // Kids gets its own Home (Glowfin K1). Easy mode, Big kids and Guest are gone (calm D3, E2).
+    val familyKind = remember(kids) { familyKindNow() }
     val familyData by viewModel.family.collectAsState()
-    // Kids and Guest get their own smaller Home
-    val smallHome = familyKind == FamilyKind.KIDS || familyKind == FamilyKind.GUEST
+    val smallHome = familyKind == FamilyKind.KIDS
     LifecycleStartEffect(familyKind) {
         if (smallHome) familyKind?.let { viewModel.loadFamily(it) }
         onStopOrDispose { }
@@ -297,7 +252,6 @@ fun DoorsHomePage(
     val doors =
         when (familyKind) {
             FamilyKind.KIDS -> KidsDoors
-            FamilyKind.GUEST -> listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS)
             else -> BenflixDoor.entries.filter { it != BenflixDoor.ANIME }
         }
     val isTv = rememberIsTv()
@@ -363,7 +317,7 @@ fun DoorsHomePage(
         }
     }
 
-    val family = familyKind == FamilyKind.KIDS || familyKind == FamilyKind.GUEST
+    val family = familyKind == FamilyKind.KIDS
     Box(
         modifier =
             modifier

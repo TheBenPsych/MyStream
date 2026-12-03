@@ -71,8 +71,15 @@ const val TAB_MORE = "more"
 fun phoneTabs(
     doors: List<BenflixDoor>,
     anime: Boolean = true,
+    kids: Boolean = false,
 ): List<PhoneTab> {
-    val wanted = listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS, BenflixDoor.MUSIC, BenflixDoor.GAMES)
+    // Calm C8 (Ben 2026-12-02): the Kids phone bar is Home, Movies, Shows, Games (then More)
+    val wanted =
+        if (kids) {
+            listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS, BenflixDoor.GAMES)
+        } else {
+            listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS, BenflixDoor.MUSIC, BenflixDoor.GAMES)
+        }
     val shown = wanted.filter { it in doors }.take(if (anime) 2 else 3)
     return buildList {
         add(PhoneTab(TAB_HOME, "Home", GlowfinIcon.HOME, BenflixColors.Text))

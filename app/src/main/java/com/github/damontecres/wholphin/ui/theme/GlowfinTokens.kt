@@ -121,7 +121,8 @@ fun Modifier.glowFocus(
                         }
                     }
                     if (focused) {
-                        if (kids || look.halo) {
+                        // Calm C1: calm Kids gets just the white ring, no glow
+                        if ((kids && !KidsLook.calmKids) || look.halo) {
                             val halo = BenflixColors.Focus
                             outlines.forEachIndexed { index, (out, outline) ->
                                 val a = GLOW_ALPHA * (1f - index.toFloat() / steps)

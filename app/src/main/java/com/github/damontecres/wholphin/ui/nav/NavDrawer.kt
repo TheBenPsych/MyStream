@@ -742,7 +742,7 @@ fun NavDrawer(
         var moreOpen by remember { mutableStateOf(false) }
         var placesFor by remember { mutableStateOf<BenflixDoor?>(null) }
         val phoneAnime = !kids && BenflixDoor.SHOWS in railDoors
-        val tabs = remember(railDoors, phoneAnime) { phoneTabs(railDoors, anime = phoneAnime) }
+        val tabs = remember(railDoors, phoneAnime, kids) { phoneTabs(railDoors, anime = phoneAnime, kids = kids) }
         val placesDoor = destination.door()?.takeIf { destination.isDoorRoot() }
         // Going to another page always closes More
         LaunchedEffect(destination) { moreOpen = false }

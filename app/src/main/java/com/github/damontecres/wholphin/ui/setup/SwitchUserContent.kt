@@ -83,14 +83,12 @@ fun SwitchUserContent(
     fun trySwitchUser(
         user: JellyfinUser,
         kids: Boolean = false,
-        bigKids: Boolean = false,
-        guest: Boolean = false,
     ) {
         // Benflix redesign: after picking someone, Home's doors grow out of the logo once
         BenflixIntroState.doorsPending = true
         scope.launch {
-            // Kids / Guest are set by the view model, and only kept if the switch works
-            val result = viewModel.trySwitchUser(user, kids, bigKids, guest)
+            // Kids is set by the view model, and only kept if the switch works
+            val result = viewModel.trySwitchUser(user, kids)
             when (val r = result.await()) {
                 is SwitchUserResult.Error -> {
                     com.github.damontecres.wholphin.ui.components.BenflixNotices
@@ -230,10 +228,6 @@ fun SwitchUserContent(
                                     .takeIf { users -> users.none { it.name?.trim().equals("kids", ignoreCase = true) } }
                                     ?.firstOrNull { it.accessToken != null && !it.requireLogin },
                             onKids = { user -> trySwitchUser(user, kids = true) },
-                            showBigKids = remember { KidsMode.bigKidsTile(context) },
-                            onBigKids = { user -> trySwitchUser(user, kids = true, bigKids = true) },
-                            showGuest = remember { GuestMode.tileOn(context) },
-                            onGuest = { user -> trySwitchUser(user, guest = true) },
                             onRemoveUser = { user ->
                                 viewModel.removeUser(user)
                             },

@@ -144,7 +144,7 @@ class KidsRatingsViewModel
             val KIDS_GENRES = listOf("Family", "Kids", "Children", "Animation")
             private const val MAX_TITLES = 300
 
-            /** The choices, kids ratings first. The last ones keep a title out of Kids (and Big kids). */
+            /** The choices, kids ratings first. The last ones keep a title out of Kids. */
             val MOVIE_RATINGS = listOf("G", "PG", "PG-13", "R")
             val SHOW_RATINGS = listOf("TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA")
         }
@@ -191,8 +191,8 @@ private fun KidsRatingsRows(viewModel: KidsRatingsViewModel = hiltViewModel()) {
                 ServerActionRow(
                     headline = if (list.size == 1) "1 kids title has no rating" else "${list.size} kids titles have no rating",
                     supporting =
-                        "Kids and Big kids leave out anything with no rating. Give each one a rating and it shows up " +
-                            "(G, PG, TV-Y, TV-G and TV-PG are for Kids; PG-13 and TV-14 for Big kids).",
+                        "Kids leaves out anything with no rating. Give each one a rating and it shows up " +
+                            "(G, PG, TV-Y, TV-G and TV-PG are for Kids).",
                     leading = { Dot(Light.WARN) },
                 )
                 val shown = if (showAll) list else list.take(SHOW_FIRST)
@@ -224,7 +224,7 @@ private fun KidsRatingsRows(viewModel: KidsRatingsViewModel = hiltViewModel()) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Pick its rating. Kids sees G, PG, TV-Y, TV-Y7, TV-G and TV-PG. Big kids also sees PG-13 and TV-14.",
+                    text = "Pick its rating. Kids sees G, PG, TV-Y, TV-Y7, TV-G and TV-PG.",
                     color = BenflixColors.Soft,
                     fontSize = BenflixType.body,
                 )

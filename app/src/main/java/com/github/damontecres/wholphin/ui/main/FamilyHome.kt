@@ -60,13 +60,12 @@ import com.github.damontecres.wholphin.ui.theme.glowFocus
  * - Guest: the normal Glowfin look, "Welcome!", a Guest tag, "Nothing you watch is saved", then Popular here
  *   and Recently added. No Keep watching, news, requests or My List.
  */
-enum class FamilyKind { KIDS, GUEST }
+enum class FamilyKind { KIDS, }
 
 /** Which smaller Home this profile gets, or null for the grown-up Home */
 fun familyKindNow(): FamilyKind? =
     when {
         KidsMode.isActive -> FamilyKind.KIDS
-        GuestMode.isActive -> FamilyKind.GUEST
         else -> null
     }
 
@@ -458,22 +457,15 @@ private fun FamilyPoster(
     }
 }
 
-/** The Kids / Big kids / Guest badge in the top bar */
+/** The Kids badge in the top bar */
 @Composable
-fun ProfileBadge(
-    scale: Float = 1f,
-    showGuestLine: Boolean = false,
-) {
+fun ProfileBadge(scale: Float = 1f) {
     val kids by KidsMode.active.collectAsState()
-    val guest by GuestMode.active.collectAsState()
-    if (!kids && !guest) return
-    val (text, bg, fg) =
-        if (kids) {
-            // Kids look: the badge is sunny yellow (amber on the grown-up look, if ever shown there)
-            Triple(KidsMode.displayName, KidsLook.palette?.accent ?: KIDS_BADGE, KidsLook.palette?.onAccent ?: Color(0xFF0B0C10))
-        } else {
-            Triple("Guest", BenflixColors.Line, BenflixColors.Soft)
-        }
+    if (!kids) return
+    // Kids look: the badge is sunny yellow (amber on the grown-up look, if ever shown there)
+    val text = KidsMode.displayName
+    val bg = KidsLook.palette?.accent ?: KIDS_BADGE
+    val fg = KidsLook.palette?.onAccent ?: Color(0xFF0B0C10)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = text,
@@ -487,15 +479,6 @@ fun ProfileBadge(
                     .background(bg, BenflixShapes.Pill)
                     .padding(horizontal = 12.dp * scale, vertical = 4.dp * scale),
         )
-        if (guest && showGuestLine) {
-            Text(
-                text = "Nothing you watch is saved",
-                color = BenflixColors.Muted,
-                fontSize = 13.sp * scale,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

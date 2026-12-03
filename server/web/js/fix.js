@@ -234,8 +234,8 @@
       const ok = KIDS_OK.includes(String(it.OfficialRating || "").toUpperCase());
       const opt = (key, label, line) => `<button class="opt ${rule === key ? "on" : ""}" data-rule="${key}">${I(rule === key ? "check" : "more")} ${esc(label)}<small>${esc(line)}</small></button>`;
       body().innerHTML = `<h3>Kids profile</h3><p class="dim">${esc(it.Name)}</p>
-        ${opt("let", "Let it through", "Kids and Big kids can see it")}
-        ${opt("hide", "Hide it", "Kids and Big kids never see it")}
+        ${opt("let", "Let it through", "Kids can see it")}
+        ${opt("hide", "Hide it", "Kids never sees it")}
         ${opt("follow", "Follow its age rating", `It's ${rating}, so Kids ${ok ? "can" : "can't"} see it`)}
         <h4 class="dim" style="margin:16px 0 8px">Kids home</h4>
         <button class="opt" data-pick="${picked ? "off" : "on"}">${I(picked ? "check" : "plus")} ${picked ? "Take off the Kids home" : "Put on the Kids home"}<small>The "Picked for you" row</small></button>`;
@@ -256,7 +256,7 @@
           const r = b.dataset.rule;
           await save(r, null);
           draw();
-          return r === "let" ? `Kids and Big kids can now see ${it.Name}.` : r === "hide" ? `${it.Name} is now hidden from Kids and Big kids.` : `${it.Name} follows its age rating again.`;
+          return r === "let" ? `Kids can now see ${it.Name}.` : r === "hide" ? `${it.Name} is now hidden from Kids.` : `${it.Name} follows its age rating again.`;
         }
         const on = b.dataset.pick === "on";
         const r = ruleOf(it.CustomRating);

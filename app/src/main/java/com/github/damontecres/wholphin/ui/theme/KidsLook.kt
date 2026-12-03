@@ -60,13 +60,21 @@ object KidsLook {
 
     /** The colours to use right now, or null for the normal grown-up look */
     val palette: KidsPalette? get() =
-        if (!on) {
-            null
-        } else if (night) {
-            NightLight
-        } else {
-            BrightGlowfin
+        when {
+            !on -> null
+
+            // Calm C1/C4 (Ben 2026-12-02): with the calm Glowfin theme, Kids is a darker, quieter navy
+            calmKids && night -> CalmNightLight
+
+            calmKids -> CalmKids
+
+            night -> NightLight
+
+            else -> BrightGlowfin
         }
+
+    /** The grown-ups' theme is the calm one, so Kids gets its calm colours too */
+    val calmKids: Boolean get() = GlowfinTheme.look.calm
 
     /** Called whenever Kids is switched on or off, and once a minute (for the Night Light) */
     fun refresh(
@@ -107,6 +115,53 @@ object KidsLook {
             onShows = Color(0xFF0B0D1A),
             games = KidsMint,
             onGames = Color(0xFF0B0D1A),
+        )
+
+    /**
+     * Calm C1 (Ben 2026-12-02): a darker, quieter navy; the three colours a little softer (still clearly lilac, blue
+     * and mint); the remote's spot is a white ring and the big Play is white
+     */
+    val CalmKids =
+        KidsPalette(
+            tray = Color(0xFF0B0F22),
+            text = Color(0xFFFFFFFF),
+            soft = Color(0xFFC9CDE0),
+            muted = Color(0xFF9A9DB8),
+            raised = Color(0xFF151A33),
+            panel = Color(0xFF0D1128),
+            panelHigh = Color(0xFF1B2140),
+            line = Color(0xFF262C4C),
+            focusRow = Color(0xFF1E2446),
+            accent = Color.White,
+            onAccent = Color(0xFF0B0F22),
+            movies = Color(0xFFB98CF5),
+            onMovies = Color(0xFF0B0D1A),
+            shows = Color(0xFF62BDF0),
+            onShows = Color(0xFF0B0D1A),
+            games = Color(0xFF6FE0D2),
+            onGames = Color(0xFF0B0D1A),
+        )
+
+    /** Calm C4: Night Light dims further: dusty lilac, blue and green on an almost-black page */
+    val CalmNightLight =
+        KidsPalette(
+            tray = Color(0xFF07091A),
+            text = Color(0xFFE4E6F0),
+            soft = Color(0xFFB4B8CC),
+            muted = Color(0xFF8A8DA6),
+            raised = Color(0xFF10132A),
+            panel = Color(0xFF090C20),
+            panelHigh = Color(0xFF151935),
+            line = Color(0xFF1F2442),
+            focusRow = Color(0xFF181C3A),
+            accent = Color(0xFFE4E6F0),
+            onAccent = Color(0xFF07091A),
+            movies = Color(0xFF8F78B8),
+            onMovies = Color(0xFF07091A),
+            shows = Color(0xFF5A8EB0),
+            onShows = Color(0xFF07091A),
+            games = Color(0xFF5AA89E),
+            onGames = Color(0xFF07091A),
         )
 
     /** The calmer Night Light: the same three colours, softer, on a darker navy */
