@@ -483,13 +483,14 @@ def _follow_lidarr(apps):
     except Exception:
         return
     if not hasattr(music, "_LIDARR_OLD"):
-        music._LIDARR_OLD = (music.LIDARR_URL, music.LIDARR_KEY)
+        music._LIDARR_OLD = (music.LIDARR_URL, music.LIDARR_KEY, music.LIDARR_MUSIC)
     a = (apps or {}).get("lidarr") or {}
     base, _ = _harbor_where()
     if a.get("by") == "harbor" and base and a.get("path") and a.get("key"):
-        music.LIDARR_URL, music.LIDARR_KEY = base + a["path"], a["key"]
+        # Harbor's own music folder is read from it (its root folder), not the old Lidarr's
+        music.lidarr_moved(base + a["path"], a["key"], "")
     else:
-        music.LIDARR_URL, music.LIDARR_KEY = music._LIDARR_OLD
+        music.lidarr_moved(*music._LIDARR_OLD)
 
 
 # Every call the fixers make, tried on Harbor without changing anything (GETs only). name -> path builder.
@@ -525,7 +526,17 @@ _LINK_TESTS = {
         ("Is it there", lambda s: "/api/v1/system/status"),
         ("All artists", lambda s: "/api/v1/artist"),
         ("An artist's albums", lambda s: f"/api/v1/album?artistId={s.get('artist') or 1}"),
+        ("An artist's songs", lambda s: f"/api/v1/track?artistId={s.get('artist') or 1}"),
+        ("An artist's song files", lambda s: f"/api/v1/trackfile?artistId={s.get('artist') or 1}"),
+        ("An artist's history", lambda s: f"/api/v1/history/artist?artistId={s.get('artist') or 1}"),
         ("Downloads list", lambda s: "/api/v1/queue?page=1&pageSize=20"),
+        ("Quality profiles", lambda s: "/api/v1/qualityprofile"),
+        ("Album kinds", lambda s: "/api/v1/metadataprofile"),
+        ("Folders", lambda s: "/api/v1/rootfolder"),
+        ("File names", lambda s: "/api/v1/config/naming"),
+        ("Song tags", lambda s: "/api/v1/config/metadataProvider"),
+        ("Search sites", lambda s: "/api/v1/indexer"),
+        ("Download apps", lambda s: "/api/v1/downloadclient"),
     ],
 }
 

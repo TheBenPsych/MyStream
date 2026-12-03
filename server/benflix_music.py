@@ -150,6 +150,7 @@ def start(jellyfin_call):
     saved = _read("music.json") or {}
     for k in ("requests", "playlists"):
         _state[k] = saved.get(k) or []
+    _state["lidarr_at"] = saved.get("lidarr_at") or LIDARR_URL
     # Asks that failed only because Lidarr was busy (before Benflix waited by itself) go back in line
     for r in _state["requests"]:
         if r.get("state") == "problem" and re.search(r"Lidarr answered with an error \((429|50[0234])\)|Couldn't reach Lidarr", r.get("note") or ""):
@@ -215,7 +216,7 @@ def _write(name, value, private=False):
 
 def _save():
     with _lock:
-        _write("music.json", {"requests": _state["requests"], "playlists": _state["playlists"]})
+        _write("music.json", {"requests": _state["requests"], "playlists": _state["playlists"], "lidarr_at": _state.get("lidarr_at") or LIDARR_URL})
 
 
 def remember_admin(token, user_id):
@@ -1638,6 +1639,42 @@ def status():
 # ---------- Lidarr set-up (done by itself, once) ----------
 
 
+# Request states that hold Lidarr's own album and artist numbers while it works on them
+_LIDARR_WORKING = ("wait_artist", "search_now", "searching", "downloading", "tidying")
+
+
+def lidarr_moved(url, key, music_path):
+    """Lidarr's job moved (to Harbor on the switch-over page, or back with Put it back). Called by the Harbor link.
+    The album and artist numbers saved in requests belong to the old app and mean other albums in the new one, so
+    they're forgotten (never used to delete or unwatch anything there); asks still on their way start again in the
+    new app, and finished ones keep their songs. The new app gets Glowfin's profile and folder set up again."""
+    global LIDARR_URL, LIDARR_KEY, LIDARR_MUSIC
+    with _lock:
+        if (url, key, music_path) == (LIDARR_URL, LIDARR_KEY, LIDARR_MUSIC):
+            return
+        LIDARR_URL, LIDARR_KEY, LIDARR_MUSIC = url, key, music_path
+        _ready_lidarr.update({"ok": False, "checked": 0, "problem": None, "quality": None, "metadata": None, "root": None})
+        _lidarr_rest[0] = 0.0
+        before = _state.get("lidarr_at") or ""
+        if before.rstrip("/") == (url or "").rstrip("/"):
+            return
+        moved = 0
+        for r in _state["requests"]:
+            r.pop("album_id", None)
+            r.pop("artist_id", None)
+            r["takes_checked"] = True
+            if r.get("state") in _LIDARR_WORKING:
+                r.update({"state": "adding", "tries": [], "since": time.time(), "note": None})
+                _not_busy(r)
+                moved += 1
+        _state["lidarr_at"] = url
+        if _dir:
+            _save()
+    log(f"music now goes through {'Harbor' if '/lidarr' in (url or '') else 'Lidarr'}; {moved} ask(s) on their way start again there")
+    _kick.set()
+
+
+
 def _ensure_lidarr():
     """Makes Lidarr's music profile, quality and folder the way Benflix wants. Returns True when ready."""
     if _ready_lidarr["ok"]:
@@ -1744,9 +1781,12 @@ def _metadata_profile():
 def _lidarr_music_path():
     if LIDARR_MUSIC:
         return LIDARR_MUSIC
-    for r in lidarr("GET", "/rootfolder") or []:
+    roots = lidarr("GET", "/rootfolder") or []
+    for r in roots:
         if r.get("path", "").rstrip("/").lower().endswith("/music"):
             return r["path"].rstrip("/")
+    if len(roots) == 1 and roots[0].get("path"):
+        return roots[0]["path"].rstrip("/")  # Harbor's one music folder, whatever its name
     raise MusicError(503, "Couldn't work out where Lidarr sees the Music folder. Check Lidarr's folders match the setup steps, then run the Glowfin setup command again.")
 
 
