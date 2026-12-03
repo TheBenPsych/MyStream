@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -28,13 +30,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 
@@ -55,6 +66,8 @@ fun BenflixPanelDialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(),
     modifier: Modifier = Modifier,
+    /** Calm hold menu (D6): the poster it belongs to, so the menu sits right beside it on TV */
+    anchor: HoldAnchor? = null,
     content: @Composable () -> Unit,
 ) {
     val isTv = rememberIsTv()
@@ -91,7 +104,10 @@ fun BenflixPanelDialog(
                         },
                     ),
             )
-            if (isTv) {
+            val beside = if (isTv && anchor != null && GlowfinTheme.calm) remember { anchor.bounds() } else null
+            if (beside != null) {
+                CalmHoldPanel(beside, Modifier.align(Alignment.TopStart), content)
+            } else if (isTv) {
                 AnimatedVisibility(
                     visibleState = shown,
                     enter = slideInHorizontally(tween(BenflixMotion.IN_MS, easing = BenflixMotion.Ease)) { it / 3 },
@@ -146,3 +162,67 @@ fun BenflixPanelDialog(
         }
     }
 }
+
+/** Where a held poster sits on the screen, asked for only when its menu opens */
+fun interface HoldAnchor {
+    fun bounds(): Rect?
+}
+
+/** The held poster's [HoldAnchor] for the menu it opens (set by the poster, read by its hold menu) */
+val LocalHoldAnchor = staticCompositionLocalOf<HoldAnchor?> { null }
+
+/** A poster's place on the screen: kept from its last placement (no extra work while rows move) */
+class PosterPlace : HoldAnchor {
+    var coordinates: LayoutCoordinates? = null
+
+    override fun bounds(): Rect? = coordinates?.takeIf { it.isAttached }?.boundsInWindow()
+}
+
+/**
+ * Calm hold-OK menu (Ben 2026-12-02, D6): a plain near-black list right beside the poster you held (on its left when
+ * there's no room on the right), with the line you're on in white. The same choices as before, just quieter. It
+ * simply appears (one short fade), nothing slides.
+ */
+@Composable
+private fun CalmHoldPanel(
+    poster: Rect,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+    AnimatedVisibility(visibleState = shown, enter = fadeIn(tween(BenflixMotion.IN_MS)), modifier = modifier) {
+        Layout(
+            content = {
+                Box(
+                    Modifier
+                        .width(CALM_MENU_WIDTH)
+                        .background(CALM_MENU, CalmMenuShape)
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                ) { content() }
+            },
+        ) { measurables, constraints ->
+            val gap = with(density) { CALM_MENU_GAP.roundToPx() }
+            val edge = with(density) { CALM_MENU_EDGE.roundToPx() }
+            val placeable =
+                measurables.first().measure(
+                    Constraints(maxWidth = constraints.maxWidth, maxHeight = (constraints.maxHeight - edge * 2).coerceAtLeast(0)),
+                )
+            val right = poster.right.toInt() + gap
+            val x =
+                if (right + placeable.width <= constraints.maxWidth - edge) {
+                    right
+                } else {
+                    (poster.left.toInt() - gap - placeable.width).coerceAtLeast(edge)
+                }
+            val y = poster.top.toInt().coerceIn(edge, (constraints.maxHeight - edge - placeable.height).coerceAtLeast(edge))
+            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y) }
+        }
+    }
+}
+
+private val CALM_MENU = Color(0xFF0B0B0C)
+private val CalmMenuShape = RoundedCornerShape(12.dp)
+private val CALM_MENU_WIDTH = 300.dp
+private val CALM_MENU_GAP = 16.dp
+private val CALM_MENU_EDGE = 16.dp

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 
 /** Anton: the tall cinema-poster numbers of the Top 10 rows (Ben's pick T1, ui-8) */
 val GlowfinNumberFont = FontFamily(Font(R.font.glowfin_anton, FontWeight.Normal))
@@ -55,21 +57,26 @@ fun GlowRankNumber(
                         text = rank.toString(),
                         style = TextStyle(fontFamily = GlowfinNumberFont, fontSize = fontSize),
                     )
-                val stroke = (posterHeight * OUTLINE_SHARE).toPx().coerceAtLeast(1.5f)
+                val stroke = (posterHeight * (if (GlowfinTheme.calm) CALM_OUTLINE_SHARE else OUTLINE_SHARE)).toPx().coerceAtLeast(1.5f)
                 val textWidth = layout.size.width.toFloat()
                 // Squeeze wide numbers ("10") sideways so every number fills the same box at the same height
                 val squeeze = ((size.width - stroke) / textWidth).coerceAtMost(1f)
                 val x = (size.width - textWidth) / 2f
                 // Baseline on the poster's bottom edge (less half the outline, so nothing is cut off)
                 val y = size.height - layout.firstBaseline - stroke / 2f
+                // Calm H12 (Ben 2026-12-02): the same hollow number, in a plain thin grey-white outline
                 val brush =
-                    Brush.horizontalGradient(
-                        0f to Glowfin.Violet,
-                        0.5f to Glowfin.Blue,
-                        1f to Glowfin.Aqua,
-                        startX = x,
-                        endX = x + textWidth,
-                    )
+                    if (GlowfinTheme.calm) {
+                        SolidColor(CALM_NUMBER)
+                    } else {
+                        Brush.horizontalGradient(
+                            0f to Glowfin.Violet,
+                            0.5f to Glowfin.Blue,
+                            1f to Glowfin.Aqua,
+                            startX = x,
+                            endX = x + textWidth,
+                        )
+                    }
                 val outline = Stroke(width = stroke, join = StrokeJoin.Round)
                 onDrawBehind {
                     withTransform({ scale(squeeze, 1f, pivot = Offset(size.width / 2f, 0f)) }) {
@@ -94,6 +101,12 @@ private const val RANK_BOX_SHARE = 0.5f
 
 /** The outline's thickness as a share of the poster's height (about 2.5 dp on a TV poster) */
 private const val OUTLINE_SHARE = 0.017f
+private const val CALM_OUTLINE_SHARE = 0.012f
+
+/** The calm look's number outline (Ben's H12) */
+private val CALM_NUMBER =
+    androidx.compose.ui.graphics
+        .Color(0xFFD8DADD)
 
 /** The gap between a number and its poster */
 val RankGap = 6.dp

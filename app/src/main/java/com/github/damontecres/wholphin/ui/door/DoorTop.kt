@@ -28,10 +28,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
@@ -43,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.BaseItem
@@ -96,7 +100,18 @@ internal fun DoorArt(
     // Loaded at the screen's own height (TV size), never bigger
     val url =
         remember(item?.id, pageHeight) {
-            item?.let { imageUrlService.getItemImageUrl(it, ImageType.BACKDROP, fillHeight = with(density) { pageHeight.roundToPx() }) }
+            item?.let {
+                val fill = with(density) { pageHeight.roundToPx() }
+                // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture, so you
+                // know exactly where you'll land (its show's picture when the episode has none)
+                val episodePicture =
+                    if (it.type == BaseItemKind.EPISODE && it.data.imageTags?.get(ImageType.PRIMARY) != null) {
+                        imageUrlService.getItemImageUrl(it, ImageType.PRIMARY, fillHeight = fill, useSeriesForPrimary = false)
+                    } else {
+                        null
+                    }
+                episodePicture ?: imageUrlService.getItemImageUrl(it, ImageType.BACKDROP, fillHeight = fill)
+            }
         }
     DoorArtUrl(url = url, onBright = onBright, shadeFrom = shadeFrom)
 }
@@ -108,12 +123,12 @@ internal fun DoorArtUrl(
     onBright: (Boolean) -> Unit = {},
     shadeFrom: Float = BOTTOM_SHADE_FROM,
 ) {
-    // Another episode of the same show has the same picture, so it just stays. A new picture: the old one
-    // fades away, a short wait, then the new one fades in (no flashing while you move along a row).
+    // Another episode of the same show has the same picture, so it just stays. A new picture fades straight over the
+    // old one. Calm H14 (Ben 2026-12-02): the page already waits until you stop, then one short 0.2 s fade.
     var shownUrl by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(url) {
         if (url == shownUrl) return@LaunchedEffect
-        if (shownUrl != null) {
+        if (shownUrl != null && !GlowfinTheme.calm) {
             shownUrl = null
             delay(ART_GAP_MS)
         }
@@ -122,37 +137,57 @@ internal fun DoorArtUrl(
     val light = rememberImageLight(shownUrl)
     val bright = light != null && light > BRIGHT_ART
     LaunchedEffect(bright) { onBright(bright) }
+    // Calm H6 (Ben 2026-12-02): the picture is a little dimmer so the words read, and very bright art a little more.
+    // The dimming is part of the picture itself, not one more see-through layer.
+    val calm = GlowfinTheme.calm
+    val dim =
+        when {
+            calm && bright -> CALM_DIM_BRIGHT
+            calm -> CALM_DIM
+            bright -> .2f
+            else -> 0f
+        }
+    val filter =
+        remember(dim) {
+            if (dim > 0f) ColorFilter.tint(Color.Black.copy(alpha = dim), BlendMode.SrcAtop) else null
+        }
+    val left = LEFT_SHADE
+    val bottom = if (calm) CALM_BOTTOM else BenflixShade.bottom(shadeFrom)
     // Side menu A (Ben 2026-11-24): the art stays put while the open menu pushes the words and rows right
-    // Speed check (Ben 2026-11-28): the art, its dimmer and the two shades were four full-screen layers painted again
-    // on every frame while the rows slide. They are flattened into one saved picture that is only painted again when
-    // the art itself changes. It looks the same.
+    // Speed check (Ben 2026-11-28): the art and its shades are flattened into one saved picture that is only painted
+    // again when the art itself changes. Calm H14: the two shades are painted by one piece instead of two layers.
     Box(
         Modifier
             .fillMaxSize()
             .underRail()
             .stayPut()
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                drawRect(left)
+                drawRect(bottom)
+            },
     ) {
-        Crossfade(targetState = shownUrl, animationSpec = tween(ART_FADE_MS), label = "doorArt") { picture ->
+        Crossfade(targetState = shownUrl, animationSpec = tween(if (calm) CALM_FADE_MS else ART_FADE_MS), label = "doorArt") { picture ->
             if (picture != null) {
                 AsyncImage(
                     model = picture,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,
+                    colorFilter = filter,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
-        if (bright) Box(Modifier.fillMaxSize().background(BenflixColors.Tray.copy(alpha = .2f)))
-        Box(Modifier.fillMaxSize().background(LEFT_SHADE))
-        Box(Modifier.fillMaxSize().background(BenflixShade.bottom(shadeFrom)))
     }
 }
 
 /**
- * The words about the card you're on: the title box (the logo when it's a good shape, else the name),
- * the facts line, a small aqua tag (time left, the episode, new on Glowfin) and the 2-line story.
+ * The words about the card you're on. Calm Home (Ben 2026-12-02, H5 H7 H8): the name in semi-bold (2 lines at most,
+ * a little smaller past 24 letters), the facts in plain soft grey on one line, the score icons, time left as plain
+ * words with a thin aqua bar, and the story in light letters, 2 lines at most. Every piece has a fixed size, so a
+ * long name or story never pushes the rows down. [name] changes the moment you move; the rest waits until you stop.
  */
 @Composable
 internal fun DoorInfo(
@@ -160,53 +195,138 @@ internal fun DoorInfo(
     easy: Boolean,
     brightArt: Boolean,
     modifier: Modifier = Modifier,
+    name: String = item.title.orEmpty(),
 ) {
-    // Ben 2026-11-23 (logo plan): browsing tops always show the name in white text, never the logo (it flickered
-    // while the app decided if the logo was a good shape); the details pages show the full logo
-    val edge = if (brightArt) WORD_EDGE else null
+    val edge = if (brightArt) WORD_EDGE else SOFT_EDGE
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
-        CompositionLocalProvider(LocalTitleExtras provides NO_LOGO) {
-            TitleBox(title = item.title.orEmpty(), wide = true, height = if (easy) 72.dp else 60.dp, width = 300.dp)
-        }
+        DoorName(name, easy = easy, edge = edge)
         val facts = remember(item) { doorFacts(item) }
         if (facts.isNotEmpty()) {
             Text(
                 text = facts,
-                color = BenflixColors.Text,
+                color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(shadow = edge ?: SOFT_EDGE),
+                fontWeight = FontWeight.Normal,
+                style = TextStyle(shadow = edge),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val tag = remember(item) { doorTag(item) }
-        if (tag != null) DoorTag(tag)
         // Ben 2026-11-24: the age rating and scores sit as bare icons right under the year and time.
         // The "for you" percent was removed (Ben 2026-11-26).
         if (!easy) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.padding(top = 2.dp),
             ) {
                 DoorScoreIcons(item = item)
             }
         }
+        DoorLeft(item, edge)
         val story = item.data.overview
         if (!easy && !story.isNullOrBlank()) {
             Text(
                 text = story,
-                color = BenflixColors.Text.copy(alpha = .92f),
-                fontSize = BenflixType.small,
-                lineHeight = BenflixType.small * 1.35f,
-                style = TextStyle(shadow = edge ?: SOFT_EDGE),
+                color = STORY,
+                fontSize = BenflixType.body,
+                fontWeight = FontWeight.Light,
+                lineHeight = BenflixType.body * 1.4f,
+                style = TextStyle(shadow = edge),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 440.dp),
+                modifier = Modifier.padding(top = 2.dp).widthIn(max = 500.dp),
             )
         }
     }
+}
+
+/** The name on the describing top: semi-bold, 2 lines at most, a little smaller when it's long (Ben's H8 rule) */
+@Composable
+internal fun DoorName(
+    name: String,
+    easy: Boolean,
+    edge: Shadow = SOFT_EDGE,
+) {
+    val size = if (name.length > LONG_NAME) NAME_LONG_SIZE else NAME_SIZE
+    Text(
+        text = name,
+        color = BenflixColors.Text,
+        fontSize = if (easy) size * 1.1f else size,
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = size * 1.1f,
+        style = TextStyle(shadow = edge),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.widthIn(max = 520.dp),
+    )
+}
+
+/**
+ * Calm H4 + D2 (Ben 2026-12-02): how far you are as a thin aqua bar and plain words ("S11 · E4 "Name" · 14 min
+ * left"), or a small aqua dot and "New on Glowfin" for something added this week. Nothing else gets a line here.
+ */
+@Composable
+internal fun DoorLeft(
+    item: BaseItem,
+    edge: Shadow = SOFT_EDGE,
+) {
+    val progress = remember(item) { item.progress() }
+    val words = remember(item) { doorLeftWords(item, progress) } ?: return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (progress != null) {
+            Box(
+                Modifier
+                    .width(LEFT_BAR)
+                    .height(3.dp)
+                    .background(Color.White.copy(alpha = .18f), BenflixShapes.Round),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(progress)
+                        .height(3.dp)
+                        .background(Glowfin.Aqua, BenflixShapes.Round),
+                )
+            }
+        } else {
+            Box(Modifier.size(8.dp).background(Glowfin.Aqua, CircleShape))
+        }
+        Text(
+            text = words,
+            color = LEFT_WORDS,
+            fontSize = BenflixType.small,
+            style = TextStyle(shadow = edge),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The words beside the bar: where you are and how long is left, or that it's new this week */
+internal fun doorLeftWords(
+    item: BaseItem,
+    progress: Float?,
+): String? {
+    val where =
+        if (item.type == BaseItemKind.EPISODE) {
+            val d = item.data
+            val se = listOfNotNull(d.parentIndexNumber?.let { "S$it" }, d.indexNumber?.let { "E$it" }).joinToString(" · ")
+            val episode = d.name?.takeIf { it.isNotBlank() }?.let { "\u201C$it\u201D" }
+            listOfNotNull(se.takeIf { it.isNotEmpty() }, episode).joinToString(" ")
+        } else {
+            null
+        }
+    if (progress != null) {
+        val left = doorTimeLeft(item)
+        return listOfNotNull(where?.takeIf { it.isNotEmpty() }, left).joinToString(" · ").takeIf { it.isNotEmpty() }
+    }
+    if (item.type == BaseItemKind.EPISODE && !where.isNullOrEmpty()) {
+        // Up next: the episode you'd land on, with a dot instead of a bar until you start it
+        return if (item.played) null else where
+    }
+    return doorTag(item)
 }
 
 /** The same scores as bare icons in a row, for under the facts line (episodes use their show's scores) */
@@ -265,7 +385,11 @@ internal fun doorFacts(item: BaseItem): String {
     val d = item.data
     val parts =
         if (item.type == BaseItemKind.EPISODE) {
-            listOfNotNull(yearText(item), d.name)
+            // Calm D2: the episode is named on the time-left line, so the facts say how long it is
+            listOfNotNull(
+                d.premiereDate?.year?.toString(),
+                d.runTimeTicks?.ticks?.let(::lengthText),
+            )
         } else {
             listOfNotNull(
                 d.productionYear?.toString(),
@@ -293,7 +417,7 @@ internal fun doorTag(item: BaseItem): String? {
 }
 
 /** "1 h 12 min left" or "40 min left" */
-private fun doorTimeLeft(item: BaseItem): String? {
+internal fun doorTimeLeft(item: BaseItem): String? {
     val total = item.data.runTimeTicks?.ticks ?: return null
     val minutes = (total - item.playbackPosition).inWholeMinutes
     return when {
@@ -311,6 +435,7 @@ private fun doorTimeLeft(item: BaseItem): String? {
 private val LEFT_SHADE
     get() =
         when {
+            GlowfinTheme.calm -> CALM_LEFT
             GlowfinTheme.pieces.flatBackdrop -> SolidColor(GlowfinTheme.look.ink.copy(alpha = .58f))
             GlowfinTheme.look === BluePurpleLook -> GLOWFIN_TINT
             else -> themeShade(GlowfinTheme.look.ink)
@@ -323,6 +448,25 @@ private val GLOWFIN_TINT =
         .38f to Color(14, 30, 78).copy(alpha = .62f),
         .56f to Color(10, 34, 80).copy(alpha = .28f),
         .72f to Color.Transparent,
+    )
+
+/**
+ * Calm H6 (Ben 2026-12-02): plain black behind the words, clear on the right. No colour of its own and no dark band
+ * along the very top.
+ */
+private val CALM_LEFT =
+    Brush.horizontalGradient(
+        0f to Color.Black.copy(alpha = .88f),
+        .3f to Color.Black.copy(alpha = .66f),
+        .62f to Color.Transparent,
+    )
+
+/** ...and the picture fades to black going down, so the rows sit on black */
+private val CALM_BOTTOM =
+    Brush.verticalGradient(
+        .34f to Color.Transparent,
+        .52f to Color.Black.copy(alpha = .75f),
+        .74f to Color.Black,
     )
 
 /** The same shade for the other themes, in the theme's own background colour (Ben 2026-11-28: no purple on Slate or Classic) */
@@ -346,6 +490,19 @@ private val TAG_YELLOW_TEXT = Color(0xFFFFE7B5)
 private const val NEW_DAYS = 7L
 private const val ART_FADE_MS = 400
 private const val ART_GAP_MS = 150L
+private const val CALM_FADE_MS = 200
+private const val CALM_DIM = .12f
+private const val CALM_DIM_BRIGHT = .28f
+
+/** The name's size, and the smaller size for names longer than [LONG_NAME] letters (Ben's H8 rule) */
+private val NAME_SIZE = 34.sp
+private val NAME_LONG_SIZE = 29.sp
+private const val LONG_NAME = 24
+
+/** The story's soft white and the time-left words' near-white */
+private val STORY = Color(0xFFD8DADD)
+private val LEFT_WORDS = Color(0xFFE3E5E8)
+private val LEFT_BAR = 120.dp
 
 /*
  * Glowfin new look, part 3 (Ben approved 2026-11-22): Music, Books and Games land straight on a row too. Their

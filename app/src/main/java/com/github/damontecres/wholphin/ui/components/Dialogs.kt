@@ -70,6 +70,7 @@ import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.playback.BenflixSubtitleFilter
 import com.github.damontecres.wholphin.ui.playback.SimpleMediaStream
 import com.github.damontecres.wholphin.ui.roundMinutes
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.ExceptionHandler
@@ -215,6 +216,8 @@ fun DialogPopup(
     properties: DialogProperties = DialogProperties(),
     elevation: Dp = 1.dp,
     header: (@Composable () -> Unit)? = null,
+    /** Calm hold menu (D6): the held poster, so the menu sits beside it on TV */
+    anchor: HoldAnchor? = null,
 ) {
     var waiting by remember { mutableStateOf(waitToLoad) }
     if (showDialog) {
@@ -233,9 +236,11 @@ fun DialogPopup(
         BenflixPanelDialog(
             onDismissRequest = onDismissRequest,
             properties = properties,
+            anchor = anchor,
         ) {
             DialogPopupContent(
-                title = title,
+                // Beside the poster the menu needs no title: the poster is right there
+                title = if (anchor != null && GlowfinTheme.calm && rememberIsTvHere()) "" else title,
                 header = header,
                 dialogItems = dialogItems,
                 waiting = waiting,
@@ -276,11 +281,13 @@ fun DialogPopupContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        if (title.isNotEmpty()) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         header?.invoke()
         val scope = rememberCoroutineScope()
         val listState = rememberLazyListState()
@@ -755,3 +762,8 @@ fun chooseStream(
             },
     )
 }
+
+@Composable
+private fun rememberIsTvHere(): Boolean =
+    com.github.damontecres.wholphin.ui.touch
+        .rememberIsTv()

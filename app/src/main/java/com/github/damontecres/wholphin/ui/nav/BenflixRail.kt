@@ -944,7 +944,10 @@ private fun RailButton(
                             color =
                                 when {
                                     focused -> OnWhiteText
-                                    on -> Glowfin.Aqua
+
+                                    // Calm H9 (Ben 2026-12-02): your page is white on its dark square
+                                    on -> if (GlowfinTheme.calm) Glowfin.Text else Glowfin.Aqua
+
                                     else -> Glowfin.Dim
                                 },
                             size = ICON * scale,
@@ -957,7 +960,7 @@ private fun RailButton(
                             color =
                                 when {
                                     focused -> OnWhiteText
-                                    on -> Glowfin.Aqua
+                                    on -> if (GlowfinTheme.calm) Glowfin.Text else Glowfin.Aqua
                                     else -> NameColor
                                 },
                             fontSize = BenflixType.body * scale,
@@ -967,6 +970,16 @@ private fun RailButton(
                             modifier = Modifier.weight(1f).railNameFade(),
                         )
                         if (count > 0) CountDot(count, scale, Modifier.railNameFade())
+                        // Calm H10 (Ben 2026-12-02): the page you're on has a small aqua dot in the open menu
+                        if (on && GlowfinTheme.calm) {
+                            Box(
+                                Modifier
+                                    .padding(start = 8.dp)
+                                    .railNameFade()
+                                    .size(8.dp * scale)
+                                    .background(Glowfin.Aqua, CircleShape),
+                            )
+                        }
                     }
                 }
             }
@@ -1435,7 +1448,7 @@ private val RAIL_INSET = 16.dp
 private val RAIL_TILE get() = BenflixShapes.Card
 
 /** Side menu A: the soft aqua square behind the page you're on */
-private val CURRENT_TILE get() = Glowfin.Aqua.copy(alpha = .13f)
+private val CURRENT_TILE get() = if (GlowfinTheme.calm) Glowfin.Raise else Glowfin.Aqua.copy(alpha = .13f)
 
 private val barMark get() = GlowfinTheme.pieces.menuMark == MenuMark.Bar
 
@@ -1492,7 +1505,7 @@ private val FADE_EDGE_TUCKED = 44.dp
 private val FADE_EDGE_OPEN = 56.dp
 
 /** Names that aren't lit (soft white) */
-private val NameColor get() = Glowfin.Text.copy(alpha = .9f)
+private val NameColor get() = if (GlowfinTheme.calm) GlowfinTheme.look.soft else Glowfin.Text.copy(alpha = .9f)
 
 /** Small words on the white pill */
 private val OnWhiteDim get() = if (plainList) BenflixColors.OnFocusFill.copy(alpha = .85f) else Color(0xFF4A4F72)

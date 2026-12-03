@@ -45,6 +45,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 
 /** One tab along the phone's bottom bar */
 data class PhoneTab(
@@ -100,7 +101,8 @@ fun PhoneBottomBar(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(Glowfin.Deep)
+                // Calm H15 (Ben 2026-12-02): a plain black bar with a thin line on top
+                .background(if (GlowfinTheme.calm) Glowfin.Ink else Glowfin.Deep)
                 .drawBehind {
                     drawLine(
                         Glowfin.Line,
@@ -139,7 +141,7 @@ fun PhoneBottomBar(
                                 .width(56.dp)
                                 .height(30.dp)
                                 .then(
-                                    if (on) Modifier.background(Glowfin.GlowAcross, BenflixShapes.Pill) else Modifier,
+                                    if (on && !GlowfinTheme.calm) Modifier.background(Glowfin.GlowAcross, BenflixShapes.Pill) else Modifier,
                                 ),
                     ) {
                         // Glowfin: the tab you're on sits on the glow

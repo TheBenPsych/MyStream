@@ -51,8 +51,8 @@ object BenflixColors {
     /** The focused row in a list or menu */
     val FocusRow: Color get() = KidsLook.palette?.focusRow ?: Glowfin.FocusRow
 
-    /** Dims the page behind a menu (no blur, so it stays quick on older TVs) */
-    val Dim = Color(0xA80B0D1A)
+    /** Dims the page behind a menu (no blur, so it stays quick on older TVs), in the theme's own background colour */
+    val Dim: Color get() = Glowfin.Ink.copy(alpha = .66f)
 
     /** Not on Benflix (Ask for it) */
     val NotHere = Color(0xFF858896)

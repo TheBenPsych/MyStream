@@ -107,9 +107,10 @@ fun Modifier.glowFocus(
                         out to shape.createOutline(Size(size.width + out * 2, size.height + out * 2), layoutDirection, this)
                     }
                 onDrawWithContent {
-                    drawContent()
                     val kids = KidsLook.on
                     val look = GlowfinTheme.look
+                    if (focused && !kids && look.calm) calmShadow(this, shape, layoutDirection)
+                    drawContent()
                     val frameColor = if (kids) null else look.frame
                     if (!focused && frameColor != null) {
                         // A theme's resting frame (Slate), drawn just inside the card's edge
@@ -157,3 +158,35 @@ fun glowBrushFor(size: Size): Brush =
         start = Offset(0f, size.height),
         end = Offset(size.width, 0f),
     )
+
+/**
+ * Calm look (Ben 2026-12-02, H2): a plain dark shadow under the lit card, painted as a few soft outlines below it.
+ * No blur and nothing that keeps running, so it costs the TCL almost nothing. Call it before drawing the card.
+ */
+fun calmShadow(
+    scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+    shape: Shape,
+    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+) = with(scope) {
+    val drop = CALM_SHADOW_DROP.toPx()
+    CALM_SHADOW_STEPS.forEach { (grow, alpha) ->
+        val g = grow.dp.toPx()
+        val o = shape.createOutline(Size(size.width + g * 2, size.height + g * 2), layoutDirection, this)
+        translate(-g, -g + drop) { drawOutline(o, Color.Black.copy(alpha = alpha)) }
+    }
+}
+
+/** Each soft step of the shadow: how far past the card (dp) and how dark */
+private val CALM_SHADOW_STEPS = listOf(10f to .18f, 6f to .26f, 3f to .34f)
+private val CALM_SHADOW_DROP = 8.dp
+
+/** The plain shadow under a lit card on the calm look, read only while drawing ([lit] is looked at then) */
+fun Modifier.calmShadow(
+    shape: Shape,
+    lit: () -> Boolean,
+): Modifier =
+    drawWithCache {
+        onDrawBehind {
+            if (lit() && GlowfinTheme.calm) calmShadow(this, shape, layoutDirection)
+        }
+    }

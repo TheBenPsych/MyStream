@@ -38,10 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -287,24 +291,18 @@ internal fun WideDoor(
     // Speed fix (Ben 2026-11-24, like Wholphin): the words change almost at once (a tiny settle so racing
     // along a row stays smooth); only the wallpaper keeps the half-second wait so the screen doesn't flash.
     val focused = remember { mutableStateOf<BaseItem?>(null) }
-    // Speed check (Ben 2026-11-28): these two are only read inside the top's own words and art, so stopping on a
-    // poster rebuilds just those and not the whole page around them
+    // Speed check (Ben 2026-11-28): these are only read inside the top's own words and art, so stopping on a
+    // poster rebuilds just those and not the whole page around them.
+    // Calm Home H7 (Ben 2026-12-02): the name changes the moment you move; the facts, story and picture change
+    // together once you stop, so words and picture never disagree.
     val shownState = remember { mutableStateOf<BaseItem?>(null) }
-    val shownArtState = remember { mutableStateOf<BaseItem?>(null) }
+    val shownArtState = shownState
     var shown by shownState
-    var shownArt by shownArtState
     LaunchedEffect(Unit) {
         snapshotFlow { focused.value }.collectLatest { item ->
             if (item == null) return@collectLatest
-            if (shown == null) {
-                shown = item
-                shownArt = item
-            } else {
-                delay(WORDS_DELAY_MS)
-                shown = item
-                delay(PREVIEW_DELAY_MS - WORDS_DELAY_MS)
-                shownArt = item
-            }
+            if (shown != null) delay(REST_DELAY_MS)
+            shown = item
         }
     }
     // Before anything is focused (or on a touch screen), describe the first poster
@@ -316,7 +314,6 @@ internal fun WideDoor(
         if (shown != null && shown?.id !in onPage) {
             focused.value = null
             shown = null
-            shownArt = null
         }
     }
 
@@ -403,10 +400,10 @@ internal fun WideDoor(
         // locked while the rows move, so the page never jumps. About half the screen, like the approved design.
         val topHeight =
             if (topFree && !easy) {
-                // Ben 2026-11-24 (idea A, "Rows sit low"): the words stay at the top and the first row sits at the
-                // bottom of the screen, so a band of wallpaper shows between them. The next row no longer peeks in.
-                val firstRow = ROW_NAME_HEIGHT + posterWidth / POSTER_RATIO + LOW_ROW_BOTTOM
-                (maxHeight - firstRow).coerceAtLeast(FREE_TOP_HEIGHT)
+                // Calm Home H8 (Ben 2026-12-02): the top has one fixed size and the top of the next row always peeks in
+                // under the first one. A long name, a 2-line story or a tag can never push the rows down.
+                val rowBlock = ROW_NAME_HEIGHT + posterWidth / POSTER_RATIO + ROW_GAP
+                (maxHeight - rowBlock - NEXT_ROW_PEEK).coerceIn(FREE_TOP_MIN, FREE_TOP_MAX)
             } else {
                 (maxHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp) + (if (easy) 0.dp else SCORE_ROW)
             }
@@ -422,8 +419,9 @@ internal fun WideDoor(
             shadeFrom = if (topFree && !easy) LOW_ROWS_SHADE_FROM else BOTTOM_SHADE_FROM,
         )
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(topHeight)) {
+            Box(Modifier.fillMaxWidth().height(topHeight).clipToBounds()) {
                 ShownInfo(
+                    name = focused,
                     shown = shownState,
                     onPage = onPage,
                     first = first,
@@ -440,7 +438,7 @@ internal fun WideDoor(
                     state = columnState,
                     contentPadding = PaddingValues(bottom = 48.dp),
                     // Ben: a little more room between rows so the next row only just peeks in
-                    verticalArrangement = Arrangement.spacedBy(if (isTv && !easy) 14.dp else 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isTv && !easy) ROW_GAP else 20.dp),
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -467,6 +465,8 @@ internal fun WideDoor(
                                     focusRequester = if (row.key == targetRow) restore else null,
                                     focusIndex = targetIndex,
                                     scrollKey = if (row.key == targetRow) topRequest else 0,
+                                    // Calm Home D4 (Ben 2026-12-02): the rows you're not on are a little darker
+                                    dim = { rowsHaveFocus && focusedKey != null && focusedKey != row.key },
                                     onClick = onClick,
                                     onSeeAll = { onSeeAll(row) },
                                     onFocus = { index, item ->
@@ -500,9 +500,10 @@ private fun ShownArt(
     DoorArt(item = item, pageHeight = pageHeight, onBright = onBright, shadeFrom = shadeFrom)
 }
 
-/** The words about the poster you stopped on */
+/** The words about the poster you stopped on (the name follows [name], the poster you're on right now) */
 @Composable
 private fun ShownInfo(
+    name: State<BaseItem?>,
     shown: State<BaseItem?>,
     onPage: Set<UUID>,
     first: BaseItem?,
@@ -510,8 +511,27 @@ private fun ShownInfo(
     brightArt: Boolean,
     modifier: Modifier,
 ) {
-    val item = shown.value?.takeIf { it.id in onPage } ?: first ?: return
-    DoorInfo(item = item, easy = easy, brightArt = brightArt, modifier = modifier)
+    val item = shown.value?.takeIf { it.id in onPage } ?: first
+    if (item == null) {
+        TopWaiting(modifier)
+        return
+    }
+    val now = name.value?.takeIf { it.id in onPage } ?: item
+    DoorInfo(item = item, easy = easy, brightArt = brightArt, modifier = modifier, name = now.title.orEmpty())
+}
+
+/**
+ * Calm H13 (Ben 2026-12-02): while Home loads, dark grey bars stand where the name, facts and story will be, in the
+ * page's own shape. No spinner, nothing moving.
+ */
+@Composable
+private fun TopWaiting(modifier: Modifier) {
+    val shape = RoundedCornerShape(6.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+        listOf(300.dp to 34.dp, 240.dp to 16.dp, 120.dp to 14.dp, 420.dp to 14.dp, 360.dp to 14.dp).forEach { (w, h) ->
+            Box(Modifier.width(w).height(h).background(BenflixColors.Raised, shape))
+        }
+    }
 }
 
 /** A row on the page: one that has loaded, or a grey placeholder for one still loading */
@@ -608,6 +628,8 @@ internal fun DoorRow(
     scrollKey: Int = 0,
     /** Request cards (Trending, not on Glowfin) open their own page */
     onOpen: (Destination) -> Unit = {},
+    /** Calm Home D4: true while the remote is on another row (looked at only while drawing) */
+    dim: (() -> Boolean)? = null,
 ) {
     val listState =
         rememberLazyListState(
@@ -620,6 +642,7 @@ internal fun DoorRow(
     }
     // Up and Down come back to the poster you were on in this row (the first one when the row is new to you)
     val spot = rememberRowSpot(startIndex)
+    val rowNameSize = if (showName) BenflixType.lead else BenflixType.rowName
     // TV: the row name always comes into view with the posters (Ben: the Top 10 name was cut off)
     Column(
         modifier =
@@ -648,11 +671,16 @@ internal fun DoorRow(
                     }
                 },
             color = BenflixColors.Text,
-            fontSize = BenflixType.lead,
-            fontWeight = FontWeight.Bold,
+            // Calm H5 (Ben 2026-12-02): row names in medium, not bold
+            fontSize = rowNameSize,
+            lineHeight = rowNameSize * 1.25f,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = side, end = side, bottom = 8.dp),
+            modifier =
+                Modifier
+                    .padding(start = side, end = side, bottom = 8.dp)
+                    .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
         )
         // TV: the row keeps a little room under its posters for the logo stripes. That room sits in the gap that was
         // already between rows (the row still reports its old height), so no row moved.
@@ -662,10 +690,21 @@ internal fun DoorRow(
             state = listState,
             contentPadding = PaddingValues(start = side, end = side, bottom = room),
             modifier =
-                Modifier.layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    layout(placeable.width, (placeable.height - room.roundToPx()).coerceAtLeast(0)) { placeable.place(0, 0) }
-                },
+                Modifier
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, (placeable.height - room.roundToPx()).coerceAtLeast(0)) { placeable.place(0, 0) }
+                    }.then(
+                        if (dim != null) {
+                            // One dark layer over the whole row, not a filter on every poster (cheap on the TCL)
+                            Modifier.drawWithContent {
+                                drawContent()
+                                if (dim()) drawRect(Color.Black.copy(alpha = DIM_POSTERS))
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
             // Glowfin T1: each Top 10 number has its own box beside its poster, so the posters keep a gap too
             horizontalArrangement = Arrangement.spacedBy(if (row.style == DoorRowStyle.TOP10) 14.dp else 12.dp),
         ) {
@@ -876,18 +915,29 @@ private val PHONE_EASY_POSTER = 170.dp
 
 /** How much of the screen the top (the words about the card you're on) takes, from the very top */
 private const val TOP_SHARE = 0.52f
-private const val PREVIEW_DELAY_MS = 500L
-private const val WORDS_DELAY_MS = 100L
+
+/** Calm H7 + H14: the facts, story and picture wait this long after you stop, then change together */
+private const val REST_DELAY_MS = 350L
+
+/** Calm D4: how much the rows you're not on are darkened, and their names */
+private const val DIM_POSTERS = .38f
+private const val DIM_NAME = .55f
 
 /** Home on TV (Ben 2026-11-24, side menu A): the words start near the top and the first row sits right under them */
-private val FREE_WORDS_TOP = 16.dp
-private val FREE_TOP_HEIGHT = 204.dp
+private val FREE_WORDS_TOP = 26.dp
 
-/** A row's name line (lead text + its 8dp gap) above the posters */
-private val ROW_NAME_HEIGHT = 32.dp
+/** Calm H8: the fixed top's smallest and largest size (a 960x540 TV gets about 238) */
+private val FREE_TOP_MIN = 232.dp
+private val FREE_TOP_MAX = 300.dp
 
-/** Room left under the low first row on Home (the focus stripes sit in it) */
-private val LOW_ROW_BOTTOM = 16.dp
+/** Calm H8: how much of the next row always shows (its name and the top of its posters) */
+private val NEXT_ROW_PEEK = 70.dp
+
+/** A row's name line (row name text + its 8dp gap) above the posters */
+private val ROW_NAME_HEIGHT = 36.dp
+
+/** The gap between rows on TV */
+private val ROW_GAP = 14.dp
 
 /** Room for the row of score icons under the year and time (Ben 2026-11-24) */
 private val SCORE_ROW = 26.dp

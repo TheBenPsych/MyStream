@@ -75,6 +75,11 @@ data class ThemeLook(
     val flatBackdrop: Boolean = false,
     /** A hard coloured edge down the right and bottom of the lit card, like a drop shadow with no blur (Neon) */
     val edge: Color? = null,
+    /**
+     * Calm redesign (Ben 2026-12-02, batch 1): a plain shadow under the lit card instead of a glow, no logo stripes
+     * under it, grey Top 10 numbers, a quiet side menu and plain words with an aqua line for time left
+     */
+    val calm: Boolean = false,
 )
 
 /**
@@ -114,6 +119,43 @@ val BluePurpleLook =
         card = RoundedCornerShape(10.dp),
         panel = RoundedCornerShape(16.dp),
         button = RoundedCornerShape(percent = 50),
+    )
+
+/**
+ * Calm Glowfin (Ben 2026-12-02, calm redesign batch 1): a pure black page, dark grey panels and buttons, white and
+ * soft grey words, and aqua only for progress, the tab you're on and small dots. The thing the remote is on is
+ * white (a white outline on posters, a white fill on buttons), with a plain shadow and no glow. Nothing grows.
+ */
+val CalmLook =
+    ThemeLook(
+        ink = Color(0xFF000000),
+        deep = Color(0xFF121314),
+        raise = Color(0xFF1C1D1F),
+        line = Color(0xFF24262A),
+        focusRow = Color(0xFF2A2C30),
+        text = Color(0xFFF2F3F5),
+        soft = Color(0xFFA7ABB2),
+        dim = Color(0xFF6E737B),
+        glowA = Color(0xFF3FD8F0),
+        glowB = Color(0xFF3FD8F0),
+        glowC = Color(0xFF3FD8F0),
+        fillMid = Color(0xFF3A3D42),
+        focus = Color.White,
+        accent = Color(0xFF3FD8F0),
+        onAccent = Color(0xFF000000),
+        outline = Color.White,
+        focusFill = Color.White,
+        onFocusFill = Color(0xFF000000),
+        area = Color(0xFFF2F3F5),
+        onArea = Color(0xFF000000),
+        small = RoundedCornerShape(6.dp),
+        card = RoundedCornerShape(8.dp),
+        panel = RoundedCornerShape(14.dp),
+        button = RoundedCornerShape(8.dp),
+        halo = false,
+        tabs = TabStyle.Underline,
+        flatBackdrop = false,
+        calm = true,
     )
 
 /** Sunset (Ben 2026-11-27): the same Glowfin shapes in rose > orange > gold on a warm dark background */
@@ -362,7 +404,15 @@ class ThemeChoice(
 
 val ThemeChoices =
     listOf(
-        ThemeChoice(GlowfinLook.LOOK_BLUE_PURPLE, "glowfin", "Blue-purple", "Glowfin as you know it", BluePurpleLook),
+        // Calm redesign (Ben 2026-12-02): the calm look is Glowfin's own now; the earlier night blue stays as a choice
+        ThemeChoice(GlowfinLook.LOOK_BLUE_PURPLE, "glowfin", "Glowfin", "Calm black with one aqua", CalmLook),
+        ThemeChoice(
+            GlowfinLook.LOOK_NIGHT_BLUE,
+            "nightblue",
+            "Night blue",
+            "The earlier Glowfin: night blue with a violet-aqua glow",
+            BluePurpleLook,
+        ),
         ThemeChoice(GlowfinLook.LOOK_SUNSET, "sunset", "Sunset", "Rose, orange and gold on a warm dark", SunsetLook),
         ThemeChoice(GlowfinLook.LOOK_OCEAN, "ocean", "Ocean", "Teal, sea green and lime on a deep sea dark", OceanLook),
         ThemeChoice(GlowfinLook.LOOK_BERRY, "berry", "Berry", "Purple and pink on a plum dark", BerryLook),
@@ -373,13 +423,16 @@ val ThemeChoices =
         ThemeChoice(GlowfinLook.LOOK_NEON, "neon", "Neon", "Arcade night: cyan and pink with framed cards", NeonLook),
     )
 
-/** The theme for a saved pick (anything this version doesn't know shows as Blue-purple) */
+/** The theme for a saved pick (anything this version doesn't know shows as Glowfin) */
 fun GlowfinLook.toChoice(): ThemeChoice = ThemeChoices.firstOrNull { it.choice == this } ?: ThemeChoices.first()
 
 /** The theme in use. Changing [look] redraws everything that reads a colour or corner. */
 object GlowfinTheme {
-    var look by mutableStateOf(BluePurpleLook)
+    var look by mutableStateOf(CalmLook)
 
     /** The theme whose piece styles apply: Kids always keeps Glowfin's own pieces */
     val pieces: ThemeLook get() = if (KidsLook.on) BluePurpleLook else look
+
+    /** The calm look is in use (never on Kids, which keeps its own look until its own batch) */
+    val calm: Boolean get() = pieces.calm
 }
