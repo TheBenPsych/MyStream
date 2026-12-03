@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -85,6 +86,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
@@ -116,6 +118,23 @@ private fun LobbyCards(
                             .then(
                                 if (name != null) {
                                     Modifier.background(Glowfin.Raise, shape)
+                                } else if (GlowfinTheme.calm) {
+                                    // Calm W5 (Ben 2026-12-02): open spots are a soft dashed outline
+                                    Modifier.drawBehind {
+                                        drawRoundRect(
+                                            color = Glowfin.Line,
+                                            cornerRadius =
+                                                androidx.compose.ui.geometry
+                                                    .CornerRadius(14.dp.toPx()),
+                                            style =
+                                                androidx.compose.ui.graphics.drawscope.Stroke(
+                                                    width = 1.5.dp.toPx(),
+                                                    pathEffect =
+                                                        androidx.compose.ui.graphics.PathEffect
+                                                            .dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
+                                                ),
+                                        )
+                                    }
                                 } else {
                                     Modifier.border(2.dp, Glowfin.Line, shape)
                                 },
@@ -129,7 +148,13 @@ private fun LobbyCards(
                             contentDescription = null,
                             modifier = Modifier.size(if (isTv) 64.dp else 40.dp).clip(CircleShape),
                         )
-                        Text(name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Glowfin.Text, maxLines = 1)
+                        Text(
+                            name,
+                            fontSize = 18.sp,
+                            fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.SemiBold,
+                            color = Glowfin.Text,
+                            maxLines = 1,
+                        )
                     } else {
                         Text("Open spot", fontSize = 16.sp, color = Glowfin.Dim)
                         Text("Join party on a phone", fontSize = 13.sp, color = Glowfin.Dim, textAlign = TextAlign.Center)
@@ -151,6 +176,13 @@ fun PartyHostScreen(
     LaunchedEffect(kind) { viewModel.setup(kind) }
     val ui by viewModel.ui.collectAsState()
     val isTv = rememberIsTv()
+    // Calm W9 Quick Join: phones hear this party waits for players
+    com.github.damontecres.wholphin.ui.games.QuickJoinHost(
+        waiting = ui.phase == PartyPhase.LOBBY,
+        kind = "party",
+        game = ui.kind.title,
+        kidsOk = true,
+    )
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier =
@@ -367,7 +399,11 @@ private fun Over(
 @Composable
 private fun Scoreboard(players: List<PartyPlayer>) {
     Panel {
-        Text("SCORES", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = .6f))
+        if (GlowfinTheme.calm) {
+            Text("Scores", fontSize = 16.sp, color = Glowfin.Dim)
+        } else {
+            Text("SCORES", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = .6f))
+        }
         players.sortedByDescending { it.score }.forEachIndexed { i, p ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -376,7 +412,12 @@ private fun Scoreboard(players: List<PartyPlayer>) {
                     color = Color.White.copy(alpha = if (p.away) .5f else 1f),
                     modifier = Modifier.weight(1f),
                 )
-                Text("${p.score}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    "${p.score}",
+                    fontSize = 20.sp,
+                    fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.Bold,
+                    color = Color.White,
+                )
             }
         }
     }
@@ -467,6 +508,14 @@ fun PartyJoinScreen(
     DisposableEffect(client) {
         client.start()
         onDispose { client.stop() }
+    }
+    // Quick Join: the phone tapped Join on the bar, so it joins that TV as soon as it shows up
+    LaunchedEffect(tvs) {
+        if (view == null) {
+            com.github.damontecres.wholphin.services.QuickJoin
+                .pickTv(tvs) { it.name }
+                ?.let { client.join(it) }
+        }
     }
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),

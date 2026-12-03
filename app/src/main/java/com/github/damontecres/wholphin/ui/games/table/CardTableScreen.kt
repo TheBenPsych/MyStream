@@ -62,6 +62,13 @@ fun CardTablePage(
     }
     LaunchedEffect(game) { viewModel.setup(game, me) }
     val ui by viewModel.ui.collectAsState()
+    // Calm W9 Quick Join: phones hear this table waits for players (Kids profiles only for kid-friendly games)
+    com.github.damontecres.wholphin.ui.games.QuickJoinHost(
+        waiting = ui.phase == TablePhase.LOBBY,
+        kind = "party",
+        game = game.title,
+        kidsOk = game.kids,
+    )
     when (ui.phase) {
         TablePhase.LOBBY -> CardLobby(ui, viewModel, leave)
         else -> CardTable(ui, viewModel, leave)
@@ -159,7 +166,8 @@ private fun CardTable(
     redrawOn(ui.version)
     val tvSeat = ui.seats.indexOfFirst { it.kind == SeatKind.TV }
     val turnSeat = ui.seats.indices.firstOrNull { g.turn(it) != null }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF0B0D1A))) {
+    val pageColour = if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) Color.Black else Color(0xFF0B0D1A)
+    BoxWithConstraints(Modifier.fillMaxSize().background(pageColour)) {
         val handH = if (tvSeat >= 0) minOf(maxHeight * .36f, 200.dp) else 0.dp
         Column(Modifier.fillMaxSize()) {
             Felt(ui, g, turnSeat, Modifier.fillMaxWidth().weight(1f).padding(10.dp))

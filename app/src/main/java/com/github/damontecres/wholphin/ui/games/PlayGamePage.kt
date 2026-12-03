@@ -328,6 +328,48 @@ internal fun GameCard(
     modifier: Modifier = Modifier,
     highlight: Boolean = false,
 ) {
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+        // Calm W4 (Ben 2026-12-02): one plain dark card over the game, no glow: the score big in white, the rest grey
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier =
+                modifier
+                    .padding(16.dp)
+                    .widthIn(max = 520.dp)
+                    .background(
+                        com.github.damontecres.wholphin.ui.theme.Glowfin.Deep
+                            .copy(alpha = .96f),
+                        BenflixShapes.Panel,
+                    ).padding(horizontal = 40.dp, vertical = 26.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = BenflixType.lead,
+                fontWeight = FontWeight.Medium,
+                color = BenflixColors.Soft,
+                textAlign = TextAlign.Center,
+            )
+            lines.forEachIndexed { i, line ->
+                Text(
+                    line,
+                    fontSize = if (i == 0) BenflixType.hero else BenflixType.body,
+                    fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (i == 0) Color.White else BenflixColors.Soft,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Text(howTo, fontSize = BenflixType.body, color = BenflixColors.Soft, textAlign = TextAlign.Center)
+            Text(
+                text = prompt,
+                fontSize = BenflixType.body,
+                fontWeight = FontWeight.Medium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),

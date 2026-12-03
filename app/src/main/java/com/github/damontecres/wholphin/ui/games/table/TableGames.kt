@@ -287,8 +287,9 @@ class TableViewModel
 
 /** The colours the Table games share */
 internal object TableColors {
-    val Felt = Color(0xFF0F4A56)
-    val FeltEdge = Color(0xFF0B3640)
+    // Calm W6 (Ben 2026-12-02): a very dark green table instead of bright felt, so the white cards stand out
+    val Felt: Color get() = if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) Color(0xFF0D2A1F) else Color(0xFF0F4A56)
+    val FeltEdge: Color get() = if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) Color(0xFF0A1F17) else Color(0xFF0B3640)
     val P1 = Color(0xFF3FE0E8)
     val P2 = Color(0xFFE2607A)
     val Gold = Color(0xFFFFC94D)

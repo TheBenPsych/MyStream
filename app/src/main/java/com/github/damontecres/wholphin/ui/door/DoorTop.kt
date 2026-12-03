@@ -661,10 +661,13 @@ internal fun <T> CoverDoorTop(
         val room = (maxWidth - coverWidth - edge * 2 - 32.dp).coerceAtLeast(200.dp)
         CoverWords(
             words,
-            Modifier
-                .align(Alignment.TopStart)
-                .padding(start = edge, top = overlap + 2.dp)
-                .width(room.coerceAtMost(560.dp)),
+            // Calm W1/U7: the short strips with no corner cover keep the story to one line
+            storyLines = if (calm && !showCover) 1 else 2,
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = edge, top = overlap + 2.dp)
+                    .width(room.coerceAtMost(560.dp)),
         )
     }
 }
@@ -673,6 +676,7 @@ internal fun <T> CoverDoorTop(
 private fun CoverWords(
     words: CoverTopWords,
     modifier: Modifier,
+    storyLines: Int = 2,
 ) {
     // Calm: the Home top's words: white name, grey facts in normal weight, light story
     val calm = GlowfinTheme.calm
@@ -722,7 +726,7 @@ private fun CoverWords(
                 fontSize = BenflixType.small,
                 lineHeight = BenflixType.small * 1.35f,
                 style = TextStyle(shadow = SOFT_EDGE),
-                maxLines = 2,
+                maxLines = storyLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }

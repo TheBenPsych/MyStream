@@ -45,6 +45,14 @@ fun EmberPhoneScreen(vm: EmberViewModel) {
         client.start()
         onDispose { client.stop() }
     }
+    // Quick Join: the phone tapped Join on the bar, so it joins that TV as soon as it shows up
+    LaunchedEffect(tvs) {
+        if (view == null) {
+            com.github.damontecres.wholphin.services.QuickJoin
+                .pickTv(tvs) { it.name }
+                ?.let { client.join(it) }
+        }
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier =

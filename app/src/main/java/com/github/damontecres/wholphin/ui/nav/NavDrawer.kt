@@ -853,6 +853,15 @@ fun NavDrawer(
                                         end = if (destination.fullBleed() && destination !is Destination.Requests) 0.dp else 8.dp,
                                     ),
                         )
+                        // Calm W9 Quick Join: a slim Join bar while a TV game waits for players (not on Games,
+                        // which shows its own Join card, or inside a game)
+                        if (destination !is Destination.Games &&
+                            destination !is Destination.PartyJoin &&
+                            destination !is Destination.EmberRoad
+                        ) {
+                            com.github.damontecres.wholphin.ui.games
+                                .QuickJoinBar()
+                        }
                         // Benflix music: a slim bar along the bottom while music plays
                         if (destination !is Destination.NowPlaying) {
                             com.github.damontecres.wholphin.ui.music

@@ -3879,3 +3879,11 @@ html.calm:not(.kids) .poster.bk .prog i { background: var(--aqua); }
 html.calm:not(.kids) .bkhome .poster.bk { width: 150px; }
 html.calm:not(.kids) .mtitle, html.calm:not(.kids) .mhero-words b { font-weight: 600; }
 html.calm:not(.kids) .mkick { color: var(--ink3); letter-spacing: 0; text-transform: none; font-weight: 400; }
+
+/* ===== Calm Games (batch 9, Ben 2026-12-02): W1-W9 ===== */
+html.calm:not(.kids) .ct-felt { background: #0D2A1F !important; border-color: #0A1F17 !important; }
+html.calm:not(.kids) .roulette .rl-card { background: var(--raise); border: 0; }
+html.calm:not(.kids) .roulette .rl-card.landed { box-shadow: 0 0 0 2px #fff inset; }
+html.calm:not(.kids) .roulette .rl-card b { font-weight: 500; }
+html.calm:not(.kids) .poster.gm .cap .nm { font-weight: 500; }
+html.calm:not(.kids) .tile2 { box-shadow: none; }

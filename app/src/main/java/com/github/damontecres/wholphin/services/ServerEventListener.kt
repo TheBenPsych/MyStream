@@ -191,6 +191,14 @@ class ServerEventListener
                                         GeneralCommandType.DISPLAY_MESSAGE,
                                         GeneralCommandType.SEND_STRING,
                                         -> {
+                                            // Calm W9: Quick Join (a TV game waiting for players)
+                                            if (QuickJoin.onMessage(
+                                                    message.data?.arguments,
+                                                    com.github.damontecres.wholphin.ui.touch.isTvKnown,
+                                                )
+                                            ) {
+                                                return@onEach
+                                            }
                                             // Benflix "Type on your phone for the TV"
                                             if (RemoteKeys.onMessage(
                                                     message.data?.arguments,
