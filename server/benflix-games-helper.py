@@ -98,6 +98,11 @@ try:  # Anime movies go into their show's Specials, plus Missing pieces and fill
 except ImportError:
     specials = None
 
+try:  # Watch order on every title page (anime MAL first, movie series, ready-made orders) with tracking, in benflix_watchorder.py
+    import benflix_watchorder as watchorder
+except ImportError:
+    watchorder = None
+
 try:  # Specials and bonus videos for shows: labels, pack hunting and sorting, in benflix_extras.py
     import benflix_extras as extras
 except ImportError:
@@ -1765,6 +1770,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise HelperError(503, "Specials & bonus isn't on the server yet. It arrives with Tower's next hourly update.")
                 status, answer = extras.route(method, path, query, self.read_json, is_admin, is_kids)
                 return self.send(status, answer)
+            if path == "/api/watchorder":
+                # Title pages: the Watch order tab, with where you are in it (everyone signed in; Kids can't ask)
+                if watchorder is None:
+                    raise HelperError(503, "Watch order isn't on the server yet. It arrives with Tower's next hourly update.")
+                status, answer = watchorder.route(method, path, query, token, user_id, is_kids)
+                return self.send(status, answer)
             if path.startswith("/api/specials/"):
                 # Anime shows: Missing pieces, filler labels, Get (everyone signed in; Kids can't Get)
                 if specials is None:
@@ -2945,6 +2956,14 @@ if __name__ == "__main__":
             tools,
             _seerr_link,
             _seerr,
+        )
+    if watchorder is not None:
+        watchorder.start(
+            jellyfin_call,
+            lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
+            _seerr_link,
+            _seerr,
+            specials,
         )
     if onepace is not None:
         onepace.start(

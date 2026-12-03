@@ -476,13 +476,15 @@ private fun countdownText(info: AniListInfo?): String? {
 fun AnimeRows(
     series: BaseItem,
     modifier: Modifier = Modifier,
+    /** Calm T7: false once the Watch order tab shows the movies in their place in the story */
+    withMovies: Boolean = true,
 ) {
     val viewModel = animeExtras(series)
     val state by viewModel.state.collectAsState()
     if (!state.isAnime) return
     val info = state.info
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = modifier) {
-        if (state.movies.isNotEmpty()) {
+        if (withMovies && state.movies.isNotEmpty()) {
             ItemRow(
                 title = "Watch order: movies",
                 items = state.movies,

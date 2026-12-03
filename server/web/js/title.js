@@ -27,10 +27,16 @@
     const kidsHide = (id) => kids && KIDS_HIDE.includes(id);
     // Glowfin D1 (Ben 2026-11-18): opts.rows = no tab line, the story sits under the info line and every tab is a
     // row underneath, one after another (Overview becomes "About" near the end)
-    const rows = !!opts.rows;
+    // Calm title pages (batch 5, Ben 2026-12-03): opts.calmTabs turns the rows back into plain word tabs (Episodes,
+    // Watch order, Bonus, More like this, About). A tab with `under` sits inside another tab's pane (Cast inside About).
+    // Every tab still loads straight away (each once) and an empty one hides its word, so Watch order only shows up
+    // once Tower has an order for this title.
+    const calm = !!opts.rows && !!opts.calmTabs && !!(B.calmLayout && B.calmLayout());
+    const rows = !!opts.rows && !calm;
+    const listed = !!opts.rows;
     // Books (B1): opts.aboutFirst puts "About this book" (opts.aboutName) right under the buttons, story in big text
     const about = { name: opts.aboutName || "About", id: "tpOverview", keep: true };
-    const tabs = rows
+    const tabs = listed
       ? (opts.aboutFirst ? [about, ...(opts.tabs || [])] : [...(opts.tabs || []), about]).filter((t) => !t.skip)
       : [{ name: "Overview", id: "tpOverview", keep: true }, ...(opts.tabs || [])].filter((t) => !t.skip);
     if (opts.overviewFirst === false) {
@@ -47,7 +53,7 @@
     };
     const chips = kids ? [] : (opts.chips || []).filter(Boolean);
     // Glowfin details pages ("fresh" pick, 2026-11-22): on rows pages the age rating moves into the score pill
-    const meta = [opts.rating && !kids && !rows ? `<span class="rate">${esc(opts.rating)}</span>` : "", ...(opts.info || []).filter(Boolean).map((x) => `<span>${esc(x)}</span>`)].filter(Boolean).join("");
+    const meta = [opts.rating && !kids && !listed ? `<span class="rate">${esc(opts.rating)}</span>` : "", ...(opts.info || []).filter(Boolean).map((x) => `<span>${esc(x)}</span>`)].filter(Boolean).join("");
     // Covers (games, books, albums, people): the cover blurred big behind everything (no more tinted box), and
     // the cover itself on the right at its own real shape (never cropped). Title and words stay on the left.
     const coverUrl = opts.cover && opts.cover.url ? String(opts.cover.url).replace(/"/g, "%22") : "";
@@ -57,20 +63,23 @@
     // The whole story on the left, Details (studio, released, the file for you) on the right; one under the other on phones
     const overview = `${rows ? `<h3 class="tp-h">${esc(about.name)}</h3>` : ""}<div class="tp-ov"><div class="tp-ovl">${rows ? (opts.aboutStory ? `<div class="ov tp-about">${esc(opts.aboutStory)}</div>` : "") : `<div class="ov">${esc(opts.story || "")}</div>`}
       <div class="scores tp-strip">${opts.strip || ""}</div>${opts.overviewExtra || ""}</div><div class="tp-ovr" id="tpOvDetails"></div></div>`;
-    B.page().innerHTML = B.top("") + `<div class="details tp ${rows ? "tp-rows" : ""}" style="--door:${opts.color || "var(--ink)"}">
+    // A pane, with any calm tabs that sit inside it ("under") added after its own words
+    const paneHtml = (t) => `<div class="tp-pane" id="${t.id}" hidden>${t.id === "tpOverview" ? overview : t.html || ""}${calm ? tabs.filter((x) => x.under === t.id).map((x) => `<div class="tp-sub" id="${x.id}">${x.html || ""}</div>`).join("") : ""}</div>`;
+    const tabWords = tabs.filter((t) => !(calm && t.under));
+    B.page().innerHTML = B.top("") + `<div class="details tp ${rows ? "tp-rows" : ""}${calm ? " tp-calm" : ""}" style="--door:${opts.color || "var(--ink)"}">
       <div class="tp-hero ${opts.cover ? "covered" : ""}" style="${opts.picture ? `background-image:url('${opts.picture}')` : ""}">${pic}
         <div class="main">
           <div class="tp-name">${opts.kicker ? `<span class="tp-kick">${esc(opts.kicker)}</span>` : ""}${opts.logo ? `<img class="tp-logo" id="tpLogo" src="${esc(opts.logo)}" alt="${esc(opts.title || "")}" hidden>` : ""}<h1 class="t">${esc(opts.title || "")}</h1>${opts.original && opts.original !== opts.title ? `<div class="t2">${esc(opts.original)}</div>` : opts.tagline && !kids ? `<div class="t2 tp-tag">${esc(opts.tagline)}</div>` : ""}<i class="tp-line"></i></div>
           <div class="meta">${meta}${opts.infoExtra || ""}</div>
-          ${rows && !kids && (opts.rating || opts.scores) ? B.scoreIcons(opts.rating, opts.scores, "tp-icons") : ""}
+          ${listed && !kids && (opts.rating || opts.scores) ? B.scoreIcons(opts.rating, opts.scores, "tp-icons") : ""}
           ${chips.length ? `<div class="tp-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
           ${rows ? `<button type="button" class="tp-story tp-open" id="tpStory">${opts.story ? `<span class="tp-st">${esc(opts.story)}</span>` : ""}<b>Story and details ›</b></button>` : ""}
           <div class="btns">${buttons.map(btn).join("")}</div>
           <div class="tp-why" id="tpWhy">${esc(opts.status || "")}</div>
-          <div class="tp-tabs" role="tablist" ${rows ? "hidden" : ""}>${tabs.map((t) => `<button role="tab" class="tp-tab" data-tab="${t.id}">${esc(t.name)}</button>`).join("")}</div>
+          <div class="tp-tabs" role="tablist" ${rows ? "hidden" : ""}>${tabWords.map((t) => `<button role="tab" class="tp-tab" data-tab="${t.id}">${esc(t.name)}</button>`).join("")}</div>
         </div>
       </div>
-      <div class="tp-panes">${tabs.map((t) => `<div class="tp-pane" id="${t.id}" hidden>${t.id === "tpOverview" ? overview : t.html || ""}</div>`).join("")}</div>
+      <div class="tp-panes">${tabWords.map(paneHtml).join("")}</div>
       ${buttons[0] ? `<div class="tp-bar" id="tpBar" hidden><b>${esc(opts.title || "")}</b><span class="dim">${esc(buttons[0].note || opts.status || "")}</span>${btn(Object.assign({}, buttons[0], { id: "" }), 0)}</div>` : ""}
     </div>`;
     B.wireTop();
@@ -80,7 +89,7 @@
     // Ben 2026-11-24 (missing logos): no logo, or one that won't load, asks Tower to find one. Tower says if Jellyfin
     // has a working one, or puts on the best English one from TMDB / TheTVDB / Fanart.tv (never replacing a good one).
     const findLogo = () => {
-      if (!rows || !opts.logoId || B._logoAsked?.has(opts.logoId)) return;
+      if (!listed || !opts.logoId || B._logoAsked?.has(opts.logoId)) return;
       (B._logoAsked = B._logoAsked || new Set()).add(opts.logoId);
       B.call("POST", `api/posters/logo?id=${encodeURIComponent(opts.logoId)}`).then((r) => {
         if (!r || !r.has || !document.body.contains(root)) return;
@@ -103,7 +112,7 @@
         if (!logo.naturalWidth || !logo.naturalHeight) { logo.remove(); return findLogo(); }
         logo.hidden = false;
         // A logo drawn in a dark colour is drawn in white, like the rest of the words (Ben 2026-11-22)
-        if (rows) { const l = B.tpLight(logo); if (l != null && l < 0.3) logo.classList.add("tp-logo-white"); }
+        if (listed) { const l = B.tpLight(logo); if (l != null && l < 0.3) logo.classList.add("tp-logo-white"); }
         const h1 = root.querySelector(".tp-name .t"); if (h1) h1.classList.add("tp-hid");
       };
       if (logo.complete && logo.naturalWidth) fit(); else { logo.addEventListener("load", fit); logo.addEventListener("error", () => { logo.remove(); findLogo(); }); }
@@ -119,7 +128,7 @@
       });
     }
     // A very bright picture is turned down a little and the words get a faint edge (Ben 2026-11-22)
-    if (rows && opts.picture && !opts.cover) {
+    if (listed && opts.picture && !opts.cover) {
       const im = new Image();
       im.onload = () => { const l = B.tpLight(im); if (l != null && l > 0.62) root.classList.add("tp-bright"); };
       im.src = opts.picture;
@@ -149,12 +158,12 @@
     });
     // Tabs: load the first time, hide empty ones
     const loaded = new Set();
-    const empty = (pane) => !pane.textContent.trim() && !pane.querySelector("img,[style*='background-image']");
+    const empty = (pane) => !pane.textContent.trim() && !pane.querySelector("img,[style*='background-image'],.spin");
     const refresh = () => {
       tabs.forEach((t) => {
         const pane = $("#" + t.id), b = $(`.tp-tab[data-tab="${t.id}"]`);
         if (!pane || !b) return;
-        b.hidden = !t.keep && !t.load && empty(pane);
+        b.hidden = !t.keep && (calm || !t.load) && empty(pane);
       });
       const on = $(".tp-tab.on");
       if (on && on.hidden) show(tabs.find((t) => !$(`.tp-tab[data-tab="${t.id}"]`).hidden));
@@ -169,7 +178,7 @@
       }
       $$(".tp-tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === t.id));
       $$(".tp-pane").forEach((p) => { p.hidden = p.id !== t.id; });
-      if (t.load && !loaded.has(t.id)) {
+      if (!calm && t.load && !loaded.has(t.id)) {
         loaded.add(t.id);
         const pane = $("#" + t.id);
         if (empty(pane)) pane.insertAdjacentHTML("afterbegin", B.spinner());
@@ -195,8 +204,23 @@
       io.observe(first);
       B.onLeave(() => io.disconnect());
     }
-    const opening = tabs.find((t) => t.name === opts.open) || tabs[0];
-    if (rows) {
+    const opening = tabWords.find((t) => t.name === opts.open) || tabWords.find((t) => t.keep) || tabWords[0];
+    if (calm) {
+      // Every tab loads now, each once; its word shows when it has something. The page opens on its first tab that
+      // always has something and never jumps when a later tab fills in.
+      tabs.filter((t) => t.load).forEach((t) => {
+        const go = t.load;
+        t.load = null;
+        const pane = $("#" + t.id);
+        if (empty(pane)) pane.insertAdjacentHTML("afterbegin", B.spinner());
+        Promise.resolve(go(pane)).catch(() => {}).then(() => {
+          [...pane.children].filter((c) => c.classList.contains("spin")).forEach((c) => c.remove());
+          refresh();
+        });
+      });
+      show(opening);
+      refresh();
+    } else if (rows) {
       // Every row shows and loads now (each only once); an empty one hides itself
       watch.disconnect();
       const refreshRows = () => tabs.forEach((t) => { const pane = $("#" + t.id); if (pane) pane.hidden = kidsHide(t.id) || (!t.keep && empty(pane)); });

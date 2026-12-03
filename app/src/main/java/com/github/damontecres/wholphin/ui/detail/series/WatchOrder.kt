@@ -2,21 +2,23 @@ package com.github.damontecres.wholphin.ui.detail.series
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,48 +27,59 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.api.seerr.model.RequestPostRequest
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrService
+import com.github.damontecres.wholphin.ui.components.BenflixIcon
+import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.detail.title.CalmProgressBar
 import com.github.damontecres.wholphin.ui.detail.title.TitleTabScope
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
+import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.json.JSONObject
 import timber.log.Timber
+import java.util.UUID
 import javax.inject.Inject
 
 /**
- * Glowfin Watch order (Ben 2026-11-28): the whole franchise of an anime (every show, season, movie and
- * special) in the order to watch, with what's here, what's on its way and an Ask button on what's missing.
- * Tower works out the list (benflix_specials.py, /api/specials/franchise) from AniList and the anime lists.
+ * Watch order (calm redesign T7, Ben 2026-12-02): on EVERY title page that has an order to follow (anime, movie
+ * series like John Wick, mixed orders like Star Wars or Marvel), the whole order with where YOU are in it:
+ * Watched (tick), Watching (aqua line), Up next, Here, On its way, or Ask for it, and a line on top saying
+ * "2 of 7 watched · next: Season 2, Episode 33". It opens on where you are.
+ *
+ * Tower works it out (benflix_watchorder.py, GET /api/watchorder?item=): anime from MyAnimeList first (AniList
+ * only fills gaps), movie series from TMDB collections, mixed orders from a ready-made list on Tower. The title
+ * page opens at once and the tab appears when Tower answers (B3); there's no tab when there's no order.
  */
 data class FranchisePiece(
-    val anilist: Int,
     val title: String,
     /** "Show", "Movie", "OVA", "Special"... */
     val kind: String,
@@ -77,63 +90,87 @@ data class FranchisePiece(
     val part: String,
     /** story, nice, retelling, spinoff or skip */
     val tag: String,
-    /** here, some, coming, missing, soon or unknown */
+    /** watched, watching, next, here, some, coming, missing, soon or unknown */
     val state: String,
+    /** Watching: how far, 0 to 1 */
+    val progress: Float?,
     val askKind: String?,
     val askTmdb: Int?,
     val askSeason: Int?,
     val askEpisode: Int?,
     /** Why there's no Ask button ("Ask for the show first...") */
     val why: String,
-    val image: String,
     /** The story piece to watch before this one */
     val after: String,
+    /** On Glowfin: the movie or show to open */
+    val itemId: UUID?,
+    val itemType: String,
 ) {
     val canAsk get() = askKind != null && (state == "missing" || state == "some" || state == "soon")
-    val askKey get() = "$askKind-$askTmdb-$askSeason-$askEpisode"
+    val askKey get() = "$askKind-$askTmdb-$askSeason-$askEpisode-$title"
 }
 
 data class FranchiseInfo(
     val name: String,
     val pieces: List<FranchisePiece>,
     val canGet: Boolean,
+    /** "2 of 7 watched · next: ..." */
+    val watched: Int,
+    val total: Int,
+    val next: String,
+    /** The line the list opens on (where you are) */
+    val open: Int,
 )
 
 internal fun parseFranchise(j: JSONObject): FranchiseInfo? {
-    if (!j.optBoolean("anime")) return null
     val list = j.optJSONArray("pieces") ?: return null
     val pieces =
         (0 until list.length()).mapNotNull { i ->
             val o = list.optJSONObject(i) ?: return@mapNotNull null
             val ask = o.optJSONObject("ask")
             FranchisePiece(
-                anilist = o.optInt("anilist"),
                 title = o.optString("title"),
                 kind = o.optString("kind"),
-                year = if (o.isNull("year")) null else o.optInt("year"),
+                year = if (o.isNull("year") || !o.has("year")) null else o.optInt("year"),
                 size = o.optString("size"),
                 part = o.optString("part", "story"),
                 tag = o.optString("tag", "story"),
                 state = o.optString("state", "unknown"),
+                progress = if (o.has("progress") && !o.isNull("progress")) o.optDouble("progress").toFloat() else null,
                 askKind = ask?.optString("kind")?.takeIf { it.isNotBlank() },
                 askTmdb = ask?.takeIf { it.has("tmdb") }?.optInt("tmdb"),
                 askSeason = ask?.takeIf { it.has("season") }?.optInt("season"),
                 askEpisode = ask?.takeIf { it.has("episode_id") }?.optInt("episode_id"),
                 why = o.optString("why"),
-                image = o.optString("image"),
                 after = o.optString("after"),
+                itemId = o.optString("item").takeIf { it.length >= 32 }?.let { runCatching { parseJellyfinId(it) }.getOrNull() },
+                itemType = o.optString("item_type"),
             )
         }
-    // One movie or one show on its own isn't a franchise: no tab
+    // One movie or one show on its own isn't an order: no tab
     if (pieces.size < 2) return null
+    val storyOnes = pieces.filter { it.part == "story" && it.tag != "skip" }
     return FranchiseInfo(
         name = j.optString("name"),
         pieces = pieces,
         canGet = j.optBoolean("can_get") && !KidsMode.isActive,
+        watched = if (j.has("watched")) j.optInt("watched") else storyOnes.count { it.state == "watched" },
+        total = if (j.has("total")) j.optInt("total") else storyOnes.size,
+        next = j.optString("next"),
+        open = j.optInt("open", 0).coerceIn(0, pieces.lastIndex),
     )
 }
 
-/** The query Tower needs for a title: "tmdb=42509&kind=tv" */
+/** Jellyfin ids come without dashes */
+private fun parseJellyfinId(raw: String): UUID {
+    val hex = raw.replace("-", "")
+    require(hex.length == 32)
+    return UUID.fromString(
+        "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}",
+    )
+}
+
+/** The query an older Tower needs for an anime: "tmdb=42509&kind=tv" */
 fun watchOrderQuery(
     isMovie: Boolean,
     tmdb: String?,
@@ -155,28 +192,72 @@ class WatchOrderViewModel
         @param:ApplicationContext private val context: Context,
         private val helper: GameLibraryClient,
         private val seerrService: SeerrService,
+        private val navigationManager: NavigationManager,
     ) : ViewModel() {
         private val _info = MutableStateFlow<FranchiseInfo?>(null)
         val info: StateFlow<FranchiseInfo?> = _info
 
-        /** Asks made on this page, so the row says "Asked" straight away */
+        /** Asks made on this page, so the line says "Asked" straight away */
         private val _asked = MutableStateFlow<Set<String>>(emptySet())
         val asked: StateFlow<Set<String>> = _asked
 
         private val _everything = MutableStateFlow(false)
         val everything: StateFlow<Boolean> = _everything
-        private var loadedFor: String? = null
+        private var loadedFor: UUID? = null
 
+        /**
+         * Asks Tower for this title's order. The page never waits for it (B3): the tab turns up when it comes.
+         * While Tower is still reading MyAnimeList for a new franchise it says so, and we look again a little later.
+         * An older Tower without /api/watchorder falls back to the anime-only list.
+         */
+        fun load(
+            itemId: UUID,
+            oldQuery: String?,
+        ) {
+            if (loadedFor == itemId) return
+            loadedFor = itemId
+            viewModelScope.launch(WholphinDispatchers.IO) {
+                val id = itemId.toString().replace("-", "")
+                repeat(4) { attempt ->
+                    try {
+                        val answer = helper.getJson("/api/watchorder?item=$id")
+                        if (answer.optBoolean("building")) {
+                            delay(15_000L * (attempt + 1))
+                            return@repeat
+                        }
+                        _info.value = parseFranchise(answer)
+                        return@launch
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.d(ex, "No watch order from Tower for %s", id)
+                        oldQuery?.let { q ->
+                            try {
+                                val old = helper.getJson("/api/specials/franchise?$q")
+                                if (old.optBoolean("anime")) _info.value = parseFranchise(old)
+                            } catch (ex2: CancellationException) {
+                                throw ex2
+                            } catch (ex2: Exception) {
+                                Timber.d(ex2, "No anime order for %s", q)
+                            }
+                        }
+                        return@launch
+                    }
+                }
+            }
+        }
+
+        /** Request pages (not on Glowfin yet): the anime-only list, by TMDB / TheTVDB number */
         fun load(query: String) {
-            if (loadedFor == query) return
-            loadedFor = query
+            if (loadedFor != null) return
+            loadedFor = UUID(0L, query.hashCode().toLong())
             viewModelScope.launch(WholphinDispatchers.IO) {
                 try {
-                    _info.value = parseFranchise(helper.getJson("/api/specials/franchise?$query"))
+                    val old = helper.getJson("/api/specials/franchise?$query")
+                    if (old.optBoolean("anime")) _info.value = parseFranchise(old)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
-                    // Older Tower, or not anime: no Watch order tab
                     Timber.d(ex, "No watch order for %s", query)
                 }
             }
@@ -184,6 +265,12 @@ class WatchOrderViewModel
 
         fun toggleEverything() {
             _everything.value = !_everything.value
+        }
+
+        fun open(p: FranchisePiece) {
+            val id = p.itemId ?: return
+            val type = if (p.itemType.equals("Movie", true)) BaseItemKind.MOVIE else BaseItemKind.SERIES
+            navigationManager.navigateTo(Destination.MediaItem(itemId = id, type = type))
         }
 
         private suspend fun askOne(p: FranchisePiece) {
@@ -236,7 +323,7 @@ class WatchOrderViewModel
         fun storyToAsk(info: FranchiseInfo): List<FranchisePiece> =
             info.pieces
                 .filter { it.tag == "story" && it.state != "soon" && it.canAsk && it.askKey !in _asked.value }
-                .distinctBy { it.askKey }
+                .distinctBy { "${it.askKind}-${it.askTmdb}-${it.askSeason}-${it.askEpisode}" }
 
         fun askStory() {
             val info = _info.value ?: return
@@ -269,37 +356,50 @@ class WatchOrderViewModel
         }
     }
 
-private fun tagWords(tag: String): String =
-    when (tag) {
-        "story" -> "Story"
-        "nice" -> "Nice to have"
-        "retelling" -> "Retelling"
-        "spinoff" -> "Spin-off"
-        else -> "Skippable"
-    }
+private val HereGreen = Color(0xFF46D27A)
 
-private val HereGreen = Color(0xFF5AD08A)
-private val WayYellow = Color(0xFFF2C14E)
-private val MissRed = Color(0xFFFF8A7A)
+/** What the right side of a line says */
+private sealed interface Status {
+    data object Watched : Status
 
-/** What the row's status says, and its dot colour (null = an Ask button instead) */
-private fun stateWords(
+    data class Watching(
+        val progress: Float,
+    ) : Status
+
+    data object UpNext : Status
+
+    data class Dot(
+        val words: String,
+        val color: Color,
+    ) : Status
+
+    data class Words(
+        val words: String,
+    ) : Status
+
+    data object Ask : Status
+}
+
+private fun status(
     p: FranchisePiece,
     asked: Boolean,
     canGet: Boolean,
-): Pair<String, Color>? =
+): Status =
     when {
-        asked -> "Asked" to WayYellow
-        p.state == "here" -> "Here" to HereGreen
-        p.state == "coming" -> "On its way" to WayYellow
-        p.state == "some" && !(canGet && p.canAsk) -> "Some here" to WayYellow
-        p.state == "soon" && !(canGet && p.canAsk) -> "Not out yet" to BenflixColors.Soft
-        p.state == "unknown" -> "Not listed" to BenflixColors.Soft
-        canGet && p.canAsk -> null
-        else -> "Missing" to MissRed
+        p.state == "watched" -> Status.Watched
+        p.state == "watching" -> Status.Watching(p.progress ?: 0f)
+        p.state == "next" -> Status.UpNext
+        asked -> Status.Dot("Asked", Color.White)
+        p.state == "here" -> Status.Dot("Here", HereGreen)
+        p.state == "coming" -> Status.Dot("On its way", Glowfin.Aqua)
+        canGet && p.canAsk -> Status.Ask
+        p.state == "some" -> Status.Words("Some here")
+        p.state == "soon" -> Status.Words("Not out yet")
+        p.state == "unknown" -> Status.Words("Not listed")
+        else -> Status.Words(p.why.ifBlank { "Not on Glowfin yet" })
     }
 
-/** The Watch order tab: the franchise in order, with Ask buttons */
+/** The Watch order tab: a plain numbered list; the remote is a white bar across the line */
 @Composable
 fun WatchOrderSection(
     scope: TitleTabScope,
@@ -310,268 +410,243 @@ fun WatchOrderSection(
     val everything by viewModel.everything.collectAsState()
     val all = info ?: return
     val hidden = all.pieces.count { it.tag == "skip" }
-    val shown = if (everything) all.pieces else all.pieces.filter { it.tag != "skip" }
-    var focused by remember(all) { mutableStateOf(shown.firstOrNull { it.tag == "story" && it.state == "missing" } ?: shown.firstOrNull()) }
-    val here = all.pieces.count { it.state == "here" }
-    val coming = all.pieces.count { it.state == "coming" || it.askKey in asked }
-    val missing = all.pieces.count { (it.state == "missing" || it.state == "some") && it.askKey !in asked }
+    val shown = remember(all, everything) { if (everything) all.pieces else all.pieces.filter { it.tag != "skip" } }
+    val openAt = remember(all, shown) { shown.indexOf(all.pieces.getOrNull(all.open)).coerceAtLeast(0) }
     val toAsk = viewModel.storyToAsk(all)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(if (scope.wide) 6.dp else 8.dp),
-        modifier = Modifier.padding(start = scope.side, end = scope.side, bottom = 12.dp),
-    ) {
-        Text(
-            text =
-                listOfNotNull(
-                    "${all.pieces.size} pieces",
-                    here.takeIf { it > 0 }?.let { "$it here" },
-                    coming.takeIf { it > 0 }?.let { "$it on its way" },
-                    missing.takeIf { it > 0 }?.let { "$it missing" },
-                ).joinToString(" · "),
-            color = BenflixColors.Soft,
-            fontSize = BenflixType.small,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (all.canGet && toAsk.isNotEmpty()) {
-                Button(onClick = viewModel::askStory, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                    Text(
+    val onPress: (FranchisePiece) -> Unit = { p ->
+        when {
+            p.itemId != null -> viewModel.open(p)
+            all.canGet && p.canAsk -> viewModel.ask(p)
+        }
+    }
+    val head: @Composable () -> Unit = {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        ) {
+            if (all.total > 0) CalmProgressBar(all.watched.toFloat() / all.total, 120.dp)
+            Text(
+                text =
+                    listOfNotNull(
+                        "${all.watched} of ${all.total} watched",
+                        all.next.takeIf { it.isNotBlank() && all.watched < all.total }?.let { "next: $it" },
+                    ).joinToString(" · "),
+                color = BenflixColors.Soft,
+                fontSize = BenflixType.small,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
+    val tools: @Composable () -> Unit = {
+        if ((all.canGet && toAsk.isNotEmpty()) || hidden > 0) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                if (all.canGet && toAsk.isNotEmpty()) {
+                    CalmPill(
                         if (toAsk.size == 1) "Ask for the missing story piece" else "Ask for the ${toAsk.size} missing story pieces",
+                        viewModel::askStory,
                     )
                 }
-            }
-            if (hidden > 0) {
-                Button(onClick = viewModel::toggleEverything, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                    Text(if (everything) "Story first" else "Everything ($hidden more)")
-                }
+                if (hidden > 0) CalmPill(if (everything) "Story first" else "Everything ($hidden more)", viewModel::toggleEverything)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                var lastPart = "story"
-                shown.forEachIndexed { i, p ->
-                    if (p.part != lastPart) {
-                        lastPart = p.part
-                        Text(
-                            text =
-                                if (p.part ==
-                                    "spinoff"
-                                ) {
-                                    "SPIN-OFFS · NEW MAIN CHARACTERS"
-                                } else {
-                                    "SIDE STORIES · RETELLINGS, WATCH ANY TIME"
-                                },
-                            color = BenflixColors.Soft,
-                            fontSize = BenflixType.tag,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                    WatchOrderRow(
+    }
+    if (scope.wide) {
+        val listState =
+            remember(openAt) {
+                androidx.compose.foundation.lazy
+                    .LazyListState((openAt - 2).coerceAtLeast(0))
+            }
+        val opener = remember { FocusRequester() }
+        Column(Modifier.fillMaxSize().padding(start = scope.side, end = scope.side)) {
+            head()
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(bottom = 24.dp),
+                modifier = Modifier.widthIn(max = 600.dp).focusRestorer(opener),
+            ) {
+                itemsIndexed(shown, key = { i, p -> "$i-${p.title}" }) { i, p ->
+                    WatchOrderLine(
                         number = i + 1,
                         piece = p,
-                        asked = p.askKey in asked,
-                        canGet = all.canGet,
-                        wide = scope.wide,
-                        onFocus = { focused = p },
-                        onAsk = { viewModel.ask(p) },
+                        status = status(p, p.askKey in asked, all.canGet),
+                        wide = true,
+                        onClick = { onPress(p) },
+                        modifier = if (i == openAt) Modifier.focusRequester(opener) else Modifier,
                     )
                 }
+                item(key = "tools") { tools() }
             }
-            if (scope.wide) {
-                focused?.let { WatchOrderPanel(it, it.askKey in asked, all.canGet) }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth().padding(start = scope.side, end = scope.side, bottom = 12.dp)) {
+            head()
+            shown.forEachIndexed { i, p ->
+                WatchOrderLine(
+                    number = i + 1,
+                    piece = p,
+                    status = status(p, p.askKey in asked, all.canGet),
+                    wide = false,
+                    onClick = { onPress(p) },
+                )
             }
+            tools()
         }
     }
 }
 
 @Composable
-private fun WatchOrderRow(
+private fun WatchOrderLine(
     number: Int,
     piece: FranchisePiece,
-    asked: Boolean,
-    canGet: Boolean,
+    status: Status,
     wide: Boolean,
-    onFocus: () -> Unit,
-    onAsk: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    val status = stateWords(piece, asked, canGet)
-    val dim = piece.tag == "nice" || piece.tag == "skip"
+    var focused by remember { mutableStateOf(false) }
+    val dim = status == Status.Watched || piece.tag == "skip"
     Surface(
-        onClick = { if (status == null) onAsk() },
-        shape = ClickableSurfaceDefaults.shape(shape),
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = BenflixColors.Raised.copy(alpha = if (dim) 0.6f else 1f),
-                contentColor = BenflixColors.Text,
-                focusedContainerColor = BenflixColors.FocusRow,
-                focusedContentColor = BenflixColors.Text,
-                pressedContainerColor = BenflixColors.FocusRow,
-                pressedContentColor = BenflixColors.Text,
+                containerColor = Color.Transparent,
+                contentColor = if (dim) BenflixColors.Muted else BenflixColors.Text,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
             ),
-        border = doorFocusBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
-                .onFocusChanged { if (it.isFocused) onFocus() },
+                .onFocusChanged { focused = it.isFocused },
     ) {
+        val quiet = if (focused) BenflixColors.OnFocusFill.copy(alpha = .62f) else BenflixColors.Soft
         Row(
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-        ) {
-            if (wide) {
-                val have = piece.state == "here"
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(if (have) HereGreen else Color.Transparent)
-                            .border(2.dp, if (have) HereGreen else BenflixColors.Line, CircleShape),
-                ) {
-                    Text(
-                        text = "$number",
-                        fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.Bold,
-                        color = if (have) Color(0xFF06200F) else BenflixColors.Soft,
-                    )
-                }
-            }
-            Box(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier =
                 Modifier
-                    .width(if (wide) 76.dp else 64.dp)
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(BenflixColors.Panel),
-            ) {
-                if (piece.image.isNotBlank()) {
-                    AsyncImage(
-                        model = piece.image,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
+                    .fillMaxWidth()
+                    .height(if (wide) 30.dp else 44.dp)
+                    .padding(horizontal = 12.dp),
+        ) {
+            Text(text = "$number", color = quiet, fontSize = BenflixType.small, modifier = Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = if (wide) piece.title else "$number · ${piece.title}",
+                    text = piece.title,
                     fontSize = BenflixType.body,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!wide) {
+                    Text(
+                        text = listOfNotNull(piece.kind.takeIf { it.isNotBlank() }, piece.year?.toString()).joinToString(" · "),
+                        color = quiet,
+                        fontSize = BenflixType.tag,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (wide && piece.kind.isNotBlank()) {
+                Text(text = piece.kind, color = quiet, fontSize = BenflixType.tag, maxLines = 1)
+            }
+            StatusView(status, focused, quiet)
+        }
+    }
+}
+
+@Composable
+private fun StatusView(
+    status: Status,
+    focused: Boolean,
+    quiet: Color,
+) {
+    val words = if (focused) BenflixColors.OnFocusFill else BenflixColors.Soft
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.widthIn(min = 92.dp),
+    ) {
+        when (status) {
+            Status.Watched -> {
+                BenflixIconImage(BenflixIcon.CHECK, color = words, size = 14.dp)
+                Text("Watched", color = quiet, fontSize = BenflixType.small, maxLines = 1)
+            }
+
+            is Status.Watching -> {
+                CalmProgressBar(
+                    status.progress,
+                    56.dp,
+                    track = if (focused) Color.Black.copy(alpha = .14f) else Color.White.copy(alpha = .18f),
+                )
+                Text("Watching", color = words, fontSize = BenflixType.small, maxLines = 1)
+            }
+
+            Status.UpNext -> {
+                Text(
+                    "Up next",
+                    color = if (focused) BenflixColors.OnFocusFill else BenflixColors.Text,
+                    fontSize = BenflixType.small,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
+            }
+
+            is Status.Dot -> {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(status.color))
+                Text(status.words, color = words, fontSize = BenflixType.small, maxLines = 1)
+            }
+
+            is Status.Words -> {
+                Text(status.words, color = quiet, fontSize = BenflixType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+
+            Status.Ask -> {
                 Text(
-                    text =
-                        listOfNotNull(
-                            piece.kind,
-                            piece.year?.toString(),
-                            piece.size.takeIf { it.isNotBlank() },
-                            if (wide) null else tagWords(piece.tag),
-                        ).joinToString(" · "),
-                    fontSize = BenflixType.tag,
-                    color = BenflixColors.Soft,
+                    "Ask for it",
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.small,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (wide) {
-                Text(
-                    text = tagWords(piece.tag),
-                    fontSize = BenflixType.tag,
-                    color = if (piece.tag == "story") BenflixColors.Text else BenflixColors.Soft,
-                    modifier =
-                        Modifier
-                            .border(1.5.dp, if (piece.tag == "story") BenflixColors.Focus else BenflixColors.Line, RoundedCornerShape(50))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
-            if (status == null) {
-                Text(
-                    text = "Ask",
-                    fontSize = BenflixType.tag,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0B0F1C),
                     modifier =
                         Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xFFEEF2F8))
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                            .background(if (focused) Color.Black.copy(alpha = .82f) else BenflixColors.Raised)
+                            .padding(horizontal = 12.dp, vertical = 2.dp),
                 )
-            } else {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = if (wide) Modifier.width(96.dp) else Modifier,
-                ) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(status.second))
-                    Text(text = status.first, fontSize = BenflixType.tag, maxLines = 1)
-                }
             }
         }
     }
 }
 
-/** TV: the focused piece, bigger, with where it goes in the story */
+/** A small dark pill you can press (Ask for the missing pieces, Story first / Everything) */
 @Composable
-private fun WatchOrderPanel(
-    p: FranchisePiece,
-    asked: Boolean,
-    canGet: Boolean,
+private fun CalmPill(
+    text: String,
+    onClick: () -> Unit,
 ) {
-    val status = stateWords(p, asked, canGet)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier =
-            Modifier
-                .width(230.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(BenflixColors.Raised)
-                .padding(12.dp),
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = BenflixColors.Raised,
+                contentColor = BenflixColors.Text,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(BenflixColors.Panel),
-        ) {
-            if (p.image.isNotBlank()) {
-                AsyncImage(
-                    model = p.image,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        Text(text = p.title, fontSize = BenflixType.body, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Text(
-            text =
-                when {
-                    p.after.isNotBlank() -> "Watch after: ${p.after}"
-                    p.part == "side" -> "A retelling. Watch any time after the first show."
-                    p.part == "spinoff" -> "A spin-off with its own story. Watch any time."
-                    p.tag == "skip" -> "Recap or short extra. Safe to skip."
-                    else -> "Start here."
-                },
-            fontSize = BenflixType.tag,
-            color = BenflixColors.Soft,
-        )
-        Text(
-            text =
-                when {
-                    status == null -> "Press OK to ask for it."
-                    p.why.isNotBlank() && status.first == "Missing" -> p.why
-                    else -> status.first
-                },
-            fontSize = BenflixType.tag,
-            color = BenflixColors.Text,
-        )
+        Text(text = text, fontSize = BenflixType.small, maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
     }
 }
-
-/** fillMaxSize inside a Box without importing BoxScope here */
-private fun Modifier.fillMaxSize(): Modifier = this.then(Modifier.fillMaxWidth().aspectRatio(16f / 9f))

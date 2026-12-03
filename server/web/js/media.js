@@ -8,6 +8,8 @@
 // than tall, else the name), a short facts line, a small aqua tag, a 2-line story and the score pill top right.
 // Calm Home (Ben 2026-12-02): the calm look writes time left as plain words with a thin aqua bar
 B.isCalm = () => document.documentElement.classList.contains("calm") && !(B.me && B.me.kids);
+// Calm layouts (D1, Ben 2026-12-03): every layout change reaches every theme, only the colours differ. Kids keeps its own.
+B.calmLayout = () => !(B.me && B.me.kids);
 B.describe = (it) => {
   if (!it) return "";
   if (B.isCalm()) return B.describeCalm(it);
@@ -856,24 +858,30 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
     ].filter(Boolean),
     // Glowfin D1: story + scores up top, then rows: Cast and crew, More like this (+ collection), Ask for similar
     rows: true,
+    // Calm title pages (batch 5): plain tabs Watch order, More like this, About (Cast and reviews sit inside About)
+    calmTabs: true,
+    open: "More like this",
     story: it.Overview,
     scores: B.tpStrip(scores),
     strip: B.tpStrip([audio ? [audio] : null, directors.length ? ["Director", directors.join(", "), true] : null]),
     tabs: [
       { name: "Watch order", id: "tpWatch", html: "", skip: !!B.me.guest },
-      { name: "Cast", id: "tpCast", html: B.peopleRow(it) },
-      { name: "Reviews", id: "tpReviews", load: (pane) => B.reviewsRow(pane, it, "movie", nav) },
+      { name: "Cast", id: "tpCast", html: B.peopleRow(it), under: "tpOverview" },
+      { name: "Reviews", id: "tpReviews", under: "tpOverview", load: (pane) => B.reviewsRow(pane, it, "movie", nav) },
       { name: "More like this", id: "below", load: async (pane) => {
         const similar = await q(`/Items/${it.Id}/Similar?userId=${B.uid()}&Limit=20&Fields=${B.FIELDS}`).catch(() => []);
         if (B.alive(nav)) pane.insertAdjacentHTML("afterbegin", B.row("More like this", similar.map((x) => B.posterCard(x))));
       } },
-      { name: "Ask for similar", id: "tpAsk", skip: !!B.me.kids },
+      { name: "Ask for similar", id: "tpAsk", skip: !!B.me.kids, under: "below" },
     ],
   });
   // Details (studio, release date, the file for you) under the whole story
   B.facts(it).then((html) => tp.setStoryExtra(html));
   // Watch order (Ben 2026-11-28): an anime movie's whole franchise in order
-  if ((it.ProviderIds || {}).Tmdb) B.watchOrder($("#tpWatch"), `tmdb=${encodeURIComponent(it.ProviderIds.Tmdb)}&kind=movie`, nav, true);
+  // Calm (batch 5): every movie series, mixed order or anime, with where you are (Tower's /api/watchorder)
+  const movieQuery = (it.ProviderIds || {}).Tmdb ? `tmdb=${encodeURIComponent(it.ProviderIds.Tmdb)}&kind=movie` : "";
+  if (B.calmLayout()) B.watchOrderCalm($("#tpWatch"), it.Id, movieQuery, nav);
+  else if (movieQuery) B.watchOrder($("#tpWatch"), movieQuery, nav, true);
   // In this collection, Ask for similar, and anime extras (extras.js)
   if (B.extras) B.extras.movie(it, nav, { more: tp.pane("below"), ask: tp.pane("tpAsk"), chars: tp.pane("tpCast") });
 });
@@ -1010,6 +1018,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const hasTrailer = !!(it.LocalTrailerCount || (it.RemoteTrailers || []).length);
   const scores = B.me.kids ? [] : [it.CommunityRating ? ["IMDb", (+it.CommunityRating).toFixed(1)] : null, it.CriticRating ? ["Rotten Tomatoes", Math.round(it.CriticRating) + "%"] : null];
   const plainBits = bits.filter((x) => !String(x).startsWith("<"));
+  const calm = B.calmLayout();
   const tp = B.titlePage({
     title: it.Name,
     original: it.OriginalTitle,
@@ -1028,27 +1037,34 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     ],
     // Glowfin D1: story + scores up top, then rows: seasons and episodes, Cast and crew, More like this, Ask for similar
     rows: true,
+    // Calm title pages (batch 5): plain tabs Episodes, Watch order, Bonus, More like this, About
+    calmTabs: true,
     story: it.Overview,
     scores: B.tpStrip(scores),
     strip: B.tpStrip([maker]),
     tabs: [
-      { name: "Episodes", id: "tpEpisodes", keep: true, html: `<div class="seasons" id="seasons">${seasons.map((s) => `<button class="chip ${s.Id === seasonId ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-season="${s.Id}" ${seasonSeen(s).say ? `title="${seasonSeen(s).say}"` : ""}>${esc(s.IndexNumber === 0 ? "Specials" : s.Name)}${seasonSeen(s).pct ? `<i class="seen"><i style="width:${seasonSeen(s).pct}%"></i></i>` : ""}</button>`).join("")}</div>
-        <div class="seasons" id="groups"></div><div id="eps">${B.spinner("list")}</div><div id="story"></div><div id="bonus"></div>` },
+      // Calm (batch 5): the seasons are plain words on one line, the episode groups of a long season at its end
+      { name: "Episodes", id: "tpEpisodes", keep: true, html: `<div class="seasons" id="seasons">${seasons.map((s) => `<button class="chip ${s.Id === seasonId ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-season="${s.Id}" ${seasonSeen(s).say ? `title="${seasonSeen(s).say}"` : ""}>${esc(s.IndexNumber === 0 ? "Specials" : s.Name)}${seasonSeen(s).pct ? `<i class="seen"><i style="width:${seasonSeen(s).pct}%"></i></i>` : ""}</button>`).join("")}${calm ? `<span class="tp-gsep" aria-hidden="true"></span><span class="tp-groups" id="groups"></span>` : ""}</div>
+        ${calm ? "" : `<div class="seasons" id="groups"></div>`}<div id="eps">${B.spinner("list")}</div><div id="story"></div>${calm ? "" : `<div id="bonus"></div>`}` },
       { name: "Watch order", id: "tpWatch", html: "", skip: !!B.me.guest },
-      { name: "Cast", id: "tpCast", html: B.peopleRow(it) },
-      { name: "Reviews", id: "tpReviews", load: (pane) => B.reviewsRow(pane, it, "tv", nav) },
+      { name: "Bonus", id: "tpBonus", html: `<div id="bonus"></div>`, skip: !calm },
+      { name: "Cast", id: "tpCast", html: B.peopleRow(it), under: "tpOverview" },
+      { name: "Characters and voices", id: "tpChars", under: "tpOverview", skip: !calm },
+      { name: "Reviews", id: "tpReviews", under: "tpOverview", load: (pane) => B.reviewsRow(pane, it, "tv", nav) },
       { name: "More like this", id: "below2", load: async (pane) => {
         const similar = await q(`/Items/${it.Id}/Similar?userId=${u}&Limit=20&Fields=${B.FIELDS}`).catch(() => []);
         if (B.alive(nav)) pane.insertAdjacentHTML("afterbegin", B.row("More like this", similar.map((x) => B.posterCard(x))));
       } },
-      { name: "Ask for similar", id: "tpAsk", skip: !!B.me.kids },
-      { name: "Characters and voices", id: "tpChars" },
+      { name: "Ask for similar", id: "tpAsk", skip: !!B.me.kids, under: "below2" },
+      { name: "Characters and voices", id: "tpChars", skip: calm },
     ],
   });
   B.facts(it).then((html) => tp.setStoryExtra(html));
   // Watch order (Ben 2026-11-28): the whole anime franchise in order, filled when Tower answers
   const showIds = it.ProviderIds || {};
-  B.watchOrder($("#tpWatch"), showIds.Tmdb ? `tmdb=${encodeURIComponent(showIds.Tmdb)}&kind=tv` : showIds.Tvdb ? `tvdb=${encodeURIComponent(showIds.Tvdb)}` : "", nav, true);
+  const showQuery = showIds.Tmdb ? `tmdb=${encodeURIComponent(showIds.Tmdb)}&kind=tv` : showIds.Tvdb ? `tvdb=${encodeURIComponent(showIds.Tvdb)}` : "";
+  if (calm) B.watchOrderCalm($("#tpWatch"), it.Id, showQuery, nav);
+  else B.watchOrder($("#tpWatch"), showQuery, nav, true);
   B.catchUp(it, target, nav);
   loadLoved();
   $("#bMore").onclick = () => B.tpMore(it.Name, [
@@ -1073,7 +1089,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const drawEps = () => {
     const now = Date.now();
     const list = episodes.length > 50 ? episodes.slice(group * 25, group * 25 + 25) : episodes;
-    $("#groups").innerHTML = episodes.length > 50 ? Array.from({ length: Math.ceil(episodes.length / 25) }, (_, i) => `<button class="chip ${i === group ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-group="${i}">${i * 25 + 1}–${Math.min(episodes.length, i * 25 + 25)}</button>`).join("") : "";
+    $("#groups").innerHTML = episodes.length > 50 ? Array.from({ length: Math.ceil(episodes.length / 25) }, (_, i) => `<button class="chip ${calm ? "tp-gw " : ""}${i === group ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-group="${i}">${i * 25 + 1}–${Math.min(episodes.length, i * 25 + 25)}</button>`).join("") : "";
     $("#eps").innerHTML = B.row("Episodes", list.map((e) => {
       const soon = e.PremiereDate && new Date(e.PremiereDate) > now && e.LocationType === "Virtual";
       const special = e.ParentIndexNumber === 0, movie = B.isMovieSpecial(e);
@@ -1120,7 +1136,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     const keep = (list || []).filter((x) => !/^(Trailer|ThemeSong|ThemeVideo)$/.test(x.ExtraType || ""));
     if (!keep.length || !B.alive(nav) || !$("#bonus")) return;
     const word = { DeletedScene: "Deleted scene", BehindTheScenes: "Behind the scenes", Interview: "Interview", Featurette: "Featurette", Short: "Short", Clip: "Clip", Scene: "Scene", Sample: "Sample" };
-    $("#bonus").innerHTML = B.row(`Bonus · ${keep.length}`, keep.map((x) => B.wideCard(x, { href: `#/play/${x.Id}`, title: x.Name, sub: [word[x.ExtraType] || "Extra", x.RunTimeTicks ? B.len(B.minutes(x.RunTimeTicks)) : ""].filter(Boolean).join(" · ") })), { id: "bonusRow" });
+    $("#bonus").innerHTML = B.row(calm ? "" : `Bonus · ${keep.length}`, keep.map((x) => B.wideCard(x, { href: `#/play/${x.Id}`, title: x.Name, sub: [word[x.ExtraType] || "Extra", x.RunTimeTicks ? B.len(B.minutes(x.RunTimeTicks)) : ""].filter(Boolean).join(" · ") })), { id: "bonusRow" });
   }).catch(() => {});
   // Ben 2026-11-22: anime shows get Watch order, Missing pieces, filler tags and "Watch the movie first?"
   if (B.alive(nav)) B.story.show(it, nav, $("#story"), story, () => { if (B.alive(nav) && episodes.length) drawEps(); });
@@ -1357,6 +1373,104 @@ B.story = (() => {
   };
   return { show, movieBefore, askFirst, skipThis, offerMovies, askMovie };
 })();
+
+// ---------- Calm Watch order (batch 5, Ben 2026-12-03) ----------
+// Every title page with an order to follow (anime, movie series, shows with spin-offs) gets a Watch order tab: a
+// numbered list with where you are (Watched, Watching, Up next, Here, On its way, Ask for it) and "X of Y watched ·
+// next". Tower works it out (/api/watchorder, MyAnimeList first for anime). The tab only shows once there's an order,
+// so the page itself never waits. An older Tower without it falls back to the anime-only list.
+B.watchOrderCalm = async (pane, itemId, oldQuery, nav, tries = 0) => {
+  if (!pane || !itemId) return;
+  let info;
+  try {
+    info = await B.call("GET", `api/watchorder?item=${encodeURIComponent(itemId)}`);
+  } catch (e) {
+    if (oldQuery) B.watchOrder(pane, oldQuery, nav, false);
+    return;
+  }
+  if (!B.alive(nav) || !document.body.contains(pane)) return;
+  // Tower is still reading the franchise from MyAnimeList: ask again a little later (the tab stays hidden meanwhile)
+  if (info && info.building && tries < 4) {
+    setTimeout(() => { if (B.alive(nav)) B.watchOrderCalm(pane, itemId, oldQuery, nav, tries + 1); }, 3000 * 2 ** tries);
+    return;
+  }
+  if (!info || !info.pieces || info.pieces.length < 2) return;
+  const kids = !!(B.me && B.me.kids);
+  const canGet = !!info.can_get && !kids;
+  const asked = new Set();
+  let everything = false;
+  const key = (p) => p.ask ? `${p.ask.kind}-${p.ask.tmdb || ""}-${p.ask.season || ""}-${p.ask.episode_id || ""}` : "";
+  const canAsk = (p) => !!p.ask && ["missing", "some", "soon"].includes(p.state);
+  const TAG = { nice: "Nice to have", retelling: "Retelling", spinoff: "Spin-off", skip: "Skippable" };
+  const status = (p) => {
+    if (asked.has(key(p))) return `<span class="wo2-st"><i class="dot white"></i>Asked</span>`;
+    if (p.state === "watched") return `<span class="wo2-st">${I("check")}Watched</span>`;
+    if (p.state === "watching") return `<span class="wo2-st"><i class="wo2-pr"><i style="width:${Math.max(4, Math.round((p.progress || 0) * 100))}%"></i></i>Watching</span>`;
+    if (p.state === "next") return `<span class="wo2-st next">Up next</span>`;
+    if (p.state === "here") return `<span class="wo2-st"><i class="dot green"></i>Here</span>`;
+    if (p.state === "coming") return `<span class="wo2-st"><i class="dot aqua"></i>On its way</span>`;
+    if (canGet && canAsk(p)) return `<button class="wo2-ask" data-woask="${info.pieces.indexOf(p)}">Ask for it</button>`;
+    if (p.state === "some") return `<span class="wo2-st"><i class="dot aqua"></i>Some here</span>`;
+    if (p.state === "soon") return `<span class="wo2-st quiet">Not out yet</span>`;
+    if (p.state === "unknown") return `<span class="wo2-st quiet">Not listed</span>`;
+    return `<span class="wo2-st quiet">${esc(p.why || "Not on Glowfin yet")}</span>`;
+  };
+  const storyToAsk = () => {
+    const seen = new Set();
+    return info.pieces.filter((p) => p.tag === "story" && p.state !== "soon" && canAsk(p) && !asked.has(key(p)) && !seen.has(key(p)) && seen.add(key(p)));
+  };
+  const askOne = async (p) => {
+    if (p.ask.kind === "movie") return B.story.askMovie(p.ask.tmdb);
+    if (p.ask.kind === "tv") return B.seerr("/request", "POST", { mediaType: "tv", mediaId: +p.ask.tmdb, seasons: p.ask.all ? "all" : [+(p.ask.season || 1)] });
+    return B.call("POST", "api/specials/get", { episode_id: p.ask.episode_id });
+  };
+  const href = (p) => (p.item ? (p.item_type === "Series" ? `#/show/${p.item}` : `#/movie/${p.item}`) : "");
+  const draw = () => {
+    const hidden = info.pieces.filter((p) => p.tag === "skip").length;
+    const shown = everything ? info.pieces : info.pieces.filter((p) => p.tag !== "skip");
+    const todo = canGet ? storyToAsk() : [];
+    const total = info.total || shown.length, watched = info.watched || 0;
+    const head = `${watched} of ${total} watched${info.next ? ` · next: ${info.next}` : ""}`;
+    let part = "story";
+    const rows = shown.map((p, i) => {
+      let sub = "";
+      if ((p.part || "story") !== part) { part = p.part; sub = `<li class="wo2-part">${p.part === "spinoff" ? "Spin-offs" : "Side stories · watch any time"}</li>`; }
+      const n = info.pieces.indexOf(p);
+      const facts = [p.kind, p.year, p.size, TAG[p.tag] || "", p.after ? `after ${p.after}` : ""].filter(Boolean).join(" · ");
+      const link = href(p);
+      const name = link ? `<a href="${link}">${esc(p.title)}</a>` : `<span>${esc(p.title)}</span>`;
+      return `${sub}<li class="wo2-row${n === info.open ? " open" : ""}${p.this ? " this" : ""}${p.tag === "nice" || p.tag === "skip" ? " quiet" : ""}" data-won="${n}">
+        <span class="wo2-n">${i + 1}</span><span class="wo2-t">${name}<small>${esc(facts)}${p.this ? " · this page" : ""}</small></span>${status(p)}</li>`;
+    }).join("");
+    pane.innerHTML = `<section class="wo2">
+      <div class="wo2-head"><i class="wo2-bar"><i style="width:${total ? Math.round((watched / total) * 100) : 0}%"></i></i><span class="wo2-sum">${esc(head)}</span>
+        ${todo.length ? `<button class="wo2-pill" data-woall>${todo.length === 1 ? "Ask for the missing story piece" : `Ask for the ${todo.length} missing story pieces`}</button>` : ""}
+        ${hidden ? `<button class="wo2-pill" data-woevery>${everything ? "Story first" : "Everything"}</button>` : ""}</div>
+      <ol class="wo2-list">${rows}</ol>${info.name ? `<p class="wo2-src">${esc(info.name)}${info.source ? ` · ${esc(info.source)}` : ""}</p>` : ""}</section>`;
+    // The list opens at where you are (up next, else this title)
+    const list = pane.querySelector(".wo2-list"), at = pane.querySelector(".wo2-row.open");
+    if (list && at && list.scrollHeight > list.clientHeight) list.scrollTop = Math.max(0, at.offsetTop - list.offsetTop - 8);
+  };
+  const ask = (list) => {
+    list.forEach((p) => asked.add(key(p)));
+    draw();
+    B.busy(null, async () => {
+      let n = 0;
+      for (const p of list) { try { await askOne(p); n++; } catch (e) { asked.delete(key(p)); } }
+      if (B.alive(nav)) draw();
+      if (!n) throw new Error("Couldn't ask right now. Try again in a minute.");
+      if (n < list.length) return `Asked for ${n} of ${list.length}. Try the rest again in a minute.`;
+      return list.length === 1 ? `Asked for ${list[0].title}.` : `Asked for ${n} story pieces.`;
+    });
+  };
+  pane.addEventListener("click", (e) => {
+    const one = e.target.closest("[data-woask]");
+    if (one) return ask([info.pieces[+one.dataset.woask]]);
+    if (e.target.closest("[data-woall]")) return ask(storyToAsk());
+    if (e.target.closest("[data-woevery]")) { everything = !everything; return draw(); }
+  });
+  draw();
+};
 
 // ---------- Watch order (Ben 2026-11-28) ----------
 // The whole franchise of an anime (every show, season, movie and special) in the order to watch, with what's here,

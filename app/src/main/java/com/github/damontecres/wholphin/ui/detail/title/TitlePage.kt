@@ -123,6 +123,8 @@ class TitleTab(
     val note: String? = null,
     /** Glowfin rows pages: only words, nothing to press (About), so the page scrolls it in for the row above */
     val info: Boolean = false,
+    /** Calm title pages: false when the tab brings its own scrolling list (Watch order) */
+    val scrolls: Boolean = true,
     val content: @Composable (TitleTabScope) -> Unit,
 )
 
@@ -506,12 +508,17 @@ private fun WideTitlePage(
                     .height(h * .37f),
             ) {
                 androidx.compose.runtime.key(tab) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        tabs.getOrNull(tab)?.content?.invoke(TitleTabScope(side = side, wide = true))
+                    val section = tabs.getOrNull(tab)
+                    if (section != null && !section.scrolls) {
+                        Box(Modifier.fillMaxSize()) { section.content(TitleTabScope(side = side, wide = true)) }
+                    } else {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            section?.content?.invoke(TitleTabScope(side = side, wide = true))
+                        }
                     }
                 }
             }
@@ -666,6 +673,8 @@ internal fun BoxScope.TitlePictureView(
     soft: Boolean = false,
     /** Details pages: told when the picture is very bright (it is then turned down a little) */
     onBright: (Boolean) -> Unit = {},
+    /** Calm title pages (T1): the picture fades to black on the left and at the bottom, like Home */
+    calm: Boolean = false,
 ) {
     val imageUrlService = LocalImageUrlService.current
     val width = LocalConfiguration.current.screenWidthDp
@@ -777,6 +786,32 @@ internal fun BoxScope.TitlePictureView(
         val bright = light != null && light > BRIGHT_ART
         LaunchedEffect(bright) { onBright(bright) }
         if (bright) Box(Modifier.fillMaxSize().background(BenflixColors.Tray.copy(alpha = .2f)))
+        if (calm) {
+            val ink = BenflixColors.Tray
+            if (wide) {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            0f to ink,
+                            .3f to ink.copy(alpha = .88f),
+                            .56f to ink.copy(alpha = .44f),
+                            .78f to Color.Transparent,
+                        ),
+                    ),
+                )
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        (if (wide) .26f else .45f) to ink.copy(alpha = .25f),
+                        (if (wide) .48f else .8f) to ink.copy(alpha = .88f),
+                        (if (wide) .56f else 1f) to ink,
+                    ),
+                ),
+            )
+            return
+        }
         Box(
             Modifier.fillMaxSize().background(
                 androidx.compose.ui.graphics.Brush.horizontalGradient(
@@ -989,14 +1024,14 @@ internal fun TitleDetailsPanel(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         ) {
-            Text("Story and details", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.ExtraBold)
+            Text("Story and details", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold)
             if (!story.isNullOrBlank()) {
                 Text(story, color = BenflixColors.Soft, fontSize = BenflixType.body, lineHeight = BenflixType.body * 1.5f)
             }
             val scope = remember { TitleTabScope(side = 0.dp, wide = false) }
             details.forEach { it.content(scope) }
-            TitleTextLink("Close", onClick = onDismiss, modifier = Modifier.focusRequester(close))
+            CalmPanelRow("Close", onClick = onDismiss, modifier = Modifier.focusRequester(close))
         }
     }
 }
@@ -1432,35 +1467,94 @@ fun TitleStoryPanel(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         ) {
-            Text("The story", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.ExtraBold)
+            Text("The story", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold)
             Text(story, color = BenflixColors.Soft, fontSize = BenflixType.body, lineHeight = BenflixType.body * 1.5f)
-            TitleTextLink("Close", onClick = onDismiss, modifier = Modifier.focusRequester(close))
+            CalmPanelRow("Close", onClick = onDismiss, modifier = Modifier.focusRequester(close))
         }
     }
 }
 
-/** The More panel: everything that isn't one of the 5 buttons. "You only" items show only for the admin. */
+/**
+ * The More panel (calm T6): one plain dark panel over a black dim, rows of words only, the remote a white bar with
+ * black words, "You only" as quiet grey words on the right. Back closes it.
+ */
 @Composable
 fun TitleMorePanel(
     title: String,
     items: List<TitleMoreItem>,
     onDismiss: () -> Unit,
 ) {
-    com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog(
-        title = "More",
-        subtitle = title,
-        onDismissRequest = onDismiss,
-        choices =
-            items.map {
-                com.github.damontecres.wholphin.ui.components.BenflixChoice(
-                    label = it.label,
-                    onClick = it.onClick,
-                    icon = it.icon,
-                    note = if (it.youOnly) "You only" else null,
+    BenflixPanelDialog(onDismissRequest = onDismiss) {
+        val first = remember { FocusRequester() }
+        LaunchedEffect(Unit) { first.tryRequestFocus() }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        ) {
+            Text("More", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
+            Text(
+                title,
+                color = BenflixColors.Soft,
+                fontSize = BenflixType.small,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+            items.forEachIndexed { index, item ->
+                CalmPanelRow(
+                    label = item.label,
+                    note = if (item.youOnly) "You only" else null,
+                    onClick = {
+                        onDismiss()
+                        item.onClick()
+                    },
+                    modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
                 )
-            },
-    )
+            }
+        }
+    }
+}
+
+/** One line in a calm panel: words only; the remote is a white bar with black words */
+@Composable
+fun CalmPanelRow(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = BenflixColors.Text,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 0.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 14.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = BenflixType.body,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (note != null) {
+                Text(text = note, color = BenflixColors.Muted, fontSize = BenflixType.tag, maxLines = 1)
+            }
+        }
+    }
 }
 
 /**
@@ -1514,13 +1608,15 @@ fun TitlePosterRow(
 fun TitleRowName(
     name: String,
     scope: TitleTabScope,
+    /** A little space above, when it follows other words in the same tab */
+    top: Boolean = false,
 ) {
     Text(
         text = name,
         color = BenflixColors.Text,
         fontSize = BenflixType.body,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = scope.side, end = scope.side, bottom = 8.dp),
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(start = scope.side, end = scope.side, top = if (top) 16.dp else 0.dp, bottom = 8.dp),
     )
 }
 
