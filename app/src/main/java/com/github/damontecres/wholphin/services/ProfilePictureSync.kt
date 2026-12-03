@@ -90,10 +90,11 @@ class ProfilePictureSync
             if (saved != null) {
                 val index = saved.toIntOrNull()?.takeIf { it in BenflixAvatars.indices }
                 if (AvatarChoices.get(user.id) != index) setHere(user.id, index)
-                // Pictures sent while the old full-colour pictures were still in the app came out as a
-                // plain square, so send their picture again once, drawn properly on their colour
+                // Send their picture again once whenever the drawings change, so the copy on their Jellyfin account
+                // (what a new device and Jellyfin's own apps show) is the same animal and colour in the new drawing.
+                // Calm redesign batch 3 (Ben 2026-12-02): the detailed sea friends replace the old ones.
                 val redrawn = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                val redrawnKey = "redrawn-glowfin-${user.id}"
+                val redrawnKey = "redrawn-sea-detailed-${user.id}"
                 val token = user.accessToken
                 if (index != null && token != null && !redrawn.getBoolean(redrawnKey, false)) {
                     if (upload(serverUrl, user.id, token, index)) {
