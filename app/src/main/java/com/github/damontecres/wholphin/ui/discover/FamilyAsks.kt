@@ -89,7 +89,7 @@ internal fun FamilyAskRows(
             line = null,
             words = CoverTopWords(title = item.title.orEmpty(), facts = item.familyFacts(), tag = tag.words, story = item.overview),
             onClick = { onOpen(item) },
-            dot = tag.kind.dot,
+            dot = tag.kind.dot.takeUnless { tag.kind == RqTagKind.HERE && com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm },
         )
     }
     val waiting = newest.filter { !it.available }.mapNotNull(::card)
@@ -98,7 +98,7 @@ internal fun FamilyAskRows(
         others.map { line ->
             val dot =
                 when (line.pill.state) {
-                    AskState.READY -> RqTagKind.HERE.dot
+                    AskState.READY -> if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) null else RqTagKind.HERE.dot
                     AskState.GETTING -> RqTagKind.ON_WAY.dot
                     AskState.CANT -> RqTagKind.PROBLEM.dot
                     else -> RqTagKind.WAITING.dot

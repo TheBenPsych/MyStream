@@ -438,8 +438,9 @@ internal fun AnimeShelf(
     val trendRows =
         remember {
             listOf(
-                AnimeRowSpec("tr-al", "Trending on AniList", "Right after the Top 10", viewModel.trendingAsk),
+                // Calm R6 (MAL first): MyAnimeList's list comes before AniList's
                 AnimeRowSpec("tr-mal", "Trending on MyAnimeList", "Top anime airing now", viewModel.malTrendingAsk),
+                AnimeRowSpec("tr-al", "Trending on AniList", null, viewModel.trendingAsk),
             )
         }
     val laterRows =
@@ -520,7 +521,13 @@ internal fun AnimeShelf(
                             story = card.story,
                             hint = ASK_HINT,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
-                            scores = listOfNotNull(card.score?.let { StripPart("anilist", "$it") }),
+                            // Calm R6: a MyAnimeList score shows as the MAL mark and its number
+                            scores =
+                                listOfNotNull(
+                                    card.score?.let {
+                                        if (card.id < 0) StripPart("mal", card.scoreText.orEmpty()) else StripPart("anilist", "$it")
+                                    },
+                                ),
                         )
                     }
                 }
@@ -851,10 +858,16 @@ private fun AnimeCardPoster(
                         modifier = Modifier.align(Alignment.Center).padding(10.dp),
                     )
                 }
-                card.scoreText?.let { Badge(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
+                // Calm R1/R6: covers stay clean, just the yellow "not on Glowfin yet" dot (the score is in the top)
+                val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
+                if (calm) {
+                    RqCoverDot(RqTagKind.NOT_YET.dot, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                } else {
+                    card.scoreText?.let { Badge(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
+                }
                 if (rank != null) {
                     Badge("No. $rank", Modifier.align(Alignment.TopStart).padding(6.dp), light = true)
-                } else if (card.isMovie) {
+                } else if (card.isMovie && !calm) {
                     Badge("Movie", Modifier.align(Alignment.TopStart).padding(6.dp))
                 }
                 dub?.let { Badge(it, Modifier.align(Alignment.BottomStart).padding(6.dp)) }

@@ -100,7 +100,7 @@ B.askCard = (r) => {
   // Glowfin new look (browser): a small Ask button on the cover your mouse is on, so you don't have to open it first
   const canAsk = !s.dot && (s.k === "nyet" || s.k === "out") && (r.mediaType === "movie" || r.mediaType === "tv");
   return `<button class="poster askcard" data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}" title="${esc(t)}">
-    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${s.dot ? `<span class="rqdot d-${s.k}" title="${esc(s.w)}"></span>` : ""}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
+    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${(B.isCalm() ? s.k !== "here" : s.dot) ? `<span class="rqdot d-${s.k}" title="${esc(s.w)}"></span>` : ""}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
     <div class="cap">${esc(t)}<small${r._part ? ' class="rqpart"' : ""}>${esc(r._part || year)}</small></div></button>`;
 };
 // Glowfin (Ben, 2026-11-21) "Finish your sets": movies missing from film series you already own part of.
@@ -346,9 +346,9 @@ B.route(/^\/requests/, async (m, nav) => {
   // describes the cover you point at, with its art behind the page. For: Me lives on the Ask for it panel now.
   const canFilter = tab === "movies" || tab === "shows";
   B.page().innerHTML = B.top("Requests", null, { solid: false }) + `<nav class="ptabs rqtabs" aria-label="Requests places">${RQ_TABS.filter(([k]) => (k !== "books" && k !== "manga") || B.booksTab).map(([k, l]) => `<a class="${k === tab ? "on" : ""}" href="#/requests?tab=${k}"><span class="lg">${k === "yours" && B.me.admin ? "Manage" : l}</span><span class="sm">${k === "yours" ? (B.me.admin ? "Manage" : "Yours") : l}</span></a>`).join("")}
-      <span class="rqsearch">${I("search")}<input id="rq" placeholder="${tab === "anime" ? "Search anime to ask for" : "Search to ask for anything"}" value="${esc(B.q("q") || "")}"></span>
-      ${canFilter ? `<button class="rqround" id="rqfilt" title="Filters" aria-label="Filters">${I("filter")}</button>` : ""}
-      ${B.me.admin && tab !== "yours" ? `<a class="rqwaitp" id="rqwait" href="#/requests?tab=yours" hidden><b id="rqwaitn"></b> waiting</a>` : ""}
+      <span class="rqbreak" aria-hidden="true"></span><span class="rqsearch">${I("search")}<input id="rq" placeholder="${tab === "anime" ? "Search anime to ask for" : "Search to ask for anything"}" value="${esc(B.q("q") || "")}"></span>
+      ${canFilter ? `<button class="rqround" id="rqfilt" title="Filters" aria-label="Filters">${I("filter")}<span class="cw">Filters</span></button>` : ""}
+      ${B.me.admin && tab !== "yours" ? `<a class="rqwaitp" id="rqwait" href="#/requests?tab=yours" hidden><b id="rqwaitn"></b> waiting<span class="cw"> for you</span></a>` : ""}
     </nav>${canFilter || tab === "anime" || tab === "manga" ? B.doorTop() : tab === "music" || tab === "books" || (tab === "yours" && !B.me.admin) ? B.rqCoverTop(tab !== "music") : ""}
     <div class="rows" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();

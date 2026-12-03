@@ -143,6 +143,10 @@ internal fun ManageTiles(
     onLane: (ManageLane) -> Unit,
 ) {
     val isTv = rememberIsTv()
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+        CalmManageNumbers(counts, lane, onLane, isTv)
+        return
+    }
     val shape = RoundedCornerShape(if (isTv) 22.dp else 16.dp)
     val row =
         if (isTv) {
@@ -216,6 +220,70 @@ internal fun ManageTiles(
         }
     }
 }
+
+/**
+ * Calm R11 (Ben 2026-12-02): the five boxes become five numbers with their words. The one you're looking at is white
+ * with a short line under it, the remote's spot is a white pill; no boxes, glows or colours.
+ */
+@Composable
+private fun CalmManageNumbers(
+    counts: Map<ManageLane, Int>,
+    lane: ManageLane,
+    onLane: (ManageLane) -> Unit,
+    isTv: Boolean,
+) {
+    val row =
+        if (isTv) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(if (isTv) 6.dp else 4.dp),
+        modifier = row.padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        ManageLane.entries.forEach { l ->
+            val on = l == lane
+            Button(
+                onClick = { onLane(l) },
+                shape = ButtonDefaults.shape(shape = RoundedCornerShape(14.dp)),
+                colors =
+                    ButtonDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = if (on) Glowfin.Text else com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
+                        focusedContainerColor = Glowfin.Text,
+                        focusedContentColor = Glowfin.Ink,
+                    ),
+                scale = ButtonDefaults.scale(focusedScale = 1f),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Column {
+                    Text(
+                        text = (counts[l] ?: 0).toString(),
+                        fontSize = 24.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = l.title,
+                        fontSize = BenflixType.small,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                    Box(
+                        Modifier
+                            .padding(top = 4.dp)
+                            .size(width = 22.dp, height = 2.dp)
+                            .background(if (on) LocalContentColorOrWhite() else Color.Transparent, RoundedCornerShape(1.dp)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalContentColorOrWhite(): Color = androidx.tv.material3.LocalContentColor.current
 
 private val MANAGE_GLASS = Color(0x660B0D1A)
 private val MANAGE_PICKED = Color(0xEBFFFFFF)

@@ -3887,3 +3887,37 @@ html.calm:not(.kids) .roulette .rl-card.landed { box-shadow: 0 0 0 2px #fff inse
 html.calm:not(.kids) .roulette .rl-card b { font-weight: 500; }
 html.calm:not(.kids) .poster.gm .cap .nm { font-weight: 500; }
 html.calm:not(.kids) .tile2 { box-shadow: none; }
+
+/* ---------- Calm Requests (Ben 2026-12-02, calm batch 10) ---------- */
+/* R1: plain word tabs, then Search, Filters and "2 waiting for you" as a quiet line of words under them */
+.rqtabs .rqbreak, .rqtabs .cw { display: none; }
+html.calm:not(.kids) .rqtabs { flex-wrap: wrap; row-gap: 2px; }
+html.calm:not(.kids) .rqtabs .rqbreak { display: block; flex-basis: 100%; height: 0; }
+html.calm:not(.kids) .rqtabs .cw { display: inline; }
+html.calm:not(.kids) .rqtabs .rqsearch { margin-left: -6px; height: 32px; background: none; border: 0; color: var(--ink2); }
+html.calm:not(.kids) .rqtabs .rqsearch input { width: 200px; font-size: 14px; color: var(--ink2); }
+html.calm:not(.kids) .rqtabs .rqsearch:focus-within { background: #fff; outline: 0; color: var(--night); }
+html.calm:not(.kids) .rqtabs .rqround { width: auto; height: 32px; gap: 6px; padding: 0 12px; border-radius: var(--r-pill); background: none; border: 0; color: var(--ink2); font: 500 14px "Glowfin Lexend", sans-serif; display: inline-flex; align-items: center; }
+html.calm:not(.kids) .rqtabs .rqround .i { width: 15px; height: 15px; }
+html.calm:not(.kids) .rqtabs .rqround:hover, html.calm:not(.kids) .rqtabs .rqround:focus-visible { background: #fff; color: var(--night); outline: 0; }
+html.calm:not(.kids) .rqtabs .rqwaitp { padding: 0 12px; height: 32px; background: none; border: 0; color: var(--ink2); font-weight: 500; font-size: 14px; }
+html.calm:not(.kids) .rqtabs .rqwaitp b { font-weight: 500; }
+html.calm:not(.kids) .rqtabs .rqwaitp:hover, html.calm:not(.kids) .rqtabs .rqwaitp:focus-visible { background: #fff; color: var(--night); outline: 0; }
+/* R2A: one bigger dot with a black ring: yellow not on Glowfin yet, white asked, aqua on its way, grey out later,
+   red-orange couldn't find it, no mark once it's here */
+html.calm:not(.kids) .poster .rqdot { width: 11px; height: 11px; border: 3px solid #000; background: #F2B33D; }
+html.calm:not(.kids) .poster .rqdot.d-nyet { background: #F2B33D; }
+html.calm:not(.kids) .poster .rqdot.d-wait { background: #fff; }
+html.calm:not(.kids) .poster .rqdot.d-way { background: var(--aqua); }
+html.calm:not(.kids) .poster .rqdot.d-out { background: #8A8F98; }
+html.calm:not(.kids) .poster .rqdot.d-bad { background: #FF7A45; }
+html.calm:not(.kids) .poster .rqdot.d-here { display: none; }
+/* The status at the top in plain words with the same dot, no coloured pill */
+html.calm:not(.kids) .door-top .dt-tag.rqtag, html.calm:not(.kids) .mg-side .rqtag { background: none !important; border: 0 !important; padding: 0; color: var(--ink2) !important; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag::before { width: 9px; height: 9px; border: 2px solid #000; box-sizing: content-box; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-nyet::before { background: #F2B33D; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-wait::before { background: #fff; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-way::before { background: var(--aqua); }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-out::before { background: #8A8F98; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-bad::before { background: #FF7A45; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-here::before { display: none; }

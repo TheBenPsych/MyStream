@@ -47,6 +47,7 @@ import com.github.damontecres.wholphin.services.BenflixBooks
 import com.github.damontecres.wholphin.services.BookCard
 import com.github.damontecres.wholphin.services.BookRequest
 import com.github.damontecres.wholphin.services.BookRequests
+import com.github.damontecres.wholphin.services.MAL_WORD
 import com.github.damontecres.wholphin.services.MangaAbout
 import com.github.damontecres.wholphin.services.MangaDiscover
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -334,7 +335,12 @@ fun MangaShelf(
                             story = c.desc,
                             hint = if (c.have == null && c.asked == null) ASK_HINT else "OK opens it",
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
-                            scores = listOfNotNull(c.score?.let { StripPart("anilist", "%.1f".format(it)) }),
+                            scores =
+                                listOfNotNull(
+                                    c.score?.let {
+                                        StripPart(if (MAL_WORD in c.author) "mal" else "anilist", "%.1f".format(it))
+                                    },
+                                ),
                         )
                     }
                 }

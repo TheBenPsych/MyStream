@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
@@ -70,6 +71,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -93,26 +95,36 @@ import java.util.Locale
 
 /** The kinds of status tag, each with its own colour */
 enum class RqTagKind(
-    val dot: Color,
+    private val loud: Color,
+    private val quiet: Color,
 ) {
     /** Not on Glowfin yet, nobody asked */
-    NOT_YET(Color(0xFFF2B33D)),
+    NOT_YET(Color(0xFFF2B33D), CALM_YELLOW),
 
     /** Asked, waiting for Ben's yes */
-    WAITING(Color(0xFFF2B33D)),
+    WAITING(Color(0xFFF2B33D), Color.White),
 
     /** Ben said yes, Tower is getting it */
-    ON_WAY(Glowfin.Aqua),
+    ON_WAY(Glowfin.Aqua, Glowfin.Aqua),
 
     /** Not out yet */
-    OUT_LATER(Glowfin.Violet),
+    OUT_LATER(Glowfin.Violet, CALM_GREY),
 
     /** On Glowfin, but a show is missing episodes, or Ben couldn't find it */
-    PROBLEM(Color(0xFFFF6B6B)),
+    PROBLEM(Color(0xFFFF6B6B), CALM_RED_ORANGE),
 
     /** On Glowfin */
-    HERE(Color(0xFF57D68D)),
+    HERE(Color(0xFF57D68D), Color.White),
+    ;
+
+    /** Calm R2 (Ben 2026-12-02): yellow not on Glowfin, white asked, aqua on its way, grey out later, red-orange couldn't find */
+    val dot: Color get() = if (GlowfinTheme.calm) quiet else loud
 }
+
+/** Calm R2 colours: only two colours ever (yellow and red-orange), aqua is only for on its way */
+internal val CALM_YELLOW = Color(0xFFF2B33D)
+internal val CALM_RED_ORANGE = Color(0xFFFF7A45)
+internal val CALM_GREY = Color(0xFF8A8F98)
 
 /** A coloured status tag: its kind and words ("On its way · asked by Mia 2 days ago") */
 data class RqTag(
@@ -181,7 +193,28 @@ private fun DiscoverItem.newSeasonOut(): Boolean =
         subtitle?.let { it.endsWith(" is out") || it.endsWith(" are out") } == true
 
 /** The coloured dot on a cover already asked for (none for covers nobody asked for) */
-fun DiscoverItem.rqDot(cantFind: Boolean): Color? =
+fun DiscoverItem.rqDot(cantFind: Boolean): Color? = if (GlowfinTheme.calm) calmDot(cantFind) else loudDot(cantFind)
+
+/**
+ * Calm R1/R2A (Ben 2026-12-02): one bigger dot with a black ring. Yellow = not on Glowfin yet (also new seasons), white =
+ * asked, aqua = on its way, grey = out later, red-orange = couldn't find it, no mark once it's here.
+ */
+private fun DiscoverItem.calmDot(cantFind: Boolean): Color? {
+    val out = releaseDate?.isAfter(LocalDate.now()) == true
+    return when {
+        cantFind && availability != SeerrAvailability.AVAILABLE -> RqTagKind.PROBLEM.dot
+        newSeasonOut() -> RqTagKind.NOT_YET.dot
+        availability == SeerrAvailability.AVAILABLE -> null
+        availability == SeerrAvailability.PARTIALLY_AVAILABLE -> if (type == SeerrItemType.TV) RqTagKind.NOT_YET.dot else null
+        availability == SeerrAvailability.PENDING -> RqTagKind.WAITING.dot
+        availability == SeerrAvailability.PROCESSING && out -> RqTagKind.OUT_LATER.dot
+        availability == SeerrAvailability.PROCESSING -> RqTagKind.ON_WAY.dot
+        out -> RqTagKind.OUT_LATER.dot
+        else -> RqTagKind.NOT_YET.dot
+    }
+}
+
+private fun DiscoverItem.loudDot(cantFind: Boolean): Color? =
     when {
         newSeasonOut() -> null
         cantFind && availability != SeerrAvailability.AVAILABLE -> RqTagKind.PROBLEM.dot
@@ -200,6 +233,25 @@ fun RqStatusTag(
 ) {
     val shape = BenflixShapes.Pill
     val color = tag.kind.dot
+    if (GlowfinTheme.calm) {
+        // Calm R2: the words on the top line with the same dot, no pill or border
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = modifier,
+        ) {
+            if (tag.kind != RqTagKind.HERE) RqCoverDot(color, size = 11.dp)
+            Text(
+                text = tag.words,
+                color = BenflixColors.Soft,
+                fontSize = BenflixType.tag,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -236,7 +288,19 @@ private fun lerpWhite(c: Color): Color =
 fun RqCoverDot(
     color: Color,
     modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp? = null,
 ) {
+    if (GlowfinTheme.calm) {
+        // Calm R2A: one bigger dot with a black ring, readable from the couch
+        Box(
+            modifier
+                .size(size ?: 17.dp)
+                .background(Color.Black, CircleShape)
+                .padding(if (size != null) 2.dp else 3.dp)
+                .background(color, CircleShape),
+        )
+        return
+    }
     Box(
         modifier
             .size(14.dp)
@@ -281,6 +345,14 @@ fun RequestArtUrl(
     url: String?,
     modifier: Modifier = Modifier,
 ) {
+    if (GlowfinTheme.calm) {
+        // Calm R1 (Ben 2026-12-02): black page, the picture up and right like Home (no full-page art)
+        Box(modifier.fillMaxSize()) {
+            com.github.damontecres.wholphin.ui.door
+                .DoorArtUrl(url = url)
+        }
+        return
+    }
     Box(modifier.fillMaxSize().underRail()) {
         Crossfade(targetState = url, animationSpec = tween(ART_FADE_MS), label = "requestArt") { shownUrl ->
             if (shownUrl != null) {
@@ -351,6 +423,9 @@ fun RequestTopText(
     modifier: Modifier = Modifier,
     scores: List<StripPart> = emptyList(),
 ) {
+    // Calm R1: the Home top's words (semi-bold name, grey facts, plain status words, no shadows)
+    val calm = GlowfinTheme.calm
+    val edge = if (calm) null else TextStyle(shadow = SOFT_EDGE)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier.widthIn(max = 520.dp)) {
         Text(
             text = title,
@@ -358,18 +433,18 @@ fun RequestTopText(
             fontFamily = GlowfinDisplayFont,
             fontSize = BenflixType.pageTitle,
             lineHeight = BenflixType.pageTitle * 1.1f,
-            fontWeight = FontWeight.Bold,
-            style = TextStyle(shadow = SOFT_EDGE),
+            fontWeight = if (calm) FontWeight.SemiBold else FontWeight.Bold,
+            style = edge ?: TextStyle.Default,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         if (facts.isNotEmpty()) {
             Text(
                 text = facts,
-                color = BenflixColors.Text,
+                color = if (calm) BenflixColors.Soft else BenflixColors.Text,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(shadow = SOFT_EDGE),
+                fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
+                style = edge ?: TextStyle.Default,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -383,10 +458,10 @@ fun RequestTopText(
         if (!story.isNullOrBlank()) {
             Text(
                 text = story,
-                color = BenflixColors.Text.copy(alpha = .92f),
+                color = if (calm) BenflixColors.Soft else BenflixColors.Text.copy(alpha = .92f),
                 fontSize = BenflixType.small,
                 lineHeight = BenflixType.small * 1.35f,
-                style = TextStyle(shadow = SOFT_EDGE),
+                style = edge ?: TextStyle.Default,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -394,10 +469,10 @@ fun RequestTopText(
         if (hint != null) {
             Text(
                 text = hint,
-                color = BenflixColors.Text.copy(alpha = .62f),
+                color = if (calm) BenflixColors.Muted else BenflixColors.Text.copy(alpha = .62f),
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(shadow = SOFT_EDGE),
+                fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
+                style = edge ?: TextStyle.Default,
                 maxLines = 1,
             )
         }
@@ -454,6 +529,10 @@ internal fun RequestsPillBar(
     modifier: Modifier = Modifier,
 ) {
     val picked = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
+    if (GlowfinTheme.calm) {
+        CalmRequestsBar(tabs, selected, onTab, showSearch, showFilters, waitingCount, onWaiting, wide, picked, modifier)
+        return
+    }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
         contentPadding = PaddingValues(horizontal = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge),
@@ -481,6 +560,99 @@ internal fun RequestsPillBar(
         }
         if (waitingCount != null && waitingCount > 0) {
             item(key = "waiting") { WaitingPill(waitingCount, wide, onWaiting) }
+        }
+    }
+}
+
+/**
+ * Calm R1 (Ben 2026-12-02): plain word tabs, then Search, Filters and "2 waiting for Ben" as a quiet line of words
+ * under them (no round pills by the clock)
+ */
+@Composable
+private fun CalmRequestsBar(
+    tabs: List<String>,
+    selected: Int,
+    onTab: (Int) -> Unit,
+    showSearch: Boolean,
+    showFilters: Boolean,
+    waitingCount: Int?,
+    onWaiting: () -> Unit,
+    wide: Boolean,
+    picked: List<FocusRequester>,
+    modifier: Modifier,
+) {
+    val edge = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
+    val waiting = waitingCount?.takeIf { it > 0 }
+    Column(modifier.fillMaxWidth()) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
+            contentPadding = PaddingValues(horizontal = edge),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .then(picked.getOrNull(selected)?.let { Modifier.focusRestorer(it) } ?: Modifier),
+        ) {
+            itemsIndexed(tabs, key = { i, _ -> "tab-$i" }) { i, label ->
+                DoorTab(
+                    label = label,
+                    selected = i == selected,
+                    wide = wide,
+                    onClick = { if (i != selected) onTab(i) },
+                    modifier = Modifier.focusRequester(picked[i]),
+                )
+            }
+        }
+        if (showSearch || showFilters || waiting != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 4.dp else 2.dp),
+                modifier = Modifier.padding(start = (edge - 10.dp).coerceAtLeast(0.dp), top = 2.dp),
+            ) {
+                if (showSearch) QuietWord("Search", null, wide, RequestsSearch::ask)
+                if (showFilters) QuietWord("Filters", null, wide, RequestsFilters::ask)
+                if (waiting != null) QuietWord("$waiting waiting for you", CALM_YELLOW, wide, onWaiting)
+            }
+        }
+    }
+}
+
+/** One quiet word on the calm tools line: grey, white pill with dark words when the remote is on it */
+@Composable
+internal fun QuietWord(
+    word: String,
+    dot: Color?,
+    wide: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = BenflixColors.Soft,
+                focusedContainerColor = Color.White,
+                focusedContentColor = Glowfin.Ink,
+                pressedContainerColor = Color.White,
+                pressedContentColor = Glowfin.Ink,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier.height(if (wide) 30.dp else 32.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp),
+        ) {
+            if (dot != null) Box(Modifier.size(8.dp).background(dot, CircleShape))
+            Text(
+                text = word,
+                fontSize = if (wide) BenflixType.small else BenflixType.body,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
         }
     }
 }

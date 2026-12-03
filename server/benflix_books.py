@@ -3502,12 +3502,15 @@ def _manga_card(m, here=None, asks=None):
     names = _manga_names(m)
     shelf = here[1].get(f"#{m['id']}") or next((here[1].get(norm(n)) for n in names if here[1].get(norm(n))), None)
     a = (asks or {}).get(m["id"])
+    mal = m.get("_mal") or {}
     return {
         "id": m["id"],
         "name": names[0],
-        "cover": (m.get("coverImage") or {}).get("extraLarge") or (m.get("coverImage") or {}).get("large"),
+        # Calm R7: MyAnimeList's cover and score first when the manga came from a MyAnimeList list
+        "cover": mal.get("cover") or (m.get("coverImage") or {}).get("extraLarge") or (m.get("coverImage") or {}).get("large"),
         "year": (m.get("startDate") or {}).get("year"),
-        "score": round(m["averageScore"] / 10, 1) if m.get("averageScore") else None,
+        "score": round(float(mal["score"]), 1) if mal.get("score") else (round(m["averageScore"] / 10, 1) if m.get("averageScore") else None),
+        "scoreFrom": "mal" if mal.get("score") else "anilist",
         "genres": (m.get("genres") or [])[:3],
         "chapters": m.get("chapters"),
         "volumes": m.get("volumes"),
@@ -3531,23 +3534,42 @@ def _manga_list(variables):
     return [_manga_card(m, here, asks) for m in media if not m.get("isAdult")]
 
 
-def _mal_trending_media():
-    """MyAnimeList's most popular manga coming out now (Jikan), looked up on AniList, in MyAnimeList's order"""
-    j = _json("https://api.jikan.moe/v4/top/manga?filter=publishing&limit=25") or {}
-    mal = [x.get("mal_id") for x in (j.get("data") or []) if x.get("mal_id") and x.get("type") not in ("Novel", "Light Novel")]
+def _mal_media(filt=""):
+    """Calm R7 (Ben 2026-12-02, MyAnimeList first): one of MyAnimeList's manga lists (Jikan), looked up on AniList so
+    asking works the same, in MyAnimeList's order, with MyAnimeList's printed volume cover and score"""
+    url = "https://api.jikan.moe/v4/top/manga?limit=25" + (f"&filter={filt}" if filt else "")
+    j = _json(url) or {}
+    mal, extra = [], {}
+    for x in j.get("data") or []:
+        if not x.get("mal_id") or x.get("type") in ("Novel", "Light Novel"):
+            continue
+        mal.append(x["mal_id"])
+        jpg = (x.get("images") or {}).get("jpg") or {}
+        extra[x["mal_id"]] = {"cover": jpg.get("large_image_url") or jpg.get("image_url"), "score": x.get("score")}
     if not mal:
         return []
     media = (_anilist(_MR_BY_MAL, {"ids": mal}).get("Page") or {}).get("media") or []
     order = {m: i for i, m in enumerate(mal)}
-    return sorted((m for m in media if not m.get("isAdult")), key=lambda m: order.get(m.get("idMal"), 999))
+    out = []
+    for m in sorted((m for m in media if not m.get("isAdult")), key=lambda m: order.get(m.get("idMal"), 999)):
+        m = dict(m)
+        m["_mal"] = extra.get(m.get("idMal")) or {}
+        out.append(m)
+    return out
+
+
+def _mal_trending_media():
+    """MyAnimeList's most popular manga coming out now"""
+    return _mal_media("publishing")
 
 
 MANGA_ROWS = [
-    # Glowfin new look (Ben 2026-11-22): "Trending from MyAnimeList and AniList would be good here too"
+    # Calm R7 (Ben 2026-12-02): MyAnimeList first (its lists, covers and scores), AniList as the backup for each
+    # list and for the lists MyAnimeList doesn't have. Was: "Trending from MyAnimeList and AniList would be good here too"
+    ("Trending on MyAnimeList", ("publishing", {"sort": ["TRENDING_DESC"], "page": 1})),
+    ("Most loved of all time", ("bypopularity", {"sort": ["POPULARITY_DESC"], "page": 1})),
+    ("Top rated", ("", {"sort": ["SCORE_DESC"], "page": 1})),
     ("Trending on AniList", {"sort": ["TRENDING_DESC"], "page": 1}),
-    ("Trending on MyAnimeList", None),
-    ("Most loved of all time", {"sort": ["POPULARITY_DESC"], "page": 1}),
-    ("Top rated", {"sort": ["SCORE_DESC"], "page": 1}),
     ("Still coming out", {"sort": ["POPULARITY_DESC"], "status": "RELEASING", "page": 1}),
     ("Finished, read it all", {"sort": ["POPULARITY_DESC"], "status": "FINISHED", "page": 1}),
 ]
@@ -3562,8 +3584,14 @@ def _manga_rows_build():
 
     def one(v):
         try:
-            if v is None:
-                return _mal_trending_media()
+            if isinstance(v, tuple):
+                try:
+                    got = _mal_media(v[0])
+                except Exception:  # noqa: BLE001 - MyAnimeList out of reach: AniList's list instead
+                    got = []
+                if got:
+                    return got
+                v = v[1]
             return (_anilist(_MR_LIST, v).get("Page") or {}).get("media") or []
         except Exception:  # noqa: BLE001 - one list that doesn't answer never stops the others
             return None

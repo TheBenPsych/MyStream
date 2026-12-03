@@ -1001,7 +1001,12 @@ class BenflixBooks
                 author =
                     listOfNotNull(
                         if (j.isNull("year")) null else j.optInt("year").toString(),
-                        if (j.isNull("score")) null else "%.1f AniList".format(j.optDouble("score")),
+                        // Calm R7: MyAnimeList's score first (Tower says which site it came from)
+                        if (j.isNull("score")) {
+                            null
+                        } else {
+                            "%.1f %s".format(j.optDouble("score"), if (j.optString("scoreFrom") == "mal") MAL_WORD else "AniList")
+                        },
                     ).joinToString(" · "),
                 year = if (j.isNull("year")) null else j.optInt("year"),
                 cover = j.text("cover"),
@@ -1064,3 +1069,6 @@ private fun JSONObject.text(key: String): String? = if (isNull(key)) null else o
 private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
 private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }
+
+/** How a manga card names a MyAnimeList score ("8.7 MyAnimeList") */
+const val MAL_WORD = "MyAnimeList"
