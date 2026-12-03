@@ -60,6 +60,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import org.jellyfin.sdk.model.api.LyricDto
 import org.jellyfin.sdk.model.extensions.ticks
@@ -799,7 +800,8 @@ fun rememberComing(
 /** The player background: dark, with a soft glow from the cover's colours (Ben's pick) */
 fun Modifier.coverGlow(tint: Color?): Modifier =
     this.background(BenflixColors.Tray).then(
-        if (tint == null) {
+        // Calm U5 (Ben 2026-12-02): a black page with no cover glow
+        if (tint == null || GlowfinTheme.calm) {
             Modifier
         } else {
             Modifier.background(

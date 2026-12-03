@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.AudiobookNow
@@ -56,6 +57,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -158,7 +161,7 @@ fun AudiobookPlayerPage(
             }
             item(key = "chapters-title") { ChaptersTitle(n) }
             itemsIndexed(n.chapters, key = { i, _ -> "c$i" }) { i, c ->
-                ChapterRow(i, c.title, c.seconds, i == n.chapter, onClick = { viewModel.audiobooks.chapter(i) })
+                ChapterRow(i, c.title, c.seconds, i == n.chapter, onClick = { viewModel.audiobooks.chapter(i) }, finished = i < n.chapter)
             }
         }
     }
@@ -261,7 +264,7 @@ private fun ChaptersTitle(n: AudiobookNow) {
         "Chapters (${n.chapters.size})",
         color = BenflixColors.Text,
         fontSize = BenflixType.rowName,
-        fontWeight = FontWeight.Bold,
+        fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.Bold,
     )
 }
 
@@ -272,11 +275,18 @@ private fun Chapters(
     modifier: Modifier,
 ) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (n.chapter - 2).coerceAtLeast(0))
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Calm U10 (Ben 2026-12-02): the chapters sit in a plain dark panel
+    val calm = GlowfinTheme.calm
+    Column(
+        modifier.then(
+            if (calm) Modifier.background(Glowfin.Deep, RoundedCornerShape(14.dp)).padding(14.dp) else Modifier,
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         ChaptersTitle(n)
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             itemsIndexed(n.chapters, key = { i, _ -> "c$i" }) { i, c ->
-                ChapterRow(i, c.title, c.seconds, i == n.chapter, onClick = { viewModel.audiobooks.chapter(i) })
+                ChapterRow(i, c.title, c.seconds, i == n.chapter, onClick = { viewModel.audiobooks.chapter(i) }, finished = i < n.chapter)
             }
         }
     }
@@ -289,33 +299,58 @@ private fun ChapterRow(
     seconds: Int,
     current: Boolean,
     onClick: () -> Unit,
+    finished: Boolean = false,
 ) {
     val shape = RoundedCornerShape(8.dp)
+    // Calm U10: the chapter playing is white, finished ones grey; the remote is a white bar with black words
+    val calm = GlowfinTheme.calm
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (current) BenflixColors.Raised else Color.Transparent,
-                contentColor = if (current) BenflixColors.Books else BenflixColors.Text,
-                focusedContainerColor = BenflixColors.FocusRow,
-                focusedContentColor = BenflixColors.Text,
-            ),
-        border = focusRing(shape),
+            if (calm) {
+                ClickableSurfaceDefaults.colors(
+                    containerColor = if (current) BenflixColors.Raised else Color.Transparent,
+                    contentColor = if (finished) BenflixColors.Muted else BenflixColors.Text,
+                    focusedContainerColor = BenflixColors.FocusFill,
+                    focusedContentColor = BenflixColors.OnFocusFill,
+                )
+            } else {
+                ClickableSurfaceDefaults.colors(
+                    containerColor = if (current) BenflixColors.Raised else Color.Transparent,
+                    contentColor = if (current) BenflixColors.Books else BenflixColors.Text,
+                    focusedContainerColor = BenflixColors.FocusRow,
+                    focusedContentColor = BenflixColors.Text,
+                )
+            },
+        border = if (calm) ClickableSurfaceDefaults.border() else focusRing(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-            Text("${i + 1}", fontSize = BenflixType.small, color = BenflixColors.Muted, modifier = Modifier.width(32.dp))
+            Text(
+                "${i + 1}",
+                fontSize = BenflixType.small,
+                color = if (calm) LocalContentColor.current.copy(alpha = .6f) else BenflixColors.Muted,
+                modifier = Modifier.width(32.dp),
+            )
             Text(
                 title,
                 fontSize = BenflixType.body,
-                fontWeight = if (current) FontWeight.ExtraBold else FontWeight.Normal,
+                fontWeight = if (current) (if (calm) FontWeight.Medium else FontWeight.ExtraBold) else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (seconds > 0) Text(hoursMinutes(seconds), fontSize = BenflixType.tag, color = BenflixColors.Muted)
+            if (seconds >
+                0
+            ) {
+                Text(
+                    hoursMinutes(seconds),
+                    fontSize = BenflixType.tag,
+                    color = if (calm) LocalContentColor.current.copy(alpha = .6f) else BenflixColors.Muted,
+                )
+            }
         }
     }
 }

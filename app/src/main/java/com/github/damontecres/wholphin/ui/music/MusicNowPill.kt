@@ -1,10 +1,13 @@
 package com.github.damontecres.wholphin.ui.music
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,14 +19,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -39,6 +48,7 @@ import com.github.damontecres.wholphin.ui.nav.focusRing
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -72,6 +82,10 @@ fun MusicNowPill(
     val audio = music.currentAudio
     if (music.queueSize == 0 || audio == null) return
     val shape = BenflixShapes.Pill
+    // Calm U6 (Ben 2026-12-02): a dark grey pill with small white bars, the song in white and the artist in grey;
+    // the remote turns it white
+    val calm = GlowfinTheme.calm
+    var lit by remember { mutableStateOf(false) }
     Surface(
         onClick = viewModel::open,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -79,12 +93,12 @@ fun MusicNowPill(
             ClickableSurfaceDefaults.colors(
                 containerColor = BenflixColors.Raised,
                 contentColor = BenflixColors.Text,
-                focusedContainerColor = BenflixColors.FocusRow,
-                focusedContentColor = BenflixColors.Text,
+                focusedContainerColor = if (calm) BenflixColors.FocusFill else BenflixColors.FocusRow,
+                focusedContentColor = if (calm) BenflixColors.OnFocusFill else BenflixColors.Text,
             ),
-        border = focusRing(shape),
+        border = if (calm) ClickableSurfaceDefaults.border() else focusRing(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.widthIn(max = 320.dp * scale),
+        modifier = modifier.widthIn(max = 320.dp * scale).onFocusChanged { lit = it.isFocused },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -98,14 +112,30 @@ fun MusicNowPill(
                 Modifier.size(width = 30.dp * scale, height = 14.dp * scale),
                 towers = 6,
             )
-            Text(
-                text = listOfNotNull(audio.title, audio.artistNames).joinToString(" · "),
-                color = BenflixColors.Text,
-                fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (calm) {
+                val main = if (lit) BenflixColors.OnFocusFill else BenflixColors.Text
+                Text(
+                    text =
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = main, fontWeight = FontWeight.Medium)) { append(audio.title.orEmpty()) }
+                            audio.artistNames?.takeIf { it.isNotBlank() }?.let {
+                                withStyle(SpanStyle(color = main.copy(alpha = .62f))) { append("  $it") }
+                            }
+                        },
+                    fontSize = BenflixType.small,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text(
+                    text = listOfNotNull(audio.title, audio.artistNames).joinToString(" · "),
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.small,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -192,7 +222,7 @@ fun MusicMiniBar(
                         audio.title.orEmpty(),
                         color = BenflixColors.Text,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -206,8 +236,26 @@ fun MusicMiniBar(
                 }
                 MusicButton(null, if (playing) BenflixIcon.PAUSE else null, filledPlay = !playing, onClick = viewModel::playPause)
             }
-            // Music player 2026-11-17: the same tower progress line as Now playing
-            SmallTowerLine(progress, playing, Modifier.fillMaxWidth().height(10.dp).padding(horizontal = 10.dp), towers = 36)
+            if (GlowfinTheme.calm) {
+                // Calm U6/U12 (Ben 2026-12-02): a thin aqua line for how far through the song (aqua = progress)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                        .height(2.dp)
+                        .background(Color.White.copy(alpha = .14f), RoundedCornerShape(1.dp)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua, RoundedCornerShape(1.dp)),
+                    )
+                }
+            } else {
+                // Music player 2026-11-17: the same tower progress line as Now playing
+                SmallTowerLine(progress, playing, Modifier.fillMaxWidth().height(10.dp).padding(horizontal = 10.dp), towers = 36)
+            }
             Spacer(Modifier.height(4.dp))
         }
     }

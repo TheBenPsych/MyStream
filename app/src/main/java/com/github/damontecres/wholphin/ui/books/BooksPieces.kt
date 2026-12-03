@@ -42,6 +42,8 @@ import com.github.damontecres.wholphin.ui.nav.returnHere
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 
 /** Book covers are a little taller than wide (2 by 3), like a paperback */
@@ -185,17 +187,19 @@ fun ProgressStrip(
     progress: Float,
     modifier: Modifier = Modifier,
 ) {
+    // Calm U7: a thinner aqua line
+    val h = if (GlowfinTheme.calm) 3.dp else 5.dp
     Box(
         modifier
             .fillMaxWidth()
-            .height(5.dp)
+            .height(h)
             .background(Color(0x99000000)),
     ) {
         Box(
             Modifier
                 .fillMaxWidth(progress.coerceIn(0.03f, 1f))
-                .height(5.dp)
-                .background(BenflixColors.Books),
+                .height(h)
+                .background(if (GlowfinTheme.calm) Glowfin.Aqua else BenflixColors.Books),
         )
     }
 }
@@ -228,6 +232,17 @@ fun BookChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (GlowfinTheme.calm) {
+        // Calm U7: chips are quiet words like every other calm tool line
+        com.github.damontecres.wholphin.ui.door.DoorChip(
+            label = label,
+            door = com.github.damontecres.wholphin.ui.theme.BenflixDoor.BOOKS,
+            selected = selected,
+            onClick = onClick,
+            modifier = modifier,
+        )
+        return
+    }
     val shape = BenflixShapes.Pill
     Surface(
         onClick = onClick,

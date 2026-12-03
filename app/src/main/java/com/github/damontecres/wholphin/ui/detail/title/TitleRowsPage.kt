@@ -314,6 +314,8 @@ internal fun CalmTitleButton(
     modifier: Modifier = Modifier,
     fill: Boolean = false,
     onOffTap: (String) -> Unit = {},
+    /** Draw how far you are as a thin aqua line inside the button (books, U8) */
+    showProgress: Boolean = false,
 ) {
     var hasFocus by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Pill
@@ -379,6 +381,31 @@ internal fun CalmTitleButton(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+        // Calm U8 (Ben 2026-12-02): Keep reading / Resume carry a thin aqua line inside for how far you are
+        val progress = button.progress
+        if (showProgress && progress != null && showWords) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 5.dp),
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(tint.copy(alpha = .18f)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(progress.coerceIn(.02f, 1f))
+                            .fillMaxHeight()
+                            .background(Glowfin.Aqua),
+                    )
+                }
             }
         }
     }

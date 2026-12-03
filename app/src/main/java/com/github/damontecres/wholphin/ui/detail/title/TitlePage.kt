@@ -77,6 +77,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShade
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
@@ -428,7 +429,7 @@ private fun WideTitlePage(
     }
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(BenflixColors.Tray)) {
         val h = maxHeight
-        TitlePictureView(picture, wide = true)
+        TitlePictureView(picture, wide = true, calm = GlowfinTheme.calm)
         // Title + door colour line: 9% down
         Column(
             modifier =
@@ -464,6 +465,7 @@ private fun WideTitlePage(
                         button = b,
                         primary = index == 0,
                         big = big,
+                        lit = focusedButton == null || focusedButton == 0,
                         onFocus = {
                             if (it) {
                                 focusedButton = index
@@ -1106,7 +1108,25 @@ internal fun TitleButtonView(
     modifier: Modifier = Modifier,
     fill: Boolean = false,
     onOffTap: (String) -> Unit = {},
+    /** Calm A1: the main button is full white only while nothing else in its row has the remote */
+    lit: Boolean = true,
 ) {
+    // Calm (batches 7-8, Ben 2026-12-02): every page built on this frame (albums, books, channels) gets the approved
+    // title page buttons: white main button, dark round buttons whose word shows when the remote is on them
+    if (GlowfinTheme.calm) {
+        CalmTitleButton(
+            button = button,
+            primary = primary,
+            big = big,
+            lit = primary && lit,
+            onFocus = onFocus,
+            modifier = modifier,
+            fill = fill,
+            onOffTap = onOffTap,
+            showProgress = true,
+        )
+        return
+    }
     // Glowfin "fresh" pick: round buttons. The main one is solid white; the rest are see-through so the art
     // shows through them (a plain see-through fill, no blur, so it stays smooth on weak TVs).
     val shape = BenflixShapes.Pill
@@ -1204,6 +1224,10 @@ internal fun PhoneIconButton(
     button: TitleButton,
     onOffTap: (String) -> Unit,
 ) {
+    if (GlowfinTheme.calm) {
+        CalmPhoneIconButton(button, onOffTap)
+        return
+    }
     val shape = BenflixShapes.Card
     val off = button.off
     Surface(
@@ -1254,6 +1278,10 @@ private fun TabLine(
     selected: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    if (GlowfinTheme.calm) {
+        CalmTabLine(tabs = tabs, tab = tab, onTab = onTab, wide = wide, selected = selected, modifier = modifier)
+        return
+    }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(if (wide) 30.dp else 22.dp),
         contentPadding = if (wide) PaddingValues(0.dp) else PaddingValues(horizontal = BenflixSpace.phoneEdge),

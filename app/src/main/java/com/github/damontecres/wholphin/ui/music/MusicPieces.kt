@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -64,6 +65,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
@@ -175,15 +177,19 @@ fun MusicCard(
         onLongClick = onLongClick ?: { timesHeld += 1 },
         modifier = modifier,
     ) {
-        // Redesign 2 (rc-p-noart): no cover = the dark card with the big white name and a violet line
-        com.github.damontecres.wholphin.ui.cards.CardPicture(
-            model = url,
-            name = item.title.orEmpty(),
-            door = BenflixColors.Music,
-            small = size < 140.dp,
-            centred = round,
-            modifier = Modifier.fillMaxSize().clip(shape),
-        )
+        if (GlowfinTheme.calm && item.type == BaseItemKind.PLAYLIST) {
+            CalmPlaylistCover(name = item.title.orEmpty(), icon = BenflixIcon.LIST, size = size, modifier = Modifier.fillMaxSize())
+        } else {
+            // Redesign 2 (rc-p-noart): no cover = the dark card with the big white name and a violet line
+            com.github.damontecres.wholphin.ui.cards.CardPicture(
+                model = url,
+                name = item.title.orEmpty(),
+                door = BenflixColors.Music,
+                small = size < 140.dp,
+                centred = round,
+                modifier = Modifier.fillMaxSize().clip(shape),
+            )
+        }
     }
 }
 
@@ -249,6 +255,10 @@ fun MixCover(
     modifier: Modifier = Modifier,
     size: Dp,
 ) {
+    if (GlowfinTheme.calm) {
+        CalmPlaylistCover(name = name, icon = BenflixIcon.NOTE, size = size, modifier = modifier)
+        return
+    }
     // One cover fills the square, two or three repeat to make four; none (a holiday still being filled) gets
     // a colour of its own with the name, instead of a grey square
     val urls = coverUrls.filterNotNull().take(4)
@@ -347,6 +357,10 @@ private fun mixTint(name: String): List<Color> {
 /** Liked songs: the glow (violet to aqua) with a big white heart */
 @Composable
 fun LikedCover(modifier: Modifier = Modifier) {
+    if (GlowfinTheme.calm) {
+        CalmPlaylistCover(name = "Liked songs", icon = BenflixIcon.HEART, modifier = modifier)
+        return
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -378,12 +392,13 @@ fun ActionCover(
                 .background(BenflixColors.Raised),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            BenflixIconImage(icon, color = BenflixColors.Music, size = 30.dp)
+            val calm = GlowfinTheme.calm
+            BenflixIconImage(icon, color = if (calm) BenflixColors.Soft else BenflixColors.Music, size = 30.dp)
             Text(
                 text = words,
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp, start = 8.dp, end = 8.dp),
             )
@@ -422,7 +437,13 @@ fun PlayingBars(
         } else {
             null
         }
-    val colors = if (color != null) List(BAR_COUNT) { color } else PlayingBarColors
+    // Calm U3 (Ben 2026-12-02): the playing song's bars are aqua (aqua = what's playing / progress)
+    val colors =
+        when {
+            color != null -> List(BAR_COUNT) { color }
+            GlowfinTheme.calm -> List(BAR_COUNT) { Glowfin.Aqua }
+            else -> PlayingBarColors
+        }
     androidx.compose.foundation.Canvas(modifier.size(size)) {
         val gap = size.toPx() * 0.1f
         val barWidth = (this.size.width - gap * (BAR_COUNT - 1)) / BAR_COUNT
@@ -562,6 +583,11 @@ fun SongRow(
     val disliked = song.type == org.jellyfin.sdk.model.api.BaseItemKind.AUDIO && song.id.toString() in me.dislikedIds
     val coverPx = with(LocalDensity.current) { 44.dp.roundToPx() }
     val cover = remember(song.id, withCover) { if (withCover) imageUrlService.musicCover(song, coverPx) else null }
+    // Calm U3 (Ben 2026-12-02): a plain song list: the remote's song is a white bar with black words, the playing one
+    // has small aqua bars, liked ones a grey heart
+    val calm = GlowfinTheme.calm
+    var lit by remember { mutableStateOf(false) }
+    val litText = calm && lit
     Surface(
         onClick = onClick,
         onLongClick = onMore,
@@ -570,19 +596,26 @@ fun SongRow(
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = BenflixColors.Text,
-                focusedContainerColor = BenflixColors.FocusRow,
-                focusedContentColor = BenflixColors.Text,
+                focusedContainerColor = if (calm) BenflixColors.FocusFill else BenflixColors.FocusRow,
+                focusedContentColor = if (calm) BenflixColors.OnFocusFill else BenflixColors.Text,
             ),
         border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder = Border(BorderStroke(2.dp, BenflixColors.Focus), shape = shape),
-            ),
+            if (calm) {
+                ClickableSurfaceDefaults.border()
+            } else {
+                ClickableSurfaceDefaults.border(
+                    focusedBorder = Border(BorderStroke(2.dp, BenflixColors.Focus), shape = shape),
+                )
+            },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier
                 .fillMaxWidth()
                 .then(swipeMod)
-                .onFocusChanged { if (it.isFocused) onFocus?.invoke() },
+                .onFocusChanged {
+                    lit = it.isFocused
+                    if (it.isFocused) onFocus?.invoke()
+                },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -594,6 +627,10 @@ fun SongRow(
         ) {
             val nameColor =
                 when {
+                    litText -> BenflixColors.OnFocusFill
+
+                    calm && isCurrent -> BenflixColors.Text
+
                     // Glowfin (M1): the playing song's name is aqua
                     isCurrent -> com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua
 
@@ -612,11 +649,11 @@ fun SongRow(
             } else {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.width(28.dp)) {
                     if (isCurrent) {
-                        PlayingBars(isPlaying)
+                        PlayingBars(isPlaying, color = if (litText) BenflixColors.OnFocusFill else null)
                     } else {
                         Text(
                             text = number.toString(),
-                            color = BenflixColors.Muted,
+                            color = if (litText) BenflixColors.OnFocusFill.copy(alpha = .6f) else BenflixColors.Muted,
                             fontSize = if (big) BenflixType.lead else BenflixType.body,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -628,7 +665,7 @@ fun SongRow(
                     text = song.title.orEmpty(),
                     color = nameColor,
                     fontSize = if (big) BenflixType.rowName else BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -638,7 +675,7 @@ fun SongRow(
                             song.data.artists
                                 ?.joinToString(", ")
                                 .orEmpty(),
-                        color = BenflixColors.Muted,
+                        color = if (litText) BenflixColors.OnFocusFill.copy(alpha = .6f) else BenflixColors.Muted,
                         fontSize = BenflixType.small,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -664,15 +701,22 @@ fun SongRow(
                 Image(
                     imageVector = BenflixHeartFilled,
                     contentDescription = "Liked",
-                    colorFilter = ColorFilter.tint(BenflixColors.Music),
+                    colorFilter =
+                        ColorFilter.tint(
+                            when {
+                                litText -> BenflixColors.OnFocusFill.copy(alpha = .6f)
+                                calm -> BenflixColors.Soft
+                                else -> BenflixColors.Music
+                            },
+                        ),
                     modifier = Modifier.size(16.dp),
                 )
             }
             Text(
                 text = song.songLength(),
-                color = BenflixColors.Muted,
+                color = if (litText) BenflixColors.OnFocusFill.copy(alpha = .6f) else BenflixColors.Muted,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
             )
         }
     }
@@ -697,8 +741,12 @@ fun MusicButton(
     val isTv =
         com.github.damontecres.wholphin.ui.touch
             .rememberIsTv()
+    // Calm U3/U5 (Ben 2026-12-02): the main button white, the rest dark; the remote turns any button white with black
+    // words, with no ring and nothing growing
+    val calm = GlowfinTheme.calm
+    var hasFocus by remember { mutableStateOf(false) }
     val bg = if (primary) BenflixColors.Text else BenflixColors.Raised
-    val fg = if (primary) BenflixColors.Tray else BenflixColors.Text
+    val fg = if (primary || (calm && hasFocus)) BenflixColors.Tray else BenflixColors.Text
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -706,15 +754,19 @@ fun MusicButton(
             ClickableSurfaceDefaults.colors(
                 containerColor = bg,
                 contentColor = fg,
-                focusedContainerColor = if (primary) BenflixColors.Text else BenflixColors.FocusRow,
+                focusedContainerColor = if (primary || calm) BenflixColors.Text else BenflixColors.FocusRow,
                 focusedContentColor = fg,
             ),
         border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, BenflixColors.Focus), inset = 3.dp, shape = shape),
-            ),
+            if (calm) {
+                ClickableSurfaceDefaults.border()
+            } else {
+                ClickableSurfaceDefaults.border(
+                    focusedBorder = Border(BorderStroke(3.dp, BenflixColors.Focus), inset = 3.dp, shape = shape),
+                )
+            },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier,
+        modifier = modifier.onFocusChanged { hasFocus = it.isFocused },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -743,7 +795,7 @@ fun MusicButton(
                     Image(
                         BenflixHeartFilled,
                         contentDescription = label ?: "Liked",
-                        colorFilter = ColorFilter.tint(BenflixColors.Music),
+                        colorFilter = ColorFilter.tint(if (calm) fg else BenflixColors.Music),
                         modifier = Modifier.size(iconSize),
                     )
                 }
@@ -757,7 +809,7 @@ fun MusicButton(
                     text = label,
                     color = fg,
                     fontSize = if (big) BenflixType.rowName else BenflixType.body,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = if (calm) FontWeight.Medium else FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -776,7 +828,7 @@ fun MusicRowName(
         text = text,
         color = BenflixColors.Text,
         fontSize = BenflixType.lead,
-        fontWeight = FontWeight.Bold,
+        fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
@@ -801,3 +853,65 @@ fun MusicKicker(
         modifier = modifier,
     )
 }
+
+/**
+ * Calm U1 (Ben 2026-12-02 note): playlists and mixes get their own calm cover instead of album art from inside: one
+ * deep colour fixed for each playlist (picked from its name, so it never changes), a soft lighter circle, a line icon
+ * for the kind (mix, liked, playlist) and the white name. Albums keep their real covers.
+ */
+@Composable
+fun CalmPlaylistCover(
+    name: String,
+    icon: BenflixIcon,
+    modifier: Modifier = Modifier,
+    size: Dp = 136.dp,
+) {
+    val deep = remember(name) { CalmPlaylistColours[(name.lowercase().hashCode() and 0x7fffffff) % CalmPlaylistColours.size] }
+    Box(
+        modifier
+            .clip(BenflixShapes.Card)
+            .background(deep)
+            .drawBehind {
+                drawCircle(
+                    color = Color.White.copy(alpha = .09f),
+                    radius = this.size.minDimension * .42f,
+                    center =
+                        androidx.compose.ui.geometry
+                            .Offset(this.size.width * .74f, this.size.height * .3f),
+                )
+            },
+    ) {
+        BenflixIconImage(
+            icon,
+            color = Color.White.copy(alpha = .82f),
+            size = (size * .2f).coerceIn(16.dp, 30.dp),
+            modifier = Modifier.padding(start = size * .09f, top = size * .09f),
+        )
+        Text(
+            text = name,
+            color = Color.White,
+            fontSize = if (size < 120.dp) BenflixType.tag else BenflixType.small,
+            lineHeight = BenflixType.small * 1.15f,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = size * .09f, end = size * .09f, bottom = size * .08f),
+        )
+    }
+}
+
+/** Deep, quiet colours for calm playlist covers (white words read on every one) */
+private val CalmPlaylistColours =
+    listOf(
+        Color(0xFF1D2B4F),
+        Color(0xFF173B3F),
+        Color(0xFF3A1F3D),
+        Color(0xFF3D2A1A),
+        Color(0xFF1F3524),
+        Color(0xFF2B2550),
+        Color(0xFF402028),
+        Color(0xFF243440),
+    )

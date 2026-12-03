@@ -508,7 +508,15 @@ private fun ReaderBar(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color(0xE6121318)),
+                    // Calm U10 (Ben 2026-12-02): the readers' bars are the same plain dark panel
+                    .background(
+                        if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+                            com.github.damontecres.wholphin.ui.theme.Glowfin.Deep
+                                .copy(alpha = .96f)
+                        } else {
+                            Color(0xE6121318)
+                        },
+                    ),
         ) {
             items(state.pages, key = { it }) { n ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -529,7 +537,12 @@ private fun ReaderBar(
                     }
                     Text(
                         "${n + 1}",
-                        color = if (n == page) BenflixColors.Books else BenflixColors.Muted,
+                        color =
+                            when {
+                                n != page -> BenflixColors.Muted
+                                com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm -> BenflixColors.Text
+                                else -> BenflixColors.Books
+                            },
                         fontSize = BenflixType.tag,
                         fontWeight = if (n == page) FontWeight.ExtraBold else FontWeight.Normal,
                     )
@@ -575,7 +588,16 @@ private fun EndCard(
             modifier = Modifier.padding(24.dp),
         ) {
             if (next != null) {
-                Text("NEXT ${word.uppercase()}", color = BenflixColors.Books, fontSize = BenflixType.tag, fontWeight = FontWeight.ExtraBold)
+                if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+                    Text("Next $word", color = BenflixColors.Soft, fontSize = BenflixType.small)
+                } else {
+                    Text(
+                        "NEXT ${word.uppercase()}",
+                        color = BenflixColors.Books,
+                        fontSize = BenflixType.tag,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
                 if (state.nextCover != null) {
                     BookCoverImage(state.nextCover, state.nextName ?: "", Modifier.width(150.dp).aspectRatio(BOOK_RATIO))
                 }

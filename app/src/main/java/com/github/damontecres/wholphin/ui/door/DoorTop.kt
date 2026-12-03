@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -598,6 +599,8 @@ internal data class CoverTopWords(
     val story: String? = null,
     /** One more small line (a game's top 3 scores) */
     val extra: String? = null,
+    /** Calm U7: how far you are (0..1); shown as a thin aqua line with the tag's words beside it */
+    val progress: Float? = null,
 )
 
 /** How tall the cover top is (counting the header it sits under): about half the screen, like Home and Movies */
@@ -624,16 +627,20 @@ internal fun <T> CoverDoorTop(
     showCover: Boolean = true,
     cover: @Composable (T, Modifier) -> Unit,
 ) {
+    // Calm U1/U7 (Ben 2026-12-02): black page, no coloured glow behind the top, the cover sharp with no shadow
+    val calm = GlowfinTheme.calm
     BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
         // The glow reaches up under the header and tabs, and a little way down behind the first row
-        CoverGlow(
-            glow,
-            Modifier
-                .fillMaxWidth()
-                .underRail()
-                .wrapContentHeight(Alignment.Top, unbounded = true)
-                .height(height * GLOW_REACH),
-        )
+        if (!calm) {
+            CoverGlow(
+                glow,
+                Modifier
+                    .fillMaxWidth()
+                    .underRail()
+                    .wrapContentHeight(Alignment.Top, unbounded = true)
+                    .height(height * GLOW_REACH),
+            )
+        }
         val coverHeight = (height - overlap - COVER_TOP - COVER_BOTTOM).coerceAtLeast(60.dp)
         val coverWidth = if (showCover) coverHeight * coverRatio else 0.dp
         // The cover on the right, whole and sharp, like an album standing on a shelf
@@ -644,7 +651,7 @@ internal fun <T> CoverDoorTop(
                     .padding(top = overlap + COVER_TOP, end = edge)
                     .height(coverHeight)
                     .aspectRatio(coverRatio)
-                    .shadow(18.dp, BenflixShapes.Card),
+                    .then(if (calm) Modifier.clip(BenflixShapes.Card) else Modifier.shadow(18.dp, BenflixShapes.Card)),
             ) {
                 Crossfade(targetState = shown, animationSpec = tween(COVER_FADE_MS), label = "coverTop") { t ->
                     cover(t, Modifier.fillMaxSize())
@@ -667,6 +674,9 @@ private fun CoverWords(
     words: CoverTopWords,
     modifier: Modifier,
 ) {
+    // Calm: the Home top's words: white name, grey facts in normal weight, light story
+    val calm = GlowfinTheme.calm
+    val factWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
         CompositionLocalProvider(LocalTitleExtras provides NO_LOGO) {
             TitleBox(title = words.title, wide = true, height = 60.dp, width = 320.dp)
@@ -676,7 +686,7 @@ private fun CoverWords(
                 text = it,
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
                 style = TextStyle(shadow = SOFT_EDGE),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -685,15 +695,26 @@ private fun CoverWords(
         if (words.facts.isNotBlank()) {
             Text(
                 text = words.facts,
-                color = BenflixColors.Text,
+                color = if (calm) BenflixColors.Soft else BenflixColors.Text,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = factWeight,
                 style = TextStyle(shadow = SOFT_EDGE),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        words.tag?.takeIf { it.isNotBlank() }?.let { DoorTag(it) }
+        val progress = words.progress
+        if (calm && progress != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.github.damontecres.wholphin.ui.detail.title
+                    .CalmProgressBar(progress = progress, width = LEFT_BAR)
+                words.tag?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = LEFT_WORDS, fontSize = BenflixType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        } else {
+            words.tag?.takeIf { it.isNotBlank() }?.let { DoorTag(it) }
+        }
         words.story?.takeIf { it.isNotBlank() }?.let {
             Text(
                 text = it,
@@ -710,7 +731,7 @@ private fun CoverWords(
                 text = it,
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (calm) FontWeight.Normal else FontWeight.Bold,
                 style = TextStyle(shadow = SOFT_EDGE),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

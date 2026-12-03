@@ -1470,7 +1470,8 @@ document.addEventListener("keydown", (e) => {
     });
   };
   // The page's glow layer; the header above it is see-through while you're at the very top
-  B.coverGlowHtml = () => '<div class="cglow" id="coverGlow" aria-hidden="true"></div>';
+  // Calm U1/U7 (Ben 2026-12-02): a black page with no cover glow
+  B.coverGlowHtml = () => (B.isCalm && B.isCalm() ? "" : '<div class="cglow" id="coverGlow" aria-hidden="true"></div>');
   B.wireCoverGlow = () => {
     const head = $("#page > .top");
     if (!head) return;

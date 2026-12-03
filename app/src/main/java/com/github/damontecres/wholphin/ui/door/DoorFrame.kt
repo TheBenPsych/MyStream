@@ -60,6 +60,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
@@ -553,6 +554,35 @@ fun DoorChip(
     onPill: Color = door.onColor,
 ) {
     val shape = BenflixShapes.Pill
+    if (GlowfinTheme.calm) {
+        // Calm U2/M3 (Ben 2026-12-02): chips are quiet words like the Movies grid's tool line; the one picked is
+        // white, the remote's spot a white pill with black words, no coloured fills or rings
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(shape),
+            colors =
+                ClickableSurfaceDefaults.colors(
+                    containerColor = Color.Transparent,
+                    contentColor = if (selected) BenflixColors.Text else BenflixColors.Soft,
+                    focusedContainerColor = BenflixColors.FocusFill,
+                    focusedContentColor = BenflixColors.OnFocusFill,
+                    pressedContainerColor = BenflixColors.FocusFill,
+                    pressedContentColor = BenflixColors.OnFocusFill,
+                ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            modifier = modifier,
+        ) {
+            Text(
+                text = label,
+                fontSize = BenflixType.small,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+        return
+    }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
