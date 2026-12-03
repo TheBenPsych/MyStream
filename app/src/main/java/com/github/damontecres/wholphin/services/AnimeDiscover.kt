@@ -177,8 +177,8 @@ val ANIME_FEELS =
 
 /**
  * Benflix: the lists on the Requests > Anime tab (This season, Top 10, Hidden gems, Finished and dubbed,
- * Movies, Coming next season, each feel, and the This week calendar). AniList first; when AniList doesn't
- * answer, MyAnimeList (through Jikan) fills in where it can. First seasons only (a request page offers the
+ * Movies, Coming next season, each feel, and the This week calendar). Calm R6 (Ben 2026-12-02): MyAnimeList
+ * (through Jikan) first for every list it has; AniList fills in, and keeps the lists only it can make (feels, gems). First seasons only (a request page offers the
  * rest), adult titles never. Each list is saved on the device for a few hours.
  *
  * Dubs come from the MAL-Dubs project's public list of anime with an English dub (by MyAnimeList number).
@@ -295,17 +295,34 @@ class AnimeDiscover
 
         /** One list, from the device when it was saved in the last few hours */
         suspend fun list(ask: Ask): List<AnimeCard> {
-            val cacheName = "anime-req2-${ask.key}"
+            val cacheName = "anime-req3-${ask.key}"
             val serializer = ListSerializer(AnimeCard.serializer())
             diskCache.read(cacheName, serializer, LIST_CACHE_MS)?.let { return it }
             val found =
                 if (ask.malOnly) {
                     fromMal(ask) ?: throw IllegalStateException("MyAnimeList had no answer")
+                } else if (ask.backup != null) {
+                    // Calm R6 (Ben 2026-12-02, MAL first): lists MyAnimeList has (seasons, Top 10, movies, next
+                    // season) come from MyAnimeList, with its covers; AniList only fills in when it doesn't answer
+                    fromMalOrAniList(ask)
                 } else {
                     fromAniListOrMal(ask)
                 }
             if (found.isNotEmpty()) diskCache.write(cacheName, serializer, found)
             return found
+        }
+
+        private suspend fun fromMalOrAniList(ask: Ask): List<AnimeCard> {
+            val mal =
+                try {
+                    fromMal(ask)
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "MyAnimeList list %s failed, trying AniList", ask.key)
+                    null
+                }
+            return mal?.takeIf { it.isNotEmpty() } ?: fromAniList(ask)
         }
 
         private suspend fun fromAniListOrMal(ask: Ask): List<AnimeCard> =

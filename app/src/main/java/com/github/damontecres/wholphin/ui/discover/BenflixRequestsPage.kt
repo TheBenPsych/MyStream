@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -106,9 +108,11 @@ import com.github.damontecres.wholphin.ui.nav.RequestsWaiting
 import com.github.damontecres.wholphin.ui.setup.seerr.SeerrDialog
 import com.github.damontecres.wholphin.ui.setup.seerr.SeerrDialogMode
 import com.github.damontecres.wholphin.ui.showToast
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
@@ -1651,9 +1655,11 @@ fun BenflixRequestsPage(
     val onWaiting = { tabViewModel.updateSelectedTabIndex(tabs.lastIndex) }
     if (isTv) {
         val overlap = LocalTopBarOverlap.current
+        // Calm R1: the quiet Search / Filters / waiting line sits under the tabs, so the page starts a line lower
+        val tools = if (GlowfinTheme.calm) CALM_TOOLS_LINE else 0.dp
         Box(modifier.fillMaxSize()) {
             if (selected in tabs.indices) {
-                RequestTab(selected, viewModel, admin, top = overlap)
+                RequestTab(selected, viewModel, admin, top = overlap + tools)
             } else {
                 DelayedLoadingPage(focusEnabled = false)
             }
@@ -1670,7 +1676,7 @@ fun BenflixRequestsPage(
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(top = PILLS_TOP, end = CLOCK_ROOM)
-                        .height((overlap - PILLS_GAP).coerceAtLeast(40.dp)),
+                        .height((overlap - PILLS_GAP).coerceAtLeast(40.dp) + tools),
             )
         }
     } else {
@@ -1684,7 +1690,10 @@ fun BenflixRequestsPage(
                 waitingCount = waiting,
                 onWaiting = onWaiting,
                 wide = false,
-                modifier = Modifier.padding(vertical = 8.dp).height(40.dp),
+                modifier =
+                    Modifier
+                        .padding(vertical = 8.dp)
+                        .height(if (GlowfinTheme.calm && (showFilters || (waiting ?: 0) > 0)) 40.dp + CALM_TOOLS_LINE else 40.dp),
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (selected in tabs.indices) {
@@ -1700,6 +1709,9 @@ fun BenflixRequestsPage(
 /** The TV header's row: 18dp from the top, with 6dp under it (see BenflixPageHeader) */
 private val PILLS_TOP = 18.dp
 private val PILLS_GAP = 24.dp
+
+/** Calm R1: the quiet tools line under the tabs */
+private val CALM_TOOLS_LINE = 32.dp
 
 /** Room kept on the right of the pills for the big clock */
 private val CLOCK_ROOM = 184.dp
@@ -1833,6 +1845,70 @@ private fun NotConnected(
                 viewModel.connect(it)
             },
         )
+    }
+    if (GlowfinTheme.calm) {
+        // Calm R13 (Ben 2026-12-02): a calm centred page whose words wrap, with Try again and Type my password
+        val title =
+            if (canConnect && !viewModel.isAdmin) "Ask for movies and shows" else "Requests aren't connected on this device yet"
+        val asker = canConnect && !viewModel.isAdmin
+        val line =
+            when {
+                asker && connecting == true -> {
+                    "Connecting…"
+                }
+
+                asker && connecting == false -> {
+                    "That password didn't work. Try again, or ask Ben to check your account."
+                }
+
+                asker -> {
+                    "Type your Glowfin password once on this device and you can ask Ben for anything that's missing."
+                }
+
+                viewModel.isAdmin -> {
+                    "Sign in to Seerr here, or turn on Seerr in the Jellyfin Enhanced plugin, and this tab fills up with things to add."
+                }
+
+                else -> {
+                    "Ask Ben to turn on requests for your account, then you can ask for movies and shows here."
+                }
+            }
+        Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.widthIn(max = 560.dp),
+            ) {
+                Text(
+                    text = title,
+                    fontSize = BenflixType.rowName,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BenflixColors.Text,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = line,
+                    fontSize = BenflixType.body,
+                    color = BenflixColors.Soft,
+                    textAlign = TextAlign.Center,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    Button(onClick = { viewModel.retry() }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
+                        Text(if (connecting == true) "Connecting…" else "Try again")
+                    }
+                    if (viewModel.isAdmin) {
+                        Button(onClick = { showSignIn = true }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
+                            Text("Sign in to Seerr")
+                        }
+                    } else if (canConnect) {
+                        Button(onClick = { askPassword = true }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
+                            Text("Type my password")
+                        }
+                    }
+                }
+            }
+        }
+        return
     }
     if (canConnect && !viewModel.isAdmin) {
         Column(
@@ -2278,7 +2354,15 @@ private fun FindShelf(
                                         title = row.title,
                                         items = row.items,
                                         isTv = isTv,
-                                        onClick = openItem,
+                                        // Calm R14 (Ben 2026-12-02): on a phone a tap opens a sheet from the bottom with
+                                        // Ask for it right away
+                                        onClick = { item ->
+                                            if (!isTv && GlowfinTheme.calm && item.type != SeerrItemType.PERSON) {
+                                                menuItem = item
+                                            } else {
+                                                openItem(item)
+                                            }
+                                        },
                                         onLongClick = { item ->
                                             // Hold OK asks straight away: movies need no choice, shows pick seasons
                                             if (item.type == SeerrItemType.PERSON) openItem(item) else viewModel.ask(item)
@@ -3152,14 +3236,26 @@ private fun RequestRow(
         remember(entry.request.updatedAt, entry.request.createdAt) {
             BenflixCantFind.daysSince(entry.request.updatedAt ?: entry.request.createdAt)
         }
+    // Calm R10/R11 (Ben 2026-12-02): a plain list, full names, and on a TV the buttons only show on the row the remote
+    // is on (they stay reachable: moving onto the row lands on its first button, which shows them)
+    val calm = GlowfinTheme.calm
+    var rowFocus by remember { mutableStateOf(false) }
+    val buttonsAlpha = if (calm && isTv && !rowFocus) 0f else 1f
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier =
             Modifier
                 .fillMaxWidth()
+                .onFocusChanged { rowFocus = it.hasFocus }
                 .clip(RoundedCornerShape(if (slim) 18.dp else 10.dp))
-                .background(if (slim) SLIM_ROW else com.github.damontecres.wholphin.ui.theme.Glowfin.Deep)
-                .padding(10.dp),
+                .background(
+                    when {
+                        calm && rowFocus -> com.github.damontecres.wholphin.ui.theme.Glowfin.Deep
+                        calm -> Color.Transparent
+                        slim -> SLIM_ROW
+                        else -> com.github.damontecres.wholphin.ui.theme.Glowfin.Deep
+                    },
+                ).padding(10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -3192,9 +3288,9 @@ private fun RequestRow(
                 Text(
                     text = entry.item?.title ?: "Unknown title",
                     fontSize = BenflixType.lead,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
                     color = com.github.damontecres.wholphin.ui.theme.Glowfin.Text,
-                    maxLines = if (isTv) 1 else 2,
+                    maxLines = if (isTv && !calm) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val whenAsked = remember(entry.request.createdAt) { ago(entry.request.createdAt) }
@@ -3205,8 +3301,8 @@ private fun RequestRow(
                         Text(
                             text = listOfNotNull("${entry.who} asked", whenAsked).joinToString(" · "),
                             fontSize = BenflixType.small,
-                            fontWeight = FontWeight.SemiBold,
-                            color = com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua,
+                            fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
+                            color = if (calm) BenflixColors.Soft else com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -3253,7 +3349,13 @@ private fun RequestRow(
                     )
                 }
             }
-            if (isTv) buttons()
+            if (isTv) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.alpha(buttonsAlpha),
+                ) { buttons() }
+            }
         }
         if (!isTv) {
             Row(

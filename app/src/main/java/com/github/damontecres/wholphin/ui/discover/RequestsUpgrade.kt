@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.discover
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -416,6 +418,13 @@ fun QuickMenuDialog(
     onHide: () -> Unit,
 ) {
     val canAsk = item.availability == SeerrAvailability.UNKNOWN || item.availability == SeerrAvailability.DELETED
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm &&
+        !com.github.damontecres.wholphin.ui.touch
+            .rememberIsTv()
+    ) {
+        CalmAskSheet(item, canAsk, onDismiss, onAsk, onInfo, onHide)
+        return
+    }
     BasicDialog(onDismissRequest = onDismiss) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -450,6 +459,119 @@ fun QuickMenuDialog(
                 }
                 Button(onClick = onInfo, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("More info") }
                 Button(onClick = onHide, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Hide this") }
+            }
+        }
+    }
+}
+
+/**
+ * Calm R14 (Ben 2026-12-02): on a phone, tapping a cover brings up a sheet from the bottom: the cover, name, year and
+ * story, then Ask for it (one tap), More info and Hide this. Tap outside or Back closes it.
+ */
+@Composable
+private fun CalmAskSheet(
+    item: DiscoverItem,
+    canAsk: Boolean,
+    onDismiss: () -> Unit,
+    onAsk: () -> Unit,
+    onInfo: () -> Unit,
+    onHide: () -> Unit,
+) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties =
+            androidx.compose.ui.window
+                .DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource =
+                        remember {
+                            androidx.compose.foundation.interaction
+                                .MutableInteractionSource()
+                        },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Deep)
+                        .clickable(
+                            interactionSource =
+                                remember {
+                                    androidx.compose.foundation.interaction
+                                        .MutableInteractionSource()
+                                },
+                            indication = null,
+                            onClick = {},
+                        ).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(width = 36.dp, height = 4.dp)
+                        .background(Color.White.copy(alpha = .3f), RoundedCornerShape(2.dp)),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    AsyncImage(
+                        model = item.posterUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier =
+                            Modifier
+                                .width(80.dp)
+                                .height(120.dp)
+                                .clip(BenflixShapes.Card)
+                                .background(CHIP),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.title.orEmpty(),
+                            fontSize = BenflixType.rowName,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        item.releaseDate?.year?.let {
+                            Text(
+                                it.toString(),
+                                fontSize = BenflixType.small,
+                                color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
+                            )
+                        }
+                        item.overview?.takeIf { it.isNotBlank() }?.let {
+                            Text(
+                                it,
+                                fontSize = BenflixType.small,
+                                color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (canAsk) {
+                    Button(onClick = onAsk, scale = ButtonDefaults.scale(focusedScale = 1f), modifier = Modifier.fillMaxWidth()) {
+                        Text("Ask for it")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = onInfo, scale = ButtonDefaults.scale(focusedScale = 1f), modifier = Modifier.weight(1f)) {
+                        Text("More info")
+                    }
+                    Button(onClick = onHide, scale = ButtonDefaults.scale(focusedScale = 1f), modifier = Modifier.weight(1f)) {
+                        Text("Hide this")
+                    }
+                }
             }
         }
     }

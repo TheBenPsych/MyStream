@@ -319,8 +319,10 @@ internal fun askDot(
     have: Boolean,
     kind: AskKind,
 ): Color? {
-    if (have) return RqTagKind.HERE.dot
-    if (asked == null) return null
+    // Calm R2A: no mark once it's here, the yellow dot for anything not on Glowfin yet
+    val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
+    if (have) return if (calm) null else RqTagKind.HERE.dot
+    if (asked == null) return if (calm) RqTagKind.NOT_YET.dot else null
     return when (pillFromWords(asked, kind).state) {
         AskState.READY -> RqTagKind.HERE.dot
         AskState.GETTING -> RqTagKind.ON_WAY.dot

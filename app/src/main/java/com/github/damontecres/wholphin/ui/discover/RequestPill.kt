@@ -242,6 +242,35 @@ fun AskPillChip(
     modifier: Modifier = Modifier,
     big: Boolean = false,
 ) {
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+        // Calm R2/R10 (Ben 2026-12-02): status in plain words with one dot (white asked, aqua getting it,
+        // red-orange couldn't find it, none once it's here); no coloured pill
+        val dot =
+            when (pill.state) {
+                AskState.READY -> null
+                AskState.GETTING -> RqTagKind.ON_WAY.dot
+                AskState.CANT -> CALM_RED_ORANGE
+                AskState.LOOKING, AskState.ASKED -> Color.White
+            }
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement =
+                androidx.compose.foundation.layout.Arrangement
+                    .spacedBy(7.dp),
+            modifier = modifier.padding(vertical = if (big) 6.dp else 1.dp),
+        ) {
+            if (dot != null) RqCoverDot(dot, size = if (big) 13.dp else 11.dp)
+            Text(
+                text = pill.words,
+                fontSize = if (big) BenflixType.body else BenflixType.small,
+                fontWeight = FontWeight.Medium,
+                color = if (pill.state == AskState.READY) Color.White else com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        return
+    }
     Box(
         modifier =
             modifier

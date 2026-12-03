@@ -50,6 +50,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -273,7 +274,8 @@ fun SeasonAskPanel(
                                     value = null,
                                     explain = null,
                                     onClick = { onAsk(chosen.sorted()) },
-                                    titleColor = Glowfin.Aqua,
+                                    // Calm R4: plain white words, no aqua
+                                    titleColor = if (GlowfinTheme.calm) Glowfin.Text else Glowfin.Aqua,
                                 )
                             }
                         }
@@ -286,11 +288,17 @@ fun SeasonAskPanel(
 
 private val SEASON_PANEL
     get() =
-        Brush.horizontalGradient(
-            0f to Glowfin.Deep.copy(alpha = .9f),
-            .2f to Glowfin.Deep.copy(alpha = .97f),
-            1f to Glowfin.Deep,
-        )
+        // Calm R4: one plain dark panel
+        if (GlowfinTheme.calm) {
+            androidx.compose.ui.graphics
+                .SolidColor(Glowfin.Deep)
+        } else {
+            Brush.horizontalGradient(
+                0f to Glowfin.Deep.copy(alpha = .9f),
+                .2f to Glowfin.Deep.copy(alpha = .97f),
+                1f to Glowfin.Deep,
+            )
+        }
 
 /** Books: Ebook and audiobook (picked first), Ebook, or Audiobook. Asking also adds it to Want to read. */
 @Composable
