@@ -428,8 +428,24 @@ internal fun LiveChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Calm V2: a tool (Edit types, Add channels) rather than a channel type: grey words */
+    quiet: Boolean = false,
 ) {
     val shape = BenflixShapes.Pill
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+        // Calm V2 (Ben 2026-12-02): channel types are plain words like the Movies tabs, a white line under the picked
+        // one, and the remote is a white pill
+        com.github.damontecres.wholphin.ui.detail.title.CalmWordTab(
+            text = label,
+            selected = selected && !quiet,
+            wide = true,
+            onClick = onClick,
+            small = true,
+            underline = !quiet,
+            modifier = modifier,
+        )
+        return
+    }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),

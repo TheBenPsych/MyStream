@@ -34,6 +34,56 @@ fun EmptyPage(
     buttons: (@Composable () -> Unit)? = null,
 ) {
     val isTv = rememberIsTv()
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
+        // Calm V8 (Ben 2026-12-02): no glowing picture card. One grey line icon, the words and the buttons, centred,
+        // with the words wrapping onto their own lines so nothing runs off the screen. Every empty page.
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+            modifier = modifier.fillMaxSize().padding(horizontal = if (isTv) 40.dp else 28.dp, vertical = 24.dp),
+        ) {
+            BenflixIconImage(icon, BenflixColors.Soft, if (isTv) 40.dp else 34.dp)
+            Text(
+                text = title,
+                color = BenflixColors.Text,
+                fontSize = BenflixType.pageTitle,
+                lineHeight = BenflixType.pageTitle * 1.15f,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 560.dp),
+            )
+            Text(
+                text = line,
+                color = BenflixColors.Soft,
+                fontSize = BenflixType.body,
+                lineHeight = BenflixType.body * 1.4f,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 520.dp),
+            )
+            if (!more.isNullOrBlank()) {
+                Text(
+                    text = more,
+                    color = BenflixColors.Muted,
+                    fontSize = BenflixType.small,
+                    lineHeight = BenflixType.small * 1.4f,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 520.dp),
+                )
+            }
+            if (buttons != null) {
+                if (isTv) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) { buttons() }
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) { buttons() }
+                }
+            }
+        }
+        return
+    }
     // New look (Ben 2026-11-22): a soft little picture instead of a plain grey tile
     val tile: @Composable () -> Unit = {
         SoftArtTile {

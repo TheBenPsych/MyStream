@@ -54,6 +54,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -62,72 +63,17 @@ import org.jellyfin.sdk.model.api.ImageType
  * screen with the channel badge, a red LIVE tag and when it ends, a solid white Watch live button whose line
  * shows how far through the show it is, then Full guide and Favourite. The guide peeks at the bottom; Down (or
  * Full guide) opens it full screen, and the top shrinks to one line about the show you're on.
- * Ben's note: pick big events and sports on now first.
+ * Calm V1 (2026-12-02): opens on your first favourite on now (no sports or big-event picking).
  * Made for the TCL TVs: one picture at the screen's size, plain painted shades, no blur.
  */
 
 /** A program on now, and the channel it's on */
 internal typealias LivePick = Pair<ChannelSchedule, ChannelProgram>
 
-/** Words in a show's name that mean a game or match is on */
-private val SPORT_WORDS =
-    listOf(
-        " vs ",
-        " vs. ",
-        " v ",
-        " at ",
-        "football",
-        "basketball",
-        "baseball",
-        "hockey",
-        "soccer",
-        "nfl",
-        "nba",
-        "mlb",
-        "nhl",
-        "mls",
-        "ncaa",
-        "ufc",
-        "boxing",
-        "wrestling",
-        "golf",
-        "tennis",
-        "racing",
-        "nascar",
-        "grand prix",
-        "formula 1",
-        "f1 ",
-        "match",
-        "game ",
-        "playoff",
-        "bowl",
-        "cup",
-        "olympic",
-    )
-
-/** Words in a show's name that mean a big one-off event */
-private val EVENT_WORDS =
-    listOf(
-        "live",
-        "premiere",
-        "finale",
-        "special",
-        "awards",
-        "parade",
-        "election",
-        "debate",
-        "breaking",
-        "concert",
-        "championship",
-        "final",
-        "countdown",
-        "ceremony",
-    )
-
 /**
- * The show Live TV opens on (Ben's note: big events and sports on now first). Each channel's show on now gets
- * points: sports and games most, then big events and premieres, then a little for favourites and channels you
- * watched lately. Ties keep the guide's own order. Channels with no guide only win when nothing else is on.
+ * The show Live TV opens on. Calm V1 + no sports events (Ben 2026-12-02: "we were doing sports events for live tv
+ * but I don't want that"): your first favourite that has something on now, else the channel you watched last, else
+ * the first channel in the guide. Never re-add the sports and big-event picking.
  */
 internal fun pickLiveNow(
     list: List<ChannelSchedule>,
@@ -135,40 +81,12 @@ internal fun pickLiveNow(
     recent: List<String>,
     now: Long,
 ): LivePick? {
-    var best: LivePick? = null
-    var bestScore = Int.MIN_VALUE
-    list.forEach { schedule ->
-        val program = schedule.programAt(now) ?: return@forEach
-        val score = liveScore(schedule, program, favourites, recent)
-        if (score > bestScore) {
-            best = schedule to program
-            bestScore = score
-        }
+    val byKey = list.associateBy { it.key }
+    (favourites.asSequence() + recent.asSequence()).mapNotNull { byKey[it] }.forEach { schedule ->
+        schedule.programAt(now)?.let { return schedule to it }
     }
-    return best
-}
-
-private fun liveScore(
-    schedule: ChannelSchedule,
-    program: ChannelProgram,
-    favourites: Collection<String>,
-    recent: List<String>,
-): Int {
-    if (program.noGuide) return -100 + (if (schedule.key in favourites) 5 else 0)
-    val data = program.item.data
-    val name = " " + program.name().lowercase() + " "
-    var score = 0
-    val sports = data.isSports == true || schedule.group() == "Sports" || SPORT_WORDS.any { name.contains(it) }
-    if (sports) score += 40
-    if (data.isLive == true) score += 25
-    if (data.isPremiere == true) score += 15
-    if (EVENT_WORDS.any { name.contains(it) }) score += 12
-    if (schedule.key in favourites) score += 6
-    val recentAt = recent.indexOf(schedule.key)
-    if (recentAt >= 0) score += (4 - recentAt).coerceAtLeast(1)
-    // A show that's nearly over is a poor first pick: it'll be gone in a minute
-    if (program.endMs - System.currentTimeMillis() < 5 * 60_000L) score -= 20
-    return score
+    list.forEach { schedule -> schedule.programAt(now)?.let { return schedule to it } }
+    return null
 }
 
 /** "Sports" or "News" etc. for the facts line, from the show itself or the channel's type */
@@ -283,6 +201,10 @@ internal fun LiveNowHero(
     onFocus: () -> Unit,
     watchFocus: FocusRequester,
 ) {
+    if (GlowfinTheme.calm) {
+        CalmLiveNowHero(pick, now, starred, height, onWatch, onGuide, onFavourite, onFocus, watchFocus)
+        return
+    }
     val (schedule, program) = pick
     val progress =
         if (program.noGuide || program.endMs <= program.startMs) {
@@ -396,6 +318,173 @@ internal fun LiveNowHero(
 }
 
 /**
+ * Calm V1 (Ben 2026-12-02): the same picture-to-black top as Home and title pages. White name, grey facts, a small
+ * red dot with LIVE in white words, the thin aqua line for how far in with "Ends 9:10 · Next: ...", the 2-line story,
+ * then Watch live (white) and Full guide and Favourite as dark round buttons whose word shows when the remote is on
+ * them. The guide peeks underneath; Down from the buttons opens it.
+ */
+@Composable
+private fun CalmLiveNowHero(
+    pick: LivePick,
+    now: Long,
+    starred: Boolean,
+    height: Dp,
+    onWatch: () -> Unit,
+    onGuide: () -> Unit,
+    onFavourite: () -> Unit,
+    onFocus: () -> Unit,
+    watchFocus: FocusRequester,
+) {
+    val (schedule, program) = pick
+    val progress =
+        if (program.noGuide || program.endMs <= program.startMs) {
+            null
+        } else {
+            ((now - program.startMs).toFloat() / (program.endMs - program.startMs)).coerceIn(0f, 1f)
+        }
+    val next = remember(schedule, program) { if (program.noGuide) null else schedule.programAt(program.endMs + 1) }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(height)
+                .padding(bottom = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChannelLogo(schedule, size = 26.dp, wide = true)
+            Text(
+                text = "${schedule.number}  ${schedule.title}",
+                fontSize = BenflixType.body,
+                fontWeight = FontWeight.Medium,
+                color = BenflixColors.Soft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = program.name(),
+            fontWeight = FontWeight.SemiBold,
+            fontSize = BenflixType.pageTitle,
+            lineHeight = 33.sp,
+            color = Glowfin.Text,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 520.dp),
+        )
+        val facts =
+            remember(program, schedule) {
+                listOfNotNull(
+                    if (program.noGuide) null else "${clock(program.startMs)} to ${clock(program.endMs)}",
+                    programKind(schedule, program),
+                    program.item.data.parentIndexNumber
+                        ?.let { s ->
+                            program.item.data.indexNumber
+                                ?.let { e -> "S$s E$e" }
+                        },
+                ).joinToString("  ·  ")
+            }
+        if (facts.isNotBlank()) {
+            Text(
+                text = facts,
+                fontSize = BenflixType.body,
+                color = BenflixColors.Soft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LiveDotWords()
+            if (progress != null) {
+                com.github.damontecres.wholphin.ui.detail.title
+                    .CalmProgressBar(progress = progress, width = 120.dp)
+                Text(
+                    text =
+                        listOfNotNull("Ends ${clock(program.endMs)}", next?.let { "Next: ${it.name()}" })
+                            .joinToString(" · "),
+                    fontSize = BenflixType.small,
+                    color = BenflixColors.Soft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 380.dp),
+                )
+            }
+        }
+        program.item.data.overview?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                text = it,
+                fontSize = BenflixType.body,
+                fontWeight = FontWeight.Light,
+                color = Color(0xFFD8DADD),
+                lineHeight = 21.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 470.dp),
+            )
+        }
+        var focusedButton by remember { mutableStateOf<Int?>(null) }
+        val buttons =
+            listOf(
+                TitleButton("Watch live", BenflixIcon.PLAY, onWatch),
+                TitleButton("Full guide", BenflixIcon.CALENDAR, onGuide),
+                TitleButton(if (starred) "Favourite" else "Add to favourites", BenflixIcon.STAR, onFavourite),
+            )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .padding(top = 4.dp)
+                    .onPreviewKeyEvent { event ->
+                        // Down from the buttons: the full guide
+                        if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) {
+                            onGuide()
+                            true
+                        } else {
+                            false
+                        }
+                    },
+        ) {
+            buttons.forEachIndexed { index, b ->
+                com.github.damontecres.wholphin.ui.detail.title.CalmTitleButton(
+                    button = b,
+                    primary = index == 0,
+                    big = false,
+                    lit = index == 0 && (focusedButton == null || focusedButton == 0),
+                    onFocus = {
+                        if (it) {
+                            focusedButton = index
+                            onFocus()
+                        } else if (focusedButton == index) {
+                            focusedButton = null
+                        }
+                    },
+                    modifier = if (index == 0) Modifier.focusRequester(watchFocus) else Modifier,
+                )
+            }
+        }
+    }
+}
+
+/** Calm V1/V4: LIVE as a small red dot with white words (no red block) */
+@Composable
+internal fun LiveDotWords(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier,
+    ) {
+        Box(Modifier.width(8.dp).height(8.dp).background(LIVE_RED, BenflixShapes.Pill))
+        Text(
+            text = "LIVE",
+            fontSize = BenflixType.small,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+        )
+    }
+}
+
+/**
  * The full guide's top (new look): one short line about the show the remote is on, so the guide gets the
  * screen. The channel badge, the show's name, its times, and LIVE when it's on now.
  */
@@ -413,7 +502,8 @@ internal fun LiveMiniLine(
                 text = program.name(),
                 fontFamily = GlowfinDisplayFont,
                 fontSize = BenflixType.lead,
-                fontWeight = FontWeight.Bold,
+                // Calm V2: one quiet line about the show you're on
+                fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.Bold,
                 color = Glowfin.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -433,7 +523,9 @@ internal fun LiveMiniLine(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (live) LiveRedTag()
+            if (live) {
+                if (GlowfinTheme.calm) LiveDotWords() else LiveRedTag()
+            }
         }
     }
 }
