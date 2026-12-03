@@ -2,9 +2,14 @@ package com.github.damontecres.wholphin.ui.playback
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,12 +28,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.GameLibraryClient
+import com.github.damontecres.wholphin.ui.components.BenflixIcon
+import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -151,24 +161,47 @@ private fun Pill(
     strong: Boolean,
     onClick: () -> Unit,
 ) {
+    val calm = GlowfinTheme.calm
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (strong) Color(0xE6E8D44D) else Color.Black.copy(alpha = .7f),
-                contentColor = if (strong) Color.Black else Color.White,
+                containerColor =
+                    when {
+                        calm -> Color.Black.copy(alpha = .72f)
+                        strong -> Color(0xE6E8D44D)
+                        else -> Color.Black.copy(alpha = .7f)
+                    },
+                contentColor = if (strong && !calm) Color.Black else Color.White,
                 focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
                 focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Text(
-            text = text,
-            fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        if (calm) {
+            // Calm V9 (Ben 2026-12-02): "Behind live" is a quiet dark pill with a grey dot; the broken button looks
+            // like the player's own buttons with a small warning mark
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                if (strong) {
+                    Box(Modifier.size(8.dp).background(Glowfin.Dim, CircleShape))
+                } else {
+                    BenflixIconImage(BenflixIcon.WARNING, color = LocalContentColor.current, size = 16.dp)
+                }
+                Text(text = text, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
+            }
+        } else {
+            Text(
+                text = text,
+                fontSize = BenflixType.small,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 

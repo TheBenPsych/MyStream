@@ -85,10 +85,6 @@ try:  # Real frames from the movie files for the Scene by scene game (benflix_sc
 except ImportError:
     scenes = None
 
-try:  # Follow your teams on Live TV's Sports tab, in benflix_teams.py
-    import benflix_teams as teams
-except ImportError:
-    teams = None
 try:  # Famous lists tab on Movies and Shows (IMDb Top 250, Oscars, Emmys), in benflix_famous.py
     import benflix_famous as famous
 except ImportError:
@@ -1752,12 +1748,6 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
                 return self.send(200, anime_tmdb(query))
-            if path == "/api/teams" or path.startswith("/api/teams/"):
-                # Follow your teams (everyone signed in; Kids have no Live TV)
-                if teams is None:
-                    raise HelperError(503, "Your teams aren't on the server yet. They arrive with Tower's next hourly update.")
-                status, answer = teams.route(method, path, user_id, is_kids, self.read_json)
-                return self.send(status, answer)
             if path.startswith("/api/famous/"):
                 # Movies and Shows, Famous lists tab (everyone signed in except Kids)
                 if famous is None:
@@ -2967,11 +2957,6 @@ if __name__ == "__main__":
         )
     if onepace is not None:
         onepace.start(
-            jellyfin_call,
-            lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
-        )
-    if teams is not None:
-        teams.start(
             jellyfin_call,
             lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
         )

@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleTab
 import com.github.damontecres.wholphin.ui.detail.title.TitleTabScope
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import java.time.Instant
 import java.time.ZoneId
@@ -167,7 +169,12 @@ private fun ProgramInfo(
                     horizontal = scope.side,
                 ).then(if (scope.wide) Modifier.widthIn(max = 760.dp) else Modifier.fillMaxWidth()),
     ) {
-        Text(p.name(), color = BenflixColors.Text, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold)
+        Text(
+            p.name(),
+            color = BenflixColors.Text,
+            fontSize = BenflixType.lead,
+            fontWeight = if (GlowfinTheme.calm) FontWeight.SemiBold else FontWeight.Bold,
+        )
         val episode = p.item.title?.takeIf { it != p.name() }
         if (showWhen && !p.noGuide) {
             Text(
@@ -188,12 +195,14 @@ private fun ProgramLine(
     bell: Boolean,
     onClick: () -> Unit,
 ) {
+    // Calm V6 (Ben 2026-12-02): Up next is a plain list, no boxes; the remote's line turns white
+    val calm = GlowfinTheme.calm
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = BenflixColors.Raised,
+                containerColor = if (calm) Color.Transparent else BenflixColors.Raised,
                 contentColor = BenflixColors.Text,
                 focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
                 focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
@@ -206,7 +215,12 @@ private fun ProgramLine(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            Text(timeOf(p.startMs), fontSize = BenflixType.small, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 70.dp))
+            Text(
+                timeOf(p.startMs),
+                fontSize = BenflixType.small,
+                fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
+                modifier = Modifier.widthIn(min = 70.dp),
+            )
             Text(p.name(), fontSize = BenflixType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (bell) BenflixIconImage(BenflixIcon.BELL, color = BenflixColors.LiveTv, size = 16.dp)
         }

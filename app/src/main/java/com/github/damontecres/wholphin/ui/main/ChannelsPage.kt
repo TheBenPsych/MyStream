@@ -50,9 +50,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +69,6 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ServerRepository
-import com.github.damontecres.wholphin.services.BenflixTeams
 import com.github.damontecres.wholphin.services.ChannelPrefs
 import com.github.damontecres.wholphin.services.ChannelProgram
 import com.github.damontecres.wholphin.services.ChannelReminder
@@ -98,6 +100,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
@@ -239,8 +242,8 @@ fun ChannelsPage(
             listOfNotNull(
                 DoorSection(DOOR_HOME, "Guide", BenflixIcon.CALENDAR),
                 DoorSection(LIVE_FAVOURITES, "Favourites", BenflixIcon.STAR),
-                // Idea Box 28 (Ben 2026-11-24): follow your teams, then what's on the sports channels now
-                DoorSection(LIVE_SPORTS, "Sports", BenflixIcon.FLAG),
+                // Calm E1 (Ben 2026-12-03): the Sports tab and Follow your teams are removed for good; sports
+                // channels stay in the guide as a normal type
                 if (hasRecent) DoorSection(LIVE_RECENT, "Recently watched", BenflixIcon.REFRESH) else null,
             )
         }
@@ -264,14 +267,7 @@ fun ChannelsPage(
             if (wide) LiveArt(pick = { artPick.value }, deep = { deep.value }, pageHeight = pageHeight)
             // Each tab is its own page, so switching starts it at the top
             androidx.compose.runtime.key(frame.section) {
-                if (frame.section == LIVE_SPORTS) {
-                    SportsTab(
-                        channels = list,
-                        onWatch = { viewModel.watch(it) },
-                        navigationManager = viewModel.navigationManager,
-                        modifier = placed.padding(start = if (wide) liveEdges(isTv) else 0.dp),
-                    )
-                } else {
+                run {
                     BoxWithConstraints(modifier = placed) {
                         // Two hours across on a TV, an hour and a half on a phone (less the page's own side margins)
                         val halfHours = if (maxWidth < 600.dp) 3L else GUIDE_HOURS * 2
@@ -301,7 +297,6 @@ fun ChannelsPage(
 /** Live TV's tabs besides Guide (the frame's own Home) */
 private const val LIVE_FAVOURITES = "favourites"
 private const val LIVE_RECENT = "recent"
-internal const val LIVE_SPORTS = "sports"
 
 /** The page's own left and right margins inside the door frame (TV: right next to the side menu, like Movies) */
 private fun liveEdges(isTv: Boolean): Dp = if (isTv) BenflixSpace.tvEdge + 16.dp else 8.dp
@@ -326,6 +321,7 @@ private fun GuideGrid(
 ) {
     val onlyFavourites = view == LIVE_FAVOURITES
     val onlyRecent = view == LIVE_RECENT
+    val calm = GlowfinTheme.calm
     // Picking a tab keeps the remote on the tabs (like Movies); only the first open lands in the guide
     val firstOpen = remember { frame.picks == 0 }
 
@@ -343,8 +339,7 @@ private fun GuideGrid(
     val windowStart = now - now % HALF_HOUR
     val windowEnd = windowStart + halfHours * HALF_HOUR
     var focused by remember { mutableStateOf<Pair<ChannelSchedule, ChannelProgram>?>(null) }
-    // Phones have no remote focus: the first tap on a program picks it (shown up top with a white
-    // border) and a second tap on the same one plays or opens it
+    // Phones have no remote focus: a tap plays (or opens) the show at once and it is remembered for the top
     val isTv = rememberIsTv()
     var selected by remember { mutableStateOf<Pair<ChannelSchedule, ChannelProgram>?>(null) }
     val firstFocus = remember { FocusRequester() }
@@ -584,7 +579,7 @@ private fun GuideGrid(
                                 },
                             fontFamily = GlowfinDisplayFont,
                             fontSize = BenflixType.rowName,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
                             color = Glowfin.Text,
                             modifier = Modifier.padding(end = 8.dp),
                         )
@@ -604,14 +599,26 @@ private fun GuideGrid(
                                 )
                             }
                         }
+                        // Calm V2: Edit types and Add channels are grey words after a thin divider, so they don't look
+                        // like channel types
+                        if (calm) {
+                            Box(
+                                Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .width(1.dp)
+                                    .height(18.dp)
+                                    .background(Glowfin.Line),
+                            )
+                        }
                         if (view == DOOR_HOME) {
-                            LiveChip("Edit types", selected = false, onClick = { showTypes = true })
+                            LiveChip("Edit types", selected = false, onClick = { showTypes = true }, quiet = true)
                         }
                         LiveChip(
-                            "+  Add channels",
+                            if (calm) "Add channels" else "+  Add channels",
                             selected = false,
                             onClick = { addChannels = true },
                             modifier = Modifier.focusRequester(addFocus),
+                            quiet = true,
                         )
                     }
                     // Watched a channel 3 times and it isn't a favourite yet: offer to add it
@@ -710,16 +717,21 @@ private fun GuideGrid(
                         onClick = { channelPage = schedule },
                         onLongClick = { ChannelPrefs.toggleFavourite(schedule.key) },
                         shape = ClickableSurfaceDefaults.shape(BenflixShapes.Small),
+                        // Calm V3 (Ben 2026-12-02): no box round the name; the remote turns it white with black words
                         colors =
                             ClickableSurfaceDefaults.colors(
                                 containerColor = Color.Transparent,
-                                contentColor = Glowfin.Dim,
-                                focusedContainerColor = Glowfin.FocusRow,
-                                focusedContentColor = Glowfin.Text,
+                                contentColor = if (calm) BenflixColors.Soft else Glowfin.Dim,
+                                focusedContainerColor = if (calm) Color.White else Glowfin.FocusRow,
+                                focusedContentColor = if (calm) Glowfin.Ink else Glowfin.Text,
                             ),
                         border =
-                            com.github.damontecres.wholphin.ui.nav
-                                .focusRing(BenflixShapes.Small),
+                            if (calm) {
+                                ClickableSurfaceDefaults.border()
+                            } else {
+                                com.github.damontecres.wholphin.ui.nav
+                                    .focusRing(BenflixShapes.Small)
+                            },
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                         modifier = Modifier.width(CHANNEL_COL).fillMaxHeight(),
                     ) {
@@ -737,7 +749,7 @@ private fun GuideGrid(
                             )
                             Text(
                                 text = "${schedule.number}",
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
                                 fontSize = BenflixType.small,
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.width(36.dp),
@@ -746,7 +758,7 @@ private fun GuideGrid(
                             Text(
                                 text = schedule.title,
                                 fontSize = BenflixType.tag,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
                                 lineHeight = BenflixType.tag * 1.3f,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -768,9 +780,10 @@ private fun GuideGrid(
                                 // Hold OK (or press and hold on a phone) to star the channel
                                 onLongClick = { ChannelPrefs.toggleFavourite(schedule.key) },
                                 onClick = {
-                                    if (!isTv && !isSelected) {
-                                        selected = schedule to program
-                                    } else if (live) {
+                                    // Touch rule (Ben 2026-12-02): one tap acts at once on phones and tablets too;
+                                    // the tapped show is still remembered for the top line
+                                    if (!isTv) selected = schedule to program
+                                    if (live) {
                                         viewModel.watch(schedule)
                                     } else {
                                         // A later show: Remind me, watch the channel now, or star it
@@ -792,13 +805,16 @@ private fun GuideGrid(
                                         border =
                                             if (isSelected) {
                                                 Border(BorderStroke(2.dp, Color.White), shape = BenflixShapes.Small)
-                                            } else if (BenflixTeams.isMine(program.name())) {
-                                                // Follow your teams: a game with one of your teams gets a gold edge
-                                                Border(BorderStroke(1.5.dp, TEAM_GOLD), shape = BenflixShapes.Small)
                                             } else {
                                                 Border.None
                                             },
-                                        focusedBorder = Border(BorderStroke(2.5.dp, Glowfin.Aqua), shape = BenflixShapes.Small),
+                                        // Calm V3: the show the remote is on is plain white with black words, no ring
+                                        focusedBorder =
+                                            if (calm) {
+                                                Border.None
+                                            } else {
+                                                Border(BorderStroke(2.5.dp, Glowfin.Aqua), shape = BenflixShapes.Small)
+                                            },
                                     ),
                                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                                 modifier =
@@ -817,8 +833,14 @@ private fun GuideGrid(
                                                 .fillMaxHeight()
                                                 .wrapContentHeight(Alignment.Bottom)
                                                 .fillMaxWidth(((now - from).toFloat() / (to - from)).coerceIn(0f, 1f))
-                                                .height(3.dp)
-                                                .background(Glowfin.GlowAcross),
+                                                .height(if (calm) 2.dp else 3.dp)
+                                                .then(
+                                                    if (calm) {
+                                                        Modifier.background(Glowfin.Aqua)
+                                                    } else {
+                                                        Modifier.background(Glowfin.GlowAcross)
+                                                    },
+                                                ),
                                     )
                                 }
                                 // A show that's nearly over is only a sliver: no squashed "Ki…" and cut-off time in it
@@ -840,7 +862,7 @@ private fun GuideGrid(
                                             Text(
                                                 text = program.name(),
                                                 fontSize = BenflixType.small,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -857,14 +879,14 @@ private fun GuideGrid(
                                 }
                             }
                         }
-                        // The "now" line (aqua)
+                        // The "now" line (calm V3: a thin soft white line instead of the glowing aqua one)
                         Box(
                             modifier =
                                 Modifier
                                     .offset(x = widthFor(now - windowStart))
-                                    .width(2.dp)
+                                    .width(if (calm) 1.5.dp else 2.dp)
                                     .fillMaxHeight()
-                                    .background(Glowfin.Aqua),
+                                    .background(if (calm) Color.White.copy(alpha = .55f) else Glowfin.Aqua),
                         )
                     }
                 }
@@ -884,6 +906,40 @@ private fun GuideGrid(
     laterMenu?.let { (schedule, program) ->
         val reminded = reminders.any { it.key == schedule.key && it.startMs == program.startMs }
         val starred = schedule.key in favourites
+        if (calm) {
+            // Calm V5 (Ben 2026-12-02): the same plain side panel as More on title pages, rows of words with a line icon
+            LiveShowPanel(
+                title = program.name(),
+                subtitle = "${schedule.number}  ${schedule.title}  ·  ${clock(program.startMs)} – ${clock(program.endMs)}",
+                story = program.item.data.overview,
+                rows =
+                    listOfNotNull(
+                        if (KidsMode.isActive) {
+                            null
+                        } else {
+                            LiveShowRow(
+                                if (reminded) "Cancel the reminder" else "Remind me",
+                                BenflixIcon.BELL,
+                            ) { ChannelPrefs.toggleReminder(ChannelReminder(schedule.key, program.startMs, program.name())) }
+                        },
+                        if (KidsMode.isActive || program.noGuide) {
+                            null
+                        } else {
+                            val every = ChannelPrefs.isEveryTime(schedule.key, program.name())
+                            LiveShowRow(if (every) "Stop reminding me every time" else "Remind me every time", BenflixIcon.REFRESH) {
+                                ChannelPrefs.toggleEveryTime(schedule.key, program.name())
+                                ChannelPrefs.addEveryTime(ChannelSession.lineup)
+                            }
+                        },
+                        LiveShowRow("Watch this channel now", BenflixIcon.PLAY) { viewModel.watch(schedule) },
+                        LiveShowRow(if (starred) "Remove from favourites" else "Add to favourites", BenflixIcon.STAR) {
+                            ChannelPrefs.toggleFavourite(schedule.key)
+                        },
+                    ),
+                onDismiss = { laterMenu = null },
+            )
+            return@let
+        }
         BenflixChoiceDialog(
             title = program.name(),
             subtitle = "${schedule.number}  ${schedule.title}  ·  ${clock(program.startMs)} – ${clock(program.endMs)}",
@@ -987,7 +1043,8 @@ private fun SuggestFavouriteTile(
         Text(
             "Add $name?",
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            // Calm V7: a quiet dark card
+            fontWeight = if (GlowfinTheme.calm) FontWeight.Medium else FontWeight.Bold,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1006,6 +1063,8 @@ private fun AddChannelsDialog(
 ) {
     var query by remember { mutableStateOf("") }
     val results = remember(query, list) { searchChannels(list, query).take(30) }
+    val calm = GlowfinTheme.calm
+    val isTv = rememberIsTv()
     com.github.damontecres.wholphin.ui.touch.Dialog(onDismissRequest = onDismiss) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1018,7 +1077,7 @@ private fun AddChannelsDialog(
             Text(
                 "Add channels",
                 fontSize = BenflixType.rowName,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = if (calm) FontWeight.SemiBold else FontWeight.ExtraBold,
                 color = BenflixColors.Text,
             )
             Text(
@@ -1027,16 +1086,33 @@ private fun AddChannelsDialog(
                 color = BenflixColors.Muted,
             )
             val box = remember { FocusRequester() }
+            val letters =
+                remember {
+                    com.github.damontecres.wholphin.ui.search
+                        .LetterLineState()
+                }
             LaunchedEffect(Unit) {
                 delay(80)
-                box.tryRequestFocus()
+                if (calm && isTv) letters.focusLast() else box.tryRequestFocus()
             }
-            com.github.damontecres.wholphin.ui.components.SearchEditTextBox(
-                value = query,
-                onValueChange = { query = it },
-                onSearchClick = {},
-                modifier = Modifier.fillMaxWidth().focusRequester(box),
-            )
+            if (calm && isTv) {
+                // Calm V7 (Ben 2026-12-02): the same box and line of letters as Search
+                com.github.damontecres.wholphin.ui.search
+                    .SearchPill(query = query, modifier = Modifier.fillMaxWidth())
+                com.github.damontecres.wholphin.ui.search.LetterLine(
+                    query = query,
+                    onQueryChange = { query = it },
+                    onMic = null,
+                    state = letters,
+                )
+            } else {
+                com.github.damontecres.wholphin.ui.components.SearchEditTextBox(
+                    value = query,
+                    onValueChange = { query = it },
+                    onSearchClick = {},
+                    modifier = Modifier.fillMaxWidth().focusRequester(box),
+                )
+            }
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.height(320.dp),
@@ -1049,12 +1125,15 @@ private fun AddChannelsDialog(
                             onClick = { ChannelPrefs.toggleFavourite(schedule.key) },
                             modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            text = if (starred) "★" else "☆",
-                            fontSize = BenflixType.lead,
-                            color = if (starred) StarGold else BenflixColors.Muted,
-                            modifier = Modifier.padding(start = 10.dp),
-                        )
+                        // Calm V7: a gold star only on the ones already in Favourites
+                        if (starred || !calm) {
+                            Text(
+                                text = if (starred) "★" else "☆",
+                                fontSize = BenflixType.lead,
+                                color = if (starred) StarGold else BenflixColors.Muted,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1156,7 +1235,6 @@ private fun GuideHeader(
             val live = now >= program.startMs && now < program.endMs
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (live) LivePill()
-                if (BenflixTeams.isMine(program.name())) YourTeamTag()
                 Text(
                     text = "${schedule.number}  ·  ${schedule.title}",
                     fontSize = BenflixType.tag,
@@ -1260,6 +1338,9 @@ private fun NowNextRow(
 ) {
     val on = schedule.programAt(now)
     val next = on?.let { current -> schedule.programs.firstOrNull { it.startMs >= current.endMs && !it.noGuide } }
+    // Calm V10 (Ben 2026-12-02): a plain Now / Next list. One tap plays the channel, hold for its page; what's on now
+    // in white with a thin aqua line for how far in, what's next in grey
+    val calm = GlowfinTheme.calm
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -1272,8 +1353,12 @@ private fun NowNextRow(
                 focusedContentColor = Glowfin.Text,
             ),
         border =
-            com.github.damontecres.wholphin.ui.nav
-                .focusRing(RoundedCornerShape(8.dp)),
+            if (calm) {
+                ClickableSurfaceDefaults.border()
+            } else {
+                com.github.damontecres.wholphin.ui.nav
+                    .focusRing(RoundedCornerShape(8.dp))
+            },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier.fillMaxWidth().height(52.dp),
     ) {
@@ -1291,14 +1376,21 @@ private fun NowNextRow(
                     maxLines = 1,
                 )
             }
-            Text(
-                text = on?.name().orEmpty(),
-                fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1.3f).padding(end = 6.dp),
-            )
+            Column(modifier = Modifier.weight(1.3f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = on?.name().orEmpty(),
+                    fontSize = BenflixType.small,
+                    fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (calm && on != null && !on.noGuide && on.endMs > on.startMs) {
+                    com.github.damontecres.wholphin.ui.detail.title.CalmProgressBar(
+                        progress = ((now - on.startMs).toFloat() / (on.endMs - on.startMs)).coerceIn(0f, 1f),
+                        width = 72.dp,
+                    )
+                }
+            }
             Text(
                 text = next?.name().orEmpty(),
                 fontSize = BenflixType.small,
@@ -1353,7 +1445,8 @@ fun ChannelBanner(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Glowfin.Ink.copy(alpha = .92f))))
+                    // Calm V4 (Ben 2026-12-02): a plain black fade at the bottom, no panel or glow
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .92f))))
                     .padding(start = BenflixSpace.tvOuterEdge, end = BenflixSpace.tvOuterEdge, top = 40.dp, bottom = 28.dp),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1371,7 +1464,7 @@ fun ChannelBanner(
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LivePill()
+                    if (GlowfinTheme.calm) LiveDotWords() else LivePill()
                     Text(
                         info.name,
                         fontSize = BenflixType.small,
@@ -1389,7 +1482,7 @@ fun ChannelBanner(
                         text = info.now,
                         fontFamily = GlowfinDisplayFont,
                         fontSize = BenflixType.pageTitle,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = if (GlowfinTheme.calm) FontWeight.SemiBold else FontWeight.Bold,
                         color = Glowfin.Text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1410,7 +1503,13 @@ fun ChannelBanner(
                                 Modifier
                                     .fillMaxWidth(((now - info.startMs).toFloat() / length).coerceIn(0f, 1f))
                                     .height(4.dp)
-                                    .background(Glowfin.GlowAcross),
+                                    .then(
+                                        if (GlowfinTheme.calm) {
+                                            Modifier.background(Glowfin.Aqua)
+                                        } else {
+                                            Modifier.background(Glowfin.GlowAcross)
+                                        },
+                                    ),
                             )
                         }
                         Text(clock(info.endMs), fontSize = BenflixType.small, color = BenflixColors.Soft)
@@ -1455,14 +1554,117 @@ private val ROW_HEIGHT = 56.dp
 /** Glowfin L1: a type's name between the groups in the guide (an aqua star for Favourites) */
 @Composable
 private fun GroupHeading(name: String) {
+    // Calm V3: small grey words; Favourites keeps its small gold star
+    val calm = GlowfinTheme.calm
     Text(
-        text = if (name == FAVOURITES_GROUP) "★  Favourites" else name,
+        text =
+            buildAnnotatedString {
+                if (name == FAVOURITES_GROUP) {
+                    withStyle(SpanStyle(color = StarGold)) { append("★  ") }
+                    append("Favourites")
+                } else {
+                    append(name)
+                }
+            },
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.SemiBold,
-        color = if (name == FAVOURITES_GROUP) StarGold else BenflixColors.Soft,
+        fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
+        color =
+            if (calm) {
+                BenflixColors.Soft
+            } else if (name == FAVOURITES_GROUP) {
+                StarGold
+            } else {
+                BenflixColors.Soft
+            },
         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
     )
 }
 
 /** How long a side-menu jump waits for the list to settle before focus moves */
 private const val JUMP_SETTLE_MS = 90L
+
+/** One row in the calm show panel (V5) */
+private data class LiveShowRow(
+    val label: String,
+    val icon: BenflixIcon,
+    val onClick: () -> Unit,
+)
+
+/**
+ * Calm V5 (Ben 2026-12-02): a later show's pop-up as the same plain panel as More on title pages. The name, the
+ * channel and times in grey, the story, then rows of words with a line icon; the remote is a white bar. Back closes it.
+ */
+@Composable
+private fun LiveShowPanel(
+    title: String,
+    subtitle: String,
+    story: String?,
+    rows: List<LiveShowRow>,
+    onDismiss: () -> Unit,
+) {
+    com.github.damontecres.wholphin.ui.components.BenflixPanelDialog(onDismissRequest = onDismiss) {
+        val first = remember { FocusRequester() }
+        LaunchedEffect(Unit) { first.tryRequestFocus() }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+            Text(
+                title,
+                color = BenflixColors.Text,
+                fontSize = BenflixType.rowName,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(subtitle, color = BenflixColors.Soft, fontSize = BenflixType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!story.isNullOrBlank()) {
+                Text(
+                    story,
+                    color = BenflixColors.Soft,
+                    fontSize = BenflixType.small,
+                    lineHeight = BenflixType.small * 1.4f,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            Box(Modifier.height(10.dp))
+            rows.forEachIndexed { index, row ->
+                var lit by remember { mutableStateOf(false) }
+                Surface(
+                    onClick = {
+                        onDismiss()
+                        row.onClick()
+                    },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                    colors =
+                        ClickableSurfaceDefaults.colors(
+                            containerColor = Color.Transparent,
+                            contentColor = BenflixColors.Text,
+                            focusedContainerColor = BenflixColors.FocusFill,
+                            focusedContentColor = BenflixColors.OnFocusFill,
+                            pressedContainerColor = BenflixColors.FocusFill,
+                            pressedContentColor = BenflixColors.OnFocusFill,
+                        ),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { lit = it.isFocused }
+                            .then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 14.dp),
+                    ) {
+                        com.github.damontecres.wholphin.ui.components.BenflixIconImage(
+                            row.icon,
+                            if (lit) BenflixColors.OnFocusFill else BenflixColors.Soft,
+                            18.dp,
+                        )
+                        Text(row.label, fontSize = BenflixType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
