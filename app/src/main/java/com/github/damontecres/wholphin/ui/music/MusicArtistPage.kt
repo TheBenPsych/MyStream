@@ -345,7 +345,7 @@ fun MusicArtistPage(
     val music by actions.musicService.state.collectAsState()
     val isTv = rememberIsTv()
     val config = LocalConfiguration.current
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val overlap = LocalTopBarOverlap.current
     val side = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
     val imageUrlService = LocalImageUrlService.current

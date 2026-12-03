@@ -117,7 +117,7 @@ fun MusicDoorPage(
     }
     val isTv = rememberIsTv()
     val config = LocalConfiguration.current
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val onTile: (MusicTile) -> Unit = { tile ->
         val nav = viewModel.navigationManager
         when (tile) {

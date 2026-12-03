@@ -141,7 +141,7 @@ fun GamesPage(
     val isTv = rememberIsTv()
     val context = LocalContext.current
     val config = LocalConfiguration.current
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val library by viewModel.library.collectAsState()
     // Opening from Home: the door colour waits for the game list, then fades onto the page
     val libraryLoaded = library !is LibraryState.Loading

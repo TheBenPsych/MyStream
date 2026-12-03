@@ -294,7 +294,7 @@ fun SharedRailHost(
     val isTv =
         com.github.damontecres.wholphin.ui.touch
             .rememberIsTv()
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val model = shared.model
     val focus = shared.contentFocus
     // It comes back with the page (the same quick fade); leaving for a player it just goes, the player covers it

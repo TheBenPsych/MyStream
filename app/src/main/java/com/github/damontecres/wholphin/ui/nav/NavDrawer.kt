@@ -51,6 +51,7 @@ import com.github.damontecres.wholphin.services.SetupNavigationManager
 import com.github.damontecres.wholphin.ui.launchDefault
 import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.toServerString
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -736,7 +737,7 @@ fun NavDrawer(
     }
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     // Phones turned sideways and tablets use the TV layout, with the rail always open (approved ix-sideways)
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
 
     if (!wide) {
         var moreOpen by remember { mutableStateOf(false) }
@@ -823,22 +824,31 @@ fun NavDrawer(
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
+                    // Calm X2 (Ben 2026-12-02): a phone title page's picture runs to the top edge, with a small round
+                    // Back over it instead of the "‹ Movies" pill and the where-am-I line
+                    val calmTitle =
+                        GlowfinTheme.calm &&
+                            destination.fullBleed() &&
+                            (destination is Destination.MediaItem || destination is Destination.SeriesOverview) &&
+                            stack.size >= 2
                     Column(Modifier.fillMaxSize()) {
-                        BenflixPhonePageHeader(
-                            destination = destination,
-                            stack = stack,
-                            onBack = { nav.goBack() },
-                            onPick = { nav.goBackTo(it) },
-                            onPlaces =
-                                placesDoor
-                                    ?.takeIf { door ->
-                                        // Pages with tabs along their top have no places sheet (Ben 2026-11-18: all of them)
-                                        !door.hasPageTabs() &&
-                                            com.github.damontecres.wholphin.ui.door.DoorPlaces
-                                                .of(door)
-                                                .size > 1
-                                    }?.let { door -> { placesFor = door } },
-                        )
+                        if (!calmTitle) {
+                            BenflixPhonePageHeader(
+                                destination = destination,
+                                stack = stack,
+                                onBack = { nav.goBack() },
+                                onPick = { nav.goBackTo(it) },
+                                onPlaces =
+                                    placesDoor
+                                        ?.takeIf { door ->
+                                            // Pages with tabs along their top have no places sheet (Ben 2026-11-18: all of them)
+                                            !door.hasPageTabs() &&
+                                                com.github.damontecres.wholphin.ui.door.DoorPlaces
+                                                    .of(door)
+                                                    .size > 1
+                                        }?.let { door -> { placesFor = door } },
+                            )
+                        }
                         DestinationContent(
                             destination = destination,
                             preferences = preferences,
@@ -853,15 +863,6 @@ fun NavDrawer(
                                         end = if (destination.fullBleed() && destination !is Destination.Requests) 0.dp else 8.dp,
                                     ),
                         )
-                        // Calm W9 Quick Join: a slim Join bar while a TV game waits for players (not on Games,
-                        // which shows its own Join card, or inside a game)
-                        if (destination !is Destination.Games &&
-                            destination !is Destination.PartyJoin &&
-                            destination !is Destination.EmberRoad
-                        ) {
-                            com.github.damontecres.wholphin.ui.games
-                                .QuickJoinBar()
-                        }
                         // Benflix music: a slim bar along the bottom while music plays
                         if (destination !is Destination.NowPlaying) {
                             com.github.damontecres.wholphin.ui.music
@@ -872,7 +873,18 @@ fun NavDrawer(
                             com.github.damontecres.wholphin.ui.books
                                 .AudiobookMiniBar()
                         }
+                        // Calm W9 Quick Join, always the lowest bar (X6, music sits above it): a slim Join bar while
+                        // a TV game waits for players (not on Games,
+                        // which shows its own Join card, or inside a game)
+                        if (destination !is Destination.Games &&
+                            destination !is Destination.PartyJoin &&
+                            destination !is Destination.EmberRoad
+                        ) {
+                            com.github.damontecres.wholphin.ui.games
+                                .QuickJoinBar()
+                        }
                     }
+                    if (calmTitle && !moreOpen) RoundBack(onClick = { nav.goBack() }, modifier = Modifier.padding(12.dp))
                     if (moreOpen) {
                         BackHandler { moreOpen = false }
                         morePage(Modifier.fillMaxSize())

@@ -124,7 +124,7 @@ fun BooksDoorPage(
     LaunchedEffect(state.loaded) { if (state.loaded) DoorWipe.ready() }
     val isTv = rememberIsTv()
     val config = LocalConfiguration.current
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val home = state.home
     val edge = side(wide)
     val frame = rememberDoorFrameState(BenflixDoor.BOOKS)

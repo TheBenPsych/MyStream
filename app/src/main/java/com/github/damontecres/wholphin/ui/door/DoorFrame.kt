@@ -215,7 +215,7 @@ fun DoorFrame(
         }
     }
     val config = LocalConfiguration.current
-    val wide = isTv || config.screenWidthDp > config.screenHeightDp || config.smallestScreenWidthDp >= 600
+    val wide = isTv || config.screenWidthDp > config.screenHeightDp
     // A section that's gone (Kids, or a library that emptied) falls back to Home
     LaunchedEffect(sections.map { it.key }, ready) {
         if (ready && sections.isNotEmpty() && sections.none { it.key == state.section }) state.section = DOOR_HOME

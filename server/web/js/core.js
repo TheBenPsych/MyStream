@@ -3,6 +3,19 @@
 "use strict";
 
 const B = (window.B = {});
+// Calm F1 (Ben 2026-12-02): a browser on a touch screen (iPhone, iPad, Android) is found by its screen, not just its
+// width, so it gets the phone or tablet layout and one tap opens. A computer with a mouse keeps the TV look.
+B.touchScreen = () => {
+  try {
+    if (matchMedia("(pointer: fine)").matches && matchMedia("(hover: hover)").matches) return false;
+    return matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0;
+  } catch (e) { return false; }
+};
+// F3: phones, and touch tablets held upright, get the phone bar; a tablet on its side gets the side menu
+B.phoneLayout = () => {
+  try { return matchMedia("(max-width: 760px)").matches || (B.touchScreen() && matchMedia("(orientation: portrait)").matches && innerWidth <= 1100); } catch (e) { return false; }
+};
+try { document.documentElement.classList.toggle("touch", B.touchScreen()); } catch (e) {}
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -560,7 +573,7 @@ B.where = (hash) => {
   if (!top || trail.length < 2 || /^#\/(home|who|signin|play|game|read)/.test(page)) return;
   const start = $(".hstart", top);
   if (!start) return;
-  const steps = trail.slice(matchMedia("(max-width: 760px)").matches ? -2 : -4);
+  const steps = trail.slice(B.phoneLayout() ? -2 : -4);
   const here = trail.findIndex((t) => t.h === hash);
   const prev = trail[(here >= 0 ? here : trail.length) - 1] || trail[trail.length - 2];
   start.innerHTML = `<button type="button" class="nback" id="nback" title="Back">${I("left")}<span>${esc(prev ? prev.n : "Back")}</span></button>
@@ -1480,8 +1493,9 @@ document.addEventListener("keydown", (e) => {
     window.addEventListener("scroll", on, { passive: true });
     B.onLeave(() => window.removeEventListener("scroll", on));
   };
-  // Phones can't point at cards, so the top stays on the first one and a tap on it opens it
-  B.phoneTop = () => matchMedia("(max-width: 760px)").matches;
+  // Phones can't point at cards, so the top stays on the first one and a tap on it opens it. Calm F1 (Ben 2026-12-02):
+  // any touch browser (a tablet too) works the same, with no describing top
+  B.phoneTop = () => matchMedia("(max-width: 760px)").matches || B.touchScreen();
 })();
 
 // ---------- Poster hover buttons (2026-11-21): with a mouse, pointing at a poster shows Play, My List, Like and Watched ----------

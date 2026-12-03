@@ -2076,7 +2076,7 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
 .seadot { width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer; }
 .seadot.on { box-shadow: 0 0 0 3px var(--tray), 0 0 0 5px #fff; }
 .seadot:hover, .seadot:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--tray), 0 0 0 5px var(--aqua); }
-@media (max-width: 760px) { .seapick { grid-template-columns: repeat(4, 1fr); } .seabtn { width: 100%; height: auto; aspect-ratio: 1; } }
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) { .seapick { grid-template-columns: repeat(4, 1fr); } .seabtn { width: 100%; height: auto; aspect-ratio: 1; } }
 /* Kids' wider rail: the icons sit exactly in the middle of the tucked rail ((80 - 20 - 28) / 2 = 16) */
 .brail.kids .rl-i { padding: 0 16px; }
 
@@ -2431,7 +2431,7 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
   .mbar-ctl { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; }
   body.has-mbar.has-bkbar .bk-mbar { bottom: 160px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) {
   .mbar { height: auto; }
   .mbar-ctl .circle { width: 40px; height: 40px; }
   /* Phones: the top stays on the first card (no pointing), cover in the middle, words under it; a tap opens it */
@@ -2789,7 +2789,7 @@ html.pad-on .brail:not(:focus-within):not(.always) { pointer-events: none; }
 .act-h { font-size: 13px; color: #9ea3ba; text-align: center; }
 .act-h.left { text-align: left; }
 .act-cell { height: 30px; border-radius: 7px; background: var(--aqua); }
-@media (max-width: 760px) { .act-grid { grid-template-columns: 1fr; } .act-week { grid-template-columns: 70px repeat(7, 1fr); gap: 4px; } }
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) { .act-grid { grid-template-columns: 1fr; } .act-week { grid-template-columns: 70px repeat(7, 1fr); gap: 4px; } }
 /* "What people said" reviews row (2026-11-21) */
 .rev-card { flex: none; width: 380px; max-width: 82vw; text-align: left; font: inherit; color: inherit; cursor: pointer; background: rgba(255,255,255,.06); border: 2px solid transparent; border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
 .rev-card:hover, .rev-card:focus-visible { border-color: #fff; outline: none; }
@@ -2933,7 +2933,7 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 .ptabs a:hover, .ptabs a:focus-visible { background: #fff; color: var(--night); outline: 2.5px solid var(--aqua); outline-offset: 0; box-shadow: none; text-shadow: none; }
 /* Phones and small tablets: no picture at the top, the rows start right under the tabs. Cover art only. */
 /* Phones and small tablets (same width as Music, Books and Games): no top, the rows start right under the tabs */
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) {
   #doorTop { display: none; }
   .ptabs a, #page:has(#doorTop) .ptabs a { padding: 6px 12px; }
   #doorTop ~ .rows .poster .cap { display: none; }
@@ -2966,7 +2966,7 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 /* Cover art only in the For you rows (the top says what each one is), on every screen */
 .mhome #mrows .mcard .cap, .bkhome .rowx .poster .cap, .gpage.ghome .poster .cap { display: none; }
 /* Phones and small tablets: no top at all, the rows start right under the tabs */
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) {
   .mtop, .bktop, .gtop { display: none; }
 }
 
@@ -3233,7 +3233,7 @@ html.kids .door:focus-visible, .kbtn:hover, .kbtn:focus-visible { transform: non
 .empty-page .tile .i { width: 44px; height: 44px; position: relative; top: -22px; left: -40px; }
 .empty-page .acts .btn:first-child { background: #fff; color: var(--onwhite); }
 html.kids .empty-page .tile { background: radial-gradient(85% 120% at 72% 32%, var(--kacc), var(--deep)); }
-@media (max-width: 760px) { .empty-page { flex-direction: column; text-align: center; gap: 18px; padding: 40px 20px; } .empty-page .tile { width: 180px; height: 112px; } }
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) { .empty-page { flex-direction: column; text-align: center; gap: 18px; padding: 40px 20px; } .empty-page .tile { width: 180px; height: 112px; } }
 
 
 /* ---------- Glowfin Tint (Ben 2026-11-23, option C) ----------
@@ -3521,7 +3521,7 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 .wo-side .wo-pic { aspect-ratio: 16/9; border-radius: 8px; background: rgba(255,255,255,.08) center/cover no-repeat; }
 .wo-side small { color: var(--ink2); font-size: 13px; }
 .wo-side small.wo-st { width: auto; justify-content: flex-start; color: var(--ink); }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) {
   .wo-side { display: none; }
   .wo-tag { display: none; }
   .wo-num { display: none; }
@@ -3939,3 +3939,11 @@ html.calm:not(.kids) .setrow:hover .valbtn, html.calm:not(.kids) .setrow:focus-w
 html.calm:not(.kids) .dropdown.sidelist { background: var(--deep, #111216); }
 html.calm:not(.kids) .dropdown.sidelist button:hover, html.calm:not(.kids) .dropdown.sidelist button:focus-visible { box-shadow: none; }
 html.calm:not(.kids) .dropdown.sidelist button.on::after { content: "●"; color: #fff; }
+
+/* ---------- Calm Extras (Ben 2026-12-02, batch 13 X8 F1) ---------- */
+/* X8: with a mouse, a small round arrow scrolls a row instead of a tall dark strip */
+html.calm:not(.kids) .rowx .arrow { top: 50%; bottom: auto; width: 40px; height: 40px; margin-top: -2px; border-radius: 50%; background: rgba(20, 22, 28, .88); box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+html.calm:not(.kids) .rowx .arrow.l { left: 6px; } html.calm:not(.kids) .rowx .arrow.r { right: 6px; }
+html.calm:not(.kids) .rowx .arrow:hover { background: #fff; color: #000; }
+/* F1: touch browsers never show hover-only pieces, even when the browser says it can hover */
+html.touch .rowx .arrow, html.touch .hoverbar { display: none !important; }
