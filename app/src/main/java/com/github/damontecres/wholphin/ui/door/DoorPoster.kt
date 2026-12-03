@@ -64,7 +64,15 @@ private val PosterShape get() = BenflixShapes.Card
 @Composable
 fun doorFocusBorder(shape: androidx.compose.ui.graphics.Shape = PosterShape) =
     ClickableSurfaceDefaults.border(
-        focusedBorder = Border(border = BorderStroke(3.dp, BenflixColors.Outline), inset = 0.dp, shape = shape),
+        // Calm C2 (Ben 2026-12-03): just outside the poster, past a thin black gap (painted by calmShadow)
+        focusedBorder =
+            Border(
+                border = BorderStroke(3.dp, BenflixColors.Outline),
+                inset =
+                    com.github.damontecres.wholphin.ui.theme
+                        .calmRingInset(),
+                shape = shape,
+            ),
     )
 
 /** How far through it is, 0 to 1 (null when not started or finished) */
@@ -204,7 +212,8 @@ fun DoorPoster(
                     small = width <= 90.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (newLabel != null && GlowfinTheme.calm) {
+                // Calm A2 (Ben 2026-12-03): one dot at most in the corner; a watched tick wins over the NEW dot
+                if (newLabel != null && GlowfinTheme.calm && !(item.played && progress == null)) {
                     // Calm H11 (Ben 2026-12-02): a small aqua dot in the corner instead of the NEW pill
                     Box(
                         Modifier

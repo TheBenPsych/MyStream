@@ -98,7 +98,9 @@ fun Modifier.glowFocus(
                 val haloPx = minOf(spread.toPx(), HALO_MAX.toPx())
                 val steps = GLOW_STEPS
                 val stroke = haloPx / steps + 1f
-                val ring = shape.createOutline(Size(size.width + ringPx, size.height + ringPx), layoutDirection, this)
+                // Calm C2: the ring sits past the black gap
+                val gapPx = if (GlowfinTheme.calm && !KidsLook.on) CalmRingGap.toPx() * 2f else 0f
+                val ring = shape.createOutline(Size(size.width + ringPx + gapPx, size.height + ringPx + gapPx), layoutDirection, this)
                 val framePx = FRAME_WIDTH.toPx()
                 val frame = shape.createOutline(Size(size.width - framePx, size.height - framePx), layoutDirection, this)
                 val outlines: List<Pair<Float, Outline>> =
@@ -135,7 +137,7 @@ fun Modifier.glowFocus(
                             drawRect(edge, topLeft = Offset(size.width + ringPx, far), size = Size(far, size.height + ringPx))
                             drawRect(edge, topLeft = Offset(far, size.height + ringPx), size = Size(size.width + ringPx, far))
                         }
-                        translate(-ringPx / 2f, -ringPx / 2f) {
+                        translate(-(ringPx + gapPx) / 2f, -(ringPx + gapPx) / 2f) {
                             drawOutline(ring, BenflixColors.Outline, style = Stroke(width = ringPx))
                         }
                     }
@@ -174,6 +176,10 @@ fun calmShadow(
         val o = shape.createOutline(Size(size.width + g * 2, size.height + g * 2), layoutDirection, this)
         translate(-g, -g + drop) { drawOutline(o, Color.Black.copy(alpha = alpha)) }
     }
+    // Calm C2 (Ben 2026-12-03): the thin black gap between the card and its white ring, so the ring reads on any poster
+    val gap = CalmRingGap.toPx()
+    val band = shape.createOutline(Size(size.width + gap * 2, size.height + gap * 2), layoutDirection, this)
+    translate(-gap, -gap) { drawOutline(band, Color.Black) }
 }
 
 /** Each soft step of the shadow: how far past the card (dp) and how dark */

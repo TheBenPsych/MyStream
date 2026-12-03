@@ -898,6 +898,13 @@ class DoorViewModel
                 ?: libs.firstOrNull { LibraryKind.from(it.name, it.collectionType) == LibraryKind.ANIME_MOVIES }
         }
 
+        /** Calm M8 (Ben 2026-12-02): every tag in the anime libraries (shows and movies), A to Z, for Genres and tags */
+        suspend fun animeTags(): List<String> {
+            val userId = serverRepository.currentUser?.id ?: return emptyList()
+            val libs = libraries().ofKind(LibraryKind.ANIME_SHOWS, LibraryKind.ANIME_MOVIES)
+            return data.tags(userId, libs)
+        }
+
         /** The whole list behind a row's "See all" tile */
         suspend fun fullRow(
             door: BenflixDoor,
@@ -910,6 +917,10 @@ class DoorViewModel
             val main = if (movies) libs.ofKind(LibraryKind.MOVIES) else libs.showLibraries()
             val anime = libs.ofKind(if (movies) LibraryKind.ANIME_MOVIES else LibraryKind.ANIME_SHOWS)
             val standUp = libs.ofKind(LibraryKind.STANDUP)
+            if (key.startsWith(TAG_PREFIX)) {
+                // Calm M8: one anime tag's titles (shows and movies together)
+                return data.withTag(userId, libs.ofKind(LibraryKind.ANIME_SHOWS, LibraryKind.ANIME_MOVIES), key.removePrefix(TAG_PREFIX))
+            }
             return when (key) {
                 MY_LIST -> {
                     data.myList(userId, type, limit = FULL)
@@ -963,6 +974,9 @@ class DoorViewModel
         companion object {
             const val KEEP = "keep"
             const val MY_LIST = "mylist"
+
+            /** Calm M8: a "See all" key for one anime tag's titles ("tag:Mecha") */
+            const val TAG_PREFIX = "tag:"
             const val NEW = "new"
             const val NEW_EPISODES = "newepisodes"
             const val NEW_SHOWS = "newshows"

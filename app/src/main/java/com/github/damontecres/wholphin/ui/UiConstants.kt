@@ -137,7 +137,10 @@ object Cards {
             focusedBorder =
                 Border(
                     border = BorderStroke(3.dp, BenflixColors.Focus),
-                    inset = 0.dp,
+                    // Calm C2 (Ben 2026-12-03): the white ring sits just outside, past a thin black gap
+                    inset =
+                        com.github.damontecres.wholphin.ui.theme
+                            .calmRingInset(),
                     shape = focusShape,
                 ),
         )

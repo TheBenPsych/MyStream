@@ -2,19 +2,24 @@ package com.github.damontecres.wholphin.ui.door
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -132,7 +137,8 @@ class FamousListsViewModel
                 items = emptyList(),
                 style = DoorRowStyle.DISCOVER,
                 discover = items,
-                note = "You have $have of $total",
+                // Calm M6 (Ben 2026-12-02): how many of the list you have, small and grey after the name
+                note = "you have $have of $total",
                 askNote = true,
             )
         }
@@ -170,23 +176,31 @@ internal fun FamousListsPage(
         }
     }
     if (state.rows.isEmpty()) {
-        Box(modifier.fillMaxSize().padding(top = 24.dp)) {
+        // Calm M6: one calm line, with a thin aqua line moving under it while Tower works
+        Column(modifier.fillMaxSize().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text =
                     when {
-                        !state.loaded -> "Loading the famous lists..."
+                        !state.loaded -> "Loading the famous lists"
                         state.offline -> "Couldn't reach Tower for the famous lists. Try again in a minute."
-                        else -> "Tower is gathering the famous lists. This takes a few minutes the first time."
+                        else -> "Tower is still gathering the famous lists. This takes a few minutes the first time."
                     },
-                color = BenflixColors.Muted,
+                color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
             )
+            if (!state.offline) {
+                com.github.damontecres.wholphin.ui.setup
+                    .CalmScanLine(Modifier.width(260.dp))
+            }
         }
         return
     }
+    // Calm M6: the same calm rows as Home, the rows you're not on a little darker
+    var focusedKey by remember { mutableStateOf<String?>(null) }
+    var rowsHaveFocus by remember { mutableStateOf(false) }
     val posterWidth = if (isTv) 120.dp else 104.dp
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().onFocusChanged { rowsHaveFocus = it.hasFocus },
         contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(if (isTv) 22.dp else 18.dp),
     ) {
@@ -200,7 +214,8 @@ internal fun FamousListsPage(
                 focusIndex = 0,
                 onClick = {},
                 onSeeAll = {},
-                onFocus = { _, _ -> },
+                onFocus = { _, _ -> focusedKey = row.key },
+                dim = { rowsHaveFocus && focusedKey != null && focusedKey != row.key },
                 side = 0.dp,
                 onOpen = { viewModel.navigationManager.navigateTo(it) },
                 modifier = Modifier.fillMaxWidth(),

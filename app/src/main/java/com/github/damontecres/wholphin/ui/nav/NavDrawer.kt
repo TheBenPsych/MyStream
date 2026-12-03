@@ -744,91 +744,11 @@ fun NavDrawer(
         val phoneAnime = !kids && BenflixDoor.SHOWS in railDoors
         val tabs = remember(railDoors, phoneAnime) { phoneTabs(railDoors, anime = phoneAnime) }
         val placesDoor = destination.door()?.takeIf { destination.isDoorRoot() }
-        Column(modifier = modifier) {
-            if (downloadsOpen) {
-                com.github.damontecres.wholphin.ui.downloads.DownloadsPage(
-                    onClose = { downloadsOpen = false },
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                )
-            } else {
-                BenflixPhonePageHeader(
-                    destination = destination,
-                    stack = stack,
-                    onBack = { nav.goBack() },
-                    onPick = { nav.goBackTo(it) },
-                    onPlaces =
-                        placesDoor
-                            ?.takeIf { door ->
-                                // Pages with tabs along their top have no places sheet (Ben 2026-11-18: all of them)
-                                !door.hasPageTabs() &&
-                                    com.github.damontecres.wholphin.ui.door.DoorPlaces
-                                        .of(door)
-                                        .size > 1
-                            }?.let { door -> { placesFor = door } },
-                )
-                DestinationContent(
-                    destination = destination,
-                    preferences = preferences,
-                    onClearBackdrop = onClearBackdrop,
-                    me = meModel,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(
-                                start = if (destination.fullBleed() && destination !is Destination.Requests) 0.dp else 16.dp,
-                                end = if (destination.fullBleed() && destination !is Destination.Requests) 0.dp else 8.dp,
-                            ),
-                )
-                // Benflix music: a slim bar along the bottom while music plays
-                if (destination !is Destination.NowPlaying) {
-                    com.github.damontecres.wholphin.ui.music
-                        .MusicMiniBar()
-                }
-                // Benflix Books: the same slim bar while an audiobook plays
-                if (destination !is Destination.AudiobookPlayer) {
-                    com.github.damontecres.wholphin.ui.books
-                        .AudiobookMiniBar()
-                }
-                // Navigation redesign: Home, Movies, Shows, Music and More along the bottom (not over the players)
-                if (destination !is Destination.NowPlaying && destination !is Destination.AudiobookPlayer) {
-                    PhoneBottomBar(
-                        tabs = tabs,
-                        selected = phoneTabFor(destination, tabs),
-                        moreDot = updateAlert && !kids,
-                        onTab = { tab ->
-                            when {
-                                tab.key == TAB_HOME -> {
-                                    nav.goToHome()
-                                }
-
-                                tab.key == TAB_MORE -> {
-                                    menuViewModel.load()
-                                    moreOpen = true
-                                }
-
-                                // Glowfin: every page has its tabs on the page itself, so tapping
-                                // their bar spot again just goes back to the top of For you
-                                tab.door != null && tab.door == placesDoor && !tab.door.hasPageTabs() -> {
-                                    // Tapping the door's tab again slides up its places (approved rx-phonepanel)
-                                    placesFor = tab.door
-                                }
-
-                                tab.door != null -> {
-                                    goPlace(tab.door, com.github.damontecres.wholphin.ui.door.DOOR_HOME)
-                                }
-                            }
-                        },
-                    )
-                }
-            }
-        }
-        if (moreOpen) {
+        // Going to another page always closes More
+        LaunchedEffect(destination) { moreOpen = false }
+        val morePage: @Composable (Modifier) -> Unit = { pageModifier ->
             val tabDoors = tabs.mapNotNull { it.door }
-            PhoneMoreSheet(
+            PhoneMorePage(
                 doors = railDoors.filter { it !in tabDoors },
                 showSearch = !kids,
                 showRequests = !kids && !guest,
@@ -847,7 +767,6 @@ fun NavDrawer(
                         guest -> "Guest"
                         else -> user.name.orEmpty()
                     },
-                minutesWatched = if (easy) null else minutes,
                 onUpdate =
                     if (updateAlert && !kids) {
                         {
@@ -884,8 +803,108 @@ fun NavDrawer(
                     moreOpen = false
                     onSwitchProfile()
                 },
-                onDismiss = { moreOpen = false },
+                modifier = pageModifier,
             )
+        }
+        Column(modifier = modifier) {
+            if (downloadsOpen) {
+                com.github.damontecres.wholphin.ui.downloads.DownloadsPage(
+                    onClose = { downloadsOpen = false },
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                )
+            } else {
+                // Calm X1 (Ben 2026-12-02): More is a full calm page over the page you were on (which keeps its place),
+                // with the bar still along the bottom
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        BenflixPhonePageHeader(
+                            destination = destination,
+                            stack = stack,
+                            onBack = { nav.goBack() },
+                            onPick = { nav.goBackTo(it) },
+                            onPlaces =
+                                placesDoor
+                                    ?.takeIf { door ->
+                                        // Pages with tabs along their top have no places sheet (Ben 2026-11-18: all of them)
+                                        !door.hasPageTabs() &&
+                                            com.github.damontecres.wholphin.ui.door.DoorPlaces
+                                                .of(door)
+                                                .size > 1
+                                    }?.let { door -> { placesFor = door } },
+                        )
+                        DestinationContent(
+                            destination = destination,
+                            preferences = preferences,
+                            onClearBackdrop = onClearBackdrop,
+                            me = meModel,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = if (destination.fullBleed() && destination !is Destination.Requests) 0.dp else 16.dp,
+                                        end = if (destination.fullBleed() && destination !is Destination.Requests) 0.dp else 8.dp,
+                                    ),
+                        )
+                        // Benflix music: a slim bar along the bottom while music plays
+                        if (destination !is Destination.NowPlaying) {
+                            com.github.damontecres.wholphin.ui.music
+                                .MusicMiniBar()
+                        }
+                        // Benflix Books: the same slim bar while an audiobook plays
+                        if (destination !is Destination.AudiobookPlayer) {
+                            com.github.damontecres.wholphin.ui.books
+                                .AudiobookMiniBar()
+                        }
+                    }
+                    if (moreOpen) {
+                        BackHandler { moreOpen = false }
+                        morePage(Modifier.fillMaxSize())
+                    }
+                }
+            }
+            if (!downloadsOpen) {
+                // Navigation redesign: Home, Movies, Shows, Anime and More along the bottom (not over the players)
+                if (destination !is Destination.NowPlaying && destination !is Destination.AudiobookPlayer) {
+                    PhoneBottomBar(
+                        tabs = tabs,
+                        selected = if (moreOpen) TAB_MORE else phoneTabFor(destination, tabs),
+                        moreDot = updateAlert && !kids,
+                        onTab = { tab ->
+                            when {
+                                tab.key == TAB_HOME -> {
+                                    moreOpen = false
+                                    nav.goToHome()
+                                }
+
+                                tab.key == TAB_MORE -> {
+                                    menuViewModel.load()
+                                    moreOpen = true
+                                }
+
+                                // Glowfin: every page has its tabs on the page itself, so tapping
+                                // their bar spot again just goes back to the top of For you
+                                tab.door != null && tab.door == placesDoor && !tab.door.hasPageTabs() -> {
+                                    // Tapping the door's tab again slides up its places (approved rx-phonepanel)
+                                    placesFor = tab.door
+                                }
+
+                                tab.door != null -> {
+                                    moreOpen = false
+                                    goPlace(tab.door, com.github.damontecres.wholphin.ui.door.DOOR_HOME)
+                                }
+                            }
+                        },
+                    )
+                }
+            }
         }
         placesFor?.let { door ->
             PhonePlacesSheet(

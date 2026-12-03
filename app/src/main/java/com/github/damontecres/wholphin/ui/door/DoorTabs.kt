@@ -37,6 +37,7 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.TabStyle
 
 /**
+ * Calm M1 (Ben 2026-12-02): on the calm look these are plain words (see [UnderlineTab]).
  * Glowfin (ui-7, Wholphin-like): a page's places as tabs along its top (For you, All movies,
  * Collections, Genres, My List). Glowfin new look (Ben 2026-11-22): see-through pills over the art, the tab
  * you're on solid white; the one the remote is on turns white with the aqua ring (nothing grows). OK (or a tap) opens it; moving along the tabs only moves, so nothing loads as you pass.
@@ -136,15 +137,25 @@ private fun UnderlineTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = BenflixShapes.Small
-    val line = GlowfinTheme.look.accent
+    // Calm M1 (Ben 2026-12-02): plain grey words, the tab you're on white with a short white line under it,
+    // and the one the remote is on a white pill with black words (the same as buttons everywhere)
+    val calm = GlowfinTheme.calm
+    val shape = if (calm) BenflixShapes.Pill else BenflixShapes.Small
+    val line = if (calm) Color.White else GlowfinTheme.look.accent
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
-                contentColor = if (selected) Glowfin.Text else Glowfin.Dim,
+                contentColor =
+                    if (selected) {
+                        Glowfin.Text
+                    } else if (calm) {
+                        BenflixColors.Soft
+                    } else {
+                        Glowfin.Dim
+                    },
                 focusedContainerColor = BenflixColors.FocusFill,
                 focusedContentColor = BenflixColors.OnFocusFill,
                 pressedContainerColor = BenflixColors.FocusFill,
@@ -153,7 +164,19 @@ private fun UnderlineTab(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier.drawBehind {
-                if (selected) {
+                if (selected && calm) {
+                    // A short line under the word only
+                    val thick = 2.5.dp.toPx()
+                    val pad = TAB_PAD.toPx()
+                    drawRoundRect(
+                        line,
+                        topLeft = Offset(pad, size.height - thick),
+                        size = Size((size.width - pad * 2).coerceAtLeast(thick), thick),
+                        cornerRadius =
+                            androidx.compose.ui.geometry
+                                .CornerRadius(thick / 2f),
+                    )
+                } else if (selected) {
                     val thick = 3.dp.toPx()
                     drawRect(line, topLeft = Offset(0f, size.height - thick), size = Size(size.width, thick))
                 }
@@ -163,7 +186,14 @@ private fun UnderlineTab(
             text = label,
             fontFamily = GlowfinDisplayFont,
             fontSize = if (wide) BenflixType.body else BenflixType.small,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight =
+                if (selected) {
+                    (if (calm) FontWeight.SemiBold else FontWeight.Bold)
+                } else if (calm) {
+                    FontWeight.Normal
+                } else {
+                    FontWeight.Medium
+                },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = TAB_PAD, vertical = if (wide) 6.dp else 5.dp),
