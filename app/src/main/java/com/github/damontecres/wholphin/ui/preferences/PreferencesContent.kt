@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
@@ -315,6 +316,15 @@ fun PreferencesContent(
                         stringResource(preferenceScreenOption.benflixPageInfo().title)
                     },
             )
+            // Calm K5 (Ben 2026-12-02): Behind the scenes says plainly that only Ben sees it
+            if (hostedGroups != null && searchResults == null && calmKit) {
+                androidx.tv.material3.Text(
+                    text = "Only you see this",
+                    color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
+                )
+            }
             LazyColumn(
                 state = state,
                 horizontalAlignment = Alignment.Start,

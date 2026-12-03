@@ -3921,3 +3921,21 @@ html.calm:not(.kids) .door-top .dt-tag.rqtag.t-way::before { background: var(--a
 html.calm:not(.kids) .door-top .dt-tag.rqtag.t-out::before { background: #8A8F98; }
 html.calm:not(.kids) .door-top .dt-tag.rqtag.t-bad::before { background: #FF7A45; }
 html.calm:not(.kids) .door-top .dt-tag.rqtag.t-here::before { display: none; }
+
+/* ---------- Calm Settings and Server (Ben 2026-12-02, calm batch 11) ---------- */
+/* K1: black page, plain-word groups (open one white with a short line, the rest grey), grey values, a lock for
+   Behind the scenes; K2: the row the mouse or remote is on is plain white, no ring; K3: the list dims the page */
+html.calm:not(.kids) .split main { background: #000; border-left: 0; }
+html.calm:not(.kids) .split nav a { background: none; border: 0; color: var(--ink2); font-weight: 500; box-shadow: none; }
+html.calm:not(.kids) .split nav a.on { color: #fff; background: none; }
+html.calm:not(.kids) .split nav a.on::after { content: ""; display: block; width: 18px; height: 2px; margin-top: 4px; background: #fff; border-radius: 1px; }
+html.calm:not(.kids) .split nav a:hover, html.calm:not(.kids) .split nav a:focus-visible { background: #fff; color: var(--night); box-shadow: none; }
+html.calm:not(.kids) .split nav a.admin { color: var(--ink2); }
+html.calm:not(.kids) .setrow { background: none; }
+html.calm:not(.kids) .setrow .t { font-weight: 500; }
+html.calm:not(.kids) .setrow .valbtn { color: var(--ink2) !important; font-weight: 400; }
+html.calm:not(.kids) .setrow:hover, html.calm:not(.kids) .setrow:focus-within { background: #fff; color: var(--night); box-shadow: none; }
+html.calm:not(.kids) .setrow:hover .valbtn, html.calm:not(.kids) .setrow:focus-within .valbtn { color: #4a4f57 !important; }
+html.calm:not(.kids) .dropdown.sidelist { background: var(--deep, #111216); }
+html.calm:not(.kids) .dropdown.sidelist button:hover, html.calm:not(.kids) .dropdown.sidelist button:focus-visible { box-shadow: none; }
+html.calm:not(.kids) .dropdown.sidelist button.on::after { content: "●"; color: #fff; }

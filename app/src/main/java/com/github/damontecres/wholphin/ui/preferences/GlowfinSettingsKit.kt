@@ -95,16 +95,30 @@ internal fun Modifier.plainListLine(): Modifier =
         drawBehind { drawRect(Glowfin.Line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) }
     }
 
+/**
+ * Calm K1-K4 (Ben 2026-12-02): black page, plain-word groups and rows with no see-through cards or aqua ring, grey
+ * values, and the spot the remote is on a plain white row with dark words
+ */
+internal val calmKit get() = GlowfinTheme.calm && !plainList
+
 /** The see-through fill and edge of a pill or setting that isn't lit */
-internal val GlowfinGlass get() = if (plainList) Color.Transparent else Color.White.copy(alpha = .06f)
-private val GlassEdge get() = if (plainList) Color.Transparent else Color.White.copy(alpha = .08f)
+internal val GlowfinGlass get() = if (plainList || calmKit) Color.Transparent else Color.White.copy(alpha = .06f)
+private val GlassEdge get() = if (plainList || calmKit) Color.Transparent else Color.White.copy(alpha = .08f)
 
 /** The soft aqua ring around whatever the remote is on */
-internal val GlowfinRing get() = if (plainList) Color.Transparent else Glowfin.Aqua.copy(alpha = .6f)
+internal val GlowfinRing get() = if (plainList || calmKit) Color.Transparent else Glowfin.Aqua.copy(alpha = .6f)
+
+/** Calm: a setting's current choice is grey, not aqua */
+private val ValueColor get() = if (calmKit) BenflixColors.Soft else Glowfin.Aqua
 
 /** Words on a solid white pill or row */
 internal val OnWhiteText get() = if (plainList) BenflixColors.OnFocusFill else Glowfin.Ink
-private val OnWhiteValue get() = if (plainList) BenflixColors.OnFocusFill else Color(0xFF0B7D86)
+private val OnWhiteValue get() =
+    when {
+        plainList -> BenflixColors.OnFocusFill
+        calmKit -> Color(0xFF4A4F57)
+        else -> Color(0xFF0B7D86)
+    }
 private val OnWhiteDim get() = if (plainList) BenflixColors.OnFocusFill.copy(alpha = .85f) else Color(0xFF4A4F72)
 private val OnWhiteYellow = Color(0xFF8A5A00)
 
@@ -112,7 +126,7 @@ private val OnWhiteYellow = Color(0xFF8A5A00)
 private const val DIM_PAGE_ALPHA = .72f
 
 /** The page behind Settings, Help and the Server page on TV: the last picture, dimmed (no blur) */
-fun Modifier.glowfinDimmedPage(): Modifier = this.background(Glowfin.Ink.copy(alpha = DIM_PAGE_ALPHA))
+fun Modifier.glowfinDimmedPage(): Modifier = this.background(if (calmKit) Color.Black else Glowfin.Ink.copy(alpha = DIM_PAGE_ALPHA))
 
 /** The tall right-hand panel the settings slide into (like the story panel) */
 @Composable
@@ -123,8 +137,8 @@ fun GlowfinRightPanel(
     Box(
         modifier
             .fillMaxHeight()
-            .background(Glowfin.Deep.copy(alpha = .94f))
-            .drawBehind { drawRect(Glowfin.Line, size = Size(1.dp.toPx(), size.height)) }
+            .background(if (calmKit) Color.Black else Glowfin.Deep.copy(alpha = .94f))
+            .drawBehind { if (!calmKit) drawRect(Glowfin.Line, size = Size(1.dp.toPx(), size.height)) }
             .padding(start = 20.dp, end = 20.dp, top = 8.dp),
     ) {
         content()
@@ -193,11 +207,16 @@ fun GlowfinListRow(
     onFocused: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    // The open group (and the one the remote is on) is a solid white pill with dark words
-    val white = selected || focused
+    // The open group (and the one the remote is on) is a solid white pill with dark words.
+    // Calm K1: only the remote's spot is white; the open group is white words with a short line under it, the rest
+    // grey words; Behind the scenes gets a small lock instead of yellow words.
+    val calm = calmKit
+    val white = if (calm) focused else selected || focused
     val shape = if (supporting == null) PillShape else CardShape
+    val adminLock = calm && labelColor == GlowfinAdminYellow
     val wordColor =
         when {
+            calm && !white -> if (selected) Glowfin.Text else BenflixColors.Soft
             !white -> labelColor
             labelColor == GlowfinAdminYellow -> OnWhiteYellow
             else -> OnWhiteText
@@ -207,7 +226,7 @@ fun GlowfinListRow(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) LitFill.copy(alpha = .92f) else GlowfinGlass,
+                containerColor = if (selected && !calm) LitFill.copy(alpha = .92f) else GlowfinGlass,
                 contentColor = wordColor,
                 focusedContainerColor = LitFill,
                 focusedContentColor = wordColor,
@@ -238,14 +257,33 @@ fun GlowfinListRow(
                     .padding(start = 18.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    color = wordColor,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = label,
+                        color = wordColor,
+                        fontSize = 16.sp,
+                        fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (adminLock) {
+                        Icon(
+                            imageVector = BenflixIcon.LOCK.vector,
+                            contentDescription = "Only you",
+                            tint = wordColor,
+                            modifier = Modifier.padding(start = 8.dp).size(14.dp),
+                        )
+                    }
+                }
+                if (calm && selected && !white) {
+                    Box(
+                        Modifier
+                            .padding(top = 4.dp)
+                            .size(width = 18.dp, height = 2.dp)
+                            .background(Glowfin.Text, RoundedCornerShape(1.dp)),
+                    )
+                }
                 supporting?.let {
                     Text(
                         text = it,
@@ -259,7 +297,14 @@ fun GlowfinListRow(
             note?.let {
                 Text(
                     text = it,
-                    color = if (white) OnWhiteValue else noteColor,
+                    color =
+                        if (white) {
+                            OnWhiteValue
+                        } else if (calm && noteColor == Glowfin.Aqua) {
+                            BenflixColors.Soft
+                        } else {
+                            noteColor
+                        },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -270,7 +315,7 @@ fun GlowfinListRow(
                 Icon(
                     imageVector = BenflixIcon.CHEVRON.vector,
                     contentDescription = null,
-                    tint = if (white) OnWhiteValue else Glowfin.Aqua,
+                    tint = if (white) OnWhiteValue else ValueColor,
                     modifier = Modifier.padding(start = 6.dp).size(18.dp),
                 )
             }
@@ -302,11 +347,12 @@ fun GlowfinSettingRow(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    valueColor: Color = Glowfin.Aqua,
+    valueColor: Color = ValueColor,
     titleColor: Color = Glowfin.Text,
     enabled: Boolean = true,
     checked: Boolean? = null,
 ) {
+    val calm = calmKit
     val isTv = rememberIsTv()
     val focused by interactionSource.collectIsFocusedAsState()
     // The setting you're on is solid white with the aqua ring; the rest are see-through cards
@@ -324,13 +370,13 @@ fun GlowfinSettingRow(
         shape = ClickableSurfaceDefaults.shape(CardShape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (plainList) Color.Transparent else Color.White.copy(alpha = .05f),
+                containerColor = if (plainList || calm) Color.Transparent else Color.White.copy(alpha = .05f),
                 contentColor = nameColor,
                 focusedContainerColor = LitFill,
                 focusedContentColor = nameColor,
                 pressedContainerColor = LitFill,
                 pressedContentColor = nameColor,
-                disabledContainerColor = if (plainList) Color.Transparent else Color.White.copy(alpha = .03f),
+                disabledContainerColor = if (plainList || calm) Color.Transparent else Color.White.copy(alpha = .03f),
                 disabledContentColor = Glowfin.Dim,
             ),
         border =
@@ -357,7 +403,7 @@ fun GlowfinSettingRow(
                     text = title,
                     color = nameColor,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -377,9 +423,9 @@ fun GlowfinSettingRow(
             } else if (value != null) {
                 Text(
                     text = value,
-                    color = if (white && valueColor == Glowfin.Aqua) OnWhiteValue else valueColor,
+                    color = if (white && (valueColor == Glowfin.Aqua || valueColor == ValueColor)) OnWhiteValue else valueColor,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -442,7 +488,11 @@ fun GlowfinChoiceSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+        // Calm K3: the page behind dims while the list is open
+        Box(
+            Modifier.fillMaxSize().then(if (calmKit) Modifier.background(Color.Black.copy(alpha = .55f)) else Modifier),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
             val shape = BenflixShapes.Panel
             Column(
                 modifier =
@@ -537,7 +587,7 @@ private fun ChoiceRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .aquaBar(picked && !focused)
+                    .aquaBar(picked && !focused && !calmKit)
                     .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         ) {
             Column(Modifier.weight(1f)) {
@@ -559,7 +609,10 @@ private fun ChoiceRow(
                     )
                 }
             }
-            if (picked) {
+            if (calmKit) {
+                // Calm K3: a round check on the left of the words' line end: filled white when picked
+                RoundCheck(picked, focused, Modifier.padding(start = 8.dp))
+            } else if (picked) {
                 Icon(
                     imageVector = BenflixIcon.CHECK.vector,
                     contentDescription = "Picked",
@@ -567,6 +620,38 @@ private fun ChoiceRow(
                     modifier = Modifier.padding(start = 8.dp).size(18.dp),
                 )
             }
+        }
+    }
+}
+
+/** Calm K3: a round check, filled when picked (dark on the white row the remote is on) */
+@Composable
+private fun RoundCheck(
+    picked: Boolean,
+    lit: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val ink = if (lit) OnWhiteText else Color.White
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .size(20.dp)
+                .then(
+                    if (picked) {
+                        Modifier.background(ink, androidx.compose.foundation.shape.CircleShape)
+                    } else {
+                        Modifier.border(1.5.dp, if (lit) OnWhiteDim else Glowfin.Dim, androidx.compose.foundation.shape.CircleShape)
+                    },
+                ),
+    ) {
+        if (picked) {
+            Icon(
+                imageVector = BenflixIcon.CHECK.vector,
+                contentDescription = "Picked",
+                tint = if (lit) Color.White else Glowfin.Ink,
+                modifier = Modifier.size(13.dp),
+            )
         }
     }
 }
@@ -589,8 +674,8 @@ fun GlowfinTextButton(
             ClickableSurfaceDefaults.colors(
                 containerColor = container,
                 contentColor = content,
-                focusedContainerColor = if (primary) Glowfin.Text else Glowfin.FocusRow,
-                focusedContentColor = content,
+                focusedContainerColor = if (primary || calmKit) Glowfin.Text else Glowfin.FocusRow,
+                focusedContentColor = if (calmKit) Glowfin.Ink else content,
                 pressedContainerColor = container,
                 pressedContentColor = content,
             ),
@@ -598,7 +683,7 @@ fun GlowfinTextButton(
             ClickableSurfaceDefaults.border(
                 focusedBorder =
                     androidx.tv.material3.Border(
-                        androidx.compose.foundation.BorderStroke(2.5.dp, Glowfin.Aqua),
+                        androidx.compose.foundation.BorderStroke(2.5.dp, if (calmKit) Color.Transparent else Glowfin.Aqua),
                         shape = shape,
                     ),
             ),
@@ -607,7 +692,7 @@ fun GlowfinTextButton(
     ) {
         Text(
             text = label,
-            color = content,
+            color = androidx.tv.material3.LocalContentColor.current,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

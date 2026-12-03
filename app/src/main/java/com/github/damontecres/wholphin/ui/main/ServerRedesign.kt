@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +47,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 
@@ -226,14 +228,18 @@ internal fun ServerStatusLine(
             Light.BAD -> "Something isn't working"
             Light.UNKNOWN -> "Checking everything…"
         }
+    // Calm K6 (Ben 2026-12-02): dots only for problems
+    val calm = GlowfinTheme.calm
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .size(if (isTv) 16.dp else 13.dp)
-                .clip(CircleShape)
-                .background(lightColor(light)),
-        )
-        Spacer(Modifier.width(14.dp))
+        if (!calm || light == Light.WARN || light == Light.BAD) {
+            Box(
+                Modifier
+                    .size(if (isTv) 16.dp else 13.dp)
+                    .clip(CircleShape)
+                    .background(lightColor(light)),
+            )
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 text = headline,
@@ -318,6 +324,10 @@ private fun GlanceTileCard(
     modifier: Modifier,
 ) {
     val isTv = rememberIsTv()
+    if (GlowfinTheme.calm) {
+        CalmNumber(tile, modifier)
+        return
+    }
     val shape = BenflixShapes.Panel
     Surface(
         onClick = tile.onClick,
@@ -367,6 +377,76 @@ private fun GlanceTileCard(
         }
     }
 }
+
+/**
+ * Calm K6 (Ben 2026-12-02): Overview's five tiles become five numbers with their words: the number big, the name and
+ * its line grey under it, a coloured dot only when something is wrong, a white card only for the remote's spot
+ */
+@Composable
+private fun CalmNumber(
+    tile: GlanceTile,
+    modifier: Modifier,
+) {
+    val isTv = rememberIsTv()
+    val shape = BenflixShapes.Panel
+    Surface(
+        onClick = tile.onClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = Glowfin.Text,
+                focusedContainerColor = Color.White,
+                focusedContentColor = Glowfin.Ink,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier.heightIn(min = if (isTv) 96.dp else 84.dp),
+    ) {
+        val ink = LocalContentColor.current
+        val onWhite = ink != Glowfin.Text
+        val problem = calmProblem(tile.valueLight) ?: calmProblem(tile.lineLight)
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = tile.value,
+                    fontSize = if (isTv) BenflixType.pageTitle else 24.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                problem?.let {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(lightOn(it, onWhite)),
+                    )
+                }
+            }
+            Text(
+                text = tile.label,
+                fontSize = BenflixType.small,
+                fontWeight = FontWeight.Medium,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = tile.line,
+                fontSize = BenflixType.tag,
+                color = if (onWhite) ink.copy(alpha = .7f) else BenflixColors.Soft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Calm: only a problem gets a colour (Check or Problem); everything fine stays plain */
+private fun calmProblem(light: Light?): Light? = light?.takeIf { it == Light.WARN || it == Light.BAD }
 
 /** The traffic-light colours read badly on a white (lit) tile, so they get darker there */
 private fun lightOn(
@@ -422,12 +502,13 @@ internal fun LazyListScope.needsYouItems(needs: List<NeedLine>) {
 private fun NeedRow(need: NeedLine) {
     val isTv = rememberIsTv()
     val compact = !isTv && LocalConfiguration.current.screenWidthDp < WIDE_DP
+    val calm = GlowfinTheme.calm
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(BenflixShapes.Card)
-                .background(com.github.damontecres.wholphin.ui.preferences.GlowfinGlass)
+                .background(if (calm) Glowfin.Deep else com.github.damontecres.wholphin.ui.preferences.GlowfinGlass)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -443,7 +524,8 @@ private fun NeedRow(need: NeedLine) {
                             .clip(BenflixShapes.Small)
                             .background(BenflixColors.PanelHigh),
                 )
-            } else {
+            } else if (!calm || calmProblem(need.light) != null) {
+                // Calm K6: a quiet Needs you, dots only for problems
                 Box(
                     Modifier
                         .size(10.dp)
@@ -451,7 +533,7 @@ private fun NeedRow(need: NeedLine) {
                         .background(lightColor(need.light)),
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(if (calm && need.poster == null && calmProblem(need.light) == null) 0.dp else 14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = need.text,
@@ -523,28 +605,40 @@ private fun ToolTile(
 ) {
     val isTv = rememberIsTv()
     val shape = BenflixShapes.Card
+    // Calm K7 (Ben 2026-12-02): every tool is a word in its group (no tiles or icons), a dot only for problems
+    val calm = GlowfinTheme.calm
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = Glowfin.Raise,
+                containerColor = if (calm) Color.Transparent else Glowfin.Raise,
                 contentColor = Glowfin.Text,
-                focusedContainerColor = BenflixColors.FocusFill,
-                focusedContentColor = BenflixColors.OnFocusFill,
+                focusedContainerColor = if (calm) Color.White else BenflixColors.FocusFill,
+                focusedContentColor = if (calm) Glowfin.Ink else BenflixColors.OnFocusFill,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier
-                .glowFocus(shape, spread = 6.dp)
+                .then(if (calm) Modifier else Modifier.glowFocus(shape, spread = 6.dp))
                 .width(width ?: if (isTv) 196.dp else 156.dp)
-                .height(if (isTv) 104.dp else 100.dp),
+                .height(
+                    if (calm) {
+                        62.dp
+                    } else if (isTv) {
+                        104.dp
+                    } else {
+                        100.dp
+                    },
+                ),
     ) {
         val ink = LocalContentColor.current
         val onWhite = ink != Glowfin.Text
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            BenflixIconImage(tool.icon, color = if (onWhite) Glowfin.Blue else Glowfin.Aqua, size = 22.dp)
-            Spacer(Modifier.height(6.dp))
+        Column(Modifier.padding(horizontal = 14.dp, vertical = if (calm) 9.dp else 12.dp)) {
+            if (!calm) {
+                BenflixIconImage(tool.icon, color = if (onWhite) Glowfin.Blue else Glowfin.Aqua, size = 22.dp)
+                Spacer(Modifier.height(6.dp))
+            }
             Text(
                 text = tool.title,
                 fontSize = if (isTv) BenflixType.body else 15.sp,
@@ -553,7 +647,7 @@ private fun ToolTile(
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                status.light?.let {
+                (if (calm) calmProblem(status.light) else status.light)?.let {
                     Box(
                         Modifier
                             .size(8.dp)
@@ -565,7 +659,7 @@ private fun ToolTile(
                 Text(
                     text = status.words,
                     fontSize = BenflixType.tag,
-                    color = ink.copy(alpha = .8f),
+                    color = if (calm && !onWhite) BenflixColors.Soft else ink.copy(alpha = .8f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -617,18 +711,20 @@ private fun HealthCard(
 ) {
     val isTv = rememberIsTv()
     val shape = BenflixShapes.Panel
+    // Calm K9 (Ben 2026-12-02): plain dark cards, one big answer each, a white card for the remote, colour only for problems
+    val calm = GlowfinTheme.calm
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = Glowfin.Raise,
+                containerColor = if (calm) Glowfin.Deep else Glowfin.Raise,
                 contentColor = Glowfin.Text,
-                focusedContainerColor = BenflixColors.FocusFill,
-                focusedContentColor = BenflixColors.OnFocusFill,
+                focusedContainerColor = if (calm) Color.White else BenflixColors.FocusFill,
+                focusedContentColor = if (calm) Glowfin.Ink else BenflixColors.OnFocusFill,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.glowFocus(shape, spread = 8.dp).height(if (isTv) 150.dp else 140.dp),
+        modifier = modifier.then(if (calm) Modifier else Modifier.glowFocus(shape, spread = 8.dp)).height(if (isTv) 150.dp else 140.dp),
     ) {
         val ink = LocalContentColor.current
         val onWhite = ink != Glowfin.Text
@@ -660,7 +756,9 @@ private fun HealthCard(
                 text = word,
                 fontSize = BenflixType.lead,
                 fontWeight = FontWeight.SemiBold,
-                color = status.light?.takeIf { !loading }?.let { lightOn(it, onWhite) } ?: ink.copy(alpha = .7f),
+                color =
+                    (if (calm) calmProblem(status.light) else status.light)?.takeIf { !loading }?.let { lightOn(it, onWhite) }
+                        ?: if (calm) ink else ink.copy(alpha = .7f),
                 maxLines = 1,
                 modifier = Modifier.padding(top = 4.dp),
             )

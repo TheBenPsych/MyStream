@@ -300,29 +300,6 @@ val BerryLook =
         onArea = Color(0xFF2A0D1F),
     )
 
-/** Dark (Ben 2026-11-28): the same Glowfin shapes with no colour of its own. Plain black and grey, white highlight. */
-val DarkLook =
-    BluePurpleLook.copy(
-        ink = Color(0xFF0E0E10),
-        deep = Color(0xFF17171A),
-        raise = Color(0xFF222226),
-        line = Color(0xFF303036),
-        focusRow = Color(0xFF2A2A2F),
-        text = Color(0xFFF4F4F5),
-        soft = Color(0xFFD4D4D8),
-        dim = Color(0xFFA3A3AB),
-        glowA = Color(0xFFE9E9EC),
-        glowB = Color(0xFFE9E9EC),
-        glowC = Color(0xFFE9E9EC),
-        fillMid = Color(0xFF5A5A63),
-        focus = Color.White,
-        accent = Color(0xFFF4F4F5),
-        onAccent = Color(0xFF0E0E10),
-        onFocusFill = Color(0xFF0E0E10),
-        area = Color(0xFFF4F4F5),
-        onArea = Color(0xFF0E0E10),
-    )
-
 /** Marquee (Ben 2026-11-28): an old cinema. Warm black, one gold, sharp corners, no glow. */
 val MarqueeLook =
     ThemeLook(
@@ -417,7 +394,7 @@ val ThemeChoices =
         ThemeChoice(GlowfinLook.LOOK_SUNSET, "sunset", "Sunset", "Rose, orange and gold on a warm dark", SunsetLook),
         ThemeChoice(GlowfinLook.LOOK_OCEAN, "ocean", "Ocean", "Teal, sea green and lime on a deep sea dark", OceanLook),
         ThemeChoice(GlowfinLook.LOOK_BERRY, "berry", "Berry", "Purple and pink on a plum dark", BerryLook),
-        ThemeChoice(GlowfinLook.LOOK_DARK, "dark", "Dark", "Plain black and grey with a white highlight", DarkLook),
+        // Calm D2 (Ben 2026-12-02): Dark is retired (calm Glowfin is black now); anyone on Dark shows as Glowfin
         ThemeChoice(GlowfinLook.LOOK_SLATE, "slate", "Slate", "Calm blue-grey with framed cards and indigo", SlateLook),
         ThemeChoice(GlowfinLook.LOOK_CLASSIC, "classic", "Classic", "Plain and square, like stock Jellyfin", ClassicLook),
         ThemeChoice(GlowfinLook.LOOK_MARQUEE, "marquee", "Marquee", "Old cinema: warm black, gold and sharp corners", MarqueeLook),

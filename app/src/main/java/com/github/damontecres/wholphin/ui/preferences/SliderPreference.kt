@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,9 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +61,10 @@ fun SliderPreference(
     explain: String? = null,
     additionalSummary: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
+    if (calmKit && rememberIsTv()) {
+        CalmStepRow(preference, title, summary, value, onChange, modifier, interactionSource, explain)
+        return
+    }
     // Glowfin: each of − and + has its own focus, so only the one you're on lights up.
     // The row tells the page (scrolling, sounds) it has focus whenever either button does.
     val minusSource = remember { MutableInteractionSource() }
@@ -182,5 +192,120 @@ private fun StepButton(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.Center),
         )
+    }
+}
+
+/**
+ * Calm K4 + A5 (Ben 2026-12-02): on a TV a number setting is one plain row, "‹ value ›" on the right; Left and Right
+ * change it (saved straight away) and the row the remote is on is white. Back still leaves (and opens the menu), and
+ * a grey "Left and right change it · Back for the menu" line shows the first few times.
+ */
+@Composable
+private fun CalmStepRow(
+    preference: AppSliderPreference<*>,
+    title: String,
+    summary: String?,
+    value: Long,
+    onChange: (Long) -> Unit,
+    modifier: Modifier,
+    interactionSource: MutableInteractionSource,
+    explain: String?,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val step = preference.interval.coerceAtLeast(1)
+    val focused by interactionSource.collectIsFocusedAsState()
+    val showHint = remember { CalmStepHint.wanted(context) }
+    LaunchedEffect(focused) { if (focused) CalmStepHint.seen(context) }
+    val lower = value > preference.min
+    val higher = value < preference.max
+    val ink = if (focused) Color(0xFF0B0C12) else BenflixColors.Text
+    val dim = if (focused) Color(0xFF4A4F57) else BenflixColors.Soft
+    Surface(
+        onClick = {},
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = ink,
+                focusedContainerColor = Color.White,
+                focusedContentColor = ink,
+                pressedContainerColor = Color.White,
+                pressedContentColor = ink,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(vertical = 3.dp)
+                .onPreviewKeyEvent { e ->
+                    val left = e.key == androidx.compose.ui.input.key.Key.DirectionLeft
+                    val right = e.key == androidx.compose.ui.input.key.Key.DirectionRight
+                    if (!left && !right) return@onPreviewKeyEvent false
+                    if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                        if (left && lower) onChange((value - step).coerceAtLeast(preference.min))
+                        if (right && higher) onChange((value + step).coerceAtMost(preference.max))
+                    }
+                    true
+                },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val line =
+                    listOfNotNull(
+                        explain,
+                        if (showHint) "Left and right change it · Back for the menu" else null,
+                    ).joinToString(" · ").ifBlank { null }
+                if (focused && line != null) {
+                    Text(
+                        line,
+                        color = dim,
+                        fontSize = 13.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Text(
+                text = "‹",
+                color = if (lower) ink else dim.copy(alpha = .35f),
+                fontSize = 18.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+            )
+            Text(
+                text = summary ?: value.toString(),
+                color = ink,
+                fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 220.dp),
+            )
+            Text(
+                text = "›",
+                color = if (higher) ink else dim.copy(alpha = .35f),
+                fontSize = 18.sp,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+/** Calm A5: the "Back for the menu" line shows the first few times a ‹ value › row is used */
+private object CalmStepHint {
+    private const val PREFS = "glowfin_calm_hints"
+    private const val KEY = "step_rows_seen"
+    private const val SHOW_TIMES = 3
+
+    fun wanted(context: android.content.Context): Boolean =
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getInt(KEY, 0) < SHOW_TIMES
+
+    fun seen(context: android.content.Context) {
+        val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        p.edit().putInt(KEY, p.getInt(KEY, 0) + 1).apply()
     }
 }
