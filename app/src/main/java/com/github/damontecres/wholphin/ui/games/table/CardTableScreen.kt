@@ -246,7 +246,7 @@ private fun Felt(
                     maxLines = 2,
                 )
             }
-            if (center.shared.isNotEmpty() || center.deck >= 0) {
+            if (center.shared.isNotEmpty() || center.deck >= 0 || center.hidden > 0) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (center.deck >= 0) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -255,6 +255,7 @@ private fun Felt(
                         }
                     }
                     center.shared.forEach { PlayingCard(it, faceUp = true, width = cardW) }
+                    repeat(center.hidden) { PlayingCard(Card(1, 0), faceUp = false, width = cardW) }
                 }
             }
             if (center.melds.isNotEmpty()) {
