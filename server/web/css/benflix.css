@@ -3366,6 +3366,7 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 .player .shadeB { height: 190px; background: linear-gradient(rgba(6,7,14,0), rgba(6,7,14,.9) 40%, #06070E 52%); }
 .player .p4 .srow { display: flex; align-items: center; gap: 14px; font-weight: 600; color: #fff; }
 .player .p4 .srow .bar { flex: 1; min-width: 0; height: 24px; }
+.player .p4 .srow, .player .p4 .srow:hover { background: none; cursor: default; }
 .player .bar .track { background: rgba(255,255,255,.28); }
 .player .bar .track u { background: rgba(255,255,255,.3); }
 .player .bar .track b { background: #fff; }
@@ -3881,8 +3882,10 @@ html.calm:not(.kids) .mcard .im.calmpl b { position: absolute; left: 9%; right: 
 html.calm:not(.kids) .srow .st b { font-weight: 500; }
 html.calm:not(.kids) .srow.now .st b { color: var(--ink); }
 html.calm:not(.kids) .srow.now .bars i, html.calm:not(.kids) .srow.now .bars b { background: var(--aqua); }
-html.calm:not(.kids) .srow:hover, html.calm:not(.kids) .srow:focus-visible { background: #fff; color: #000; outline: none; }
-html.calm:not(.kids) .srow:hover .st small, html.calm:not(.kids) .srow:hover .sl, html.calm:not(.kids) .srow:hover .sn { color: #444; }
+/* Song rows only: the player's seek row is also called .srow, and turning it white on hover hid the times,
+   the chapter marks, the knob and the hover bubble (Ben 2026-12-04). */
+html.calm:not(.kids) .srow:not(.player .srow):hover, html.calm:not(.kids) .srow:not(.player .srow):focus-visible { background: #fff; color: #000; outline: none; }
+html.calm:not(.kids) .srow:not(.player .srow):hover .st small, html.calm:not(.kids) .srow:not(.player .srow):hover .sl, html.calm:not(.kids) .srow:not(.player .srow):hover .sn { color: #444; }
 html.calm:not(.kids) .mnot .mnot-tag { left: auto; right: 7px; top: 7px; bottom: auto; width: 9px; height: 9px; padding: 0; font-size: 0; border-radius: 50%; background: #F2B33D; box-shadow: 0 0 0 2px #000; }
 html.calm:not(.kids) .mnot .cap2::after { content: " · Not on Glowfin yet"; color: var(--ink3); }
 html.calm:not(.kids) .mchips .chip, html.calm:not(.kids) .bkpage .chip { background: none; border: 0; color: var(--ink2); font-weight: 400; box-shadow: none; }

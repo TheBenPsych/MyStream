@@ -445,7 +445,9 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   $("#pBar").onmousemove = (e) => {
     const t = barTime(e), h = $("#pHover"), ch = segs.find((s) => t >= s.start && t < s.end);
     h.classList.remove("hidden"); h.textContent = B.hms(t) + (ch && ch.name ? " · " + ch.name : "");
-    h.style.left = (t / total()) * 100 + "%";
+    // Keep the whole bubble on screen near the two ends of the bar (long chapter names used to hang off)
+    const br = $("#pBar").getBoundingClientRect(), hw = h.offsetWidth / 2, x = (t / total()) * br.width;
+    h.style.left = Math.max(hw - br.left + 8, Math.min(br.width + (innerWidth - br.right) - hw - 8, x)) + "px";
     showPreview(t);
   };
   $("#pBar").onmouseleave = () => { $("#pHover").classList.add("hidden"); $("#pPrev").classList.add("hidden"); };
