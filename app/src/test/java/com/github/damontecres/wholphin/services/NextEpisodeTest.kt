@@ -101,7 +101,13 @@ class NextEpisodeTest {
         // Finished all 10 last week, went back to E3 today and stopped half way
         val eps =
             (1..10).map { n ->
-                if (n == 3) ep(1, n, played = true, ticks = 9_000_000_000L, lastPlayed = today) else ep(1, n, played = true, lastPlayed = lastWeek)
+                if (n ==
+                    3
+                ) {
+                    ep(1, n, played = true, ticks = 9_000_000_000L, lastPlayed = today)
+                } else {
+                    ep(1, n, played = true, lastPlayed = lastWeek)
+                }
             }
         assertEquals("S1E3", NextEpisode.choose(eps)?.name)
     }
