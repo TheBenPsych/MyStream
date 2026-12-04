@@ -380,7 +380,9 @@ PAGES.overview = (el) => {
         : `Remove this download of ${d.dataset.title} and look for a different copy?`;
       if (!await B.ask(ask)) return;
       d.disabled = true;
-      try { B.toast((await call("POST", `api/admin/downloads/${d.dataset.replace}/replace`)).message); } catch (err) { B.toast(B.say(err)); }
+      const was = d.textContent;
+      d.textContent = "Removing…";
+      try { B.toast((await call("POST", `api/admin/downloads/${d.dataset.replace}/replace`)).message, 6000); } catch (err) { B.toast(B.say(err), 8000); d.textContent = was; d.disabled = false; }
       draw(true);
     }
   };
@@ -652,9 +654,12 @@ PAGES.downloads = (el) => {
       ? `${b.dataset.title} is one download with all ${episodes} episodes in it. Remove the whole pack and look for another copy of each episode?`
       : `Remove this download of ${b.dataset.title} and look for a different copy?`;
     if (b.dataset.act === "replace" && !await B.ask(ask)) return;
+    // Ben 2026-12-04: the button shows it's working (removing + checking takes a few seconds), and the answer stays up
     b.disabled = true;
-    try { B.toast((await call("POST", `api/admin/downloads/${b.dataset.app}/${b.dataset.id}/${b.dataset.act}`)).message); }
-    catch (err) { B.toast(B.say(err)); }
+    const was = b.textContent;
+    b.textContent = b.dataset.act === "replace" ? "Removing…" : "Checking…";
+    try { B.toast((await call("POST", `api/admin/downloads/${b.dataset.app}/${b.dataset.id}/${b.dataset.act}`)).message, 6000); }
+    catch (err) { B.toast(B.say(err), 8000); b.textContent = was; b.disabled = false; }
     draw(true);
   };
   draw(true); every(15000, () => draw(true));

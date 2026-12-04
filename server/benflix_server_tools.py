@@ -757,19 +757,83 @@ def downloads():
     return out, problems
 
 
-def _pack_size(app, queue_id):
-    """How many queue rows (episodes) share this row's download, 1 when it's not a pack"""
-    if app != "sonarr":
-        return 1
+def _queue_rows(app):
+    return (_arr(app, "GET", "/api/v3/queue?page=1&pageSize=500") or {}).get("records") or []
+
+
+def _replace_download(app, queue_id, nice):
+    """"Get a different copy" (Ben 2026-12-04: pressing it on a stalled Focus (2015) did nothing).
+    Takes the download out of Radarr/Sonarr and qBittorrent, blocklists that release, and starts a search
+    for another copy. Each step is checked: when Radarr/Sonarr leaves the torrent behind, it's taken out of
+    qBittorrent directly, and the search is started here because Radarr/Sonarr only search again on their own
+    when their "Redownload failed" setting is on."""
+    rows = _queue_rows(app)
+    mine = next((r for r in rows if r.get("id") == queue_id), None)
+    if not mine:
+        _forget()
+        raise ToolError(404, f"{nice} doesn't list that download any more. The page shows the newest list now.")
+    dl = mine.get("downloadId") or ""
+    group = [r for r in rows if dl and r.get("downloadId") == dl] or [mine]
+    episodes = len(group) if app == "sonarr" else 1
+    movie_ids = sorted({r["movieId"] for r in group if r.get("movieId")})
+    episode_ids = sorted({r["episodeId"] for r in group if r.get("episodeId")})
+    problem = None
+    # One delete removes the whole download (every episode in a season pack goes with it)
     try:
-        page = _arr(app, "GET", "/api/v3/queue?page=1&pageSize=100") or {}
+        _arr(app, "DELETE", f"/api/v3/queue/{queue_id}?removeFromClient=true&blocklist=true&skipRedownload=true", timeout=30)
+    except ToolError as e:
+        problem = e.message
+    still = lambda: any(r.get("id") in {g.get("id") for g in group} or (dl and r.get("downloadId") == dl) for r in _queue_rows(app))
+    left = True
+    for _ in range(3):
+        time.sleep(1.5)
+        try:
+            left = still()
+        except ToolError:
+            left = True
+        if not left:
+            break
+    if left and dl:
+        # Radarr/Sonarr kept it: take it out of qBittorrent here, then blocklist it in the app
+        try:
+            import benflix_onepace_get as qbit
+
+            qbit.qb("/api/v2/torrents/delete", {"hashes": dl.lower(), "deleteFiles": "true"})
+        except Exception as e:  # noqa: BLE001 - qBittorrent sign-in not saved, or it's off
+            problem = problem or f"qBittorrent: {e}"
+        for r in group:
+            try:
+                _arr(app, "DELETE", f"/api/v3/queue/{r['id']}?removeFromClient=false&blocklist=true&skipRedownload=true", timeout=30)
+            except ToolError:
+                pass
+        time.sleep(2)
+        try:
+            left = still()
+        except ToolError:
+            left = True
+    if left:
+        _forget()
+        raise ToolError(
+            502,
+            f"{nice} didn't let go of that download"
+            + (f" ({problem})" if problem else "")
+            + ". Remove it in qBittorrent by hand, then press Try again.",
+        )
+    searched = False
+    try:
+        if app == "radarr" and movie_ids:
+            _arr(app, "POST", "/api/v3/command", {"name": "MoviesSearch", "movieIds": movie_ids})
+            searched = True
+        elif app == "sonarr" and episode_ids:
+            _arr(app, "POST", "/api/v3/command", {"name": "EpisodeSearch", "episodeIds": episode_ids})
+            searched = True
     except ToolError:
-        return 1
-    records = page.get("records") or []
-    mine = next((r for r in records if r.get("id") == int(queue_id)), None)
-    if not mine or not mine.get("downloadId"):
-        return 1
-    return sum(1 for r in records if r.get("downloadId") == mine["downloadId"])
+        pass
+    look = "is looking for another one" if searched else "will look for another one on its next check"
+    if episodes > 1:
+        each = "is looking for another copy of each episode" if searched else "will look for each episode again on its next check"
+        return f"Removed the whole pack ({episodes} episodes). {nice} won't pick it again and {each}."
+    return f"Removed. {nice} won't pick that download again and {look}."
 
 
 def download_action(app, queue_id, action):
@@ -780,20 +844,7 @@ def download_action(app, queue_id, action):
         _arr(app, "POST", "/api/v3/command", {"name": "RefreshMonitoredDownloads"})
         message = f"{nice} is checking its downloads again."
     elif action == "replace":
-        episodes = _pack_size(app, queue_id)
-        # One delete removes the whole download (every episode in a season pack goes with it)
-        _arr(
-            app,
-            "DELETE",
-            f"/api/v3/queue/{int(queue_id)}?removeFromClient=true&blocklist=true&skipRedownload=false",
-        )
-        if episodes > 1:
-            message = (
-                f"Removed the whole pack ({episodes} episodes). {nice} won't pick it again "
-                "and is looking for another copy of each episode."
-            )
-        else:
-            message = f"Removed. {nice} won't pick that download again and is looking for another one."
+        message = _replace_download(app, int(queue_id), nice)
     else:
         raise ToolError(404, "Not found")
     _forget()
