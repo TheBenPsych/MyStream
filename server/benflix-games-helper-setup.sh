@@ -403,7 +403,9 @@ fi
 docker image inspect "$HELPER_IMAGE" >/dev/null 2>&1 || HELPER_IMAGE=python:3.12-alpine
 start_helper() {
   docker rm -f benflix-games >/dev/null 2>&1
-  docker run -d --name benflix-games --restart unless-stopped --network host \
+  # 4 GB memory limit (2026-12-04): if the helper ever runs away (ffmpeg for skip times counts too), Docker stops
+  # just the helper and restarts it, instead of the whole of Tower running short. It normally uses far less.
+  docker run -d --name benflix-games --restart unless-stopped --network host --memory=4g \
     --env-file "$ENV" --env-file "$TOOLS_ENV" --env-file "$MUSIC_ENV" -e LC_ALL=C.UTF-8 -e ROMM_URL=http://127.0.0.1:8095 -e JELLYFIN_URL="$JF" \
     -v "$APP:/app:ro" -v "$ROMS:/ROMs:ro" -v "$BIOS:/bios:ro" -v "$SAVES:/saves:rw" \
     -v /var/run/docker.sock:/var/run/docker.sock -v "$MEDIA:/media:rw" -v "$TRACKS:/tracks:rw" -v "$LIVETV:/livetv:rw" -v "$SKIPS:/skips:rw" -v "$MUSICDATA:/musicdata:rw" -v "$BOOKSDATA:/booksdata:rw" -v "$SLSK_DL:/slskd:rw" -v /mnt/user/appdata:/appdata:ro -v "$BACKUPS:/backups:rw" -v "$HEALTH:/towerhealth:rw" \
