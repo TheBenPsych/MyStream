@@ -35,6 +35,7 @@ js/bpuzzles.js
 js/livetv.js
 js/lobby.js
 js/cinema.js
+js/cinema-movies.js
 js/lounge.js
 js/boardwalk.js
 js/me.js

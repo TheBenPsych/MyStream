@@ -1392,6 +1392,20 @@ html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 6
 .lb-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .lb-stage canvas { display: block; width: 100%; height: 100%; }
 .lb-cine { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #0B0C10; }
+.lb-cine.off { left: -300vw; pointer-events: none; } /* loaded and ready, but off screen so it stops drawing */
+.lb-fade { position: absolute; inset: 0; background: #05070f; opacity: 0; pointer-events: none; transition: opacity .32s ease; z-index: 3; }
+.lb-fade.on { opacity: 1; }
+.lb-load { width: min(360px, 80vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.lb-load i { display: block; height: 100%; width: 0; background: #3FE0E8; transition: width .4s ease; }
+.lb-sub.big { font-size: 30px; bottom: 96px; }
+.lb-pick-top { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: start; margin-bottom: 6px; }
+.lb-pick-top img { width: 96px; border-radius: 8px; display: block; }
+.lb-pick-top h3 { margin: 0 0 4px; }
+.lb-pick-ov { font-size: 14px; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin: 6px 0 0; }
+.lb-pick .opt[disabled] { opacity: .45; cursor: default; }
+.lb-pick-err { color: #FF8FA8; min-height: 1em; }
+.lb-scr-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.lb-scr-row .chip { margin-left: 6px; }
 .lb-count { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; text-align: center; background: #0B0C10; }
 .lb-num { font-size: clamp(90px, 22vw, 220px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .lb-pill.it { border-color: #FF5C8A; box-shadow: 0 0 0 1px #FF5C8A; }

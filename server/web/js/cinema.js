@@ -392,9 +392,11 @@
     const s = sign("SCREEN " + (i + 1), a + 1.5, 40.2, 2.75, 0, 1.8, { bg: "#14151a", fg: "#e8b23a", two: false }); s.scale.y = 1.4; });
   [30, 60].forEach((x) => { wallY(0, 36, x, 0, 10, K.wall2); bx(x - 0.15, 36, x + 0.15, 40, 0, 4.8, K.wall2); wallY(36, 40, x, 4.8, 10, K.wall2, [[37.4, 38.6]]); lintel(x - 0.15, 37.4, x + 0.15, 38.6, 7.0, 10, K.wall2); door(x - 0.03, 37.4, x + 0.03, 38.6, 4.8, 2.2, "#8d949e", "a", "e"); });
   // ---------- seats ----------
+  const SEATS = [];
   function seatRow(xa, xb, ya, z, w, col) {
     const n = Math.floor((xb - xa) / w), x0 = xa + ((xb - xa) - n * w) / 2;
     for (let i = 0; i < n; i++) { const x = x0 + i * w;
+      SEATS.push([x + w / 2, ya + 1.0, z + 0.46]); // where you sit (js/cinema-movies.js)
       bx(x + 0.05, ya + 0.72, x + w - 0.05, ya + 1.24, z + 0.28, z + 0.46, col, { ns: 1, see: 1 });
       bx(x + 0.05, ya + 1.2, x + w - 0.05, ya + 1.38, z + 0.2, z + 1.05, col, { ns: 1 });
       bx(x - 0.03, ya + 0.74, x + 0.03, ya + 1.3, z, z + 0.62, K.dark, { ns: 1, see: 1 });
@@ -808,7 +810,7 @@
   let armed = false;
   stage.addEventListener("pointerdown", () => { armed = true; stage.focus({ preventScroll: true }); });
   document.addEventListener("pointerdown", (e) => { if (e.target !== stage && !e.target.closest(".pad")) armed = false; });
-  const KEYMAP = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", KeyD: "r", ArrowLeft: "tl", ArrowRight: "tr", KeyQ: "tl", KeyE: "tr" };
+  const KEYMAP = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", KeyD: "r", ArrowLeft: "tl", ArrowRight: "tr" }; // E is "use" now (sit, posters, popcorn: js/cinema-movies.js)
   window.addEventListener("keydown", (e) => {
     if (!armed) return;
     if (e.code === "KeyC") { crouchHeld = !crouchHeld; syncCrouch(); e.preventDefault(); return; }
@@ -841,7 +843,7 @@
   const grabMouse = () => { if (document.pointerLockElement !== stage) { try { const p = stage.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } };
   window.addEventListener("keydown", (e) => {
     if (!armed || e.ctrlKey || e.metaKey) return;
-    if (e.code === "KeyF") { e.preventDefault(); isFull() ? exitFull() : enterFull(); }
+    if (e.code === "KeyF" && !window.WH_SITTING) { e.preventDefault(); isFull() ? exitFull() : enterFull(); }
     if (e.code === "Enter") { e.preventDefault(); { const h = host(); h.chat && h.chat(); } }
     if (e.code === "KeyG") { const h = host(); h.games && h.games(); }
     if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") { const h = host(); h.emote && h.emote(["wave", "clap", "laugh"][+e.code.slice(5) - 1]); }
@@ -1120,7 +1122,7 @@
     if (mode === "walk") {
       const turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0); yaw += turn * dt * 1.9;
       const fwd = (keys.f ? 1 : 0) - (keys.b ? 1 : 0), side = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-      if ((fwd || side) && !GAME.frozen) {
+      if ((fwd || side) && !GAME.frozen && !window.WH_SITTING) {
         const sp = (keys.run ? 7 : 3.6) * (P.H < 1 ? 0.55 : 1) * dt;
         const fx = -Math.sin(yaw), fy = -Math.cos(yaw), rx = Math.cos(yaw), ry = -Math.sin(yaw);
         let mx = (fx * fwd + rx * side), my = (fy * fwd + ry * side); const l = Math.hypot(mx, my); mx = mx / l * sp; my = my / l * sp;
@@ -1129,6 +1131,7 @@
       }
       if (keys.jump) { if (!GAME.frozen) jump(); keys.jump = 0; }
       physics(dt); keepSafe();
+      if (window.WH_AFTER) window.WH_AFTER(dt, now); // the movie screens, your seat, popcorn (js/cinema-movies.js)
       camera.position.set(WX(P.x), P.eye, WZ(P.y)); camera.rotation.set(pitch, yaw, 0);
     } else if (mode === "tour") {
       tourD += dt * 3.3;
@@ -1298,7 +1301,7 @@
     }
     return { ok: true, at: [P.x, P.y, P.f, P.H].map((q) => +q.toFixed(2)) };
   }
-  window.WH = { reach, viewers, renderer, sun, scene, BX, sim, losCheck, goSpot, setMode, P, SPOTS, OCC, SOL, supportAt, hitAt, tryMove, step: (k, ms) => { keys[k] = 1; setTimeout(() => (keys[k] = 0), ms); }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, cam: camera, render: () => renderer.render(scene, camera) };
+  window.WH = { SEATS, SCREENS, G, FUN, PEOPLE, kick: () => kick(), get pitch() { return pitch; }, get mode() { return mode; }, reach, viewers, renderer, sun, scene, BX, sim, losCheck, goSpot, setMode, P, SPOTS, OCC, SOL, supportAt, hitAt, tryMove, step: (k, ms) => { keys[k] = 1; setTimeout(() => (keys[k] = 0), ms); }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, cam: camera, render: () => renderer.render(scene, camera) };
 
   // run the check quietly after load and fill in each card
   function runChecks() {
