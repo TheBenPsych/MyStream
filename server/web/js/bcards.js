@@ -1,5 +1,5 @@
 /* Glowfin web: the Table card games (the same rules as the app's ui/games/table/Hearts.kt, Spades.kt, CrazyEights.kt,
-   Rummy.kt, GoFish.kt and Holdem.kt). On the web you sit at the bottom of the table and Glowfin plays every other seat.
+   Rummy.kt, GoFish.kt, Holdem.kt and Blackjack.kt). On the web you sit at the bottom of the table and Glowfin plays every other seat.
    Mouse, touch or keyboard (arrows + Enter; Esc for the menu). */
 "use strict";
 (() => {
@@ -672,6 +672,166 @@
     }
   }
 
+  // ======================================================= Blackjack (pretend chips; Glowfin deals)
+  const bjValue = (c) => (c.r === 1 ? 11 : c.r >= 10 ? 10 : c.r);
+  const bjTotal = (cards) => { let t = sum(cards, bjValue), aces = cards.filter((c) => c.r === 1).length; while (t > 21 && aces > 0) { t -= 10; aces--; } return [t, aces > 0]; };
+  const bjNatural = (cards) => cards.length === 2 && bjTotal(cards)[0] === 21;
+  const bjName = (cards) => { const [t, soft] = bjTotal(cards); return bjNatural(cards) ? "Blackjack!" : t > 21 ? `Bust (${t})` : soft && t < 21 ? `Soft ${t}` : String(t); };
+  const commas = (n) => Number(n).toLocaleString("en-US");
+  class Blackjack {
+    constructor(names, start, handsPerNight) {
+      start = start || 1000;
+      this.names = names; this.seats = names.length; this.handsPerNight = handsPerNight || 15;
+      this.chips = names.map(() => start); this.pending = names.map(() => Math.min(25, start));
+      this.betIn = names.map(() => false); this.playing = names.map(() => false);
+      this.hands = names.map(() => []); this.stakes = names.map(() => []); this.cur = names.map(() => 0); this.won = names.map(() => 0);
+      this.dealer = []; this.shoe = []; this.toAct = -1; this.handNo = 0; this.message = "";
+      this.newShoe(); this.startBetting();
+    }
+    newShoe() { this.shoe = shuffle([].concat(deck(), deck(), deck(), deck())); }
+    draw() { if (!this.shoe.length) this.newShoe(); return this.shoe.pop(); }
+    startBetting() {
+      if (this.handNo >= this.handsPerNight || this.chips.every((c) => c <= 0)) {
+        this.phase = "over";
+        this.message = this.handNo >= this.handsPerNight ? `That's the night! Most chips: ${Math.max(...this.chips)}` : "Everyone is out of chips";
+        return;
+      }
+      if (this.shoe.length < 52) this.newShoe();
+      for (let s = 0; s < this.seats; s++) {
+        this.betIn[s] = false; this.playing[s] = false; this.hands[s] = []; this.stakes[s] = []; this.cur[s] = 0; this.won[s] = 0;
+        this.pending[s] = Math.max(Math.min(10, this.chips[s]), Math.min(this.pending[s], Math.max(0, this.chips[s])));
+      }
+      this.dealer = []; this.toAct = -1; this.phase = "bet";
+      this.message = `Hand ${this.handNo + 1} of ${this.handsPerNight}. Place your bets.`;
+    }
+    deal() {
+      this.handNo++;
+      for (let s = 0; s < this.seats; s++) {
+        this.playing[s] = this.betIn[s];
+        if (!this.playing[s]) continue;
+        this.chips[s] -= this.pending[s]; this.stakes[s] = [this.pending[s]]; this.hands[s] = [[]];
+      }
+      for (let k = 0; k < 2; k++) { for (let s = 0; s < this.seats; s++) if (this.playing[s]) this.hands[s][0].push(this.draw()); this.dealer.push(this.draw()); }
+      if (bjNatural(this.dealer)) { this.message = "Dealer has blackjack"; return this.settle(); }
+      this.toAct = -1; this.nextSeat();
+    }
+    nextSeat() {
+      for (let s = this.toAct + 1; s < this.seats; s++) {
+        if (this.playing[s] && !(this.hands[s].length === 1 && bjNatural(this.hands[s][0]))) { this.toAct = s; this.cur[s] = 0; this.autoStand(s); return; }
+      }
+      this.toAct = -1; this.dealerPlays();
+    }
+    autoStand(s) { while (this.cur[s] < this.hands[s].length && bjTotal(this.hands[s][this.cur[s]])[0] >= 21) this.cur[s]++; if (this.cur[s] >= this.hands[s].length) this.nextSeat(); }
+    nextHand(s) { this.cur[s]++; this.autoStand(s); }
+    dealerPlays() {
+      const alive = range(this.seats).some((s) => this.playing[s] && this.hands[s].some((h) => bjTotal(h)[0] <= 21 && !(this.hands[s].length === 1 && bjNatural(h))));
+      if (alive) while (bjTotal(this.dealer)[0] < 17) this.dealer.push(this.draw());
+      const d = bjTotal(this.dealer)[0];
+      this.message = d > 21 ? `Dealer busts with ${d}` : `Dealer has ${d}`;
+      this.settle();
+    }
+    settle() {
+      const d = bjTotal(this.dealer)[0], dbj = bjNatural(this.dealer);
+      for (let s = 0; s < this.seats; s++) {
+        if (!this.playing[s]) continue;
+        let back = 0;
+        this.hands[s].forEach((h, i) => {
+          const st = this.stakes[s][i], t = bjTotal(h)[0], nat = this.hands[s].length === 1 && bjNatural(h);
+          back += nat && dbj ? st : nat ? st + Math.floor((st * 3) / 2) : dbj || t > 21 ? 0 : d > 21 || t > d ? st * 2 : t === d ? st : 0;
+        });
+        this.chips[s] += back; this.won[s] = back - sum(this.stakes[s]);
+      }
+      this.toAct = -1; this.phase = "result";
+    }
+    hand(s) { if (!this.hands[s].length) return []; return this.phase === "play" && s === this.toAct ? this.hands[s][Math.min(this.cur[s], this.hands[s].length - 1)] : [].concat(...this.hands[s]); }
+    canSplit(s) { const h = this.hands[s][this.cur[s]]; return !!h && this.hands[s].length === 1 && h.length === 2 && bjValue(h[0]) === bjValue(h[1]) && this.chips[s] >= this.stakes[s][0]; }
+    turn(s) {
+      if (this.phase === "bet") {
+        if (this.betIn[s] || this.chips[s] <= 0) return null;
+        const p = this.pending[s], b = [];
+        if (p > 0) b.push(btn("bet", `Bet ${p}`));
+        [10, 25, 50, 100].filter((c) => p + c <= this.chips[s]).forEach((c) => b.push(btn("+" + c, "+" + c)));
+        if (p === 0 && this.chips[s] < 10) b.push(btn("+" + this.chips[s], `All in (${this.chips[s]})`));
+        if (p > 0) b.push(btn("clear", "Clear"));
+        return { prompt: `Place your bet · ${commas(this.chips[s])} chips`, playable: [], buttons: b };
+      }
+      if (this.phase !== "play" || s !== this.toAct || this.cur[s] >= this.hands[s].length) return null;
+      const h = this.hands[s][this.cur[s]], b = [btn("hit", "Hit"), btn("stand", "Stand")];
+      if (h.length === 2 && this.chips[s] >= this.stakes[s][this.cur[s]]) b.push(btn("double", "Double"));
+      if (this.canSplit(s)) b.push(btn("split", "Split"));
+      const which = this.hands[s].length > 1 ? ` (hand ${this.cur[s] + 1} of ${this.hands[s].length})` : "";
+      return { prompt: `${bjName(h)} vs the dealer's ${label(this.dealer[0])}${which}`, playable: [], buttons: b };
+    }
+    press(s, id) {
+      const t = this.turn(s);
+      if (!t || !t.buttons.some((b) => b.id === id)) return false;
+      if (this.phase === "bet") {
+        if (id === "bet") {
+          this.betIn[s] = true; this.message = `${this.names[s]} bets ${this.pending[s]}`;
+          if (range(this.seats).every((k) => this.betIn[k] || this.chips[k] <= 0)) { this.phase = "play"; this.deal(); }
+        } else if (id === "clear") this.pending[s] = 0;
+        else this.pending[s] += +id.slice(1);
+        return true;
+      }
+      const i = this.cur[s], h = this.hands[s][i], nm = this.names[s];
+      if (id === "hit") { h.push(this.draw()); const t2 = bjTotal(h)[0]; this.message = t2 > 21 ? `${nm} busts with ${t2}` : `${nm} hits: ${bjName(h)}`; if (t2 >= 21) this.nextHand(s); }
+      else if (id === "stand") { this.message = `${nm} stands on ${bjTotal(h)[0]}`; this.nextHand(s); }
+      else if (id === "double") { this.chips[s] -= this.stakes[s][i]; this.stakes[s][i] *= 2; h.push(this.draw()); this.message = `${nm} doubles: ${bjName(h)}`; this.nextHand(s); }
+      else if (id === "split") {
+        this.chips[s] -= this.stakes[s][0];
+        const second = [h.splice(1, 1)[0]];
+        this.hands[s].push(second); this.stakes[s].push(this.stakes[s][0]);
+        h.push(this.draw()); second.push(this.draw());
+        this.message = `${nm} splits`;
+        if (h[0].r === 1) { this.cur[s] = this.hands[s].length; this.nextSeat(); } else this.autoStand(s);
+      }
+      return true;
+    }
+    get waiting() { return this.phase === "result"; }
+    advance() { if (this.waiting) this.startBetting(); }
+    get over() { return this.phase === "over"; }
+    seatLine(s) {
+      const c = commas(this.chips[s]);
+      if (this.phase === "bet" || this.phase === "over") return this.chips[s] <= 0 ? "out of chips" : this.betIn[s] ? `bet ${this.pending[s]} · ${c}` : `choosing… · ${c}`;
+      if (!this.playing[s]) return this.chips[s] <= 0 ? "out of chips" : `sitting out · ${c}`;
+      if (this.phase === "result") {
+        const w = this.won[s];
+        return this.hands[s].length === 1 && bjNatural(this.hands[s][0]) && w > 0 ? `Blackjack! +${w} · ${c}` : w > 0 ? `won ${w} · ${c}` : w < 0 ? `lost ${-w} · ${c}` : `push · ${c}`;
+      }
+      const tot = this.hands[s].map((h) => (this.hands[s].length === 1 && bjNatural(h) ? "Blackjack!" : bjTotal(h)[0] > 21 ? "bust" : String(bjTotal(h)[0]))).join(" / ");
+      return `${tot} · bet ${sum(this.stakes[s])}`;
+    }
+    reveals() { const m = new Map(); range(this.seats).forEach((s) => { if (this.playing[s]) m.set(s, [].concat(...this.hands[s])); }); return m; }
+    center() {
+      if (this.phase === "play") {
+        const up = this.dealer[0];
+        return { shared: [up], hidden: 1, deck: -1, label: `Dealer shows ${up.r === 1 ? "an ace" : bjValue(up)}`, reveal: this.reveals() };
+      }
+      if (this.phase === "result") return { shared: this.dealer.slice(), deck: -1, label: bjNatural(this.dealer) ? "Dealer has blackjack" : `Dealer has ${bjTotal(this.dealer)[0]}`, reveal: this.reveals() };
+      return { shared: [], deck: -1, label: `Hand ${Math.min(this.handNo + 1, this.handsPerNight)} of ${this.handsPerNight} · blackjack pays 3 to 2` };
+    }
+    results() { return range(this.seats).sort((a, b) => this.chips[b] - this.chips[a]).map((s) => `${this.names[s]}: ${commas(this.chips[s])} chips`); }
+    winners() { const top = Math.max(...this.chips); return range(this.seats).filter((s) => this.chips[s] === top); }
+    glowfin(s) {
+      const t = this.turn(s); if (!t) return null;
+      const ids = t.buttons.map((b) => b.id);
+      if (this.phase === "bet") return [ids.includes("bet") ? "bet" : ids[0], []];
+      const h = this.hands[s][this.cur[s]], [n, soft] = bjTotal(h), d = bjValue(this.dealer[0]), pair = this.canSplit(s), dbl = ids.includes("double");
+      const choice = pair && (h[0].r === 1 || bjValue(h[0]) === 8) ? "split"
+        : pair && bjValue(h[0]) === 9 && ![7, 10, 11].includes(d) ? "split"
+          : soft && n <= 17 ? (n >= 15 && d >= 4 && d <= 6 && dbl ? "double" : "hit")
+            : soft && n === 18 ? (d >= 9 ? "hit" : "stand")
+              : soft ? "stand"
+                : n <= 8 ? "hit"
+                  : n === 9 ? (d >= 3 && d <= 6 && dbl ? "double" : "hit")
+                    : n === 10 ? (d <= 9 && dbl ? "double" : "hit")
+                      : n === 11 ? (d !== 11 && dbl ? "double" : "hit")
+                        : n === 12 ? (d >= 4 && d <= 6 ? "stand" : "hit")
+                          : n <= 16 ? (d <= 6 ? "stand" : "hit") : "stand";
+      return [choice, []];
+    }
+  }
+
   const GAMES = {
     HEARTS: { make: (n) => new Hearts(n), min: 4, max: 4 },
     SPADES: { make: (n) => new Spades(n), min: 4, max: 4 },
@@ -679,6 +839,7 @@
     RUMMY: { make: (n) => new Rummy(n), min: 2, max: 4, start: 3 },
     GO_FISH: { make: (n) => new GoFish(n), min: 2, max: 5, start: 4 },
     HOLDEM: { make: (n) => new Holdem(n), min: 2, max: 8, start: 6, grownUps: true },
+    BLACKJACK: { make: (n) => new Blackjack(n), min: 1, max: 6, start: 4, grownUps: true },
   };
 
   // ======================================================= the table on the page
@@ -783,7 +944,7 @@
         }).join("");
         const trick = c.played ? [...c.played.entries()].map(([s, card]) => { const [x, y] = spotAt(s, 0.5); return `<div class="ct-trick" style="left:${x}%;top:${y}%">${cardHtml(card)}</div>`; }).join("") : "";
         const mid = `<div class="ct-mid">${game.message ? `<div class="msg">${esc(game.message)}</div>` : ""}
-          ${(c.shared && c.shared.length) || c.deck >= 0 ? `<div class="ct-row">${c.deck >= 0 ? `<div class="ct-deck">${cardHtml(null)}<span>${c.deck} left</span></div>` : ""}${(c.shared || []).map((k) => cardHtml(k)).join("")}</div>` : ""}
+          ${(c.shared && c.shared.length) || c.deck >= 0 || c.hidden ? `<div class="ct-row">${c.deck >= 0 ? `<div class="ct-deck">${cardHtml(null)}<span>${c.deck} left</span></div>` : ""}${(c.shared || []).map((k) => cardHtml(k)).join("")}${range(c.hidden || 0).map(() => cardHtml(null)).join("")}</div>` : ""}
           ${c.melds && c.melds.length ? `<div class="ct-row">${c.melds.map((m) => `<div class="ct-meld" style="width:calc(min(30px,6vw) + ${(m.length - 1) * 12}px)">${m.map((k, j) => cardHtml(k, "", `style="left:${j * 12}px"`)).join("")}</div>`).join("")}</div>` : ""}
           ${c.label ? `<div class="lbl">${esc(c.label)}</div>` : ""}</div>`;
         const say = t ? t.prompt : turnSeat !== undefined ? `Waiting for ${names[turnSeat]}…` : "";
@@ -806,7 +967,7 @@
           overlay(w.length === 1 ? `${w[0]} wins!` : `${w.join(" and ")} win!`, game.results(), [["Play again", () => start(names)], ["Change seats", lobby], ["Leave", ctx.quit]]);
           return;
         }
-        if (game.waiting) { busy = true; later(() => { busy = false; game.advance(); picked = []; draw(); }, 1600); return; }
+        if (game.waiting) { busy = true; later(() => { busy = false; game.advance(); picked = []; draw(); }, game instanceof Blackjack ? 3000 : 1600); return; }
         const bot = range(n).find((s) => s > 0 && game.turn(s));
         if (bot !== undefined) {
           busy = true;
@@ -837,5 +998,5 @@
 
   B.cardTable = { games: Object.keys(GAMES), play };
   // The rules on their own, for tests
-  B.cardRules = { Hearts, Spades, CrazyEights, Rummy, GoFish, Holdem, best, isMeld };
+  B.cardRules = { Hearts, Spades, CrazyEights, Rummy, GoFish, Holdem, Blackjack, best, isMeld };
 })();

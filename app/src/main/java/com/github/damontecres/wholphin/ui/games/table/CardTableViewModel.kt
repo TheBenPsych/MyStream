@@ -145,6 +145,7 @@ class CardTableViewModel
                     TableGame.CRAZY_EIGHTS -> CrazyEights(names, r)
                     TableGame.RUMMY -> Rummy(names, r)
                     TableGame.GO_FISH -> GoFish(names, r)
+                    TableGame.BLACKJACK -> Blackjack(names, r)
                     else -> Holdem(names, r)
                 }
             picked.clear()
@@ -178,7 +179,7 @@ class CardTableViewModel
                     return
                 }
                 if (g.waiting) {
-                    delay(1600)
+                    delay(if (g is Blackjack) 3000 else 1600)
                     synchronized(lock) {
                         g.advance()
                         picked.clear()
@@ -284,7 +285,18 @@ class CardTableViewModel
                         add("On the table: " + center.played.entries.joinToString(", ") { (s, c) -> "${u.seats[s].name} ${c.label}" })
                     }
                     if (center.shared.isNotEmpty()) {
-                        add((if (g is Holdem) "Shared cards: " else "Top card: ") + center.shared.joinToString(" ") { it.label })
+                        add(
+                            (
+                                if (g is Holdem) {
+                                    "Shared cards: "
+                                } else if (g is Blackjack) {
+                                    "Dealer: "
+                                } else {
+                                    "Top card: "
+                                }
+                            ) +
+                                center.shared.joinToString(" ") { it.label },
+                        )
                     }
                     if (center.label.isNotBlank()) add(center.label)
                 }

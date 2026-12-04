@@ -122,3 +122,4 @@ img/games/table_crazy_eights.png
 img/games/table_rummy.png
 img/games/table_go_fish.png
 img/games/table_holdem.png
+img/games/table_blackjack.png
