@@ -242,8 +242,8 @@ B.loadHomeRows = async (nav) => {
   ]);
   const [movies, eps, next, freshM, freshS] = await Promise.all([
     get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=20&Fields=${F}`),
-    get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then((l) => l.filter((e) => !B.watchedEp(e))),
-    get(`/Shows/NextUp?userId=${u}&Limit=24&Fields=${F}&enableResumable=false&enableRewatching=false`),
+    get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume),
+    get(`/Shows/NextUp?userId=${u}&Limit=24&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep),
     get(`/Items?userId=${u}&IncludeItemTypes=Movie&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=20&Fields=${F}`),
     get(`/Items?userId=${u}&IncludeItemTypes=Series&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=20&Fields=${F}`),
   ]);
@@ -294,8 +294,8 @@ B.loadFamilyRow = async (nav, kids) => {
   const get = (path) => B.get(path).then((r) => B.keep(r.Items || [])).catch(() => []);
   const [movies, eps, next] = await Promise.all([
     get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=12&Fields=${F}`),
-    get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=12&Fields=${F}`).then((l) => l.filter((e) => !B.watchedEp(e))),
-    get(`/Shows/NextUp?userId=${u}&Limit=12&Fields=${F}&enableResumable=false&enableRewatching=false`),
+    get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=12&Fields=${F}`).then(B.keepResume),
+    get(`/Shows/NextUp?userId=${u}&Limit=12&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep),
   ]);
   if (!B.alive(nav)) return;
   const seen = new Set();

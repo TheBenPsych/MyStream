@@ -333,10 +333,24 @@ B.storyOrder = (eps) => {
   });
   return out;
 };
+// Rewatching (Ben 2026-12-04): when the episode played most recently sits before the furthest watched one (you went
+// back to an earlier episode), resume it while it's part way through, else offer the episode right after it.
+// Marking a batch watched stamps them moments apart, so it only counts when played 10+ minutes after the furthest.
+B.rewatchIndex = (list, last) => {
+  if (last <= 0) return -1;
+  const when = (e) => { const d = (e.UserData || {}).LastPlayedDate; return d ? new Date(d).getTime() : null; };
+  let latest = -1;
+  list.forEach((e, i) => { const d = when(e); if (d != null && (latest < 0 || d >= when(list[latest]))) latest = i; });
+  if (latest < 0 || latest >= last) return -1;
+  const far = when(list[last]);
+  return far != null && when(list[latest]) <= far + 10 * 60 * 1000 ? -1 : latest;
+};
 B.pickNextEpisode = (eps) => {
   const list = B.storyOrder((eps || []).filter((e) => e.LocationType !== "Virtual" && (e.ParentIndexNumber !== 0 || B.isMovieSpecial(e))));
   let last = -1;
   list.forEach((e, i) => { if ((e.UserData || {}).Played) last = i; });
+  const re = B.rewatchIndex(list, last);
+  if (re >= 0) return ((list[re].UserData || {}).PlaybackPositionTicks || 0) > 0 ? list[re] : list[re + 1] || null;
   const after = list.slice(last + 1);
   if (!after.length) return null;
   return after.filter((e) => ((e.UserData || {}).PlaybackPositionTicks || 0) > 0).pop() || after[0];
@@ -344,12 +358,35 @@ B.pickNextEpisode = (eps) => {
 B.watchedEp = (it) => !!it && it.Type === "Episode" && !!(it.UserData || {}).Played;
 B.nextEpisode = (seriesId, fields) => B.get(`/Shows/${seriesId}/Episodes?userId=${B.uid()}&IsMissing=false&EnableUserData=true${fields ? `&Fields=${fields},SpecialEpisodeNumbers&ImageTypeLimit=1` : "&Fields=SpecialEpisodeNumbers&EnableImages=false"}`)
   .then((r) => B.pickNextEpisode(r.Items)).catch(() => null);
-// Next up / resume lists: swap an already-watched episode for that show's real next one (costs nothing when none)
+// Next up lists: a show offered with an already-watched episode, or offered twice (Jellyfin's rewatching mode adds a
+// pick after the episode played most recently), gets its real next episode above, rewatches included. Picks part way
+// through are left out (they're in Keep watching). Costs nothing when no show needs it.
 B.fixNextUp = async (items, fields) => {
-  if (!(items || []).some(B.watchedEp)) return items || [];
-  const out = await Promise.all(items.map((it) => (B.watchedEp(it) && it.SeriesId ? B.nextEpisode(it.SeriesId, fields) : it)));
-  const seen = new Set();
-  return out.filter((x) => x && !seen.has(x.Id) && seen.add(x.Id));
+  items = items || [];
+  const count = {};
+  items.forEach((it) => { if (it.SeriesId) count[it.SeriesId] = (count[it.SeriesId] || 0) + 1; });
+  const check = [...new Set(items.filter((it) => it.SeriesId && (B.watchedEp(it) || count[it.SeriesId] > 1)).map((it) => it.SeriesId))];
+  if (!check.length) return items;
+  const picks = {};
+  await Promise.all(check.map((id) => B.nextEpisode(id, fields).then((ep) => { picks[id] = ep; })));
+  const done = new Set(), seen = new Set();
+  return items
+    .map((it) => {
+      if (!it.SeriesId || !(it.SeriesId in picks)) return it;
+      if (done.has(it.SeriesId)) return null;
+      done.add(it.SeriesId);
+      const ep = picks[it.SeriesId];
+      return ep && !((ep.UserData || {}).PlaybackPositionTicks > 0) ? ep : null;
+    })
+    .filter((x) => x && !seen.has(x.Id) && seen.add(x.Id));
+};
+// Keep watching: an episode marked watched isn't "in progress" (old leftover progress), except the one you went back
+// to and are part way through rewatching (the pick above for its show)
+B.keepResume = async (items) => {
+  items = items || [];
+  if (!items.some(B.watchedEp)) return items;
+  const ok = await Promise.all(items.map((it) => (!B.watchedEp(it) ? true : it.SeriesId ? B.nextEpisode(it.SeriesId).then((ep) => !!ep && ep.Id === it.Id) : false)));
+  return items.filter((_, i) => ok[i]);
 };
 // Play button on a show: the episode above, else Jellyfin's next up, else the first episode
 B.seriesNextEp = (seriesId) => B.nextEpisode(seriesId)

@@ -395,8 +395,8 @@ B.route(/^\/shows$/, async (m, nav) => {
   const notAnime = (ep) => !anime.has(ep.SeriesId || ep.Id);
   const fewer = B.me.kids;
   const [resume, next, latestEps, fresh, because, best, missing, top, loved, released, holiday] = await Promise.all([
-    q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then((l) => l.filter((e) => !B.watchedEp(e))).catch(() => []),
-    q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=false`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
+    q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume).catch(() => []),
+    q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
     q(`/Items?userId=${u}&IncludeItemTypes=Episode&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=80&Fields=DateCreated,SeriesId,UserData&Filters=IsUnplayed`).catch(() => []),
     fromLibs(main, "Series", "DateCreated").then((l) => l.sort(newestFirst("DateCreated"))),
     fewer ? null : becauseRow("Series", (id) => !anime.has(id)).catch(() => null),
@@ -449,8 +449,8 @@ B.route(/^\/anime$/, async (m, nav) => {
   const [showIds, movieIds] = await Promise.all([B.animeIds("Series"), B.animeIds("Movie")]);
   const [resumeM, resumeE, next, airing, top, because, gems, films, freshShows, missing, released] = await Promise.all([
     q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=20&Fields=${F}`).catch(() => []),
-    q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then((l) => l.filter((e) => !B.watchedEp(e))).catch(() => []),
-    q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=false`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
+    q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume).catch(() => []),
+    q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
     fromLibs(showLibs, "Series", "DateLastContentAdded", "&SeriesStatus=Continuing"),
     B.trending("Series", true).catch(() => []),
     becauseRow("Series", (id) => showIds.has(id)).catch(() => null),

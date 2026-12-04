@@ -122,7 +122,7 @@ class DoorDataService
                                     ),
                                 ).content.items
                                 // Benflix: an episode already marked watched isn't "in progress" any more
-                                .filterNot { NextEpisode.isWatchedEpisode(it) }
+                                .let { NextEpisode.keepResume(api, it, userId) }
                                 .map { BaseItem(it, true) }
                         }
                     val next =
@@ -135,7 +135,7 @@ class DoorDataService
                                         limit = ROW,
                                         enableResumable = false,
                                         enableUserData = true,
-                                        enableRewatching = false,
+                                        enableRewatching = true,
                                         nextUpDateCutoff = LocalDateTime.now().minusDays(NEXT_UP_DAYS),
                                         enableTotalRecordCount = false,
                                     ),
@@ -463,7 +463,7 @@ class DoorDataService
                             enableTotalRecordCount = false,
                         ),
                     ).content.items
-                    .filterNot { NextEpisode.isWatchedEpisode(it) }
+                    .let { NextEpisode.keepResume(api, it, userId) }
                     .map { BaseItem(it, true) }
                     .distinctBy { it.data.seriesId ?: it.id }
             }
@@ -479,7 +479,7 @@ class DoorDataService
                             limit = ROW,
                             enableResumable = false,
                             enableUserData = true,
-                            enableRewatching = false,
+                            enableRewatching = true,
                             nextUpDateCutoff = LocalDateTime.now().minusDays(NEXT_UP_DAYS),
                             enableTotalRecordCount = false,
                         ),

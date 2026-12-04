@@ -71,8 +71,8 @@ class LatestNextUpService
                     .getResumeItems(request)
                     .content
                     .items
-                    // Benflix: an episode already marked watched isn't "in progress" any more
-                    .filterNot { NextEpisode.isWatchedEpisode(it) }
+                    // Benflix: an episode already marked watched isn't "in progress" any more, unless you're rewatching it
+                    .let { NextEpisode.keepResume(api, it, userId) }
                     .map { BaseItem(it, useSeriesForPrimary) }
             return items
         }
@@ -259,7 +259,8 @@ class LatestNextUpService
                     limit = limit,
                     enableResumable = enableResumable,
                     enableUserData = true,
-                    enableRewatching = enableRewatching,
+                    // Benflix (Ben 2026-12-04): always follow a rewatch; NextEpisode picks the right episode
+                    enableRewatching = true,
                     nextUpDateCutoff = nextUpDateCutoff,
                     enableTotalRecordCount = false,
                 )
