@@ -25,7 +25,11 @@ MAX_LOBBIES = 6
 GONE_AFTER = 12  # seconds without hearing from a browser = that person left
 CLOSE_AFTER = 15 * 60  # an empty lobby closes after this long
 CHAT_KEEP = 60
-ROOMS = ("den", "theater", "roof", "cinema", "lounge", "boardwalk")  # boardwalk = where everyone arrives (2026-12-01); cinema = the Glowfin Cinema, a multiplex to hide in; lounge = the Harbor Lounge, a games boathouse
+PLACES = ("boardwalk", "cinema", "lounge")  # where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
+SCREEN_KEYS = ("1", "2", "3", "dock")  # the Cinema's 3 screens and the dock-in screen at the marina
+SCREEN_NAMES = {"1": "Screen 1", "2": "Screen 2", "3": "Screen 3", "dock": "the dock-in screen"}
+POP_KEEP = 40
+ROOMS = PLACES  # where the host last brought everyone (the old Living room, Home theater and Rooftop were removed 2026-12-04)
 STYLES = ("pebble", "facet", "glow")
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 # What Kids can say (the web page shows these as buttons; Tower only lets these through)
@@ -125,14 +129,50 @@ def _public_tv(lob):
     }
 
 
+def _new_screen():
+    return {"item": "", "title": "", "kids_ok": True, "playing": False, "pos": 0.0, "at": time.time(), "n": 0, "by": "", "by_id": "",
+            "pre": [], "wait": "", "start_at": 0.0, "year": "", "runtime": 0}
+
+
+def _screen_watchers(lob, key):
+    return [p["name"] for p in lob["people"].values() if p.get("place") == ("boardwalk" if key == "dock" else "cinema") and p.get("scr") == key]
+
+
+def _public_screen(lob, key):
+    sc = lob["screens"][key]
+    return {
+        "item": sc["item"], "title": sc["title"], "kids_ok": sc["kids_ok"], "playing": sc["playing"], "pos": round(_tv_now(sc), 3),
+        "n": sc["n"], "by": sc["by"], "pre": sc["pre"], "wait": sc["wait"], "start_at": sc["start_at"], "year": sc["year"],
+        "runtime": sc["runtime"], "watching": _screen_watchers(lob, key), "locked": key in lob["locked"],
+    }
+
+
+def _screens_tick(lob):
+    """Starts screens that were waiting for two people to sit down, or for their start time. Call with _lock held."""
+    now = time.time()
+    for key, sc in lob["screens"].items():
+        if not sc["item"] or not sc["wait"]:
+            continue
+        go = False
+        if sc["wait"] == "two":
+            seated = [p for p in lob["people"].values() if p.get("place") == ("boardwalk" if key == "dock" else "cinema") and p.get("scr") == key and p.get("sit", -1) >= 0]
+            go = len(seated) >= 2
+        elif sc["wait"] == "time":
+            go = now >= sc["start_at"]
+        if go:
+            sc.update(wait="", playing=True, pos=0.0, at=now)
+            sc["n"] += 1
+            _say(lob, None, f"{sc['title']} is starting on {SCREEN_NAMES[key]}")
+
+
 def _summary(lob, user_id):
     return {
         "code": lob["code"],
         "room": lob["room"],
         "host_name": lob["host_name"],
         "mine": lob["host"] == user_id,
-        "title": lob["tv"]["title"],
-        "kids_ok": lob["tv"]["kids_ok"],
+        "title": ", ".join(sc["title"] for sc in lob["screens"].values() if sc["item"]),
+        "kids_ok": all(sc["kids_ok"] for sc in lob["screens"].values() if sc["item"]),
         "people": [p["name"] for p in lob["people"].values()],
     }
 
@@ -162,21 +202,25 @@ def _game_over(lob, text):
     _say(lob, None, text)
 
 
+def _in_cinema(lob):
+    """Games are played by whoever is walking around the Glowfin Cinema (everyone goes where they like since 2026-12-04)."""
+    return {u: p for u, p in lob["people"].items() if p.get("place") == "cinema"}
+
+
 def _game_start(lob, body):
     mode = body.get("mode")
     if mode not in GAME_SETTINGS:
         raise LobbyError(400, "Pick Hide and seek or Tag.")
-    if lob["room"] != "cinema":
-        raise LobbyError(400, "Games are played in the Glowfin Cinema. Move everyone there first.")
-    if len(lob["people"]) < 2:
-        raise LobbyError(400, "You need at least two people in the lobby to play.")
+    players = _in_cinema(lob)
+    if len(players) < 2:
+        raise LobbyError(400, "You need at least two people in the Glowfin Cinema to play.")
     asked = body.get("set") if isinstance(body.get("set"), dict) else {}
     rules = {k: int(_num(asked.get(k), lo, hi, usual)) for k, (lo, hi, usual) in GAME_SETTINGS[mode].items()}
-    first = body.get("it") if body.get("it") in lob["people"] else random.choice(list(lob["people"]))
+    first = body.get("it") if body.get("it") in players else random.choice(list(players))
     g = lob["game"]
     now = time.time()
     g.update(n=g["n"] + 1, mode=mode, state="count", set=rules, it=[first], found=[], safe={}, result="", order=[],
-             score={u: 0.0 for u in lob["people"]}, acc=now, t_end=now + (rules["count"] if mode == "hide" else TAG_READY))
+             score={u: 0.0 for u in players}, acc=now, t_end=now + (rules["count"] if mode == "hide" else TAG_READY))
     who = lob["people"][first]["name"]
     if mode == "hide":
         _say(lob, None, f"Hide and seek! {who} is counting to {rules['count']}. Everyone else, hide!")
@@ -194,11 +238,9 @@ def _game_tick(lob):
         return
     if g["state"] not in ("count", "play"):
         return
-    here = lob["people"]
-    if lob["room"] != "cinema":
-        return _game_over(lob, "The game stopped because everyone left the Cinema.")
+    here = _in_cinema(lob)
     if len(here) < 2:
-        return _game_over(lob, "The game stopped because there aren't two players any more.")
+        return _game_over(lob, "The game stopped because there aren't two players in the Cinema any more.")
     g["it"] = [u for u in g["it"] if u in here]
     g["found"] = [u for u in g["found"] if u in here]
     if not g["it"]:
@@ -313,16 +355,17 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                     code = "".join(random.choice(LETTERS) for _ in range(4))
                 lob = {
                     "code": code, "host": user_id, "host_name": user_name or "Someone", "made": time.time(),
-                    "room": "den", "anyone_remote": False, "people": {}, "chat": [], "chat_n": 0, "empty_since": None,
+                    "room": "boardwalk", "anyone_remote": False, "people": {}, "chat": [], "chat_n": 0, "empty_since": None,
                     "tv": {"item": "", "title": "", "kids_ok": True, "playing": False, "pos": 0.0, "at": time.time(), "n": 0, "by": ""},
                     "pool": {"n": 0, "shot": None},
                     "game": _new_game(),
+                    "screens": {k: _new_screen() for k in SCREEN_KEYS},
+                    "locked": [], "popcorn": True, "pause_lock": False,
+                    "pop": [], "pop_n": 0,
                 }
                 _lobbies[code] = lob
             if body.get("room") in ROOMS:
                 lob["room"] = body["room"]
-            if body.get("item"):
-                _set_tv(lob, body, user_name)
             return 200, _summary(lob, user_id)
     if len(parts) != 2:
         raise LobbyError(404, "Not found")
@@ -357,11 +400,19 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 "style": spot.get("style") if spot.get("style") in STYLES else "pebble",
                 "color": _colour(spot.get("color")),
                 "act": _text(spot.get("act"), 12),
+                "place": spot.get("place") if spot.get("place") in PLACES else lob["room"],
+                "scr": spot.get("scr") if spot.get("scr") in SCREEN_KEYS else "",
                 "seen": time.time(),
             })
+            _screens_tick(lob)
             _game_tick(lob)
             since = int(_num(body.get("chat_since"), 0, 1e9))
             pool_since = int(_num(body.get("pool_since"), 0, 1e9))
+            pop_since = int(_num(body.get("pop_since"), 0, 1e9))
+            places = {k: [] for k in PLACES}
+            for uid, p in lob["people"].items():
+                if p.get("place") in places:
+                    places[p["place"]].append(p["name"])
             return 200, {
                 "now": time.time(),
                 "room": lob["room"],
@@ -371,8 +422,14 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 "may_control": _may_control(lob, user_id),
                 "people": [
                     {"id": uid, "name": p["name"], "color": p["color"], "style": p["style"], "x": p["x"], "z": p["z"], "yaw": p["yaw"], "sit": p["sit"], "h": p.get("h", 0), "cr": p.get("cr", 0), "act": p["act"], "kids": p["kids"]}
-                    for uid, p in lob["people"].items() if uid != user_id and "x" in p
+                    for uid, p in lob["people"].items() if uid != user_id and "x" in p and p.get("place") == me["place"]
                 ],
+                "places": places,
+                "screens": {k: _public_screen(lob, k) for k in SCREEN_KEYS},
+                "popcorn": lob["popcorn"],
+                "pause_lock": lob["pause_lock"],
+                "pop": [q for q in lob["pop"] if q["n"] > pop_since and q["place"] == me["place"] and q["uid"] != user_id],
+                "pop_n": lob["pop_n"],
                 "chat": [c for c in lob["chat"] if c["n"] > since],
                 "chat_n": lob["chat_n"],
                 "tv": _public_tv(lob),
@@ -415,15 +472,39 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
             else:
                 raise LobbyError(400, "Unknown TV button.")
             return 200, _public_tv(lob)
+        if what == "screen" and method == "POST":
+            return 200, _screen_action(lob, body, user_id, me, is_kids)
+        if what == "popcorn" and method == "POST":
+            # A handful of popcorn thrown: where from and which way. Everyone in the same place sees it fly.
+            if not lob["popcorn"]:
+                raise LobbyError(403, f"{lob['host_name']} turned popcorn throwing off.")
+            f, d = body.get("from") or [], body.get("dir") or []
+            if not (isinstance(f, list) and isinstance(d, list) and len(f) == 3 and len(d) == 3):
+                raise LobbyError(400, "A throw needs where from and which way.")
+            lob["pop_n"] += 1
+            lob["pop"].append({"n": lob["pop_n"], "uid": user_id, "place": me.get("place", lob["room"]),
+                               "from": [round(_num(v, -1000, 1000), 3) for v in f], "dir": [round(_num(v, -40, 40), 3) for v in d]})
+            del lob["pop"][:-POP_KEEP]
+            return 200, {"n": lob["pop_n"]}
         if what == "settings" and method == "POST":
             if lob["host"] != user_id:
                 raise LobbyError(403, "Only the host can change the lobby.")
             if body.get("room") in ROOMS and body["room"] != lob["room"]:
                 lob["room"] = body["room"]
-                _say(lob, None, f"{me['name']} moved everyone to the {dict(den='living room', theater='home theater', roof='rooftop', cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk')[body['room']]}")
+                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk')[body['room']]}")
             if "anyone_remote" in body:
                 lob["anyone_remote"] = bool(body["anyone_remote"])
-            return 200, {"room": lob["room"], "anyone_remote": lob["anyone_remote"]}
+            if "popcorn" in body:
+                lob["popcorn"] = bool(body["popcorn"])
+            if "pause_lock" in body:
+                lob["pause_lock"] = bool(body["pause_lock"])
+            if body.get("lock") in SCREEN_KEYS:
+                k = body["lock"]
+                if k in lob["locked"]:
+                    lob["locked"].remove(k)
+                else:
+                    lob["locked"].append(k)
+            return 200, {"room": lob["room"], "anyone_remote": lob["anyone_remote"], "popcorn": lob["popcorn"], "pause_lock": lob["pause_lock"], "locked": lob["locked"]}
         if what == "game" and method == "POST":
             # Hide and seek and Tag in the Cinema. The host starts and stops; whoever is It reports a tag and Tower checks it.
             action = body.get("action")
@@ -473,3 +554,68 @@ def _set_tv(lob, body, name):
     if not tv["kids_ok"]:
         for uid in [u for u, p in lob["people"].items() if p.get("kids")]:
             lob["people"].pop(uid)
+
+
+def _screen_action(lob, body, user_id, me, is_kids):
+    """The Cinema's screens and the dock-in screen (batch 2). Call with _lock held.
+    Anyone can put something on a free screen. A busy screen can be changed by the host, the person who started it,
+    or someone watching it. Pausing works for anyone watching (unless the host turned that off)."""
+    key = str(body.get("screen") or "")
+    if key not in SCREEN_KEYS:
+        raise LobbyError(400, "Which screen?")
+    sc = lob["screens"][key]
+    host = lob["host"] == user_id
+    watching = me.get("scr") == key
+    mine = sc["by_id"] == user_id
+    name = SCREEN_NAMES[key]
+    action = body.get("action")
+    if action == "set":
+        if is_kids:
+            raise LobbyError(403, "Kids can't change what's on.")
+        if key in lob["locked"] and not host:
+            raise LobbyError(403, f"{lob['host_name']} locked {name}.")
+        if sc["item"] and not (host or mine or watching):
+            who = _screen_watchers(lob, key)
+            raise LobbyError(409, f"{', '.join(who) if who else sc['by'] or 'Someone'} {'are' if len(who) > 1 else 'is'} watching {sc['title']} on {name}. Ask in chat, or walk in and change it.")
+        pre = []
+        for t in (body.get("pre") or [])[:2]:
+            if isinstance(t, dict) and t.get("item"):
+                pre.append({"item": re.sub(r"[^0-9A-Za-z-]", "", str(t["item"]))[:64], "len": round(_num(t.get("len"), 5, 600, 120), 2)})
+        wait = body.get("wait") if body.get("wait") in ("two", "time") else ""
+        sc.update(
+            item=re.sub(r"[^0-9A-Za-z-]", "", str(body.get("item") or ""))[:64],
+            title=_text(body.get("title"), 120), kids_ok=bool(body.get("kids_ok")), year=_text(body.get("year"), 8),
+            runtime=int(_num(body.get("runtime"), 0, 60 * 12)), pre=pre, wait=wait,
+            start_at=_num(body.get("start_at"), 0, 4e9) if wait == "time" else 0.0,
+            playing=not wait, pos=0.0, at=time.time(), by=me["name"], by_id=user_id,
+        )
+        sc["n"] += 1
+        _say(lob, None, f"{me['name']} put {sc['title'] or 'something'} on {name}")
+    elif action in ("play", "pause", "seek"):
+        if not sc["item"]:
+            raise LobbyError(400, f"Nothing is on {name} yet.")
+        if not (host or ((watching or mine) and not (lob["pause_lock"] and action != "seek"))):
+            raise LobbyError(403, f"Only {lob['host_name']} can pause right now." if lob["pause_lock"] else f"Sit down in {name} to control it.")
+        pos = _num(body.get("pos"), 0, 60 * 60 * 12, _tv_now(sc)) if "pos" in body else _tv_now(sc)
+        sc["pos"], sc["at"] = pos, time.time()
+        if action != "seek":
+            sc["playing"] = action == "play"
+            sc["wait"] = ""
+            _say(lob, None, f"{me['name']} {'pressed play' if sc['playing'] else 'paused'} on {name}")
+        sc["n"] += 1
+        sc["by"] = me["name"]
+    elif action == "skip":
+        if not (host or mine):
+            raise LobbyError(403, f"Only {lob['host_name']} can skip the trailers.")
+        pre_len = sum(t["len"] for t in sc["pre"])
+        now = _tv_now(sc)
+        sc["pos"], sc["at"], sc["pre"] = max(0.0, now - pre_len), time.time(), []
+        sc["n"] += 1
+    elif action == "stop":
+        if not (host or mine):
+            raise LobbyError(403, f"Only {lob['host_name']} or {sc['by'] or 'whoever started it'} can stop {name}.")
+        lob["screens"][key] = dict(_new_screen(), n=sc["n"] + 1)
+        _say(lob, None, f"{me['name']} stopped {name}")
+    else:
+        raise LobbyError(400, "Unknown screen button.")
+    return _public_screen(lob, key)

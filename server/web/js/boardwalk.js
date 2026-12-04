@@ -1719,11 +1719,11 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
 
   // ---------- door signs with real text ----------
   function paintDoor(d, pct) {
-    if (!d.t) return; const c = d.t.image, g = c.getContext("2d"), w = c.width, h = c.height;
+    if (!d.t) return; if (pct === undefined && d.key === "cinema" && cinemaBoard(d)) return; const c = d.t.image, g = c.getContext("2d"), w = c.width, h = c.height;
     g.fillStyle = "#0b0d1a"; g.fillRect(0, 0, w, h); g.strokeStyle = "#3FE0E8"; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; let fs = 92; g.font = `800 ${fs}px ${FONT}`; while (fs > 30 && g.measureText(d.name.toUpperCase()).width > w - 90) { fs -= 4; g.font = `800 ${fs}px ${FONT}`; } g.fillText(d.name.toUpperCase(), w / 2, h * 0.28);
     g.fillStyle = "#b9bdd8"; g.font = `500 54px ${FONT}`; g.fillText(d.what, w / 2, h * 0.56);
-    if (pct === undefined) { const who = PEOPLE.filter((p) => insideOf(p) === d.key).map((p) => p.n); g.fillStyle = "#3FE0E8"; g.font = `700 54px ${FONT}`; g.fillText(who.length ? `${who.join(", ")} inside` : "nobody inside yet", w / 2, h * 0.83); }
+    if (pct === undefined) { const who = (window.BW_PLACES && window.BW_PLACES[d.key]) || PEOPLE.filter((p) => insideOf(p) === d.key).map((p) => p.n); g.fillStyle = "#3FE0E8"; g.font = `700 54px ${FONT}`; g.fillText(who.length ? `${who.join(", ")} inside` : "nobody inside yet", w / 2, h * 0.83); }
     else { g.fillStyle = "#2A2F52"; g.fillRect(160, h * 0.76, w - 320, 30); g.fillStyle = "#3FE0E8"; g.fillRect(160, h * 0.76, (w - 320) * pct, 30); }
     d.t.needsUpdate = true;
   }
@@ -1967,8 +1967,8 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     const msg = { lounge: "Opening the Harbor Lounge…", cinema: "Opening the Glowfin Cinema…", warehouse: "Opening the Big Crate Warehouse…", golf: "Going up to hole 1…", tailor: "Opening the Fin Tailor…" }[d.key] || `Opening ${d.name}…`;
     toast(msg + "", 2600);
   }
-  function sit(b) { P.sit = b; P.x = b.x; P.y = b.y; P.eye = 1.15; P.yaw = Math.PI; P.pitch = 0.02; toast("Sitting on the bench. E or Esc to stand up.", 2600); }
-  function stand() { if (!P.sit) return; P.y = P.sit.y - 0.9; P.sit = null; P.eye = 1.6; }
+  function sit(b) { P.sit = b; P.x = b.x; P.y = b.y; P.eye = b.eye || 1.15; P.yaw = b.yaw != null ? b.yaw : Math.PI; P.pitch = b.pitch || 0.02; toast(b.msg || "Sitting on the bench. E or Esc to stand up.", 2600); }
+  function stand() { if (!P.sit) return; const b = P.sit; if (b.back) { P.x = b.back[0]; P.y = b.back[1]; } else P.y = b.y - 0.9; P.sit = null; P.eye = 1.6; }
   // ---------- riding: walk up to an ENTRANCE, press E, and you're in a seat. Thrill rides keep you on till they stop. ----------
   const fadeEl = document.createElement("div"); fadeEl.style.cssText = "position:fixed;inset:0;background:#05070f;opacity:0;pointer-events:none;transition:opacity .35s ease;z-index:50"; document.body.appendChild(fadeEl);
   function fadeThen(fn) { fadeEl.style.opacity = "1"; setTimeout(() => { fn(); setTimeout(() => (fadeEl.style.opacity = "0"), 60); }, 380); }
@@ -2124,7 +2124,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
         acts.append(w, j); el.append(b1, s1, acts); $("#plist").append(el);
       });
     } else if (tab === "People") {
-      mb.innerHTML = `<div class="mbody"><div class="plist" id="pp"></div><div class="plist"><b style="color:#FFD84A">Host tools</b><span class="note">The host moves everyone between places with the gear button at the top. More host tools come later.</span></div></div>`;
+      mb.innerHTML = `<div class="mbody"><div class="plist" id="pp"></div><div class="plist"><b style="color:#FFD84A">Host tools</b><span class="note">Everyone walks between places on their own. The host can bring everyone somewhere, lock screens and turn popcorn off with the gear button at the top.</span></div></div>`;
       if (!PEOPLE.length) { const e0 = document.createElement("p"); e0.className = "note"; e0.textContent = "Nobody else is here yet. Share the lobby code so friends can walk in."; $("#pp").append(e0); }
       PEOPLE.forEach((p) => { const el = document.createElement("div"); el.className = "pl"; const b = document.createElement("b"); b.textContent = p.n; b.style.color = p.col; const s = document.createElement("span"); s.textContent = p.sit ? "On a bench by the water" : insideOf(p) ? "Big Crate Warehouse" : "Walking the boardwalk"; const acts = document.createElement("div"); acts.className = "acts"; const gbtn = document.createElement("button"); gbtn.type = "button"; gbtn.textContent = "Go to"; gbtn.onclick = () => { closeMenu(); stand(); P.x = p.x; P.y = Math.min(11, p.y + 2.2); P.yaw = 0; }; acts.append(gbtn); el.append(b, s, acts); $("#pp").append(el); });
     } else if (tab === "Settings") {
@@ -3056,7 +3056,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     optFrame(); if (OPT.done && !FX.looked) { FX.looked = true; pcLook(); }
     PERF.beforeRender(now, dt);
     if (!LOAD.tick()) { /* still on the loading screen: the frame that just ran did the next loading step */ } else if (PLAY.game) { /* a cabinet game is open: let it have the whole machine */ } else if (FX.comp && pretty) FX.comp.render(); else renderer.render(scene, camera);
-    if (!document.hidden) requestAnimationFrame(frame); else waiting = true;
+    if (!document.hidden && !window.BW_SLEEP) requestAnimationFrame(frame); else waiting = true;
   }
   let waiting = false;
   document.addEventListener("visibilitychange", () => { if (!document.hidden && waiting) { waiting = false; last = performance.now(); requestAnimationFrame(frame); } });
@@ -3256,7 +3256,8 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
       const dx = p.tx - p.x, dy = p.ty - p.y, moving = Math.hypot(dx, dy) > 0.03;
       p.x += dx * k; p.y += dy * k;
       let dyaw = p.tyaw - p.yaw; while (dyaw > Math.PI) dyaw -= 2 * Math.PI; while (dyaw < -Math.PI) dyaw += 2 * Math.PI; p.yaw += dyaw * k;
-      p.g.position.set(WX(p.x), groundH(p.x, p.y) + (p.sit ? 0.45 - 0.47 * 1.08 : 0), WZ(p.y));
+      const boat = p.sit && p.y > 40.5 && p.y < 42 && p.x > 104 && p.x < 146 ? DOCK.seats.find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 0.3) : null; // in a dock-in boat
+      p.g.position.set(WX(p.x), boat ? boat.boat.position.y + 0.59 - 0.47 * 1.08 : groundH(p.x, p.y) + (p.sit ? 0.45 - 0.47 * 1.08 : 0), WZ(p.y));
       p.g.rotation.y = p.yaw + Math.PI;
       if (p.act) poseCheer(p.g, performance.now() / 1000);
       else if (p.sit) poseSit(p.g);
@@ -3264,19 +3265,28 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
       else poseWalk(p.g, 0, 0);
     });
   }
-  // walking into the Cinema or the Lounge asks the Lobby to move everyone there (the host's choice, like the gear button)
+  // walking into the Cinema or the Lounge takes you in (everyone walks on their own since batch 2, 2026-12-04)
   function doorDone(d) {
     const h = lobbyHost();
-    if ((d.key === "cinema" || d.key === "lounge") && h.room) { h.room(d.key); return; }
+    if ((d.key === "cinema" || d.key === "lounge") && (h.go || h.room)) { (h.go || h.room)(d.key); return; }
     if (d.key === "cinema" || d.key === "lounge") { toast(`Open the Boardwalk from Glowfin's Lobby page to go into the ${d.name}.`, 3600); return; }
     toast(`The ${d.name} opens in a later Lobby update.`, 3600);
   }
-  let wantBegin = false;
+  let wantBegin = false, BW_PLACES_KEY = "";
+  // inside the Lobby the other places' frames sit off screen while you're there: stop drawing until we're back
+  window.BW_SLEEP = false;
+  if (IN_LOBBY && window.IntersectionObserver) new IntersectionObserver((es) => { window.BW_SLEEP = !es[0].isIntersecting; if (!window.BW_SLEEP && waiting) { waiting = false; last = performance.now(); requestAnimationFrame(frame); } }).observe(stage);
   function lobbyReady() { const h = lobbyHost(); if (h.ready) h.ready(); }
   window.BW_ONREADY = () => { if (wantBegin) { wantBegin = false; begin(false); } };
   window.GF_BOARDWALK = {
-    me: () => ({ x: +P.x.toFixed(3), z: +P.y.toFixed(3), yaw: +P.yaw.toFixed(3), h: 0, cr: 0, sit: P.sit ? 0 : -1 }),
+    me: () => ({ x: +P.x.toFixed(3), z: +P.y.toFixed(3), yaw: +P.yaw.toFixed(3), h: 0, cr: 0, sit: P.sit ? 0 : -1, scr: dockNear() ? "dock" : "", vol: dockVol() }),
     setPeople,
+    // the 4 screens (Cinema 1-3 and the dock-in): the dock-in screen draws its own, the Cinema door's board lists them all
+    setScreens: (map) => dockSetScreens(map),
+    // who is in which place (the Lounge door's sign shows who's inside)
+    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge") paintDoor(d); }); },
+    // coming back out of the Cinema or the Lounge: you're standing outside its door, facing the sea
+    arrive(from) { if (P.sit) stand(); const d = DOORS.find((q) => q.key === from); if (d) { P.x = d.x; P.y = d.y + 2.4; P.yaw = Math.PI; P.pitch = -0.02; } },
     onFull() {},
     setGame() {}, hint() {}, // Hide and seek and Tag are played in the Cinema
     begin() {
@@ -3288,6 +3298,179 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     setFast(fast) { if (pretty === !!fast) $("#cLook").click(); },
     quiet() { sound(false); },
   };
+  // ================= Lobby batch 2 (Ben 2026-12-04): dock-in movies at the marina (added by make-web.js from dock-cinema.js) =================
+  // A big screen floats on a raft out past the marina docks. The moored boats on the north side of the docks are the seats:
+  // walk down the finger pier, press E and you sit in the boat. The Lobby page streams the movie only while you're down here
+  // (GF_BOARDWALK.me().scr = "dock") and we paint its <video> on the screen. A kiosk at the MARINA gate opens the search, and
+  // a lit DOCK-IN MOVIES sign sits up high over the gate (Ben: the first spot under the MARINA sign was too low).
+  // The Cinema door's board lists all 4 screens (what's on, who's watching).
+  const DOCK = { x: 125, y: 74, w: 24, h: 10.5, z: 1.0, info: { state: "off" }, all: {}, seats: [], vtex: null, video: null, aspect: 0, key: "", fill: false, fov0: 0 };
+  const DOCK_KIOSK = { x: 147.15, y: 27.3 };
+  function dockCanvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; }
+  const fitText = (g, s, max, size, wt) => { let z = size; g.font = `${wt} ${z}px ${FONT}`; while (z > 14 && g.measureText(s).width > max) { z -= 2; g.font = `${wt} ${z}px ${FONT}`; } };
+  {
+    // the raft: a dark deck on white floats, with warm lights along the front edge
+    const deck = lam("#2b2118"), floatM = lam("#d8d4c8"), frameM = lam("#111318"), legM = lam("#1d2a24");
+    box(DOCK.x - 14, DOCK.y - 2.6, DOCK.x + 14, DOCK.y + 2.6, -2.15, -1.85, deck);
+    for (let x = DOCK.x - 12; x <= DOCK.x + 12; x += 4) [DOCK.y - 2.2, DOCK.y + 2.2].forEach((y) => cyl(x, y, -2.45, -2.1, 0.32, 0.32, floatM, 10));
+    // the screen's frame and two legs, braced from behind
+    box(DOCK.x - 12.4, DOCK.y + 0.12, DOCK.x + 12.4, DOCK.y + 0.4, DOCK.z - 0.25, DOCK.z + DOCK.h + 0.25, frameM);
+    [-12.7, 12.7].forEach((dx) => { box(DOCK.x + dx - 0.22, DOCK.y - 0.2, DOCK.x + dx + 0.22, DOCK.y + 0.6, -1.85, DOCK.z + DOCK.h + 0.5, legM); box(DOCK.x + dx - 0.15, DOCK.y + 0.6, DOCK.x + dx + 0.15, DOCK.y + 2.3, -1.85, 0.4, legM); });
+    const card = dockCanvas(1100, 480);
+    const m = new T.Mesh(new T.PlaneGeometry(DOCK.w, DOCK.h), new T.MeshBasicMaterial({ map: card, toneMapped: false }));
+    m.position.set(WX(DOCK.x), DOCK.z + DOCK.h / 2, WZ(DOCK.y)); m.rotation.y = Math.PI; m.userData.keep = true; G.add(m);
+    DOCK.m = m; DOCK.card = card;
+    const bulbs = new T.InstancedMesh(new T.SphereGeometry(0.09, 8, 6), glow("#ffd27a"), 15), d = new T.Object3D();
+    for (let i = 0; i < 15; i++) { d.position.set(WX(DOCK.x - 13 + i * (26 / 14)), -1.7, WZ(DOCK.y - 2.65)); d.updateMatrix(); bulbs.setMatrixAt(i, d.matrix); } G.add(bulbs);
+  }
+  function dockCard() {
+    const i = DOCK.info || {}, k = [i.state, i.title, i.line].join("|"); if (k === DOCK.key) return; DOCK.key = k;
+    const c = DOCK.card.image, g = c.getContext("2d"), w = c.width, h = c.height;
+    const gr = g.createLinearGradient(0, 0, w, h);
+    if (i.state === "paused") { gr.addColorStop(0, "#2a1408"); gr.addColorStop(1, "#1a0c06"); } else { gr.addColorStop(0, "#0b1a2e"); gr.addColorStop(1, "#2a1036"); }
+    g.fillStyle = gr; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "alphabetic";
+    if (i.state === "paused") {
+      g.fillStyle = "#f2c14e"; g.font = `800 100px ${FONT}`; g.fillText("INTERMISSION", w / 2, h * 0.42);
+      g.fillStyle = "#fff"; fitText(g, i.title || "", w - 120, 44, 700); g.fillText(i.title || "", w / 2, h * 0.6);
+      g.fillStyle = "#e8d8c0"; fitText(g, i.line || "", w - 120, 32, 500); g.fillText(i.line || "", w / 2, h * 0.75);
+    } else {
+      g.fillStyle = "#ff9ecb"; g.font = `800 40px ${FONT}`; g.fillText("DOCK-IN MOVIES", w / 2, 80);
+      if (i.state === "off" || !i.title) {
+        g.fillStyle = "#fff"; g.font = `800 70px ${FONT}`; g.fillText("Nothing on yet", w / 2, h * 0.52);
+        g.fillStyle = "#c8c0e0"; g.font = `500 34px ${FONT}`; g.fillText("Pick a movie at the kiosk by the MARINA gate", w / 2, h * 0.7);
+      } else {
+        g.fillStyle = "#fff"; fitText(g, i.title, w - 100, 76, 800); g.fillText(i.title, w / 2, h * 0.52);
+        g.fillStyle = "#c8c0e0"; fitText(g, i.line || "", w - 100, 34, 500); g.fillText(i.line || "", w / 2, h * 0.7);
+      }
+    }
+    DOCK.card.needsUpdate = true;
+  }
+  dockCard();
+  // the picture: the video while a trailer or the movie plays (and the Lobby page has it), otherwise the card
+  function dockPicture() {
+    const i = DOCK.info, v = i.video, m = DOCK.m;
+    if (v && (i.state === "movie" || i.state === "trailer") && v.readyState >= 2) {
+      if (DOCK.video !== v) { if (DOCK.vtex) DOCK.vtex.dispose(); DOCK.vtex = new T.VideoTexture(v); DOCK.vtex.encoding = T.sRGBEncoding; DOCK.video = v; }
+      if (m.material.map !== DOCK.vtex) { m.material.map = DOCK.vtex; m.material.needsUpdate = true; }
+      const a = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
+      if (a !== DOCK.aspect) { DOCK.aspect = a; const bx = DOCK.w / DOCK.h; m.scale.set(a > bx ? 1 : a / bx, a > bx ? bx / a : 1, 1); }
+    } else {
+      dockCard();
+      if (m.material.map !== DOCK.card) { m.material.map = DOCK.card; m.material.needsUpdate = true; m.scale.set(1, 1, 1); DOCK.aspect = 0; }
+    }
+  }
+
+  // ---------- little boats moored at the end of each finger pier are the seats (2 in each), facing the screen ----------
+  {
+    const hullC = ["#f4f1e8", "#2a6fd6", "#c8202c", "#ffd84a", "#1d5a3a"], trim = lam("#8a6a48"), seatM = lam("#b89a70"), dark = lam("#2b3138");
+    [109, 117, 125, 133, 141].forEach((px, n) => {
+      const g = new T.Group(), by = 41.9; g.position.set(WX(px), -2.25, WZ(by)); scene.add(g);
+      const add = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+      add(new T.BoxGeometry(1.6, 0.5, 2.6), lam(hullC[n]), 0, 0.1, 0);                     // hull
+      const bow = add(new T.CylinderGeometry(0.8, 0.8, 0.5, 3, 1, false, 0, Math.PI), lam(hullC[n]), 0, 0.1, 1.3); bow.rotation.y = -Math.PI / 2; bow.scale.set(1, 1, 0.9);
+      add(new T.BoxGeometry(1.4, 0.05, 2.4), lam("#d9c9a8"), 0, 0.33, 0);                    // floor boards
+      [-0.78, 0.78].forEach((x) => add(new T.BoxGeometry(0.08, 0.1, 2.6), trim, x, 0.4, 0));  // gunwales
+      add(new T.BoxGeometry(1.5, 0.08, 0.42), seatM, 0, 0.55, -0.45);                        // the bench you sit on
+      add(new T.BoxGeometry(1.5, 0.08, 0.32), seatM, 0, 0.55, 0.75);
+      add(new T.CylinderGeometry(0.03, 0.03, 1.1, 6), dark, 0.62, 0.95, -1.15);              // lantern pole at the back
+      add(new T.SphereGeometry(0.09, 8, 6), glow("#ffd27a"), 0.62, 1.52, -1.15);
+      g.traverse((o) => (o.userData.dyn = true));
+      SCN.anim.push((t) => { g.position.y = -2.25 + Math.sin(t * 0.9 + n * 1.3) * 0.06; g.rotation.z = Math.sin(t * 0.6 + n) * 0.02; });
+      const seats = [-0.38, 0.38].map((dx) => {
+        const sx = px + dx, sy = by - 0.45, ddx = WX(DOCK.x) - WX(sx), ddz = WZ(DOCK.y) - WZ(sy);
+        return { x: sx, y: sy, boat: g, dock: true, eye: 0.8, yaw: Math.atan2(-ddx, -ddz), pitch: 0.2, back: [px, 39.6], msg: "Sitting in the boat. F fills your view with the screen, E stands up." };
+      });
+      DOCK.seats.push(...seats);
+      const free = () => seats.find((q) => !PEOPLE.some((p) => p.sit && Math.hypot(p.x - q.x, p.y - q.y) < 0.3)) || null;
+      USE.push({ x: px, y: 39.6, r: 1.2, label: "Sit in the boat", act: () => { const q = free(); if (q) sit(q); else toast("Both seats in this boat are taken. Try the next pier.", 2400); } });
+    });
+  }
+  const dockSeat = () => (P.sit && P.sit.dock ? P.sit : null);
+  // keys from your boat: F fill, Space pause, S skip the trailers (caught before the Boardwalk's own keys)
+  addEventListener("keydown", (e) => {
+    const s = dockSeat(); if (!s || e.repeat || e.ctrlKey || e.metaKey) return;
+    const i = DOCK.info, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.code === "KeyF") { stop(); dockFill(!DOCK.fill); return; }
+    if (e.code === "Space") { stop(); if (i.title) { const h = lobbyHost(); if (h.screen) h.screen("dock", i.state === "paused" ? "play" : "pause"); } return; }
+    if (e.code === "KeyS" && i.state === "trailer") { stop(); const h = lobbyHost(); if (h.screen) h.screen("dock", "skip"); }
+  }, true);
+  function dockFill(on) { DOCK.fill = on; if (!on && DOCK.fov0) { camera.fov = DOCK.fov0; camera.updateProjectionMatrix(); } }
+  const dockKeys = document.createElement("div");
+  dockKeys.style.cssText = "position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:16px;background:rgba(11,12,16,.8);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 14px;font:500 13.5px Lexend,system-ui,sans-serif;color:#e8e4ee;pointer-events:none;white-space:nowrap;z-index:5";
+  dockKeys.hidden = true; document.body.appendChild(dockKeys);
+  SCN.anim.push(() => {
+    const s = dockSeat();
+    if (!s && DOCK.fill) dockFill(false);
+    if (s) {
+      P.eye = s.eye + (s.boat.position.y + 2.25); // you bob with the boat
+      if (DOCK.fill) {
+        if (!DOCK.fov0) DOCK.fov0 = camera.fov;
+        const dx = WX(DOCK.x) - camera.position.x, dz = WZ(DOCK.y) - camera.position.z, dy = DOCK.z + DOCK.h / 2 - camera.position.y, d = Math.hypot(dx, dz);
+        P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.atan2(dy, d);
+        const want = 2 * Math.atan((DOCK.h / 2) / d) * 180 / Math.PI * 1.18;
+        camera.fov += (Math.max(18, Math.min(DOCK.fov0, want)) - camera.fov) * 0.15; camera.updateProjectionMatrix();
+      }
+    } else if (!DOCK.fill && DOCK.fov0 && camera.fov !== DOCK.fov0) { camera.fov = DOCK.fov0; camera.updateProjectionMatrix(); }
+    const i = DOCK.info, html = s ? [`<span><kbd>F</kbd> ${DOCK.fill ? "back to the marina" : "fill the screen"}</span>`, i.title ? `<span><kbd>Space</kbd> ${i.state === "paused" ? "carry on" : "pause"}</span>` : "", i.state === "trailer" ? "<span><kbd>S</kbd> skip trailers</span>" : "", "<span><kbd>E</kbd> stand up</span>"].join("") : "";
+    if (dockKeys._h !== html) { dockKeys._h = html; dockKeys.innerHTML = html; dockKeys.hidden = !html; }
+    dockPicture();
+  });
+
+  // ---------- the kiosk at the MARINA gate, and the lit sign up high over the gate ----------
+  {
+    box(DOCK_KIOSK.x - 0.3, DOCK_KIOSK.y - 0.25, DOCK_KIOSK.x + 0.3, DOCK_KIOSK.y + 0.25, 0, 1.1, lam("#20303a"), { solid: 1 });
+    const t = textTex([["DOCK-IN", 70, "#ff9ecb", 800, 0.32], ["search a movie", 44, "#ffffff", 500, 0.62]], { w: 512, h: 320, bg: "#0e2a33", border: "#ff9ecb", bw: 10 });
+    const sc = plate(t, DOCK_KIOSK.x + 0.32, DOCK_KIOSK.y, 1.25, 0.56, 0.36, { ry: Math.PI / 2 }); sc.rotateX(-0.55); // the screen leans back towards you
+    USE.push({ x: DOCK_KIOSK.x + 0.9, y: DOCK_KIOSK.y, r: 1.4, label: "Pick a dock-in movie", act: () => { const h = lobbyHost(); if (h.kiosk) h.kiosk("dock"); else toast("Dock-in movies work when you open the Boardwalk from Glowfin's Lobby page.", 3200); } });
+  }
+  const DOCK_SIGN = { t: null, key: "" };
+  {
+    const gm = lam("#1d6f78");
+    [28.85, 31.15].forEach((y) => box(146.03, y - 0.07, 146.17, y + 0.07, 2.45, 4.95, gm));
+    box(146.02, 28.75, 146.18, 31.25, 3.72, 4.88, lam("#14121a"));
+    DOCK_SIGN.t = dockCanvas(768, 320);
+    [-1, 1].forEach((sd) => { const sg = new T.Mesh(new T.PlaneGeometry(2.4, 1.0), new T.MeshBasicMaterial({ map: DOCK_SIGN.t, toneMapped: false })); sg.position.set(WX(146.1 + sd * 0.1), 4.3, WZ(30)); sg.rotation.y = sd * Math.PI / 2; sg.userData.keep = true; G.add(sg); });
+    const c = new T.Mesh(new T.SphereGeometry(0.1, 8, 6), glow("#ff9ecb")); c.position.set(WX(146.1), 5.05, WZ(30)); G.add(c);
+  }
+  function dockSign() {
+    const i = DOCK.info || {}, line = !i.title ? "Pick a movie at the kiosk" : i.state === "wait" ? `${i.title} · ${i.line.replace(/^Starts /, "").replace(/^at /, "")}` : `${i.title} · on now`;
+    if (line === DOCK_SIGN.key) return; DOCK_SIGN.key = line;
+    const c = DOCK_SIGN.t.image, g = c.getContext("2d"), w = c.width, h = c.height;
+    g.fillStyle = "#14121a"; g.fillRect(0, 0, w, h); g.strokeStyle = "#ff9ecb"; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.textAlign = "center"; g.textBaseline = "middle"; g.shadowColor = "#ff9ecb"; g.shadowBlur = 24; g.fillStyle = "#ff9ecb"; g.font = `800 84px ${FONT}`; g.fillText("DOCK-IN MOVIES", w / 2, h * 0.36); g.shadowBlur = 0;
+    g.fillStyle = "#fff"; fitText(g, line, w - 60, 52, 600); g.fillText(line, w / 2, h * 0.74);
+    DOCK_SIGN.t.needsUpdate = true;
+  }
+  dockSign();
+  DEST.splice(DEST.length - 1, 0, { key: "dockin", label: "Dock-in movies", sub: "the big screen at the marina", x: 148.6, y: 27.3 });
+
+  // ---------- the Cinema door's board: what's on each screen, and who's watching ----------
+  const SCR_LABEL = { 1: "1", 2: "2", 3: "3", dock: "Dock-in" };
+  function cinemaBoard(d) {
+    if (!DOCK.all || !Object.keys(DOCK.all).length) return false;
+    const c = d.t.image, g = c.getContext("2d"), w = c.width, h = c.height;
+    g.fillStyle = "#0d0c12"; g.fillRect(0, 0, w, h); g.strokeStyle = "#c9a24a"; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#f2c14e"; g.font = `800 56px ${FONT}`; g.fillText("GLOWFIN CINEMA", w / 2, h * 0.16);
+    ["1", "2", "3", "dock"].forEach((k, n) => {
+      const i = DOCK.all[k] || { state: "off" }, y = h * (0.37 + n * 0.17);
+      const what = !i.title ? (k === "dock" ? "Free · at the marina" : "Free · pick at the poster wall") : i.state === "wait" ? `${i.title} · ${i.line.replace(/^Starts /, "")}` : i.title;
+      g.textAlign = "left"; g.fillStyle = i.title ? "#ffffff" : "#bdb6c8"; g.font = `700 40px ${FONT}`; g.fillText(SCR_LABEL[k], 40, y);
+      fitText(g, what, w * 0.6, 38, i.title ? 600 : 500); g.fillText(what, k === "dock" ? 220 : 100, y);
+      const who = (i.watching || []).join(", ");
+      if (who) { g.textAlign = "right"; g.fillStyle = "#3fe0e8"; fitText(g, who, w * 0.24, 34, 600); g.fillText(who, w - 40, y); }
+    });
+    d.t.needsUpdate = true; return true;
+  }
+  function dockSetScreens(map) {
+    DOCK.all = map || {}; DOCK.info = DOCK.all.dock || { state: "off" };
+    dockSign();
+    const k = JSON.stringify(["1", "2", "3", "dock"].map((q) => { const i = DOCK.all[q] || {}; return [i.title, i.state === "wait" ? i.line : "", i.watching]; }));
+    if (k !== DOCK.boardKey) { DOCK.boardKey = k; DOORS.forEach((d) => { if (d.key === "cinema") paintDoor(d); }); }
+  }
+  // the Lobby page streams the dock-in movie while you're down here (on the pier, at the marina, or in a boat)
+  const dockNear = () => !!dockSeat() || (P.x > 100 && P.x < 155 && P.y > 14 && P.y < 46);
+  const dockVol = () => (dockSeat() ? 1 : P.x < 146.6 && P.y > 18 ? 0.75 : 0.4);
+  window.BW_DOCK = { DOCK, sit: (i) => sit(DOCK.seats[i]), stand: () => { dockFill(false); stand(); } }; // for the screenshot tools
   const boot = () => { DOORS.forEach((d) => paintDoor(d)); if (MAPB.t) { drawMapBoard(MAPB.t.image.getContext("2d"), 1024, 640); MAPB.t.needsUpdate = true; } requestAnimationFrame(frame); setTimeout(lobbyReady, 0); };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();
   window.NODS13 = NODS13; window.BW = { WALK, SCN, OPT, P, FAIR, RIDES, CROWD, NODS, crowdFrame, fair2Frame, rideAsk, leaveRide, camera, renderer, scene, render: () => renderer.render(scene, camera), begin, openUsher, openMenu, closeMenu, trailTo, DEST, sit, BENCHES, SOL, inWalk, hitSol, setYaw: (y, p) => { P.yaw = y; P.pitch = p || 0; } };

@@ -48,7 +48,7 @@
 <script>
   // Wait for the lettering font first, so every sign in the building is drawn with it
   (function () {
-    var go = function () { if (go.done) return; go.done = true; var s = document.createElement("script"); s.src = "js/cinema.js"; document.body.appendChild(s); };
+    var go = function () { if (go.done) return; go.done = true; var s = document.createElement("script"); s.src = "js/cinema.js"; s.onload = function () { var m = document.createElement("script"); m.src = "js/cinema-movies.js"; document.body.appendChild(m); }; document.body.appendChild(s); };
     try { Promise.all([document.fonts.load('800 20px "Glowfin Lexend"'), document.fonts.load('600 20px "Glowfin Lexend"')]).then(go, go); } catch (e) { go(); }
     setTimeout(go, 2500);
   })();
