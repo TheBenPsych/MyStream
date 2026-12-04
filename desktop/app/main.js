@@ -157,12 +157,54 @@ handle("glowfin:fullscreen", trusted, (e, on) => { if (win) win.setFullScreen(on
 handle("glowfin:quit", trusted, () => app.quit());
 handle("glowfin:reload", trusted, () => openGlowfin());
 handle("glowfin:change-server", trusted, () => showConnect("change"));
+// The name of the strongest graphics card in this computer. A big card (NVIDIA, AMD) wins over the
+// small one built into the processor (Intel, AMD "Radeon Graphics"), because games run on the big one.
+const { execFile } = require("child_process");
+const run = (cmd, args) => new Promise((res) => execFile(cmd, args, { timeout: 6000, windowsHide: true }, (err, out) => res(err ? "" : String(out || ""))));
+const gpuRank = (n) => (/nvidia|geforce|quadro|rtx|gtx/i.test(n) ? 3 : /radeon\s*(rx|pro|vii)|\brx\s*\d/i.test(n) ? 3 : /intel.*arc|arc\s*a\d/i.test(n) ? 2 : /microsoft basic|virtual|vmware|llvmpipe|swiftshader/i.test(n) ? 0 : 1);
+const tidyGpu = (n) => String(n || "").replace(/\((R|TM)\)/gi, "").replace(/\s+/g, " ").trim();
+const graphicsName = async () => {
+  const names = [];
+  if (process.platform === "win32") {
+    const ps = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }"]);
+    ps.split(/\r?\n/).forEach((l) => l.trim() && names.push(l.trim()));
+  } else if (process.platform === "linux") {
+    const out = await run("lspci", ["-mm"]);
+    out.split(/\n/).filter((l) => /"(VGA compatible controller|3D controller|Display controller)"/.test(l)).forEach((l) => {
+      const f = l.match(/"([^"]*)"/g) || [];
+      // "NVIDIA Corporation" "GA102 [GeForce RTX 3090]" -> "NVIDIA GeForce RTX 3090"
+      const vendor = (f[1] || "").replace(/"/g, "").replace(/\s*(Corporation|Corp\.|Inc\.|\[AMD\/ATI\]|Advanced Micro Devices, Inc\.)\s*/g, " ").trim();
+      const dev = (f[2] || "").replace(/"/g, "");
+      const inner = (dev.match(/\[([^\]]+)\]/) || [])[1];
+      names.push(tidyGpu(`${/amd|ati/i.test(vendor) ? "AMD" : vendor.split(" ")[0]} ${inner || dev}`));
+    });
+  } else if (process.platform === "darwin") {
+    const out = await run("system_profiler", ["SPDisplaysDataType"]);
+    (out.match(/Chipset Model:\s*(.+)/g) || []).forEach((l) => names.push(l.replace(/Chipset Model:\s*/, "").trim()));
+  }
+  // Chromium's own view, if the system wouldn't say
+  if (!names.length) {
+    try {
+      const g = await app.getGPUInfo("complete");
+      (g.gpuDevice || []).forEach((d) => d.deviceString && names.push(d.deviceString));
+      const r = g.auxAttributes && g.auxAttributes.glRenderer;
+      const m = r && /^ANGLE \([^,]+,\s*([^,(]+)/.exec(r);
+      if (m) names.push(m[1].replace(/\s*(Direct3D|OpenGL|Vulkan).*$/i, "").trim());
+    } catch (err) { /* nothing more to try */ }
+  }
+  const best = names.map(tidyGpu).filter(Boolean).sort((a, b) => gpuRank(b) - gpuRank(a))[0] || "";
+  return gpuRank(best) ? best : "";
+};
 // This computer's parts, so Games can say which consoles will run well here (like the TV and phone apps do)
 handle("glowfin:hardware", trusted, async () => {
   const cpus = os.cpus() || [];
   let gpu = null;
   try { const g = await app.getGPUInfo("basic"); const d = (g.gpuDevice || []).find((x) => x.active) || (g.gpuDevice || [])[0]; if (d) gpu = { vendorId: d.vendorId, deviceId: d.deviceId }; } catch (err) { /* no graphics info: fine */ }
+  // The graphics card's real name (Ben 2026-12-03: it said GTX 980 on a PC with an RTX 3090)
+  let gpuName = "";
+  try { gpuName = await graphicsName(); } catch (err) { /* fine: the page falls back to what the browser says */ }
   return {
+    gpuName,
     platform: process.platform, arch: process.arch, steamDeck: process.env.SteamDeck === "1",
     cpu: (cpus[0] && cpus[0].model || "").trim(), cores: cpus.length, mhz: Math.max(0, ...cpus.map((c) => c.speed || 0)),
     ramGb: Math.round(os.totalmem() / 1073741824 * 10) / 10, gpu,

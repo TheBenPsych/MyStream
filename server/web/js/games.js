@@ -23,7 +23,7 @@ const EJS_CORES = {
 // computers adds the real chip name and memory size.
 // How much each console needs. Anything not listed is light and runs anywhere.
 const EJS_NEED = { psx: 1, sega32x: 1, "3do": 1, n64: 2, nds: 2, segaSaturn: 2 };
-const POWER_KEY = "glowfin.power.v1";
+const POWER_KEY = "glowfin.power.v2"; // v2: the old saved check could hold a wrong graphics card name
 const powerSpeed = () => {
   // The same sort of work an emulator does all day; the best of five tries, so a busy moment doesn't count
   const N = 4e6, a = new Int32Array(4096);
@@ -47,21 +47,47 @@ const powerGraphics = () => {
     if (!gl) return { gl: 0, name: "" };
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
     let name = String((ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || "");
+    // Firefox hides the real card and says a stand-in like "NVIDIA GeForce GTX 980, or similar" (Ben has an RTX 3090)
+    const vague = /,\s*or similar/i.test(name);
+    name = name.replace(/,\s*or similar/i, "");
     // "ANGLE (AMD, AMD Radeon Graphics (radeonsi vangogh), OpenGL 4.6)" -> "AMD Radeon Graphics"
     const m = /^ANGLE \(([^,]+),\s*([^,]+)/.exec(name);
     if (m) name = m[2];
     name = name.replace(/\s*\(.*$/, "").replace(/\s*(Direct3D|OpenGL|Vulkan).*$/i, "").replace(/^ANGLE\s*/i, "").trim();
     const soft = /swiftshader|llvmpipe|software|basic render/i.test(name);
-    return { gl: soft ? 1 : gl2 ? 2 : 1, name: soft ? "" : name, soft };
+    return { gl: soft ? 1 : gl2 ? 2 : 1, name: soft ? "" : name, soft, vague };
   } catch (e) { return { gl: 0, name: "" }; }
 };
+// WebGPU tells which family of card it is, even when WebGL is hiding the name (Firefox)
+const GPU_FAMILY = {
+  nvidia: { blackwell: "RTX 50 series", lovelace: "RTX 40 series", ada: "RTX 40 series", ampere: "RTX 30 series", turing: "RTX 20 / GTX 16 series", pascal: "GTX 10 series", maxwell: "GTX 900 series" },
+  amd: { "rdna-4": "Radeon RX 9000 series", "rdna-3": "Radeon RX 7000 series", "rdna-2": "Radeon RX 6000 series", "rdna-1": "Radeon RX 5000 series", "gcn-5": "Radeon Vega", "gcn-4": "Radeon RX 400/500 series" },
+  intel: { alchemist: "Arc A series", battlemage: "Arc B series" },
+};
+const VENDOR_NAME = { nvidia: "NVIDIA", amd: "AMD", intel: "Intel", apple: "Apple", qualcomm: "Qualcomm", arm: "Arm" };
+const powerWebGpu = async () => {
+  try {
+    if (!navigator.gpu) return null;
+    const ad = await Promise.race([navigator.gpu.requestAdapter({ powerPreference: "high-performance" }), new Promise((r) => setTimeout(() => r(null), 2500))]);
+    const info = ad && (ad.info || (ad.requestAdapterInfo && await ad.requestAdapterInfo()));
+    if (!info) return null;
+    const vendor = String(info.vendor || "").toLowerCase(), arch = String(info.architecture || "").toLowerCase();
+    const desc = String(info.description || "").replace(/\s*\(.*$/, "").trim();
+    if (desc && !/basic render|swiftshader|llvmpipe|or similar/i.test(desc)) return desc;
+    const fam = (GPU_FAMILY[vendor] || {})[arch];
+    const v = VENDOR_NAME[vendor] || "";
+    return fam ? `${v} ${fam}`.trim() : "";
+  } catch (e) { return null; }
+};
+// Big cards (NVIDIA, AMD RX, Intel Arc) draw the heavy consoles easily
+const gpuStrong = (n) => /geforce|rtx|gtx|quadro|radeon\s*(rx|pro|vii)|\brx\s*\d|arc\s*[ab]\d|arc [ab] series/i.test(n || "");
 const powerKind = (hw) => ((hw && hw.steamDeck) ? "Steam Deck" : /Android|iPhone|iPod/i.test(navigator.userAgent) && /Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "computer");
 const powerFit = (p, core) => {
   const need = EJS_NEED[core] || 0;
   if (!need || !p) return "good";
   if (need === 1) return p.score >= 0.3 ? "good" : p.score >= 0.15 ? "slow" : "no";
   // The big ones also draw with the graphics chip; without one they crawl
-  if (p.gl < 2 && (core === "n64" || core === "nds")) return p.score >= 0.75 && p.gl ? "slow" : "no";
+  if (p.gl < 2 && !p.gpuStrong && (core === "n64" || core === "nds")) return p.score >= 0.75 && p.gl ? "slow" : "no";
   return p.score >= 0.65 ? "good" : p.score >= 0.35 ? "slow" : "no";
 };
 let powerNow = loadJson(POWER_KEY, null);
@@ -73,11 +99,19 @@ B.power = async (again) => {
   try { if (window.glowfinDesktop && window.glowfinDesktop.hardware) hw = await window.glowfinDesktop.hardware(); } catch (e) {}
   await new Promise((r) => setTimeout(r, 30)); // let the page draw first
   const g = powerGraphics();
+  // The graphics card's name: the Glowfin app asks the computer itself; a browser says what it's allowed to.
+  // Firefox swaps in a stand-in name, so then try WebGPU, and if that can't say either, don't guess a model.
+  let gpu = (hw && hw.gpuName) || "";
+  if (!gpu && g.vague) {
+    gpu = (await powerWebGpu()) || "";
+    if (!gpu) { const v = (g.name.match(/^(NVIDIA|AMD|Intel|Apple)/i) || [])[1]; gpu = v ? `${v} graphics (this browser hides the exact model)` : ""; }
+  }
+  if (!gpu) gpu = g.name;
   const cores = (hw && hw.cores) || navigator.hardwareConcurrency || 0;
   const ram = (hw && hw.ramGb) || navigator.deviceMemory || 0;
   const chip = hw && hw.cpu ? hw.cpu.replace(/\((R|TM)\)/gi, "").replace(/\b(CPU|Processor)\b/gi, "").replace(/@.*$/, "").replace(/\s+/g, " ").trim() : "";
-  const parts = [chip, cores ? `${cores} cores` : "", ram ? (hw ? `${Math.round(ram)} GB memory` : ram >= 8 ? "8 GB memory or more" : `${ram} GB memory`) : "", g.name].filter(Boolean);
-  powerNow = { at: Date.now(), score: Math.round(powerSpeed() * 100) / 100, gl: g.gl, kind: powerKind(hw), summary: parts.join(" · "), app: !!hw };
+  const parts = [chip, cores ? `${cores} cores` : "", ram ? (hw ? `${Math.round(ram)} GB memory` : ram >= 8 ? "8 GB memory or more" : `${ram} GB memory`) : "", gpu].filter(Boolean);
+  powerNow = { at: Date.now(), score: Math.round(powerSpeed() * 100) / 100, gl: g.gl, kind: powerKind(hw), gpuStrong: gpuStrong(gpu), summary: parts.join(" · "), app: !!hw };
   store(POWER_KEY, JSON.stringify(powerNow));
   return powerNow;
 };
