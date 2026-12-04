@@ -1322,6 +1322,22 @@ def _episode_name(series, ep, ext):
     return f"{_safe(series.get('title'))} - S{ep['seasonNumber']:02d}E{ep['episodeNumber']:02d} - {_safe(ep.get('title') or 'Episode')}{ext}"
 
 
+def _download_names(sid):
+    """{file path in the library: the download file's name it was imported from}, from Sonarr's history"""
+    out = {}
+    for page in range(1, 6):
+        h = _arr("GET", f"/api/v3/history?seriesIds={sid}&eventType=3&pageSize=250&page={page}&sortKey=date&sortDirection=descending") or {}
+        recs = h.get("records") or []
+        for r in recs:
+            d = r.get("data") or {}
+            got, was = d.get("importedPath"), d.get("droppedPath")
+            if got and was and got not in out:
+                out[got] = os.path.basename(str(was).replace("\\", "/"))
+        if len(recs) < 250:
+            break
+    return out
+
+
 def _fix_files(series, regs):
     """Files Sonarr put in the slot of their overall number -> moved to their real episode. -> (moved, doubles)"""
     sid = series["id"]
@@ -1332,8 +1348,19 @@ def _fix_files(series, regs):
         if e.get("episodeFileId"):
             on_file.setdefault(e["episodeFileId"], []).append(e)
     moves = []
+    dropped = None
     for fid, f in files.items():
-        n = _real_number(os.path.basename(str(f.get("originalFilePath") or "")))
+        n = None
+        for name in (f.get("originalFilePath"), f.get("sceneName")):
+            n = n or _real_number(os.path.basename(str(name or "")))
+        if not n:
+            # Files brought in by hand or renamed later have no download name on them (Angel Beats!, Ben 2026-12-04):
+            # Sonarr's import history still says which download file became this file
+            if dropped is None:
+                dropped = _download_names(sid)
+            n = _real_number(dropped.get(str(f.get("path") or "")))
+        if not n:  # the library file still has the download's own name (Sonarr's renaming is off)
+            n = _real_number(os.path.basename(str(f.get("relativePath") or "")))
         if not n or n > len(regs):
             continue
         target = regs[n - 1]
