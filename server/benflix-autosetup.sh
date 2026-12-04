@@ -70,10 +70,14 @@ if docker ps -a --format '{{.Names}}' | grep -qx harbor; then
     if docker pull -q "$h_img" >/dev/null 2>&1; then
       h_have=$(docker inspect harbor --format '{{.Image}}' 2>/dev/null)
       h_new=$(docker image inspect "$h_img" --format '{{.Id}}' 2>/dev/null)
-      if [ -n "$h_new" ] && [ -n "$h_have" ] && [ "$h_have" != "$h_new" ] &&
+      # Also once when Harbor still runs without the memory limit its install now sets (2026-12-04)
+      h_nocap=false
+      [ "$(docker inspect harbor --format '{{.HostConfig.Memory}}' 2>/dev/null)" = 0 ] && h_nocap=true
+      if [ -n "$h_new" ] && [ -n "$h_have" ] && { [ "$h_have" != "$h_new" ] || [ "$h_nocap" = true ]; } &&
         curl -fsSL -m 60 https://raw.githubusercontent.com/TheBenPsych/HolyArrs/main/deploy/harbor/harbor-install.sh -o "$TMP/harbor-install.sh" &&
-        grep -q "Harbor install" "$TMP/harbor-install.sh"; then
-        note "Updating Harbor (a newer build is ready)"
+        grep -q "Harbor install" "$TMP/harbor-install.sh" &&
+        { [ "$h_have" != "$h_new" ] || grep -q -- "--memory" "$TMP/harbor-install.sh"; }; then
+        if [ "$h_have" != "$h_new" ]; then note "Updating Harbor (a newer build is ready)"; else note "Re-making Harbor with its memory limit"; fi
         if HARBOR_MODE="$h_mode" HARBOR_PORT="${h_port:-6262}" HARBOR_MEDIA="$h_media" HARBOR_IMAGE="$h_img" \
           bash "$TMP/harbor-install.sh" </dev/null >"$APP/harbor-update-last.txt" 2>&1; then
           note "  ok  Harbor updated itself"
