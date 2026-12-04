@@ -1296,9 +1296,16 @@ def _absolute_order(tvdb):
     return _cached("absorder", tvdb, DAY, fetch)
 
 
+def _is_anime(series):
+    """Sonarr's Anime type, or a show kept in an anime folder ("/data/Anime Shows/...") but typed Standard"""
+    if str(series.get("seriesType") or "") == "anime":
+        return True
+    return bool(re.search(r"(?i)[/\\]anime[^/\\]*[/\\]", str(series.get("path") or "")))
+
+
 def _shifted(series, fresh=False):
     """The show's regular episodes in order when TheTVDB's overall count has a special inside it, else None"""
-    if str(series.get("seriesType") or "") != "anime":
+    if not _is_anime(series):
         return None
     eps = _episodes(series["id"], fresh=fresh)
     regs = sorted((e for e in eps if (e.get("seasonNumber") or 0) > 0 and e.get("episodeNumber")), key=lambda e: (e["seasonNumber"], e["episodeNumber"]))
@@ -1467,7 +1474,7 @@ def shift_round(only=None):
     for s in _series_all():
         if only and s.get("id") != only:
             continue
-        if str(s.get("seriesType") or "") != "anime":
+        if not _is_anime(s):
             continue
         key = str(s["id"])
         try:
@@ -1569,12 +1576,22 @@ def check(sort=True):
     with _lock:
         _view["busy"] = True
     try:
-        _watch()
-        _seerr_switch()
-        if sort and qbit is not None:
-            sort_round()
-            _hunts()
-            shift_round()
+        # Each step runs on its own, so one that fails (say qBittorrent's sign-in) can't stop the others:
+        # Angel Beats! sat one spot off for days because a qBittorrent problem stopped the number fixer (Ben 2026-12-04).
+        steps = [_watch, _seerr_switch]
+        if sort:
+            if qbit is not None:
+                steps += [sort_round, _hunts]
+            steps.append(shift_round)
+        first = None
+        for step in steps:
+            try:
+                step()
+            except Exception as e:  # noqa: BLE001
+                log(f"{step.__name__}: {e}")
+                first = first or e
+        if first:
+            raise first
         with _lock:
             _view.update({"problem": None, "last": time.time()})
     except Exception as e:  # noqa: BLE001
