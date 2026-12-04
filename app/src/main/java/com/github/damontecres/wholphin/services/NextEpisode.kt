@@ -21,6 +21,10 @@ import java.util.UUID
  * - if an episode after it is part way through, resume that one
  * - otherwise play the first unwatched episode after it
  * Nothing watched yet: the first episode. Everything watched: null (callers keep Jellyfin's answer).
+ *
+ * Rewatching (Ben 2026-12-04): when the episode you played most recently sits before the furthest one you've
+ * watched (you went back to an earlier episode of a show you finished or are far into), that rewatch wins:
+ * resume it while it's part way through, else offer the episode right after it (even if it was watched before).
  */
 object NextEpisode {
     /** 40 minutes: shorter specials are extras, longer ones are movies */
@@ -92,6 +96,35 @@ object NextEpisode {
         return before.takeIf { isMovieSpecial(it) && it.userData?.played != true && (it.userData?.playbackPositionTicks ?: 0L) == 0L }
     }
 
+    /**
+     * Marking a batch of episodes watched stamps them all within moments of each other, so the most recent one
+     * only counts as a rewatch when it was played at least this long after the furthest watched episode.
+     */
+    private const val REWATCH_GAP_MINUTES = 10L
+
+    /**
+     * Where a rewatch is up to in [eps] (story order): the episode played most recently, when it comes before the
+     * furthest watched episode [lastWatched] and was played clearly after it. Null when you're not rewatching.
+     */
+    fun rewatchIndex(
+        eps: List<BaseItemDto>,
+        lastWatched: Int,
+    ): Int? {
+        if (lastWatched <= 0) return null
+        var latest = -1
+        eps.forEachIndexed { i, e ->
+            val d = e.userData?.lastPlayedDate ?: return@forEachIndexed
+            val best = eps.getOrNull(latest)?.userData?.lastPlayedDate
+            // Ties go to the later episode, so a batch marked watched together never looks like a rewatch
+            if (best == null || !d.isBefore(best)) latest = i
+        }
+        if (latest < 0 || latest >= lastWatched) return null
+        val latestDate = eps[latest].userData?.lastPlayedDate ?: return null
+        val furthestDate = eps[lastWatched].userData?.lastPlayedDate
+        if (furthestDate != null && !latestDate.isAfter(furthestDate.plusMinutes(REWATCH_GAP_MINUTES))) return null
+        return latest
+    }
+
     /** Pure pick from a show's episodes (any order); movie-length specials count, in story order */
     fun choose(episodes: List<BaseItemDto>): BaseItemDto? {
         val eps =
@@ -102,6 +135,11 @@ object NextEpisode {
             )
         if (eps.isEmpty()) return null
         val lastWatched = eps.indexOfLast { it.userData?.played == true }
+        rewatchIndex(eps, lastWatched)?.let { at ->
+            val current = eps[at]
+            // Part way through the episode you went back to: resume it; finished it: the one right after
+            return if ((current.userData?.playbackPositionTicks ?: 0L) > 0L) current else eps.getOrNull(at + 1)
+        }
         val after = eps.drop(lastWatched + 1)
         if (after.isEmpty()) return null
         return after.lastOrNull { (it.userData?.playbackPositionTicks ?: 0L) > 0L } ?: after.first()
@@ -140,25 +178,58 @@ object NextEpisode {
         }
 
     /**
-     * Swap any already-watched episode in a "next up" list for the show's real next episode.
-     * Only touches shows that have that problem, so normal lists cost nothing extra.
+     * Fix a "next up" list: a show offered with an already-watched episode, or offered twice (Jellyfin's rewatching
+     * mode adds a second pick after the episode played most recently), gets the show's real next episode from
+     * [choose], rewatches included. Only touches shows that need it, so normal lists cost nothing extra.
+     * Unless [keepInProgress], a pick that's part way through is left out (it's in Continue watching already).
      */
     suspend fun fixNextUp(
         api: ApiClient,
         items: List<BaseItemDto>,
         userId: UUID? = null,
         fields: List<ItemFields>? = null,
+        keepInProgress: Boolean = false,
     ): List<BaseItemDto> {
-        if (items.none { isWatchedEpisode(it) }) return items
+        val counts = items.groupingBy { it.seriesId }.eachCount()
+        val needsCheck = items.filter { isWatchedEpisode(it) || (it.seriesId != null && (counts[it.seriesId] ?: 0) > 1) }
+        if (needsCheck.isEmpty()) return items
+        val picks = mutableMapOf<UUID, BaseItemDto?>()
+        needsCheck.mapNotNull { it.seriesId }.distinct().forEach { picks[it] = find(api, it, userId, fields) }
+        val done = mutableSetOf<UUID>()
         return items
             .mapNotNull { item ->
                 val seriesId = item.seriesId
-                if (!isWatchedEpisode(item) || seriesId == null) {
+                if (seriesId == null || seriesId !in picks) {
                     item
+                } else if (!done.add(seriesId)) {
+                    // The show's second pick: it already has its place (Jellyfin lists the most recent first)
+                    null
                 } else {
                     // Everything watched: drop it instead of offering a finished episode
-                    find(api, seriesId, userId, fields)
+                    picks[seriesId]?.takeIf { keepInProgress || (it.userData?.playbackPositionTicks ?: 0L) == 0L }
                 }
             }.distinctBy { it.id }
+    }
+
+    /**
+     * Continue watching: an episode marked watched normally isn't "in progress" (old leftover progress), except the
+     * one you went back to and are part way through rewatching ([choose] picks it for its show).
+     */
+    suspend fun keepResume(
+        api: ApiClient,
+        items: List<BaseItemDto>,
+        userId: UUID? = null,
+    ): List<BaseItemDto> {
+        if (items.none { isWatchedEpisode(it) }) return items
+        return items.filter { item ->
+            val seriesId = item.seriesId
+            if (!isWatchedEpisode(item)) {
+                true
+            } else if (seriesId == null) {
+                false
+            } else {
+                find(api, seriesId, userId)?.id == item.id
+            }
+        }
     }
 }

@@ -6,6 +6,7 @@ import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDateTime
 import java.util.UUID
 
 class NextEpisodeTest {
@@ -14,6 +15,7 @@ class NextEpisodeTest {
         number: Int,
         played: Boolean = false,
         ticks: Long = 0L,
+        lastPlayed: LocalDateTime? = null,
     ) = BaseItemDto(
         id = UUID.randomUUID(),
         type = BaseItemKind.EPISODE,
@@ -26,6 +28,7 @@ class NextEpisodeTest {
                 playCount = if (played) 1 else 0,
                 isFavorite = false,
                 played = played,
+                lastPlayedDate = lastPlayed,
                 key = "k",
                 itemId = UUID.randomUUID(),
             ),
@@ -88,5 +91,55 @@ class NextEpisodeTest {
     @Test
     fun allWatchedGivesNothing() {
         assertNull(NextEpisode.choose(listOf(ep(1, 1, played = true), ep(1, 2, played = true))))
+    }
+
+    private val lastWeek = LocalDateTime.of(2026, 11, 27, 20, 0)
+    private val today = LocalDateTime.of(2026, 12, 4, 20, 0)
+
+    @Test
+    fun rewatchingAFinishedShowResumesTheEpisodeYouWentBackTo() {
+        // Finished all 10 last week, went back to E3 today and stopped half way
+        val eps =
+            (1..10).map { n ->
+                if (n == 3) ep(1, n, played = true, ticks = 9_000_000_000L, lastPlayed = today) else ep(1, n, played = true, lastPlayed = lastWeek)
+            }
+        assertEquals("S1E3", NextEpisode.choose(eps)?.name)
+    }
+
+    @Test
+    fun finishingARewatchedEpisodeOffersTheOneRightAfter() {
+        // Far into the show (E1 to E8 of 12), went back and finished E3 today: next is E4, not E9
+        val eps =
+            (1..12).map { n ->
+                when {
+                    n == 3 -> ep(1, n, played = true, lastPlayed = today)
+                    n <= 8 -> ep(1, n, played = true, lastPlayed = lastWeek)
+                    else -> ep(1, n)
+                }
+            }
+        assertEquals("S1E4", NextEpisode.choose(eps)?.name)
+    }
+
+    @Test
+    fun episodesMarkedWatchedTogetherAreNotARewatch() {
+        // A batch marked watched a few seconds apart, in any order: still the first unwatched one
+        val eps =
+            (1..6).map { n ->
+                if (n <= 4) ep(1, n, played = true, lastPlayed = today.plusSeconds((5 - n).toLong())) else ep(1, n)
+            }
+        assertEquals("S1E5", NextEpisode.choose(eps)?.name)
+    }
+
+    @Test
+    fun rewatchReachingTheFurthestEpisodeCarriesOn() {
+        val eps =
+            (1..6).map { n ->
+                when {
+                    n == 4 -> ep(1, n, played = true, lastPlayed = today)
+                    n < 4 -> ep(1, n, played = true, lastPlayed = lastWeek)
+                    else -> ep(1, n)
+                }
+            }
+        assertEquals("S1E5", NextEpisode.choose(eps)?.name)
     }
 }
