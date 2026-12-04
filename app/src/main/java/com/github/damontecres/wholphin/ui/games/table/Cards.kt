@@ -3,7 +3,7 @@ package com.github.damontecres.wholphin.ui.games.table
 import kotlin.random.Random
 
 /*
- * The card games played at the Table (Hearts, Spades, Crazy Eights, Rummy, Go Fish, Hold'em) all speak this
+ * The card games played at the Table (Hearts, Spades, Crazy Eights, Rummy, Go Fish, Hold'em, Blackjack) all speak this
  * shape, so the TV table, the phones and Glowfin's players work the same way for every game.
  *
  * Each seat holds a hand. When it's a seat's turn the game says what it can do: which cards it may pick and which
@@ -40,6 +40,8 @@ data class TableCenter(
     val melds: List<List<Card>> = emptyList(),
     /** A short line, like "Suit is now ♥" or "Pot 340" */
     val label: String = "",
+    /** Face-down cards after [shared] (the dealer's hidden card in Blackjack) */
+    val hidden: Int = 0,
     /** Cards turned face up in front of seats (Hold'em at the showdown) */
     val reveal: Map<Int, List<Card>> = emptyMap(),
 )

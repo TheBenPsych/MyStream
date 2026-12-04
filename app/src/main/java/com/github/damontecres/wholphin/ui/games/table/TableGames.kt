@@ -241,6 +241,24 @@ enum class TableGame(
         seatsStart = 6,
         kids = false,
     ),
+    BLACKJACK(
+        "Blackjack",
+        "Card game",
+        "1 to 6 players",
+        "About 20 min",
+        "Get closer to 21 than the dealer without going over. Pretend chips only. No money anywhere.",
+        listOf(
+            "Everyone starts with 1,000 pretend chips and bets each hand. Glowfin deals.",
+            "Hit takes a card, Stand stops. Double or Split on your first two cards.",
+            "Blackjack pays 3 to 2. After 15 hands, most chips wins.",
+        ),
+        true,
+        listOf(Color(0xFFB45309), Color(0xFF451A03)),
+        seatsMin = 1,
+        seatsMax = 6,
+        seatsStart = 4,
+        kids = false,
+    ),
     ;
 
     /** Card games where phones hold the hands (they have their own lobby with seats) */
@@ -252,7 +270,7 @@ enum class TableGame(
         fun of(name: String): TableGame? = entries.firstOrNull { it.name == name }
 
         /** The Table tab's rows */
-        val cardGames: List<TableGame> get() = listOf(HEARTS, SPADES, CRAZY_EIGHTS, RUMMY, GO_FISH, HOLDEM, SOLITAIRE)
+        val cardGames: List<TableGame> get() = listOf(HEARTS, SPADES, CRAZY_EIGHTS, RUMMY, GO_FISH, HOLDEM, BLACKJACK, SOLITAIRE)
         val boardGames: List<TableGame> get() = listOf(CHECKERS, CHESS, FOUR_ROW, FIVE_DICE)
     }
 }

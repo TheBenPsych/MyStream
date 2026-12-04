@@ -61,6 +61,7 @@ internal fun gameCover(key: String): Int? =
         "TABLE_RUMMY" -> R.drawable.game_cover_table_rummy
         "TABLE_GO_FISH" -> R.drawable.game_cover_table_go_fish
         "TABLE_HOLDEM" -> R.drawable.game_cover_table_holdem
+        "TABLE_BLACKJACK" -> R.drawable.game_cover_table_blackjack
         "SURPRISE" -> R.drawable.game_cover_surprise
         else -> null
     }
