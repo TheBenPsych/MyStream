@@ -72,6 +72,7 @@ import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
 import com.github.damontecres.wholphin.ui.detail.title.titleDetails
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.door.progress
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -495,6 +496,8 @@ private fun EpisodesSection(
     // Down from the tabs lands on the season you're on (the line remembers it)
     val seasonRow = rememberLazyListState(initialFirstVisibleItemIndex = (seasonIndex - 1).coerceAtLeast(0))
     val selectedSeason = remember { FocusRequester() }
+    // The tab bar rule: Down from the season words goes onto the episodes
+    val episodesRow = remember { FocusRequester() }
     Column(Modifier.fillMaxWidth()) {
         LazyRow(
             state = seasonRow,
@@ -504,6 +507,7 @@ private fun EpisodesSection(
             modifier =
                 Modifier
                     .padding(bottom = if (wide) 8.dp else 10.dp)
+                    .tabLineDown(if (wide) episodesRow else null)
                     .focusRestorer(selectedSeason),
         ) {
             itemsIndexed(seasons, key = { index, _ -> "season-$index" }) { index, season ->
@@ -548,6 +552,7 @@ private fun EpisodesSection(
                 state = rowState,
                 contentPadding = PaddingValues(horizontal = side),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.focusRequester(episodesRow),
             ) {
                 itemsIndexed(shownEpisodes, key = { _, it -> it.id.toString() }) { _, ep ->
                     EpisodeCard(

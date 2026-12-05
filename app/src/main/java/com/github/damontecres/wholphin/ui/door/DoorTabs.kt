@@ -27,6 +27,7 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
@@ -49,6 +50,8 @@ fun DoorTabs(
     sections: List<DoorSection>,
     wide: Boolean,
     modifier: Modifier = Modifier,
+    /** Where Down goes: the page under the tabs (the tab bar rule, see [tabLineDown]) */
+    down: FocusRequester? = null,
 ) {
     val picked = remember(sections) { sections.associate { it.key to FocusRequester() } }
     val on = sections.firstOrNull { it.key == state.section } ?: sections.firstOrNull()
@@ -59,6 +62,7 @@ fun DoorTabs(
         modifier =
             modifier
                 .fillMaxWidth()
+                .tabLineDown(down)
                 .then(on?.let { picked[it.key] }?.let { Modifier.focusRestorer(it) } ?: Modifier),
     ) {
         itemsIndexed(sections, key = { _, it -> it.key }) { _, section ->

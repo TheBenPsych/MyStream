@@ -84,6 +84,7 @@ import com.github.damontecres.wholphin.ui.door.DoorTag
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.RemoteShortcuts
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.onMain
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
@@ -530,6 +531,7 @@ fun SearchPage(
             }
         } else if (isTv) {
             BackHandler(tucked) { untuck() }
+            val resultsEntry = remember { FocusRequester() }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val overlap = LocalTopBarOverlap.current
                 // + 26dp for the score icons under the year and time (Ben 2026-11-24)
@@ -586,6 +588,8 @@ fun SearchPage(
                         Modifier
                             .fillMaxWidth()
                             .padding(start = BenflixSpace.tvEdge, end = CLOCK_ROOM, top = BOX_TOP)
+                            // The tab bar rule: with results showing, Down from the box or the kind pills goes into them
+                            .tabLineDown(if (tucked) resultsEntry else null)
                             .onPreviewKeyEvent { event ->
                                 // Up from the box or the kind pills brings the letters back
                                 if (tucked && event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
@@ -670,6 +674,7 @@ fun SearchPage(
                     Modifier
                         .fillMaxSize()
                         .padding(top = resultsTop)
+                        .focusRequester(resultsEntry)
                         .onFocusChanged {
                             resultsFocused = it.hasFocus
                             if (it.hasFocus) inResults = true

@@ -62,6 +62,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.detail.title.ScoreIcons
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
 import com.github.damontecres.wholphin.ui.door.DoorTab
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.preferences.GlowfinSettingRow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -527,10 +528,12 @@ internal fun RequestsPillBar(
     onWaiting: () -> Unit,
     wide: Boolean,
     modifier: Modifier = Modifier,
+    /** Where Down goes from the bar's last line: the tab's page (the tab bar rule, see [tabLineDown]) */
+    down: FocusRequester? = null,
 ) {
     val picked = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
     if (GlowfinTheme.calm) {
-        CalmRequestsBar(tabs, selected, onTab, showSearch, showFilters, waitingCount, onWaiting, wide, picked, modifier)
+        CalmRequestsBar(tabs, selected, onTab, showSearch, showFilters, waitingCount, onWaiting, wide, picked, modifier, down)
         return
     }
     LazyRow(
@@ -540,6 +543,7 @@ internal fun RequestsPillBar(
         modifier =
             modifier
                 .fillMaxWidth()
+                .tabLineDown(down)
                 .then(picked.getOrNull(selected)?.let { Modifier.focusRestorer(it) } ?: Modifier),
     ) {
         itemsIndexed(tabs, key = { i, _ -> "tab-$i" }) { i, label ->
@@ -580,9 +584,14 @@ private fun CalmRequestsBar(
     wide: Boolean,
     picked: List<FocusRequester>,
     modifier: Modifier,
+    down: FocusRequester?,
 ) {
     val edge = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
     val waiting = waitingCount?.takeIf { it > 0 }
+    val hasTools = showSearch || showFilters || waiting != null
+    // The tab bar rule: Down from the tabs goes to the quiet Search / Filters line, and Down from that line goes
+    // into the tab's page (Ben 2026-12-04: Down from Search used to get stuck)
+    val tools = remember { FocusRequester() }
     Column(modifier.fillMaxWidth()) {
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
@@ -591,6 +600,7 @@ private fun CalmRequestsBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .tabLineDown(if (hasTools) tools else down)
                     .then(picked.getOrNull(selected)?.let { Modifier.focusRestorer(it) } ?: Modifier),
         ) {
             itemsIndexed(tabs, key = { i, _ -> "tab-$i" }) { i, label ->
@@ -603,11 +613,15 @@ private fun CalmRequestsBar(
                 )
             }
         }
-        if (showSearch || showFilters || waiting != null) {
+        if (hasTools) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 4.dp else 2.dp),
-                modifier = Modifier.padding(start = (edge - 10.dp).coerceAtLeast(0.dp), top = 2.dp),
+                modifier =
+                    Modifier
+                        .padding(start = (edge - 10.dp).coerceAtLeast(0.dp), top = 2.dp)
+                        .tabLineDown(down)
+                        .focusRequester(tools),
             ) {
                 if (showSearch) QuietWord("Search", null, wide, RequestsSearch::ask)
                 if (showFilters) QuietWord("Filters", null, wide, RequestsFilters::ask)

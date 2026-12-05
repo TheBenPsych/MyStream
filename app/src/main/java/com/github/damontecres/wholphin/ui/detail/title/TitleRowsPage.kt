@@ -60,6 +60,7 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -130,6 +131,7 @@ internal fun WideRowsTitlePage(
     val side = if (isTv) TitleTvSide else BenflixSpace.tvEdge
     val firstButton = remember { FocusRequester() }
     val selectedTab = remember { FocusRequester() }
+    val tabBody = remember { FocusRequester() }
     var focusedButton by remember { mutableStateOf<Int?>(null) }
     // The tab you're on is kept by name, so a tab that turns up later (Watch order fills in) doesn't move you
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -248,11 +250,13 @@ internal fun WideRowsTitlePage(
                 wide = true,
                 selected = selectedTab,
                 modifier = Modifier.padding(start = side - 14.dp, end = side, top = CALM_TABS_TOP),
+                down = tabBody,
             )
             Box(
                 Modifier
                     .padding(top = CALM_BODY_TOP)
-                    .fillMaxSize(),
+                    .fillMaxSize()
+                    .focusRequester(tabBody),
             ) {
                 androidx.compose.runtime.key(sections.getOrNull(tab)?.name) {
                     val section = sections.getOrNull(tab)
@@ -470,11 +474,13 @@ internal fun CalmTabLine(
     wide: Boolean,
     selected: FocusRequester,
     modifier: Modifier = Modifier,
+    /** Where Down goes: the open tab's content (the tab bar rule, see [tabLineDown]) */
+    down: FocusRequester? = null,
 ) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         contentPadding = if (wide) PaddingValues(0.dp) else PaddingValues(horizontal = BenflixSpace.phoneEdge - 14.dp),
-        modifier = modifier.fillMaxWidth().focusRestorer(selected),
+        modifier = modifier.fillMaxWidth().tabLineDown(down).focusRestorer(selected),
     ) {
         itemsIndexed(tabs, key = { _, it -> it.name }) { index, t ->
             CalmWordTab(
