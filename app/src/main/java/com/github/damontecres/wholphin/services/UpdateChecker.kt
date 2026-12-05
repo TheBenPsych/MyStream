@@ -883,8 +883,7 @@ private const val ANDROID_SAFETY_MARGIN_BYTES = 500L * 1024 * 1024
  * How much free room to ask Android for right before installing: Android's copy and the unpacked app
  * (twice the file), on top of the margin Android keeps free for itself.
  */
-fun installRoomWanted(apkBytes: Long): Long =
-    (if (apkBytes > 0) apkBytes else TYPICAL_UPDATE_BYTES) * 2 + ANDROID_SAFETY_MARGIN_BYTES
+fun installRoomWanted(apkBytes: Long): Long = (if (apkBytes > 0) apkBytes else TYPICAL_UPDATE_BYTES) * 2 + ANDROID_SAFETY_MARGIN_BYTES
 
 /** True when a download stopped because the storage is full */
 fun isOutOfSpace(ex: Throwable?): Boolean {
