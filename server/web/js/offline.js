@@ -18,7 +18,32 @@
   const abs = (rel) => new URL(rel, location.href).href;
   const withKey = (url) => url + (url.includes("?") ? "&" : "?") + "api_key=" + enc(B.me.token);
   let known = [];   // what the app has, kept fresh by its change notes
-  const refresh = async () => { known = can() ? await D.list().catch(() => []) : []; return known; };
+  const refresh = async () => { known = can() ? await D.list().catch(() => []) : []; syncSpots(); return known; };
+  // Batch list 1 (A2): where you got to in a download while offline reaches Tower once you're back,
+  // so Continue watching and the TV pick up there. Never overwrites something newer watched elsewhere.
+  const plainId = (x) => String(x || "").replace(/-/g, "").toLowerCase();
+  let syncing = false;
+  const syncSpots = async () => {
+    if (syncing || !can() || !D.sent) return;
+    syncing = true;
+    try {
+      for (const m of known.filter((x) => x.unsent && (!x.userId || plainId(x.userId) === plainId(B.me.id)))) {
+        const u = m.unsent, when = new Date(u.at).toISOString();
+        const it = await B.jf("GET", `/Users/${B.uid()}/Items/${m.id}`).catch((e) => (e && e.status === 404 ? "gone" : null));
+        if (!it) break;   // Tower can't be reached right now: try again next time
+        const last = it !== "gone" && it.UserData && it.UserData.LastPlayedDate ? Date.parse(it.UserData.LastPlayedDate) : 0;
+        if (it !== "gone" && !(last > u.at + 5000)) {
+          const ok = await (u.done
+            ? B.jf("POST", `/UserPlayedItems/${m.id}?userId=${B.uid()}&datePlayed=${enc(when)}`)
+            : B.jf("POST", `/UserItems/${m.id}/UserData?userId=${B.uid()}`, { PlaybackPositionTicks: Math.round(u.pos * B.TICKS), LastPlayedDate: when })).then(() => true, () => false);
+          if (!ok) break;
+        }
+        await D.sent(m.id, u.at).catch(() => {});
+        delete m.unsent;
+      }
+    } finally { syncing = false; }
+  };
+  window.addEventListener("online", () => { if (can()) refresh(); });
   const have = (id) => known.find((m) => m.id === id);
   if (D) {
     D.onChange((m) => {

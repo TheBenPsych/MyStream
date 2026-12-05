@@ -210,6 +210,15 @@ function setPosition(id, seconds, done) {
   if (!m) return;
   m.position = Math.max(0, Number(seconds) || 0);
   if (done) { m.watched = true; m.position = 0; }
+  // Batch list 1 (A2): waits here until the Glowfin page is back online and tells Tower
+  m.unsent = { pos: done ? 0 : m.position, done: !!done, at: Date.now() };
+  saveMeta(m);
+}
+// Tower heard this spot (only clears it if nothing newer was watched since)
+function markSent(id, at) {
+  const m = jobs.get(id);
+  if (!m || !m.unsent || m.unsent.at !== Number(at)) return;
+  delete m.unsent;
   saveMeta(m);
 }
 
@@ -244,7 +253,7 @@ function serve() {
   });
 }
 
-module.exports = {
+module.exports = { markSent,
   registerScheme,
   init(opts) { allowed = opts.allowed; notify = opts.notify; try { fs.mkdirSync(ROOT, { recursive: true }); } catch (e) { /* shown later as a failed download */ } loadAll(); serve(); },
   start, remove, list, setPosition,

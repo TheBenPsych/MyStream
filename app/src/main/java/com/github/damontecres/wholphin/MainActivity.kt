@@ -113,6 +113,10 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var malSync: com.github.damontecres.wholphin.services.MalSync
 
+    /** Benflix (A2): watch spots that didn't reach Tower yet (offline downloads, dropped Wi-Fi) */
+    @Inject
+    lateinit var watchProgressQueue: com.github.damontecres.wholphin.services.WatchProgressQueue
+
     /** Benflix: counts real watch time for the monthly and yearly stats */
     @Inject
     lateinit var watchTime: com.github.damontecres.wholphin.services.BenflixWatchTime

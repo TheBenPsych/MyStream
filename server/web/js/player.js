@@ -934,8 +934,13 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     stopped = true;
     const pos = Math.round(v.currentTime * B.TICKS);
     const len = v.duration > 0 ? v.duration : dur;
-    if (len > 0 && v.currentTime / len >= 0.9) forgetKept();
-    report("/Stopped", { PositionTicks: pos }).then(() => copyToAlso(pos, len));
+    // Batch list 1 (A1): stopped while the end credits roll = watched, so it leaves Continue watching
+    const credits = len > 0 ? tidySegments(segments, len).find((s) => s.type === "Outro") : null;
+    const inCredits = !!credits && v.currentTime >= credits.start && v.currentTime / len < 0.9;
+    if (len > 0 && (inCredits || v.currentTime / len >= 0.9)) forgetKept();
+    report("/Stopped", { PositionTicks: pos })
+      .then(() => inCredits && B.me && B.jf("POST", `/UserPlayedItems/${it.Id}?userId=${B.uid()}`).catch(() => B.jf("POST", `/Users/${B.uid()}/PlayedItems/${it.Id}`)).catch(() => {}))
+      .then(() => copyToAlso(inCredits ? Math.round(len * B.TICKS) : pos, len));
     if (method !== "DirectPlay" && B.me) B.jf("DELETE", `/Videos/ActiveEncodings?deviceId=${enc("benflix-web-" + B.me.device)}&playSessionId=${enc(playSession || "")}`).catch(() => {});
     WT.send();
     if (hls) hls.destroy();

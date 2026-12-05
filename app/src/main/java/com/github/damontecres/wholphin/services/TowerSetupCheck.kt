@@ -67,7 +67,7 @@ class TowerSetupCheck
              * Bump this (and SETUP_VERSION in server/benflix-games-helper.py, and SETUP_NEEDED in web server.js)
              * whenever a change only works after the setup command runs again, and say what it is in [WAITING].
              */
-            const val SETUP_NEEDED = 20
+            const val SETUP_NEEDED = 21
 
             /** For each setup number, what starts working once Tower has it */
             val WAITING: Map<Int, List<String>> =
@@ -152,6 +152,10 @@ class TowerSetupCheck
                     20 to
                         listOf(
                             "Harbor: books, audiobook checks, just this song, playlists, follows and Drop folders",
+                        ),
+                    21 to
+                        listOf(
+                            "TV sound and word subtitles: Tower fixes DTS-only sound and picture subtitles at night",
                         ),
                 )
 
