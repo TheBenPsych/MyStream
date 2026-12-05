@@ -291,6 +291,12 @@ fun MusicCollectionPage(
                         onHeart = viewModel::toggleAlbumFavourite,
                         onMore = { pageMenu = true },
                         editing = editing,
+                        onSaveOnPhone =
+                            if (!isTv && songs.isNotEmpty() && kind != CollectionKind.SONGS && kind != CollectionKind.LIKED && !state.catalogue) {
+                                { actions.download(songs) }
+                            } else {
+                                null
+                            },
                     )
                 }
                 if (tools && !editing) {
@@ -655,6 +661,8 @@ private fun CollectionHero(
     onHeart: () -> Unit,
     onMore: () -> Unit,
     editing: Boolean,
+    /** Batch list 3 (J2): phones save the whole album or playlist for listening offline */
+    onSaveOnPhone: (() -> Unit)? = null,
 ) {
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
@@ -736,6 +744,7 @@ private fun CollectionHero(
                 modifier = Modifier.focusRequester(playFocus),
             )
             MusicButton(null, BenflixIcon.SHUFFLE, onClick = onShuffle)
+            if (onSaveOnPhone != null && !editing) MusicButton("Save on phone", BenflixIcon.DOWNLOAD, onClick = onSaveOnPhone)
             if (state.kind == CollectionKind.ALBUM && item != null) {
                 MusicButton(
                     label = null,
@@ -1035,7 +1044,7 @@ private fun SongTools(
             }
             if (find.isNotBlank()) item(key = "clear") { MusicButton(null, BenflixIcon.CLOSE, onClick = onClearFind) }
             item(key = "sort") { MusicButton("Sort: $sort", BenflixIcon.LIST, onClick = onSort) }
-            if (onDownloadAll != null) item(key = "dl") { MusicButton("Download all", BenflixIcon.DOWNLOAD, onClick = onDownloadAll) }
+            if (onDownloadAll != null) item(key = "dl") { MusicButton("Save on phone", BenflixIcon.DOWNLOAD, onClick = onDownloadAll) }
         }
     }
 }

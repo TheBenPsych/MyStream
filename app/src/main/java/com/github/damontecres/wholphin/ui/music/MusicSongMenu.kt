@@ -83,7 +83,13 @@ class MusicActionsViewModel
         }
 
         /** Benflix on phones: save songs for listening with no internet (Wi-Fi only, like movies) */
-        fun download(songs: List<BaseItem>) = viewModelScope.launchIO { downloads.startAll(songs) }
+        fun download(songs: List<BaseItem>) =
+            viewModelScope.launchIO {
+                downloads.startAll(songs)
+                // Batch list 3 (J2): say so, since the page itself doesn't change
+                val n = songs.count { it.type == org.jellyfin.sdk.model.api.BaseItemKind.AUDIO }
+                if (n > 1) showToast(context, "Saving $n songs on this phone. They play with no internet, from Downloads too.")
+            }
 
         fun removeDownload(song: BaseItem) = downloads.delete(song.id)
 
