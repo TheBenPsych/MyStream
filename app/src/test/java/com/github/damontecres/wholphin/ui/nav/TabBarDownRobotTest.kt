@@ -135,6 +135,10 @@ class TabBarDownRobotTest {
     @Test
     fun requestsPills_otherTheme() = requests(SlateLook, wholePageOneBox = true)
 
+    /** The app frame as it was before the tab bar rule (the page wasn't one focus group): Requests must hold up anyway */
+    @Test
+    fun requestsTabsAndSearchLine_oldFrame() = requests(CalmLook, wholePageOneBox = false, oldFrame = true)
+
     @Test
     fun titlePageTabs() {
         GlowfinTheme.look = CalmLook
@@ -202,9 +206,10 @@ class TabBarDownRobotTest {
     private fun requests(
         look: ThemeLook,
         wholePageOneBox: Boolean,
+        oldFrame: Boolean = false,
     ) {
         GlowfinTheme.look = look
-        walk("Requests tabs (${if (wholePageOneBox) "page from the top" else "rows in a box"})") {
+        walk("Requests tabs (${if (wholePageOneBox) "page from the top" else "rows in a box"})", oldFrame) {
             var selected by remember { mutableIntStateOf(2) }
             val page = remember { FocusRequester() }
             RequestsTvLayout(
@@ -228,9 +233,10 @@ class TabBarDownRobotTest {
      */
     private fun walk(
         name: String,
+        oldFrame: Boolean = false,
         page: @Composable () -> Unit,
     ) {
-        rule.setContent { AppFrame(page) }
+        rule.setContent { AppFrame(oldFrame, page) }
         rule.waitForIdle()
         val buttons = barButtons()
         assertTrue("$name: found no tabs to try", buttons.isNotEmpty())
@@ -321,14 +327,26 @@ class TabBarDownRobotTest {
 
 // ---------- stand-ins for the app's frame and its pages ----------
 
-/** The app's frame on TV: the side menu, then the page with the header (clock row) laid over its top */
+/**
+ * The app's frame on TV (like NavDrawer): the side menu, then the page with the header (clock row) laid over its top.
+ * The page is one focus group that remembers where you were; [oldFrame] leaves the group out, as it was before.
+ */
 @Composable
-private fun AppFrame(page: @Composable () -> Unit) {
+private fun AppFrame(
+    oldFrame: Boolean,
+    page: @Composable () -> Unit,
+) {
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(56.dp).fillMaxHeight().focusGroup()) {
             repeat(4) { FakeButton("rail-$it", 40, 40) }
         }
-        Box(Modifier.weight(1f).fillMaxHeight().focusRestorer()) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .focusRestorer()
+                .then(if (oldFrame) Modifier else Modifier.focusGroup()),
+        ) {
             CompositionLocalProvider(LocalTopBarOverlap provides 68.dp) {
                 Box(Modifier.fillMaxSize()) {
                     page()

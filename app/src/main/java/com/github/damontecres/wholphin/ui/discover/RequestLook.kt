@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -592,7 +593,8 @@ private fun CalmRequestsBar(
     // The tab bar rule: Down from the tabs goes to the quiet Search / Filters line, and Down from that line goes
     // into the tab's page (Ben 2026-12-04: Down from Search used to get stuck)
     val tools = remember { FocusRequester() }
-    Column(modifier.fillMaxWidth()) {
+    // (one focus group for both lines, so the buttons never pick up the page's own way of putting the remote back)
+    Column(modifier.fillMaxWidth().focusGroup()) {
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
             contentPadding = PaddingValues(horizontal = edge),

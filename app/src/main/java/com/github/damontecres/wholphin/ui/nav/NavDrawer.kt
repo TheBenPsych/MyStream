@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.nav
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1061,7 +1062,11 @@ fun NavDrawer(
                 // (the page that is fading away never speaks for the page showing now)
                 .onFocusChanged { if (it.hasFocus || isTop()) railControl.contentFocused = it.hasFocus }
                 .focusRequester(contentFocus)
-                .focusRestorer(),
+                .focusRestorer()
+                // The tab bar rule (Ben 2026-12-04): the page is ONE focus group. Without it, "put the remote back
+                // where it was" leaked onto every box of every page, so moving Down into a page's rows could bounce
+                // the remote straight back to the tab or button it came from (Requests' Search line).
+                .focusGroup(),
         ) {
             CompositionLocalProvider(
                 LocalRailBleed provides if (alwaysOpen) 0.dp else railWidth,

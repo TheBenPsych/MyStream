@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.discover
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -1726,7 +1728,15 @@ internal fun RequestsTvLayout(
     // Calm R1: the quiet Search / Filters / waiting line sits under the tabs, so the page starts a line lower
     val tools = if (GlowfinTheme.calm) CALM_TOOLS_LINE else 0.dp
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().focusRequester(page)) {
+        // The page is its own focus group that remembers where you were in it (like the Movies tabs' pages), so
+        // the remote going into it never bounces back to the tabs
+        Box(
+            Modifier
+                .fillMaxSize()
+                .focusRequester(page)
+                .focusRestorer()
+                .focusGroup(),
+        ) {
             content(overlap + tools)
         }
         RequestsPillBar(
