@@ -150,6 +150,8 @@ class UpdateViewModel
                             try {
                                 _bytesDownloaded.value = 0L
                                 val uri = updater.downloadRelease(release, this@UpdateViewModel)
+                                // Free room first, or Android says "There was a problem parsing the package"
+                                updater.makeRoomForInstall(uri)
                                 // The page opens the installer from the screen (see InstallUpdatePage)
                                 _state.update {
                                     it.copy(
@@ -195,7 +197,11 @@ class UpdateViewModel
 
         /** Open the installer again for the file that's already downloaded, no need to download it twice */
         fun installDownloaded() {
-            _state.update { it.copy(installRequest = it.installRequest + 1, installNote = null) }
+            viewModelScope.launchIO {
+                // Free room first, or Android says "There was a problem parsing the package"
+                updater.makeRoomForInstall(_state.value.downloadedUri)
+                _state.update { it.copy(installRequest = it.installRequest + 1, installNote = null) }
+            }
         }
 
         /** How many times Android's install screen closed and this version was still the one running */
@@ -508,7 +514,7 @@ private const val INSTALLER_CHECK_MS = 6_000L
 private const val INSTALLER_REOPEN_GAP_MS = 10_000L
 
 /** Under this much free room, warn that the update may not fit (Android needs a second copy to install it) */
-private const val LOW_SPACE_MB = 400L
+private const val LOW_SPACE_MB = 650L
 
 /** When the install screen was last opened (since the TV or phone started) */
 private var lastInstallerOpenAt = 0L

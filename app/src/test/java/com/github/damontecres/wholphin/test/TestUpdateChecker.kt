@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.test
 import com.github.damontecres.wholphin.services.NotEnoughRoomException
 import com.github.damontecres.wholphin.services.getDownloadUrl
 import com.github.damontecres.wholphin.services.isOutOfSpace
+import com.github.damontecres.wholphin.services.installRoomWanted
 import com.github.damontecres.wholphin.services.updateRoomNeeded
 import com.github.damontecres.wholphin.ui.setup.installFailedNote
 import kotlinx.serialization.json.Json
@@ -97,6 +98,13 @@ class TestUpdateChecker {
         Assert.assertEquals(132 * mb, updateRoomNeeded(44 * mb))
         // Size unknown: assume a typical update
         Assert.assertEquals(150 * mb, updateRoomNeeded(-1L))
+    }
+
+    @Test
+    fun `Before installing, ask for two copies plus Android's own margin`() {
+        val mb = 1024L * 1024
+        Assert.assertEquals(588 * mb, installRoomWanted(44 * mb))
+        Assert.assertEquals(600 * mb, installRoomWanted(-1L))
     }
 
     @Test
