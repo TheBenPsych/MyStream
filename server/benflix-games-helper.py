@@ -140,6 +140,11 @@ try:  # Batch list 1 (D2): an app that stops answering gets one restart by itsel
 except ImportError:
     unstick = None
 
+try:  # Batch list 2 (H1): unused app versions cleared at night, app logs kept small, warning when docker.img fills
+    import benflix_dockerspace as dockerspace
+except ImportError:
+    dockerspace = None
+
 ROMM_URL = os.environ.get("ROMM_URL", "http://127.0.0.1:8095").rstrip("/")
 ROMM_AUTH = "Basic " + base64.b64encode(
     f"{os.environ.get('ROMM_USER', '')}:{os.environ.get('ROMM_PASS', '')}".encode()
@@ -257,7 +262,7 @@ BOOK_PAGE_RULES = "script-src 'none'; object-src 'none'; base-uri 'self'; form-a
 
 # Benflix: bump this (and SETUP_NEEDED in the app's TowerSetupCheck.kt and web server.js) whenever a change only
 # starts working after Ben runs the setup command on Tower again. Older helpers say 0 (they don't send it).
-SETUP_VERSION = 22
+SETUP_VERSION = 23
 # 2026-11-16: autosetup now also syncs Recyclarr settings from GitHub (this line makes Tower pick that up)
 # 2026-11-16: autosetup now also syncs Benflix custom formats (files.txt) for English or original audio only
 # 2026-11-21: autosetup now also keeps Harbor on its newest build
@@ -3018,6 +3023,8 @@ if __name__ == "__main__":
         )
     if unstick is not None and tools is not None:
         unstick.start(tools, keeper)
+    if dockerspace is not None and tools is not None:
+        dockerspace.start(tools, keeper)
     if nightwatch is not None:
         nightwatch.start(
             jellyfin_call,

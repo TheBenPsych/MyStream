@@ -67,7 +67,7 @@ class TowerSetupCheck
              * Bump this (and SETUP_VERSION in server/benflix-games-helper.py, and SETUP_NEEDED in web server.js)
              * whenever a change only works after the setup command runs again, and say what it is in [WAITING].
              */
-            const val SETUP_NEEDED = 22
+            const val SETUP_NEEDED = 23
 
             /** For each setup number, what starts working once Tower has it */
             val WAITING: Map<Int, List<String>> =
@@ -161,6 +161,10 @@ class TowerSetupCheck
                         listOf(
                             "Night jobs run on your own clock, not 5 hours early",
                             "Stuck apps: an app that stops answering gets one restart by itself",
+                        ),
+                    23 to
+                        listOf(
+                            "App space: old app versions cleared at night, app logs kept under 50 MB, a warning at 80% full",
                         ),
                 )
 
