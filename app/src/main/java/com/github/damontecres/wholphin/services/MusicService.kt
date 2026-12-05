@@ -286,6 +286,14 @@ class MusicService
                 .also {
                     it.addListener(MusicPlayerListener(it, _state))
                     it.addListener(BenflixMusicListener())
+                    // Batch list 1 (B1): fade between songs (off unless turned on)
+                    it.addListener(
+                        MusicFade(it, defaultScope) {
+                            userPreferencesService
+                                .getCurrent()
+                                .appPreferences.benflixPreferences.musicFadeOn
+                        },
+                    )
                 }
         }
 

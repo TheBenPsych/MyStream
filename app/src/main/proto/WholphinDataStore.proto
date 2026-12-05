@@ -323,6 +323,8 @@ message BenflixPreferences {
   bool videogames_look_off = 31;
   // Glowfin themes (Ben 2026-11-27): the look this person picked in Settings > Look > Theme
   GlowfinLook look = 32;
+  // Batch list 1 (B1): songs fade into each other (not within an album); off unless set
+  bool music_fade_on = 40;
 }
 
 // A Glowfin theme. Add new ones at the end; the app and browser share the short names in GlowfinTheme.kt

@@ -111,7 +111,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   const FIND = [
     ["Subtitles", "subtitle captions", "#/settings/watching"], ["Audio language", "audio language dub", "#/settings/watching"],
     ["Skip intros by themselves", "skip intro credits", "#/settings/watching"], ["Next episode by itself", "autoplay next episode", "#/settings/watching"],
-    ["Quality", "quality picture slow", "#/settings/picture"], ["Sounds", "sound volume notes music bars", "#/settings/picture"],
+    ["Quality", "quality picture slow", "#/settings/picture"], ["Sounds", "sound volume notes music bars fade songs gapless", "#/settings/picture"],
     ["Text size", "text size bigger zoom", "#/settings/look"], ["Password", "password", "#/settings/you"], ["Profile picture", "picture photo avatar", "#/settings/you"],
     ["Sign in a TV or phone", "code quick connect sign in tv phone", "#/settings/devices"], ["Install Glowfin", "install app", "#/settings/install"],
     ["Help and updates", "help update how", "#/settings/help"],
@@ -226,11 +226,13 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   if (g.id === "picture") {
     const q = [["auto", "Best (no limit)"], ["1080", "1080p"], ["720", "720p"], ["480", "480p (slow internet)"]];
     sp.innerHTML = setRow("Quality", "Lower it if videos keep stopping to load.", valBtn("quality", (q.find((x) => x[0] === (ws.quality || "auto")) || q[0])[1]))
-      + setRow("Music bars", "The towers of coloured squares that move with the music on Now playing.", valBtn("musicBars", ws.musicBarsOff ? "Off" : "On"));
+      + setRow("Music bars", "The towers of coloured squares that move with the music on Now playing.", valBtn("musicBars", ws.musicBarsOff ? "Off" : "On"))
+      + setRow("Fade between songs", "Songs fade into each other. Songs of one album still play straight on.", valBtn("musicFade", ws.musicFadeOn ? "On" : "Off"));
     sp.onclick = (e) => {
       const b = e.target.closest("[data-pick]"); if (!b) return;
       if (b.dataset.pick === "quality") pickFrom(b, q.map(([value, label]) => ({ value, label })), ws.quality || "auto", (v) => { B.setWebSetting("quality", v); B.render(); });
       if (b.dataset.pick === "musicBars") { B.setWebSetting("musicBarsOff", !ws.musicBarsOff); B.render(); }
+      if (b.dataset.pick === "musicFade") { B.setWebSetting("musicFadeOn", !ws.musicFadeOn); B.render(); }
     };
   }
   if (g.id === "look") {

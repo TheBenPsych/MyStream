@@ -230,7 +230,9 @@ class PlayerFactory
                     MediaExtensionStatus.MES_DISABLED -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
                     else -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                 }
-            val extractorsFactory = createExtractorsFactory()
+            // Batch list 1 (B1): no "always constant bitrate" for songs, so MP3s keep the gapless notes in their
+            // header (how much silence the encoder added) and albums play with no gaps between tracks
+            val extractorsFactory = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
             val renderersFactory: RenderersFactory =
                 WholphinRenderersFactory(context, false, musicTap = MusicSpectrum)
                     .setEnableDecoderFallback(true)

@@ -1157,6 +1157,9 @@
     <string name="benflix_fix_match">Wrong match? Fix it</string>
     <string name="benflix_music_bars">Music bars</string>
     <string name="benflix_music_bars_on">Colourful towers bounce along with the music on Now playing</string>
+    <string name="benflix_music_fade">Fade between songs</string>
+    <string name="benflix_music_fade_on">Songs fade into each other (songs of one album still play straight on)</string>
+    <string name="benflix_music_fade_off">Off: songs play straight on with no gap</string>
     <string name="benflix_haptics">Light buzz on taps</string>
     <string name="benflix_haptics_on">Your phone gives a little buzz when you tap a button</string>
     <string name="benflix_banner_previous">Previous</string>
