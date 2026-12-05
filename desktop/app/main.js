@@ -216,6 +216,7 @@ handle("glowfin:dl-list", trusted, () => D.list());
 handle("glowfin:dl-start", fromTower, (e, job) => D.start(job));
 handle("glowfin:dl-remove", trusted, (e, id) => D.remove(id));
 handle("glowfin:dl-position", trusted, (e, id, seconds, done) => D.setPosition(id, seconds, done));
+handle("glowfin:dl-sent", trusted, (e, id, at) => D.markSent(id, at));
 handle("glowfin:dl-open", trusted, (e, id) => { if (win) win.loadURL(D.PAGE + (/^[0-9a-f]{32}$/.test(String(id || "")) ? "#/play/" + id : "#/")); });
 handle("glowfin:find-tower", localOnly, () => findTower());
 handle("glowfin:connect", localOnly, async (e, typed) => {

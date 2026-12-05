@@ -108,6 +108,22 @@ class TrackActivityPlaybackListener(
     private var released = false
 
     /**
+     * Benflix (Batch list 1, A1): where this video's end credits start, or -1 when we don't know.
+     * Stopping once the credits are rolling counts as watched, so a movie or episode quit during the
+     * credits no longer stays in Continue watching.
+     */
+    @Volatile
+    private var creditsStartMs = -1L
+
+    /** Benflix: the end credits of [itemId] start at [startMs] (ignored for any other video) */
+    fun creditsStartAt(
+        itemId: UUID,
+        startMs: Long,
+    ) {
+        if (getState.invoke()?.itemId == itemId) creditsStartMs = startMs
+    }
+
+    /**
      * Reports "stopped" once. Call it before the player itself is released, since it reads the
      * position from the player (a released player can report 0, which would wipe the resume spot)
      */
@@ -120,17 +136,24 @@ class TrackActivityPlaybackListener(
         countWatched(false)
         BenflixWatchTime.instance?.flush(watchUser)
         val position = player.currentPosition.milliseconds
+        val durationMs = player.duration
+        // Benflix (A1): stopped while the end credits roll = watched (90% and up already counts)
+        val creditsAt = creditsStartMs
+        val inCredits =
+            creditsAt > 0 && durationMs > 0 &&
+                position.inWholeMilliseconds >= creditsAt &&
+                position.inWholeMilliseconds < durationMs * 9 / 10
+        val countedMs = if (inCredits) durationMs else position.inWholeMilliseconds
         // Benflix: a finished anime episode gets ticked off on AniList (if the person signed in)
         getState.invoke()?.let { state ->
             com.github.damontecres.wholphin.services.AniListSync.instance
-                ?.watched(state.itemId, position.inWholeMilliseconds, player.duration)
+                ?.watched(state.itemId, countedMs, durationMs)
         }
         val after = afterStopped
         afterStopped = null
         // Benflix (Idea Box 25): the people ticked under "Also counts for", read now before the player forgets them
         val alsoFor =
             com.github.damontecres.wholphin.services.AlsoCountsFor.chosen.value
-        val durationMs = player.duration
         com.github.damontecres.wholphin.services.DetailsPrefetch
             .playbackStopped()
         launch("reportPlaybackStopped") {
@@ -140,20 +163,39 @@ class TrackActivityPlaybackListener(
                     if (position < Duration.ZERO) {
                         Timber.w("Negative position when reporting playback stopped: %s", position)
                     }
-                    api.playStateApi.reportPlaybackStopped(
-                        PlaybackStopInfo(
-                            itemId = state.itemId,
-                            positionTicks = position.inWholeTicks.takeIf { it >= 0 },
-                            failed = false,
-                            playSessionId = state.playSessionId,
-                            liveStreamId = state.liveStreamId,
-                        ),
-                    )
+                    try {
+                        api.playStateApi.reportPlaybackStopped(
+                            PlaybackStopInfo(
+                                itemId = state.itemId,
+                                positionTicks = position.inWholeTicks.takeIf { it >= 0 },
+                                failed = false,
+                                playSessionId = state.playSessionId,
+                                liveStreamId = state.liveStreamId,
+                            ),
+                        )
+                    } catch (ex: Exception) {
+                        // Benflix (A2): Tower didn't hear "stopped" (Wi-Fi dropped?): keep the spot and send it later
+                        if (countWatchTime && state.liveStreamId == null && position.inWholeMilliseconds > 0) {
+                            com.github.damontecres.wholphin.services.WatchProgressQueue.instance?.let { queue ->
+                                queue.add(
+                                    queue.currentUserId(),
+                                    state.itemId,
+                                    position.inWholeMilliseconds,
+                                    inCredits || (durationMs > 0 && position.inWholeMilliseconds >= durationMs * 9 / 10),
+                                )
+                            }
+                        }
+                        throw ex
+                    }
+                    if (inCredits) {
+                        Timber.v("Stopped during the credits, marking ${state.itemId} watched")
+                        api.playStateApi.markPlayedItem(state.itemId)
+                    }
                     com.github.damontecres.wholphin.services.AlsoCountsFor.copyTo(
                         api = api,
                         people = alsoFor,
                         itemId = state.itemId,
-                        positionMs = position.inWholeMilliseconds,
+                        positionMs = countedMs,
                         durationMs = durationMs,
                     )
                 }

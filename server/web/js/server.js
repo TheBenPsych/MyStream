@@ -89,6 +89,8 @@ PAGES.drivemap = (el) => cardPage("drivemap", el);
 PAGES.updates = (el) => cardPage("updates", el);
 PAGES.groups = (el) => cardPage("groups", el);
 PAGES.convert = (el) => cardPage("convert", el);
+// Batch list 1 (A3 + A4, benflix_tvready.py): a sound track every TV plays, word subtitles from picture ones
+PAGES.tvready = (el) => cardPage("tvready", el);
 PAGES.jellyfin = (el) => cardPage("jellyfin", el);
 // Server > Health (Ben's picks, 2026-11-22, benflix_health.py): Tower's parts, the black box, the crash notebook and
 // the changes diary, all as Tower cards on one page
@@ -103,7 +105,7 @@ const TOOL_GROUPS = [
   { id: "tlib", label: "Library", icon: "film", line: "The library checkup, posters and better copies", subs: [["tidy", "Checkup"], ["animemovies", "Anime movies"], ["onepace", "One Pace"], ["specialsbonus", "Specials & bonus"], ["groups", "Skipped groups"], ["posters", "Fix posters"], ["find", "Find copies"], ["playtest", "Play test"]] },
   { id: "tdl", label: "Downloads", icon: "dl", line: "What's downloading, and stuck ones", subs: [["downloads", "Downloads"]] },
   { id: "tppl", label: "People", icon: "user", line: "Messages, Glowfin versions, Kids ratings and Kids games", subs: [["messages", "Messages"], ["versions", "Versions"], ["kidsratings", "Kids ratings"], ["kidsgames", "Kids games"]] },
-  { id: "tfix", label: "Playback fixes", icon: "play", line: "Tidy track names, games that didn't start, converting", subs: [["tracks", "Track names"], ["gameproblems", "Games that didn't start"], ["convert", "Converting"]] },
+  { id: "tfix", label: "Playback fixes", icon: "play", line: "Tidy track names, games that didn't start, converting", subs: [["tracks", "Track names"], ["gameproblems", "Games that didn't start"], ["convert", "Converting"], ["tvready", "TV sound and subtitles"]] },
   { id: "ttower", label: "Tower", icon: "server", line: "Setup command, apps, drive health, jobs, safety copy, away check", subs: [["setup", "Setup command"], ["apps", "Apps"], ["drives", "Drive health"], ["drivemap", "What's on each drive"], ["updates", "Night updates"], ["chores", "Jobs and restart"], ["backup", "Safety copy"], ["away", "Away check"], ["addons", "Jellyfin add-ons"], ["livetv", "Live TV lists"], ["booklists", "Lists and keys"], ["webversion", "Web version"], ["jellyfin", "Rarely needed"]] },
 ];
 const SECTIONS = [
@@ -121,7 +123,7 @@ const TOOL_LINES = {
   drivemap: "If a drive dies, what was on it", updates: "Tower's apps update one at a time",
   downloads: "What's downloading, and stuck ones",
   messages: "Send a note to someone's screen", versions: "Who needs to update", kidsratings: "Kids titles with no rating", kidsgames: "Which games Kids can play",
-  tracks: "Sound and subtitle names that read well", gameproblems: "Games that failed to open", convert: "How Tower converts for your TVs",
+  tracks: "Sound and subtitle names that read well", gameproblems: "Games that failed to open", convert: "How Tower converts for your TVs", tvready: "Files every TV plays, fixed at night",
   setup: "Tower's setup and updates", apps: "Sonarr, Radarr and the rest", drives: "Warning signs on Tower's drives", chores: "Jellyfin's chores, and restarting it",
   backup: "A copy of Glowfin's settings", away: "Can people reach Tower from outside", addons: "Add-ons and their updates", livetv: "The free Live TV lists",
   booklists: "Lists and keys for Books", webversion: "This browser Glowfin", jellyfin: "These stay in Jellyfin",
@@ -136,7 +138,7 @@ const groupOf = (sub) => TOOL_GROUPS.find((t) => t.subs.some(([id]) => id === su
 
 // Approved ss-p-setup: Tower's helper says which setup it came from (/health "setup"; older ones don't say = 0).
 // Bump this with SETUP_VERSION in benflix-games-helper.py and SETUP_NEEDED in the app's TowerSetupCheck.kt.
-const SETUP_NEEDED = 20;
+const SETUP_NEEDED = 21;
 const SETUP_WAITING = {
   1: ["Glowfin can tell you when Tower needs this command (this card)", "Anything from the last few updates that said it needs the setup command again"],
   2: ["Safer ebook reading: book pages can't run hidden code", "Other websites can't show Glowfin inside their pages"],
@@ -157,6 +159,7 @@ const SETUP_WAITING = {
   18: ["Server > Health: Tower's black box, crash check, freeze timer and changes diary"],
   19: ["Specials & bonus: looking for missing story specials inside complete-series packs (connects Prowlarr)"],
   20: ["Harbor: books, audiobook checks, just this song, playlists, follows and Drop folders"],
+  21: ["TV sound and word subtitles: Tower fixes DTS-only sound and picture subtitles at night"],
 };
 const SETUP_COMMAND = "true; curl -fsSL https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/benflix-games-helper-setup.sh | bash ; true";
 const setupNeed = async () => {

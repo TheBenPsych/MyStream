@@ -129,6 +129,11 @@ try:  # Tower looking after itself (Idea Box 30): let go when paused, watched do
 except ImportError:
     nightwatch = None
 
+try:  # Batch list 1 (A3 + A4): a sound track every TV plays, and word subtitles made from picture ones, at night
+    import benflix_tvready as tvready
+except ImportError:
+    tvready = None
+
 ROMM_URL = os.environ.get("ROMM_URL", "http://127.0.0.1:8095").rstrip("/")
 ROMM_AUTH = "Basic " + base64.b64encode(
     f"{os.environ.get('ROMM_USER', '')}:{os.environ.get('ROMM_PASS', '')}".encode()
@@ -246,7 +251,7 @@ BOOK_PAGE_RULES = "script-src 'none'; object-src 'none'; base-uri 'self'; form-a
 
 # Benflix: bump this (and SETUP_NEEDED in the app's TowerSetupCheck.kt and web server.js) whenever a change only
 # starts working after Ben runs the setup command on Tower again. Older helpers say 0 (they don't send it).
-SETUP_VERSION = 20
+SETUP_VERSION = 21
 # 2026-11-16: autosetup now also syncs Recyclarr settings from GitHub (this line makes Tower pick that up)
 # 2026-11-16: autosetup now also syncs Benflix custom formats (files.txt) for English or original audio only
 # 2026-11-21: autosetup now also keeps Harbor on its newest build
@@ -2999,6 +3004,12 @@ if __name__ == "__main__":
                 tools.HEALTH = health.summary  # the Server page's Health dot and Overview line
         if books is not None:
             keeper.job("books", "Look for new books and audiobooks", "Every 10 minutes", books, "scan", run=lambda: books.scan())
+    if tvready is not None:
+        tvready.start(
+            jellyfin_call,
+            lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
+            keeper,
+        )
     if nightwatch is not None:
         nightwatch.start(
             jellyfin_call,

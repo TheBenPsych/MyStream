@@ -800,6 +800,11 @@ fun LocalPlayer(
             val finished = duration > 0 && pos > duration - 60_000
             if (finished) service.markWatched(item.itemId)
             service.savePosition(item.itemId, if (finished) 0L else pos)
+            // Batch list 1 (A2): Tower hears it too, now or once the phone is back online
+            if (pos > 0 || finished) {
+                com.github.damontecres.wholphin.services.WatchProgressQueue.instance
+                    ?.add(item.userId, item.itemId, pos, finished || (duration > 0 && pos >= duration * 9 / 10))
+            }
             player.release()
             if (before != null) activity.requestedOrientation = before
         }

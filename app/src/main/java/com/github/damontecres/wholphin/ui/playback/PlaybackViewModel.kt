@@ -1831,6 +1831,18 @@ class PlaybackViewModel
                                     }
                                 }
                             }
+                            // Benflix (A1): tell the activity listener where the end credits start, so
+                            // stopping during them counts as watched (tidy keeps credits in the last quarter)
+                            if (!towerPending && lengthTicks > 0) {
+                                BenflixSkipsService
+                                    .tidy(segments, lengthTicks)
+                                    .filter { it.type == MediaSegmentType.OUTRO && it.itemId == itemId }
+                                    .minOfOrNull { it.startTicks }
+                                    ?.let { startTicks ->
+                                        val startMs = startTicks / 10_000L
+                                        onMain { activityListener?.creditsStartAt(itemId, startMs) }
+                                    }
+                            }
                             // Benflix: an intro is never "Skip credits" (credits only near the end)
                             val currentSegment =
                                 BenflixSkipsService

@@ -21,6 +21,7 @@ api.downloads = {
   start: (job) => call("dl-start", job),
   remove: (id) => call("dl-remove", id),
   position: (id, seconds, done) => call("dl-position", id, seconds, done),
+  sent: (id, at) => call("dl-sent", id, at),
   open: (id) => call("dl-open", id),
   onChange: (fn) => ipcRenderer.on("glowfin:dl-changed", (e, item) => { try { fn(item); } catch (err) { /* the page's problem */ } }),
 };
