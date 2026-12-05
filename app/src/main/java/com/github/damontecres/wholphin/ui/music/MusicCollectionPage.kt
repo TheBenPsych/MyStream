@@ -292,7 +292,12 @@ fun MusicCollectionPage(
                         onMore = { pageMenu = true },
                         editing = editing,
                         onSaveOnPhone =
-                            if (!isTv && songs.isNotEmpty() && kind != CollectionKind.SONGS && kind != CollectionKind.LIKED && !state.catalogue) {
+                            if (!isTv &&
+                                songs.isNotEmpty() &&
+                                kind != CollectionKind.SONGS &&
+                                kind != CollectionKind.LIKED &&
+                                !state.catalogue
+                            ) {
                                 { actions.download(songs) }
                             } else {
                                 null
