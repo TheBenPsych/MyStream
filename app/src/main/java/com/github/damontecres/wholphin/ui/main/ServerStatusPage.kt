@@ -1130,7 +1130,10 @@ fun ServerStatusPage(
                 )
                 serverProblemItems(problems)
                 careReportItems(careReport, careReportProblem, care)
-                towerCardItems("try", "Try these on a real screen", max = 4, hideWhenEmpty = true)
+                // Batch list 1: Test drive (E1, replaced "Try these") walks one new thing at a time; the Fix list (E2)
+                // gathers Not right and Report a problem for Claude
+                towerCardItems("try", "Test drive", max = 7, hideWhenEmpty = true)
+                towerCardItems("fixlist", "Fix list for Claude", max = 6, hideWhenEmpty = true)
             }
 
             ServerSection.NOW -> {

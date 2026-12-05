@@ -25,7 +25,7 @@ function loading(text) { return `<div class="list"><div class="empty">${esc(text
 B.notice = (text) => B.ask(text, "", "OK", "Close");
 
 const PAGES = {};
-// Tower cards (benflix_keeper.py): jobs, safety copy, away check and "Try these" all come in one shape, drawn here once.
+// Tower cards (benflix_keeper.py): jobs, safety copy, away check, Test drive and the Fix list all come in one shape, drawn here once.
 // {level, headline, reason, acts: [{label, do}], rows: [{light, t, s, acts}]}
 const cardLight = (l) => (l === "ok" ? "" : l === "warn" ? "warn" : l === "bad" ? "bad" : "off");
 const cardActs = (name, acts, white) => (acts || []).map((a, i) => `<button class="btn small ${white && i === 0 ? "white" : ""}" data-card="${esc(name)}" data-do="${esc(a.do)}">${esc(a.label)}</button>`).join("");
@@ -52,8 +52,10 @@ function cardHtml(name, c, opts) {
   opts = opts || {};
   const rows = (c.rows || []).slice(0, opts.max || 999);
   const list = rows.map((r) => `<div class="item"><span class="dot ${cardLight(r.light)}"></span><div class="grow"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s || "")}</div>${r.spark ? sparkSvg(r.spark) : ""}</div><div class="acts">${cardActs(name, r.acts, true)}${r.link ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(jellyfinPage(c) + r.link)}">Open in Jellyfin</a>` : ""}</div></div>`).join("");
-  const copy = c.copy ? `<button class="btn small" data-copy="${esc(c.copy)}">${esc(c.copy_label || "Copy the list for Claude")}</button>` : "";
-  const banner = opts.plain ? "" : `<div class="srv-banner ${c.level === "ok" ? "" : c.level === "bad" ? "bad" : "warn"}"${c.level === "off" ? ' style="background:var(--pg2);border-color:var(--line);--c:#5A5E6B"' : ""}><div class="h"><span class="big-dot"></span>${esc(c.headline || "")}</div>${c.reason ? `<div class="r">${esc(c.reason)}</div>` : ""}${(c.acts || []).length || copy ? `<div class="pills">${cardActs(name, c.acts, true)}${copy}</div>` : ""}</div>`;
+  const copy = c.copy ? `<button class="btn small" data-copy="${esc(c.copy)}">${esc(c.copy_label || "Copy the list for Claude")}</button>` : ""
+  // A card can carry one web address to open (the Fix list's "Send to Claude"), always in a new tab
+  const open = c.url && /^https:\/\//.test(c.url) ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(c.url)}">${esc(c.url_label || "Open")}</a>` : "";
+  const banner = opts.plain ? "" : `<div class="srv-banner ${c.level === "ok" ? "" : c.level === "bad" ? "bad" : "warn"}"${c.level === "off" ? ' style="background:var(--pg2);border-color:var(--line);--c:#5A5E6B"' : ""}><div class="h"><span class="big-dot"></span>${esc(c.headline || "")}</div>${c.reason ? `<div class="r">${esc(c.reason)}</div>` : ""}${(c.acts || []).length || copy || open ? `<div class="pills">${cardActs(name, c.acts, true)}${open}${copy}</div>` : ""}</div>`;
   return banner + (list ? `<div class="list">${list}</div>` : "");
 }
 // One page for a card: loads it, redraws after a button, and again every 20 seconds while it's open
@@ -259,10 +261,9 @@ PAGES.overview = (el) => {
   el.innerHTML = `<div id="ov">${loading()}</div>`;
   let setupWaiting = null;
   setupNeed().then((w) => { setupWaiting = w; });
-  let tryAll = false;
   const draw = async (fresh) => {
     try {
-      const [t, sessions, info, reqs, signs, tryCard, harborNow] = await Promise.all([
+      const [t, sessions, info, reqs, signs, tryCard, harborNow, fixCard] = await Promise.all([
         tower(fresh).catch((e) => ({ problems: [B.say(e)] })),
         jf("GET", "/Sessions?activeWithinSeconds=960").catch(() => null),
         jf("GET", "/System/Info").catch(() => null),
@@ -271,6 +272,8 @@ PAGES.overview = (el) => {
         call("GET", "api/admin/card/try").catch(() => null),
         // Harbor on the TV (part 6): when Harbor is on Tower, its Tower line, tiles, requests and Coming in
         call("GET", "api/admin/harbor/glance" + (fresh ? "?fresh=1" : "")).catch(() => null),
+        // Batch list 1 (E2): Not right + Report a problem, ready to send to Claude
+        call("GET", "api/admin/card/fixlist").catch(() => null),
       ]);
       const hb = harborNow && harborNow.linked ? harborNow : null;
       if (current !== "overview") return;
@@ -339,8 +342,10 @@ PAGES.overview = (el) => {
       const coming = (hb && hb.coming) || [];
       const eta = (s) => { const m = Math.ceil(s / 60); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.floor(m / 1440)} day${m >= 2880 ? "s" : ""}`; };
       if (coming.length) html += `<h3 class="srv-rowname">Coming in <small>${coming.length === 1 ? "1 thing" : coming.length + " things"}</small></h3><div class="srv-coming">${coming.map((c) => `<div class="srv-come"><div class="t">${esc(c.name)}</div><div class="bar"><i class="${c.stuck ? "warn" : ""}" style="width:${Math.max(2, Math.round(c.progress * 100))}%"></i></div><div class="s ${c.stuck ? "warn" : ""}">${c.stuck ? `Stuck at ${Math.round(c.progress * 100)}%` : c.eta ? `${eta(c.eta)} left` : `${Math.round(c.progress * 100)}%`}</div></div>`).join("")}</div>`;
-      // "Try these on a real screen" (Ben 2026-11-21): new things only the test robot has checked
-      if (tryCard && (tryCard.rows || []).length) html += `<section class="srv-card" id="tryCard" style="margin:16px 0"><h3>Try these on a real screen${tryCard.count ? ` <span class="cnt">${tryCard.count}</span>` : ""}</h3><div class="s dim" style="margin:-4px 0 4px">${esc(tryCard.intro || "")}</div>${cardHtml("try", tryCard, { plain: true, max: tryAll ? 999 : 4 })}<div class="acts" style="display:flex;gap:8px;margin-top:4px">${(tryCard.rows || []).length > 4 && !tryAll ? `<button class="btn small" id="tryMore">See all ${tryCard.rows.length}</button>` : ""}${tryCard.copy ? `<button class="btn small" data-copy="${esc(tryCard.copy)}">Copy the not-right list for Claude</button>` : ""}</div></section>`;
+      // Test drive (Batch list 1, E1; replaced the "Try these" list): one new thing at a time, Works / Not right / Skip
+      if (tryCard && (tryCard.rows || []).length) html += `<section class="srv-card" id="tryCard" style="margin:16px 0"><h3>Test drive${tryCard.count ? ` <span class="cnt">${tryCard.count}</span>` : ""}</h3><div class="s dim" style="margin:-4px 0 4px">${esc(tryCard.intro || "")}</div>${cardHtml("try", tryCard)}</section>`;
+      // Fix list for Claude (E2): Send to Claude opens a ready-made GitHub note
+      if (fixCard && (fixCard.rows || []).length) html += `<section class="srv-card" id="fixCard" style="margin:16px 0"><h3>Fix list for Claude <span class="cnt">${fixCard.rows.length}</span></h3><div class="s dim" style="margin:-4px 0 4px">${esc(fixCard.intro || "")}</div>${cardHtml("fixlist", fixCard, { max: 6 })}</section>`;
       $("#ov").innerHTML = html;
     } catch (err) {
       if (current === "overview") $("#ov").innerHTML = `<div class="note">${esc(B.say(err))}</div>`;
@@ -358,7 +363,6 @@ PAGES.overview = (el) => {
       return;
     }
     const tc = e.target.closest("[data-card]"), cp = e.target.closest("[data-copy]");
-    if (e.target.id === "tryMore") { tryAll = true; draw(false); return; }
     if (cp) { navigator.clipboard.writeText(cp.dataset.copy).then(() => B.toast("Copied. Paste it to Claude."), () => B.toast("Couldn't copy. Tell Claude which ones are not right.")); return; }
     if (tc) { B.busy(tc, async () => { const a = await call("POST", `api/admin/card/${tc.dataset.card}/do`, { do: tc.dataset.do }); draw(false); return (a && a.message) || "Done."; }); return; }
     if (sg) {

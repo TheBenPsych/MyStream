@@ -115,7 +115,7 @@ try:  # Fix posters: blurry poster finder and night-time fill of missing picture
 except ImportError:
     posters = None
 
-try:  # Tower's jobs list, nightly safety copy, away check and the "Try these" list, in benflix_keeper.py
+try:  # Tower's jobs list, nightly safety copy, away check and the Test drive and Fix list, in benflix_keeper.py
     import benflix_keeper as keeper
 except ImportError:
     keeper = None

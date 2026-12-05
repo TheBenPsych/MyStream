@@ -54,7 +54,7 @@ data class TowerCardRow(
 
 /**
  * A Tower card (Ben's picks, 2026-11-21). Tower's helper (benflix_keeper.py) sends its jobs list, the nightly safety
- * copy, the away check and the "Try these" list all in this one shape, so the TV and phone draw them the same way.
+ * copy, the away check, the Test drive and the Fix list all in this one shape, so the TV and phone draw them the same way.
  */
 data class TowerCard(
     val headline: String,
@@ -68,6 +68,9 @@ data class TowerCard(
     /** Text to copy for Claude (phones only), and the button's words */
     val copy: String? = null,
     val copyLabel: String? = null,
+    /** Batch list 1 (E2): one web address to open (phones only), like the Fix list's "Send to Claude" */
+    val url: String? = null,
+    val urlLabel: String? = null,
 )
 
 private fun JSONArray?.cardActions(): List<TowerCardAction> =
@@ -102,6 +105,8 @@ private fun cardOf(j: JSONObject): TowerCard =
                 },
         copy = j.optString("copy").takeIf { it.isNotBlank() },
         copyLabel = j.optString("copy_label").takeIf { it.isNotBlank() },
+        url = j.optString("url").takeIf { it.startsWith("https://") },
+        urlLabel = j.optString("url_label").takeIf { it.isNotBlank() },
     )
 
 internal fun towerLight(word: String): Light =
@@ -225,6 +230,16 @@ private fun TowerCardRows(
                         card.actions.map { a -> a.label to { viewModel.press(name, a) } } +
                             // A report to paste to Claude: phones only (a TV has nowhere to paste it)
                             listOfNotNull(
+                                card.url?.takeIf { !isTv }?.let { url ->
+                                    (card.urlLabel ?: "Open") to {
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                                        } catch (ex: Exception) {
+                                            Timber.w(ex, "Could not open %s", url)
+                                            Toast.makeText(context, "Couldn't open a browser on this device.", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                },
                                 card.copy?.takeIf { !isTv }?.let { text ->
                                     (card.copyLabel ?: "Copy for Claude") to {
                                         val clip = context.getSystemService(android.content.ClipboardManager::class.java)
