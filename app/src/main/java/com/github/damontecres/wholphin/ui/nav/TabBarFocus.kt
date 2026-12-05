@@ -37,6 +37,12 @@ fun Modifier.tabLineDown(down: FocusRequester?): Modifier =
         }
     }
 
+/** The same rule when the place can change while the page is open (like the header's Down, which a page can name) */
+fun Modifier.tabLineDown(down: () -> FocusRequester?): Modifier =
+    onPreviewKeyEvent { event ->
+        event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && down()?.takeFocus() == true
+    }
+
 /** Moves the remote onto [this]; false (never a crash) when it isn't on screen or can't take it */
 fun FocusRequester.takeFocus(): Boolean =
     try {

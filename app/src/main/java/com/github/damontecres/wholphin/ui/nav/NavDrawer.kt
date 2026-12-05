@@ -952,6 +952,8 @@ fun NavDrawer(
     val alwaysOpen = !isTv
     val railWidth = if (alwaysOpen) railOpenWidth(easy) else railTuckedWidth(easy)
     val contentFocus = remember { FocusRequester() }
+    // The tab bar rule: Down from the header (music pill, clock row) goes into a page drawn under it
+    val pageEntry = remember(destination) { FocusRequester() }
     // One side menu for the whole app (speed + navigation check, finding 12): this page only says what it shows
     val shared = LocalSharedRail.current
     val railControl = shared?.control ?: remember { RailControl() }
@@ -1001,6 +1003,7 @@ fun NavDrawer(
             overPicture = underBar,
             downTarget = if (underBar) LocalTopBarDown.current else null,
             showBack = !isTv,
+            pageDown = if (underBar) pageEntry else null,
             modifier = Modifier.onFocusChanged { topBarFocused = it.hasFocus },
         )
     }
@@ -1084,6 +1087,7 @@ fun NavDrawer(
                                         Modifier
                                             .fillMaxWidth()
                                             .weight(1f)
+                                            .focusRequester(pageEntry)
                                             .padding(
                                                 start = pageStart(destination),
                                                 end = if (destination.fullBleed()) 0.dp else 16.dp,
