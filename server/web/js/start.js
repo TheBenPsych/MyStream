@@ -450,7 +450,9 @@ B.report = (item) => {
     }
     B.closeAll();
     B.busy(null, async () => {
-      const line = [Date.now(), what ? what.id : "", (what ? what.title : "Glowfin web").replace(/[|\n]/g, " "), problem.replace(/[|\n]/g, " "), "Web browser"].join("|");
+      const at = Date.now();
+      B.sendReportExtras(at); // Batch list 2 (I1): a picture and the last minute of the log go to Tower too
+      const line = [at, what ? what.id : "", (what ? what.title : "Glowfin web").replace(/[|\n]/g, " "), problem.replace(/[|\n]/g, " "), "Web browser"].join("|");
       await B.savePrefs((c) => {
         const lines = String(c["benflix.problems"] || "").split("\n").filter(Boolean);
         lines.push(line);

@@ -316,6 +316,16 @@ class GameLibraryClient
                 )
             }
 
+        /** Batch list 2 (I1): sends a file (Report a problem's picture of the screen) and returns the JSON answer */
+        suspend fun postBytes(
+            path: String,
+            bytes: ByteArray,
+            type: String,
+        ): JSONObject =
+            withContext(Dispatchers.IO) {
+                JSONObject(call(Request.Builder().url(address + path).post(bytes.toRequestBody(type.toMediaType()))))
+            }
+
         /** Benflix Books: asks the helper to remove something (like a book request) and returns its JSON answer */
         suspend fun deleteJson(path: String): JSONObject =
             withContext(Dispatchers.IO) { JSONObject(call(Request.Builder().url(address + path).delete())) }

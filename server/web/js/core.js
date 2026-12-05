@@ -277,6 +277,45 @@ const reqForBody = (method, path, body) => {
   return Object.assign({}, body, { userId: r.seerr });
 };
 
+// Batch list 2 (I1): the last few minutes of what went wrong in this tab (warnings, errors), for Report a problem
+const logRing = [];
+const ringAdd = (kind, args) => {
+  const text = Array.from(args || []).map((a) => (a && a.stack) || (typeof a === "object" ? (() => { try { return JSON.stringify(a); } catch (e) { return String(a); } })() : String(a))).join(" ");
+  logRing.push({ at: Date.now(), line: `${new Date().toISOString().slice(11, 23)} ${kind} ${text}`.slice(0, 600) });
+  if (logRing.length > 300) logRing.splice(0, logRing.length - 300);
+};
+["warn", "error"].forEach((k) => {
+  const orig = console[k].bind(console);
+  console[k] = (...args) => { ringAdd(k === "warn" ? "W" : "E", args); orig(...args); };
+});
+window.addEventListener("error", (e) => ringAdd("E", [e.message, `${e.filename || ""}:${e.lineno || ""}`]));
+window.addEventListener("unhandledrejection", (e) => ringAdd("E", ["Unhandled", e.reason]));
+B.logNote = (...args) => ringAdd("I", args);
+B.lastMinuteLog = () => {
+  const since = Date.now() - 60000;
+  const lines = logRing.filter((x) => x.at >= since).map((x) => x.line);
+  return [`page ${location.hash.split("?")[0]} · ${navigator.userAgent}`].concat(lines.length ? lines : logRing.slice(-40).map((x) => x.line)).join("\n");
+};
+// The picture sent with a report: the playing video's frame when there is one (a browser can't take a picture of
+// the whole page without asking)
+B.reportPicture = async () => {
+  const v = document.querySelector("video");
+  if (!v || !v.videoWidth || v.readyState < 2) return null;
+  try {
+    const w = Math.min(1280, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(v, 0, 0, w, h);
+    return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.7));
+  } catch (e) { return null; } // a video from another address can't be read
+};
+B.sendReportExtras = async (at) => {
+  if (!B.me) return;
+  const pic = await B.reportPicture();
+  if (pic) {
+    fetch(`api/report/picture?at=${at}`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "Content-Type": "image/jpeg" }, body: pic }).catch(() => {});
+  }
+  B.call("POST", "api/report/log", { at, log: B.lastMinuteLog() }).catch(() => {});
+};
 B.call = async (method, path, body, opts) => {
   body = reqForBody(method, path, body);
   const who = (opts && opts.profile) || B.me;

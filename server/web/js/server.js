@@ -51,7 +51,7 @@ function sparkSvg(points) {
 function cardHtml(name, c, opts) {
   opts = opts || {};
   const rows = (c.rows || []).slice(0, opts.max || 999);
-  const list = rows.map((r) => `<div class="item"><span class="dot ${cardLight(r.light)}"></span><div class="grow"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s || "")}</div>${r.spark ? sparkSvg(r.spark) : ""}</div><div class="acts">${cardActs(name, r.acts, true)}${r.link ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(jellyfinPage(c) + r.link)}">Open in Jellyfin</a>` : ""}</div></div>`).join("");
+  const list = rows.map((r) => `<div class="item"><span class="dot ${cardLight(r.light)}"></span><div class="grow"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s || "")}</div>${r.spark ? sparkSvg(r.spark) : ""}${r.pic && /^api\/report\/picture\/\d+\.jpg$/.test(r.pic) && B.me ? `<a target="_blank" rel="noopener" href="${esc(r.pic)}?api_key=${encodeURIComponent(B.me.token)}"><img class="report-pic" src="${esc(r.pic)}?api_key=${encodeURIComponent(B.me.token)}" alt="Picture of the screen" loading="lazy" style="display:block;max-width:320px;width:100%;border-radius:8px;margin-top:8px"></a>` : ""}</div><div class="acts">${cardActs(name, r.acts, true)}${r.link ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(jellyfinPage(c) + r.link)}">Open in Jellyfin</a>` : ""}</div></div>`).join("");
   const copy = c.copy ? `<button class="btn small" data-copy="${esc(c.copy)}">${esc(c.copy_label || "Copy the list for Claude")}</button>` : ""
   // A card can carry one web address to open (the Fix list's "Send to Claude"), always in a new tab
   const open = c.url && /^https:\/\//.test(c.url) ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(c.url)}">${esc(c.url_label || "Open")}</a>` : "";
@@ -167,7 +167,7 @@ const SETUP_WAITING = {
   20: ["Harbor: books, audiobook checks, just this song, playlists, follows and Drop folders"],
   21: ["TV sound and word subtitles: Tower fixes DTS-only sound and picture subtitles at night"],
   22: ["Night jobs run on your own clock, not 5 hours early", "Stuck apps: an app that stops answering gets one restart by itself"],
-  23: ["App space: old app versions cleared at night, app logs kept under 50 MB, a warning at 80% full"],
+  23: ["App space: old app versions cleared at night, app logs kept under 50 MB, a warning at 80% full", "Report a problem keeps a picture of the screen and the last minute of the log"],
 };
 const SETUP_COMMAND = "true; curl -fsSL https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/benflix-games-helper-setup.sh | bash ; true";
 const setupNeed = async () => {

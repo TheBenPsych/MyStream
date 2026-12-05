@@ -131,6 +131,9 @@ class WholphinApplication :
         // Benflix: an old copy left running after an update starts fresh instead of crashing
         com.github.damontecres.wholphin.util.StaleProcessGuard
             .install(this)
+        // Batch list 2 (I1): Report a problem can send a picture of the screen
+        com.github.damontecres.wholphin.util.ScreenSnap
+            .install(this)
         // Benflix: create the app-wide screen values here, on the main thread, before any screen
         // draws. If one was first created on a background thread while a screen was mid-draw,
         // Compose crashed with "Reading a state that was created after the snapshot was taken".

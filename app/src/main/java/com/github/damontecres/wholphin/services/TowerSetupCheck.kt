@@ -165,6 +165,7 @@ class TowerSetupCheck
                     23 to
                         listOf(
                             "App space: old app versions cleared at night, app logs kept under 50 MB, a warning at 80% full",
+                            "Report a problem keeps a picture of the screen and the last minute of the log",
                         ),
                 )
 

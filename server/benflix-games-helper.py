@@ -140,6 +140,11 @@ try:  # Batch list 1 (D2): an app that stops answering gets one restart by itsel
 except ImportError:
     unstick = None
 
+try:  # Batch list 2 (I1): Report a problem keeps a picture of the screen and the last minute of the app's log
+    import benflix_reports as reports
+except ImportError:
+    reports = None
+
 try:  # Batch list 2 (H1): unused app versions cleared at night, app logs kept small, warning when docker.img fills
     import benflix_dockerspace as dockerspace
 except ImportError:
@@ -1702,6 +1707,7 @@ class Handler(BaseHTTPRequestHandler):
                 (path.startswith("/api/web/jf/") and "/Images/" in path)
                 or path.startswith("/api/web/stream/")
                 or re.fullmatch(r"/api/scenes/[0-9a-fA-F-]+/(?:\d|s\d{1,3}-\d)\.jpg", path)
+                or re.fullmatch(r"/api/report/picture/\d{10,14}\.jpg", path)
                 or re.fullmatch(r"/api/(?:cover/\d+|rom/\d+/(?:file|zip)|bios/file)", path)
                 or re.fullmatch(r"/api/books/(?:cover/\w+|vol/\w+/p/\d+|file/\w+(?:/\d+)?|x/\w+/.+)", path)
             ):
@@ -1728,6 +1734,14 @@ class Handler(BaseHTTPRequestHandler):
                 if skips is None:
                     raise HelperError(503, "Skip times aren't on the server yet. Run the Glowfin setup command again.")
                 status, answer = skips.route(method, path, query, token, user_id, is_admin, is_kids, self.read_json)
+                return self.send(status, answer)
+            if path.startswith("/api/report/"):
+                # Report a problem's picture and log (Batch list 2, I1): anyone signed in sends, only Ben sees
+                if reports is None:
+                    raise HelperError(503, "Report pictures aren't on the server yet. They arrive with Tower's next hourly update.")
+                status, answer, kind = reports.route(method, path, query, self, user_id, is_admin)
+                if kind:
+                    return self.send(status, answer, kind)
                 return self.send(status, answer)
             if path.startswith("/api/scenes/"):
                 # Scene by scene pictures taken from the movie itself (anyone signed in who can see the title)
@@ -3023,6 +3037,8 @@ if __name__ == "__main__":
         )
     if unstick is not None and tools is not None:
         unstick.start(tools, keeper)
+    if reports is not None:
+        reports.start()
     if dockerspace is not None and tools is not None:
         dockerspace.start(tools, keeper)
     if nightwatch is not None:
