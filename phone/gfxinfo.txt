@@ -1,0 +1,68 @@
+Applications Graphics Acceleration Info:
+Uptime: 457475 Realtime: 457475
+
+** Graphics info for pid 6042 [com.thebenpsych.benflix] **
+
+Stats since: 76788394085ns
+Total frames rendered: 824
+Janky frames: 664 (80.58%)
+Janky frames (legacy): 240 (29.13%)
+50th percentile: 16ms
+90th percentile: 34ms
+95th percentile: 53ms
+99th percentile: 150ms
+Number Missed Vsync: 21
+Number High input latency: 126
+Number Slow UI thread: 39
+Number Slow bitmap uploads: 6
+Number Slow issue draw commands: 661
+Number Frame deadline missed: 664
+Number Frame deadline missed (legacy): 219
+HISTOGRAM: 5ms=6 6ms=34 7ms=7 8ms=2 9ms=3 10ms=4 11ms=3 12ms=5 13ms=7 14ms=4 15ms=10 16ms=354 17ms=17 18ms=13 19ms=11 20ms=8 21ms=6 22ms=9 23ms=6 24ms=15 25ms=22 26ms=18 27ms=38 28ms=34 29ms=21 30ms=31 31ms=10 32ms=28 34ms=21 36ms=10 38ms=6 40ms=1 42ms=8 44ms=1 46ms=3 48ms=6 53ms=7 57ms=2 61ms=2 65ms=5 69ms=0 73ms=2 77ms=2 81ms=1 85ms=1 89ms=1 93ms=1 97ms=1 101ms=0 105ms=2 109ms=0 113ms=0 117ms=1 121ms=0 125ms=0 129ms=1 133ms=0 150ms=5 200ms=3 250ms=2 300ms=0 350ms=0 400ms=0 450ms=2 500ms=1 550ms=0 600ms=0 650ms=0 700ms=0 750ms=0 800ms=0 850ms=0 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 15ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+99th gpu percentile: 4950ms
+GPU HISTOGRAM: 1ms=0 2ms=0 3ms=7 4ms=31 5ms=10 6ms=7 7ms=5 8ms=6 9ms=10 10ms=6 11ms=9 12ms=21 13ms=17 14ms=63 15ms=239 16ms=81 17ms=9 18ms=16 19ms=17 20ms=21 21ms=22 22ms=22 23ms=30 24ms=25 25ms=26 4950ms=124
+
+Pipeline=Skia (OpenGL)
+Memory policy:
+  Max surface area: 2966496
+  Max resource usage: 142.39MB (x48)
+  Background retention: 50% (altUiHidden = true)
+  GPU Context timeout: 10
+Contexts: 2 (stopped = 0)
+CPU Caches:
+  Glyph Cache: 215.63 KB (1 entry)
+  Glyph Count: 52 
+Total CPU memory usage:
+  220809 bytes, 215.63 KB (0.00 bytes is purgeable)
+GPU Caches:
+  Other:
+    Other: 12.73 KB (1 entry)
+  Image:
+    Texture: 52.00 KB (2 entries)
+  Scratch:
+    RenderTarget: 15.06 MB (28 entries)
+    Texture: 2.12 MB (2 entries)
+    Buffer Object: 142.00 KB (4 entries)
+Total GPU memory usage:
+  18231188 bytes, 17.39 MB (12.68 MB is purgeable)
+
+Profile data in ms:
+
+	com.thebenpsych.benflix/com.github.damontecres.wholphin.MainActivity/android.view.ViewRootImpl@2038c2f (visibility=0)
+	com.thebenpsych.benflix/com.github.damontecres.wholphin.MainActivity/android.view.ViewRootImpl@b93323c (visibility=0)
+View hierarchy:
+
+  com.thebenpsych.benflix/com.github.damontecres.wholphin.MainActivity/android.view.ViewRootImpl@2038c2f
+  12 views, 22.13 kB of render nodes
+
+  com.thebenpsych.benflix/com.github.damontecres.wholphin.MainActivity/android.view.ViewRootImpl@b93323c
+  7 views, 11.86 kB of render nodes
+
+
+Total ViewRootImpl   : 2
+Total attached Views : 19
+Total RenderNode     : 33.98 kB (used) / 101.83 kB (capacity)
+

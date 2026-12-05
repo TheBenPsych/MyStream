@@ -1,0 +1,9 @@
+  [351,780][729,876] Glowfin
+  [469,783][636,874] Glow
+  [636,783][729,874] fin
+  [63,934][1017,1049] The server is taking a nap, or being worked on
+  [63,1075][1017,1240] Nothing is wrong with your TV. Glowfin will keep checking and bring you back as soon as it's up.
+  [278,1282][802,1325] Checking again in 14 seconds
+  [322,1600][759,1649] Watch my downloads
+* [63,1415][1017,1541] 
+  [460,1453][621,1502] Try now

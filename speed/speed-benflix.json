@@ -1,0 +1,162 @@
+{
+ "app": "benflix",
+ "package": "com.thebenpsych.benflix",
+ "starts": [
+  14.9,
+  17.0,
+  243.2
+ ],
+ "scroll": {
+  "frames": 0,
+  "janky": 0,
+  "p50_ms": 4950,
+  "p90_ms": 4950,
+  "p95_ms": 4950,
+  "p99_ms": 4950,
+  "slow_ui_thread": 0,
+  "slow_bitmap_uploads": 0,
+  "seconds": 11.3
+ },
+ "memory_kb": 73838,
+ "notes": [
+  "could not open Settings"
+ ],
+ "first_start_incl_sign_in_s": 74.7,
+ "app_timings": [
+  {
+   "steps_ms": {
+    "app": 26,
+    "screen": 165,
+    "update check": 188,
+    "signed in": 1986,
+    "Who's watching": 2426,
+    "intro done": 3954,
+    "profile picked": 8218,
+    "Home rows": 8221,
+    "banner": 8221
+   },
+   "summary": "Opened in 2.4 s (app 0.0, screen 0.2, update check 0.2, signed in 2.0, Who's watching 2.4, intro done 4.0, profile picked 8.2, Home rows 8.2, banner 8.2, waited on Who's watching 5.8 s)"
+  },
+  {
+   "steps_ms": {
+    "app": 42,
+    "screen": 256,
+    "update check": 264,
+    "signed in": 2078,
+    "Who's watching": 2410,
+    "intro done": 3751,
+    "profile picked": 10452,
+    "Home rows": 10454,
+    "banner": 10454
+   },
+   "summary": "Opened in 2.4 s (app 0.0, screen 0.3, update check 0.3, signed in 2.1, Who's watching 2.4, intro done 3.8, profile picked 10.5, Home rows 10.5, banner 10.5, waited on Who's watching 8.0 s)"
+  },
+  {
+   "steps_ms": {
+    "app": 116,
+    "screen": 403,
+    "update check": 409,
+    "signed in": 2180,
+    "Who's watching": 2266,
+    "intro done": 3700,
+    "profile picked": 7911,
+    "Home rows": 7915,
+    "banner": 7915
+   },
+   "summary": "Opened in 2.3 s (app 0.1, screen 0.4, update check 0.4, signed in 2.2, Who's watching 2.3, intro done 3.7, profile picked 7.9, Home rows 7.9, banner 7.9, waited on Who's watching 5.6 s)"
+  }
+ ],
+ "open_item": {
+  "frames": 6,
+  "janky": 6,
+  "p50_ms": 150,
+  "p90_ms": 150,
+  "p95_ms": 150,
+  "p99_ms": 150,
+  "slow_ui_thread": 3,
+  "slow_bitmap_uploads": 0
+ },
+ "pages": {
+  "Home": {
+   "frames": 57,
+   "janky": 56,
+   "p50_ms": 150,
+   "p90_ms": 300,
+   "p95_ms": 350,
+   "p99_ms": 400,
+   "slow_ui_thread": 31,
+   "slow_bitmap_uploads": 1
+  },
+  "Movies": {
+   "frames": 74,
+   "janky": 74,
+   "p50_ms": 250,
+   "p90_ms": 350,
+   "p95_ms": 400,
+   "p99_ms": 500,
+   "slow_ui_thread": 50,
+   "slow_bitmap_uploads": 0
+  },
+  "Shows": {
+   "frames": 53,
+   "janky": 50,
+   "p50_ms": 129,
+   "p90_ms": 150,
+   "p95_ms": 200,
+   "p99_ms": 250,
+   "slow_ui_thread": 20,
+   "slow_bitmap_uploads": 1
+  },
+  "Live TV": {
+   "frames": 40,
+   "janky": 37,
+   "p50_ms": 93,
+   "p90_ms": 150,
+   "p95_ms": 150,
+   "p99_ms": 150,
+   "slow_ui_thread": 16,
+   "slow_bitmap_uploads": 0
+  },
+  "Music": {
+   "frames": 99,
+   "janky": 94,
+   "p50_ms": 113,
+   "p90_ms": 150,
+   "p95_ms": 150,
+   "p99_ms": 200,
+   "slow_ui_thread": 41,
+   "slow_bitmap_uploads": 0
+  },
+  "Games": {
+   "frames": 74,
+   "janky": 69,
+   "p50_ms": 150,
+   "p90_ms": 200,
+   "p95_ms": 200,
+   "p99_ms": 250,
+   "slow_ui_thread": 21,
+   "slow_bitmap_uploads": 0
+  },
+  "Books": {
+   "frames": 39,
+   "janky": 39,
+   "p50_ms": 113,
+   "p90_ms": 150,
+   "p95_ms": 150,
+   "p99_ms": 150,
+   "slow_ui_thread": 19,
+   "slow_bitmap_uploads": 0
+  },
+  "Requests": {
+   "frames": 40,
+   "janky": 37,
+   "p50_ms": 101,
+   "p90_ms": 150,
+   "p95_ms": 150,
+   "p99_ms": 150,
+   "slow_ui_thread": 14,
+   "slow_bitmap_uploads": 0
+  }
+ },
+ "slower_pages": []
+}

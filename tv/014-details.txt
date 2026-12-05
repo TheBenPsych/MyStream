@@ -1,0 +1,33 @@
+  [164,72][411,228] Night of the Living Dead
+  [164,250][688,290] 1968 · 1h 35m · Horror · Thriller
+  [176,305][221,340] NR
+  [303,303][348,341] 7.6
+  [418,303][454,341] 95
+  [494,305][536,340] SD
+  [572,305][670,340] Stereo
+* [164,362][354,458] 
+  [244,390][318,430] Play
+  [164,536][263,576] About
+  [164,620][1052,750] A group of strangers trapped in a farmhouse find themselves fending off a horde of recently dead, flesh-eating ghouls.
+  [164,770][950,808] Director George A. Romero, Vincent D. Survinski
+  [1148,620][1269,660] Details
+  [1148,668][1340,706] Studio
+  [1340,668][1505,706] Image Ten
+  [1148,714][1340,752] Released
+  [1340,714][1582,752] October 4, 1968
+  [1148,760][1340,798] Genres
+  [1340,760][1565,798] Horror, Thriller
+  [1148,806][1340,844] Country
+  [1340,806][1730,844] United States of America
+  [164,876][401,916] Cast and crew
+  [164,932][364,1080] Judith O'Dea
+  [392,932][592,1080] Duane Jones
+  [636,965][804,1080] 
+  [864,965][1032,1080] 
+  [1092,965][1260,1080] 
+  [1320,965][1488,1080] 
+  [1548,965][1716,1080] 
+  [1776,965][1920,1080] 
+  [1663,49][1773,112] 6:30
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo

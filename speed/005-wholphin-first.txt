@@ -1,0 +1,27 @@
+  [40,40][88,88] demo
+  [96,31][128,69] demo
+  [96,173][128,211] Search
+  [96,293][128,331] Home
+  [48,415][81,449] 
+  [96,413][128,451] Favorites
+  [48,535][81,569] 
+  [96,533][128,571] Music
+  [48,655][81,689] 
+  [96,653][128,691] Movies
+  [44,775][85,809] 
+  [96,773][128,811] Shows
+  [48,895][81,929] 
+  [96,893][128,931] Playlists
+  [96,1013][128,1051] Settings
+  [160,96][423,216] Sahara
+  [160,224][529,257] 1943  •  1h 38m  •  1h 7m left
+  [529,224][638,257]   •  7.2�
+  [638,224][760,257]   •  92%�
+  [760,224][1008,257]   •  Ends at 7:36 AM
+  [160,273][960,393] In Libya, an American tank commander, along with a handful of Allied soldiers, tries to defend an isolated well with a limited supply of water from a German Afrika Korps battalion during the Western Desert Campaign of World War II.
+  [160,520][523,572] Continue watching
+  [975,620][1008,654] 
+* [176,604][405,948] 
+  [182,604][218,642] 
+  [160,980][635,1032] Recently added in Music
+  [1733,32][1872,74] 6:29 AM

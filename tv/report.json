@@ -1,0 +1,76 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen start-0: Looking for your server\u2026 | Checking your home Wi-Fi",
+  "screen start-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-2: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-3: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-4: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-5: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t |",
+  "sign-in screen: Sahara | 1943 \u00b7 1h 37m | 7.2 | 92 | 1 h 7 min left | In Libya, an American tank commander, along with a handful of Allied soldiers, tries to defend an isolated well with a limited supply of water from a German Afrika Korps battalion during the Western Desert Campaign of World War II. | Keep watching",
+  "signed in",
+  "screen after-login: Sahara | 1943 \u00b7 1h 37m | 7.2 | 92 | 1 h 7 min left | In Libya, an American tank commander, along with a handful of Allied soldiers, tries to defend an isolated well with a limited supply of water from a German Afrika Korps battalion during the Western Desert Campaign of World War II. | Keep watching",
+  "welcome setup: didn't open (this account already did it)",
+  "screen home: Sahara | 1943 \u00b7 1h 37m | 7.2 | 92 | 1 h 7 min left | In Libya, an American tank commander, along with a handful of Allied soldiers, tries to defend an isolated well with a limited supply of water from a German Afrika Korps battalion during the Western Desert Campaign of World War II. | Keep watching",
+  "monkey test",
+  "screen after-monkey: 1m | \u22121m 30s | Caminandes: Llamigos | 2016 | Back 10 seconds | 10 | Pause | Ahead 30 seconds | 30 | Subtitles | Audio | Settings | 6:23 AM | Ends at 6:25 AM",
+  "screen login-1: Glowfin | Glow | fin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone",
+  "signed in",
+  "focus sweep 'home': 6 buttons, 2 never focused",
+  "screen home-after-sweep: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "could not find '^Games$'",
+  "could not find 'My (?:Benflix|Glowfin)'",
+  "Ember Road: no Games page found",
+  "could not find '^Movies$'",
+  "could not find '^Shows$'",
+  "could not find '^Live TV$'",
+  "could not find '^Games$'",
+  "could not find '^Search$'",
+  "could not find '^Movies$'",
+  "screen details: Night of the Living Dead | 1968 \u00b7 1h 35m \u00b7 Horror \u00b7 Thriller | NR | 7.6 | 95 | SD | Stereo | Play | About | A group of strangers trapped in a farmhouse find themselves fending off a horde of recently dead, flesh-eating ghouls. | Director George A. Romero, Vincent D. Survinski | Details | Studio | Im",
+  "focus sweep 'details': 11 buttons, 4 never focused",
+  "screen details-trailer: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "could not find '^Play$|^Resume$'",
+  "could not find '^Settings$'",
+  "screen settings: Pioneer One | 2010 \u00b7 1 season \u00b7 Sci-Fi & Fantasy \u00b7 Ended | NR | 6.2 | Play S1 \u00b7 E4 | 1 episode left \u00b7 38 m | Episodes | About | Season 1 | Earthfall | The Man From Mars | E2 \u00b7 The Man From Mars | Alone in the Night | E3 \u00b7 Alone in the Night | Triangular Diplomacy | E4 \u00b7 Triangular Diplomacy | Sea Ch"
+ ],
+ "timings": {
+  "cold start (ms, first frame)": 1161,
+  "home doors visible (s)": 2.1,
+  "details page (s)": 2.9
+ },
+ "unreachable": {
+  "home": [
+   "Pioneer One",
+   "demo"
+  ],
+  "details": [
+   "Duane Jones",
+   "Judith O'Dea",
+   "demo",
+   "\uf007"
+  ]
+ },
+ "problems": [],
+ "welcome": "not shown",
+ "home_texts": [
+  "Sahara",
+  "1943 \u00b7 1h 37m",
+  "7.2",
+  "92",
+  "1 h 7 min left",
+  "In Libya, an American tank commander, along with a handful of Allied soldiers, tries to defend an isolated well with a limited supply of water from a German Afrika Korps battalion during the Western Desert Campaign of World War II.",
+  "Keep watching",
+  "Sahara",
+  "Jungle Book",
+  "Dracula",
+  "The Great Train Robbery",
+  "Up next",
+  "Pioneer One",
+  "6:24",
+  "AM",
+  "demo"
+ ]
+}

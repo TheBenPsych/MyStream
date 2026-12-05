@@ -1,0 +1,13 @@
+  [1207,128][1674,166] YOUR 2026 ON GLOWFIN
+  [1080,190][1800,305] You're a Movie Night Regular!
+  [1186,329][1338,429] 447
+  [1220,429][1305,467] hours
+  [1403,329][1495,429] 11
+  [1394,429][1503,467] movies
+  [1603,329][1652,429] 5
+  [1559,429][1695,467] episodes
+  [1225,491][1656,536] Top shows: Pioneer One
+  [1080,560][1800,645] Favourite movie: Caminandes: Gran Dillama
+  [1262,669][1619,709] Most watched: Drama
+* [1285,741][1596,837] 
+  [1317,770][1564,808] Thanks, Glowfin!
