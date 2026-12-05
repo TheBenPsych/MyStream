@@ -57,6 +57,7 @@ class MalScores
     constructor(
         @param:StandardOkHttpClient private val http: OkHttpClient,
         private val diskCache: DiskCache,
+        private val tower: SharedAnimeScores,
     ) {
         private val json = Json { ignoreUnknownKeys = true }
         private val gate = Mutex()
@@ -74,11 +75,31 @@ class MalScores
             gate.withLock {
                 withContext(WholphinDispatchers.IO) {
                     val now = System.currentTimeMillis()
-                    val todo = ids.filter { id -> saved[id]?.let { now - it.at > KEEP_MS } ?: true }
+                    var todo = ids.filter { id -> saved[id]?.let { now - it.at > KEEP_MS } ?: true }
                     var sinceSave = 0
+                    // Ben 2026-12-05 ("I only see AniList"): Tower looks MyAnimeList scores up for every device, so
+                    // ask it first; only what Tower doesn't have yet is asked of Jikan here
+                    if (todo.isNotEmpty()) {
+                        tower.malFor(todo)?.let { found ->
+                            found.forEach { (id, t) ->
+                                saved[id] = MalScoreEntry(t.score, now)
+                                t.score?.let { MalFacts.add(mapOf(id to it)) }
+                                sinceSave++
+                            }
+                            todo = todo.filter { it !in found }
+                        }
+                    }
+                    val fresh = mutableMapOf<Int, MalScoreEntry>()
+                    var failed = 0
                     for (id in todo) {
-                        val entry = lookUp(id) ?: continue
+                        val entry = lookUp(id)
+                        if (entry == null) {
+                            // Jikan didn't answer this device: Tower is already looking it up (asked above)
+                            if (++failed >= GIVE_UP_AFTER) break
+                            continue
+                        }
                         saved[id] = entry
+                        fresh[id] = entry
                         entry.score?.let { MalFacts.add(mapOf(id to it)) }
                         if (++sinceSave >= SAVE_EVERY) {
                             save()
@@ -86,6 +107,7 @@ class MalScores
                         }
                     }
                     if (sinceSave > 0) save()
+                    if (fresh.isNotEmpty()) tower.add(emptyMap(), fresh)
                     MalFacts.add(ids.mapNotNull { id -> saved[id]?.score?.let { id to it } }.toMap())
                 }
             }
@@ -177,6 +199,9 @@ class MalScores
             private const val SLOW_DOWN_MS = 5_000L
             private const val MAX_TRIES = 3
             private const val SAVE_EVERY = 20
+
+            /** Jikan not answering this device: stop after this many (Tower fills them in instead) */
+            private const val GIVE_UP_AFTER = 3
 
             /** Looked up again after a month (scores barely move; Ben 2026-11-24: rate limits) */
             private const val KEEP_MS = 30L * 24 * 60 * 60 * 1000

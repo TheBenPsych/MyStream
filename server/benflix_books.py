@@ -158,6 +158,7 @@ def start(jellyfin_call=None):
         log("No folder to save in, so places and requests won't be kept. Run the Glowfin setup command again.")
     threading.Thread(target=_loop, name="books", daemon=True).start()
     threading.Thread(target=_manga_warm_later, name="manga-lists-warm", daemon=True).start()
+    threading.Thread(target=_mal_cards_loop, name="manga-mal-cards", daemon=True).start()
     if booklists is not None:
         import sys
 
@@ -1706,10 +1707,11 @@ def title_page(tid, user_id, is_kids, is_admin):
         }
     )
     if t["kind"] in ("manga", "comic"):
-        if m.get("anilistScore"):
-            out["scores"].append({"site": "AniList", "score": m["anilistScore"]})
+        # Ben 2026-12-05: MyAnimeList's score first, then AniList's
         if m.get("malScore"):
             out["scores"].append({"site": "MyAnimeList", "score": m["malScore"]})
+        if m.get("anilistScore"):
+            out["scores"].append({"site": "AniList", "score": m["anilistScore"]})
         if m.get("totalVols"):
             out["totalVols"] = m["totalVols"]
         out["canPickCover"] = False  # the cover is Harbor's cover.jpg (or AniList's)
@@ -3531,12 +3533,80 @@ def _mal_manga_names(mal_id):
     return out
 
 
+# Ben 2026-12-05 (MAL first, every manga): MyAnimeList's printed cover and score for every manga card, not only the
+# MyAnimeList rows. Each MyAnimeList number is looked up once in the background (Jikan, a little over a second apart)
+# and kept 30 days in mal-manga.json; until then the card shows AniList's cover and score.
+_mal_cards = None
+_mal_cards_todo = []
+_mal_cards_wake = threading.Event()
+_mal_cards_lock = threading.Lock()
+MAL_CARDS_KEEP_S = 30 * 86400
+
+
+def _mal_cards_table():
+    global _mal_cards
+    if _mal_cards is None:
+        _mal_cards = _read(os.path.join(_dir, "mal-manga.json"), {}) if _dir else {}
+        if not isinstance(_mal_cards, dict):
+            _mal_cards = {}
+    return _mal_cards
+
+
+def _mal_card_extra(mal_id):
+    """MyAnimeList's cover and score for one manga, or {} (and asked for in the background) when not known yet"""
+    if not mal_id:
+        return {}
+    key = str(int(mal_id))
+    with _mal_cards_lock:
+        hit = _mal_cards_table().get(key)
+        if hit and time.time() - hit.get("at", 0) < MAL_CARDS_KEEP_S:
+            return hit
+        if key not in _mal_cards_todo and len(_mal_cards_todo) < 2000:
+            _mal_cards_todo.append(key)
+            _mal_cards_wake.set()
+    return hit or {}
+
+
+def _mal_cards_loop():
+    while True:
+        _mal_cards_wake.wait()
+        _mal_cards_wake.clear()
+        fails = 0
+        while True:
+            with _mal_cards_lock:
+                key = _mal_cards_todo.pop(0) if _mal_cards_todo else None
+            if key is None:
+                break
+            try:
+                d = (_json(f"https://api.jikan.moe/v4/manga/{key}") or {}).get("data") or {}
+                jpg = (d.get("images") or {}).get("jpg") or {}
+                entry = {"cover": jpg.get("large_image_url") or jpg.get("image_url"), "score": d.get("score"), "at": time.time()}
+                with _mal_cards_lock:
+                    table = _mal_cards_table()
+                    table[key] = entry
+                    if len(_mal_cards_todo) % 20 == 0 and _dir:
+                        _write(os.path.join(_dir, "mal-manga.json"), table)
+                fails = 0
+            except Exception as _qe:  # noqa: BLE001
+                fails += 1
+                if fails == 1:
+                    _quiet.noted("books:mal_cards", _qe)
+                if fails >= 5:  # Jikan is down: the rest are asked for again next time a card shows
+                    with _mal_cards_lock:
+                        _mal_cards_todo.clear()
+                    break
+            time.sleep(1.2)
+        if _dir:
+            with _mal_cards_lock:
+                _write(os.path.join(_dir, "mal-manga.json"), _mal_cards_table())
+
+
 def _manga_card(m, here=None, asks=None):
     here = here or _manga_here()
     names = _manga_names(m)
     shelf = here[1].get(f"#{m['id']}") or next((here[1].get(norm(n)) for n in names if here[1].get(norm(n))), None)
     a = (asks or {}).get(m["id"])
-    mal = m.get("_mal") or {}
+    mal = m.get("_mal") or _mal_card_extra(m.get("idMal"))
     return {
         "id": m["id"],
         "name": names[0],
@@ -3545,6 +3615,9 @@ def _manga_card(m, here=None, asks=None):
         "year": (m.get("startDate") or {}).get("year"),
         "score": round(float(mal["score"]), 1) if mal.get("score") else (round(m["averageScore"] / 10, 1) if m.get("averageScore") else None),
         "scoreFrom": "mal" if mal.get("score") else "anilist",
+        # Both sites' scores (Ben 2026-12-05: MyAnimeList first, then AniList)
+        "malScore": round(float(mal["score"]), 1) if mal.get("score") else None,
+        "alScore": round(m["averageScore"] / 10, 1) if m.get("averageScore") else None,
         "genres": (m.get("genres") or [])[:3],
         "chapters": m.get("chapters"),
         "volumes": m.get("volumes"),

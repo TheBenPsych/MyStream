@@ -499,10 +499,10 @@ fun SeerrExtrasBlock(
     val scores =
         buildList {
             // Benflix: movies and shows = IMDb, Rotten Tomatoes critics, then the audience;
-            // anime = AniList, MyAnimeList, then the audience
+            // anime = MyAnimeList, AniList (Ben 2026-12-05: MAL first), then the audience
             if (e.anime) {
-                e.aniList?.let { add(Score(String.format(Locale.US, "%.1f", it / 10.0), "AniList", ANILIST_BLUE)) }
                 e.mal?.let { add(Score(String.format(Locale.US, "%.1f", it), "MyAnimeList", MAL_BLUE)) }
+                e.aniList?.let { add(Score(String.format(Locale.US, "%.1f", it / 10.0), "AniList", ANILIST_BLUE)) }
             } else {
                 e.imdb?.let { add(Score(String.format(Locale.US, "%.1f", it), "IMDb", IMDB_GOLD)) }
                 (e.rtCritics ?: fallbackCritic)?.let {

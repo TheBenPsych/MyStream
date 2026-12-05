@@ -267,6 +267,8 @@ data class BookCard(
     val have: String?,
     /** Asking picks Audiobook (the Audiobooks row) */
     val audioOnly: Boolean,
+    /** Manga: AniList's score, shown after MyAnimeList's [score] (Ben 2026-12-05: MAL first, then AniList) */
+    val scoreAl: Double? = null,
 ) {
     fun toFound() = BookFound(key, name, author, year, cover, score, null, have, asked)
 
@@ -1005,12 +1007,13 @@ class BenflixBooks
                 author =
                     listOfNotNull(
                         if (j.isNull("year")) null else j.optInt("year").toString(),
-                        // Calm R7: MyAnimeList's score first (Tower says which site it came from)
+                        // Calm R7: MyAnimeList's score first (Tower says which site it came from), then AniList's
                         if (j.isNull("score")) {
                             null
                         } else {
                             "%.1f %s".format(j.optDouble("score"), if (j.optString("scoreFrom") == "mal") MAL_WORD else "AniList")
                         },
+                        mangaAlSecond(j)?.let { "%.1f AniList".format(it) },
                     ).joinToString(" · "),
                 year = if (j.isNull("year")) null else j.optInt("year"),
                 cover = j.text("cover"),
@@ -1024,7 +1027,16 @@ class BenflixBooks
                 desc = j.text("desc"),
                 have = j.text("here"),
                 audioOnly = false,
+                scoreAl = mangaAlSecond(j),
             )
+
+        /** AniList's score when MyAnimeList's is the main one (so both show, MyAnimeList first) */
+        private fun mangaAlSecond(j: JSONObject): Double? =
+            if (j.optString("scoreFrom") == "mal" && !j.isNull("alScore")) {
+                j.optDouble("alScore").takeIf { !it.isNaN() && it > 0 }
+            } else {
+                null
+            }
 
         private fun mangaRequest(j: JSONObject) =
             BookRequest(

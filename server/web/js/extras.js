@@ -234,8 +234,13 @@
       const tm = t && t.mal && t.mal[String(s.idMal)];
       if (tm) mal = tm.s;
       else {
-        mal = await malScore(s.idMal).catch(() => undefined);
-        if (mal !== undefined) share({ mal: { [s.idMal]: { s: mal } } });
+        // Tower looks MyAnimeList scores up itself (Ben 2026-12-05: "I only see AniList"); Jikan here only if Tower can't
+        const tw = await B.call("GET", "api/anime/mal?ids=" + s.idMal).catch(() => null);
+        if (tw && tw[String(s.idMal)]) mal = tw[String(s.idMal)].s;
+        else {
+          mal = await malScore(s.idMal).catch(() => undefined);
+          if (mal !== undefined) share({ mal: { [s.idMal]: { s: mal } } });
+        }
       }
     }
     return { al: s.score ? tenth(s.score / 10) : null, mal: tenth(mal) };
@@ -244,7 +249,8 @@
   // in place of IMDb, Rotten Tomatoes and Metacritic
   B.putAnimeScores = (scope, s) => {
     if (!scope || !s || (!s.al && !s.mal)) return;
-    const html = [s.al && `<span data-s="al"><b>${esc(s.al)}</b>AniList</span>`, s.mal && `<span data-s="mal"><b>${esc(s.mal)}</b>MAL</span>`].filter(Boolean).join("");
+    // Ben 2026-12-05: MyAnimeList first, then AniList
+    const html = [s.mal && `<span data-s="mal"><b>${esc(s.mal)}</b>MAL</span>`, s.al && `<span data-s="al"><b>${esc(s.al)}</b>AniList</span>`].filter(Boolean).join("");
     let line = scope.querySelector(".tp-scores");
     if (!line) {
       const meta = scope.querySelector(".meta");

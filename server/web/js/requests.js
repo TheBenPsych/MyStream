@@ -1372,7 +1372,24 @@ B.animeRequests = (nav, getLists, openList) => {
     const by = new Map(((p && p.media) || []).map(cardOf).filter(Boolean).map((c) => [c.idMal, c]));
     return mal.map((id) => by.get(id)).filter(Boolean);
   });
-  const load = (a) => a.mal ? malTrending() : B.cached("anime-req2-" + a.key, 6 * 3600000, async () => {
+  // Ben 2026-12-05 (MAL first): every card gets MyAnimeList's cover and score from Tower (which looks up any it
+  // doesn't have yet, so they show next time); AniList's cover stays when MyAnimeList has none
+  const withMal = async (cards) => {
+    const ids = [...new Set(cards.map((c) => c.idMal).filter((x) => x > 0))];
+    for (let i = 0; i < ids.length; i += 100) {
+      const got = await B.call("GET", "api/anime/mal?ids=" + ids.slice(i, i + 100).join(",")).catch(() => null);
+      if (!got) break;
+      cards.forEach((c) => {
+        const m = c.idMal && got[String(c.idMal)];
+        if (!m) return;
+        if (m.c) c.cover = m.c;
+        if (m.s) c.malScore = m.s;
+      });
+    }
+    return cards;
+  };
+  const load = (a) => (a.mal ? malTrending() : loadAl(a)).then(withMal);
+  const loadAl = (a) => B.cached("anime-req2-" + a.key, 6 * 3600000, async () => {
     const out = [];
     for (let page = 1; page <= (a.pages || 2); page++) {
       const v = { page, sort: a.sort || ["POPULARITY_DESC"], noGenres: (a.noGenres || []).concat("Hentai") };
@@ -1453,7 +1470,9 @@ B.animeRequests = (nav, getLists, openList) => {
 
   const badge = (c) => {
     const bits = [];
-    if (c.score) bits.push(`<span class="anb anb-score">${(c.score / 10).toFixed(1)}</span>`);
+    // MyAnimeList's score first (Ben 2026-12-05), AniList's when MyAnimeList has none
+    if (c.malScore) bits.push(`<span class="anb anb-score">${(+c.malScore).toFixed(1)}</span>`);
+    else if (c.score) bits.push(`<span class="anb anb-score">${(c.score / 10).toFixed(1)}</span>`);
     if (dub && dub.size) bits.push(`<span class="anb anb-dub">${c.idMal && dub.has(c.idMal) ? "Sub+Dub" : "Sub"}</span>`);
     return bits.join("");
   };
@@ -1478,7 +1497,9 @@ B.animeRequests = (nav, getLists, openList) => {
       dub && dub.size ? (c.idMal && dub.has(c.idMal) ? "Sub+Dub" : "Sub") : ""].filter(Boolean);
     const air = airing(c);
     // Design check (Ben 2026-11-24): the AniList score is a bare icon under the facts line (AL 74), no words or %
-    const score = c.score ? B.scoreIcons("", `<span data-s="al"><b>${+c.score}</b></span>`) : "";
+    // Ben 2026-12-05: MyAnimeList first, then AniList
+    const parts = [c.malScore && `<span data-s="mal"><b>${(+c.malScore).toFixed(1)}</b></span>`, c.score && `<span data-s="al"><b>${(c.score / 10).toFixed(1)}</b></span>`].filter(Boolean);
+    const score = parts.length ? B.scoreIcons("", parts.join("")) : "";
     return `<div class="dt-name"><div class="t">${esc(c.titles[0] || "")}</div></div>
       <div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div>${score}
       <div class="row" style="gap:8px">${c._missing ? '<div class="dt-tag rqtag t-nyet">Missing episodes</div>' : '<div class="dt-tag rqtag t-nyet">Not on Glowfin yet</div>'}${air ? `<div class="dt-tag rqtag t-way">Airing now · ${esc(air)}</div>` : ""}</div>

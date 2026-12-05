@@ -340,6 +340,7 @@ fun MangaShelf(
                                     c.score?.let {
                                         StripPart(if (MAL_WORD in c.author) "mal" else "anilist", "%.1f".format(it))
                                     },
+                                    c.scoreAl?.let { StripPart("anilist", "%.1f".format(it)) },
                                 ),
                         )
                     }
@@ -551,7 +552,12 @@ fun MangaAboutPage(
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
             )
-            about.card.score?.let { ScoreBox("%.1f".format(it), "AniList", BenflixType.body) }
+            // Ben 2026-12-05: MyAnimeList's score first, then AniList's
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                val mainSite = if (MAL_WORD in about.card.author) "MyAnimeList" else "AniList"
+                about.card.score?.let { ScoreBox("%.1f".format(it), mainSite, BenflixType.body) }
+                about.card.scoreAl?.let { ScoreBox("%.1f".format(it), "AniList", BenflixType.body) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                 when {
                     have != null -> {

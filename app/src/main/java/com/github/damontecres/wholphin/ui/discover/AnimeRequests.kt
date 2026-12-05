@@ -56,6 +56,7 @@ import com.github.damontecres.wholphin.services.AniListTagChoice
 import com.github.damontecres.wholphin.services.AnimeAiringCard
 import com.github.damontecres.wholphin.services.AnimeCard
 import com.github.damontecres.wholphin.services.AnimeDiscover
+import com.github.damontecres.wholphin.services.MalFacts
 import com.github.damontecres.wholphin.services.AnimeFeel
 import com.github.damontecres.wholphin.services.AnimeSeasonPick
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -521,13 +522,17 @@ internal fun AnimeShelf(
                             story = card.story,
                             hint = ASK_HINT,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
-                            // Calm R6: a MyAnimeList score shows as the MAL mark and its number
+                            // Calm R6: a MyAnimeList score shows as the MAL mark and its number.
+                            // Ben 2026-12-05: MyAnimeList first, then AniList (both when known)
                             scores =
-                                listOfNotNull(
-                                    card.score?.let {
-                                        if (card.id < 0) StripPart("mal", card.scoreText.orEmpty()) else StripPart("anilist", "$it")
-                                    },
-                                ),
+                                if (card.id < 0) {
+                                    listOfNotNull(card.scoreText?.let { StripPart("mal", it) })
+                                } else {
+                                    listOfNotNull(
+                                        card.malScore?.let { StripPart("mal", MalFacts.text(it)) },
+                                        card.scoreText?.let { StripPart("anilist", it) },
+                                    )
+                                },
                         )
                     }
                 }

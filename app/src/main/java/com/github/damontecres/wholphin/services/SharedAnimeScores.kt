@@ -100,6 +100,42 @@ class SharedAnimeScores
             }
         }
 
+        /** One MyAnimeList title as Tower knows it: its score (0 to 10) and cover */
+        data class MalTower(
+            val score: Double?,
+            val cover: String?,
+        )
+
+        /**
+         * MyAnimeList scores and covers Tower looked up itself (Ben 2026-12-05: "I only see AniList"). Tower asks
+         * Jikan for any it doesn't have yet, in the background, so they show next time. Null when Tower can't be reached.
+         */
+        suspend fun malFor(ids: Collection<Int>): Map<Int, MalTower>? {
+            val list = ids.filter { it > 0 }.distinct()
+            if (list.isEmpty()) return emptyMap()
+            return try {
+                val out = mutableMapOf<Int, MalTower>()
+                list.chunked(MAL_BATCH).forEach { batch ->
+                    val answer = helper.getJson("/api/anime/mal?ids=" + batch.joinToString(","))
+                    answer.keys().forEach { key ->
+                        val id = key.toIntOrNull() ?: return@forEach
+                        val v = answer.optJSONObject(key) ?: return@forEach
+                        out[id] =
+                            MalTower(
+                                score = if (v.isNull("s")) null else v.optDouble("s").takeIf { !it.isNaN() && it > 0 },
+                                cover = if (v.isNull("c")) null else v.optString("c").takeIf { it.startsWith("http") },
+                            )
+                    }
+                }
+                out
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.i("Tower has no MyAnimeList scores right now: %s", ex.message)
+                null
+            }
+        }
+
         private fun uuidOf(key: String): UUID? {
             val hex = key.replace("-", "")
             if (hex.length != 32) return null
@@ -113,5 +149,6 @@ class SharedAnimeScores
         companion object {
             private const val PATH = "/api/anime/scores"
             private const val BATCH = 200
+            private const val MAL_BATCH = 100
         }
     }
