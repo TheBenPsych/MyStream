@@ -25,6 +25,13 @@ import threading
 import time
 import urllib.parse
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 STATE_DIRS = ("/skips/nightwatch", "/saves/.benflix/nightwatch", "/tmp/benflix-nightwatch")
 DOCKER_SOCK = "/var/run/docker.sock"
 LET_GO_AFTER = 20 * 60
@@ -95,8 +102,8 @@ def _load():
             if not saved.get("updates_off_v1"):
                 _state["updates_on"] = False
                 _state["updates_off_v1"] = True
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as _qe:
+        _quiet.noted("nightwatch:_load", _qe)
     else:
         _save()
 
@@ -518,8 +525,8 @@ def _update_one(info):
     if new:
         try:
             _docker("DELETE", f"/containers/{new}?force=true")
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("nightwatch:_update_one", _qe)
     if _put_back(old, name):
         return {"app": name, "ok": False, "at": int(time.time()), "s": "The new version didn't start, so the old one was put back. It's skipped for a week."}
     return {"app": name, "ok": False, "down": True, "at": int(time.time()),

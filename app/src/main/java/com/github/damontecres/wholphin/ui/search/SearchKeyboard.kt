@@ -108,6 +108,8 @@ internal fun LetterLine(
     state: LetterLineState,
     modifier: Modifier = Modifier,
     onKeyFocused: (Int) -> Unit = {},
+    /** Batch list 3 (L2): letters that can come next; the others are faded (still pressable). Null = all bright. */
+    liveLetters: Set<Char>? = null,
 ) {
     // Benflix "Type on your phone for the TV": phones with Glowfin open offer to type
     PhoneKeysForTv(query = query, onQueryChange = onQueryChange)
@@ -142,6 +144,12 @@ internal fun LetterLine(
             LetterKeyButton(
                 key = key,
                 calm = calm,
+                faded =
+                    liveLetters != null &&
+                        !key.wide &&
+                        key.icon == null &&
+                        key.text?.length == 1 &&
+                        key.text.lowercase()[0] !in liveLetters,
                 onClick = {
                     when (key.id) {
                         "mic" -> onMic?.invoke()
@@ -181,6 +189,7 @@ internal fun LetterLine(
 private fun RowScope.LetterKeyButton(
     key: LetterKey,
     calm: Boolean,
+    faded: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -189,7 +198,12 @@ private fun RowScope.LetterKeyButton(
     // Calm Q1: keys are just letters on the strip; the key you're on is white with a black letter, no ring, no glow.
     // Mic, Space, Delete and 123 are soft grey so the letters read first.
     val shape = if (calm) CALM_KEY_SHAPE else KEY_SHAPE
-    val idle = if (calm && key.wide) Glowfin.Dim else Glowfin.Text
+    val idle =
+        when {
+            faded -> Glowfin.Text.copy(alpha = .3f)
+            calm && key.wide -> Glowfin.Dim
+            else -> Glowfin.Text
+        }
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,

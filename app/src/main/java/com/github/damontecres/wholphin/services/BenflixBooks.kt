@@ -429,8 +429,12 @@ class BenflixBooks
                 .objects()
                 .map(::group)
 
-        suspend fun title(id: String): BookPage {
-            val j = helper.getJson("/api/books/title/" + Uri.encode(id))
+        suspend fun title(id: String): BookPage = titleOf(titleJson(id))
+
+        /** A book's page as Tower sends it (kept as-is when the book is saved on the phone) */
+        suspend fun titleJson(id: String): JSONObject = helper.getJson("/api/books/title/" + Uri.encode(id))
+
+        fun titleOf(j: JSONObject): BookPage {
             val place = j.optJSONObject("place")
             return BookPage(
                 tile = tile(j),

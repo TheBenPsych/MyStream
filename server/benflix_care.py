@@ -24,6 +24,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 _jf = None  # The helper's jellyfin_call(method, path, token=None, body=None) -> (status, bytes, type)
 _admin_from_helper = None  # () -> (token, user id) of the admin, known once they've signed in
 _tools = None  # benflix_server_tools (Radarr, Sonarr, disks, apps), or None
@@ -144,8 +151,8 @@ def _post(path, token=None):
     if token:
         try:
             _jf("POST", path, token=token, body=b"")
-        except Exception:
-            pass
+        except Exception as _qe:
+            _quiet.noted("care:_post", _qe)
 
 
 def _when(iso):
@@ -395,8 +402,8 @@ def _speech(path, audio_index=None):
         for out in outs:
             try:
                 os.remove(out)
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("care:_speech", _qe)
     n = min(len(voice), len(hiss))
     if n < 300:
         raise CareError(500, "The sound in that video is too short to line subtitles up with.")
@@ -666,8 +673,9 @@ def fix_subtitles(item_id, index=None, auto=False):
         keep = target + ".benflix-old"
         if not os.path.exists(keep):
             shutil.copy2(target, keep)
-    with open(target, "w", encoding="utf-8") as f:
+    with open(target + ".tmp", "w", encoding="utf-8") as f:  # crash-safe (Batch list 4, M1)
         f.write(_srt(fixed))
+    os.replace(target + ".tmp", target)
     _post(f"/Items/{item_id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None")
     with _lock:
         done = _read("subsync.json", []) or []
@@ -856,8 +864,8 @@ def _auto_sync(it):
         ext = [s for s in streams if s.get("Type") == "Subtitle" and s.get("IsExternal") and str(s.get("Path", "")).lower().endswith(".srt")]
         for s in ext[:2]:
             fix_subtitles(it["Id"], s.get("Index"), auto=True)
-    except CareError:
-        pass
+    except CareError as _qe:
+        _quiet.noted("care:_auto_sync", _qe)
     except Exception as e:
         log(f"subtitles: {e}")
 
@@ -1157,8 +1165,8 @@ def report(fresh=False, extra=None):
         for e in (_get("/System/ActivityLog/Entries?" + log_q, token) or {}).get("Items") or []:
             if e.get("Type") in ("VideoPlayback", "AudioPlayback") and e.get("UserId"):
                 plays[e["UserId"]] = plays.get(e["UserId"], 0) + 1
-    except CareError:
-        pass
+    except CareError as _qe:
+        _quiet.noted("care:report", _qe)
     watchers = sorted(({"name": names.get(k) or "Someone", "plays": v} for k, v in plays.items()), key=lambda w: -w["plays"])[:5]
     # Problems found and fixed
     tests = playtest_status()
@@ -1182,8 +1190,8 @@ def report(fresh=False, extra=None):
             stuck = [d for d in (t.get("downloads") or []) if d.get("stuck")]
             if stuck:
                 needs.append(f"{len(stuck)} download{'s are' if len(stuck) != 1 else ' is'} stuck.")
-        except Exception:
-            pass
+        except Exception as _qe:
+            _quiet.noted("care:report", _qe)
     answer = {
         "from": week,
         "to": now,
@@ -1243,8 +1251,8 @@ def signins():
         for s in _get("/Sessions") or []:
             if s.get("DeviceId") and s.get("RemoteEndPoint"):
                 where[s["DeviceId"]] = not _private_ip(s["RemoteEndPoint"])
-    except CareError:
-        pass
+    except CareError as _qe:
+        _quiet.noted("care:signins", _qe)
     items = []
     for d in devices:
         if not d.get("Id") or d["Id"] in known:

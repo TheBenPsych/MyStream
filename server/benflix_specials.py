@@ -40,6 +40,13 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 LISTS_URL = "https://raw.githubusercontent.com/Anime-Lists/anime-lists/master/anime-list-master.xml"
 IDS_URL = "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json"
 ANILIST_URL = "https://graphql.anilist.co"
@@ -454,8 +461,8 @@ def _filed(token=None):
         radarr = {}
         try:
             radarr = _radarr_by_tmdb() if _arr_ready() else {}
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("specials:fetch", _qe)
 
         def holds(e, n):
             first = e.get("IndexNumber")
@@ -722,8 +729,9 @@ def _move_one(row, token, why):
                 shutil.move(a, b)
                 moved.append([a, b])
     nfo = os.path.join(folder, stem + ".nfo")
-    with open(nfo, "w", encoding="utf-8") as f:
+    with open(nfo + ".tmp", "w", encoding="utf-8") as f:  # crash-safe (Batch list 4, M1)
         f.write(_nfo(ep, eps, series.get("title")))
+    os.replace(nfo + ".tmp", nfo)
     _cache.pop(("sonarr-eps", series["id"]), None)
     _cache.pop(("jf", "movies"), None)
     note = {
@@ -798,8 +806,8 @@ def _drop_double(row, token):
     _arr("radarr", "DELETE", f"/api/v3/moviefile/{mf['id']}")
     try:
         _jf("POST", "/Library/Media/Updated", token=token, body=json.dumps({"Updates": [{"Path": row["file"], "UpdateType": "Deleted"}]}).encode())
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("specials:_drop_double", _qe)
     for k in (("radarr", "movies"), ("jf", "movies"), ("filed", "all")):
         _cache.pop(k, None)
     with _lock:
@@ -820,8 +828,8 @@ def _undo(tmdb, token):
     try:
         if note.get("nfo") and os.path.exists(note["nfo"]):
             os.remove(note["nfo"])
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("specials:_undo", _qe)
     _after_move(note, token, back=True)
     with _lock:
         _state["moves"].pop(tmdb, None)
@@ -881,8 +889,8 @@ def _check_moves(token):
                 try:
                     _, user = _token()
                     _arrivals._set_date(item["Id"], note["added"], token, user)
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as _qe:  # noqa: BLE001
+                    _quiet.noted("specials:_check_moves", _qe)
             changed = True
         with _lock:
             if tmdb in _state.get("moves", {}):
@@ -900,8 +908,9 @@ def _fix(tmdb, token):
         ep = next((e for e in eps if e.get("id") == note.get("ep_id")), None)
         series = next((s for s in _series_all() if s.get("id") == note["series"]), {})
         if ep and note.get("nfo"):
-            with open(note["nfo"], "w", encoding="utf-8") as f:
+            with open(note["nfo"] + ".tmp", "w", encoding="utf-8") as f:  # crash-safe (Batch list 4, M1)
                 f.write(_nfo(ep, eps, series.get("title")))
+            os.replace(note["nfo"] + ".tmp", note["nfo"])
         item_id = note.get("jf")
         if not item_id:
             item, _ = _episode_in_jellyfin(note, token)
@@ -917,8 +926,9 @@ def _fix(tmdb, token):
         bad = dict((_state.get("weekly") or {}).get("bad", {}).get(tmdb) or {})
     if bad:
         if bad.get("nfo_text") and bad.get("nfo"):
-            with open(bad["nfo"], "w", encoding="utf-8") as f:
+            with open(bad["nfo"] + ".tmp", "w", encoding="utf-8") as f:  # crash-safe (Batch list 4, M1)
                 f.write(bad["nfo_text"])
+            os.replace(bad["nfo"] + ".tmp", bad["nfo"])
         _refresh_item(bad["jf"], token)
         with _lock:
             _state["weekly"]["bad"].pop(tmdb, None)
@@ -956,8 +966,8 @@ def weekly(token=None):
         try:
             for f in _arr("sonarr", "GET", f"/api/v3/episodefile?seriesId={s['id']}") or []:
                 files[f.get("id")] = _local(f.get("path"))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("specials:weekly", _qe)
         for ep in eps:
             path = files.get(ep.get("episodeFileId"))
             j = next((x for x in jeps if path and x.get("Path") and os.path.normpath(x["Path"]) == os.path.normpath(path)), None)
@@ -1058,8 +1068,8 @@ def pieces(tvdb, token=None):
     if token:
         try:
             in_movies = {str((m.get("ProviderIds") or {}).get("Tmdb") or "") for m in _jf_movies(token)}
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("specials:pieces", _qe)
     with _lock:
         moved = {k for k, v in (_state.get("moves") or {}).items()}
     out, seen_eps = [], set()
@@ -1965,8 +1975,8 @@ def franchise(root, token=None):
     if token:
         try:
             in_movies = {str((m.get("ProviderIds") or {}).get("Tmdb") or "") for m in _jf_movies(token)}
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("specials:franchise", _qe)
     today = datetime.now(timezone.utc)
     now = (today.year, today.month, today.day)
     out = []

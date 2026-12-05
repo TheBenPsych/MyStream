@@ -30,6 +30,13 @@ import tempfile
 import threading
 import urllib.parse
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 COUNT = 6
 # Where in the movie each picture comes from (part of the way through)
 SPOTS = (0.12, 0.25, 0.37, 0.5, 0.62, 0.76)
@@ -255,8 +262,9 @@ def _quotes(item_id, token, user_id):
         lines = lines[len(lines) // 10: -len(lines) // 10]
     pick = lines[:: max(1, len(lines) // 24)][:24]
     answer = {"lines": pick}
-    with open(out, "w") as f:
+    with open(out + ".tmp", "w") as f:  # crash-safe (Batch list 4, M1)
         json.dump(answer, f)
+    os.replace(out + ".tmp", out)
     return answer
 
 
@@ -275,8 +283,8 @@ def _warm(item_id, sources):
             _busy.add(key)
         try:
             _make(item_id, k, sources, out)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("scenes:_warm", _qe)
         finally:
             with _lock:
                 _busy.discard(key)

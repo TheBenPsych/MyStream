@@ -23,6 +23,13 @@ import uuid
 import benflix_books as books
 import benflix_music as music
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 _lock = threading.RLock()
 # Requests talk to Harbor (checklist line 17): the games helper hands these in when it starts
 REQUESTS_FOLLOW = None  # () -> {"ok", "note"}: points Requests at Harbor or back at Seerr, as Harbor says
@@ -76,8 +83,8 @@ def start(data_dir):
         for k, v in got.items():
             if k in _state and isinstance(v, type(_state[k])):
                 _state[k] = v
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as _qe:
+        _quiet.noted("harbor_media:start", _qe)
     books.FOLLOWED_AUTHORS = {books.author_key(a) for a in _state["authors"]}
     books.FAVOURITE_NARRATORS = list(_state["narrators"])
     books.CHAPTER_NAMES = _state["named"]
@@ -428,8 +435,8 @@ def _check_one(t, titles):
         try:
             tags = books.probe(t["files"][0])[1]
             tags_narrator = any(books.author_key(tags.get(k) or "") == books.author_key(folder_author) for k in ("narrator", "composer"))
-        except Exception:
-            pass
+        except Exception as _qe:
+            _quiet.noted("harbor_media:_check_one", _qe)
         what = "narrator" if (narrator_like or tags_narrator) else "folder"
         words = f"The narrator ({folder_author}) was saved as the author" if what == "narrator" else f"Book was in the wrong author folder ({folder_author})"
         return {"what": what, "words": words, "fix": "move", "to": right}
@@ -493,8 +500,8 @@ def fix_check(tid, quiet=False):
         try:
             if not os.listdir(old_author):
                 os.rmdir(old_author)
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("harbor_media:fix_check", _qe)
         done = "Fixed" if c["what"] == "narrator" else "Moved"
         undo = {"from": dest, "to": folder}
     elif c["fix"] == "name":

@@ -20,6 +20,13 @@ import threading
 import time
 import urllib.parse
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 _jf = None  # The helper's jellyfin_call(method, path, token=None, body=None) -> (status, bytes, type)
 _admin_from_helper = None  # () -> (token, user id) of the admin, known once they've signed in
 _dir = None
@@ -426,8 +433,8 @@ def fix_wrong_matches(limit=MATCH_PER_RUN):
         log(f"couldn't check for wrong matches: {e}")
     try:
         _write("looked.json", looked)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("posters:fix_wrong_matches", _qe)
     return fixed
 
 

@@ -75,6 +75,8 @@ class DownloadsViewModel
         val service: DownloadService,
         val musicService: MusicService,
         val manga: com.github.damontecres.wholphin.services.MangaOffline,
+        val books: com.github.damontecres.wholphin.services.BooksOffline,
+        private val audiobooks: com.github.damontecres.wholphin.services.AudiobookService,
         private val serverRepository: com.github.damontecres.wholphin.data.ServerRepository,
     ) : ViewModel() {
         /** The manga chapters saved on this phone that this profile may see (never Kids) */
@@ -86,6 +88,31 @@ class DownloadsViewModel
             if (kids) return emptyList()
             val userId = (profile?.userId ?: serverRepository.currentUser?.id)?.toString() ?: return emptyList()
             return all.filter { it.userId == userId }
+        }
+
+        /** Batch list 3 J1: the audiobooks and ebooks saved on this phone that this profile may see (never Kids) */
+        fun booksFor(
+            all: List<com.github.damontecres.wholphin.services.BookSaved>,
+            profile: OfflineProfile?,
+        ): List<com.github.damontecres.wholphin.services.BookSaved> {
+            val kids = profile?.kids ?: com.github.damontecres.wholphin.services.KidsMode.isActive
+            if (kids) return emptyList()
+            val userId = (profile?.userId ?: serverRepository.currentUser?.id)?.toString() ?: return emptyList()
+            return all.filter { it.userId == userId }
+        }
+
+        /** Starts a saved audiobook from the phone (the player opens over Downloads) */
+        fun playBook(saved: com.github.damontecres.wholphin.services.BookSaved) {
+            viewModelScope.launchIO {
+                try {
+                    val page = books.page(saved.id) ?: return@launchIO
+                    audiobooks.play(page)
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    timber.log.Timber.w(ex, "Saved audiobook")
+                }
+            }
         }
 
         fun playMusic(
@@ -261,6 +288,9 @@ fun DownloadsPage(
     val mangaAll by viewModel.manga.items.collectAsState()
     val manga = remember(mangaAll, offlineProfile) { viewModel.mangaFor(mangaAll, offlineProfile) }
     var readingManga by remember { mutableStateOf<String?>(null) }
+    val booksAll by viewModel.books.items.collectAsState()
+    val savedBooks = remember(booksAll, offlineProfile) { viewModel.booksFor(booksAll, offlineProfile) }
+    var openBook by remember { mutableStateOf<com.github.damontecres.wholphin.services.BookSaved?>(null) }
     // Refresh progress once a second while anything is still downloading
     var tick by remember { mutableStateOf(0) }
     LaunchedEffect(items) {
@@ -282,7 +312,7 @@ fun DownloadsPage(
             color = Color.White,
             modifier = Modifier.padding(16.dp),
         )
-        if (items.isEmpty() && songs.isEmpty() && manga.isEmpty()) {
+        if (items.isEmpty() && songs.isEmpty() && manga.isEmpty() && savedBooks.isEmpty()) {
             Text(
                 text = stringResource(R.string.downloads_none),
                 fontSize = BenflixType.body,
@@ -296,6 +326,7 @@ fun DownloadsPage(
         val kinds =
             listOfNotNull(
                 CALM_VIDEOS.takeIf { items.isNotEmpty() },
+                CALM_BOOKS.takeIf { savedBooks.isNotEmpty() },
                 CALM_MANGA.takeIf { manga.isNotEmpty() },
                 CALM_MUSIC.takeIf { songs.isNotEmpty() },
             )
@@ -330,7 +361,10 @@ fun DownloadsPage(
             }
         }
         // Free up space (Ben 2026-11-21): how much room the downloads take, and one press to delete what's been watched
-        val used = remember(visible, manga, tick / 5) { service.bytesUsed(visible) + viewModel.manga.bytesUsed(manga) }
+        val used =
+            remember(visible, manga, savedBooks, tick / 5) {
+                service.bytesUsed(visible) + viewModel.manga.bytesUsed(manga) + viewModel.books.bytesUsed(savedBooks)
+            }
         val watched = remember(items, tick / 5) { items.filter { service.isWatched(it.itemId) } }
         var smaller by remember { mutableStateOf(service.smallerDownloads == true) }
         var confirmWatched by remember { mutableStateOf(false) }
@@ -396,6 +430,19 @@ fun DownloadsPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
+            if (savedBooks.isNotEmpty() && shows(CALM_BOOKS)) {
+                item(key = "books") {
+                    BookDownloads(
+                        saved = savedBooks,
+                        coverOf = { viewModel.books.coverFile(it) },
+                        onOpen = { b ->
+                            if (b.isAudio) viewModel.playBook(b)
+                            openBook = b
+                        },
+                        onDelete = { viewModel.books.delete(it) },
+                    )
+                }
+            }
             if (manga.isNotEmpty() && shows(CALM_MANGA)) {
                 item(key = "manga") {
                     MangaDownloads(
@@ -643,6 +690,29 @@ fun DownloadsPage(
         )
     }
     playing?.let { LocalPlayer(it, service) { playing = null } }
+    openBook?.let { b ->
+        // A saved book over Downloads (works with no internet): Back comes back here
+        Dialog(
+            onDismissRequest = { openBook = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                if (b.isAudio) {
+                    BackHandler { openBook = null }
+                    com.github.damontecres.wholphin.ui.books.AudiobookPlayerPage(
+                        modifier = Modifier.fillMaxSize(),
+                        onStop = { openBook = null },
+                    )
+                } else {
+                    com.github.damontecres.wholphin.ui.books.BookReaderPage(
+                        id = b.id,
+                        chapter = null,
+                        onClose = { openBook = null },
+                    )
+                }
+            }
+        }
+    }
     readingManga?.let { volId ->
         // The reader on top of Downloads: Back comes back here, and the next saved chapter opens in place
         Dialog(
@@ -762,6 +832,85 @@ private fun MangaDownloads(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Batch list 3 J1: audiobooks and ebooks saved on this phone, one row each (cover, name, how far the download
+ * is). Tap to listen or read, even with no internet; the bin removes the phone's copy.
+ */
+@Composable
+private fun BookDownloads(
+    saved: List<com.github.damontecres.wholphin.services.BookSaved>,
+    coverOf: (String) -> java.io.File,
+    onOpen: (com.github.damontecres.wholphin.services.BookSaved) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Books",
+            fontSize = BenflixType.body,
+            fontWeight = FontWeight.Bold,
+            color = BenflixColors.Books,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        saved.forEach { b ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = b.done) { onOpen(b) }
+                        .padding(horizontal = 16.dp),
+            ) {
+                AsyncImage(
+                    model = coverOf(b.id),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .size(width = 48.dp, height = 72.dp)
+                            .clip(BenflixShapes.Small)
+                            .background(Color(0xFF2B2B2B)),
+                )
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(
+                        b.name,
+                        fontSize = BenflixType.body,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        listOfNotNull(
+                            if (b.isAudio) "Audiobook" else "Ebook",
+                            b.author.takeIf { it.isNotBlank() },
+                            when {
+                                b.failed -> "couldn't be saved (open the book and press Save on this phone again)"
+                                b.done -> null
+                                b.isAudio && b.files > 1 -> "saving ${b.got} of ${b.files} parts"
+                                else -> "saving"
+                            },
+                        ).joinToString(" · "),
+                        fontSize = BenflixType.small,
+                        color = if (b.failed) Color(0xFFFF8A8A) else Color(0xFFB3B3B3),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.fa_trash_can),
+                    fontFamily = FontAwesome,
+                    fontSize = 18.sp,
+                    color = Color(0xFFB3B3B3),
+                    modifier =
+                        Modifier
+                            .clickable { onDelete(b.id) }
+                            .padding(12.dp),
+                )
             }
         }
     }
@@ -897,6 +1046,7 @@ private fun DownloadsMusicBar(viewModel: DownloadsViewModel) {
 
 private const val CALM_VIDEOS = "Movies and shows"
 private const val CALM_MANGA = "Manga"
+private const val CALM_BOOKS = "Books"
 private const val CALM_MUSIC = "Music"
 
 /** Calm X4: free space left on the phone, or null if it can't be read */

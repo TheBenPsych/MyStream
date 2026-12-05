@@ -8,6 +8,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.View
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -22,6 +24,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import com.github.damontecres.wholphin.services.BenflixBooks
+import com.github.damontecres.wholphin.services.BooksOffline
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.ScreensaverService
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -38,6 +41,7 @@ class BookReaderViewModel
         val books: BenflixBooks,
         val navigationManager: NavigationManager,
         val screensaver: ScreensaverService,
+        val offline: BooksOffline,
     ) : ViewModel()
 
 /**
@@ -52,7 +56,10 @@ fun BookReaderPage(
     chapter: Int?,
     modifier: Modifier = Modifier,
     viewModel: BookReaderViewModel = hiltViewModel(),
+    /** Shown over another page (Downloads): closing comes back there */
+    onClose: (() -> Unit)? = null,
 ) {
+    val closeReader = { if (onClose != null) onClose() else viewModel.navigationManager.goBack() }
     val isTv = rememberIsTv()
     val url = remember(id, chapter) { viewModel.books.readerUrl(id, isTv, chapter) }
     val holder = remember { arrayOfNulls<WebView>(1) }
@@ -104,7 +111,7 @@ fun BookReaderPage(
     BackHandler {
         val web = holder[0]
         if (web == null) {
-            viewModel.navigationManager.goBack()
+            closeReader()
         } else {
             // The reader closes its own panel or bar first; with nothing open it saves your place and closes
             web.evaluateJavascript("window.readerBack ? readerBack() : false") { answer ->
@@ -123,12 +130,22 @@ fun BookReaderPage(
                 settings.mediaPlaybackRequiresUserGesture = true
                 isFocusable = true
                 isFocusableInTouchMode = true
-                webViewClient = WebViewClient()
+                // Batch list 3 J1: a book saved on the phone opens from the phone's copy (works with no internet)
+                webViewClient =
+                    object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                        ): WebResourceResponse? {
+                            val r = request ?: return null
+                            return viewModel.offline.answer(id, r.url.toString(), r.method, r.requestHeaders.orEmpty())
+                        }
+                    }
                 addJavascriptInterface(
                     object {
                         @JavascriptInterface
                         fun close() {
-                            main.post { viewModel.navigationManager.goBack() }
+                            main.post { closeReader() }
                         }
 
                         @JavascriptInterface
@@ -164,6 +181,15 @@ fun BookReaderPage(
                             } catch (ex: Exception) {
                                 Timber.w(ex, "Voice stop")
                             }
+                        }
+
+                        /** Your place: on Tower when it answers, otherwise kept on the phone and sent later */
+                        @JavascriptInterface
+                        fun savePlace(
+                            bookId: String,
+                            json: String,
+                        ) {
+                            viewModel.offline.savePlaceSoon(bookId, json)
                         }
 
                         @JavascriptInterface

@@ -98,6 +98,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -611,11 +612,26 @@ fun SearchPage(
                                 .padding(start = BenflixSpace.tvEdge, end = BenflixSpace.tvEdge, top = linesTop)
                                 .onFocusChanged { if (it.hasFocus) inResults = false },
                     ) {
+                        // Batch list 3 (L2): letters that can't come next in any name on Glowfin are faded
+                        var liveLetters by remember { mutableStateOf<Set<Char>?>(null) }
+                        LaunchedEffect(query) {
+                            liveLetters =
+                                if (query.isBlank()) {
+                                    null
+                                } else {
+                                    com.github.damontecres.wholphin.util.FuzzyTitles.nextLetters(
+                                        viewModel.api,
+                                        viewModel.recentAccount?.toUUIDOrNull(),
+                                        query,
+                                    )
+                                }
+                        }
                         LetterLine(
                             query = query,
                             onQueryChange = typed,
                             onMic = voice,
                             state = letters,
+                            liveLetters = liveLetters,
                         )
                         if (query.isBlank()) {
                             RecentLine(

@@ -48,6 +48,13 @@ import uuid
 import zipfile
 import xml.etree.ElementTree as ET
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 try:  # Requests > Books rows (NYT, Hardcover, Open Library), in benflix_booklists.py next to this file
     import benflix_booklists as booklists
 except ImportError:
@@ -537,8 +544,8 @@ def _scan_audio(root, titles):
                         sub = os.path.join(folder, d)
                         try:
                             files += [os.path.join(sub, f) for f in sorted(os.listdir(sub), key=natural) if os.path.splitext(f)[1].lower() in AUDIO]
-                        except OSError:
-                            pass
+                        except OSError as _qe:
+                            _quiet.noted("books:_scan_audio", _qe)
             author = parts[0] if len(parts) >= 2 or (len(parts) == 1 and len(groups) > 1) else ""
             if not author and len(parts) == 1 and len(groups) == 1:
                 # Audiobooks/Author - Title
@@ -1024,8 +1031,9 @@ def _rar_folder(vol):
     r = subprocess.run(["7z", "x", "-y", "-o" + out, vol["path"]], capture_output=True, timeout=300)
     if r.returncode != 0:
         raise BooksError(422, "Tower couldn't open this volume. The file may be damaged.")
-    with open(stamp, "w") as f:
+    with open(stamp + ".tmp", "w") as f:  # crash-safe (Batch list 4, M1)
         json.dump({"mtime": vol["added"]}, f)
+    os.replace(stamp + ".tmp", stamp)
     return out
 
 
@@ -1105,8 +1113,8 @@ def probe(path):
             tags = {k.lower(): v for k, v in (fmt.get("tags") or {}).items() if isinstance(v, str) and len(v) < 300}
             for c in j.get("chapters") or []:
                 chapters.append({"title": (c.get("tags") or {}).get("title") or "", "start": float(c.get("start_time") or 0), "end": float(c.get("end_time") or 0)})
-        except (OSError, ValueError, subprocess.TimeoutExpired):
-            pass
+        except (OSError, ValueError, subprocess.TimeoutExpired) as _qe:
+            _quiet.noted("books:probe", _qe)
     with _lock:
         _probe[path] = (st, secs, tags, chapters)
     return secs, tags, chapters
@@ -1230,8 +1238,8 @@ def look_up_book(title, author, isbn=None):
         series = [s for s in (work.get("subjects") or []) if s.lower().startswith("series:")]
         if series:
             info["series"] = series[0].split(":", 1)[1].replace("_", " ").strip()
-    except Exception:
-        pass
+    except Exception as _qe:
+        _quiet.noted("books:look_up_book", _qe)
     return info
 
 
@@ -1315,8 +1323,8 @@ def look_up_manga(name, anilist_id=None):
             time.sleep(0.5)
             m = _json(f"https://api.jikan.moe/v4/manga/{info['mal']}")
             info["malScore"] = (m.get("data") or {}).get("score")
-        except Exception:
-            pass
+        except Exception as _qe:
+            _quiet.noted("books:look_up_manga", _qe)
     return info
 
 
@@ -2206,14 +2214,14 @@ def _thumb(src_bytes, key, w):
                 data = f.read()
             os.replace(tmp_out, out)
             return data
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+    except (OSError, subprocess.TimeoutExpired) as _qe:
+        _quiet.noted("books:_thumb", _qe)
     finally:
         for spare in (tmp_in, tmp_out):
             try:
                 os.remove(spare)
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("books:_thumb", _qe)
     return src_bytes
 
 
@@ -2221,8 +2229,9 @@ def _download_cover(url, dest):
     data = _fetch(url, headers={"Accept": "image/*"}, timeout=30)
     if len(data) < 1200:  # Open Library sends a tiny blank picture when it has none
         raise BooksError(404, "No cover there.")
-    with open(dest, "wb") as f:
+    with open(dest + ".tmp", "wb") as f:  # crash-safe (Batch list 4, M1)
         f.write(data)
+    os.replace(dest + ".tmp", dest)
     return data
 
 
@@ -2239,21 +2248,21 @@ def _local_cover(t):
                 if os.path.splitext(f)[0].lower() in ("cover", "folder", "poster") and os.path.splitext(f)[1].lower() in PICS:
                     with open(os.path.join(folder, f), "rb") as fh:
                         return fh.read()
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("books:_local_cover", _qe)
     if t["kind"] == "book" and t["ext"] == ".epub":
         try:
             b = epub_cached(t["path"])
             if b["cover"]:
                 with zipfile.ZipFile(t["path"]) as z:
                     return z.read(b["cover"])
-        except Exception:
-            pass
+        except Exception as _qe:
+            _quiet.noted("books:_local_cover", _qe)
     if t["kind"] in ("manga", "comic") and t.get("vols"):
         try:
             return page_bytes(t["vols"][0], 0)[0]
-        except Exception:
-            pass
+        except Exception as _qe:
+            _quiet.noted("books:_local_cover", _qe)
     if t["kind"] == "audiobook" and have_tool("ffmpeg") and _dir:
         out = os.path.join(_dir, "thumbs", t["id"] + "-art.jpg")
         if not os.path.isfile(out):
@@ -2405,8 +2414,8 @@ def reset_cover(tid):
     if _dir:
         try:
             os.remove(os.path.join(_dir, "covers", tid + ".jpg"))
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("books:reset_cover", _qe)
     _save_state()
     return {"ok": True}
 
@@ -2613,8 +2622,8 @@ def ch(method, path, body=None, timeout=60):
         try:
             j = json.loads(e.read() or b"null")
             detail = (j[0].get("errorMessage") if isinstance(j, list) and j else (j or {}).get("message")) or ""
-        except Exception:
-            pass
+        except Exception as _qe:
+            _quiet.noted("books:ch", _qe)
         if "already" in detail.lower() or "exists" in detail.lower():
             raise BooksError(409, detail)
         raise BooksError(502, f"Chaptarr said no ({e.code}). {detail}".strip())
@@ -3377,8 +3386,8 @@ def page_small(vol_id, n, w):
         if os.path.isfile(out):
             try:
                 os.utime(out)  # still in use, so the monthly tidy keeps it
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("books:page_small", _qe)
             with open(out, "rb") as f:
                 return f.read(), "image/jpeg"
     data, ctype = page_bytes(vol_id, n)
@@ -3411,8 +3420,8 @@ def _warm_run():
                 _, (_, _, names) = pages_of(vol_id)
                 if 0 <= n < len(names):
                     page_small(vol_id, n, w)
-            except Exception:
-                pass
+            except Exception as _qe:
+                _quiet.noted("books:_warm_run", _qe)
     finally:
         with _warm_lock:
             _warm_busy[0] = False
@@ -3434,8 +3443,8 @@ def tidy_page_copies(days=30):
                 if os.path.getmtime(p) < cut:
                     os.remove(p)
                     gone += 1
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("books:tidy_page_copies", _qe)
     except OSError:
         return
     if gone:
@@ -3644,8 +3653,8 @@ def _manga_rows_refresh():
                 with open(os.path.join(_dir, "manga-lists.json.tmp"), "w", encoding="utf-8") as f:
                     json.dump({"at": _md["at"], "rows": rows}, f)
                 os.replace(os.path.join(_dir, "manga-lists.json.tmp"), os.path.join(_dir, "manga-lists.json"))
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("books:_manga_rows_refresh", _qe)
     except Exception as e:  # noqa: BLE001 - the old lists stay
         log(f"Couldn't refresh the manga lists: {e}")
     finally:
@@ -3659,8 +3668,8 @@ def _manga_rows():
             with open(os.path.join(_dir, "manga-lists.json"), encoding="utf-8") as f:
                 saved = json.load(f)
             _md["at"], _md["rows"] = float(saved.get("at") or 0), [tuple(r) for r in saved.get("rows") or []]
-        except (OSError, ValueError, TypeError, AttributeError):
-            pass
+        except (OSError, ValueError, TypeError, AttributeError) as _qe:
+            _quiet.noted("books:_manga_rows", _qe)
     if _md["rows"]:
         if time.time() - _md["at"] > 6 * 3600 and time.time() - _md["tried"] > 300:
             _md["tried"] = time.time()
@@ -3677,8 +3686,8 @@ def _manga_warm_later():
     time.sleep(20)
     try:
         _manga_rows()
-    except Exception:  # noqa: BLE001 - AniList out of reach: the first look tries again
-        pass
+    except Exception as _qe:  # noqa: BLE001 - AniList out of reach: the first look tries again
+        _quiet.noted("books:_manga_warm_later", _qe)
 
 
 def manga_discover():

@@ -43,6 +43,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 from benflix_livetv_lineup import LINEUP
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 DIR = "/livetv" if os.path.isdir("/livetv") else "/tmp/benflix-livetv"
 M3U_FILE = os.path.join(DIR, "channels.m3u")
 GUIDE_FILE = os.path.join(DIR, "guide.xml")
@@ -300,8 +307,9 @@ def build():
                                f"was kept and will be checked again in {HOLD_RETRY // 60} minutes.")
         before["retry_at"] = int(time.time()) + HOLD_RETRY
         before["lists"] = report["lists"]
-        with open(STATUS_FILE, "w") as f:
+        with open(STATUS_FILE + ".tmp", "w") as f:  # crash-safe (Batch list 4, M1)
             json.dump(before, f, indent=1)
+        os.replace(STATUS_FILE + ".tmp", STATUS_FILE)
         print("Live TV: " + before["held_note"], flush=True)
         return before
 
@@ -345,8 +353,9 @@ def build():
     report["minutes"] = round((time.time() - started) / 60, 1)
     report["jellyfin_synced"] = before.get("jellyfin_synced")
     report["jellyfin_guide_synced"] = before.get("jellyfin_guide_synced")
-    with open(STATUS_FILE, "w") as f:
+    with open(STATUS_FILE + ".tmp", "w") as f:  # crash-safe (Batch list 4, M1)
         json.dump(report, f, indent=1)
+    os.replace(STATUS_FILE + ".tmp", STATUS_FILE)
     print(f"Live TV: kept {report['kept']} channels ({report['dead']} dead) in {report['minutes']} min", flush=True)
     return report
 
@@ -370,8 +379,8 @@ def load_guides(guides):
                     with open(saved + ".tmp", "wb") as f:
                         f.write(data)
                     os.replace(saved + ".tmp", saved)
-                except OSError:
-                    pass
+                except OSError as _qe:
+                    _quiet.noted("livetv:load_guides", _qe)
                 break
             except Exception as e:
                 data = None
@@ -383,8 +392,8 @@ def load_guides(guides):
                 with open(saved, "rb") as f:
                     data = f.read()
                 print(f"Live TV: using the saved {source} guide", flush=True)
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("livetv:load_guides", _qe)
         if data is None:
             out[source] = (None, set())
             continue
@@ -414,13 +423,14 @@ def refresh_guide():
         try:
             with open(STATUS_FILE) as f:
                 st = json.load(f)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as _qe:
+            _quiet.noted("livetv:refresh_guide", _qe)
         st["guide"] = counts
         st["guide_at"] = int(time.time())
         st["guide_key"] = _guide_key(counts)
-        with open(STATUS_FILE, "w") as f:
+        with open(STATUS_FILE + ".tmp", "w") as f:  # crash-safe (Batch list 4, M1)
             json.dump(st, f, indent=1)
+        os.replace(STATUS_FILE + ".tmp", STATUS_FILE)
     print(f"Live TV: guide fetched again ({counts})", flush=True)
     return counts
 
@@ -487,8 +497,8 @@ def report_broken(body, user_id):
                 if f'tvg-chno="{number}"' in line and i + 1 < len(lines):
                     url = lines[i + 1].strip()
                     break
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("livetv:report_broken", _qe)
     m = re.search(r"/livetv/play/([a-z0-9]+)", url)
     if m:
         # Tower's own address for the channel: the copy that was playing is the broken one
@@ -517,8 +527,8 @@ def _copies_for(key):
             try:
                 with open(COPIES_FILE) as f:
                     _copies.update(json.load(f))
-            except (OSError, ValueError):
-                pass
+            except (OSError, ValueError) as _qe:
+                _quiet.noted("livetv:_copies_for", _qe)
         return list(_copies.get(key, []))
 
 
@@ -656,12 +666,13 @@ def sync_jellyfin(token=None):
         try:
             with open(STATUS_FILE) as f:
                 st_file = json.load(f)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as _qe:
+            _quiet.noted("livetv:sync_jellyfin", _qe)
         st_file["jellyfin_synced"] = want
         st_file["jellyfin_guide_synced"] = guide
-        with open(STATUS_FILE, "w") as f:
+        with open(STATUS_FILE + ".tmp", "w") as f:  # crash-safe (Batch list 4, M1)
             json.dump(st_file, f, indent=1)
+        os.replace(STATUS_FILE + ".tmp", STATUS_FILE)
         print("Live TV: asked Jellyfin to read the new channel list", flush=True)
     except Exception as e:
         print(f"Live TV: couldn't ask Jellyfin to read the channel list ({e})", flush=True)
@@ -770,8 +781,8 @@ def status():
     try:
         with open(STATUS_FILE) as f:
             out.update(json.load(f))
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as _qe:
+        _quiet.noted("livetv:status", _qe)
     return out
 
 

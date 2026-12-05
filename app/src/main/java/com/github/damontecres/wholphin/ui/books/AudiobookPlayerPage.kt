@@ -83,6 +83,8 @@ class AudiobookViewModel
 fun AudiobookPlayerPage(
     modifier: Modifier = Modifier,
     viewModel: AudiobookViewModel = hiltViewModel(),
+    /** Shown over another page (Downloads): Stop closes it there instead of going back */
+    onStop: (() -> Unit)? = null,
 ) {
     val now by viewModel.audiobooks.now.collectAsState()
     val n = now
@@ -137,7 +139,7 @@ fun AudiobookPlayerPage(
             },
             middle = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    PlayerInfo(n, viewModel, playFocus, onSpeed = { speedOpen = true }, onSleep = { sleepOpen = true })
+                    PlayerInfo(n, viewModel, playFocus, onSpeed = { speedOpen = true }, onSleep = { sleepOpen = true }, onStop = onStop)
                 }
             },
             side = { mod -> Chapters(n, viewModel, mod) },
@@ -156,7 +158,7 @@ fun AudiobookPlayerPage(
             }
             item(key = "info") {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    PlayerInfo(n, viewModel, playFocus, onSpeed = { speedOpen = true }, onSleep = { sleepOpen = true })
+                    PlayerInfo(n, viewModel, playFocus, onSpeed = { speedOpen = true }, onSleep = { sleepOpen = true }, onStop = onStop)
                 }
             }
             item(key = "chapters-title") { ChaptersTitle(n) }
@@ -175,6 +177,7 @@ private fun PlayerInfo(
     playFocus: FocusRequester,
     onSpeed: () -> Unit,
     onSleep: () -> Unit,
+    onStop: (() -> Unit)? = null,
 ) {
     val svc = viewModel.audiobooks
     // The same title, line and buttons as Music's now playing, in the Books aqua
@@ -253,7 +256,7 @@ private fun PlayerInfo(
         }
         RoundWordButton("Stop", BenflixIcon.STOP, onClick = {
             svc.stopSoon()
-            viewModel.navigationManager.goBack()
+            if (onStop != null) onStop() else viewModel.navigationManager.goBack()
         }, size = 52.dp)
     }
 }

@@ -22,6 +22,8 @@
     sepia: { bg: "#F3E9D2", ink: "#4A3B2A", dim: "#8A7A63", line: "#DCCDAE" },
     light: { bg: "#FAFAF7", ink: "#1C1C1E", dim: "#77787D", line: "#E2E2DD" },
   };
+  // The reader page has no Glowfin core script, so B.say may be missing (always, with no internet)
+  const say = (e) => (window.B && window.B.say ? window.B.say(e) : (e && e.message) || "Couldn't reach Tower.");
   const FONTS = {
     book: { name: "Book's own", css: "" },
     serif: { name: "Serif", css: "Georgia, 'Noto Serif', 'Droid Serif', serif" },
@@ -229,7 +231,7 @@
               setTimeout(() => { if (left > 0) { left = 0; finish(); } }, 2500);
             }
           } catch (e) {
-            msg("This page wouldn't open", B.say(e));
+            msg("This page wouldn't open", say(e));
             done();
           }
         };
@@ -310,6 +312,10 @@
       const secs = Math.min(600, Math.round((now - readSince) / 1000));
       readSince = now;
       const body = Object.assign({ pct: progress(), chapter, cpos: pages > 1 ? page / (pages - 1) : 0, seconds: secs }, extra || {});
+      // Batch list 3 J1: in the phone app the app saves the place, and keeps it on the phone when Tower can't be reached
+      if (app && app.savePlace) {
+        try { app.savePlace(String(id), JSON.stringify(body)); return Promise.resolve(); } catch (e) {}
+      }
       return api("POST", "api/books/place/" + id, body).catch(() => {});
     }
 
@@ -446,7 +452,7 @@
       if (marks.some((k) => k.chapter === chapter && k.text === text)) { showBar(true); panel.classList.remove("hidden"); return marksPanel(); }
       api("POST", "api/books/marks/" + id, { chapter, cpos: pages > 1 ? page / (pages - 1) : 0, text })
         .then((j) => { marks = j.marks || []; try { paint(); } catch (e) {} toast("Highlighted. Open Highlights to add a note."); })
-        .catch((e) => toast(B.say(e)));
+        .catch((e) => toast(say(e)));
     }
 
     function marksPanel(editing) {
@@ -586,10 +592,10 @@
       if (b.dataset.mnote) return marksPanel(b.dataset.mnote);
       if (b.dataset.mdel || b.dataset.msave) {
         const body = b.dataset.mdel ? { id: b.dataset.mdel, remove: true } : { id: b.dataset.msave, note: (panel.querySelector(".rd-note") || {}).value || "" };
-        return api("POST", "api/books/marks/" + id, body).then((j) => { marks = j.marks || []; try { paint(); } catch (e) {} marksPanel(); }).catch((err) => toast(B.say(err)));
+        return api("POST", "api/books/marks/" + id, body).then((j) => { marks = j.marks || []; try { paint(); } catch (e) {} marksPanel(); }).catch((err) => toast(say(err)));
       }
       if (b.dataset.left) { settings.left = b.dataset.left; store("benflix.reader", settings); foot(); return aa(); }
-      if (a === "send") return api("POST", "api/books/send/" + id).then((j) => toast(j.words || "Sent.")).catch((err) => toast(B.say(err)));
+      if (a === "send") return api("POST", "api/books/send/" + id).then((j) => toast(j.words || "Sent.")).catch((err) => toast(say(err)));
       if (b.dataset.go != null) {
         panel.classList.add("hidden");
         showBar(false);
@@ -740,7 +746,7 @@
         if (opts.onReady) opts.onReady();
         api("GET", "api/books/marks/" + id).then((j) => { marks = j.marks || []; try { paint(); } catch (e) {} }).catch(() => {});
       })
-      .catch((e) => msg("Couldn't open this book", B.say(e)));
+      .catch((e) => msg("Couldn't open this book", say(e)));
 
     return { close, back, next, prev, save, spoke, stopAloud };
   }

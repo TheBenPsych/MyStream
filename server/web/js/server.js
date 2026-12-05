@@ -100,7 +100,7 @@ PAGES.tvready = (el) => cardPage("tvready", el);
 PAGES.jellyfin = (el) => cardPage("jellyfin", el);
 // Server > Health (Ben's picks, 2026-11-22, benflix_health.py): Tower's parts, the black box, the crash notebook and
 // the changes diary, all as Tower cards on one page
-const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"]];
+const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"]];
 PAGES.health = (el) => {
   el.innerHTML = `<p class="sub">How Tower's parts are doing, and what happened just before a crash.</p>` + HEALTH_CARDS.map(([n, t]) => `${t ? `<h3 class="section-title">${esc(t)}</h3>` : ""}<div id="hc-${n}"></div>`).join("");
   HEALTH_CARDS.forEach(([n]) => cardPage(n, el, el.querySelector(`#hc-${n}`)));
@@ -144,7 +144,7 @@ const groupOf = (sub) => TOOL_GROUPS.find((t) => t.subs.some(([id]) => id === su
 
 // Approved ss-p-setup: Tower's helper says which setup it came from (/health "setup"; older ones don't say = 0).
 // Bump this with SETUP_VERSION in benflix-games-helper.py and SETUP_NEEDED in the app's TowerSetupCheck.kt.
-const SETUP_NEEDED = 23;
+const SETUP_NEEDED = 24;
 const SETUP_WAITING = {
   1: ["Glowfin can tell you when Tower needs this command (this card)", "Anything from the last few updates that said it needs the setup command again"],
   2: ["Safer ebook reading: book pages can't run hidden code", "Other websites can't show Glowfin inside their pages"],
@@ -168,6 +168,7 @@ const SETUP_WAITING = {
   21: ["TV sound and word subtitles: Tower fixes DTS-only sound and picture subtitles at night"],
   22: ["Night jobs run on your own clock, not 5 hours early", "Stuck apps: an app that stops answering gets one restart by itself"],
   23: ["App space: old app versions cleared at night, app logs kept under 50 MB, a warning at 80% full", "Report a problem keeps a picture of the screen and the last minute of the log"],
+  24: ["Small problems on Tower are noted, and the repeating ones show on Server > Health"],
 };
 const SETUP_COMMAND = "true; curl -fsSL https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/benflix-games-helper-setup.sh | bash ; true";
 const setupNeed = async () => {

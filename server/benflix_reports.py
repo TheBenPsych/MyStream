@@ -13,6 +13,13 @@ import os
 import re
 import threading
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 DIRS = ("/skips/reports", "/saves/.benflix/reports", "/tmp/benflix-reports")
 KEEP = 40
 MAX_PICTURE = 1_500_000
@@ -69,8 +76,8 @@ def _tidy():
         for ext in ("jpg", "log"):
             try:
                 os.remove(os.path.join(_dir, f"{old}.{ext}"))
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("reports:_tidy", _qe)
 
 
 def has_picture(at):

@@ -26,6 +26,13 @@ import threading
 import time
 import urllib.parse
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 STATE_DIRS = ("/skips/tvready", "/saves/.benflix/tvready", "/tmp/benflix-tvready")
 TV_HARD = {"dts", "dca", "truehd", "mlp"}  # sound most TVs and sticks can't play themselves
 PICTURE_SUBS = {"pgssub", "pgs", "hdmv_pgs_subtitle"}
@@ -89,8 +96,8 @@ def _load():
             saved = json.load(f)
         with _lock:
             _state.update({k: v for k, v in saved.items() if k in _state})
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as _qe:
+        _quiet.noted("tvready:_load", _qe)
 
 
 def _get(path):
@@ -111,8 +118,8 @@ def _post(path):
     if token and _jf:
         try:
             _jf("POST", path, token=token, body=b"")
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("tvready:_post", _qe)
 
 
 def _watching():
@@ -268,14 +275,14 @@ def add_tv_sound(it):
         try:
             os.chown(tmp, st.st_uid, st.st_gid)
             os.chmod(tmp, st.st_mode & 0o7777)
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("tvready:add_tv_sound", _qe)
         os.replace(tmp, path)
     except Exception as e:  # noqa: BLE001
         try:
             os.remove(tmp)
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("tvready:add_tv_sound", _qe)
         _failed("sound", it, str(e))
         return False
     _post(f"/Items/{it['Id']}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None")
@@ -508,8 +515,8 @@ def words_from_pictures(it, sub):
             st = os.stat(path)
             os.chown(target, st.st_uid, st.st_gid)
             os.chmod(target, 0o666)
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("tvready:words_from_pictures", _qe)
     except Exception as e:  # noqa: BLE001
         _failed("subs", it, str(e))
         return False

@@ -43,6 +43,13 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 try:
     import benflix_onepace_get as qbit  # qBittorrent sign-in and calls (shared with One Pace)
 except ImportError:  # pragma: no cover
@@ -630,8 +637,8 @@ def _run_ops(ops):
         json.dump({"ops": ops}, f)
     try:
         os.remove(os.path.join(job_dir, "out.json"))
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("extras:_run_ops", _qe)
     host_job = _to_host("benflix-games", job_dir)
     if not host_job:
         raise RuntimeError("The helper couldn't find its own notes folder on Tower.")
@@ -657,8 +664,8 @@ def _run_ops(ops):
     finally:
         try:
             _docker_raw("DELETE", f"/containers/{cid}?force=1")
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("extras:_run_ops", _qe)
 
 
 # ---------------------------------------------------------------- watching asks (Sonarr's Specials turned on)
@@ -830,8 +837,8 @@ def _fetch_release(r):
 def _forget(h):
     try:
         qbit.qb("/api/v2/torrents/delete", {"hashes": h, "deleteFiles": "true"})
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("extras:_forget", _qe)
 
 
 def _category():
@@ -960,8 +967,8 @@ def _forget_if_peek(h):
         t = (qbit.qb_json("/api/v2/torrents/info", {"hashes": h}) or [None])[0]
         if t and "glowfin-peek" in str(t.get("tags") or "") and "glowfin-specials" not in str(t.get("tags") or ""):
             _forget(h)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("extras:_forget_if_peek", _qe)
 
 
 def _pick_files(h):
@@ -987,8 +994,8 @@ def _pick_files(h):
                     qbit.qb("/api/v2/torrents/filePrio", {"hash": h, "id": "|".join(keep), "priority": "1"})
                     try:
                         qbit.qb("/api/v2/torrents/removeTags", {"hashes": h, "tags": "glowfin-peek"})
-                    except Exception:  # noqa: BLE001
-                        pass
+                    except Exception as _qe:  # noqa: BLE001
+                        _quiet.noted("extras:_pick_files", _qe)
                     qbit._verb(("start", "resume"), h)
                 else:
                     qbit._verb(("stop", "pause"), h)

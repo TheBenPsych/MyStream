@@ -80,6 +80,7 @@ class AudiobookService
         private val books: BenflixBooks,
         private val musicService: dagger.Lazy<MusicService>,
         private val carLibrary: dagger.Lazy<BooksCarLibrary>,
+        private val offline: dagger.Lazy<BooksOffline>,
     ) {
         private val _now = MutableStateFlow<AudiobookNow?>(null)
         val now: StateFlow<AudiobookNow?> = _now
@@ -301,8 +302,11 @@ class AudiobookService
                 files.indices.map { i ->
                     MediaItem
                         .Builder()
-                        .setUri(books.fileUrl(page.tile.id, i))
-                        .setMediaId("${page.tile.id}#$i")
+                        // Batch list 3 J1: a book saved on the phone plays from the phone
+                        .setUri(
+                            offline.get().audioFile(page.tile.id, i)?.let { Uri.fromFile(it) }
+                                ?: Uri.parse(books.fileUrl(page.tile.id, i)),
+                        ).setMediaId("${page.tile.id}#$i")
                         .setMediaMetadata(
                             MediaMetadata
                                 .Builder()
@@ -512,7 +516,8 @@ class AudiobookService
             val chapter = st.chapters.indexOfLast { it.at <= pos + 0.5 }.coerceAtLeast(0)
             try {
                 withContext(NonCancellable) {
-                    books.savePlace(
+                    // Kept on the phone and sent later when Tower can't be reached
+                    offline.get().savePlace(
                         st.id,
                         JSONObject()
                             .put("pos", pos)

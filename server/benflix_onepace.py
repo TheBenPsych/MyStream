@@ -32,6 +32,13 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zlib
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 try:  # downloads through qBittorrent (Ben's picks 2026-11-26), in benflix_onepace_get.py
     import benflix_onepace_get as get
 except ImportError:
@@ -369,8 +376,8 @@ def _anime_root():
             low = name.lower()
             if "anime" in low and "movie" not in low and os.path.isdir(os.path.join(MEDIA, name)):
                 return os.path.join(MEDIA, name)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("onepace:_anime_root", _qe)
     return os.path.join(MEDIA, "Anime Shows")
 
 
@@ -432,8 +439,8 @@ def _sidecars(video):
             full = os.path.join(folder, name)
             if full != video and name.startswith(os.path.basename(stem)) and (os.path.splitext(name)[1].lower() in SIDE or name.endswith(".nfo") or "-thumb." in name):
                 out.append(full)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("onepace:_sidecars", _qe)
     return out
 
 
@@ -443,8 +450,8 @@ def _share(path):
     try:
         os.chown(path, 99, 100)
         os.chmod(path, 0o777 if os.path.isdir(path) else 0o666)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("onepace:_share", _qe)
 
 
 def _folder(path):
@@ -546,8 +553,8 @@ def _poster(sources, folder, force=False):
         for old in have:
             try:
                 os.remove(os.path.join(folder, old))
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("onepace:_poster", _qe)
         _write(os.path.join(folder, "poster" + ext), body)
         return True
     return False
@@ -741,8 +748,8 @@ def _place(data, info, path, seasons_done):
             _move(s, os.path.splitext(dst)[0] + tail)
             _share(os.path.splitext(dst)[0] + tail)
             _journal.append((s, os.path.splitext(dst)[0] + tail))
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("onepace:_place", _qe)
     _episode_nfo(info, dst)
     with _lock:
         _state.setdefault("files", {})[key] = {"crc": info["crc"], "extended": info["extended"], "name": os.path.basename(dst), "when": time.time(), "older": bool(info.get("older"))}
@@ -1253,8 +1260,8 @@ def undo_last():
     _save()
     try:
         _tell_jellyfin()
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("onepace:undo_last", _qe)
     log(f"put back {back} file(s) from the last sort")
     return f"Put back {back} file(s) where they were before the last Sort." + (f" Couldn't put back: {'; '.join(problems[:5])}" if problems else "")
 

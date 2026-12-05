@@ -166,6 +166,8 @@ private fun BookOnTitleFrame(
     val nextVol = remember(p) { p.volumes.firstOrNull { it.id == p.next } }
     val saved by viewModel.mangaOffline.items.collectAsState()
     val savedHere = remember(saved, t.id) { saved.filter { it.titleId == t.id } }
+    val booksSaved by viewModel.booksOffline.items.collectAsState()
+    val bookSaved = remember(booksSaved, t.id) { booksSaved.firstOrNull { it.id == t.id } }
     val main =
         when {
             t.isManga -> {
@@ -405,6 +407,20 @@ private fun BookOnTitleFrame(
                                 viewModel.mark(t.id, t.status != "done", false)
                             }),
                         )
+                        // Batch list 3 J1: phones keep audiobooks and EPUB ebooks for no internet
+                        if (!isTv && viewModel.booksOffline.canSave(p)) {
+                            if (bookSaved == null || bookSaved.failed) {
+                                add(TitleMoreItem("Save on this phone", BenflixIcon.DOWNLOAD, { viewModel.saveBookOnPhone(p) }))
+                            } else {
+                                add(
+                                    TitleMoreItem(
+                                        if (bookSaved.done) "Remove from this phone" else "Stop saving on this phone",
+                                        BenflixIcon.TRASH,
+                                        { viewModel.removeBookFromPhone(p) },
+                                    ),
+                                )
+                            }
+                        }
                     }
                     if (isTv && t.kind == "book" &&
                         t.readable

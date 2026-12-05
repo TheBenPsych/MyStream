@@ -38,6 +38,13 @@ import urllib.parse
 import urllib.request
 import zlib
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 VERSION = 1  # Raise to make Tower work every season out again after the method changes
 PT = 0.1238  # Seconds of sound per fingerprint number (fpcalc: 11025 Hz, 4096 frames, 2/3 overlap)
 TICKS = 10_000_000  # Jellyfin counts time in these (100 nanoseconds)
@@ -908,8 +915,8 @@ def remember_admin(token, user_id):
         _write("admin.json", dict(_admin))
         try:
             os.chmod(_path("admin.json"), 0o600)
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("skips:remember_admin", _qe)
     if first:
         threading.Thread(target=sweep, args=("first sign-in",), daemon=True).start()
 

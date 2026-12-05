@@ -15,6 +15,13 @@ import threading
 import time
 import urllib.parse
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 STATE_DIRS = ("/skips/dockerspace", "/saves/.benflix/dockerspace", "/tmp/benflix-dockerspace")
 LOGS = "/dockerlogs"
 LOG_CAP = 50 * 1024 * 1024
@@ -68,8 +75,8 @@ def _load():
             saved = json.load(f)
         with _lock:
             _state.update({k: v for k, v in saved.items() if k in _state})
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as _qe:
+        _quiet.noted("dockerspace:_load", _qe)
 
 
 def _note(text):

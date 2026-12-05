@@ -54,6 +54,13 @@ import urllib.parse
 import urllib.request
 import uuid
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 MEDIA = "/media"
 MUSIC = os.path.join(MEDIA, "Music")
 DROP = os.path.join(MEDIA, "Music Drop")
@@ -178,8 +185,8 @@ def start(jellyfin_call):
             try:
                 os.makedirs(d, exist_ok=True)
                 _own(d)
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("music:start", _qe)
     threading.Thread(target=_worker, name="music-worker", daemon=True).start()
     threading.Thread(target=_drop_worker, name="music-drop", daemon=True).start()
     threading.Thread(target=_lyrics_worker, name="music-lyrics", daemon=True).start()
@@ -210,8 +217,8 @@ def _write(name, value, private=False):
     if private:
         try:
             os.chmod(path, 0o600)
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("music:_write", _qe)
 
 
 def _save():
@@ -235,8 +242,8 @@ def _own(path):
     try:
         os.chown(path, 99, 100)
         os.chmod(path, 0o777 if os.path.isdir(path) else 0o666)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("music:_own", _qe)
 
 
 # ---------- Talking to other apps ----------
@@ -755,8 +762,8 @@ def _refresh_later(key, load):
             if value is not None:
                 with _lock:
                     _found_cache[key] = (time.time(), value)
-        except Exception:  # noqa: BLE001 - the catalogue was out of reach: the old copy stays
-            pass
+        except Exception as _qe:  # noqa: BLE001 - the catalogue was out of reach: the old copy stays
+            _quiet.noted("music:run", _qe)
         finally:
             with _lock:
                 _refreshing.discard(key)
@@ -984,8 +991,8 @@ def _seed_row(seed):
                     for x in (deezer(f"/artist/{r['id']}/top", limit=4).get("data") or [])[:4]:
                         if x.get("id") and all(x["id"] != y.get("id") for y in others):
                             others.append(_song(x))
-            except (MusicError, KeyError):
-                pass
+            except (MusicError, KeyError) as _qe:
+                _quiet.noted("music:load", _qe)
         return {"artist": a.get("name") or artist, "song": (t or {}).get("title") or title, "seed": (t or {}).get("id"), "songs": others + own[:3]}
 
     try:
@@ -1104,8 +1111,8 @@ def _pages_save():
         keep = dict(_pages)
     try:
         _write("discover-pages.json", keep)
-    except (OSError, TypeError, ValueError):
-        pass
+    except (OSError, TypeError, ValueError) as _qe:
+        _quiet.noted("music:_pages_save", _qe)
 
 
 def _page_build(who, token, user_id):
@@ -1135,8 +1142,8 @@ def _page_warm():
     else:
         try:
             _discover_build(None, None)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("music:_page_warm", _qe)
 
 
 def discover(token=None, user_id=None):
@@ -1513,15 +1520,15 @@ def remove(rid):
         if r["state"] == "slsk_downloading" and (r.get("slsk") or {}).get("cands"):
             try:
                 _slsk_cancel(r["slsk"]["cands"][r["slsk"]["i"]])
-            except (IndexError, MusicError):
-                pass
+            except (IndexError, MusicError) as _qe:
+                _quiet.noted("music:remove", _qe)
         still = [x for x in _state["requests"] if x.get("album_id") == r.get("album_id") and x["state"] != "ready"]
         _save()
     if r.get("album_id") and r["state"] != "ready" and not still:
         try:
             lidarr("PUT", "/album/monitor", {"albumIds": [r["album_id"]], "monitored": False})
-        except MusicError:
-            pass
+        except MusicError as _qe:
+            _quiet.noted("music:remove", _qe)
     return {"ok": True}
 
 
@@ -1833,8 +1840,8 @@ def _naming():
                 changed = True
         if changed:
             lidarr("PUT", f"/config/metadataProvider/{m.get('id', 1)}", m)
-    except MusicError:
-        pass
+    except MusicError as _qe:
+        _quiet.noted("music:_naming", _qe)
 
 
 def _to_helper_path(lidarr_path):
@@ -2306,8 +2313,8 @@ def _unmonitor(r):
     if r.get("album_id") and not others:
         try:
             lidarr("PUT", "/album/monitor", {"albumIds": [r["album_id"]], "monitored": False})
-        except MusicError:
-            pass
+        except MusicError as _qe:
+            _quiet.noted("music:_unmonitor", _qe)
 
 
 def _drop_other_takes(r):
@@ -2386,8 +2393,8 @@ def _finish(r, files):
         if converted:
             try:
                 lidarr("POST", "/command", {"name": "RescanFolders", "folders": [os.path.dirname(f.get("path", "")) for f in files[:1]]})
-            except MusicError:
-                pass
+            except MusicError as _qe:
+                _quiet.noted("music:_finish", _qe)
     _tell_jellyfin(made)
     _have_reset()
     for x in mates:
@@ -2401,8 +2408,8 @@ def _finish(r, files):
         x["takes_checked"] = True
     try:
         lidarr("PUT", "/album/monitor", {"albumIds": [album_id], "monitored": False})
-    except MusicError:
-        pass
+    except MusicError as _qe:
+        _quiet.noted("music:_finish", _qe)
     log(f"ready: {r['artist']} - {r['title']}")
 
 
@@ -2658,8 +2665,8 @@ def delete_song(item_id, token, user_id):
                 for f in rest:
                     _quiet_remove(os.path.join(folder, f))
                 os.rmdir(folder)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("music:delete_song", _qe)
     _tell_jellyfin([path], kind="Deleted")
     _have_reset()
     # Benflix's own ask for this song goes away, so it's never retried
@@ -2908,8 +2915,8 @@ def _slsk_search(text, r):
     responses = slskd("GET", f"/searches/{sid}/responses") or []
     try:
         slskd("DELETE", f"/searches/{sid}")
-    except MusicError:
-        pass
+    except MusicError as _qe:
+        _quiet.noted("music:_slsk_search", _qe)
     want_title, want_artist = norm(r["title"]), norm(r["artist"])
     artist_words = [w for w in want_artist.split() if len(w) > 1 and w not in ("the", "and")] or want_artist.split()
     out, seen = [], set()
@@ -3005,8 +3012,8 @@ def _slsk_cancel(c):
             for f in d.get("files") or []:
                 if f.get("filename") == c["file"] and f.get("id"):
                     slskd("DELETE", f"/transfers/downloads/{urllib.parse.quote(c['user'], safe='')}/{f['id']}?remove=true")
-    except MusicError:
-        pass
+    except MusicError as _qe:
+        _quiet.noted("music:_slsk_cancel", _qe)
 
 
 def _slsk_watch(r):
@@ -3086,8 +3093,8 @@ def _slsk_finish(r, c):
     if os.path.abspath(folder) != os.path.abspath(SLSKD_DIR):
         try:
             os.rmdir(folder)  # Only when it's empty now
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("music:_slsk_finish", _qe)
     _cover(os.path.dirname(dest), r.get("cover_big"))
     _tell_jellyfin([dest])
     _slsk_cancel(c)  # Takes the finished download off slskd's list
@@ -3220,8 +3227,8 @@ def _retag(path, tags):
             os.replace(tmp, path)
             _own(path)
             return True
-    except (OSError, subprocess.SubprocessError):
-        pass
+    except (OSError, subprocess.SubprocessError) as _qe:
+        _quiet.noted("music:_retag", _qe)
     _quiet_remove(tmp)
     return False
 
@@ -3246,15 +3253,15 @@ def _cover(folder, url=None, artist=None, album=None):
             with open(path, "wb") as f:
                 f.write(data)
             _own(path)
-    except (MusicError, urllib.error.URLError, OSError, ValueError):
-        pass
+    except (MusicError, urllib.error.URLError, OSError, ValueError) as _qe:
+        _quiet.noted("music:_cover", _qe)
 
 
 def _quiet_remove(path):
     try:
         os.remove(path)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("music:_quiet_remove", _qe)
 
 
 def _move(src, dst):
@@ -3435,8 +3442,8 @@ def _plan_one(path, root, look_up=True):
                 if who and norm(who) in text and norm(t.get("title")) in text:
                     info.update({"artist": who, "full_artist": who, "song_artist": who, "title": t.get("title"), "album": "", "title_changed": True})
                     break
-        except MusicError:
-            pass
+        except MusicError as _qe:
+            _quiet.noted("music:_plan_one", _qe)
     # Video downloads often put the artist or channel name in as the album (a self-titled album stays if the catalogue agrees)
     odd_album = bool(info["album"]) and (same(info["album"], info["artist"]) or same(info["album"], info["full_artist"]) or _is_label(info["album"]))
     if info["artist"] and info["title"] and look_up and (not info["album"] or not tags.get("album") or odd_album):
@@ -3456,8 +3463,8 @@ def _plan_one(path, root, look_up=True):
                 info["cover"] = al.get("cover_xl")
                 if not info["track"] and same(al.get("title"), info["album"]):
                     info["track"] = hit.get("track_position") or 0
-        except MusicError:
-            pass
+        except MusicError as _qe:
+            _quiet.noted("music:_plan_one", _qe)
     # The song info needs writing when the folder artist, title or album was fixed up
     info["fix_tags"] = (
         not info["had_tags"]
@@ -3614,8 +3621,8 @@ def _bring_extras(src, dest, undo):
             try:
                 shutil.copy2(os.path.join(old, n), os.path.join(new, n))
                 _own(os.path.join(new, n))
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("music:_bring_extras", _qe)
             break
 
 
@@ -3636,8 +3643,8 @@ def _remove_empty(folder, keep_top=True):
                 _quiet_remove(os.path.join(base, n))
             try:
                 os.rmdir(base)
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("music:_remove_empty", _qe)
 
 
 # ---------- Drop folder ----------
@@ -3963,8 +3970,8 @@ def _spotify(pid):
                         songs.append(((t.get("artists") or [{}])[0].get("name") or "", t["name"]))
                 url = page.get("next")
             return info.get("name") or "Spotify playlist", songs
-        except (urllib.error.URLError, OSError, ValueError, KeyError):
-            pass
+        except (urllib.error.URLError, OSError, ValueError, KeyError) as _qe:
+            _quiet.noted("music:_spotify", _qe)
     try:
         page = _http(f"https://open.spotify.com/embed/playlist/{pid}", headers={"User-Agent": UA, "Accept": "text/html"}, raw=True).decode("utf-8", "replace")
     except (urllib.error.URLError, OSError):
@@ -5443,8 +5450,8 @@ def theme_adds(token, user_id, key):
     have = set()
     try:
         have = set(_have_songs())
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("music:theme_adds", _qe)
     for s in _songs(token, user_id, "Limit=8000"):
         have.add(_theme_song_key(s))
     _mark_asked(out, extra_have=have)
@@ -5489,8 +5496,8 @@ def _not_owned(token, user_id, songs, n):
     have = set()
     try:
         have = set(_have_songs())
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("music:_not_owned", _qe)
     for x in _songs(token, user_id, "Limit=8000"):
         have.add(_theme_song_key(x))
     _mark_asked(out, extra_have=have)
@@ -5761,8 +5768,8 @@ def _cover_choices(album, artist):
             if (g.get("score") or 0) >= 90 and same(g.get("title"), plain) and g.get("id"):
                 out.append(COVER_ART + g["id"] + "/front-500")
                 break
-    except Exception:  # noqa: BLE001 - one album not found never stops the rest
-        pass
+    except Exception as _qe:  # noqa: BLE001 - one album not found never stops the rest
+        _quiet.noted("music:_cover_choices", _qe)
     return out
 
 
@@ -5851,12 +5858,13 @@ def _lyrics_tick():
         text = (got or {}).get("syncedLyrics") or (got or {}).get("plainLyrics") if isinstance(got, dict) else None
         if text and not (got or {}).get("instrumental"):
             try:
-                with open(lrc, "w", encoding="utf-8") as f:
+                with open(lrc + ".tmp", "w", encoding="utf-8") as f:  # crash-safe (Batch list 4, M1)
                     f.write(text)
+                os.replace(lrc + ".tmp", lrc)
                 _own(lrc)
                 found.append(s["Id"])
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("music:_lyrics_tick", _qe)
         time.sleep(1)
     _write("lyrics-tried.json", tried)
     for item in found:

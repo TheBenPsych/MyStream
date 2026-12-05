@@ -30,6 +30,13 @@ import time
 import urllib.parse
 import urllib.request
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 STATE_DIRS = ("/saves/.benflix", "/skips/keeper", "/tmp/benflix-keeper")
 APPDATA = "/appdata"  # Tower's appdata folder, read-only (the setup command mounts it)
 BACKUPS = "/backups"  # where safety copies go (the setup command mounts it)
@@ -94,8 +101,8 @@ def _write(name, data):
         with open(tmp, "w") as f:
             json.dump(data, f)
         os.replace(tmp, os.path.join(_dir, name))
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("keeper:_write", _qe)
 
 
 def _ago(at):
@@ -276,8 +283,8 @@ def _find_container(*words):
             name = ((c.get("Names") or ["/"])[0]).lstrip("/")
             if any(w in name.lower() for w in words):
                 return name
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("keeper:_find_container", _qe)
     return None
 
 
@@ -294,8 +301,8 @@ def _copy_db(src, dest):
         finally:
             a.close()
         return
-    except sqlite3.Error:
-        pass
+    except sqlite3.Error as _qe:
+        _quiet.noted("keeper:_copy_db", _qe)
     for extra in ("", "-wal", "-shm"):
         if os.path.exists(src + extra):
             shutil.copy2(src + extra, dest + extra)
@@ -405,8 +412,69 @@ def _trim():
         if f not in keep:
             try:
                 os.remove(os.path.join(BACKUPS, f))
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("keeper:_trim", _qe)
+
+
+def copy_check():
+    """Batch list 3 (K1): once a week, opens the newest safety copy and reads every file in it, and checks the
+    Jellyfin and Harbor databases inside it are whole (SQLite's integrity check), so a broken copy is found before
+    it's needed. Returns a short line about how it went."""
+    copies = _copies()
+    if not copies:
+        raise CardError(503, "There's no safety copy to check yet.")
+    name = copies[-1]
+    path = os.path.join(BACKUPS, name)
+    files, size, bad_dbs, dbs = 0, 0, [], 0
+    work = os.path.join(BACKUPS, ".checking")
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work, exist_ok=True)
+    try:
+        with tarfile.open(path, "r:gz") as tar:
+            for member in tar:
+                if not member.isfile():
+                    continue
+                f = tar.extractfile(member)
+                if f is None:
+                    continue
+                is_db = member.name.endswith((".db", ".sqlite", ".sqlite3")) and ("/jellyfin/" in member.name or "/harbor/" in member.name)
+                out = open(os.path.join(work, "check.db"), "wb") if is_db else None
+                try:
+                    while True:
+                        chunk = f.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        size += len(chunk)
+                        if out:
+                            out.write(chunk)
+                finally:
+                    if out:
+                        out.close()
+                files += 1
+                if is_db:
+                    dbs += 1
+                    try:
+                        con = sqlite3.connect(f"file:{os.path.join(work, 'check.db')}?mode=ro", uri=True)
+                        try:
+                            answer = con.execute("PRAGMA integrity_check").fetchone()
+                        finally:
+                            con.close()
+                        if not answer or answer[0] != "ok":
+                            bad_dbs.append(member.name.split("/", 1)[-1])
+                    except sqlite3.Error:
+                        bad_dbs.append(member.name.split("/", 1)[-1])
+                    os.remove(os.path.join(work, "check.db"))
+        ok = not bad_dbs
+        note = f"{files} files ({_size(size)}) read back fine, {dbs} database{'' if dbs == 1 else 's'} whole" if ok else "Damaged: " + ", ".join(bad_dbs[:4])
+        _write("copycheck.json", {"at": int(time.time()), "ok": ok, "file": name, "files": files, "bytes": size, "dbs": dbs, "bad": bad_dbs, "note": note})
+    except (OSError, tarfile.TarError, EOFError) as e:
+        _write("copycheck.json", {"at": int(time.time()), "ok": False, "file": name, "note": f"The copy couldn't be read back ({_plain(e)})"})
+        log(f"copy check: {name} couldn't be read ({e})")
+        return f"The copy {name} couldn't be read back. Make one now, then check again."
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    log(f"copy check: {name}: {note}")
+    return ("Checked: " if ok else "Problem: ") + note + "."
 
 
 def _backup_card():
@@ -433,6 +501,22 @@ def _backup_card():
             reason = "That is more than a day and a half ago. " + reason
         for p in last.get("parts") or []:
             rows.append({"light": "ok" if p.get("bytes") else "off", "t": p.get("name"), "s": _size(p["bytes"]) if p.get("bytes") else "Nothing found to copy"})
+    # Batch list 3 (K1): the weekly check that the newest copy really opens
+    check = _read("copycheck.json", {})
+    if check.get("at"):
+        stale = time.time() - check["at"] > 9 * 86400
+        rows.insert(
+            0,
+            {
+                "light": "ok" if check.get("ok") and not stale else "bad" if not check.get("ok") else "warn",
+                "t": ("Weekly check: the newest copy opens fine" if check.get("ok") else "Weekly check found a problem") + f" ({_ago(check['at'])})",
+                "s": check.get("note") or "",
+            },
+        )
+        if not check.get("ok") and level == "ok":
+            level, reason = "warn", "The weekly check couldn't read the newest copy back. Make one now, then press Check the copy. " + reason
+    elif ready and last.get("ok"):
+        rows.insert(0, {"light": "off", "t": "Weekly check: not run yet", "s": "Every Sunday Tower opens the newest copy and reads every file in it."})
     rows.append({"light": "off", "t": "Not in the copy", "s": "Movies, shows, music, books and games themselves (far too big), and the game library's database."})
     rows.append(
         {
@@ -447,7 +531,7 @@ def _backup_card():
         "level": level,
         "headline": headline,
         "reason": reason,
-        "acts": [{"label": "Make one now", "do": "now"}] if ready else [],
+        "acts": [{"label": "Make one now", "do": "now"}, {"label": "Check the copy", "do": "check"}] if ready else [],
         "rows": rows,
     }
 
@@ -720,11 +804,16 @@ def _fix_card():
     for i in wrong:
         lines.append(f"- {_private_out(i['title'])} [{i['id']}]")
         rows.append({"light": "bad", "t": "Not right: " + i["title"], "s": "From the test drive", "acts": []})
-    n = len(reports) + len(wrong)
+    # Batch list 4 (M1): small problems on Tower that keep coming back
+    small = _quiet.fix_lines() if hasattr(_quiet, "fix_lines") else []
+    if small:
+        lines += ["", "Small problems on Tower this week (they keep coming back):"] + [_private_out(x) for x in small]
+        rows.append({"light": "off", "t": ("1 small problem on Tower keeps coming back" if len(small) == 1 else f"{len(small)} small problems on Tower keep coming back"), "s": "Server > Health > Small problems this week", "acts": []})
+    n = len(reports) + len(wrong) + len(small)
     text = "\n".join(lines)
     card = {
         "title": "Fix list for Claude",
-        "intro": "Everything marked Not right and every Report a problem, in one list Claude can read. Names, addresses and folders are left out.",
+        "intro": "Everything marked Not right, every Report a problem and Tower's repeating small problems, in one list Claude can read. Names, addresses and folders are left out.",
         "level": "warn" if n else "ok",
         "headline": f"{n} thing{'' if n == 1 else 's'} to fix" if n else "Nothing to fix",
         "reason": "On a phone or computer, press Send to Claude: it opens a ready-made note on GitHub, press Submit. Claude reads it from there." if n else "",
@@ -1095,8 +1184,8 @@ def _jellyfin_card():
                 port = urllib.parse.urlparse(a["url"]).port or port
             elif a.get("kind") == "internet" and not internet:
                 internet = a["url"]
-    except Exception:  # noqa: BLE001 - the browser falls back to this page's own address
-        pass
+    except Exception as _qe:  # noqa: BLE001 - the browser falls back to this page's own address
+        _quiet.noted("keeper:_jellyfin_card", _qe)
     return {
         "title": "Rarely needed",
         "intro": "Things you set once and leave. They stay in Jellyfin, and each button opens the exact Jellyfin page.",
@@ -1141,6 +1230,8 @@ def admin_route(method, path, read_json, token=None):
                 return 200, {"message": _run_job(do[4:])}
             if name in ("backup", "away") and do == "now":
                 return 200, {"message": _run_job(name)}
+            if name == "backup" and do == "check":
+                return 200, {"message": _run_job("copycheck")}
             if name == "addons" and (do in ("updateall", "restart") or do.startswith("update:")):
                 return 200, {"message": _addons_do(do)}
             if name == "convert":
@@ -1167,11 +1258,12 @@ def _nightly():
         now = time.localtime()
         if 5 <= now.tm_hour < 6 and done_day != now.tm_yday:
             done_day = now.tm_yday
-            for job_id in ("backup", "away"):
+            # Batch list 3 (K1): Sundays, the new copy is opened and read back once it's made
+            for job_id in ("backup", "away") + (("copycheck",) if now.tm_wday == 6 else ()):
                 try:
                     _run_job(job_id)
-                except CardError:
-                    pass
+                except CardError as _qe:
+                    _quiet.noted("keeper:_nightly", _qe)
                 time.sleep(120)
         time.sleep(600)
 
@@ -1186,5 +1278,6 @@ def start(addresses=None, docker=None, jellyfin=None):
         log("no folder to save notes in, so the jobs list forgets when Tower restarts")
     job("backup", "Make the nightly safety copy", "Every night between 5 and 6 AM", run=_backup_job)
     job("away", "Check Glowfin can be reached from outside", "Every night between 5 and 6 AM", run=away_check)
+    job("copycheck", "Open the newest safety copy and check it", "Sundays after the safety copy", run=copy_check)
     threading.Thread(target=_nightly, name="keeper-nightly", daemon=True).start()
     log(f"ready (notes in {_dir})")
