@@ -61,6 +61,9 @@ enum class NoticeAction {
     LOWER_QUALITY,
     STOP_SKIPPING_INTRO,
     STOP_SKIPPING_OUTRO,
+
+    /** Batch list 2 (F2): ask for the next line of the watch order */
+    ASK_NEXT_IN_ORDER,
     DISMISS,
 }
 

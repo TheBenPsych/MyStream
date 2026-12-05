@@ -6,6 +6,8 @@ Wars or Marvel (the ready-made lists below). Every line says where YOU are: Watc
 Up next, Here, On its way, or Ask for it, and the list starts with "2 of 7 watched · next: Season 2, Episode 33".
 
 GET /api/watchorder?item=<Jellyfin id>  (signed in; Kids see the list but can't ask)
+GET /api/watchorder/after?item=<episode id>  (Batch list 2, F2): at the end of a season, what the order says comes
+next (a movie, a special, the next season), for the player's Up next and end screen
 The order itself is worked out once and kept; only the "where you are" part is read fresh (a minute's cache).
 """
 
@@ -617,13 +619,67 @@ def watch_order(item_id, token, user, is_kids):
     return order
 
 
+def _first_episode(series_id, season, token, user):
+    """The first episode of a season to play (the first unwatched one, else the first)"""
+    items = (_get(f"/Shows/{series_id}/Episodes?season={int(season)}&userId={user}&EnableUserData=true&Limit=60", token) or {}).get("Items") or []
+    items = [e for e in items if (e.get("ParentIndexNumber") or 0) == int(season)]
+    first = next((e for e in items if not (e.get("UserData") or {}).get("Played")), None) or (items[0] if items else None)
+    return (first or {}).get("Id")
+
+
+def after(item_id, token, user, is_kids):
+    """Batch list 2 (F2): what the watch order says comes after this episode, when it ends a season.
+
+    {} while the show simply goes on (the player's own Up next is right), else {"piece": <a watch order line>,
+    "play": <Jellyfin id to play, or None>}. "play" is the movie, or the first episode to watch of that season.
+    """
+    ep = _get(f"/Users/{user}/Items/{item_id}?Fields=ProviderIds", token) or {}
+    if ep.get("Type") != "Episode" or not ep.get("SeriesId"):
+        return {}
+    season = ep.get("ParentIndexNumber")
+    if not season:
+        return {}
+    series = ep["SeriesId"]
+    # Another episode left in this season: nothing to change
+    rest = (_get(f"/Shows/{series}/Episodes?season={int(season)}&userId={user}&StartItemId={item_id}&Limit=3", token) or {}).get("Items") or []
+    if any(e.get("Id") != item_id and (e.get("ParentIndexNumber") or 0) == int(season) for e in rest):
+        return {}
+    order = watch_order(series, token, user, is_kids)
+    pieces = order.get("pieces") or []
+    story = [p for p in pieces if p.get("part", "story") == "story" and p.get("tag") != "skip"]
+    here = next((i for i, p in enumerate(story) if p.get("this") and str(p.get("season") or "") == str(season)), None)
+    if here is None:
+        return {}
+    nxt = next((p for p in story[here + 1 :] if p.get("state") != "watched"), None)
+    if nxt is None:
+        return {}
+    play = None
+    if nxt.get("item") and nxt.get("state") in ("here", "next", "watching", "some", "unknown"):
+        if (nxt.get("item_type") or "") == "Movie":
+            play = nxt["item"]
+        elif nxt.get("season"):
+            # The same show's next season: the player's own Up next already goes there
+            if nxt["item"] == series:
+                return {}
+            play = _first_episode(nxt["item"], nxt["season"], token, user)
+    if play is None and not (nxt.get("ask") and order.get("can_get")):
+        return {}
+    return {"piece": nxt, "play": play}
+
+
 def route(method, path, query, token, user_id, is_kids):
-    """GET /api/watchorder?item=<Jellyfin id>. Returns (status, answer)."""
-    if method != "GET" or path != "/api/watchorder":
+    """GET /api/watchorder?item=<Jellyfin id> (and /after). Returns (status, answer)."""
+    if method != "GET" or path not in ("/api/watchorder", "/api/watchorder/after"):
         return 404, {"error": "Not found"}
     item = re.sub(r"[^0-9a-fA-F-]", "", (query.get("item") or [""])[0])
     if not item:
         return 400, {"error": "Which title?"}
+    if path == "/api/watchorder/after":
+        try:
+            return 200, _cached("after", (item, user_id), MINUTE, lambda: after(item, token, user_id, is_kids))
+        except Exception as e:  # noqa: BLE001
+            log(f"what comes after {item} failed ({e})")
+            return 502, {"error": str(e)}
     try:
         answer = _cached("answer", (item, user_id), MINUTE, lambda: watch_order(item, token, user_id, is_kids))
         if answer.get("building"):

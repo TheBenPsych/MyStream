@@ -1771,8 +1771,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise HelperError(503, "Specials & bonus isn't on the server yet. It arrives with Tower's next hourly update.")
                 status, answer = extras.route(method, path, query, self.read_json, is_admin, is_kids)
                 return self.send(status, answer)
-            if path == "/api/watchorder":
-                # Title pages: the Watch order tab, with where you are in it (everyone signed in; Kids can't ask)
+            if path in ("/api/watchorder", "/api/watchorder/after"):
+                # Title pages (and the player's Up next, /after, Batch list 2 F2): the Watch order tab, with where you are in it (everyone signed in; Kids can't ask)
                 if watchorder is None:
                     raise HelperError(503, "Watch order isn't on the server yet. It arrives with Tower's next hourly update.")
                 status, answer = watchorder.route(method, path, query, token, user_id, is_kids)

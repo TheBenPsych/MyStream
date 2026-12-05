@@ -41,6 +41,22 @@ const FIXES = [
 const withKey = (url) => url + (url.includes("?") ? "&" : "?") + "api_key=" + enc(B.me.token);
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const streamUrl = (url) => "api/web/stream" + (url.startsWith("/") ? url : "/" + url);
+const playItemPath = (u, id) => `/Users/${u}/Items/${id}?Fields=${B.FIELDS},Chapters,MediaSources,People,Trickplay`;
+// Batch list 2 (F1): during the credits, fetch the next episode and read the start of its file (wakes Tower's
+// sleeping drive), so it starts the moment the countdown ends
+let readyNext = null;
+const askAhead = (n) => {
+  if (!n || !n.Id || (readyNext && readyNext.id === n.Id)) return;
+  const ask = B.get(playItemPath(B.uid(), n.Id));
+  ask.catch(() => {});
+  readyNext = { id: n.Id, at: Date.now(), ask };
+  ask.then((full) => {
+    const src = ((full && full.MediaSources) || [])[0];
+    if (!src || !B.me) return;
+    fetch(streamUrl(`/Videos/${full.Id}/stream?static=true&mediaSourceId=${encodeURIComponent(src.Id)}&api_key=${encodeURIComponent(B.me.token)}`), { headers: { Range: "bytes=0-262143" } })
+      .then((r) => r.arrayBuffer()).catch(() => {});
+  }).catch(() => {});
+};
 
 // Watch time: adds this browser's playing time to the person's total (like the TV and phone do)
 const WT = {
@@ -66,7 +82,10 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   if (B.music) B.music.stop();
   if (B.kept) B.dropKept(); // a video still playing in the pop-out window stops
   const u = B.uid();
-  const it = await B.get(`/Users/${u}/Items/${m[1]}?Fields=${B.FIELDS},Chapters,MediaSources,People,Trickplay`);
+  // Batch list 2 (F1): the next episode was fetched during the credits, so it starts at once
+  const ready = readyNext && readyNext.id === m[1] && Date.now() - readyNext.at < 6 * 60000 ? readyNext.ask : null;
+  readyNext = null;
+  const it = (ready && await ready.catch(() => null)) || await B.get(playItemPath(u, m[1]));
   if (!B.alive(nav)) return;
   B.lastPlayed = { id: it.Id, title: it.Type === "Episode" ? `${it.SeriesName} S${it.ParentIndexNumber} E${it.IndexNumber}` : it.Name };
   const settings = B.webSettings();
@@ -557,10 +576,25 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   let nextAsk = null;
   // Ben 2026-12-02: picked in the holiday row, so the next title in that row plays next
   let holidayNext = null;
+  // Batch list 2 (F2): at the end of a season, the anime watch order may say a movie, a special or another
+  // show's season comes next (orderNext), or name one that isn't on Glowfin yet (orderAsk: Ask for it)
+  let orderNext = null, orderAsk = null;
+  const askOrder = isEp ? Promise.race([
+    B.call("GET", `api/watchorder/after?item=${encodeURIComponent(it.Id)}`).catch(() => null),
+    new Promise((r) => setTimeout(() => r(null), 8000)),
+  ]) : Promise.resolve(null);
   const findNext = () => {
     if (!nextAsk) nextAsk = (async () => {
       holidayNext = B.holidayNext ? await B.holidayNext(it).catch(() => null) : null;
       if (holidayNext) return holidayNext;
+      const after = await askOrder;
+      if (after && after.piece) {
+        if (after.play) {
+          orderNext = await B.get(`/Users/${u}/Items/${after.play}?Fields=Overview`).catch(() => null);
+          if (orderNext) return orderNext;
+        }
+        if (after.piece.ask && ["missing", "some", "soon"].includes(after.piece.state) && !B.me.kids) orderAsk = after.piece;
+      }
       if (isEp) {
         const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&StartItemId=${it.Id}&Limit=12&Fields=Overview`);
         const list = (r.Items || []).filter((x) => x.Id !== it.Id);
@@ -578,7 +612,10 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const showUpNext = async () => {
     nextShown = true;
     const n = await findNext();
-    if (!n || !here() || away()) return;
+    if (!here() || away()) return;
+    if (orderAsk) showOrderAsk(orderAsk, !!n);
+    if (!n) return;
+    askAhead(n);
     const box = $("#pNext");
     const wait = isEp ? 10 : 20;
     box.classList.remove("hidden");
@@ -588,7 +625,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const ends = mins ? ` · Ends at ${B.clock(new Date(Date.now() + mins * 60000))}` : "";
     $("#pl").classList.add("endscr");
     box.innerHTML = `<div class="endart" style="background-image:url('${B.thumb(n, 1280)}')"></div><div class="endwords">
-      <div class="endhead">${n === holidayNext ? "Up next in the holiday row" : isEp ? "Next episode" : "Watch next"}</div>
+      <div class="endhead">${n === holidayNext ? "Up next in the holiday row" : n === orderNext ? "Next in the watch order" : isEp ? "Next episode" : "Watch next"}</div>
       <div class="endname">${esc(n.Type === "Episode" ? `S${n.ParentIndexNumber} E${n.IndexNumber} · ${n.Name}` : n.Name)}</div>
       ${mins ? `<div class="dim">${mins} min${ends}</div>` : ""}
       ${n.Overview ? `<div class="endov">${esc(n.Overview)}</div>` : ""}
@@ -602,6 +639,15 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       cd = setInterval(() => { if (v.paused) return; if (--left <= 0) { clearInterval(cd); sessionStorage.setItem("benflix.autoplays", String(autoplayCount + 1)); goNext(n); } }, 1000);
       B.onLeave(() => clearInterval(cd));
     }
+  };
+  // Batch list 2 (F2): the next one in the watch order isn't on Glowfin yet: a corner card, click it to ask
+  const showOrderAsk = (p, alsoNext) => {
+    orderAsk = null;
+    B.corner({
+      id: `order-${it.Id}`, title: `Next in the watch order: ${p.title}`,
+      line: `It isn't on Glowfin yet${alsoNext ? ". The show's next episode is below" : ""} · Click to ask for it`,
+      run: () => B.askWatchOrderPiece(p).then(() => B.toast(`Asked for ${p.title}`)).catch(() => B.toast(`Couldn't ask for ${p.title} right now. Try the show's Watch order tab.`)),
+    });
   };
   // Swap this episode for the next one in the browser history, so Back never lands on the one before
   const goNext = (n) => {

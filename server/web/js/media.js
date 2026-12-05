@@ -1385,6 +1385,12 @@ B.story = (() => {
 // numbered list with where you are (Watched, Watching, Up next, Here, On its way, Ask for it) and "X of Y watched ·
 // next". Tower works it out (/api/watchorder, MyAnimeList first for anime). The tab only shows once there's an order,
 // so the page itself never waits. An older Tower without it falls back to the anime-only list.
+// One missing line of a watch order: ask for it (the Watch order tab, and the player's end screen, Batch list 2 F2)
+B.askWatchOrderPiece = async (p) => {
+  if (p.ask.kind === "movie") return B.story.askMovie(p.ask.tmdb);
+  if (p.ask.kind === "tv") return B.seerr("/request", "POST", { mediaType: "tv", mediaId: +p.ask.tmdb, seasons: p.ask.all ? "all" : [+(p.ask.season || 1)] });
+  return B.call("POST", "api/specials/get", { episode_id: p.ask.episode_id });
+};
 B.watchOrderCalm = async (pane, itemId, oldQuery, nav, tries = 0) => {
   if (!pane || !itemId) return;
   let info;
@@ -1425,11 +1431,7 @@ B.watchOrderCalm = async (pane, itemId, oldQuery, nav, tries = 0) => {
     const seen = new Set();
     return info.pieces.filter((p) => p.tag === "story" && p.state !== "soon" && canAsk(p) && !asked.has(key(p)) && !seen.has(key(p)) && seen.add(key(p)));
   };
-  const askOne = async (p) => {
-    if (p.ask.kind === "movie") return B.story.askMovie(p.ask.tmdb);
-    if (p.ask.kind === "tv") return B.seerr("/request", "POST", { mediaType: "tv", mediaId: +p.ask.tmdb, seasons: p.ask.all ? "all" : [+(p.ask.season || 1)] });
-    return B.call("POST", "api/specials/get", { episode_id: p.ask.episode_id });
-  };
+  const askOne = (p) => B.askWatchOrderPiece(p);
   const href = (p) => (p.item ? (p.item_type === "Series" ? `#/show/${p.item}` : `#/movie/${p.item}`) : "");
   const draw = () => {
     const hidden = info.pieces.filter((p) => p.tag === "skip").length;
