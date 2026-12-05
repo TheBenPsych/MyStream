@@ -22,6 +22,7 @@ Settings come from environment variables: ROMM_URL, ROMM_USER, ROMM_PASS, JELLYF
 Started by benflix-games-helper-setup.sh. Only uses the Python standard library.
 """
 
+import calendar
 import base64
 import gzip
 import hashlib
@@ -133,6 +134,11 @@ try:  # Batch list 1 (A3 + A4): a sound track every TV plays, and word subtitles
     import benflix_tvready as tvready
 except ImportError:
     tvready = None
+
+try:  # Batch list 1 (D2): an app that stops answering gets one restart by itself
+    import benflix_unstick as unstick
+except ImportError:
+    unstick = None
 
 ROMM_URL = os.environ.get("ROMM_URL", "http://127.0.0.1:8095").rstrip("/")
 ROMM_AUTH = "Basic " + base64.b64encode(
@@ -251,7 +257,7 @@ BOOK_PAGE_RULES = "script-src 'none'; object-src 'none'; base-uri 'self'; form-a
 
 # Benflix: bump this (and SETUP_NEEDED in the app's TowerSetupCheck.kt and web server.js) whenever a change only
 # starts working after Ben runs the setup command on Tower again. Older helpers say 0 (they don't send it).
-SETUP_VERSION = 21
+SETUP_VERSION = 22
 # 2026-11-16: autosetup now also syncs Recyclarr settings from GitHub (this line makes Tower pick that up)
 # 2026-11-16: autosetup now also syncs Benflix custom formats (files.txt) for English or original audio only
 # 2026-11-21: autosetup now also keeps Harbor on its newest build
@@ -1260,7 +1266,7 @@ POPULAR_CACHE_S = 3600
 def _played_at(text):
     """Jellyfin's "2026-11-07T14:00:00.0000000Z" as seconds, or 0"""
     try:
-        return time.mktime(time.strptime(str(text)[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+        return calendar.timegm(time.strptime(str(text)[:19], "%Y-%m-%dT%H:%M:%S"))
     except (ValueError, TypeError):
         return 0
 
@@ -3010,6 +3016,8 @@ if __name__ == "__main__":
             lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
             keeper,
         )
+    if unstick is not None and tools is not None:
+        unstick.start(tools, keeper)
     if nightwatch is not None:
         nightwatch.start(
             jellyfin_call,
