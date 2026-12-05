@@ -4275,6 +4275,19 @@ def _songs(token, user_id, extra):
     return [s for s in (j.get("Items") or []) if s.get("Id")]
 
 
+
+def _spread(songs, rnd):
+    """Batch list 2 (G1): shuffled, with artists spread out (never the same one twice in a row when there's a choice)"""
+    pool = list(songs)
+    rnd.shuffle(pool)
+    out, last = [], None
+    while pool:
+        at = next((i for i, x in enumerate(pool) if not _mix_artist(x)[0] or norm(_mix_artist(x)[0]) != last), 0)
+        pick = pool.pop(at)
+        out.append(pick)
+        last = norm(_mix_artist(pick)[0]) if _mix_artist(pick)[0] else None
+    return out
+
 def _mix_artist(song):
     a = song.get("AlbumArtists") or song.get("ArtistItems") or []
     return (a[0].get("Name"), a[0].get("Id")) if a else (song.get("AlbumArtist"), None)
@@ -4436,7 +4449,7 @@ def mixes_for(token, user_id):
         known = [s for s in mine if count(s) > 0][:22]
         rare = [s for s in mine if count(s) == 0][:8]
         songs = known + rare
-        rnd.shuffle(songs)
+        songs = _spread(songs, rnd)
         who = ", ".join(a[0] for a in artists[:3])
         line = f"{style} · {who}" if style and who else (who or style or "A bit of everything")
         return _mix(f"daily-{_slug(style)}" if style else f"daily-{n}", f"Daily mix {n}", line, songs)
@@ -4514,7 +4527,7 @@ def mixes_for(token, user_id):
     rnd.shuffle(pick)
     pick.sort(key=lambda x: 0 if count(x) > 0 else 1)
     picked = pick[:22] + [x for x in pick[22:] if count(x) == 0][:8]
-    rnd.shuffle(picked)
+    picked = _spread(picked, rnd)
     weekday = time.strftime("%A")
     styles_here = []
     for x in picked:

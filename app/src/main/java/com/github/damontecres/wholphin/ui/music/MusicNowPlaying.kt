@@ -211,6 +211,7 @@ class MusicNowPlayingViewModel
         fun cycleShuffle() {
             when (shuffle.value) {
                 ShuffleMode.OFF -> {
+                    musicService.spreadShuffleOrder()
                     player.shuffleModeEnabled = true
                     shuffle.value = ShuffleMode.SHUFFLE
                     com.github.damontecres.wholphin.ui.components.BenflixNotices
@@ -282,6 +283,7 @@ class MusicNowPlayingViewModel
                     at++
                 }
                 onMain {
+                    musicService.spreadShuffleOrder()
                     player.shuffleModeEnabled = true
                     com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
                         if (extra.isEmpty()) "Shuffle on (no songs like these found yet)" else "Smart shuffle: songs like these join in",

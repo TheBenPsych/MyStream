@@ -165,6 +165,7 @@
     M.index = i;
     const s = M.queue[i];
     if (!s) return;
+    heard(s.Id);
     session = Math.random().toString(36).slice(2);
     offset = 0;
     audio.src = ready(s) || src(s);
@@ -183,6 +184,35 @@
   };
   // Bumped by Stop and by starting a new list, so a mix that arrives late can't restart or change it
   let gen = 0;
+  // Batch list 2 (G1): shuffle spreads artists out (never the same one twice in a row when there's a choice),
+  // and songs heard lately on this computer wait until the end
+  const shufArtist = (s) => ((s.AlbumArtist || (s.Artists || [])[0] || "") + "").toLowerCase() || null;
+  const recentIds = () => { try { return new Set(JSON.parse(localStorage.getItem("benflix.musicRecent") || "[]")); } catch (e) { return new Set(); } };
+  const heard = (id) => {
+    try {
+      const list = JSON.parse(localStorage.getItem("benflix.musicRecent") || "[]").filter((x) => x !== id);
+      list.push(id);
+      localStorage.setItem("benflix.musicRecent", JSON.stringify(list.slice(-150)));
+    } catch (e) {}
+  };
+  const spread = (songs, after) => {
+    const recent = recentIds();
+    const mixed = songs.slice();
+    for (let i = mixed.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mixed[i], mixed[j]] = [mixed[j], mixed[i]]; }
+    const out = [];
+    let last = after ? shufArtist(after) : null;
+    [mixed.filter((x) => !recent.has(x.Id)), mixed.filter((x) => recent.has(x.Id))].forEach((pool) => {
+      while (pool.length) {
+        let at = pool.findIndex((x) => { const a = shufArtist(x); return !a || a !== last; });
+        if (at < 0) at = 0;
+        const pick = pool.splice(at, 1)[0];
+        out.push(pick);
+        last = shufArtist(pick);
+      }
+    });
+    return out;
+  };
+  M.spreadShuffle = spread;
   M.playList = (songs, start, shuffle, title, place, picked) => {
     gen++;
     // Music redesign 3: what you played from goes to the top of Jump back in and Recently played (on every screen)
@@ -198,7 +228,7 @@
     let list = songs.slice(start);
     if (shuffle) {
       const first = chosen || songs[Math.floor(Math.random() * songs.length)];
-      const rest = songs.filter((s) => s !== first).sort(() => Math.random() - 0.5);
+      const rest = spread(songs.filter((s) => s !== first), first);
       list = [first].concat(rest);
     }
     // Songs you added to Up next yourself stay, right after the first song (a new album only replaces "Then plays")
@@ -653,7 +683,7 @@
       B.toast("Shuffle off");
     } else if (shuffleMode === 0) {
       shuffleMode = 1;
-      M.queue = M.queue.slice(0, M.index + 1).concat(rest.sort(() => Math.random() - 0.5));
+      M.queue = M.queue.slice(0, M.index + 1).concat(spread(rest, M.current()));
       B.toast("Shuffle on");
     } else {
       shuffleMode = 2;
