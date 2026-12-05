@@ -26,6 +26,7 @@ class BookTitleViewModel
         val navigationManager: NavigationManager,
         private val aniListSync: com.github.damontecres.wholphin.services.AniListSync,
         val mangaOffline: com.github.damontecres.wholphin.services.MangaOffline,
+        val booksOffline: com.github.damontecres.wholphin.services.BooksOffline,
     ) : ViewModel() {
         private val _page = MutableStateFlow<BookPage?>(null)
         val page: StateFlow<BookPage?> = _page
@@ -52,6 +53,12 @@ class BookTitleViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Book page")
+                    // Batch list 3 J1: no internet, but the book is saved on this phone
+                    booksOffline.page(id)?.let { saved ->
+                        if (_page.value == null) _page.value = saved
+                        problem.value = null
+                        return@launchIO
+                    }
                     if (_page.value == null) problem.value = ex.message ?: "Couldn't reach Tower"
                 }
             }
@@ -114,6 +121,17 @@ class BookTitleViewModel
             mangaOffline.save(p, picked)
             note.value =
                 "Saving ${picked.size} " + (if (picked.size == 1) "chapter" else "chapters") + " to this phone. See them in Downloads."
+        }
+
+        /** Batch list 3 J1: an audiobook or EPUB ebook saved on this phone, for no internet */
+        fun saveBookOnPhone(p: BookPage) {
+            booksOffline.save(p)
+            note.value = "Saving \"${p.tile.name}\" on this phone. See it in Downloads."
+        }
+
+        fun removeBookFromPhone(p: BookPage) {
+            booksOffline.delete(p.tile.id)
+            note.value = "Removed from this phone. It's still on Glowfin."
         }
 
         fun deleteOffline(p: BookPage) {
