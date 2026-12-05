@@ -56,9 +56,9 @@ import com.github.damontecres.wholphin.services.AniListTagChoice
 import com.github.damontecres.wholphin.services.AnimeAiringCard
 import com.github.damontecres.wholphin.services.AnimeCard
 import com.github.damontecres.wholphin.services.AnimeDiscover
-import com.github.damontecres.wholphin.services.MalFacts
 import com.github.damontecres.wholphin.services.AnimeFeel
 import com.github.damontecres.wholphin.services.AnimeSeasonPick
+import com.github.damontecres.wholphin.services.MalFacts
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.ui.components.GlowRanked
