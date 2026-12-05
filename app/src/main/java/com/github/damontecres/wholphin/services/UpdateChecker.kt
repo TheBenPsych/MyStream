@@ -477,6 +477,60 @@ class UpdateChecker
                 }.minOrNull() ?: -1L
         }
 
+        /**
+         * Glowfin (Ben's TCL TV, 2026-12-05): "There was a problem parsing the package" came back and only
+         * clearing Glowfin's cache in the TV's Settings fixed it. Android copies and unpacks the update into the
+         * TV's own storage, and refuses when that would leave less than its safety margin free (often ~500 MB),
+         * but only ever says "problem parsing the package". Glowfin's own poster and page copies (up to ~250 MB)
+         * were eating that room.
+         *
+         * So right before the install screen opens: empty Glowfin's own cache folder (posters load again after
+         * the update), then ask Android to free room the way Settings does (it clears other apps' leftover
+         * caches when it needs to). Returns the MB free afterwards, or -1 if Android doesn't say.
+         */
+        fun makeRoomForInstall(uri: Uri?): Long {
+            val apkBytes = uri?.let { fileSize(it) } ?: -1L
+            val before = freeBytes()
+            clearOwnCache()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                    val sm =
+                        context.getSystemService(android.os.storage.StorageManager::class.java)
+                            ?: throw IOException("No storage manager")
+                    val uuid = sm.getUuidForPath(context.filesDir)
+                    val want = installRoomWanted(apkBytes)
+                    val allocatable = sm.getAllocatableBytes(uuid)
+                    Timber.i("Room for the update: %d bytes can be freed up, %d wanted", allocatable, want)
+                    if (allocatable >= want) sm.allocateBytes(uuid, want)
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Android couldn't free room for the update")
+                }
+            }
+            val after = freeBytes()
+            Timber.i("Made room for the update: %d MB free before, %d MB after", before / MB, after / MB)
+            return if (after >= 0) after / MB else -1L
+        }
+
+        /** Empty Glowfin's cache folder (posters, saved pages, book PDFs). Sign-ins and settings stay. */
+        private fun clearOwnCache() {
+            try {
+                coil3.SingletonImageLoader
+                    .get(context)
+                    .diskCache
+                    ?.clear()
+            } catch (ex: Exception) {
+                Timber.w(ex, "Couldn't clear the poster cache")
+            }
+            try {
+                context.cacheDir?.listFiles()?.forEach { f ->
+                    // Coil's folder was emptied above through Coil itself, so it isn't pulled out from under it
+                    if (f.name != "coil3_image_cache") f.deleteRecursively()
+                }
+            } catch (ex: Exception) {
+                Timber.w(ex, "Couldn't clear the cache folder")
+            }
+        }
+
         /** Throw away the downloaded update, so the next Install now downloads a fresh copy */
         fun discardDownload() {
             if (downloading) return
@@ -819,6 +873,17 @@ private const val TYPICAL_UPDATE_BYTES = 50L * 1024 * 1024
  * installing it, and the unpacked app. With less than this, Android only says "There was a problem parsing the package".
  */
 fun updateRoomNeeded(apkBytes: Long): Long = (if (apkBytes > 0) apkBytes else TYPICAL_UPDATE_BYTES) * 3
+
+private const val MB = 1024L * 1024
+
+/** Android keeps up to this much storage free and refuses installs that would dip into it */
+private const val ANDROID_SAFETY_MARGIN_BYTES = 500L * 1024 * 1024
+
+/**
+ * How much free room to ask Android for right before installing: Android's copy and the unpacked app
+ * (twice the file), on top of the margin Android keeps free for itself.
+ */
+fun installRoomWanted(apkBytes: Long): Long = (if (apkBytes > 0) apkBytes else TYPICAL_UPDATE_BYTES) * 2 + ANDROID_SAFETY_MARGIN_BYTES
 
 /** True when a download stopped because the storage is full */
 fun isOutOfSpace(ex: Throwable?): Boolean {

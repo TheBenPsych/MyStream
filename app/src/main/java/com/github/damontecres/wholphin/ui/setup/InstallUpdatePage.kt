@@ -150,6 +150,8 @@ class UpdateViewModel
                             try {
                                 _bytesDownloaded.value = 0L
                                 val uri = updater.downloadRelease(release, this@UpdateViewModel)
+                                // Free room first, or Android says "There was a problem parsing the package"
+                                updater.makeRoomForInstall(uri)
                                 // The page opens the installer from the screen (see InstallUpdatePage)
                                 _state.update {
                                     it.copy(
@@ -195,7 +197,11 @@ class UpdateViewModel
 
         /** Open the installer again for the file that's already downloaded, no need to download it twice */
         fun installDownloaded() {
-            _state.update { it.copy(installRequest = it.installRequest + 1, installNote = null) }
+            viewModelScope.launchIO {
+                // Free room first, or Android says "There was a problem parsing the package"
+                updater.makeRoomForInstall(_state.value.downloadedUri)
+                _state.update { it.copy(installRequest = it.installRequest + 1, installNote = null) }
+            }
         }
 
         /** How many times Android's install screen closed and this version was still the one running */
@@ -203,7 +209,8 @@ class UpdateViewModel
 
         /**
          * Android's install screen closed and the update isn't installed (it failed, or it was cancelled).
-         * Android only ever says "There was a problem parsing the package", so say the likely reason here.
+         * No note on screen any more (Ben 2026-12-05): room is now made before every install, see
+         * UpdateChecker.makeRoomForInstall. A file that failed twice is still quietly swapped for a fresh copy.
          */
         fun installerCameBack() {
             installerReturns++
@@ -216,7 +223,6 @@ class UpdateViewModel
                 if (fresh) updater.discardDownload()
                 _state.update {
                     it.copy(
-                        installNote = installFailedNote(freeMb, fresh),
                         downloadedUri = if (fresh) null else it.downloadedUri,
                         downloadedVersion = if (fresh) null else it.downloadedVersion,
                     )
@@ -265,24 +271,6 @@ data class InstallUpdateState(
     /** Shown under the buttons after Android's install screen closed without updating */
     val installNote: String? = null,
 )
-
-/** Plain words for "the install screen closed and nothing was installed", with the likely reason */
-fun installFailedNote(
-    freeMb: Long,
-    freshDownloadNext: Boolean,
-): String {
-    val start = "Didn't update? If it said \"There was a problem parsing the package\", "
-    val reason =
-        if (freeMb in 0 until LOW_SPACE_MB) {
-            "this is most likely out of room: only $freeMb MB is free here. Free some space in the TV or phone's " +
-                "own Settings > Apps (remove an app you don't use, or clear an app's cache), then press Install now again."
-        } else {
-            val room = if (freeMb >= 0) "There's $freeMb MB free here, so room looks fine. " else ""
-            "the update didn't copy over properly. ${room}Turn the TV or phone off and on, then press Install now again."
-        }
-    val fresh = if (freshDownloadNext) " Install now will download a fresh copy this time." else ""
-    return start + reason + fresh
-}
 
 @Composable
 fun InstallUpdatePage(
@@ -508,7 +496,7 @@ private const val INSTALLER_CHECK_MS = 6_000L
 private const val INSTALLER_REOPEN_GAP_MS = 10_000L
 
 /** Under this much free room, warn that the update may not fit (Android needs a second copy to install it) */
-private const val LOW_SPACE_MB = 400L
+private const val LOW_SPACE_MB = 650L
 
 /** When the install screen was last opened (since the TV or phone started) */
 private var lastInstallerOpenAt = 0L
