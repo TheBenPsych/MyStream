@@ -111,7 +111,7 @@ val AniListBlue = Color(0xFF02A9FF)
 val MalBlue = Color(0xFF6A8CD8)
 
 /**
- * Adds "AniList 6.9" and "MAL 7.1" (each only when known), with [separator] between them.
+ * Adds "MAL 7.1" and "AniList 6.9" (each only when known), with [separator] between them.
  * Returns whether anything was added.
  */
 fun AnnotatedString.Builder.appendAnimeScores(
@@ -127,13 +127,14 @@ fun AnnotatedString.Builder.appendAnimeScores(
                 com.github.damontecres.wholphin.services.MalFacts
                     .text(it)
             }
-    aniList?.let {
-        withStyle(SpanStyle(color = AniListBlue, fontWeight = FontWeight.Bold)) { append("AniList ") }
+    // Ben 2026-12-05: MyAnimeList first, then AniList
+    mal?.let {
+        withStyle(SpanStyle(color = MalBlue, fontWeight = FontWeight.Bold)) { append("MAL ") }
         append(it)
     }
-    mal?.let {
-        if (aniList != null) separator()
-        withStyle(SpanStyle(color = MalBlue, fontWeight = FontWeight.Bold)) { append("MAL ") }
+    aniList?.let {
+        if (mal != null) separator()
+        withStyle(SpanStyle(color = AniListBlue, fontWeight = FontWeight.Bold)) { append("AniList ") }
         append(it)
     }
     return aniList != null || mal != null

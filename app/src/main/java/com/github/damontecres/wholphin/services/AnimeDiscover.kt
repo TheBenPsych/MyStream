@@ -35,8 +35,10 @@ data class AnimeCard(
     val titles: List<String>,
     val format: String? = null,
     val year: Int? = null,
-    /** AniList's fan score, 0 to 100 */
+    /** AniList's fan score, 0 to 100 (MyAnimeList's x10 when the card came from MyAnimeList) */
     val score: Int? = null,
+    /** MyAnimeList's score, 0 to 10, from Tower (Ben 2026-12-05: MAL first, then AniList) */
+    val malScore: Double? = null,
     /** How many AniList members have it on a list */
     val popularity: Int? = null,
     /** Episodes in all, when known */
@@ -191,6 +193,7 @@ class AnimeDiscover
         private val malBrowse: MalBrowse,
         private val diskCache: DiskCache,
         @param:StandardOkHttpClient private val http: OkHttpClient,
+        private val tower: SharedAnimeScores,
     ) {
         private val json = Json { ignoreUnknownKeys = true }
         private val dubLock = Mutex()
@@ -297,7 +300,7 @@ class AnimeDiscover
         suspend fun list(ask: Ask): List<AnimeCard> {
             val cacheName = "anime-req3-${ask.key}"
             val serializer = ListSerializer(AnimeCard.serializer())
-            diskCache.read(cacheName, serializer, LIST_CACHE_MS)?.let { return it }
+            diskCache.read(cacheName, serializer, LIST_CACHE_MS)?.let { return withMal(it) }
             val found =
                 if (ask.malOnly) {
                     fromMal(ask) ?: throw IllegalStateException("MyAnimeList had no answer")
@@ -309,7 +312,22 @@ class AnimeDiscover
                     fromAniListOrMal(ask)
                 }
             if (found.isNotEmpty()) diskCache.write(cacheName, serializer, found)
-            return found
+            return withMal(found)
+        }
+
+        /**
+         * Ben 2026-12-05 (MAL first): AniList's cards get MyAnimeList's cover and score too, from Tower (which looks
+         * up any it doesn't have yet, so they show next time). AniList's cover stays when MyAnimeList has none.
+         */
+        private suspend fun withMal(cards: List<AnimeCard>): List<AnimeCard> {
+            val ids = cards.filter { it.id > 0 }.mapNotNull { it.idMal?.takeIf { m -> m > 0 } }
+            if (ids.isEmpty()) return cards
+            val found = tower.malFor(ids) ?: return cards
+            if (found.isEmpty()) return cards
+            return cards.map { c ->
+                val m = c.idMal?.let { found[it] }
+                if (c.id <= 0 || m == null) c else c.copy(cover = m.cover ?: c.cover, malScore = m.score)
+            }
         }
 
         private suspend fun fromMalOrAniList(ask: Ask): List<AnimeCard> {

@@ -1783,6 +1783,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, anime_scores_get())
                 if method == "POST":
                     return self.send(200, anime_scores_add(self.read_json()))
+            if method == "GET" and path == "/api/anime/mal":
+                # MyAnimeList scores and covers Tower looked up (Ben 2026-12-05: MAL first, then AniList)
+                return self.send(200, anime_mal_get(query))
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
                 return self.send(200, anime_tmdb(query))
@@ -2255,20 +2258,139 @@ def anime_scores_add(body):
         for k, v in list((mal or {}).items())[:500] if isinstance(mal, dict) else []:
             if not str(k).isdigit() or not isinstance(v, dict):
                 continue
+            had = table["mal"].get(str(int(k))) or {}
+            if had.get("tw") and had.get("at", 0) > now - ANIME_SCORES_KEEP_S:
+                continue  # Tower's own lookup (with the cover) wins
             table["mal"][str(int(k))] = {"s": _num(v.get("s"), 0, 10), "at": now}
             added += 1
+        # MyAnimeList numbers a device asked about (its own Jikan lookup failed): Tower looks them up itself
+        wanted = body.get("want") if isinstance(body, dict) else None
+        for k in (wanted if isinstance(wanted, list) else [])[:500]:
+            if str(k).isdigit() and int(k) > 0:
+                _mal_wanted.add(str(int(k)))
         if added:
-            old = now - ANIME_SCORES_KEEP_S
-            for part in ("jf", "mal"):
-                table[part] = {k: v for k, v in table[part].items() if v.get("at", 0) > old}
-            try:
-                os.makedirs(os.path.dirname(ANIME_SCORES_FILE), exist_ok=True)
-                with open(ANIME_SCORES_FILE + ".tmp", "w") as f:
-                    json.dump(table, f)
-                os.replace(ANIME_SCORES_FILE + ".tmp", ANIME_SCORES_FILE)
-            except OSError as _qe:
-                _quiet.noted("helper:anime_scores_add", _qe)
+            _anime_scores_save(table, now)
+    if added or _mal_wanted:
+        _mal_fill_wake.set()
     return {"added": added}
+
+
+def _anime_scores_save(table, now):
+    """Writes the shared table (old entries dropped); call with _anime_scores_lock held"""
+    old = now - ANIME_SCORES_KEEP_S
+    for part in ("jf", "mal"):
+        table[part] = {k: v for k, v in table[part].items() if v.get("at", 0) > old}
+    try:
+        os.makedirs(os.path.dirname(ANIME_SCORES_FILE), exist_ok=True)
+        with open(ANIME_SCORES_FILE + ".tmp", "w") as f:
+            json.dump(table, f)
+        os.replace(ANIME_SCORES_FILE + ".tmp", ANIME_SCORES_FILE)
+    except OSError as _qe:
+        _quiet.noted("helper:anime_scores_add", _qe)
+
+
+# MyAnimeList scores filled in by Tower (Ben 2026-12-05: "I only see AniList", MAL first then AniList): every anime
+# the devices matched has a MyAnimeList number, and Tower asks Jikan for its score itself, one a little over a second
+# apart, so the MAL score shows on every TV, phone and browser even when a device can't reach Jikan.
+_mal_wanted = set()
+_mal_fill_wake = threading.Event()
+MAL_FILL_GAP_S = 1.2
+
+
+def _jikan_mal_score(mal_id, kind="anime"):
+    """(score 0-10 or None, cover url or None) from Jikan; (None, None) when MyAnimeList doesn't have it; raises when
+    Jikan can't answer now"""
+    req = urllib.request.Request(
+        f"https://api.jikan.moe/v4/{kind}/{int(mal_id)}",
+        headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = (json.load(r) or {}).get("data") or {}
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None, None
+        raise
+    s = data.get("score")
+    jpg = (data.get("images") or {}).get("jpg") or {}
+    cover = jpg.get("large_image_url") or jpg.get("image_url")
+    return (float(s) if isinstance(s, (int, float)) and not isinstance(s, bool) and s > 0 else None), cover
+
+
+def _anime_mal_fill_once():
+    now = time.time()
+    with _anime_scores_lock:
+        table = _anime_scores_table()
+        old = now - ANIME_SCORES_KEEP_S
+        want = {str(v["mal"]) for v in table["jf"].values() if isinstance(v.get("mal"), int) and v["mal"] > 0}
+        want |= _mal_wanted
+        _mal_wanted.clear()
+        # Not known, older than 30 days, or only a device's score (Tower adds the cover)
+        todo = sorted(m for m in want if table["mal"].get(m, {}).get("at", 0) <= old or not table["mal"][m].get("tw"))
+    fails = 0
+    since_save = 0
+    for m in todo[:600]:
+        try:
+            s, cover = _jikan_mal_score(m)
+        except urllib.error.HTTPError as e:
+            if e.code == 429:  # too many questions: slow down, try this one next time
+                time.sleep(5)
+                _mal_wanted.add(m)
+                continue
+            fails += 1
+        except Exception as e:  # noqa: BLE001
+            fails += 1
+            if fails == 1:
+                _quiet.noted("helper:anime_mal_fill", e)
+        else:
+            with _anime_scores_lock:
+                table = _anime_scores_table()
+                table["mal"][m] = {"s": s, "c": cover if isinstance(cover, str) else None, "tw": 1, "at": time.time()}
+                since_save += 1
+                if since_save >= 20:
+                    _anime_scores_save(table, time.time())
+                    since_save = 0
+        if fails >= 5:  # Jikan is down: try again next round
+            break
+        time.sleep(MAL_FILL_GAP_S)
+    if since_save:
+        with _anime_scores_lock:
+            _anime_scores_save(_anime_scores_table(), time.time())
+
+
+def anime_mal_get(query):
+    """GET /api/anime/mal?ids=1,2 -> {"1": {"s": 8.6, "c": "https://cdn.myanimelist.net/..."}} for the ones Tower
+    knows; the rest are looked up in the background (ask again a minute later)"""
+    ids = [i for i in re.split(r"[,\s]+", ",".join(query.get("ids", []))) if i.isdigit() and int(i) > 0][:200]
+    now = time.time()
+    out = {}
+    with _anime_scores_lock:
+        table = _anime_scores_table()
+        for i in ids:
+            key = str(int(i))
+            v = table["mal"].get(key)
+            if v and v.get("at", 0) > now - ANIME_SCORES_KEEP_S:
+                out[key] = {"s": v.get("s"), "c": v.get("c")}
+                if not v.get("tw"):  # only a device's score so far: Tower adds the cover
+                    _mal_wanted.add(key)
+            else:
+                _mal_wanted.add(key)
+    if _mal_wanted:
+        _mal_fill_wake.set()
+    return out
+
+
+def anime_mal_fill_loop():
+    """Fills MyAnimeList scores a minute after start, when a device asks, and every 6 hours"""
+    time.sleep(60)
+    while True:
+        try:
+            _anime_mal_fill_once()
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:anime_mal_fill", e)
+        _mal_fill_wake.wait(6 * 3600)
+        _mal_fill_wake.clear()
+        time.sleep(5)  # let a burst of device posts land first
 
 
 def anime_tmdb(query):
@@ -3078,5 +3200,6 @@ if __name__ == "__main__":
     ).start()
     threading.Thread(target=wifi_finder, daemon=True).start()
     threading.Thread(target=requests_follow_loop, name="requests-follow", daemon=True).start()
+    threading.Thread(target=anime_mal_fill_loop, name="anime-mal-fill", daemon=True).start()
     print(f"Benflix games helper on port {PORT} (RomM {ROMM_URL}, Jellyfin {JELLYFIN_URL})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

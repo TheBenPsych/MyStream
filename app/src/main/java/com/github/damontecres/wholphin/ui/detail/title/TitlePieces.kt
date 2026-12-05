@@ -109,8 +109,9 @@ fun rememberScoreParts(item: BaseItem): List<StripPart> {
     return remember(item, facts, malScore, metacritic) {
         buildList {
             if (facts != null) {
-                facts.scoreText?.let { add(StripPart("AniList", it)) }
+                // Ben 2026-12-05: MyAnimeList first, then AniList
                 malScore?.let { add(StripPart("MAL", MalFacts.text(it))) }
+                facts.scoreText?.let { add(StripPart("AniList", it)) }
             }
             if (isEmpty()) {
                 item.data.communityRating?.takeIf { it > 0f }?.let {

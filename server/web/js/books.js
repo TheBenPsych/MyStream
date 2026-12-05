@@ -699,9 +699,16 @@
   // Book of the week is the first list (its cover in the line above the wall, then the NYT Fiction list).
   // ---------- Requests > Manga (Ben 2026-11-22): popular manga from AniList, genres and a page for each, like
   // Anime. Asking goes to Ben; a yes goes to Harbor, which gets it from the manga sites. Never on Kids. ----------
+  // Ben 2026-12-05: MyAnimeList's score first, then AniList's ([[site, "8.6"], ...])
+  const mangaScores = (c) => {
+    if (!c || !c.score) return [];
+    const out = [[c.scoreFrom === "mal" ? "MyAnimeList" : "AniList", (+c.score).toFixed(1)]];
+    if (c.scoreFrom === "mal" && c.alScore) out.push(["AniList", (+c.alScore).toFixed(1)]);
+    return out;
+  };
   const mangaCard = (c) => `<a class="poster" href="#/mangaask/${enc(c.id)}" title="${esc(c.name)}">
     <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.name)}</span></div>`}${c.here ? '<span class="newp">On Glowfin</span>' : c.asked ? '<span class="newp">Asked</span>' : ""}</div>
-    <div class="cap">${esc(c.name)}<small>${esc([c.year, c.score ? c.score.toFixed(1) + " AniList" : ""].filter(Boolean).join(" · "))}</small></div></a>`;
+    <div class="cap">${esc(c.name)}<small>${esc([c.year, ...mangaScores(c).map((x) => x[1] + " " + x[0])].filter(Boolean).join(" · "))}</small></div></a>`;
   const mangaPill = (r) => ({ k: r.state === "ready" ? "ready" : r.state === "cant" || r.state === "no" ? "cant" : r.state === "waiting" ? "waiting" : "downloading", w: r.words });
   B.mangaTab = async (nav) => {
     if (B.me.kids) return B.go("#/home");
@@ -721,7 +728,7 @@
     const describe = (c) => {
       if (!c) return "";
       const tag = c.here ? ["here", "On Glowfin"] : c.asked ? ["wait", c.asked] : ["nyet", "Not on Glowfin yet"];
-      const bits = ["Manga", c.year, c.status, c.chapters ? c.chapters + " chapters" : "", c.score ? "AniList " + c.score.toFixed(1) : ""].filter(Boolean);
+      const bits = ["Manga", c.year, c.status, c.chapters ? c.chapters + " chapters" : "", ...mangaScores(c).map((x) => x[0] + " " + x[1])].filter(Boolean);
       return `<div class="dt-name"><div class="t">${esc(c.name)}</div></div><div class="meta">${bits.map((x) => `<span>${esc(String(x))}</span>`).join("")}</div>
         <div class="dt-tag rqtag t-${tag[0]}">${esc(tag[1])}</div><div class="ov">${esc(c.desc || "")}</div><div class="rqhint">${c.here || c.asked ? "Click it to open it" : "Click it to open it and ask for it"}</div>`;
     };
@@ -799,7 +806,7 @@
         : { label: B.me.admin ? "Ask for it" : "Ask Ben", icon: "plus", onClick: async (e, el) => {
           await B.busy(el, async () => { const r = await api("POST", "manga/ask", { id: t.id }); B.cache = {}; setTimeout(() => B.render(), 900); return r.words || "Asked."; });
         } };
-    const strip = B.tpStrip(t.score ? [["AniList", t.score.toFixed(1)]] : []);
+    const strip = B.tpStrip(mangaScores(t));
     B.titlePage({
       title: t.name,
       original: t.names && t.names[1] && t.names[1] !== t.name ? t.names[1] : "",
