@@ -3,7 +3,8 @@
   jobs    One list of everything Tower's helper does by itself: when it last ran, if it worked, Run now.
   backup  A nightly safety copy of the small things that would be painful to lose (not the movies).
   away    A nightly check that the family can still reach Glowfin from outside the house.
-  try     "Try these on a real screen": new things only the test robot has checked, with Works / Not right.
+  try     Test drive: new things only the test robot has checked, one at a time, with Works / Not right / Skip.
+  fixlist Fix list for Claude: Not right + Report a problem, private bits taken out, sent as a GitHub issue.
   addons  Jellyfin's add-ons (plugins) in plain words, with Update (Ben's picks, 2026-11-22).
   convert The few converting settings that matter, checked against what Tower has inside.
   jellyfin Shortcuts to the Jellyfin pages that are set once and left alone (rows carry "link").
@@ -18,6 +19,7 @@ that shape once, so a new card needs no new screen.
 import datetime
 import json
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -606,31 +608,41 @@ def _try_list():
 
 
 def _try_card():
+    """Test drive (Batch list 1, E1; replaces the "Try these" list): the same new things, one at a time, in a
+    guided walk on any screen. Works / Not right / Skip moves on; skipped ones come back at the end."""
     items = _try_list()
     marks = _read("try-marks.json", {})
-    waiting = [i for i in items if i["id"] not in marks]
-    wrong = [i for i in items if (marks.get(i["id"]) or {}).get("mark") == "bad"]
+    mark = lambda i: (marks.get(i["id"]) or {}).get("mark")  # noqa: E731
+    todo = [i for i in items if i["id"] not in marks]
+    skipped = [i for i in items if mark(i) == "skip"]
+    wrong = [i for i in items if mark(i) == "bad"]
+    works = [i for i in items if mark(i) == "works"]
+    queue = todo + skipped
+    total = len(items)
     rows = []
-    for i in waiting:
+    if queue:
+        cur = queue[0]
         rows.append(
             {
                 "light": "warn",
-                "t": i["title"],
-                "s": "Try on: " + (i.get("where") or "any screen") + (f" · went in {i['date']}" if i.get("date") else ""),
-                "acts": [{"label": "Works", "do": "works:" + i["id"]}, {"label": "Not right", "do": "bad:" + i["id"]}],
+                "t": cur["title"],
+                "s": "How to try it: " + (cur.get("where") or "any screen") + (f" · went in {cur['date']}" if cur.get("date") else ""),
+                "acts": [{"label": "Works", "do": "works:" + cur["id"]}, {"label": "Not right", "do": "bad:" + cur["id"]}, {"label": "Skip for now", "do": "skip:" + cur["id"]}],
             }
         )
-    for i in wrong:
-        rows.append({"light": "bad", "t": "Not right: " + i["title"], "s": "Tell Claude what you saw and it gets fixed.", "acts": [{"label": "It works now", "do": "works:" + i["id"]}], "copy": True})
-    n = len(waiting)
+    for i in wrong[:6]:
+        rows.append({"light": "bad", "t": "Not right: " + i["title"], "s": "On the Fix list for Claude.", "acts": [{"label": "It works now", "do": "works:" + i["id"]}]})
+    step = total - len(todo) + 1
+    tally = f"{len(works)} work" + (f", {len(wrong)} not right" if wrong else "") + (f", {len(skipped)} skipped" if skipped else "")
+    acts = [{"label": "Start over", "do": "restart", "ask": "Start the test drive from the first step again?"}] if marks else []
     return {
-        "title": "Try these on a real screen",
-        "intro": "New things that have only been checked by the test robot. Tap what you see on a real TV or phone.",
-        "level": "bad" if wrong and not n else "warn" if n or wrong else "ok",
-        "headline": (f"{n} thing{'' if n == 1 else 's'} to try" if n else "Nothing waiting to be tried") + (f", {len(wrong)} not right" if wrong else ""),
-        "reason": "Tell Claude which ones are not right (the Copy button on the browser page copies the list)." if wrong else "",
-        "copy": "\n".join("Not right: " + i["title"] for i in wrong),
-        "count": n,
+        "title": "Test drive",
+        "intro": "New things the test robot checked, one at a time. Try each one on a real screen and say how it went.",
+        "level": "warn" if queue else ("bad" if wrong else "ok"),
+        "headline": (f"Step {step} of {total}" if todo else f"{len(skipped)} skipped, back for another try" if skipped else "Test drive done" if total else "Nothing new to try"),
+        "reason": tally + ". Not right ones go on the Fix list for Claude." if marks else "",
+        "count": len(queue),
+        "acts": acts,
         "rows": rows,
     }
 
@@ -641,7 +653,80 @@ def _try_mark(what, item_id):
     marks = _read("try-marks.json", {})
     marks[item_id] = {"mark": what, "at": int(time.time())}
     _write("try-marks.json", marks)
-    return "Marked as working. Thanks!" if what == "works" else "Marked as not right. Tell Claude what you saw."
+    return {"works": "Works. Next step.", "skip": "Skipped for now. It comes back at the end."}.get(what, "Not right. It's on the Fix list for Claude.")
+
+
+def _try_restart():
+    _write("try-marks.json", {})
+    return "Started over from the first step."
+
+
+# --------------------------------------------------------------------------- fix list for Claude (Batch list 1, E2)
+
+FIX_REPO_NEW_ISSUE = "https://github.com/TheBenPsych/MyStream/issues/new"
+
+
+def _private_out(text):
+    """Takes out what shouldn't leave the house: addresses, emails, keys and folder paths"""
+    text = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "[email]", str(text or ""))
+    text = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b", "[address]", text)
+    text = re.sub(r"https?://\S+", "[link]", text)
+    text = re.sub(r"\b[0-9a-fA-F]{24,}\b", "[id]", text)
+    text = re.sub(r"(?:/mnt|/media|/data|/config|[A-Za-z]:\\)[^\s|]*", "[folder]", text)
+    return " ".join(text.split())[:300]
+
+
+def _reports():
+    """Report a problem from everyone (newest first), without names"""
+    out = []
+    for u in _jf("GET", "/Users") or []:
+        try:
+            p = _jf("GET", f"/DisplayPreferences/default?userId={urllib.parse.quote(u.get('Id') or '')}&client=Wholphin") or {}
+        except CardError:
+            continue
+        for line in str((p.get("CustomPrefs") or {}).get("benflix.problems") or "").split("\n"):
+            f = line.split("|")
+            if len(f) < 5 or not f[0].isdigit():
+                continue
+            out.append({"at": int(f[0]) / 1000, "title": _private_out(f[2]), "problem": _private_out(f[3]), "device": _private_out(f[4])})
+    return sorted(out, key=lambda r: -r["at"])
+
+
+def _fix_card():
+    reports = _reports()
+    marks = _read("try-marks.json", {})
+    wrong = [i for i in _try_list() if (marks.get(i["id"]) or {}).get("mark") == "bad"]
+    rows = []
+    lines = [f"Glowfin fix list from Tower, {time.strftime('%b %d, %Y')}", ""]
+    if reports:
+        lines.append("Report a problem:")
+    for r in reports[:30]:
+        day = time.strftime("%b %d", time.localtime(r["at"]))
+        lines.append(f"- {r['problem']} · {r['title']} (on {r['device']}, {day})")
+        rows.append({"light": "warn", "t": f"{r['problem']} · {r['title']}", "s": f"On {r['device']}, {day}", "acts": []})
+    if wrong:
+        lines += ["", "Test drive, not right:"]
+    for i in wrong:
+        lines.append(f"- {_private_out(i['title'])} [{i['id']}]")
+        rows.append({"light": "bad", "t": "Not right: " + i["title"], "s": "From the test drive", "acts": []})
+    n = len(reports) + len(wrong)
+    text = "\n".join(lines)
+    card = {
+        "title": "Fix list for Claude",
+        "intro": "Everything marked Not right and every Report a problem, in one list Claude can read. Names, addresses and folders are left out.",
+        "level": "warn" if n else "ok",
+        "headline": f"{n} thing{'' if n == 1 else 's'} to fix" if n else "Nothing to fix",
+        "reason": "On a phone or computer, press Send to Claude: it opens a ready-made note on GitHub, press Submit. Claude reads it from there." if n else "",
+        "acts": [],
+        "rows": rows[:12],
+    }
+    if n:
+        title = f"Fix list from Glowfin ({n} thing{'' if n == 1 else 's'}, {time.strftime('%b %d')})"
+        card["copy"] = text
+        card["copy_label"] = "Copy the fix list"
+        card["url"] = FIX_REPO_NEW_ISSUE + "?" + urllib.parse.urlencode({"title": title, "labels": "fix-list", "body": text[:6000]})
+        card["url_label"] = "Send to Claude"
+    return card
 
 
 # --------------------------------------------------------------------------- Jellyfin's own settings (2026-11-22)
@@ -1016,7 +1101,7 @@ def _jellyfin_card():
 
 # --------------------------------------------------------------------------- the helper's side
 
-CARDS = {"jobs": _jobs_card, "backup": _backup_card, "away": _away_card, "try": _try_card, "addons": _addons_card, "convert": _convert_card, "jellyfin": _jellyfin_card}
+CARDS = {"jobs": _jobs_card, "backup": _backup_card, "away": _away_card, "try": _try_card, "fixlist": _fix_card, "addons": _addons_card, "convert": _convert_card, "jellyfin": _jellyfin_card}
 
 
 _EXTRA_DO = {}  # cards other modules add: name -> do(button id) -> message
@@ -1054,7 +1139,9 @@ def admin_route(method, path, read_json, token=None):
                     return 200, {"message": _EXTRA_DO[name](do)}
                 except Exception as e:  # noqa: BLE001
                     return 502, {"message": _plain(e)}
-            if name == "try" and do.split(":")[0] in ("works", "bad") and ":" in do:
+            if name == "try" and do == "restart":
+                return 200, {"message": _try_restart()}
+            if name == "try" and do.split(":")[0] in ("works", "bad", "skip") and ":" in do:
                 return 200, {"message": _try_mark(*do.split(":", 1))}
             return 400, {"message": "Glowfin didn't understand that button."}
     except CardError as e:
