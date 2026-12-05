@@ -9,6 +9,7 @@ config folder, which the helper already reads for the Server page), so nobody co
 Everything here is Ben's (the owner's) only: Harbor's own pages are owner-only.
 """
 
+import calendar as _calendar
 import hmac
 import json
 import os
@@ -642,7 +643,7 @@ def undo_news(body):
 
 def _ts(text):
     try:
-        return time.mktime(time.strptime(str(text)[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+        return _calendar.timegm(time.strptime(str(text)[:19], "%Y-%m-%dT%H:%M:%S"))
     except (TypeError, ValueError):
         return 0.0
 
