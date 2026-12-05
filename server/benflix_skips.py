@@ -125,6 +125,7 @@ def start(jellyfin_call):
     _admin.update({k: saved.get(k) for k in ("token", "user")})
     threading.Thread(target=_worker, name="skips-worker", daemon=True).start()
     threading.Thread(target=_nightly, name="skips-nightly", daemon=True).start()
+    threading.Thread(target=_arrivals_watch, name="skips-arrivals", daemon=True).start()
     log(f"ready (saving in {_dir}; ffmpeg and fpcalc {'found' if tools_ok() else 'MISSING, run the setup command again'})")
 
 
@@ -948,3 +949,80 @@ def _nightly():
             continue
         done_day = now.tm_yday
         sweep("night run")
+
+
+# ---------- New episodes, worked out when they arrive (Batch list 2, F3) ----------
+
+ARRIVAL_EVERY = 300  # Seconds between looks at Jellyfin's newest episodes
+TRICKPLAY_GAP = 1800  # Seconds between seek-picture runs started for new arrivals
+_arrivals = {"since": 0.0, "trick_at": 0.0, "trick_pending": False}
+
+
+def _created(iso):
+    """Jellyfin's DateCreated ("2026-12-05T01:02:03.1234567Z", UTC) as seconds"""
+    try:
+        import calendar
+
+        return calendar.timegm(time.strptime(str(iso or "")[:19], "%Y-%m-%dT%H:%M:%S"))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _someone_watching(token):
+    sessions = _get("/Sessions?activeWithinSeconds=300", token) or []
+    return any(s.get("NowPlayingItem") for s in sessions)
+
+
+def _seek_pictures(token):
+    """Starts Jellyfin's seek-picture (trickplay) job now, so new episodes have previews within minutes instead of
+    after the night. Only when nobody is watching (it's heavy work); it does just the videos that have none."""
+    if _someone_watching(token):
+        return False
+    tasks = _get("/ScheduledTasks?isHidden=false", token) or []
+    task = next((t for t in tasks if t.get("Key") == "RefreshTrickplayImages"), None)
+    if not task:
+        return True  # Older Jellyfin without seek pictures: nothing to start
+    if task.get("State") != "Running":
+        status, _, _ = _jf("POST", f"/ScheduledTasks/Running/{task['Id']}", token=token, device_id="benflix-helper")
+        if status not in (200, 204):
+            return False
+        log("new episodes: started the seek pictures")
+    return True
+
+
+def _arrivals_watch():
+    """Every 5 minutes: episodes that arrived since the last look get their skip times worked out now (ahead of the
+    library sweep), and Jellyfin's seek pictures are started for them, instead of waiting for the night run."""
+    time.sleep(180)
+    _arrivals["since"] = time.time() - 3 * 3600
+    while True:
+        try:
+            token, user_id = _admin.get("token"), _admin.get("user")
+            if token:
+                q = urllib.parse.urlencode(
+                    {"IncludeItemTypes": "Episode", "Recursive": "true", "SortBy": "DateCreated", "SortOrder": "Descending", "Limit": "60", "Fields": "DateCreated", "userId": user_id or ""}
+                )
+                items = (_get(f"/Items?{q}", token) or {}).get("Items") or []
+                new = [e for e in items if _created(e.get("DateCreated")) > _arrivals["since"]]
+                if new:
+                    seasons = {}
+                    for e in new:
+                        if e.get("SeasonId") and e.get("SeriesId"):
+                            seasons.setdefault(e["SeasonId"], (e["SeriesId"], []))[1].append(e["Id"])
+                    queued = 0
+                    if tools_ok():
+                        for season_id, (series_id, ids) in seasons.items():
+                            known = set(((_season_fresh(season_id) or {}).get("keys") or {}).keys())
+                            if any(i not in known for i in ids):
+                                _enqueue("season", f"season-{season_id}", {"series": series_id, "season": season_id}, 3)
+                                queued += 1
+                    if queued:
+                        log(f"new episodes: {queued} season(s) queued for skip times now")
+                    _arrivals["since"] = max(_created(e.get("DateCreated")) for e in new)
+                    _arrivals["trick_pending"] = True
+                # Seek pictures wait while someone watches, and run at most every half hour
+                if _arrivals.get("trick_pending") and time.time() - _arrivals["trick_at"] > TRICKPLAY_GAP and _seek_pictures(token):
+                    _arrivals.update(trick_at=time.time(), trick_pending=False)
+        except Exception as e:  # noqa: BLE001
+            log(f"new episodes: couldn't look ({e!r})")
+        time.sleep(ARRIVAL_EVERY)

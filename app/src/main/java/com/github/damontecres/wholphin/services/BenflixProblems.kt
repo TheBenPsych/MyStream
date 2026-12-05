@@ -10,6 +10,7 @@ import com.github.damontecres.wholphin.ui.detail.DebugViewModel.Companion.getLog
 import com.github.damontecres.wholphin.ui.playback.PictureWatchdog
 import com.github.damontecres.wholphin.ui.playback.SoundWatchdog
 import com.github.damontecres.wholphin.ui.showToast
+import com.github.damontecres.wholphin.util.ScreenSnap
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -53,6 +54,7 @@ class BenflixProblems
         private val serverRepository: ServerRepository,
         private val displayPreferencesService: DisplayPreferencesService,
         private val serverReportService: ServerReportService,
+        private val helper: GameLibraryClient,
     ) {
         suspend fun report(
             itemId: UUID?,
@@ -61,9 +63,12 @@ class BenflixProblems
         ) = withContext(WholphinDispatchers.IO) {
             val user = serverRepository.currentUser ?: return@withContext
             val device = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+            val at = System.currentTimeMillis()
+            // Batch list 2 (I1): the screen as it is now, before anything else changes it
+            val picture = ScreenSnap.jpeg()
             val line =
                 listOf(
-                    System.currentTimeMillis().toString(),
+                    at.toString(),
                     itemId?.toString().orEmpty(),
                     clean(title),
                     clean(problem),
@@ -73,8 +78,24 @@ class BenflixProblems
                 val old = get(KEY).orEmpty().split(LINE).filter { it.isNotBlank() }
                 put(KEY, (old + line).takeLast(MAX_PER_PERSON).joinToString(LINE))
             }
+            val lines = getLogCatLines()
             try {
-                val log = getLogCatLines().takeLast(LOG_LINES).joinToString("\n") { it.text }
+                // Batch list 2 (I1): the picture and the last minute of the log go to Tower with the report
+                picture?.let { helper.postBytes("/api/report/picture?at=$at", it, "image/jpeg") }
+                helper.postJson(
+                    "/api/report/log",
+                    org.json
+                        .JSONObject()
+                        .put("at", at)
+                        .put("log", lastMinute(lines.map { it.text }, at).joinToString("\n")),
+                )
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Could not send the picture and log to Tower")
+            }
+            try {
+                val log = lines.takeLast(LOG_LINES).joinToString("\n") { it.text }
                 val header = serverReportService.buildLogHeader("Glowfin problem report: $problem - $title")
                 api.clientLogApi.logFile(
                     "$header\nuser=${user.name}\nitem=$itemId\nsoundCheck=${SoundWatchdog.lastReport}\npictureCheck=${PictureWatchdog.lastReport}\n\n$log",
@@ -130,6 +151,23 @@ class BenflixProblems
             }
 
         private fun clean(text: String) = text.replace(FIELD, " ").replace(LINE, " ").trim()
+
+        /** The log lines from the minute before [now] (logcat starts each line with "12-05 01:02:03.456") */
+        private fun lastMinute(
+            lines: List<String>,
+            now: Long,
+        ): List<String> {
+            val cal = java.util.Calendar.getInstance()
+            val year = cal.get(java.util.Calendar.YEAR)
+            val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US)
+            val kept =
+                lines.filter { line ->
+                    val stamp = line.take(18)
+                    val time = runCatching { format.parse("$year-$stamp")?.time }.getOrNull() ?: return@filter false
+                    now - time in 0..60_000L
+                }
+            return kept.ifEmpty { lines.takeLast(LOG_LINES) }
+        }
 
         private fun decode(
             line: String,

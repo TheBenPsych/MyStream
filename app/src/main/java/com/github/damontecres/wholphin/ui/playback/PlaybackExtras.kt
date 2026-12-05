@@ -43,7 +43,7 @@ import timber.log.Timber
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** Benflix: a few minutes before the end, wake the disk the next episode is on */
+/** Benflix: a few minutes before the end, wake the disk the next episode is on and ask how it will play */
 internal suspend fun PlaybackViewModel.warmNextNearEnd(itemId: UUID) {
     val prep = playbackPrep ?: return
     while (true) {
@@ -55,7 +55,11 @@ internal suspend fun PlaybackViewModel.warmNextNearEnd(itemId: UUID) {
                 if (duration > 0) duration - player.currentPosition else Long.MAX_VALUE
             }
         if (left <= NEXT_PREP_MS) {
-            (state.value.nextItem() as? PlaylistItem.Media)?.let { prep.warm(it.item.data) }
+            (state.value.nextItem() as? PlaylistItem.Media)?.let {
+                prep.warm(it.item.data)
+                // Batch list 2 (F1): ask how it will play now too, so it starts the moment the countdown ends
+                askAheadFor(it)
+            }
             return
         }
     }
@@ -148,6 +152,12 @@ internal fun PlaybackViewModel.watchForMovieNext(item: BaseItem) {
         com.github.damontecres.wholphin.ui.door.HolidayQueue
             .nextAfter(item)
     holidayNextId = holidayNext?.id
+    orderNextId = null
+    orderAskPiece = null
+    if (item.type == BaseItemKind.EPISODE && holidayNext == null) {
+        watchForOrderNext(item)
+        return
+    }
     if (item.type != BaseItemKind.MOVIE && holidayNext == null) return
     movieNextJob =
         viewModelScope.launchIO {
@@ -619,5 +629,106 @@ internal fun PlaybackViewModel.fallBackFromAutoMpv() {
         )
         player.prepare()
         player.play()
+    }
+}
+
+/**
+ * Batch list 2 (F2): at the end of a season, Up next and the end screen follow the anime watch order. When the
+ * order says a movie, a special or another show's season comes next, that is offered instead of the show's own
+ * next episode, or "Ask for it" when it isn't on Glowfin yet (Tower works it out: /api/watchorder/after).
+ */
+internal fun PlaybackViewModel.watchForOrderNext(item: BaseItem) {
+    if (isPlaylist || shuffleSession) return
+    val helper = gameLibraryClient ?: return
+    movieNextJob =
+        viewModelScope.launchIO {
+            // Asked early, so the show's own Up next never flashes up first
+            delay(ORDER_ASK_AFTER_MS)
+            val answer =
+                try {
+                    helper.getJson("/api/watchorder/after?item=${item.id.toString().replace("-", "")}")
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.v(ex, "No watch order answer for %s", item.id)
+                    return@launchIO
+                }
+            val piece =
+                answer.optJSONObject("piece")?.let {
+                    com.github.damontecres.wholphin.ui.detail.series
+                        .parseFranchisePiece(it)
+                } ?: return@launchIO
+            val playId =
+                answer
+                    .optString("play")
+                    .takeIf { it.length >= 32 }
+                    ?.let { runCatching { it.toUUIDOrNull() }.getOrNull() }
+            val pick =
+                playId?.let { id ->
+                    try {
+                        BaseItem(api.userLibraryApi.getItem(id).content, true)
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.v(ex, "Couldn't get %s", id)
+                        null
+                    }
+                }
+            if (pick == null && !piece.canAsk) return@launchIO
+            if (pick != null) {
+                orderNextId = pick.id
+                mutableState.update { it.copy(nextUp = null) }
+            } else {
+                orderAskPiece = piece
+            }
+            while (isActive) {
+                val (position, duration) = onMain { player.currentPosition to player.duration }
+                if (duration > 0 && (outroReached || duration - position <= MOVIE_NEXT_NOTICE_MS)) break
+                delay(3_000L)
+            }
+            if (pick != null) {
+                mutableState.update { it.copy(nextUp = null, movieNext = pick) }
+            } else {
+                showNotice(
+                    PlayerNotice(
+                        title = "Next in the watch order: ${piece.title}",
+                        message = "It isn't on Glowfin yet.",
+                        actions = listOf("Ask for it" to NoticeAction.ASK_NEXT_IN_ORDER, "Not now" to NoticeAction.DISMISS),
+                        autoHideMs = 20_000L,
+                    ),
+                )
+            }
+        }
+}
+
+/** Batch list 2 (F2): the "Ask for it" button on the watch order card */
+internal fun PlaybackViewModel.askNextInOrder() {
+    val piece = orderAskPiece ?: return
+    val helper = gameLibraryClient ?: return
+    val seerr = seerrService ?: return
+    orderAskPiece = null
+    viewModelScope.launchIO {
+        val ok =
+            try {
+                com.github.damontecres.wholphin.ui.detail.series
+                    .askWatchOrderPiece(seerr, helper, piece)
+                true
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Couldn't ask for %s", piece.title)
+                false
+            }
+        showNotice(
+            if (ok) {
+                PlayerNotice(title = "Asked for ${piece.title}", autoHideMs = 6_000L)
+            } else {
+                PlayerNotice(
+                    title = "Couldn't ask for ${piece.title} right now",
+                    message = "Try again from the show's Watch order tab.",
+                    autoHideMs = 8_000L,
+                )
+            },
+        )
     }
 }

@@ -122,31 +122,33 @@ data class FranchiseInfo(
     val open: Int,
 )
 
+/** One line of a watch order, as Tower sends it (also used by the player's Up next, Batch list 2 F2) */
+internal fun parseFranchisePiece(o: JSONObject): FranchisePiece {
+    val ask = o.optJSONObject("ask")
+    return FranchisePiece(
+        title = o.optString("title"),
+        kind = o.optString("kind"),
+        year = if (o.isNull("year") || !o.has("year")) null else o.optInt("year"),
+        size = o.optString("size"),
+        part = o.optString("part", "story"),
+        tag = o.optString("tag", "story"),
+        state = o.optString("state", "unknown"),
+        progress = if (o.has("progress") && !o.isNull("progress")) o.optDouble("progress").toFloat() else null,
+        askKind = ask?.optString("kind")?.takeIf { it.isNotBlank() },
+        askTmdb = ask?.takeIf { it.has("tmdb") }?.optInt("tmdb"),
+        askSeason = ask?.takeIf { it.has("season") }?.optInt("season"),
+        askEpisode = ask?.takeIf { it.has("episode_id") }?.optInt("episode_id"),
+        why = o.optString("why"),
+        after = o.optString("after"),
+        itemId = o.optString("item").takeIf { it.length >= 32 }?.let { runCatching { parseJellyfinId(it) }.getOrNull() },
+        itemType = o.optString("item_type"),
+    )
+}
+
 internal fun parseFranchise(j: JSONObject): FranchiseInfo? {
     val list = j.optJSONArray("pieces") ?: return null
     val pieces =
-        (0 until list.length()).mapNotNull { i ->
-            val o = list.optJSONObject(i) ?: return@mapNotNull null
-            val ask = o.optJSONObject("ask")
-            FranchisePiece(
-                title = o.optString("title"),
-                kind = o.optString("kind"),
-                year = if (o.isNull("year") || !o.has("year")) null else o.optInt("year"),
-                size = o.optString("size"),
-                part = o.optString("part", "story"),
-                tag = o.optString("tag", "story"),
-                state = o.optString("state", "unknown"),
-                progress = if (o.has("progress") && !o.isNull("progress")) o.optDouble("progress").toFloat() else null,
-                askKind = ask?.optString("kind")?.takeIf { it.isNotBlank() },
-                askTmdb = ask?.takeIf { it.has("tmdb") }?.optInt("tmdb"),
-                askSeason = ask?.takeIf { it.has("season") }?.optInt("season"),
-                askEpisode = ask?.takeIf { it.has("episode_id") }?.optInt("episode_id"),
-                why = o.optString("why"),
-                after = o.optString("after"),
-                itemId = o.optString("item").takeIf { it.length >= 32 }?.let { runCatching { parseJellyfinId(it) }.getOrNull() },
-                itemType = o.optString("item_type"),
-            )
-        }
+        (0 until list.length()).mapNotNull { i -> list.optJSONObject(i)?.let(::parseFranchisePiece) }
     // One movie or one show on its own isn't an order: no tab
     if (pieces.size < 2) return null
     val storyOnes = pieces.filter { it.part == "story" && it.tag != "skip" }
@@ -273,34 +275,7 @@ class WatchOrderViewModel
             navigationManager.navigateTo(Destination.MediaItem(itemId = id, type = type))
         }
 
-        private suspend fun askOne(p: FranchisePiece) {
-            when (p.askKind) {
-                "movie" -> {
-                    askForMovie(seerrService, helper, (p.askTmdb ?: error("no movie")).toLong(), p.title)
-                }
-
-                "tv" -> {
-                    if (!seerrService.active.first()) error("Seerr isn't set up")
-                    seerrService.api.requestApi.requestPost(
-                        RequestPostRequest(
-                            mediaId = p.askTmdb ?: error("no show"),
-                            mediaType = RequestPostRequest.MediaType.TV,
-                            seasons = listOf(p.askSeason ?: 1),
-                            is4k = false,
-                            tags = emptyList(),
-                        ),
-                    )
-                }
-
-                "special" -> {
-                    helper.postJson("/api/specials/get", JSONObject().put("episode_id", p.askEpisode ?: error("no special")))
-                }
-
-                else -> {
-                    error("Nothing to ask for")
-                }
-            }
-        }
+        private suspend fun askOne(p: FranchisePiece) = askWatchOrderPiece(seerrService, helper, p)
 
         fun ask(p: FranchisePiece) {
             if (!p.canAsk || p.askKey in _asked.value) return
@@ -648,5 +623,39 @@ private fun CalmPill(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(text = text, fontSize = BenflixType.small, maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+    }
+}
+
+/** Asks for one missing line of a watch order (the Watch order tab, and the player's Up next, F2) */
+internal suspend fun askWatchOrderPiece(
+    seerrService: SeerrService,
+    helper: GameLibraryClient,
+    p: FranchisePiece,
+) {
+    when (p.askKind) {
+        "movie" -> {
+            askForMovie(seerrService, helper, (p.askTmdb ?: error("no movie")).toLong(), p.title)
+        }
+
+        "tv" -> {
+            if (!seerrService.active.first()) error("Seerr isn't set up")
+            seerrService.api.requestApi.requestPost(
+                RequestPostRequest(
+                    mediaId = p.askTmdb ?: error("no show"),
+                    mediaType = RequestPostRequest.MediaType.TV,
+                    seasons = listOf(p.askSeason ?: 1),
+                    is4k = false,
+                    tags = emptyList(),
+                ),
+            )
+        }
+
+        "special" -> {
+            helper.postJson("/api/specials/get", JSONObject().put("episode_id", p.askEpisode ?: error("no special")))
+        }
+
+        else -> {
+            error("Nothing to ask for")
+        }
     }
 }

@@ -335,6 +335,7 @@ class MusicService
                 }
                 if (audio != null && audio.key != pickedKey) pickedKey = null
                 if (audio != null) added.remove(audio.key)
+                if (audio != null) ArtistSpread.heard(context, audio.id.toString())
                 _state.update { it.copy(currentAudio = audio, liked = audio?.let { a -> a.id in likedIds } ?: false) }
                 audio?.let { checkLiked(it.id) }
                 // The last song has started: keep going with a matching mix (Ben: albums and playlists don't just stop)
@@ -465,7 +466,15 @@ class MusicService
             val ordered =
                 if (shuffled) {
                     val first = if (chosen != null) songs[start] else songs.random()
-                    listOf(first) + (songs - first).shuffled()
+                    // Batch list 2 (G1): artists spread out, songs heard lately wait until the end
+                    listOf(first) +
+                        ArtistSpread.spread(
+                            songs - first,
+                            artistOf = ::songArtist,
+                            recent = ArtistSpread.recent(context),
+                            idOf = { it.id.toString() },
+                            after = songArtist(first),
+                        )
                 } else {
                     songs.drop(start)
                 }
@@ -770,10 +779,38 @@ class MusicService
                     .map { convert(it, preferAc3Surround) }
             withContext(WholphinDispatchers.Main) {
                 player.setMediaItems(mediaItems)
+                if (shuffled) spreadShuffleOrder()
                 player.shuffleModeEnabled = shuffled
                 updateQueueSize()
                 start()
             }
+        }
+
+        private fun songArtist(item: BaseItem): String? = item.data.albumArtist ?: item.data.artists?.firstOrNull()
+
+        /**
+         * Batch list 2 (G1): the order Shuffle plays the queue in, with artists spread out (the song playing now
+         * first). Call on the main thread, before turning shuffle on.
+         */
+        @androidx.annotation.OptIn(UnstableApi::class)
+        fun spreadShuffleOrder() {
+            val exo = player as? androidx.media3.exoplayer.ExoPlayer ?: return
+            val count = exo.mediaItemCount
+            if (count < 3) return
+            val now = exo.currentMediaItemIndex.coerceIn(0, count - 1)
+            val artistAt = { i: Int -> (exo.getMediaItemAt(i).localConfiguration?.tag as? AudioItem)?.artistNames }
+            val rest =
+                ArtistSpread.spread(
+                    (0 until count).filter { it != now },
+                    artistOf = artistAt,
+                    recent = ArtistSpread.recent(context),
+                    idOf = { i -> (exo.getMediaItemAt(i).localConfiguration?.tag as? AudioItem)?.id?.toString() },
+                    after = artistAt(now),
+                )
+            exo.setShuffleOrder(
+                androidx.media3.exoplayer.source.ShuffleOrder
+                    .DefaultShuffleOrder((listOf(now) + rest).toIntArray(), System.nanoTime()),
+            )
         }
 
         /**

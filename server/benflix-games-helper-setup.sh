@@ -48,7 +48,7 @@ say "Downloading the helper"
 NEW=$APP/.new
 GOOD=$APP/.last-good
 rm -rf "$NEW"; mkdir -p "$NEW"
-for f in benflix-games-helper.py benflix_server_tools.py benflix_livetv.py benflix_livetv_lineup.py benflix_web.py benflix_skips.py benflix_music.py benflix_care.py benflix_arrivals.py benflix_specials.py benflix_watchorder.py benflix_onepace.py benflix_onepace_get.py benflix_extras.py benflix_famous.py benflix_scenes.py benflix_posters.py benflix_keeper.py benflix_books.py benflix_booklists.py benflix_harbor_media.py benflix_lobby.py benflix_health.py benflix_nightwatch.py benflix_tvready.py benflix_unstick.py benflix-fix-tracks.py benflix-web.html benflix-health.sh; do
+for f in benflix-games-helper.py benflix_server_tools.py benflix_livetv.py benflix_livetv_lineup.py benflix_web.py benflix_skips.py benflix_music.py benflix_care.py benflix_arrivals.py benflix_specials.py benflix_watchorder.py benflix_onepace.py benflix_onepace_get.py benflix_extras.py benflix_famous.py benflix_scenes.py benflix_posters.py benflix_keeper.py benflix_books.py benflix_booklists.py benflix_harbor_media.py benflix_lobby.py benflix_health.py benflix_nightwatch.py benflix_tvready.py benflix_unstick.py benflix_dockerspace.py benflix_reports.py benflix-fix-tracks.py benflix-web.html benflix-health.sh; do
   if curl -fsSL -4 --connect-timeout 15 -m 120 --retry 3 "$RAW/$f" -o "$NEW/$f"; then echo "  ok  $f"; else
     echo "  PROBLEM  Couldn't download $f. Check the server has internet."
     rm -rf "$NEW"
@@ -409,12 +409,21 @@ if ! docker image inspect "$HELPER_IMAGE" >/dev/null 2>&1; then
     && echo "  ok  made the helper's image (only needed once)"
 fi
 docker image inspect "$HELPER_IMAGE" >/dev/null 2>&1 || HELPER_IMAGE=python:3.12-alpine
+# Batch list 2 (H1): the helper keeps app logs small and watches how full docker.img is
+DOCKERLOGS_ARGS=""
+[ -d /var/lib/docker/containers ] && DOCKERLOGS_ARGS="-v /var/lib/docker/containers:/dockerlogs:rw"
+# New and updated apps also get Docker's own log limit (Unraid's Settings > Docker log rotation, 50 MB)
+if [ -f /boot/config/docker.cfg ] && ! grep -q '^DOCKER_LOG_ROTATION="yes"' /boot/config/docker.cfg; then
+  sed -i '/^DOCKER_LOG_ROTATION=/d;/^DOCKER_LOG_SIZE=/d;/^DOCKER_LOG_FILES=/d' /boot/config/docker.cfg
+  printf 'DOCKER_LOG_ROTATION="yes"\nDOCKER_LOG_SIZE="50m"\nDOCKER_LOG_FILES="1"\n' >> /boot/config/docker.cfg
+  echo "  ok  app logs are kept under 50 MB (Unraid's Docker log rotation turned on)"
+fi
 start_helper() {
   docker rm -f benflix-games >/dev/null 2>&1
   docker run -d --name benflix-games --restart unless-stopped --network host \
     --env-file "$ENV" --env-file "$TOOLS_ENV" --env-file "$MUSIC_ENV" $TZ_ARGS -e LC_ALL=C.UTF-8 -e ROMM_URL=http://127.0.0.1:8095 -e JELLYFIN_URL="$JF" \
     -v "$APP:/app:ro" -v "$ROMS:/ROMs:ro" -v "$BIOS:/bios:ro" -v "$SAVES:/saves:rw" \
-    -v /var/run/docker.sock:/var/run/docker.sock -v "$MEDIA:/media:rw" -v "$TRACKS:/tracks:rw" -v "$LIVETV:/livetv:rw" -v "$SKIPS:/skips:rw" -v "$MUSICDATA:/musicdata:rw" -v "$BOOKSDATA:/booksdata:rw" -v "$SLSK_DL:/slskd:rw" -v /mnt/user/appdata:/appdata:ro -v "$BACKUPS:/backups:rw" -v "$HEALTH:/towerhealth:rw" \
+    -v /var/run/docker.sock:/var/run/docker.sock -v "$MEDIA:/media:rw" -v "$TRACKS:/tracks:rw" -v "$LIVETV:/livetv:rw" -v "$SKIPS:/skips:rw" -v "$MUSICDATA:/musicdata:rw" -v "$BOOKSDATA:/booksdata:rw" -v "$SLSK_DL:/slskd:rw" -v /mnt/user/appdata:/appdata:ro -v "$BACKUPS:/backups:rw" -v "$HEALTH:/towerhealth:rw" $DOCKERLOGS_ARGS \
     "$HELPER_IMAGE" sh -c "[ -d /usr/share/zoneinfo/America ] && command -v tesseract >/dev/null || apk add --no-cache $HELPER_TOOLS >/dev/null 2>&1 || echo 'Track or skip tools missing (no internet?)'; exec python -u /app/benflix-games-helper.py" \
     >/dev/null && sleep 5
   # The first start also installs ffmpeg for the skip times, which can take a minute or two

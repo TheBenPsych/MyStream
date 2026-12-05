@@ -688,7 +688,7 @@ def _reports():
             f = line.split("|")
             if len(f) < 5 or not f[0].isdigit():
                 continue
-            out.append({"at": int(f[0]) / 1000, "title": _private_out(f[2]), "problem": _private_out(f[3]), "device": _private_out(f[4])})
+            out.append({"ms": f[0], "at": int(f[0]) / 1000, "title": _private_out(f[2]), "problem": _private_out(f[3]), "device": _private_out(f[4])})
     return sorted(out, key=lambda r: -r["at"])
 
 
@@ -700,10 +700,21 @@ def _fix_card():
     lines = [f"Glowfin fix list from Tower, {time.strftime('%b %d, %Y')}", ""]
     if reports:
         lines.append("Report a problem:")
+    try:  # Batch list 2 (I1): the picture of the screen and the log sent with each report
+        import benflix_reports as _attached
+    except ImportError:
+        _attached = None
     for r in reports[:30]:
         day = time.strftime("%b %d", time.localtime(r["at"]))
         lines.append(f"- {r['problem']} · {r['title']} (on {r['device']}, {day})")
-        rows.append({"light": "warn", "t": f"{r['problem']} · {r['title']}", "s": f"On {r['device']}, {day}", "acts": []})
+        row = {"light": "warn", "t": f"{r['problem']} · {r['title']}", "s": f"On {r['device']}, {day}", "acts": []}
+        if _attached is not None:
+            if _attached.has_picture(r["ms"]):
+                row["pic"] = f"api/report/picture/{r['ms']}.jpg"
+                row["s"] += " · picture of the screen below"
+            for x in _attached.log_lines(r["ms"]):
+                lines.append(f"    log: {_private_out(x)[:200]}")
+        rows.append(row)
     if wrong:
         lines += ["", "Test drive, not right:"]
     for i in wrong:

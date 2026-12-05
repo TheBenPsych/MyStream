@@ -140,6 +140,16 @@ try:  # Batch list 1 (D2): an app that stops answering gets one restart by itsel
 except ImportError:
     unstick = None
 
+try:  # Batch list 2 (I1): Report a problem keeps a picture of the screen and the last minute of the app's log
+    import benflix_reports as reports
+except ImportError:
+    reports = None
+
+try:  # Batch list 2 (H1): unused app versions cleared at night, app logs kept small, warning when docker.img fills
+    import benflix_dockerspace as dockerspace
+except ImportError:
+    dockerspace = None
+
 ROMM_URL = os.environ.get("ROMM_URL", "http://127.0.0.1:8095").rstrip("/")
 ROMM_AUTH = "Basic " + base64.b64encode(
     f"{os.environ.get('ROMM_USER', '')}:{os.environ.get('ROMM_PASS', '')}".encode()
@@ -257,7 +267,7 @@ BOOK_PAGE_RULES = "script-src 'none'; object-src 'none'; base-uri 'self'; form-a
 
 # Benflix: bump this (and SETUP_NEEDED in the app's TowerSetupCheck.kt and web server.js) whenever a change only
 # starts working after Ben runs the setup command on Tower again. Older helpers say 0 (they don't send it).
-SETUP_VERSION = 22
+SETUP_VERSION = 23
 # 2026-11-16: autosetup now also syncs Recyclarr settings from GitHub (this line makes Tower pick that up)
 # 2026-11-16: autosetup now also syncs Benflix custom formats (files.txt) for English or original audio only
 # 2026-11-21: autosetup now also keeps Harbor on its newest build
@@ -1697,6 +1707,7 @@ class Handler(BaseHTTPRequestHandler):
                 (path.startswith("/api/web/jf/") and "/Images/" in path)
                 or path.startswith("/api/web/stream/")
                 or re.fullmatch(r"/api/scenes/[0-9a-fA-F-]+/(?:\d|s\d{1,3}-\d)\.jpg", path)
+                or re.fullmatch(r"/api/report/picture/\d{10,14}\.jpg", path)
                 or re.fullmatch(r"/api/(?:cover/\d+|rom/\d+/(?:file|zip)|bios/file)", path)
                 or re.fullmatch(r"/api/books/(?:cover/\w+|vol/\w+/p/\d+|file/\w+(?:/\d+)?|x/\w+/.+)", path)
             ):
@@ -1723,6 +1734,14 @@ class Handler(BaseHTTPRequestHandler):
                 if skips is None:
                     raise HelperError(503, "Skip times aren't on the server yet. Run the Glowfin setup command again.")
                 status, answer = skips.route(method, path, query, token, user_id, is_admin, is_kids, self.read_json)
+                return self.send(status, answer)
+            if path.startswith("/api/report/"):
+                # Report a problem's picture and log (Batch list 2, I1): anyone signed in sends, only Ben sees
+                if reports is None:
+                    raise HelperError(503, "Report pictures aren't on the server yet. They arrive with Tower's next hourly update.")
+                status, answer, kind = reports.route(method, path, query, self, user_id, is_admin)
+                if kind:
+                    return self.send(status, answer, kind)
                 return self.send(status, answer)
             if path.startswith("/api/scenes/"):
                 # Scene by scene pictures taken from the movie itself (anyone signed in who can see the title)
@@ -1771,8 +1790,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise HelperError(503, "Specials & bonus isn't on the server yet. It arrives with Tower's next hourly update.")
                 status, answer = extras.route(method, path, query, self.read_json, is_admin, is_kids)
                 return self.send(status, answer)
-            if path == "/api/watchorder":
-                # Title pages: the Watch order tab, with where you are in it (everyone signed in; Kids can't ask)
+            if path in ("/api/watchorder", "/api/watchorder/after"):
+                # Title pages (and the player's Up next, /after, Batch list 2 F2): the Watch order tab, with where you are in it (everyone signed in; Kids can't ask)
                 if watchorder is None:
                     raise HelperError(503, "Watch order isn't on the server yet. It arrives with Tower's next hourly update.")
                 status, answer = watchorder.route(method, path, query, token, user_id, is_kids)
@@ -3018,6 +3037,10 @@ if __name__ == "__main__":
         )
     if unstick is not None and tools is not None:
         unstick.start(tools, keeper)
+    if reports is not None:
+        reports.start()
+    if dockerspace is not None and tools is not None:
+        dockerspace.start(tools, keeper)
     if nightwatch is not None:
         nightwatch.start(
             jellyfin_call,

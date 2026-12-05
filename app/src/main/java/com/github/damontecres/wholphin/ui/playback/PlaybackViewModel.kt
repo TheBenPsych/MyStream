@@ -126,6 +126,7 @@ import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
+import org.jellyfin.sdk.model.api.PlaybackInfoResponse
 import org.jellyfin.sdk.model.api.PlaystateMessage
 import org.jellyfin.sdk.model.api.TrickplayInfo
 import org.jellyfin.sdk.model.api.VideoRange
@@ -833,6 +834,118 @@ class PlaybackViewModel
                 return@withContext true
             }
 
+        /** The question asked of the server before a video plays (also asked ahead for the next episode, F1) */
+        private suspend fun playbackInfoDto(
+            audioIndex: Int?,
+            subtitleIndex: Int?,
+            sourceId: String?,
+            maxBitrate: Long,
+            enableDirectPlay: Boolean,
+            enableDirectStream: Boolean,
+            allowAudioStreamCopy: Boolean,
+        ): PlaybackInfoDto =
+            PlaybackInfoDto(
+                startTimeTicks = null,
+                deviceProfile =
+                    if (currentPlayer.value!!.backend == PlayerBackend.EXO_PLAYER) {
+                        // The profile's own limit must match the picked quality too, or the
+                        // server keeps sending the original file (it went by the saved one)
+                        deviceProfileService.getOrCreateDeviceProfile(
+                            preferences.appPreferences,
+                            serverRepository.currentServer?.serverVersion,
+                            maxBitrateNow = maxBitrate,
+                        )
+                    } else {
+                        mpvDeviceProfile
+                    },
+                maxAudioChannels = null,
+                audioStreamIndex = audioIndex,
+                subtitleStreamIndex = subtitleIndex,
+                mediaSourceId = sourceId,
+                alwaysBurnInSubtitleWhenTranscoding = false,
+                maxStreamingBitrate = maxBitrate.toInt(),
+                enableDirectPlay = enableDirectPlay,
+                enableDirectStream = enableDirectStream,
+                allowVideoStreamCopy = enableDirectStream,
+                allowAudioStreamCopy = allowAudioStreamCopy,
+                enableTranscoding = true,
+                autoOpenLiveStream = true,
+            )
+
+        /** Benflix (Batch list 2, F1): an answer kept from asking ahead, for the next episode */
+        private class ReadyInfo(
+            val itemId: UUID,
+            val dto: PlaybackInfoDto,
+            val response: PlaybackInfoResponse,
+            val at: Long,
+        )
+
+        @Volatile private var readyInfo: ReadyInfo? = null
+
+        /** The answer asked for ahead of time, if it's for this exact question and still fresh (used once) */
+        private fun takeReadyInfo(
+            itemId: UUID,
+            dto: PlaybackInfoDto,
+        ): PlaybackInfoResponse? {
+            val ready = readyInfo ?: return null
+            readyInfo = null
+            val fresh = android.os.SystemClock.elapsedRealtime() - ready.at < READY_INFO_MS
+            return if (ready.itemId == itemId && ready.dto == dto && fresh && ready.response.errorCode == null) {
+                Timber.i("Next episode: using the answer asked for during the credits")
+                ready.response
+            } else {
+                null
+            }
+        }
+
+        /**
+         * Benflix (Batch list 2, F1): during the last minutes, ask the server how the next episode will play
+         * (the same question [play] will ask), so it starts at once when the countdown ends
+         */
+        internal suspend fun askAheadFor(next: PlaylistItem.Media) {
+            val base = next.item.data
+            if (base.type != BaseItemKind.EPISODE && base.type != BaseItemKind.MOVIE) return
+            if (forceTranscoding) return
+            try {
+                val itemPlayback =
+                    serverRepository.currentUser?.let { user ->
+                        itemPlaybackDao.getItem(user, base.id)?.takeIf { it.sourceId != null }
+                    }
+                val mediaSource = streamChoiceService.chooseSource(base, itemPlayback) ?: return
+                val audioStream =
+                    streamChoiceService
+                        .chooseAudioStream(
+                            source = mediaSource,
+                            item = base,
+                            itemPlayback = itemPlayback,
+                            stc = streamChoiceService.getSeriesTrackChoices(base, SeriesTrackChoiceType.AUDIO),
+                            prefs = preferences,
+                        )?.stream
+                val subtitleIndex =
+                    streamChoiceService
+                        .chooseSubtitleStream(
+                            item = base,
+                            source = mediaSource,
+                            audioStream = audioStream,
+                            itemPlayback = itemPlayback,
+                            stc = streamChoiceService.getSeriesTrackChoices(base, SeriesTrackChoiceType.SUBTITLE),
+                            prefs = preferences,
+                        )?.stream
+                        ?.index
+                val maxBitrate = state.value.maxBitrate
+                val dto = playbackInfoDto(audioStream?.index, subtitleIndex, mediaSource.id, maxBitrate, true, true, true)
+                val response = api.mediaInfoApi.getPostedPlaybackInfo(base.id, dto).content
+                if (response.errorCode == null) {
+                    readyInfo = ReadyInfo(base.id, dto, response, android.os.SystemClock.elapsedRealtime())
+                    Timber.i("Next episode %s is ready to start", base.id)
+                }
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.v(ex, "Could not ask ahead for the next episode")
+            }
+        }
+
         /**
          * Change which streams (ie audio or subtitle) are active
          */
@@ -882,38 +995,18 @@ class PlaybackViewModel
                 )
                 mutableState.update { it.copy(maxBitrate = maxBitrate) }
 
-                val response by
-                    api.mediaInfoApi
-                        .getPostedPlaybackInfo(
-                            itemId,
-                            PlaybackInfoDto(
-                                startTimeTicks = null,
-                                deviceProfile =
-                                    if (currentPlayer.value!!.backend == PlayerBackend.EXO_PLAYER) {
-                                        // The profile's own limit must match the picked quality too, or the
-                                        // server keeps sending the original file (it went by the saved one)
-                                        deviceProfileService.getOrCreateDeviceProfile(
-                                            preferences.appPreferences,
-                                            serverRepository.currentServer?.serverVersion,
-                                            maxBitrateNow = maxBitrate,
-                                        )
-                                    } else {
-                                        mpvDeviceProfile
-                                    },
-                                maxAudioChannels = null,
-                                audioStreamIndex = audioIndex,
-                                subtitleStreamIndex = subtitleIndex,
-                                mediaSourceId = sourceId,
-                                alwaysBurnInSubtitleWhenTranscoding = false,
-                                maxStreamingBitrate = maxBitrate.toInt(),
-                                enableDirectPlay = enableDirectPlay,
-                                enableDirectStream = enableDirectStream,
-                                allowVideoStreamCopy = enableDirectStream,
-                                allowAudioStreamCopy = allowAudioStreamCopy,
-                                enableTranscoding = true,
-                                autoOpenLiveStream = true,
-                            ),
-                        )
+                val infoDto =
+                    playbackInfoDto(
+                        audioIndex,
+                        subtitleIndex,
+                        sourceId,
+                        maxBitrate,
+                        enableDirectPlay,
+                        enableDirectStream,
+                        allowAudioStreamCopy,
+                    )
+                // Benflix (Batch list 2, F1): the next episode's answer was asked for during the credits
+                val response = takeReadyInfo(itemId, infoDto) ?: api.mediaInfoApi.getPostedPlaybackInfo(itemId, infoDto).content
                 if (response.errorCode != null) {
                     Timber.e("Error in PostedPlaybackInfo: %s", response.errorCode)
                     mutableState.update { it.copy(loading = LoadingState.Error(response.errorCode?.serialName)) }
@@ -1342,6 +1435,11 @@ class PlaybackViewModel
                                     navigationManager.goBack()
                                 }
 
+                                orderNextId != null && state.value.movieNext?.id == orderNextId -> {
+                                    // Batch list 2 (F2): the watch order's next one is already offered
+                                    mutableState.update { it.copy(nextUp = null, noCreditsLeft = true) }
+                                }
+
                                 prefs.showNextUpWhen != ShowNextUpWhen.NEXT_UP_NEVER -> {
                                     Timber.v("Setting next up to ${nextItem.id}")
                                     // Benflix: the video has ended, so there are no credits left to watch
@@ -1365,6 +1463,11 @@ class PlaybackViewModel
                                     BenflixAutoplayChain.allowed()
                             if (holidayGoesOn) {
                                 onMain { autoPlayMovieNext() }
+                                return@launchDefault
+                            }
+                            // Batch list 2 (F2): the watch order goes on with a movie or another show
+                            if (orderNextId != null && holidayNext?.id == orderNextId) {
+                                if (shouldAutoPlayNextUp() && BenflixAutoplayChain.allowed()) onMain { autoPlayMovieNext() }
                                 return@launchDefault
                             }
                             // Benflix: the last episode of a show? Say so and offer something like it
@@ -1409,6 +1512,17 @@ class PlaybackViewModel
 
         /** Ben 2026-12-02: the Up next title is the next one in the holiday row (null when it isn't) */
         @Volatile internal var holidayNextId: UUID? = null
+
+        /** Batch list 2 (F2): the watch order says this comes after the episode (a movie, or another show's season) */
+        @Volatile internal var orderNextId: UUID? = null
+
+        /** Batch list 2 (F2): the next line of the watch order isn't on Glowfin yet (its "Ask for it" button) */
+        @Volatile internal var orderAskPiece: com.github.damontecres.wholphin.ui.detail.series.FranchisePiece? = null
+
+        /** Benflix: asks for what's missing (null in tests) */
+        @JvmField
+        @Inject
+        var seerrService: com.github.damontecres.wholphin.services.SeerrService? = null
 
         fun dismissMovieNext() {
             mutableState.update { it.copy(movieNext = null) }
@@ -1500,6 +1614,10 @@ class PlaybackViewModel
             showNotice(null)
             when (action) {
                 NoticeAction.DISMISS -> {}
+
+                NoticeAction.ASK_NEXT_IN_ORDER -> {
+                    askNextInOrder()
+                }
 
                 NoticeAction.WATCH_SKIPPED -> {
                     notice.targetId?.let { playInstead(it) }
@@ -1876,6 +1994,7 @@ class PlaybackViewModel
                                     !alwaysSkipsOutro() &&
                                     prefs.showNextUpWhen == ShowNextUpWhen.DURING_CREDITS &&
                                     state.hasNext &&
+                                    orderNextId == null &&
                                     outroShownSegments.add(currentSegment.id)
                                 ) {
                                     val nextItem = state.nextItem()
@@ -2635,10 +2754,16 @@ private const val SMART_RESUME_MATCH_MS = 2_000L
 internal const val AFTER_CREDITS_NOTICE_MS = 5 * 60_000L
 internal const val NEXT_CHECK_MS = 15_000L
 internal const val NEXT_PREP_MS = 3 * 60_000L
+
+/** How long an answer asked for ahead (F1) can be used: the credits plus a long countdown */
+internal const val READY_INFO_MS = 6 * 60_000L
 internal const val AFTER_CREDITS_SHOW_MS = 10_000L
 
 /** Benflix: with no credits marker, offer "Watch next" this close to the end of a movie */
 internal const val MOVIE_NEXT_NOTICE_MS = 4 * 60_000L
+
+/** Batch list 2 (F2): how long into an episode Tower is asked what the watch order says comes next */
+internal const val ORDER_ASK_AFTER_MS = 20_000L
 
 /** Benflix: per-profile list of shows whose intro is always skipped */
 internal const val ALWAYS_SKIP_INTRO_KEY = "benflix.autoSkipIntro"
