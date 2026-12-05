@@ -106,6 +106,11 @@ fun BenflixPageHeader(
      * top of the tabs on Requests and made the details pages' top bar thick. Touch screens keep them.
      */
     showBack: Boolean = true,
+    /**
+     * Pages drawn under the header: where Down goes when the page hasn't named a place (the tab bar rule, see
+     * [tabLineDown]). The music and audiobook pills sit here, over pages that start at the top of the screen.
+     */
+    pageDown: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val scale = if (big) 1.2f else 1f
     val down =
@@ -131,6 +136,7 @@ fun BenflixPageHeader(
                 .fillMaxWidth()
                 .padding(start = HEADER_START, end = BenflixSpace.tvOuterEdge, top = 18.dp, bottom = 6.dp)
                 .height(TopNavBarHeight * scale)
+                .then(if (overPicture) Modifier.tabLineDown { downTarget?.target ?: pageDown } else Modifier)
                 .focusGroup(),
     ) {
         Row(

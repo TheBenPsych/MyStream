@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.discover
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -1653,31 +1657,25 @@ fun BenflixRequestsPage(
     val showFilters = selected == 0 || selected == 1
     val waiting = if (admin) waitingCount else null
     val onWaiting = { tabViewModel.updateSelectedTabIndex(tabs.lastIndex) }
+    // The tab bar rule (Ben 2026-12-04): Down from the tabs' last line always goes into the tab's page
+    val page = remember { FocusRequester() }
     if (isTv) {
-        val overlap = LocalTopBarOverlap.current
-        // Calm R1: the quiet Search / Filters / waiting line sits under the tabs, so the page starts a line lower
-        val tools = if (GlowfinTheme.calm) CALM_TOOLS_LINE else 0.dp
-        Box(modifier.fillMaxSize()) {
+        RequestsTvLayout(
+            tabs = tabs,
+            selected = selected,
+            onTab = tabViewModel::updateSelectedTabIndex,
+            showSearch = showSearch,
+            showFilters = showFilters,
+            waitingCount = waiting,
+            onWaiting = onWaiting,
+            page = page,
+            modifier = modifier,
+        ) { top ->
             if (selected in tabs.indices) {
-                RequestTab(selected, viewModel, admin, top = overlap + tools)
+                RequestTab(selected, viewModel, admin, top = top)
             } else {
                 DelayedLoadingPage(focusEnabled = false)
             }
-            RequestsPillBar(
-                tabs = tabs,
-                selected = selected,
-                onTab = tabViewModel::updateSelectedTabIndex,
-                showSearch = showSearch,
-                showFilters = showFilters,
-                waitingCount = waiting,
-                onWaiting = onWaiting,
-                wide = true,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = PILLS_TOP, end = CLOCK_ROOM)
-                        .height((overlap - PILLS_GAP).coerceAtLeast(40.dp) + tools),
-            )
         }
     } else {
         Column(modifier.fillMaxSize()) {
@@ -1694,8 +1692,9 @@ fun BenflixRequestsPage(
                     Modifier
                         .padding(vertical = 8.dp)
                         .height(if (GlowfinTheme.calm && (showFilters || (waiting ?: 0) > 0)) 40.dp + CALM_TOOLS_LINE else 40.dp),
+                down = page,
             )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().focusRequester(page)) {
                 if (selected in tabs.indices) {
                     RequestTab(selected, viewModel, admin, top = 0.dp)
                 } else {
@@ -1703,6 +1702,59 @@ fun BenflixRequestsPage(
                 }
             }
         }
+    }
+}
+
+/**
+ * Requests on TV: the tab's page fills the screen (its art goes up behind the tabs) and the tabs, with the calm
+ * Search / Filters / waiting line under them, sit over it in the header's row. [page] is where Down from the tabs'
+ * last line goes (the tab bar rule, see [tabLineDown]). The tab bar robot draws this same layout.
+ */
+@Composable
+internal fun RequestsTvLayout(
+    tabs: List<String>,
+    selected: Int,
+    onTab: (Int) -> Unit,
+    showSearch: Boolean,
+    showFilters: Boolean,
+    waitingCount: Int?,
+    onWaiting: () -> Unit,
+    page: FocusRequester,
+    modifier: Modifier = Modifier,
+    /** The tab's page; [top] is how far down the tabs (and the calm tools line) reach */
+    content: @Composable (top: Dp) -> Unit,
+) {
+    val overlap = LocalTopBarOverlap.current
+    // Calm R1: the quiet Search / Filters / waiting line sits under the tabs, so the page starts a line lower
+    val tools = if (GlowfinTheme.calm) CALM_TOOLS_LINE else 0.dp
+    Box(modifier.fillMaxSize()) {
+        // The page is its own focus group that remembers where you were in it (like the Movies tabs' pages), so
+        // the remote going into it never bounces back to the tabs
+        Box(
+            Modifier
+                .fillMaxSize()
+                .focusRequester(page)
+                .focusRestorer()
+                .focusGroup(),
+        ) {
+            content(overlap + tools)
+        }
+        RequestsPillBar(
+            tabs = tabs,
+            selected = selected,
+            onTab = onTab,
+            showSearch = showSearch,
+            showFilters = showFilters,
+            waitingCount = waitingCount,
+            onWaiting = onWaiting,
+            wide = true,
+            down = page,
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = PILLS_TOP, end = CLOCK_ROOM)
+                    .height((overlap - PILLS_GAP).coerceAtLeast(40.dp) + tools),
+        )
     }
 }
 

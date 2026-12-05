@@ -92,6 +92,7 @@ import com.github.damontecres.wholphin.ui.door.DoorMemory
 import com.github.damontecres.wholphin.ui.door.DoorSection
 import com.github.damontecres.wholphin.ui.door.rememberDoorFrameState
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
@@ -567,8 +568,13 @@ private fun GuideGrid(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        // Phones: the chips slide sideways rather than squash
-                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp).horizontalScroll(rememberScrollState()),
+                        // Phones: the chips slide sideways rather than squash. The tab bar rule: Down from the types goes
+                        // onto the guide's first channel (unless the "add it to favourites?" card sits in between).
+                        modifier =
+                            Modifier
+                                .padding(top = 10.dp, bottom = 4.dp)
+                                .tabLineDown(if (suggested == null) firstFocus else null)
+                                .horizontalScroll(rememberScrollState()),
                     ) {
                         Text(
                             text =

@@ -72,6 +72,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixPanelDialog
 import com.github.damontecres.wholphin.ui.door.DoorPoster
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShade
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -493,6 +494,7 @@ private fun WideTitlePage(
         }
         // Tabs: 50% down
         if (tabs.isNotEmpty()) {
+            val tabBody = remember { FocusRequester() }
             TabLine(
                 tabs = tabs,
                 tab = tab,
@@ -501,13 +503,15 @@ private fun WideTitlePage(
                 firstTab = firstTab,
                 selected = tabFocus,
                 modifier = Modifier.padding(start = side, end = side, top = h * .5f),
+                down = tabBody,
             )
             // The tab's content: from 60% down to the bottom
             Box(
                 Modifier
                     .padding(top = h * .6f)
                     .fillMaxWidth()
-                    .height(h * .37f),
+                    .height(h * .37f)
+                    .focusRequester(tabBody),
             ) {
                 androidx.compose.runtime.key(tab) {
                     val section = tabs.getOrNull(tab)
@@ -1277,15 +1281,17 @@ private fun TabLine(
     firstTab: FocusRequester,
     selected: FocusRequester,
     modifier: Modifier = Modifier,
+    /** Where Down goes: the open tab's content (the tab bar rule, see [tabLineDown]) */
+    down: FocusRequester? = null,
 ) {
     if (GlowfinTheme.calm) {
-        CalmTabLine(tabs = tabs, tab = tab, onTab = onTab, wide = wide, selected = selected, modifier = modifier)
+        CalmTabLine(tabs = tabs, tab = tab, onTab = onTab, wide = wide, selected = selected, modifier = modifier, down = down)
         return
     }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(if (wide) 30.dp else 22.dp),
         contentPadding = if (wide) PaddingValues(0.dp) else PaddingValues(horizontal = BenflixSpace.phoneEdge),
-        modifier = modifier.fillMaxWidth().focusRestorer(selected),
+        modifier = modifier.fillMaxWidth().tabLineDown(down).focusRestorer(selected),
     ) {
         itemsIndexed(tabs, key = { _, it -> it.name }) { index, t ->
             val on = index == tab

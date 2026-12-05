@@ -243,8 +243,8 @@ fun DoorFrame(
         if (!wide) {
             // Phones: the tabs, then the page under them
             Column(modifier.fillMaxSize()) {
-                DoorTabs(state, sections, wide = false, modifier = Modifier.padding(top = overlap).height(tabsHeight))
-                content(Modifier.weight(1f).fillMaxWidth())
+                DoorTabs(state, sections, wide = false, modifier = Modifier.padding(top = overlap).height(tabsHeight), down = state.content)
+                content(Modifier.weight(1f).fillMaxWidth().focusRequester(state.content))
             }
             return
         }
@@ -264,6 +264,9 @@ fun DoorFrame(
                 state,
                 sections,
                 wide = true,
+                // The tab bar rule: the page's art and rows start at the top of the screen, behind the tabs, so
+                // Down is told to go into the page (it used to get stuck on the tabs)
+                down = state.content,
                 modifier =
                     if (inHeader) {
                         Modifier

@@ -25,6 +25,7 @@ import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.RememberedTabService
 import com.github.damontecres.wholphin.services.UserPreferencesService
 import com.github.damontecres.wholphin.ui.launchIO
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.ResStringProvider
@@ -176,7 +177,9 @@ fun TabbedPage(
                 selectedTabIndex = selectedTabIndex,
                 modifier =
                     Modifier
-                        .padding(top = 16.dp, bottom = 16.dp, end = endPadding),
+                        .padding(top = 16.dp, bottom = 16.dp, end = endPadding)
+                        // The tab bar rule: Down goes into the open tab's page
+                        .tabLineDown(tabs.getOrNull(selectedTabIndex)?.contentFocusRequester),
                 tabs = tabs,
                 onClick = updateSelectedTabIndex,
             )
@@ -223,7 +226,9 @@ fun <T> KeyedTabbedPage(
                 selectedTabKey = selectedTabKey,
                 modifier =
                     Modifier
-                        .padding(top = 16.dp, bottom = 16.dp, end = endPadding),
+                        .padding(top = 16.dp, bottom = 16.dp, end = endPadding)
+                        // The tab bar rule: Down goes into the open tab's page
+                        .tabLineDown(tabs[selectedTabKey]?.contentFocusRequester),
                 tabs = tabs,
                 onClick = updateSelectedTabKey,
             )
