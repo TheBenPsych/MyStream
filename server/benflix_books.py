@@ -3449,13 +3449,13 @@ def tidy_page_copies(days=30):
 
 MANGA_GENRES = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery", "Psychological", "Romance",
                 "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller", "Mecha", "Music"]
-_MR_FIELDS = """id title { romaji english native } synonyms description(asHtml: false) genres averageScore popularity
+_MR_FIELDS = """id idMal title { romaji english native } synonyms description(asHtml: false) genres averageScore popularity
   volumes chapters status startDate { year } format countryOfOrigin isAdult coverImage { extraLarge large } bannerImage
   staff(perPage: 3) { edges { role node { name { full } } } }"""
 _MR_LIST = ("query ($page: Int, $sort: [MediaSort], $genre: String, $status: MediaStatus, $q: String) { Page(page: $page, perPage: 24) { "
             "media(type: MANGA, isAdult: false, format_not: NOVEL, sort: $sort, genre: $genre, status: $status, search: $q) { " + _MR_FIELDS + " } } }")
 # Glowfin new look (Ben 2026-11-22): "Trending on MyAnimeList" looks the MyAnimeList numbers up on AniList, so asking works the same
-_MR_BY_MAL = ("query ($ids: [Int]) { Page(page: 1, perPage: 30) { media(type: MANGA, isAdult: false, idMal_in: $ids) { " + _MR_FIELDS + " idMal } } }")
+_MR_BY_MAL = ("query ($ids: [Int]) { Page(page: 1, perPage: 30) { media(type: MANGA, isAdult: false, idMal_in: $ids) { " + _MR_FIELDS + " } } }")
 _MR_ONE = "query ($id: Int) { Media(id: $id, type: MANGA) { " + _MR_FIELDS + " recommendations(perPage: 12, sort: RATING_DESC) { nodes { mediaRecommendation { " + _MR_FIELDS + " } } } } }"
 _mr_cache = {}
 
@@ -3495,6 +3495,31 @@ def _manga_names(m):
         if n and n not in out and all(ord(ch) < 0x3000 for ch in n):
             out.append(n)
     return out or [ti.get("native") or "Manga"]
+
+
+_mal_names_cache = {}
+
+
+def _mal_manga_names(mal_id):
+    """Batch list 1 (C1, MyAnimeList first): a manga's names on MyAnimeList (Jikan), [] when it can't be reached"""
+    if not mal_id:
+        return []
+    hit = _mal_names_cache.get(mal_id)
+    if hit and time.time() - hit[0] < 7 * 86400:
+        return hit[1]
+    try:
+        d = (_json(f"https://api.jikan.moe/v4/manga/{int(mal_id)}") or {}).get("data") or {}
+    except Exception:
+        return []
+    names = [d.get("title_english"), d.get("title")] + list(d.get("title_synonyms") or [])[:4]
+    out = []
+    for n in names:
+        if n and n not in out and all(ord(ch) < 0x3000 for ch in n):
+            out.append(n)
+    if len(_mal_names_cache) > 500:
+        _mal_names_cache.clear()
+    _mal_names_cache[mal_id] = (time.time(), out)
+    return out
 
 
 def _manga_card(m, here=None, asks=None):
@@ -3728,7 +3753,7 @@ def _write_harbor_asks():
         return
     path = os.path.join(dirs[0], ".harbor", "asks.json")
     with _lock:
-        sent = [{"id": a["id"] + (f"-{a['tries']}" if a.get("tries") else ""), "anilist": a["anilist"], "title": a["name"], "titles": a.get("names") or [],
+        sent = [{"id": a["id"] + (f"-{a['tries']}" if a.get("tries") else ""), "anilist": a["anilist"], "mal": a.get("mal") or 0, "title": a["name"], "titles": a.get("names") or [],
                  "asked": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(a["at"]))}
                 for a in _state.setdefault("manga_asks", []) if a["state"] in ("sent", "getting", "cant", "ready")]
     try:
@@ -3747,6 +3772,11 @@ def manga_ask(user_id, user_name, is_admin, body):
     m = _anilist(_MR_ONE, {"id": aid}).get("Media")
     if not m or m.get("isAdult"):
         raise BooksError(404, "That manga isn't on AniList.")
+    # MyAnimeList's names first (Ben's rule), AniList's after: Harbor searches the sites under all of them
+    names = []
+    for n in _mal_manga_names(m.get("idMal")) + _manga_names(m):
+        if n not in names:
+            names.append(n)
     with _lock:
         for a in _state.setdefault("manga_asks", []):
             if a["anilist"] == aid and a["state"] not in ("no", "cant"):
@@ -3754,8 +3784,9 @@ def manga_ask(user_id, user_name, is_admin, body):
         a = {
             "id": uuid.uuid4().hex[:10],
             "anilist": aid,
-            "name": _manga_names(m)[0],
-            "names": _manga_names(m),
+            "mal": m.get("idMal") or 0,
+            "name": names[0],
+            "names": names,
             "cover": (m.get("coverImage") or {}).get("large"),
             "user": user_id,
             "who": user_name,

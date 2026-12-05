@@ -120,6 +120,45 @@
     const full = s && s.RunTimeTicks ? s.RunTimeTicks / B.TICKS : 0;
     if (offset > 0 && !live() && full && audio.duration > full - offset + 5) { const t = offset; offset = 0; audio.currentTime = t; }
   });
+  // Batch list 1 (B1): no gap between songs. While a song plays, the next one is fetched into memory, so when
+  // this one ends the next starts at once (no wait for Tower). Only for songs that come as they are (not
+  // converted on the fly), and only one song ahead.
+  let pre = null; // { key, url, ctl }
+  const ready = (s) => {
+    if (!pre || pre.key !== s._key || !pre.url) return null;
+    const u = pre.url;
+    pre = null;
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+    return u;
+  };
+  const prefetch = () => {
+    const n = M.queue[M.index + 1];
+    if (!n || !B.me || M.repeat === 2 || (pre && pre.key === n._key)) return;
+    if (pre) { try { pre.ctl.abort(); } catch (e) {} if (pre.url) URL.revokeObjectURL(pre.url); }
+    const ctl = new AbortController(), mine = { key: n._key, url: null, ctl };
+    pre = mine;
+    fetch(src(n), { signal: ctl.signal }).then((r) => {
+      const big = +(r.headers.get("Content-Length") || 0);
+      if (!r.ok || big > 150e6) { ctl.abort(); throw new Error("skip"); }
+      return r.blob();
+    }).then((b) => { if (pre === mine) mine.url = URL.createObjectURL(b); }).catch(() => { if (pre === mine) pre = null; });
+  };
+  // Fade between songs (Settings > Picture and sound, off unless turned on): the last 4 seconds fade out and
+  // the next song fades in over 2, but never between two songs of one album (they're made to flow).
+  let fadeNext = null, fadeInto = false;
+  const flowsOn = () => { const a = M.queue[M.index], b = M.queue[M.index + 1]; return !!(a && b && a.AlbumId && a.AlbumId === b.AlbumId); };
+  setInterval(() => {
+    if (audio.paused) return;
+    const len = songLen(), t = pos();
+    if (len > 0 && len - t < 40) prefetch();
+    if (!B.webSettings().musicFadeOn) { if (audio.volume < 1) audio.volume = 1; fadeInto = false; return; }
+    let v = 1;
+    const n = M.queue[M.index + 1];
+    if (n && len > 30 && len - t < 4 && !flowsOn() && M.repeat !== 2) { v = Math.max(0, (len - t) / 4); fadeNext = n._key; }
+    if (fadeInto && t < 2) v = Math.min(v, Math.max(0.05, t / 2));
+    else if (fadeInto) fadeInto = false;
+    if (Math.abs(audio.volume - v) > 0.01) audio.volume = v;
+  }, 100);
   const load = (i, play) => {
     if (!B.me) return;
     if (M.index >= 0 && M.queue[M.index] && !audio.paused) report("/Stopped");
@@ -128,8 +167,10 @@
     if (!s) return;
     session = Math.random().toString(36).slice(2);
     offset = 0;
-    audio.src = src(s);
+    audio.src = ready(s) || src(s);
     if (play !== false) audio.play().catch(() => {});
+    fadeInto = fadeNext === s._key;
+    fadeNext = null;
     report("", {});
     M.lyrics = null;
     loadLyrics(s);

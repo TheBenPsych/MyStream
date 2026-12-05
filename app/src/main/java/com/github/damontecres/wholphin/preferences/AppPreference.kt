@@ -1316,6 +1316,18 @@ sealed interface AppPreference<Pref, T> {
                 summaryOff = R.string.disabled,
             )
 
+        val MusicFadePref =
+            AppSwitchPreference<AppPreferences>(
+                title = R.string.benflix_music_fade,
+                defaultValue = false,
+                getter = { it.benflixPreferences.musicFadeOn },
+                setter = { prefs, value ->
+                    prefs.updateBenflixPreferences { musicFadeOn = value }
+                },
+                summaryOn = R.string.benflix_music_fade_on,
+                summaryOff = R.string.benflix_music_fade_off,
+            )
+
         val MobileDataQualityPref =
             AppChoicePreference<AppPreferences, MobileDataQuality>(
                 title = R.string.benflix_mobile_data_quality,
@@ -1446,6 +1458,7 @@ val basicPreferences =
                     AppPreference.AutoMpvStyledSubs,
                     AppPreference.EnglishSubtitlesOnly,
                     AppPreference.MusicBarsPref,
+                    AppPreference.MusicFadePref,
                 ),
         ),
         PreferenceGroup(
