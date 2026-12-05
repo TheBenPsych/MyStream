@@ -200,13 +200,23 @@ enum class ServerTool(
         card = "jellyfin",
     ),
 
-    // Health's six cards
+    // Health's cards
     HEALTH_NOW(ServerSection.HEALTH, null, "Right now", "How Tower is doing", BenflixIcon.HEART, card = "health"),
     HEALTH_PARTS(ServerSection.HEALTH, null, "Parts", "Processor, cards, drives and fans", BenflixIcon.SERVER, card = "healthparts"),
     HEALTH_DAY(ServerSection.HEALTH, null, "Last 24 hours", "Heat and busyness through the day", BenflixIcon.STATS, card = "health24"),
     HEALTH_FIX(ServerSection.HEALTH, null, "Warn me and fix it", "What Tower fixed by itself", BenflixIcon.WRENCH, card = "healthfix"),
     HEALTH_CRASHES(ServerSection.HEALTH, null, "Crash notebook", "The black box before a crash", BenflixIcon.WARNING, card = "crashes"),
     HEALTH_DIARY(ServerSection.HEALTH, null, "Changes diary", "What changed on Tower", BenflixIcon.NOTE, card = "diary"),
+
+    // Batch list 4 (M1): small problems that keep coming back (benflix_quiet.py)
+    HEALTH_SMALL(
+        ServerSection.HEALTH,
+        null,
+        "Small problems this week",
+        "Small things that keep going wrong",
+        BenflixIcon.WARNING,
+        card = "smallproblems",
+    ),
     ;
 
     companion object {

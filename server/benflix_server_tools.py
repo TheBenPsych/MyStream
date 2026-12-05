@@ -25,6 +25,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 DOCKER_SOCK = "/var/run/docker.sock"
 MEDIA = "/media"  # Homelab/Media on the server
 TRACKS_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "benflix-fix-tracks.py")
@@ -113,8 +120,8 @@ def gpu_busy():
                 with open(act) as a, open(top) as t:
                     now, most = int(a.read().strip()), int(t.read().strip())
                 return round(100 * now / most) if most > 0 else None
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as _qe:
+        _quiet.noted("tools:gpu_busy", _qe)
     return None
 
 
@@ -804,8 +811,8 @@ def _replace_download(app, queue_id, nice):
         for r in group:
             try:
                 _arr(app, "DELETE", f"/api/v3/queue/{r['id']}?removeFromClient=false&blocklist=true&skipRedownload=true", timeout=30)
-            except ToolError:
-                pass
+            except ToolError as _qe:
+                _quiet.noted("tools:_replace_download", _qe)
         time.sleep(2)
         try:
             left = still()
@@ -827,8 +834,8 @@ def _replace_download(app, queue_id, nice):
         elif app == "sonarr" and episode_ids:
             _arr(app, "POST", "/api/v3/command", {"name": "EpisodeSearch", "episodeIds": episode_ids})
             searched = True
-    except ToolError:
-        pass
+    except ToolError as _qe:
+        _quiet.noted("tools:_replace_download", _qe)
     look = "is looking for another one" if searched else "will look for another one on its next check"
     if episodes > 1:
         each = "is looking for another copy of each episode" if searched else "will look for each episode again on its next check"
@@ -864,8 +871,8 @@ def _drop_queue(app, wanted):
         try:
             _arr(app, "DELETE", f"/api/v3/queue/{item['id']}?removeFromClient=true&blocklist=false")
             n += 1
-        except ToolError:
-            pass
+        except ToolError as _qe:
+            _quiet.noted("tools:_drop_queue", _qe)
     return n
 
 
@@ -1426,8 +1433,8 @@ def harbor_glance(fresh=False):
                     "asked_at": a.get("asked_at") or "",
                 }
             )
-    except ToolError:
-        pass
+    except ToolError as _qe:
+        _quiet.noted("tools:harbor_glance", _qe)
     try:
         rows = (_harbor_call("GET", "/downloads/view?limit=100") or {}).get("downloads") or []
         for d in rows:
@@ -1447,8 +1454,8 @@ def harbor_glance(fresh=False):
                 }
             )
         coming.sort(key=lambda c: -c["progress"])
-    except (ToolError, ValueError, TypeError):
-        pass
+    except (ToolError, ValueError, TypeError) as _qe:
+        _quiet.noted("tools:harbor_glance", _qe)
     alerts = [
         {"level": a.get("level"), "title": a.get("title") or "", "text": a.get("text") or ""}
         for a in tower.get("alerts") or []

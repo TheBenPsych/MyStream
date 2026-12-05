@@ -22,6 +22,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 CATEGORY = "onepace"
 QBIT_URLS = [u for u in (os.environ.get("QBIT_URL", "").rstrip("/"), "http://127.0.0.1:8085") if u]
 TRACKERS = (
@@ -283,8 +290,8 @@ def progress(state):
         if h not in _picked and t.get("state") != "metaDL":
             try:
                 _pick(state, h)  # after a Tower restart, or when the first try missed it
-            except GetError:
-                pass
+            except GetError as _qe:
+                _quiet.noted("onepace_get:progress", _qe)
         p = float(t.get("progress") or 0)
         if h not in _picked:
             p = 0.0  # stopped after its file list arrived, waiting for the wanted files to be ticked
@@ -337,8 +344,8 @@ def remove_unwanted(state, done):
                     if os.path.isfile(p):
                         os.remove(p)
                         removed += 1
-                except OSError:
-                    pass
+                except OSError as _qe:
+                    _quiet.noted("onepace_get:remove_unwanted", _qe)
     if removed:
         _ctx["log"](f"onepace: removed {removed} unticked file(s) left by finished downloads")
     return removed

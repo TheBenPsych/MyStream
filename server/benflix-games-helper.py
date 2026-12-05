@@ -36,6 +36,13 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 try:  # Free Live TV channels for Jellyfin, checked nightly (benflix_livetv.py next to this file)
     import benflix_livetv as livetv
 except ImportError:
@@ -267,7 +274,7 @@ BOOK_PAGE_RULES = "script-src 'none'; object-src 'none'; base-uri 'self'; form-a
 
 # Benflix: bump this (and SETUP_NEEDED in the app's TowerSetupCheck.kt and web server.js) whenever a change only
 # starts working after Ben runs the setup command on Tower again. Older helpers say 0 (they don't send it).
-SETUP_VERSION = 23
+SETUP_VERSION = 24
 # 2026-11-16: autosetup now also syncs Recyclarr settings from GitHub (this line makes Tower pick that up)
 # 2026-11-16: autosetup now also syncs Benflix custom formats (files.txt) for English or original audio only
 # 2026-11-21: autosetup now also keeps Harbor on its newest build
@@ -504,8 +511,8 @@ def _door_save(state):
         with open(REQUESTS_DOOR_FILE + ".tmp", "w") as f:
             json.dump(state, f)
         os.replace(REQUESTS_DOOR_FILE + ".tmp", REQUESTS_DOOR_FILE)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("helper:_door_save", _qe)
 
 
 def requests_follow():
@@ -612,8 +619,8 @@ def requests_door_test():
         missing = [p["name"] for p in people if p["id"].replace("-", "").lower() not in linked]
         row["note"] = ("Everyone's profile is ready in Harbor." if not missing else
                        f"{len(missing)} profile(s) join Harbor when Seerr moves: {', '.join(missing[:6])}.")
-    except Exception:
-        pass
+    except Exception as _qe:
+        _quiet.noted("helper:requests_door_test", _qe)
     return row
 
 
@@ -798,8 +805,9 @@ def clear_game_problems(game_id=None):
     with _problems_lock:
         now = [] if game_id is None else [p for p in game_problems() if p.get("id") != game_id]
         os.makedirs(os.path.dirname(GAME_PROBLEMS), exist_ok=True)
-        with open(GAME_PROBLEMS, "w") as f:
+        with open(GAME_PROBLEMS + ".tmp", "w") as f:  # crash-safe (Batch list 4, M1)
             json.dump(now, f)
+        os.replace(GAME_PROBLEMS + ".tmp", GAME_PROBLEMS)
     return {"ok": True}
 
 
@@ -1012,8 +1020,8 @@ def release_year(g):
             return time.gmtime(when / 1000 if when > 10**11 else when).tm_year
         if isinstance(when, str) and len(when) >= 4 and when[:4].isdigit():
             return int(when[:4])
-    except Exception:
-        pass
+    except Exception as _qe:
+        _quiet.noted("helper:release_year", _qe)
     return 0
 
 
@@ -2023,8 +2031,8 @@ class Handler(BaseHTTPRequestHandler):
             self.log_error("Unexpected error: %r", e)
             try:
                 self.send(500, {"error": "Something went wrong in Tower's helper."})
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("helper:route", _qe)
 
     def do_GET(self):
         self.route("GET")
@@ -2080,8 +2088,8 @@ def learn_internet_address(host, proto):
         try:
             with open(_addr_file(), "w") as f:
                 json.dump(data, f)
-        except OSError:
-            pass
+        except OSError as _qe:
+            _quiet.noted("helper:learn_internet_address", _qe)
 
 
 def _own_ip(towards):
@@ -2122,8 +2130,8 @@ def tower_addresses():
     server_id = None
     try:
         server_id = json.loads(urllib.request.urlopen(JELLYFIN_URL + "/System/Info/Public", timeout=4).read()).get("Id")
-    except Exception:
-        pass
+    except Exception as _qe:
+        _quiet.noted("helper:tower_addresses", _qe)
     return {"id": server_id, "addresses": out, "checked": int(time.time())}
 
 
@@ -2181,8 +2189,8 @@ def _anime_ids_load():
                 with open(ANIME_IDS_FILE + ".tmp", "w") as f:
                     json.dump(_anime_ids, f)
                 os.replace(ANIME_IDS_FILE + ".tmp", ANIME_IDS_FILE)
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("helper:_anime_ids_load", _qe)
         except Exception as e:  # GitHub down: keep the old table, the apps fall back to names
             _doctor_log(f"couldn't get the anime id list ({e})")
             if saved and saved.get("al"):
@@ -2258,8 +2266,8 @@ def anime_scores_add(body):
                 with open(ANIME_SCORES_FILE + ".tmp", "w") as f:
                     json.dump(table, f)
                 os.replace(ANIME_SCORES_FILE + ".tmp", ANIME_SCORES_FILE)
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("helper:anime_scores_add", _qe)
     return {"added": added}
 
 
@@ -2288,8 +2296,8 @@ def _doctor_save(state):
         with open(DOCTOR_FILE + ".tmp", "w") as f:
             json.dump(state, f)
         os.replace(DOCTOR_FILE + ".tmp", DOCTOR_FILE)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("helper:_doctor_save", _qe)
 
 
 def _anime_profile(profiles):
@@ -2387,8 +2395,8 @@ def _asks_save(state):
         with open(ASKS_FILE + ".tmp", "w") as f:
             json.dump(state, f)
         os.replace(ASKS_FILE + ".tmp", ASKS_FILE)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("helper:_asks_save", _qe)
 
 
 def _asks_plain(uid):
@@ -2640,8 +2648,8 @@ def _reviews_save(state):
         with open(REVIEWS_FILE + ".tmp", "w") as f:
             json.dump(state, f)
         os.replace(REVIEWS_FILE + ".tmp", REVIEWS_FILE)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("helper:_reviews_save", _qe)
 
 
 def _reviews_clean(text):
@@ -2744,8 +2752,8 @@ def _activity_save():
         with open(ACTIVITY_FILE + ".tmp", "w") as f:
             json.dump(_activity, f)
         os.replace(ACTIVITY_FILE + ".tmp", ACTIVITY_FILE)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("helper:_activity_save", _qe)
 
 
 def _playing_sessions(token):
@@ -2848,8 +2856,8 @@ def _cast_pass(token, user):
         with open(CAST_FILE + ".tmp", "w") as f:
             json.dump(state, f)
         os.replace(CAST_FILE + ".tmp", CAST_FILE)
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("helper:_cast_pass", _qe)
 
 
 def activity_watch(admin):
@@ -3025,6 +3033,8 @@ if __name__ == "__main__":
         if health is not None:
             health.start(tools)
             health.register(keeper)
+        if hasattr(_quiet, "register"):  # Batch list 4 (M1): Server > Health > Small problems this week
+            _quiet.register(keeper)
             if tools is not None:
                 tools.HEALTH = health.summary  # the Server page's Health dot and Overview line
         if books is not None:

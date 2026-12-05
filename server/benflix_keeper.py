@@ -30,6 +30,13 @@ import time
 import urllib.parse
 import urllib.request
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 STATE_DIRS = ("/saves/.benflix", "/skips/keeper", "/tmp/benflix-keeper")
 APPDATA = "/appdata"  # Tower's appdata folder, read-only (the setup command mounts it)
 BACKUPS = "/backups"  # where safety copies go (the setup command mounts it)
@@ -94,8 +101,8 @@ def _write(name, data):
         with open(tmp, "w") as f:
             json.dump(data, f)
         os.replace(tmp, os.path.join(_dir, name))
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("keeper:_write", _qe)
 
 
 def _ago(at):
@@ -276,8 +283,8 @@ def _find_container(*words):
             name = ((c.get("Names") or ["/"])[0]).lstrip("/")
             if any(w in name.lower() for w in words):
                 return name
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("keeper:_find_container", _qe)
     return None
 
 
@@ -294,8 +301,8 @@ def _copy_db(src, dest):
         finally:
             a.close()
         return
-    except sqlite3.Error:
-        pass
+    except sqlite3.Error as _qe:
+        _quiet.noted("keeper:_copy_db", _qe)
     for extra in ("", "-wal", "-shm"):
         if os.path.exists(src + extra):
             shutil.copy2(src + extra, dest + extra)
@@ -405,8 +412,8 @@ def _trim():
         if f not in keep:
             try:
                 os.remove(os.path.join(BACKUPS, f))
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("keeper:_trim", _qe)
 
 
 def copy_check():
@@ -797,11 +804,16 @@ def _fix_card():
     for i in wrong:
         lines.append(f"- {_private_out(i['title'])} [{i['id']}]")
         rows.append({"light": "bad", "t": "Not right: " + i["title"], "s": "From the test drive", "acts": []})
-    n = len(reports) + len(wrong)
+    # Batch list 4 (M1): small problems on Tower that keep coming back
+    small = _quiet.fix_lines() if hasattr(_quiet, "fix_lines") else []
+    if small:
+        lines += ["", "Small problems on Tower this week (they keep coming back):"] + [_private_out(x) for x in small]
+        rows.append({"light": "off", "t": ("1 small problem on Tower keeps coming back" if len(small) == 1 else f"{len(small)} small problems on Tower keep coming back"), "s": "Server > Health > Small problems this week", "acts": []})
+    n = len(reports) + len(wrong) + len(small)
     text = "\n".join(lines)
     card = {
         "title": "Fix list for Claude",
-        "intro": "Everything marked Not right and every Report a problem, in one list Claude can read. Names, addresses and folders are left out.",
+        "intro": "Everything marked Not right, every Report a problem and Tower's repeating small problems, in one list Claude can read. Names, addresses and folders are left out.",
         "level": "warn" if n else "ok",
         "headline": f"{n} thing{'' if n == 1 else 's'} to fix" if n else "Nothing to fix",
         "reason": "On a phone or computer, press Send to Claude: it opens a ready-made note on GitHub, press Submit. Claude reads it from there." if n else "",
@@ -1172,8 +1184,8 @@ def _jellyfin_card():
                 port = urllib.parse.urlparse(a["url"]).port or port
             elif a.get("kind") == "internet" and not internet:
                 internet = a["url"]
-    except Exception:  # noqa: BLE001 - the browser falls back to this page's own address
-        pass
+    except Exception as _qe:  # noqa: BLE001 - the browser falls back to this page's own address
+        _quiet.noted("keeper:_jellyfin_card", _qe)
     return {
         "title": "Rarely needed",
         "intro": "Things you set once and leave. They stay in Jellyfin, and each button opens the exact Jellyfin page.",
@@ -1250,8 +1262,8 @@ def _nightly():
             for job_id in ("backup", "away") + (("copycheck",) if now.tm_wday == 6 else ()):
                 try:
                     _run_job(job_id)
-                except CardError:
-                    pass
+                except CardError as _qe:
+                    _quiet.noted("keeper:_nightly", _qe)
                 time.sleep(120)
         time.sleep(600)
 

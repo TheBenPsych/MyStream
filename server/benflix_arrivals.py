@@ -26,6 +26,13 @@ import time
 import urllib.parse
 from datetime import datetime, timezone
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 _jf = None  # The helper's jellyfin_call(method, path, token=None, body=None) -> (status, bytes, type)
 _admin_from_helper = None  # () -> (token, user id) of the admin, known once they've signed in
 _tools = None  # benflix_server_tools (Radarr, Sonarr), or None
@@ -179,8 +186,8 @@ def _show_keys(series_id, token):
         if items:
             p = _ids(items[0].get("ProviderIds"))
             keys = [f"s:{k}:{p[k]}" for k in ("tvdb", "tmdb", "imdb") if p.get(k)] + keys
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("arrivals:_show_keys", _qe)
     # (a show Jellyfin hasn't matched yet is asked about again next time, not remembered without its numbers)
     if len(keys) > 1:
         _series_keys[series_id] = keys
@@ -377,8 +384,8 @@ def _refresh(item_id, token):
     )
     try:
         _jf("POST", f"/Items/{item_id}/Refresh?{q}", token=token, body=b"")
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("arrivals:_refresh", _qe)
 
 
 def _newest(token, kind, cut):
@@ -586,8 +593,8 @@ def _loop():
                 log(f"problem: {_status['problem']}")
             try:
                 _save()
-            except OSError:
-                pass
+            except OSError as _qe:
+                _quiet.noted("arrivals:_loop", _qe)
         _wake.wait(EVERY)
         _wake.clear()
 

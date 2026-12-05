@@ -24,6 +24,13 @@ import os
 import threading
 import time
 
+try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
+    import benflix_quiet as _quiet
+except ImportError:  # the setup command hasn't copied it to Tower yet
+
+    class _quiet:  # noqa: N801
+        noted = staticmethod(lambda where, err=None: None)
+
 DIR = "/towerhealth"
 DAY = 86400
 SETTINGS = (
@@ -106,8 +113,8 @@ def _lines(path):
                     out.append(json.loads(line))
                 except ValueError:
                     continue
-    except OSError:
-        pass
+    except OSError as _qe:
+        _quiet.noted("health:_lines", _qe)
     return out
 
 
