@@ -56,6 +56,41 @@ object FuzzyTitles {
         }
     }
 
+    /**
+     * Batch list 3 (L2): the letters that can come next after [query] in some movie or show name on Glowfin, for the
+     * TV keyboard to fade the rest. Null when it can't tell (nothing loaded, or no name has [query] in it), so every
+     * letter stays bright.
+     */
+    suspend fun nextLetters(
+        api: ApiClient,
+        userId: UUID?,
+        query: String,
+    ): Set<Char>? {
+        val all =
+            try {
+                load(api, userId)
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                return null
+            }
+        val base = clean(query)
+        if (base.isEmpty()) return null
+        val q = if (query.endsWith(" ")) "$base " else base
+        val out = HashSet<Char>()
+        for (title in all) {
+            var at = title.clean.indexOf(q)
+            while (at >= 0) {
+                title.clean
+                    .getOrNull(at + q.length)
+                    ?.takeIf { it != ' ' }
+                    ?.let { out.add(it) }
+                at = title.clean.indexOf(q, at + 1)
+            }
+        }
+        return out.takeIf { it.isNotEmpty() }
+    }
+
     /** Ids of titles that look like a misspelling of [query], closest first */
     suspend fun closeMatches(
         api: ApiClient,

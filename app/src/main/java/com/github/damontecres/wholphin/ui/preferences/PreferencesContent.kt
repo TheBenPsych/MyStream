@@ -460,6 +460,12 @@ fun PreferencesContent(
                                     onFocus.invoke(groupIndex, prefIndex)
                                 }
                             }
+                            // Batch list 3 (L1): a setting that does nothing right now is greyed with why, and skipped
+                            val greyWhy = GreyedSettings.why(pref, preferences)
+                            if (greyWhy != null) {
+                                Box(modifier = cardModifier) { GreyedSetting(stringResource(pref.title), greyWhy) }
+                                return@item
+                            }
                             Box(modifier = cardModifier) {
                                 when (pref) {
                                     AppPreference.InstalledVersion -> {
