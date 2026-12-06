@@ -18,6 +18,7 @@ index.html
 cinema.html
 lounge.html
 boardwalk.html
+arcade.html
 js/ask.js
 js/books.js
 js/core.js
@@ -38,6 +39,7 @@ js/cinema.js
 js/cinema-movies.js
 js/lounge.js
 js/boardwalk.js
+js/arcade.js
 js/me.js
 js/media.js
 js/music.js

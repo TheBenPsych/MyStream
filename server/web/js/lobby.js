@@ -1,13 +1,15 @@
 /* Benflix web: the Lobby (designed 2026-11-13, thread "Design a 3D watch-together lobby"; computers only).
-   Three places to walk around together, each drawn by its own page in a frame over this one:
+   Four places to walk around together, each drawn by its own page in a frame over this one:
    - the Boardwalk (web/boardwalk.html + js/boardwalk.js, Lobby batch 1, 2026-12-01): where everyone arrives. Shops,
      arcade, fairground, the doors to the Cinema and the Lounge, and (batch 2) the dock-in movie screen at the marina,
    - the Glowfin Cinema (web/cinema.html + js/cinema.js + js/cinema-movies.js): 3 screens that play real movies,
      a poster wall from your library, popcorn, and Hide and seek / Tag,
-   - the Harbor Lounge (web/lounge.html + js/lounge.js): a boathouse full of games.
+   - the Harbor Lounge (web/lounge.html + js/lounge.js): a boathouse full of games,
+   - the Tidepool Arcade (web/arcade.html + js/arcade.js, arcade batch 1, 2026-12-06): skee ball, coin pushers, ticket
+     games, the old Boardwalk cabinets and claw, Retro Row and the Starlite Diner. Tickets and tokens are kept on Tower.
    Since batch 2 (2026-12-04) everyone walks between them on their own (doors), and the host can still bring everyone
    somewhere from the gear button. The old Living room, Home theater and Rooftop rooms (and their TV) are gone.
-   All three pages load at the start (behind the start card) so walking through a door never stops to load.
+   All four pages load at the start (behind the start card) so walking through a door never stops to load.
 
    - Tower's room helper (server/benflix_lobby.py) keeps who's where, the chat, the 4 screens (Cinema 1-3 and the
      dock-in), popcorn and games. Each browser sends its spot about 8 times a second and gets the people in the same place back.
@@ -20,13 +22,13 @@
 
 (() => {
   const L = (B.lobby = {});
-  const ROOM_NAMES = { boardwalk: "Boardwalk", cinema: "Glowfin Cinema", lounge: "Harbor Lounge" };
+  const ROOM_NAMES = { boardwalk: "Boardwalk", cinema: "Glowfin Cinema", lounge: "Harbor Lounge", arcade: "Tidepool Arcade" };
   const PLACES = Object.keys(ROOM_NAMES);
   const SCREEN_KEYS = ["1", "2", "3", "dock"];
   const SCREEN_NAMES = { 1: "Screen 1", 2: "Screen 2", 3: "Screen 3", dock: "Dock-in" };
   const SCREEN_LONG = { 1: "Screen 1 · recliners", 2: "Screen 2", 3: "Screen 3", dock: "Dock-in at the marina" };
   // each place is drawn by its own page in a frame over the Lobby
-  const FRAMED = { boardwalk: { src: "web/boardwalk.html", api: "GF_BOARDWALK" }, cinema: { src: "web/cinema.html", api: "GF_CINEMA" }, lounge: { src: "web/lounge.html", api: "GF_LOUNGE" } };
+  const FRAMED = { boardwalk: { src: "web/boardwalk.html", api: "GF_BOARDWALK" }, cinema: { src: "web/cinema.html", api: "GF_CINEMA" }, lounge: { src: "web/lounge.html", api: "GF_LOUNGE" }, arcade: { src: "web/arcade.html", api: "GF_ARCADE" } };
   const STYLE_NAMES = { pebble: "Pebble", facet: "Usher", glow: "Headphones" };
   const KIDS_RATINGS = ["G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG", "APPROVED"];
   L.kidsOk = (rating) => KIDS_RATINGS.includes(String(rating || "").toUpperCase());
@@ -70,7 +72,7 @@
   B.route(/^\/lobby$/, async (m, nav) => {
     if (!L.allowed()) return notHere();
     B.page().innerHTML = B.top("Lobby") + `<div class="lb-list"><div class="h1">The Lobby</div>
-      <p class="sub">3D places where everyone walks around together: the Boardwalk, where everyone arrives (arcade, ice cream, fairground and a dock-in movie screen at the marina), the Glowfin Cinema, with 3 screens that play your movies, a poster wall and popcorn to throw, and the Harbor Lounge, a boathouse on the water full of games.</p>
+      <p class="sub">3D places where everyone walks around together: the Boardwalk, where everyone arrives (ice cream, fairground and a dock-in movie screen at the marina), the Glowfin Cinema, with 3 screens that play your movies, a poster wall and popcorn to throw, the Harbor Lounge, a boathouse on the water full of games, and the Tidepool Arcade, with skee ball, coin pushers and tickets you keep.</p>
       <div id="lbOpen">${B.spinner()}</div></div>`;
     B.wireTop();
     const got = await api("GET", "list");
@@ -130,7 +132,7 @@
         <div class="lb-start" id="lbStart"><div class="lb-card-in">
           <div class="lb-big" id="lbStartTitle">${esc(first.host ? "Your lobby" : first.host_name + "'s lobby")} · code ${esc(code)}</div>
           <div class="lb-load" aria-hidden="true"><i id="lbLoadBar"></i></div>
-          <p class="dim" id="lbLoadText">Getting the Boardwalk, the Cinema and the Lounge ready…</p>
+          <p class="dim" id="lbLoadText">Getting the Boardwalk, the Cinema, the Lounge and the Arcade ready…</p>
           <button class="btn white" id="lbEnter" disabled>Walk in</button>
           <div class="lb-keys"><span><kbd>W A S D</kbd>walk</span><span><kbd>Mouse</kbd>look</span><span><kbd>Shift</kbd>hurry</span><span><kbd>E</kbd>use, sit, go through doors</span><span><kbd>F</kbd>fill the screen (sitting)</span><span><kbd>Space</kbd>pause the movie (sitting)</span><span><kbd>Enter</kbd>chat</span><span><kbd>1 2 3</kbd>wave, clap, laugh</span><span><kbd>Esc</kbd>free the mouse</span><span><kbd>G</kbd>games (in the Cinema)</span></div>
         </div></div>
@@ -176,6 +178,8 @@
       screen: (key, action) => screenSend(key, action),
       pop: (from, dir) => { api("POST", code + "/popcorn", { from, dir }).catch((e) => toast(B.say(e))); },
       get popOff() { return !popcornOn; },
+      // the Tidepool Arcade's tickets, tokens, prizes and best scores, kept on Tower for your Jellyfin account
+      wallet: (w) => (w ? api("POST", "wallet", w) : api("GET", "wallet")),
     };
     const hostFor = (k) => Object.assign(Object.create(common), {
       ready: () => {
@@ -187,7 +191,7 @@
         pushScreens(); loadProgress();
       },
     });
-    window.GF_BOARDWALK_HOST = hostFor("boardwalk"); window.GF_CINEMA_HOST = hostFor("cinema"); window.GF_LOUNGE_HOST = hostFor("lounge");
+    window.GF_BOARDWALK_HOST = hostFor("boardwalk"); window.GF_CINEMA_HOST = hostFor("cinema"); window.GF_LOUNGE_HOST = hostFor("lounge"); window.GF_ARCADE_HOST = hostFor("arcade");
     PLACES.forEach((k) => {
       const el = document.createElement("iframe");
       el.className = "lb-cine" + (k === place ? "" : " off"); el.title = ROOM_NAMES[k]; el.setAttribute("allow", "fullscreen; autoplay");
@@ -196,12 +200,12 @@
       FR[k] = { el, ready: false };
     });
     // a place counts as loaded once its page has drawn everything once (the Boardwalk's own loading screen, the Cinema's movie part)
-    const loaded = (k) => { const f = FR[k]; if (!f || !f.ready) return false; try { const w = f.el.contentWindow; return k === "boardwalk" ? !!w.BW_READY : k === "cinema" ? !!(w.GF_CINEMA && w.GF_CINEMA.setScreens) : true; } catch (e) { return false; } };
+    const loaded = (k) => { const f = FR[k]; if (!f || !f.ready) return false; try { const w = f.el.contentWindow; return k === "boardwalk" ? !!w.BW_READY : k === "cinema" ? !!(w.GF_CINEMA && w.GF_CINEMA.setScreens) : k === "arcade" ? !!w.AR_READY : true; } catch (e) { return false; } };
     function loadProgress() {
       if (started) return;
       const n = PLACES.filter(loaded).length, here = loaded(place);
       $("#lbLoadBar").style.width = Math.round((n / PLACES.length) * 100) + "%";
-      $("#lbLoadText").textContent = n === PLACES.length ? "Everything is ready." : `Getting the Boardwalk, the Cinema and the Lounge ready (${n} of ${PLACES.length})…`;
+      $("#lbLoadText").textContent = n === PLACES.length ? "Everything is ready." : `Getting the Boardwalk, the Cinema, the Lounge and the Arcade ready (${n} of ${PLACES.length})…`;
       const btn = $("#lbEnter"); btn.disabled = !here; if (here && !btn.dataset.on) { btn.dataset.on = "1"; btn.focus(); }
     }
     const loadTimer = setInterval(loadProgress, 400);
@@ -639,7 +643,7 @@
       cleanups.forEach((f) => f());
       letGo(); unload();
       PLACES.forEach((k) => { if (FR[k]) FR[k].el.remove(); });
-      delete window.GF_CINEMA_HOST; delete window.GF_LOUNGE_HOST; delete window.GF_BOARDWALK_HOST;
+      delete window.GF_CINEMA_HOST; delete window.GF_LOUNGE_HOST; delete window.GF_BOARDWALK_HOST; delete window.GF_ARCADE_HOST;
       if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
       api("POST", code + "/leave").catch(() => {});
     });

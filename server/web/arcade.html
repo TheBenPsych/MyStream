@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidepool Arcade</title>
+<!--
+  The Tidepool Arcade, a place in the Lobby (js/arcade.js draws it; Lobby arcade batch 1, 2026-12-06). The Lobby page
+  (js/lobby.js) shows this page in a frame when you walk in the arcade door on the Boardwalk, and talks to it through
+  GF_ARCADE (this page) and GF_ARCADE_HOST (the Lobby page). Tickets, tokens, prizes and best scores are kept on Tower
+  for each Jellyfin account (GET/POST api/lobby/wallet). Opened by itself it still works, and this browser keeps them.
+  Made from the design demo by tools/build_web.py (project files benflix/lobby/arcade).
+-->
+<style>
+@font-face { font-family: "Glowfin Lexend"; font-weight: 400 500; src: url("fonts/glowfin_lexend_regular.ttf"); }
+@font-face { font-family: "Glowfin Lexend"; font-weight: 600; src: url("fonts/glowfin_lexend_semibold.ttf"); }
+@font-face { font-family: "Glowfin Lexend"; font-weight: 700 900; src: url("fonts/glowfin_lexend_bold.ttf"); }
+:root { color-scheme: dark; --bg: #07081A; --panel: #10132A; --panel2: #1A1E38; --line: #2A2F52; --ink: #ECEEFB; --ink2: #B9BDD8; --ink3: #8E94B8; --aqua: #3FE0E8; --gold: #FFD84A; --pink: #FF5BD0; --good: #6FF0A0;
+  --body: "Glowfin Lexend", system-ui, -apple-system, "Segoe UI", sans-serif; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font: 500 14px/1.4 var(--body); overflow: hidden; }
+canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hud { position: fixed; pointer-events: none; z-index: 5; }
+.pill { background: rgba(7,8,26,.84); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; }
+#place { left: 16px; top: 14px; font-weight: 600; } #place b { color: var(--pink); }
+#tix { right: 16px; top: 14px; display: flex; gap: 14px; font-weight: 600; } #tix b { color: var(--gold); } #tix i { font-style: normal; color: var(--aqua); }
+#saved { right: 18px; top: 54px; font-size: 12px; color: var(--good); opacity: 0; transition: opacity .4s; } #saved.on { opacity: 1; }
+#prompt { left: 50%; top: 58%; transform: translateX(-50%); font-weight: 600; display: none; }
+#keys { left: 50%; bottom: 14px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: var(--ink2); }
+kbd { font: 600 12.5px var(--body); background: #222645; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; color: var(--ink); margin-right: 4px; }
+#toast { left: 50%; top: 30%; transform: translateX(-50%); font: 700 17px var(--body); border-color: var(--gold); color: var(--gold); opacity: 0; transition: opacity .35s; text-align: center; max-width: 90vw; white-space: normal; }
+#dot { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.75); }
+#meter { left: 50%; bottom: 64px; transform: translateX(-50%); width: 280px; height: 16px; border-radius: 999px; background: rgba(7,8,26,.84); border: 1px solid var(--line); display: none; overflow: hidden; }
+#meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--aqua), var(--gold), var(--pink)); }
+#meter u { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; opacity: .7; left: -10px; }
+#reel { left: 50%; top: 16%; transform: translateX(-50%); display: none; text-align: center; background: rgba(7,8,26,.9); border: 2px solid var(--gold); border-radius: 18px; padding: 10px 22px; }
+#reel .r { font: 800 26px var(--body); color: var(--gold); min-width: 260px; } #reel .s { color: var(--ink2); font-size: 13px; }
+#side { right: 16px; top: 60px; width: 250px; background: rgba(7,8,26,.86); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: none; gap: 6px; }
+#side h3 { margin: 0; font: 700 15px var(--body); } #side .big { font: 800 30px var(--body); color: var(--gold); } #side .row { display: flex; justify-content: space-between; color: var(--ink2); font-size: 13px; }
+#side .balls { display: flex; gap: 4px; flex-wrap: wrap; } #side .balls span { width: 14px; height: 14px; border-radius: 50%; background: #ff8a4a; } #side .balls span.used { background: #2a2f52; }
+.over { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(7,8,26,.55), rgba(7,8,26,.92)); overflow: auto; padding: 16px; }
+.over[hidden] { display: none; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; width: min(100%, 760px); display: grid; gap: 14px; }
+.card h1 { margin: 0; font: 800 26px var(--body); } .card h1 small { display: block; font: 500 14px var(--body); color: var(--pink); margin-top: 2px; }
+.card p { margin: 0; color: var(--ink2); }
+.ctrl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13.5px; color: var(--ink2); align-items: center; }
+.btn { font: 700 15px var(--body); border: 0; border-radius: 999px; padding: 11px 20px; cursor: pointer; background: var(--aqua); color: #07081A; }
+.btn.alt { background: var(--panel2); color: var(--ink); border: 1px solid var(--line); }
+.btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.pz { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pz b { display: block; } .pz span { color: var(--ink3); font-size: 12.5px; }
+#load { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: var(--bg); }
+#load .bar { width: 260px; height: 8px; border-radius: 99px; background: var(--panel2); overflow: hidden; margin-top: 12px; } #load .bar i { display: block; height: 100%; width: 0; background: var(--pink); transition: width .2s; }
+#cab .card { width: min(560px, 100%); padding: 18px 20px; }
+#cab .phead { display: flex; justify-content: space-between; align-items: center; gap: 10px; } #cab .note { color: var(--ink3); font-size: 13.5px; }
+#gC { width: auto; max-width: 100%; height: min(360px, calc(100vh - 210px)); aspect-ratio: 4 / 3; border-radius: 12px; display: block; margin: 0 auto; background: #000; }
+body.lobby #place { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud pill" id="place"><b>Tidepool Arcade</b></div>
+<div class="hud" id="tix"><span class="pill"><b id="tN">0</b> tickets</span><span class="pill"><i id="kN">30</i> tokens</span></div>
+<div class="hud" id="saved">Saved to your account</div>
+<div class="hud" id="dot"></div>
+<div class="hud" id="flashEl" style="inset:0;background:#fff;opacity:0;transition:opacity .12s;z-index:9"></div>
+<div class="hud pill" id="prompt"></div>
+<div class="hud pill" id="keys"></div>
+<div class="hud pill" id="toast"></div>
+<div class="hud" id="meter"><i></i><u></u></div>
+<div class="hud" id="reel"><div class="r" id="reelR">LUCKY CLAM</div><div class="s" id="reelS">The clam caught your coin</div></div>
+<div class="hud" id="side"></div>
+<div id="load"><div style="text-align:center"><b style="font-size:18px">Loading the Tidepool Arcade</b><div class="bar"><i id="ldI"></i></div><div id="ldT" style="color:#8E94B8;margin-top:8px">Building the hall…</div></div></div>
+<div class="over" id="start" hidden><div class="card">
+  <h1>Tidepool Arcade<small>Skee ball, coin pushers, ticket games, Retro Row and the Starlite Diner</small></h1>
+  <p>Walk in from the Boardwalk doors. Shell Roll (skee ball) is on the back left, the two Doubloon Drop coin pushers are in the middle, the prize counter is by the door on the right. Batch 2 and 3 spots are taped out on the floor. Retro Row (the classic cabinets) is on the left, and the Starlite Diner is in the front left corner: order food at the counter and play the jukebox. Ticket Alley on the back right has Lighthouse Spin and the Wheel of Tides, and the Reel It In fishing pond is near the door.</p>
+  <div class="ctrl">
+    <span><kbd>W A S D</kbd><kbd>mouse</kbd></span><span>walk and look (click the hall to grab the mouse)</span>
+    <span><kbd>E</kbd></span><span>play the game in front of you, or step away from it</span>
+    <span><kbd>Shell Roll</kbd></span><span>move the mouse left or right to line up, then hold the mouse button and push the mouse forward to roll (faster push = harder roll). Or hold <kbd>Space</kbd> and let go.</span>
+    <span><kbd>Doubloon Drop</kbd></span><span>mouse or <kbd>A</kbd><kbd>D</kbd> slides the coin chute, click or <kbd>Space</kbd> drops a coin. Drop one into the open clam for a bonus.</span>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="go" type="button">Walk in</button></div>
+</div></div>
+<div class="over" id="prizes" hidden><div class="card" id="prizeCard"></div></div>
+<div class="over" id="cab" hidden><div class="card" id="cabCard"></div></div>
+<script src="vendor/three.min.js"></script>
+<script>
+  // Wait for the lettering font first, so every sign in the arcade is drawn with it
+  (function () {
+    var go = function () { if (go.done) return; go.done = true; var s = document.createElement("script"); s.src = "js/arcade.js"; document.body.appendChild(s); };
+    try { Promise.all([document.fonts.load('800 20px "Glowfin Lexend"'), document.fonts.load('600 20px "Glowfin Lexend"'), document.fonts.load('500 20px "Glowfin Lexend"')]).then(go, go); } catch (e) { go(); }
+    setTimeout(go, 2500);
+  })();
+</script>
+
+</body>
+</html>

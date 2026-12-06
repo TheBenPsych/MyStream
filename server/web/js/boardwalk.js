@@ -390,6 +390,10 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   }
   // Tidepool Arcade (closed for repairs) and the Fin Tailor
   shop(114, 123, 5.6, "#20253f", "Tidepool Arcade", "#b06bff", "OPEN", "#6b5bff", "#ff5bd0", "#7fd8ff");
+  { doors(118.5, 1.5, 2.3, "#7fd8ff", true); const t = textTex([["", 92, "#ffffff", 800, 0.3]], { w: 1024, h: 340, bg: "#0b0d1a" });
+    // the door board (what's inside, who's in there) stands on two posts at the corner, the awning covers the space over the door
+    [123.25, 124.75].forEach((x) => cyl(x, 2.2, 0, 2.25, 0.05, 0.05, "#2b3138", 8)); plate(t, 124, 2.23, 1.75, 1.65, 0.55); box(123.15, 2.13, 124.85, 2.2, 1.44, 2.06, lam("#0b0d1a")); SOL.push([123.1, 2.1, 124.9, 2.3]);
+    DOORS.push({ x: 118.5, y: 0.6, name: "Tidepool Arcade", what: "skee ball, coin pushers, prizes", key: "arcade", t }); }
   { front(125, 133, 6.8, 12, "#3d2a5c");
     windowLit(125.6, 128.2, 0.9, 3.0, "#ffe9c8"); windowLit(129.8, 132.4, 0.9, 3.0, "#ffe9c8");
     awning(125.3, 132.7, 3.8, "#7a4fb0", "#e8d7ff");
@@ -931,7 +935,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   npc({ col: NPC_COLS[5], x: 85.2, y: 9.2, yaw: Math.PI * 1.25, item: "guitar", busk: 1 });                         // busker by the plaza
   npc({ col: NPC_COLS[1], x: 103.6, y: 3.4, yaw: Math.PI * 0.6, say: ["Pool after this?", "Loser buys pretzels"], sayEvery: 6 });  // chatting pair
   npc({ col: NPC_COLS[6], x: 105.0, y: 3.2, yaw: -Math.PI * 0.6, say: ["You're on!", "Ha, deal"], sayEvery: 6, sayOff: 3 });
-  npc({ col: NPC_COLS[4], x: 118.5, y: 1.0, yaw: 0, s: 0.75 });                                                    // kid peeking in the arcade
+  npc({ col: NPC_COLS[4], x: 121.6, y: 1.0, yaw: 0, s: 0.75 });                                                    // kid peeking in the arcade
   npc({ col: NPC_COLS[7], x: -20, y: 10, yaw: Math.PI * 0.5 }); npc({ col: NPC_COLS[2], x: -48, y: 10.5, yaw: 0.3, item: "balloon", bcol: "#ff6fa8" }); npc({ col: NPC_COLS[9], x: -38, y: 9.6, yaw: Math.PI });
   [[193.4, 2.6, NPC_COLS[1], ["Best spot on the beach", "Pass the marshmallows"]], [198.6, 2.8, NPC_COLS[5], null], [196.2, 6.7, NPC_COLS[9], ["Did you see that dolphin?", "No way!"]]].forEach(([x, y, c, say], i) => npc({ col: c, x, y, z: -0.25 + 0.43 - 0.06, sit: true, yaw: Math.atan2(196 - x, 4 - y), say, sayEvery: 8 + i, sayOff: i * 3 }));
   npc({ col: NPC_COLS[2], path: [[184, 9], [250, 9]], z: -0.25, sp: 0.7, start: 0.4 });
@@ -941,11 +945,11 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   // a bigger crowd: pairs and groups strolling at different speeds, a queue at the ice cream window, people at the arcade window
   [[3.2, 0.9, 0.05, 0], [3.7, 0.9, 0.05, 2], [8.0, 1.05, 0.35, 5], [8.5, 1.05, 0.35, 7], [4.6, 0.8, 0.62, 1], [10.2, 1.2, 0.8, 3], [5.6, 0.95, 0.9, 6], [6.0, 0.95, 0.91, 8], [9.0, 1.3, 0.15, 9], [11.6, 0.85, 0.48, 4], [4.0, 1.1, 0.27, 2], [7.6, 0.75, 0.7, 7]].forEach(([y, sp, st, c], i) => npc({ col: NPC_COLS[c], path: [[2, y], [176, y]], sp, start: st, s: i % 5 === 4 ? 0.75 : 1, item: i % 6 === 1 ? "icecream" : i % 6 === 4 ? "balloon" : i % 6 === 5 ? "pretzel" : null, bcol: ["#ff6fa8", "#3fe0e8", "#ffd84a"][i % 3], hat: i % 4 === 2 ? "#2b3138" : null }));
   [[40.2, 1.5], [41.4, 2.2], [42.3, 2.9]].forEach(([x, y], i) => npc({ col: NPC_COLS[(i * 3 + 1) % 10], x, y, yaw: Math.PI, item: i === 0 ? "icecream" : null, say: i === 1 ? ["Mint or cookie dough?", "Both. Obviously."] : null, sayEvery: 8 }));
-  npc({ col: NPC_COLS[2], x: 115.35, y: 1.6, yaw: Math.PI }); npc({ col: NPC_COLS[4], x: 118.5, y: 1.75, yaw: Math.PI, s: 0.75 }); npc({ col: NPC_COLS[9], x: 120.55, y: 1.6, yaw: Math.PI * 0.9, say: ["High score again!", "Nobody beats the fish"], sayEvery: 10, sayOff: 2 });
+  npc({ col: NPC_COLS[2], x: 115.35, y: 1.6, yaw: Math.PI }); npc({ col: NPC_COLS[4], x: 116.6, y: 2.2, yaw: Math.PI, s: 0.75 }); npc({ col: NPC_COLS[9], x: 120.55, y: 1.6, yaw: Math.PI * 0.9, say: ["Skee ball inside!", "I'm saving up for the whale"], sayEvery: 10, sayOff: 2 });
   // music notes over the busker
   const NOTES = []; { const nt = textTex([["♪", 200, "#ffd84a", 800, 0.5, "#ff9a3a"]], { w: 256, h: 256 }); for (let k = 0; k < 4; k++) { const sp = new T.Sprite(new T.SpriteMaterial({ map: nt, transparent: true, depthWrite: false, toneMapped: false })); sp.scale.set(0.35, 0.35, 1); scene.add(sp); NOTES.push(sp); } }
   // things walkers step around: [map x, map y, radius]
-  const NPC_OBST = [[80, 6.8, 2.95], [75.0, 4.0, 0.5], [84.8, 3.3, 0.5], [86.2, 3.3, 0.5], [87.6, 3.3, 0.5], [83.2, 4.1, 0.5], [50.8, 5.4, 1.15], [85.2, 9.2, 0.6], [104.3, 3.3, 1.1], [138, 1.6, 1.3], [138.4, 3.6, 0.5], [41.3, 2.0, 1.4], [118.6, 1.2, 2.1], [96.2, 1.5, 0.6], [144.2, 2.0, 1.4], [142.1, 0.7, 1.0], [54.6, 3.2, 0.5], [10.5, 0.8, 1.6], [70.5, 12.6, 0.6], [74.6, 11.4, 0.9], [85.4, 11.4, 0.9], [86.6, 11.4, 0.9], [129, 7, 0.1]];
+  const NPC_OBST = [[80, 6.8, 2.95], [75.0, 4.0, 0.5], [84.8, 3.3, 0.5], [86.2, 3.3, 0.5], [87.6, 3.3, 0.5], [83.2, 4.1, 0.5], [50.8, 5.4, 1.15], [85.2, 9.2, 0.6], [104.3, 3.3, 1.1], [138, 1.6, 1.3], [138.4, 3.6, 0.5], [41.3, 2.0, 1.4], [119.6, 0.5, 0.5], [96.2, 1.5, 0.6], [144.2, 2.0, 1.4], [142.1, 0.7, 1.0], [54.6, 3.2, 0.5], [10.5, 0.8, 1.6], [70.5, 12.6, 0.6], [74.6, 11.4, 0.9], [85.4, 11.4, 0.9], [86.6, 11.4, 0.9], [129, 7, 0.1]];
   [36.0, 46.9, 73.2, 113.0, 124.0].forEach((x) => NPC_OBST.push([x, 2.3, 0.85])); NPC_OBST.push([86.8, 1.4, 0.85], [140.4, 3.4, 0.85]);
   for (let x = 12; x <= 168; x += 12) if (Math.abs(x - 150) > 5) NPC_OBST.push([x, 12.3, 1.15]);
   // ================= round 7: the fairground, rebuilt =================
@@ -1620,7 +1624,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
       if (k === 3) { const gr = g.createLinearGradient(0, 0, 0, 112); gr.addColorStop(0, "#0a3a5a"); gr.addColorStop(1, "#020a18"); g.fillStyle = gr; g.fillRect(0, 0, 128, 112); g.fillStyle = C; g.beginPath(); g.ellipse(60, 56, 16, 8, 0, 0, 7); g.fill(); g.fillStyle = "#ffffff"; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(80 + i * 4, 50 - i * 6, 2, 0, 7); g.fill(); } g.fillStyle = "#ff6fa8"; g.fillRect(20, 90, 8, 8); g.fillRect(100, 80, 8, 8); }
       g.fillStyle = "#ffffff"; g.font = `700 10px ${FONT}`; g.fillText("SCORE 0" + (31250 + k * 7711), 6, 12); });
     SHOPS.scr = [];
-    [115.35, 116.45, 120.55, 121.65].forEach((x, k) => { const c = new T.Group(); c.position.set(WX(x), 0, WZ(0.68)); G.add(c); const [nm, ac, bg] = games[k];
+    [115.35, 116.45, 120.55, 121.65].forEach((x, k) => { const c = new T.Group(); c.position.set(WX(x), 0, WZ(0.68)); /* moved inside the arcade */ const [nm, ac, bg] = games[k];
       const side = lam(bg), blk = lam("#111219");
       const body = new T.Mesh(new T.BoxGeometry(0.86, 1.95, 0.72), blk); body.position.y = 0.975; c.add(body);
       [-0.44, 0.44].forEach((sx) => { const sp = new T.Mesh(new T.BoxGeometry(0.03, 1.95, 0.74), side); sp.position.set(sx, 0.975, 0); c.add(sp); const st = new T.Mesh(new T.BoxGeometry(0.035, 0.08, 0.76), glow(ac)); st.position.set(sx, 1.5, 0); c.add(st); });
@@ -1632,7 +1636,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
       [-0.1, 0.1].forEach((ox) => { const cs = new T.Mesh(new T.PlaneGeometry(0.07, 0.1), glow("#ff4040")); cs.position.set(ox, 0.55, 0.362); c.add(cs); });
     });
     // the claw machine in the middle, with a moving claw over a pile of plush
-    { const x = 118.5, c = new T.Group(); c.position.set(WX(x), 0, WZ(0.75)); G.add(c);
+    { const x = 118.5, c = new T.Group(); c.position.set(WX(x), 0, WZ(0.75)); /* moved inside the arcade */
       const base = new T.Mesh(new T.BoxGeometry(1.2, 0.9, 1.0), lam("#ff5bd0", "#2a0a20")); base.position.y = 0.45; c.add(base);
       const glass = new T.Mesh(new T.BoxGeometry(1.16, 1.05, 0.96), new T.MeshLambertMaterial({ color: "#dff6ff", transparent: true, opacity: 0.18, depthWrite: false })); glass.position.y = 1.43; c.add(glass);
       [[-0.58, -0.48], [0.58, -0.48], [-0.58, 0.48], [0.58, 0.48]].forEach(([a, b]) => { const p = new T.Mesh(new T.BoxGeometry(0.05, 1.05, 0.05), glow("#ffe6a0")); p.position.set(a, 1.43, b); c.add(p); });
@@ -1650,7 +1654,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     SHOPS.tubes = [114.25, 122.75].map((x) => { const m = new T.Mesh(new T.BoxGeometry(0.08, 0.08, 5.2), new T.MeshBasicMaterial({ toneMapped: false, color: "#ff5bd0" })); m.rotation.x = Math.PI / 2; m.position.set(WX(x), 2.9, WZ(0.36)); G.add(m); return m; });
     { const pts = []; for (let x = 114.75; x <= 122.25; x += 0.3) pts.push([x, 2.72]); const im = new T.InstancedMesh(new T.SphereGeometry(0.055, 6, 5), new T.MeshBasicMaterial({ toneMapped: false }), pts.length); const d = new T.Object3D();
       pts.forEach(([x, z], i) => { d.position.set(WX(x), z, WZ(0.14)); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, new T.Color("#ffffff")); }); G.add(im); SHOPS.chase = im; }
-    SOL.push([114.9, 0.15, 122.1, 1.3]); NPC_OBST.push([115.9, 0.9, 1.1], [121.1, 0.9, 1.1]);
+    SOL.push([114.9, 0.15, 118.0, 0.3], [119.0, 0.15, 122.1, 0.3]);
   }
   function shopFrame(t) {
     if (SHOPS.claw) { const c = t % 9, x = c < 3 ? -0.4 + c / 3 * 0.7 : c < 6 ? 0.3 : 0.3 - (c - 6) / 3 * 0.7 + 0.0, y = c > 3 && c < 5 ? 1.95 - Math.sin((c - 3) / 2 * Math.PI) * 0.55 : 1.95; SHOPS.claw.position.set(x, y, 0.1 * Math.sin(t)); const L = 0.08 + (1.95 - y); SHOPS.claw.children[0].scale.y = L / 0.5; SHOPS.claw.children[0].position.y = L / 2; }
@@ -1684,6 +1688,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   // ---------- the signposts and the map board ----------
   const DEST = [
     { key: "lounge", label: "Harbor Lounge", sub: "pool, games, cards, jukebox", x: 100, y: 1.6 },
+    { key: "arcade", label: "Tidepool Arcade", sub: "skee ball, coin pushers, prizes", x: 118.5, y: 1.6 },
     { key: "cinema", label: "Glowfin Cinema", sub: "movies, poster wall, hide and seek", x: 60, y: 1.6 },
     { key: "warehouse", label: "Big Crate Warehouse", sub: "prop hunt, cart race", x: 29.5, y: 1.6 },
     { key: "golf", label: "Rooftop Golf", sub: "lift in the lighthouse", x: 150, y: 36.4 },
@@ -1693,7 +1698,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     { key: "fountain", label: "The fountain", sub: "back to the start", x: 80, y: 10.2 },
   ];
   { const px = 75.0, py = 4.0; cyl(px, py, 0, 4.4, 0.1, 0.1, "#2b3138", 8, { solid: 1 }); cyl(px, py, 4.4, 4.7, 0.2, 0.02, "#d6a84a", 8);
-    const arrows = [["◀  Glowfin Cinema", "#ff6f8f", 3.9, -1], ["◀  Warehouse · Fairground", "#9fd3ff", 3.3, -1], ["Harbor Lounge  ▶", "#3FE0E8", 2.7, 1], ["Fin Tailor · Cabins  ▶", "#d48cff", 2.1, 1], ["Rooftop Golf  ▶", "#ffd84a", 1.5, 1]];
+    const arrows = [["◀  Glowfin Cinema", "#ff6f8f", 3.9, -1], ["◀  Warehouse · Fairground", "#9fd3ff", 3.3, -1], ["Lounge · Arcade  ▶", "#3FE0E8", 2.7, 1], ["Fin Tailor · Cabins  ▶", "#d48cff", 2.1, 1], ["Rooftop Golf  ▶", "#ffd84a", 1.5, 1]];
     arrows.forEach(([s, c, z, dir]) => { const t = textTex([[s, 96, c, 800, 0.5]], { w: 1024, h: 180, bg: "#14151a", border: c, bw: 8 }); plate(t, px + dir * 1.05, py + 0.06, z, 2.1, 0.37, {}); plate(t, px + dir * 1.05, py - 0.06, z, 2.1, 0.37, { ry: Math.PI }); });
     // map board
     const mx = 86.2, my = 3.3;
@@ -1799,7 +1804,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   // ---------- prompts, using things ----------
   const promptEl = $("#prompt"), toastEl = $("#toast"); let toastT = 0, near = null;
   function toast(s, ms) { toastEl.textContent = s; toastEl.hidden = false; toastT = performance.now() + (ms || 4200); }
-  const shopLines = { "Salt & Swirl": "Salt & Swirl is just for show: you can look in the window, but not go inside.", "Tidepool Arcade": "The arcade is just for show. The real games are in the Harbor Lounge." };
+  const shopLines = { "Salt & Swirl": "Salt & Swirl is just for show: you can look in the window, but not go inside.", "Tidepool Arcade": "Walk in the door in the middle to play: skee ball, coin pushers and lots more." };
   // ================= round 15 (Ben): Salt & Swirl and the Tidepool Arcade you can actually use =================
   // Order a cone and walk around holding it (R to lick, G to put it away). Play the four cabinets and the claw machine for tickets, spend them at the prize counter.
   const PLAY = { tickets: 0, prizes: [], held: null, game: null, k: {} }; window.PLAY = PLAY;
@@ -1951,9 +1956,6 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     u.push({ x: MAPB.x, y: MAPB.y + 1.0, r: 2.0, label: "Look at the map", act: () => openMenu("Map") });
     BENCHES.forEach((b) => u.push({ x: b.x, y: b.y - 0.8, r: 1.4, label: "Sit on the bench", act: () => sit(b) }));
     u.push({ x: 41.25, y: 1.0, r: 2.6, label: "Order an ice cream", act: openIce });
-    [[115.35, "REEF RACER"], [116.45, "STAR BLASTER"], [120.55, "CORAL QUEST"], [121.65, "DEEP DIVE"]].forEach(([x, nm]) => u.push({ x, y: 1.4, r: 0.85, label: `Play ${nm}`, act: () => playGame(nm) }));
-    u.push({ x: 118.5, y: 1.4, r: 0.8, label: "Play the claw machine", act: () => playGame("GRAB A FISH") });
-    u.push({ x: 119.6, y: 1.4, r: 0.6, label: "Prize counter: swap tickets for prizes", act: openPrizes });
     Object.values(RIDES).forEach((r) => { const g = r.gate.in; u.push({ x: g[0] + Math.sin(g[2]) * 1.2, y: g[1] + Math.cos(g[2]) * 1.2, r: 2.0, label: `Ride ${r.name}`, act: () => rideAsk(r) }); });
     u.push({ x: 138, y: 3.4, r: 2.0, label: "Get a pretzel", act: () => toast("Hot pretzel! Carrying snacks around comes with the character update.") });
     return u;
@@ -3265,11 +3267,13 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
       else poseWalk(p.g, 0, 0);
     });
   }
-  // walking into the Cinema or the Lounge takes you in (everyone walks on their own since batch 2, 2026-12-04)
+  // walking into the Cinema, the Lounge or the Tidepool Arcade takes you in (everyone walks on their own since batch 2, 2026-12-04;
+  // the arcade opened 2026-12-06)
+  const OPEN_PLACES = { cinema: 1, lounge: 1, arcade: 1 };
   function doorDone(d) {
     const h = lobbyHost();
-    if ((d.key === "cinema" || d.key === "lounge") && (h.go || h.room)) { (h.go || h.room)(d.key); return; }
-    if (d.key === "cinema" || d.key === "lounge") { toast(`Open the Boardwalk from Glowfin's Lobby page to go into the ${d.name}.`, 3600); return; }
+    if (OPEN_PLACES[d.key] && (h.go || h.room)) { (h.go || h.room)(d.key); return; }
+    if (OPEN_PLACES[d.key]) { toast(`Open the Boardwalk from Glowfin's Lobby page to go into the ${d.name}.`, 3600); return; }
     toast(`The ${d.name} opens in a later Lobby update.`, 3600);
   }
   let wantBegin = false, BW_PLACES_KEY = "";
@@ -3283,9 +3287,9 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     setPeople,
     // the 4 screens (Cinema 1-3 and the dock-in): the dock-in screen draws its own, the Cinema door's board lists them all
     setScreens: (map) => dockSetScreens(map),
-    // who is in which place (the Lounge door's sign shows who's inside)
-    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge") paintDoor(d); }); },
-    // coming back out of the Cinema or the Lounge: you're standing outside its door, facing the sea
+    // who is in which place (the Lounge's and the Arcade's door signs show who's inside)
+    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge" || d.key === "arcade") paintDoor(d); }); },
+    // coming back out of the Cinema, the Lounge or the Arcade: you're standing outside its door, facing the sea
     arrive(from) { if (P.sit) stand(); const d = DOORS.find((q) => q.key === from); if (d) { P.x = d.x; P.y = d.y + 2.4; P.yaw = Math.PI; P.pitch = -0.02; } },
     onFull() {},
     setGame() {}, hint() {}, // Hide and seek and Tag are played in the Cinema

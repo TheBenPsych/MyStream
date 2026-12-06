@@ -263,6 +263,7 @@ START_FILES = (".m3u", ".cue", ".gdi", ".chd", ".iso", ".rvz", ".wbfs", ".cso", 
 
 try:  # The Lobby: a 3D room to walk around in and watch together (who's where, chat, the TV, pool), in benflix_lobby.py
     import benflix_lobby as lobby
+    lobby.ARCADE_FILE = os.path.join(SAVES, ".benflix", "arcade-wallets.json")  # Tidepool Arcade tickets/tokens per account
 except ImportError:
     lobby = None
 
