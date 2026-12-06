@@ -2,7 +2,8 @@
 Benflix Lobby: a 3D room in web Benflix where the family walks around together, watches one movie on the
 big TV in step, plays pool and chats (designed 2026-11-13, thread "Design a 3D watch-together lobby").
 
-This file is Tower's "room helper". It only keeps things in memory (nothing is saved to disk):
+This file is Tower's "room helper". It keeps things in memory (the one thing saved to disk is each person's Tidepool
+Arcade wallet, see "The arcade wallet" below):
 - Who is in each lobby and where they are standing (every browser sends its spot about 8 times a second
   and gets everyone else's back in the same answer).
 - The chat (the last 60 lines).
@@ -14,7 +15,9 @@ Rules: up to 8 people a lobby. Kids profiles can't use the Lobby at all (Ben, 20
 last person leaves. Only uses the Python standard library.
 """
 
+import json
 import math
+import os
 import random
 import re
 import threading
@@ -25,7 +28,7 @@ MAX_LOBBIES = 6
 GONE_AFTER = 12  # seconds without hearing from a browser = that person left
 CLOSE_AFTER = 15 * 60  # an empty lobby closes after this long
 CHAT_KEEP = 60
-PLACES = ("boardwalk", "cinema", "lounge")  # where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
+PLACES = ("boardwalk", "cinema", "lounge", "arcade")  # (the Tidepool Arcade joined 2026-12-06) where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
 SCREEN_KEYS = ("1", "2", "3", "dock")  # the Cinema's 3 screens and the dock-in screen at the marina
 SCREEN_NAMES = {"1": "Screen 1", "2": "Screen 2", "3": "Screen 3", "dock": "the dock-in screen"}
 POP_KEEP = 40
@@ -46,6 +49,68 @@ KIDS_PHRASES = (
 
 _lock = threading.Lock()
 _lobbies = {}  # code -> lobby (a dict)
+
+# ---------- The arcade wallet (Lobby arcade batch 1, 2026-12-06) ----------
+# Ben: "have coin or ticket totals tied to the Jellyfin account to keep when they come back". Each Jellyfin account's
+# tickets, tokens, prizes and best scores in the Tidepool Arcade, saved in one small file. The games helper sets
+# ARCADE_FILE to its saves folder; by itself it stays in memory.
+ARCADE_FILE = None
+START_TOKENS = 30
+_wallets = None
+_wallet_lock = threading.Lock()
+
+
+def _wallets_load():
+    global _wallets
+    if _wallets is None:
+        _wallets = {}
+        if ARCADE_FILE:
+            try:
+                with open(ARCADE_FILE, encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    _wallets = d
+            except (OSError, ValueError):
+                pass
+    return _wallets
+
+
+def _clean_wallet(body):
+    best = body.get("best") if isinstance(body.get("best"), dict) else {}
+    prizes = body.get("prizes") if isinstance(body.get("prizes"), list) else []
+    return {
+        "tickets": int(_num(body.get("tickets"), 0, 10_000_000)),
+        "tokens": int(_num(body.get("tokens"), 0, 1_000_000)),
+        "prizes": [_text(p, 40) for p in prizes if isinstance(p, str) and p.strip()][-300:],
+        "best": {_text(k, 30): int(_num(v, 0, 1e9)) for k, v in list(best.items())[:60] if isinstance(k, str) and k.strip()},
+        "fountain": _text(body.get("fountain"), 12),
+        "at": int(time.time()),
+    }
+
+
+def wallet(method, read_json, user_id):
+    """GET: this person's arcade wallet (a new one starts with 30 tokens). POST: save it."""
+    if not user_id:
+        raise LobbyError(401, "Sign in again to keep your tickets.")
+    with _wallet_lock:
+        ws = _wallets_load()
+        if method == "GET":
+            w = ws.get(user_id) or {"tickets": 0, "tokens": START_TOKENS, "prizes": [], "best": {}, "fountain": ""}
+            return 200, {"wallet": w}
+        body = read_json() or {}
+        if not isinstance(body, dict):
+            raise LobbyError(400, "That isn't a wallet.")
+        ws[user_id] = _clean_wallet(body)
+        if ARCADE_FILE:
+            try:
+                os.makedirs(os.path.dirname(ARCADE_FILE), exist_ok=True)
+                tmp = ARCADE_FILE + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(ws, f)
+                os.replace(tmp, ARCADE_FILE)
+            except OSError:
+                raise LobbyError(500, "Tower couldn't save your tickets just now.")
+        return 200, {"ok": True}
 
 
 class LobbyError(Exception):
@@ -367,6 +432,8 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
             if body.get("room") in ROOMS:
                 lob["room"] = body["room"]
             return 200, _summary(lob, user_id)
+    if parts == ["wallet"] and method in ("GET", "POST"):
+        return wallet(method, read_json, user_id)
     if len(parts) != 2:
         raise LobbyError(404, "Not found")
     code, what = parts
@@ -491,7 +558,7 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 raise LobbyError(403, "Only the host can change the lobby.")
             if body.get("room") in ROOMS and body["room"] != lob["room"]:
                 lob["room"] = body["room"]
-                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk')[body['room']]}")
+                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk', arcade='Tidepool Arcade')[body['room']]}")
             if "anyone_remote" in body:
                 lob["anyone_remote"] = bool(body["anyone_remote"])
             if "popcorn" in body:
