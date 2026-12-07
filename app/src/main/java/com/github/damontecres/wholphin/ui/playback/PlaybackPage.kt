@@ -356,7 +356,6 @@ fun PlaybackPageContent(
             )
         }
 
-    val togetherContext = LocalContext.current
     val onPlaybackActionClick: (PlaybackAction) -> Unit = {
         when (it) {
             is PlaybackAction.PlaybackSpeed -> {
@@ -449,20 +448,6 @@ fun PlaybackPageContent(
             PlaybackAction.BadCopy -> {
                 viewModel.swapBadCopy()
             }
-
-            PlaybackAction.TogetherStart -> {
-                state.currentPlayback?.item?.let { item ->
-                    scope.launch { WatchTogether.start(togetherContext, item, player.currentPosition, player.playWhenReady) }
-                }
-            }
-
-            is PlaybackAction.TogetherJoin -> {
-                WatchTogether.join(it.code)
-            }
-
-            PlaybackAction.TogetherLeave -> {
-                WatchTogether.leave(togetherContext)
-            }
         }
     }
 
@@ -497,9 +482,6 @@ fun PlaybackPageContent(
         )
         onDispose { runCatching { appContext.unregisterReceiver(receiver) } }
     }
-
-    // Benflix: watch together, in step with the lobby (see WatchTogether)
-    WatchTogetherEffect(player, state.currentPlayback?.item, viewModel.navigationManager)
 
     // Benflix on phones: keep watching in a small window when leaving the app (see PhonePip)
     if (!isTv) {
@@ -1522,12 +1504,6 @@ fun PlaybackPageContent(
                                 ?.type
                                 .let { it == BaseItemKind.MOVIE || it == BaseItemKind.EPISODE },
                     canSwapCopy =
-                        !com.github.damontecres.wholphin.services.KidsMode.isActive &&
-                            state.currentPlayback
-                                ?.item
-                                ?.type
-                                .let { it == BaseItemKind.MOVIE || it == BaseItemKind.EPISODE },
-                    canWatchTogether =
                         !com.github.damontecres.wholphin.services.KidsMode.isActive &&
                             state.currentPlayback
                                 ?.item

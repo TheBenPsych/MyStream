@@ -181,19 +181,6 @@ def _tv_now(tv):
     return pos
 
 
-def _public_tv(lob):
-    tv = lob["tv"]
-    return {
-        "item": tv["item"],
-        "title": tv["title"],
-        "kids_ok": tv["kids_ok"],
-        "playing": tv["playing"],
-        "pos": round(_tv_now(tv), 3),
-        "n": tv["n"],
-        "by": tv["by"],
-    }
-
-
 def _new_screen():
     return {"item": "", "title": "", "kids_ok": True, "playing": False, "pos": 0.0, "at": time.time(), "n": 0, "by": "", "by_id": "",
             "pre": [], "wait": "", "start_at": 0.0, "year": "", "runtime": 0}
@@ -421,7 +408,6 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 lob = {
                     "code": code, "host": user_id, "host_name": user_name or "Someone", "made": time.time(),
                     "room": "boardwalk", "anyone_remote": False, "people": {}, "chat": [], "chat_n": 0, "empty_since": None,
-                    "tv": {"item": "", "title": "", "kids_ok": True, "playing": False, "pos": 0.0, "at": time.time(), "n": 0, "by": ""},
                     "pool": {"n": 0, "shot": None},
                     "game": _new_game(),
                     "screens": {k: _new_screen() for k in SCREEN_KEYS},
@@ -450,7 +436,7 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
             return 200, {"ok": True}
         if what == "sync" and method == "POST":
             if me is None:
-                if is_kids and not lob["tv"]["kids_ok"]:
+                if is_kids and not all(sc["kids_ok"] for sc in lob["screens"].values() if sc["item"]):
                     raise LobbyError(403, "This lobby is showing something that isn't for Kids.")
                 if len(lob["people"]) >= MAX_PEOPLE:
                     raise LobbyError(409, "This lobby is full (8 people).")
@@ -499,7 +485,6 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 "pop_n": lob["pop_n"],
                 "chat": [c for c in lob["chat"] if c["n"] > since],
                 "chat_n": lob["chat_n"],
-                "tv": _public_tv(lob),
                 "game": _public_game(lob),
                 "pool": lob["pool"] if lob["pool"]["n"] > pool_since else None,
                 "kids_phrases": list(KIDS_PHRASES) if is_kids else [],
@@ -513,32 +498,6 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
             if text:
                 _say(lob, me, text, user_id)
             return 200, {"ok": True}
-        if what == "tv" and method == "POST":
-            if not _may_control(lob, user_id):
-                raise LobbyError(403, f"Only {lob['host_name']} can control the TV right now.")
-            action = body.get("action")
-            tv = lob["tv"]
-            if action == "set":
-                if is_kids:
-                    raise LobbyError(403, "Kids can't change what's on.")
-                _set_tv(lob, body, me["name"])
-                _say(lob, None, f"{me['name']} put on {tv['title'] or 'something new'}")
-            elif action in ("play", "pause", "seek"):
-                if not tv["item"]:
-                    raise LobbyError(400, "Nothing is on the TV yet.")
-                pos = _num(body.get("pos"), 0, 60 * 60 * 12, _tv_now(tv)) if "pos" in body else _tv_now(tv)
-                tv["pos"], tv["at"] = pos, time.time()
-                if action != "seek":
-                    tv["playing"] = action == "play"
-                    _say(lob, None, f"{me['name']} {'pressed play' if tv['playing'] else 'paused'}")
-                tv["n"] += 1
-                tv["by"] = me["name"]
-            elif action == "stop":
-                tv.update(item="", title="", kids_ok=True, playing=False, pos=0.0, at=time.time(), by=me["name"])
-                tv["n"] += 1
-            else:
-                raise LobbyError(400, "Unknown TV button.")
-            return 200, _public_tv(lob)
         if what == "screen" and method == "POST":
             return 200, _screen_action(lob, body, user_id, me, is_kids)
         if what == "popcorn" and method == "POST":
@@ -603,24 +562,6 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
             }
             return 200, {"n": lob["pool"]["n"]}
     raise LobbyError(404, "Not found")
-
-
-def _set_tv(lob, body, name):
-    tv = lob["tv"]
-    tv.update(
-        item=re.sub(r"[^0-9A-Za-z-]", "", str(body.get("item") or ""))[:64],
-        title=_text(body.get("title"), 120),
-        kids_ok=bool(body.get("kids_ok")),
-        playing=False,
-        pos=_num(body.get("pos"), 0, 60 * 60 * 12),
-        at=time.time(),
-        by=name or "",
-    )
-    tv["n"] += 1
-    # Kids who can't watch the new title leave the room (their browser shows why)
-    if not tv["kids_ok"]:
-        for uid in [u for u, p in lob["people"].items() if p.get("kids")]:
-            lob["people"].pop(uid)
 
 
 def _screen_action(lob, body, user_id, me, is_kids):

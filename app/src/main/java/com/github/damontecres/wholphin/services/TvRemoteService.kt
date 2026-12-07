@@ -61,6 +61,12 @@ class TvRemoteService : MediaSessionService() {
     private var tvSession: String? = null
     private var tvName: String = "TV"
 
+    override fun onCreate() {
+        super.onCreate()
+        // Its own lock screen number, so it never replaces the music or audiobook buttons
+        setMediaNotificationProvider(LockScreenControls.provider(this, LockScreenControls.TV_REMOTE_ID))
+    }
+
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,

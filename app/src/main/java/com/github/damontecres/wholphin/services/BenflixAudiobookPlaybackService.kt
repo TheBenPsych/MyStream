@@ -24,6 +24,8 @@ class BenflixAudiobookPlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Its own lock screen number, so it never replaces music's or the TV remote's buttons
+        setMediaNotificationProvider(LockScreenControls.provider(this, LockScreenControls.AUDIOBOOK_ID))
         addSession(audiobooks.ensureSession())
     }
 
