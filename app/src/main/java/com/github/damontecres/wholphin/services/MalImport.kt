@@ -3,8 +3,11 @@ package com.github.damontecres.wholphin.services
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
@@ -39,10 +42,38 @@ class MalImport
         private val _status = MutableStateFlow<String?>(null)
         val status: StateFlow<String?> = _status
 
+        private val _result = MutableStateFlow<String?>(null)
+
+        /** What the last import did, in plain words (null while one runs or before the first) */
+        val result: StateFlow<String?> = _result
+
+        /** Lives as long as the app, so leaving Settings (or the TV's Back) doesn't stop an import half way */
+        private val scope = CoroutineScope(SupervisorJob() + WholphinDispatchers.IO)
+
+        /**
+         * Issue hunt 2026-12-07 (R5): starts the import in the background for the whole app. When it's done, the
+         * result shows in the Anime list panel and as a small corner card wherever you are.
+         */
+        fun start() {
+            if (_status.value != null) return
+            _result.value = null
+            _status.value = "Reading your MyAnimeList list"
+            scope.launch {
+                val words = run()
+                _result.value = words
+                com.github.damontecres.wholphin.ui.components.BenflixNotices.card(
+                    com.github.damontecres.wholphin.ui.components.BenflixNotices.Card(
+                        id = "mal-import-${System.currentTimeMillis()}",
+                        title = "MyAnimeList list",
+                        line = words,
+                    ),
+                )
+            }
+        }
+
         /** Returns a plain-words result for the person */
-        suspend fun run(): String =
+        private suspend fun run(): String =
             withContext(WholphinDispatchers.IO) {
-                if (_status.value != null) return@withContext "Already bringing in your list"
                 _status.value = "Reading your MyAnimeList list"
                 try {
                     val userId = serverRepository.currentUser?.id ?: return@withContext "Sign in to Glowfin first"
@@ -104,17 +135,20 @@ class MalImport
         private suspend fun importShow(
             userId: UUID,
             show: BaseItemDto,
-            list: Map<Int, Int>,
+            list: Map<Int, MalSync.WatchedEntry>,
         ): Int {
             val info = aniList.infoFor(show) ?: return 0
             // Episode numbers counted from the very first one (like AniListSync), one range per AniList season
-            val ranges = mutableListOf<IntRange>()
+            // Each range carries the date it was watched on MyAnimeList, so the episodes are marked on that day
+            // (issue hunt 2026-12-07, R4: marked "today", every imported show jumped to the front of Up next)
+            val ranges = mutableListOf<Pair<IntRange, java.time.LocalDateTime?>>()
             var offset = 0
             var mediaId = info.id.takeIf { it > 0 } ?: return 0
             for (season in 0 until MAX_SEASONS) {
                 val malId = (if (season == 0) info.idMal?.takeIf { it > 0 } else null) ?: aniList.malIdOf(mediaId)
-                val watched = malId?.let { list[it] } ?: 0
-                if (watched > 0) ranges += (offset + 1)..(offset + watched)
+                val entry = malId?.let { list[it] }
+                val watched = entry?.episodes ?: 0
+                if (watched > 0) ranges += ((offset + 1)..(offset + watched)) to entry?.watchedAt
                 val (sequel, count) = aniList.sequelOf(mediaId)
                 if (count == null || sequel == null) break
                 offset += count
@@ -131,10 +165,14 @@ class MalImport
             episodes.forEach { ep ->
                 if (ep.userData?.played == true) return@forEach
                 val number = numbers[ep.id] ?: ep.indexNumberEnd ?: ep.indexNumber ?: return@forEach
-                if (ranges.any { number in it }) {
-                    api.playStateApi.markPlayedItem(itemId = ep.id, userId = userId)
-                    marked++
-                }
+                val range = ranges.firstOrNull { number in it.first } ?: return@forEach
+                // No date on the list: a year back, so it still doesn't land at the front of Up next
+                val day =
+                    range.second ?: java.time.LocalDateTime
+                        .now(java.time.ZoneOffset.UTC)
+                        .minusYears(1)
+                api.playStateApi.markPlayedItem(itemId = ep.id, userId = userId, datePlayed = day)
+                marked++
             }
             return marked
         }

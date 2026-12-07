@@ -100,6 +100,7 @@ B.pick = (id) => {
   B.me = B.profiles().find((p) => p.id === id) || null;
   B.reqFor = null;
   if (B.me) store("benflix.last", B.me.id);
+  if (B.me && !B.openSent) B.pickedAt = performance.now();
   if (B.kidsLook) B.kidsLook();
   B.cache = {};
   if (B.me) B.englishSubs();
@@ -342,7 +343,11 @@ B.call = async (method, path, body, opts) => {
   if (!r.ok) { const err = new Error((data && (data.error || data.message || data.Message)) || `Something went wrong (${r.status}).`); err.status = r.status; throw err; }
   return data;
 };
-B.jf = (method, path, body, opts) => B.call(method, "api/web/jf" + path, body, opts);
+B.jf = (method, path, body, opts) => {
+  // Issue hunt 2026-12-07 (R3): marking watched, My List, a thumb or the saved spot makes title details asked ahead old
+  if (method !== "GET" && /\/(UserPlayedItems|UserFavoriteItems|PlayedItems|FavoriteItems|Rating|UserData)\b/.test(path)) B.ahead = {};
+  return B.call(method, "api/web/jf" + path, body, opts);
+};
 // Jellyfin's "Group movies into collections" swaps movies for their box sets in library lists, so every
 // list asks for plain movies (box sets only show on the Collections tab, which asks for them by name).
 B.get = (path) => {

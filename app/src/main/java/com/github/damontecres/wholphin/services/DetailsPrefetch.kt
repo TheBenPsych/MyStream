@@ -90,6 +90,12 @@ class DetailsPrefetch
                 playedAt = System.currentTimeMillis()
             }
 
+            /**
+             * Issue hunt 2026-12-07 (R3): something was marked watched or unwatched, loved, liked or put on or taken
+             * off My List (often from a poster's menu while resting on it), so details fetched before then are old
+             */
+            fun marked() = playbackStopped()
+
             private const val REST_MS = 600L
             private const val MAX_AGE_MS = 2 * 60 * 1000L
             private const val MAX_ITEMS = 10
