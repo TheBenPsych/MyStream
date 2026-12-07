@@ -89,7 +89,7 @@ class TowerSetupCheck
                         ),
                     4 to
                         listOf(
-                            "Kids and Big kids game choices, and the \"Games that didn't start\" list",
+                            "Kids game choices, and the \"Games that didn't start\" list",
                             "Games on more than one disc, and browser play for games made of several files",
                             "Drive health from Scrutiny on the Server page",
                         ),

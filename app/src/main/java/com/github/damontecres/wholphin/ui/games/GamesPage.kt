@@ -180,7 +180,6 @@ fun GamesPage(
                                 it.coverUrl,
                                 it.size,
                                 kids = it.kids,
-                                bigKids = it.bigKids,
                                 players = it.players,
                             )
                     }

@@ -380,7 +380,7 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
     """Answers /api/lobby/... Returns (status, answer)."""
     parts = [p for p in path.split("/") if p][2:]  # after "api", "lobby"
     if is_kids:
-        # The Lobby is for grown-ups and Big kids only, never Kids profiles (Ben, 2026-11-15)
+        # The Lobby is for grown-ups only, never Kids profiles (Ben, 2026-11-15)
         if method == "GET" and parts == ["list"]:
             return 200, {"lobbies": [], "kids_phrases": []}
         raise LobbyError(403, "The Lobby isn't for Kids profiles.")
