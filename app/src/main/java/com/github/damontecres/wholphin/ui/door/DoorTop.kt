@@ -778,8 +778,11 @@ internal fun PrefetchEpisodeArtWidths(items: List<BaseItem>) {
             items
                 .asSequence()
                 .filter { it.type == BaseItemKind.EPISODE }
-                .mapNotNull { e -> e.data.imageTags?.get(ImageType.PRIMARY)?.let { e.id to it } }
-                .distinct()
+                .mapNotNull { e ->
+                    e.data.imageTags
+                        ?.get(ImageType.PRIMARY)
+                        ?.let { e.id to it }
+                }.distinct()
                 .take(EPISODE_WIDTH_PREFETCH)
                 .toList()
         }
