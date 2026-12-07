@@ -43,6 +43,8 @@ fun SeriesDetails(
     destination: Destination.MediaItem,
     modifier: Modifier = Modifier,
     startSeasonId: UUID? = null,
+    /** The episode card that opened the page (Continue watching): Play names it straight away */
+    startEpisodeId: UUID? = null,
     viewModel: SeriesViewModel =
         hiltViewModel<SeriesViewModel, SeriesViewModel.Factory>(
             creationCallback = {
@@ -53,6 +55,11 @@ fun SeriesDetails(
 ) {
     val context = LocalContext.current
 
+    remember(startEpisodeId) {
+        com.github.damontecres.wholphin.services.ClickedEpisode
+            .take(startEpisodeId)
+            ?.let(viewModel::startFrom)
+    }
     val state by viewModel.state.collectAsState()
     val playlistState by playlistViewModel.playlistState.collectAsState()
 

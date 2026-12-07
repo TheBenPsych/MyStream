@@ -266,6 +266,7 @@ fun DestinationContent(
                 Destination.MediaItem(destination.itemId, BaseItemKind.SERIES),
                 modifier.swipeDownToClose(),
                 startSeasonId = destination.seasonEpisode?.seasonId,
+                startEpisodeId = destination.seasonEpisode?.episodeId,
             )
         }
 

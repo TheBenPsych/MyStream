@@ -290,6 +290,9 @@ data class BaseItem(
                     val seasonId = data.seasonId
                     val seriesId = data.seriesId
                     if (seasonId != null && seriesId != null) {
+                        // Ben 2026-12-07: the show page's Play button names this episode at once
+                        com.github.damontecres.wholphin.services.ClickedEpisode
+                            .remember(data)
                         Destination.SeriesOverview(
                             seriesId,
                             BaseItemKind.SERIES,
