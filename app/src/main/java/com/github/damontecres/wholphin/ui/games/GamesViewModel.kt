@@ -1,10 +1,8 @@
 package com.github.damontecres.wholphin.ui.games
 
 import android.content.Context
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,96 +18,13 @@ import com.github.damontecres.wholphin.services.GameLibraryException
 import com.github.damontecres.wholphin.services.HighScore
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
-import com.github.damontecres.wholphin.ui.nav.Destination
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.time.LocalDate
 import javax.inject.Inject
-
-/**
- * A built-in game shown on the Games page
- */
-enum class BuiltInGame(
-    val title: String,
-    val tagline: String,
-    val howTo: String,
-    val remoteOk: Boolean,
-    /** What a finger on a phone screen does in this game */
-    val touch: TouchMode,
-    val colors: List<Color>,
-    val create: () -> MiniGame,
-) {
-    POPCORN_POP(
-        title = "Popcorn Pop",
-        tagline = "Bounce a popcorn kernel up a tower of soda cups and film reels. Grab the tickets!",
-        howTo = "Remote or controller: ◀ ▶ to steer · Phone: hold left or right side",
-        remoteOk = true,
-        touch = TouchMode.STEER,
-        colors = listOf(Color(0xFFE50914), Color(0xFF5C0A10)),
-        create = { PopcornPop() },
-    ),
-    REEL_RUSH(
-        title = "Reel Rush",
-        tagline = "Fly the Glowfin B through the gaps in the film strips.",
-        howTo = "Press OK on the remote or A on a controller to flap · Phone: tap anywhere",
-        remoteOk = true,
-        touch = TouchMode.BUTTON,
-        colors = listOf(Color(0xFF1B3F8A), Color(0xFF0D1B2A)),
-        create = { ReelRush() },
-    ),
-    SNACK_CATCH(
-        title = "Snack Catch",
-        tagline = "Catch the falling snacks in your popcorn bucket. Watch out for spilled sodas!",
-        howTo = "Remote or controller: ◀ ▶ to move · Phone: hold left or right side",
-        remoteOk = true,
-        touch = TouchMode.STEER,
-        colors = listOf(Color(0xFF7B1FA2), Color(0xFF2B1036)),
-        create = { SnackCatch() },
-    ),
-    USHER_DASH(
-        title = "Usher Dash",
-        tagline = "Run down the aisle and jump over popcorn spills and lost shoes.",
-        howTo = "Press OK or A to jump (hold for a higher jump) · Phone: tap anywhere",
-        remoteOk = true,
-        touch = TouchMode.BUTTON,
-        colors = listOf(Color(0xFFB0070F), Color(0xFF101828)),
-        create = { UsherDash() },
-    ),
-    FILM_CAN_STACK(
-        title = "Film Can Stack",
-        tagline = "Drop sliding film cans to build the tallest tower. Line them up perfectly!",
-        howTo = "Press OK or A to drop the can · Phone: tap anywhere",
-        remoteOk = true,
-        touch = TouchMode.BUTTON,
-        colors = listOf(Color(0xFF00838F), Color(0xFF1C1424)),
-        create = { FilmCanStack() },
-    ),
-    MATINEE_MATCH(
-        title = "Matinee Match",
-        tagline = "Flip the cards and find the matching movie pairs before time runs out.",
-        howTo = "Arrows to move, OK or A to flip a card · Phone: tap a card",
-        remoteOk = true,
-        touch = TouchMode.TAP,
-        colors = listOf(Color(0xFFF9A825), Color(0xFF5C3A00)),
-        create = { MatineeMatch() },
-    ),
-}
-
-/** What a finger on a phone screen does in a built-in game */
-enum class TouchMode {
-    /** Hold the left or right half of the screen to steer */
-    STEER,
-
-    /** Anywhere on the screen is the one button */
-    BUTTON,
-
-    /** Tap the exact thing you want (like a card) */
-    TAP,
-}
 
 /** What the "Your games" part of the Games tab is showing */
 sealed interface LibraryState {
@@ -268,8 +183,7 @@ class GamesViewModel
                 if (KidsMode.isActive) {
                     emptyMap()
                 } else {
-                    BuiltInGame.entries.associate { it.name to prefs.getInt("${user.id}_${it.name}", 0) } +
-                        BOARD_EXTRA_GAMES.keys.associateWith { prefs.getInt("${user.id}_$it", 0) }
+                    BOARD_EXTRA_GAMES.keys.associateWith { prefs.getInt("${user.id}_$it", 0) }
                 }
             // Show the board from last time straight away, then the fresh one when it arrives
             val cacheKey = "board_cache_${user.id}"
@@ -517,29 +431,6 @@ class GamesViewModel
                     else -> serverRepository.currentUser?.id?.toString() ?: "guest"
                 }
 
-        private fun key(game: BuiltInGame): String = "${profile}_${game.name}"
-
-        /** The built-in game this profile played last, if any */
-        fun lastPlayed(): BuiltInGame? =
-            prefs.getString("last_$profile", null)?.let { name -> BuiltInGame.entries.firstOrNull { it.name == name } }
-
-        /** The game on the big tile: the one you played last, or else a "game of the day" */
-        fun featured(): BuiltInGame = lastPlayed() ?: BuiltInGame.entries[LocalDate.now().dayOfYear % BuiltInGame.entries.size]
-
-        /** Opens a built-in game, remembering it for the big tile next time */
-        fun open(game: BuiltInGame) {
-            prefs.edit().putString("last_$profile", game.name).apply()
-            navigationManager.navigateTo(Destination.PlayGame(game.name))
-        }
-
-        /** Opens a random game (not the one on the big tile, when there's a choice) */
-        fun surprise(featured: BuiltInGame) {
-            val choices = BuiltInGame.entries.filter { it != featured }.ifEmpty { BuiltInGame.entries }
-            open(choices.random())
-        }
-
-        fun best(game: BuiltInGame): Int = prefs.getInt(key(game), 0)
-
         /** The name this profile shows on the leaderboards */
         fun myBoardName(): String? = if (KidsMode.isActive) null else serverRepository.currentUser?.name
 
@@ -549,16 +440,6 @@ class GamesViewModel
             return prefs.getInt("${owner}_$boardKey", 0)
         }
 
-        /** Saves the score if it's a new best, and says whether it was */
-        fun submit(
-            game: BuiltInGame,
-            score: Int,
-        ): Boolean {
-            if (score <= best(game)) return false
-            prefs.edit().putInt(key(game), score).apply()
-            return true
-        }
-
         companion object {
             private const val RECENT_GAMES = 8
 
@@ -566,7 +447,6 @@ class GamesViewModel
             val BOARD_EXTRA_GAMES =
                 linkedMapOf(
                     HigherLowerViewModel.BOARD_KEY to "Higher or Lower",
-                    DailyRiddleViewModel.BOARD_KEY to "Movie riddle",
                     "GUESS_THE_MOVIE" to "Guess the movie",
                     com.github.damontecres.wholphin.ui.games.ember.EmberViewModel.BOARD_KEY to "Ember Road",
                 ) +
@@ -580,7 +460,6 @@ class GamesViewModel
             val BOARD_RANKED =
                 mapOf(
                     HigherLowerViewModel.BOARD_KEY to "best streak",
-                    DailyRiddleViewModel.BOARD_KEY to "most points in a run",
                     com.github.damontecres.wholphin.ui.games.ember.EmberViewModel.BOARD_KEY to "most points in a journey",
                 ) +
                     MovieGame.entries.filter { it.boardKey != null && it.group == MovieGameGroup.PUZZLE }.associate {

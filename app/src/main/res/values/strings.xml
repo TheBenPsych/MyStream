@@ -1005,7 +1005,6 @@
     <string name="more_info">More info</string>
     <string name="my_list">My List</string>
     <string name="browse">Browse</string>
-    <string name="trailer_shuffle">Trailer Shuffle</string>
     <string name="watch_in_order">Watch in order</string>
     <string name="mood_quiz">Mood quiz</string>
     <string name="my_benflix">My Glowfin</string>
@@ -1084,14 +1083,12 @@
     <string name="mood_family">Family Time</string>
     <string name="mood_nothing_found">Nothing found for that mood yet</string>
     <string name="ambient_paused">PAUSED</string>
-    <string name="my_birthday">My birthday</string>
     <string name="benflix_hidden_genres">Hide genres</string>
     <string name="glowfin_home_rows">Home rows</string>
     <string name="glowfin_theme">Theme</string>
     <string name="benflix_run_setup_again">Run setup again</string>
     <string name="benflix_things_you_love">Things you love</string>
     <string name="benflix_profile_picture">Profile picture</string>
-    <string name="remove_birthday">Remove birthday</string>
     <string name="not_set">Not set</string>
     <string name="like">I like this</string>
     <string name="liked">Liked (press to undo)</string>

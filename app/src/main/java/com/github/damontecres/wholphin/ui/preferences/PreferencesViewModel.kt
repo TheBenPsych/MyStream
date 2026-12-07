@@ -19,7 +19,6 @@ import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.resetSubtitles
 import com.github.damontecres.wholphin.preferences.updateSubtitlePreferences
 import com.github.damontecres.wholphin.services.BackdropService
-import com.github.damontecres.wholphin.services.BirthdayService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.ProfilePictureSync
 import com.github.damontecres.wholphin.services.Release
@@ -41,7 +40,6 @@ import kotlinx.coroutines.flow.update
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.systemApi
 import timber.log.Timber
-import java.time.MonthDay
 import javax.inject.Inject
 
 @HiltViewModel
@@ -58,7 +56,6 @@ class PreferencesViewModel
         private val seerrServerRepository: SeerrServerRepository,
         private val updateChecker: UpdateChecker,
         private val serverReportService: ServerReportService,
-        private val birthdayService: BirthdayService,
         private val profilePictureSync: ProfilePictureSync,
     ) : ViewModel() {
         /** Settings > You > Profile picture: save their pick here and on their account (null = automatic) */
@@ -137,23 +134,6 @@ class PreferencesViewModel
                         Timber.w(ex, "Ping failed")
                         -1L
                     }
-            }
-        }
-
-        val birthday = MutableStateFlow<MonthDay?>(null)
-
-        fun loadBirthday() {
-            viewModelScope.launchIO {
-                serverRepository.currentUser?.id?.let { birthday.value = birthdayService.get(it) }
-            }
-        }
-
-        fun setBirthday(day: MonthDay?) {
-            viewModelScope.launchIO(ExceptionHandler(autoToast = true)) {
-                serverRepository.currentUser?.id?.let {
-                    birthdayService.set(it, day)
-                    birthday.value = day
-                }
             }
         }
 

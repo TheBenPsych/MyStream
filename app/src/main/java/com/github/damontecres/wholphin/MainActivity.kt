@@ -379,7 +379,7 @@ class MainActivity : AppCompatActivity() {
                                                 )
                                                 // Speed batch 3 (C7): the layers on top read the open page in their own
                                                 // small part, so changing page doesn't redraw everything around them
-                                                TopLayers(navigationManager, appPreferences.benflixPreferences)
+                                                TopLayers(navigationManager)
                                                 // Benflix: friendly screen while the server is down
                                                 com.github.damontecres.wholphin.ui.main
                                                     .ServerNapLayer()
@@ -529,7 +529,6 @@ class MainActivity : AppCompatActivity() {
                             when (navigationManager.backStack.lastOrNull()) {
                                 is Destination.Playback,
                                 is Destination.PlaybackList,
-                                is Destination.PlayGame,
                                 is Destination.MovieGamePlay,
                                 Destination.Channels,
                                 -> true
@@ -843,8 +842,7 @@ class MainActivityViewModel
 private val Destination?.isPlayback: Boolean
     get() =
         this is Destination.Playback ||
-            this is Destination.PlaybackList ||
-            this is Destination.Slideshow
+            this is Destination.PlaybackList
 
 /** Wait this long after opening before checking for an app update */
 private const val UPDATE_CHECK_DELAY_MS = 8_000L
@@ -854,15 +852,8 @@ private val OK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER
 
 /** Speed batch 3 (C7): the notices and pop-up layers, reading the open page once, in their own redraw scope */
 @Composable
-private fun BoxScope.TopLayers(
-    navigationManager: NavigationManager,
-    benflixPreferences: com.github.damontecres.wholphin.preferences.BenflixPreferences,
-) {
+private fun BoxScope.TopLayers(navigationManager: NavigationManager) {
     val dest = navigationManager.backStack.lastOrNull()
-    com.github.damontecres.wholphin.ui.theme.LateNightLookLayer(
-        prefs = benflixPreferences,
-        currentDestination = dest,
-    )
     // Benflix: Kids bedtime (only when a parent PIN is set)
     com.github.damontecres.wholphin.ui.main.BedtimeLayer(
         currentDestination = dest,

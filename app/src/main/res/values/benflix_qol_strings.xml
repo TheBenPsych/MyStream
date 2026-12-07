@@ -60,8 +60,6 @@
         <item>4 hours</item>
     </string-array>
 
-    <!-- Late-night look -->
-    <string name="benflix_late_night_look">Late-night look</string>
     <string name="benflix_fan_favourites">Fan favourite episodes</string>
     <string name="benflix_auto_mpv">Fancy subtitles player (test)</string>
     <string name="benflix_auto_mpv_on">Anime-style subtitles play in MPV so they look right. Falls back to the normal player if MPV has trouble</string>
@@ -71,16 +69,6 @@
     <string name="benflix_english_subs_only_off">Off: every subtitle language shows</string>
     <string name="benflix_auto_mpv_off">Off: everything plays in the normal player</string>
     <string name="benflix_content_issue">This video has a problem and couldn\'t play. Try another version, or tell Ben</string>
-    <string name="benflix_late_night_look_on">Menus dim a little at night (not the movie itself)</string>
-    <string name="benflix_late_night_look_off">Off</string>
-    <string name="benflix_late_night_start">Late-night look starts at</string>
-    <string-array name="benflix_late_night_hours">
-        <item>8 PM</item>
-        <item>9 PM</item>
-        <item>10 PM</item>
-        <item>11 PM</item>
-        <item>Midnight</item>
-    </string-array>
 
 
     <!-- Mobile data -->
@@ -143,7 +131,6 @@
     <!-- TV More menu: one short line under each extra -->
     <string name="more_hint_my_benflix">My List, downloads, likes and your profile</string>
     <string name="more_hint_now_playing">The music that\'s playing right now</string>
-    <string name="more_hint_trailer_shuffle">Flip through trailers, OK to watch</string>
     <string name="more_hint_watch_in_order">Marvel, Star Wars and more, in the right order</string>
     <string name="more_hint_mood_quiz">A few quick questions, then a pick</string>
     <string name="more_extras">Extras</string>
@@ -156,15 +143,13 @@
     <string name="benflix_settings_hint_hdr">Which HDR picture types your TV can show</string>
     <string name="benflix_settings_hint_profile_server">Audio and subtitle choices saved on your server</string>
     <string name="benflix_settings_back_hint">Press Back to return to Settings</string>
-    <string name="benflix_anilist_tracking">AniList anime tracking</string>
-    <string name="benflix_anilist_tracking_off">Off. Sign in with your own AniList account and every anime episode you finish on Glowfin gets ticked off on your AniList list. Everyone signs in with their own account, and your TVs pick it up from your phone.</string>
-    <string name="benflix_anilist_tracking_on">On, as %1$s. Anime episodes you finish are ticked off on your AniList list. Select to sign out.</string>
+    <string name="benflix_anime_list">Anime list</string>
+    <string name="benflix_anime_list_off">Off. Sign in with your own MyAnimeList account and every anime episode you finish on Glowfin is ticked off on your list. Your TVs pick it up from your phone.</string>
+    <string name="benflix_anime_list_on">On, MyAnimeList as %1$s. Select to bring in what you\'ve watched, add AniList, or sign out.</string>
+    <string name="benflix_anime_list_anilist_only">On, AniList as %1$s. Select to add MyAnimeList (it comes first) or sign out.</string>
     <string name="benflix_omdb_key">Scores on the Requests pages (OMDb key)</string>
     <string name="benflix_omdb_key_off">Not set. Add a free OMDb key so every Requests page shows IMDb and Rotten Tomatoes scores. Get one at omdbapi.com/apikey.aspx (pick FREE), then open the link in the email to turn it on.</string>
     <string name="benflix_omdb_key_on">On. Requests pages fill in IMDb and Rotten Tomatoes scores for everyone. Select to change the key.</string>
-    <string name="benflix_mal_tracking">MyAnimeList anime tracking</string>
-    <string name="benflix_mal_tracking_off">Off. Sign in with your own MyAnimeList account and every anime episode you finish on Glowfin gets ticked off on your MyAnimeList list. Works with or without AniList, and your TVs pick it up from your phone.</string>
-    <string name="benflix_mal_tracking_on">On, as %1$s. Anime episodes you finish are ticked off on your MyAnimeList list. Select to sign out.</string>
     <!-- Idea Box 29: the name Android Auto shows for Glowfin audiobooks in the car -->
     <string name="car_audiobooks_name" translatable="false">Glowfin audiobooks</string>
 </resources>

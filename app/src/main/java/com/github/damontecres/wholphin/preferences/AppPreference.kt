@@ -1021,11 +1021,6 @@ sealed interface AppPreference<Pref, T> {
                 title = R.string.benflix_profile_picture,
             )
 
-        val BirthdayPreference =
-            AppClickablePreference<AppPreferences>(
-                title = R.string.my_birthday,
-            )
-
         /** Benflix "Not for me": genres this profile never wants to see */
         val HiddenGenresPref =
             AppClickablePreference<AppPreferences>(
@@ -1056,15 +1051,10 @@ sealed interface AppPreference<Pref, T> {
                 title = R.string.benflix_parent_pin,
             )
 
-        /** Benflix: tick off finished anime on the person's own AniList account */
-        val AniListTracking =
+        /** Glowfin: the one Anime list line (MyAnimeList first, AniList an extra inside it) */
+        val AnimeListPref =
             AppClickablePreference<AppPreferences>(
-                title = R.string.benflix_anilist_tracking,
-            )
-
-        val MalTracking =
-            AppClickablePreference<AppPreferences>(
-                title = R.string.benflix_mal_tracking,
+                title = R.string.benflix_anime_list,
             )
 
         /** Benflix: which app plays YouTube trailers on this device (saved on the device, see TrailerApps) */
@@ -1231,18 +1221,6 @@ sealed interface AppPreference<Pref, T> {
                 valueToIndex = { it.themeIndex() },
             )
 
-        val LateNightLook =
-            AppSwitchPreference<AppPreferences>(
-                title = R.string.benflix_late_night_look,
-                defaultValue = false,
-                getter = { it.benflixPreferences.lateNightLook },
-                setter = { prefs, value ->
-                    prefs.updateBenflixPreferences { lateNightLook = value }
-                },
-                summaryOn = R.string.benflix_late_night_look_on,
-                summaryOff = R.string.benflix_late_night_look_off,
-            )
-
         val AutoMpvStyledSubs =
             AppSwitchPreference<AppPreferences>(
                 title = R.string.benflix_auto_mpv,
@@ -1265,19 +1243,6 @@ sealed interface AppPreference<Pref, T> {
                 },
                 summaryOn = R.string.benflix_english_subs_only_on,
                 summaryOff = R.string.benflix_english_subs_only_off,
-            )
-
-        val LateNightStart =
-            AppChoicePreference<AppPreferences, Int>(
-                title = R.string.benflix_late_night_start,
-                defaultValue = LATE_NIGHT_DEFAULT_HOUR,
-                getter = { it.benflixPreferences.lateNightStartHour.takeIf { h -> h > 0 } ?: LATE_NIGHT_DEFAULT_HOUR },
-                setter = { prefs, value ->
-                    prefs.updateBenflixPreferences { lateNightStartHour = value }
-                },
-                displayValues = R.array.benflix_late_night_hours,
-                indexToValue = { LATE_NIGHT_HOURS.getOrElse(it) { LATE_NIGHT_DEFAULT_HOUR } },
-                valueToIndex = { LATE_NIGHT_HOURS.indexOf(it).coerceAtLeast(0) },
             )
 
         val HapticsPref =
@@ -1386,9 +1351,6 @@ sealed interface AppPreference<Pref, T> {
         /** -1 = always ask. Matches benflix_resume_timer_options */
         val RESUME_MINUTES = listOf(-1, 5, 15, 30, 60, 120, 240)
 
-        const val LATE_NIGHT_DEFAULT_HOUR = 22
-        val LATE_NIGHT_HOURS = listOf(20, 21, 22, 23, 24)
-
         /** Order shown in the list: Save data, Balanced, Best */
         val MOBILE_DATA_ORDER =
             listOf(
@@ -1412,11 +1374,9 @@ val basicPreferences =
                     AppPreference.ProtectProfilePreference,
                     AppPreference.ProfilePicturePref,
                     AppPreference.ProfileColor,
-                    AppPreference.BirthdayPreference,
                     AppPreference.ThingsYouLovePref,
                     AppPreference.HiddenGenresPref,
-                    AppPreference.AniListTracking,
-                    AppPreference.MalTracking,
+                    AppPreference.AnimeListPref,
                     AppPreference.UserInterfaceLanguage,
                     AppPreference.ResumeTimer,
                     AppPreference.SignInAuto,
@@ -1454,16 +1414,8 @@ val basicPreferences =
                 listOf(
                     AppPreference.ThemePref,
                     AppPreference.HomeRowsPref,
-                    AppPreference.LateNightLook,
                     AppPreference.RememberSelectedTab,
                     AppPreference.ScreensaverSettings,
-                ),
-            conditionalPreferences =
-                listOf(
-                    ConditionalPreferences(
-                        { it.benflixPreferences.lateNightLook },
-                        listOf(AppPreference.LateNightStart),
-                    ),
                 ),
         ),
         PreferenceGroup(

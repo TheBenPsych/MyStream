@@ -98,7 +98,6 @@ import com.github.damontecres.wholphin.util.ExceptionHandler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
@@ -155,7 +154,6 @@ fun PreferencesContent(
     var seerrDialogMode by remember { mutableStateOf<SeerrDialogMode>(SeerrDialogMode.None) }
     var showQuickConnectDialog by remember { mutableStateOf(false) }
     var showLocaleChoiceDialog by remember { mutableStateOf(false) }
-    var showBirthdayDialog by remember { mutableStateOf(false) }
     var showHiddenGenres by remember { mutableStateOf(false) }
     var showHomeRows by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
@@ -601,8 +599,8 @@ fun PreferencesContent(
                                         }
                                     }
 
-                                    AppPreference.AniListTracking -> {
-                                        com.github.damontecres.wholphin.ui.main.AniListSetting(
+                                    AppPreference.AnimeListPref -> {
+                                        com.github.damontecres.wholphin.ui.main.AnimeListSetting(
                                             title = stringResource(pref.title),
                                             modifier = focusModifier,
                                             interactionSource = interactionSource,
@@ -627,14 +625,6 @@ fun PreferencesContent(
 
                                     AppPreference.OmdbKey -> {
                                         OmdbKeySetting(
-                                            title = stringResource(pref.title),
-                                            modifier = focusModifier,
-                                            interactionSource = interactionSource,
-                                        )
-                                    }
-
-                                    AppPreference.MalTracking -> {
-                                        com.github.damontecres.wholphin.ui.main.MalSetting(
                                             title = stringResource(pref.title),
                                             modifier = focusModifier,
                                             interactionSource = interactionSource,
@@ -753,22 +743,6 @@ fun PreferencesContent(
                                                 },
                                             )
                                         }
-                                    }
-
-                                    AppPreference.BirthdayPreference -> {
-                                        LaunchedEffect(Unit) { viewModel.loadBirthday() }
-                                        val birthday by viewModel.birthday.collectAsState()
-                                        ClickPreference(
-                                            title = stringResource(pref.title),
-                                            onClick = { showBirthdayDialog = true },
-                                            modifier = focusModifier,
-                                            summary =
-                                                birthday?.let {
-                                                    it.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + it.dayOfMonth
-                                                } ?: stringResource(R.string.not_set),
-                                            onLongClick = null,
-                                            interactionSource = interactionSource,
-                                        )
                                     }
 
                                     AppPreference.ProtectProfilePreference -> {
@@ -1132,12 +1106,6 @@ fun PreferencesContent(
                 }
             },
             onDismiss = { showTheme = false },
-        )
-    }
-    if (showBirthdayDialog) {
-        BirthdayDialog(
-            onPick = { viewModel.setBirthday(it) },
-            onDismissRequest = { showBirthdayDialog = false },
         )
     }
 }

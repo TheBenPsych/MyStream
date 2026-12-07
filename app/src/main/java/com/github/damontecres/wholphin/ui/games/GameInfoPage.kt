@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -74,7 +72,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** What a game's own page shows, for a movie game or an arcade game */
+/** What a game's own page shows, for a movie game or a table game */
 data class GamePageInfo(
     val id: String,
     val title: String,
@@ -85,14 +83,12 @@ data class GamePageInfo(
     val ranked: String,
     val colors: List<Color>,
     val movie: MovieGame?,
-    val arcade: BuiltInGame?,
     val table: com.github.damontecres.wholphin.ui.games.table.TableGame? = null,
 ) {
-    /** The small line over the title: "Glowfin arcade", "Glowfin movie puzzle" or "Glowfin party game" */
+    /** The small line over the title: "Glowfin table game", "Glowfin movie puzzle" or "Glowfin party game" */
     val kicker: String
         get() =
             when {
-                arcade != null -> "Glowfin arcade"
                 table != null -> "Glowfin table game"
                 movie?.group == MovieGameGroup.PARTY -> "Glowfin party game"
                 else -> "Glowfin movie puzzle"
@@ -124,49 +120,26 @@ data class GamePageInfo(
                     ranked = "",
                     colors = t.colors,
                     movie = null,
-                    arcade = null,
                     table = t,
                 )
             }
-            return if (id.startsWith("arcade:")) {
-                val g = BuiltInGame.entries.firstOrNull { it.name == name } ?: return null
-                GamePageInfo(
-                    id = id,
-                    title = g.title,
-                    about = g.tagline,
-                    steps = g.howTo.split(" · ").map { it.trim() },
-                    pills =
-                        listOfNotNull(
-                            "1 player",
-                            if (g.remoteOk) "Remote or Android phone" else "Controller or Android phone",
-                            "About 2 min",
-                        ),
-                    boardKey = g.name,
-                    ranked = "best score",
-                    colors = g.colors,
-                    movie = null,
-                    arcade = g,
-                )
-            } else {
-                val g = MovieGame.entries.firstOrNull { it.name == name } ?: return null
-                GamePageInfo(
-                    id = id,
-                    title = g.title,
-                    about = g.about,
-                    steps = g.steps,
-                    pills =
-                        listOf(
-                            g.players,
-                            if (g.group == MovieGameGroup.PARTY) "Android phones join" else "Remote or Android phone",
-                            g.minutes,
-                        ),
-                    boardKey = g.boardKey,
-                    ranked = g.ranked,
-                    colors = g.colors,
-                    movie = g,
-                    arcade = null,
-                )
-            }
+            val g = MovieGame.entries.firstOrNull { it.name == name } ?: return null
+            return GamePageInfo(
+                id = id,
+                title = g.title,
+                about = g.about,
+                steps = g.steps,
+                pills =
+                    listOf(
+                        g.players,
+                        if (g.group == MovieGameGroup.PARTY) "Android phones join" else "Remote or Android phone",
+                        g.minutes,
+                    ),
+                boardKey = g.boardKey,
+                ranked = g.ranked,
+                colors = g.colors,
+                movie = g,
+            )
         }
     }
 }
@@ -196,7 +169,7 @@ class GameInfoViewModel
                                 titles.flatMap { t -> t.actors.mapNotNull { it.photo } }.distinct().take(6)
                             }
 
-                            MovieGame.POSTER, MovieGame.TIMELINE, MovieGame.HIGHER_LOWER, MovieGame.CLOSEST -> {
+                            MovieGame.TIMELINE, MovieGame.HIGHER_LOWER, MovieGame.CLOSEST -> {
                                 titles
                                     .mapNotNull { it.poster }
                                     .take(
@@ -232,16 +205,10 @@ class GameInfoViewModel
                 navigationManager.navigateTo(Destination.TablePlay(t.name))
                 return
             }
-            info.arcade?.let { g ->
-                prefs.edit().putString("last_${pool.profileKey()}", g.name).apply()
-                navigationManager.navigateTo(Destination.PlayGame(g.name))
-                return
-            }
             val g = info.movie ?: return
             navigationManager.navigateTo(
                 when (g) {
                     MovieGame.GUESS -> Destination.GuessTheMovie
-                    MovieGame.RIDDLE -> Destination.DailyRiddle
                     MovieGame.HIGHER_LOWER -> Destination.HigherLower
                     else -> if (g.party != null) Destination.PartyHost(g.party.name) else Destination.MovieGamePlay(g.name)
                 },
@@ -268,7 +235,7 @@ fun GameInfoPage(
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { playFocus.tryRequestFocus() }
     val cover =
-        remember(info) { gameCover(info.arcade?.name ?: info.movie?.name ?: info.table?.let { "table_" + it.name.lowercase() } ?: "") }
+        remember(info) { gameCover(info.movie?.name ?: info.table?.let { "table_" + it.name.lowercase() } ?: "") }
 
     val buttons: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -320,7 +287,7 @@ fun GameInfoPage(
                         InfoLine("Uses everything on Tower. Press to change the anime mix.", dim = true)
                     }
                 } else {
-                    InfoLine(info.arcade?.howTo ?: "")
+                    InfoLine("Remote or Android phone")
                 }
             },
         )
@@ -462,7 +429,7 @@ fun GameInfoPage(
     }
 }
 
-/** The moving preview: pictures from Tower drifting slowly and changing every few seconds (or the arcade game's own picture) */
+/** The moving preview: pictures from Tower drifting slowly and changing every few seconds */
 @Composable
 private fun Preview(
     info: GamePageInfo,
@@ -475,7 +442,6 @@ private fun Preview(
         infiniteRepeatable(tween(12_000, easing = LinearEasing), RepeatMode.Reverse),
         label = "scale",
     )
-    val arcade = info.arcade
     Box(
         Modifier
             .fillMaxSize()
@@ -485,14 +451,7 @@ private fun Preview(
                 scaleY = scale
             },
     ) {
-        if (arcade != null) {
-            val textMeasurer = rememberTextMeasurer()
-            val preview = remember(arcade) { arcade.create() }
-            Canvas(Modifier.fillMaxSize()) {
-                preview.preparePreview(size.width, size.height)
-                with(preview) { draw(textMeasurer) }
-            }
-        } else if (pictures.isNotEmpty()) {
+        if (pictures.isNotEmpty()) {
             var index by remember(pictures) { mutableIntStateOf(0) }
             LaunchedEffect(pictures) {
                 while (true) {

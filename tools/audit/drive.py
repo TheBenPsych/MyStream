@@ -18,7 +18,9 @@ import xml.etree.ElementTree as ET
 
 MODE, PKG, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 # SMOKE=1: the quick check that runs on every pull request. Signs in, opens every tab, a details page and
-# the player, then fails if the app crashed. Skips the slow button sweep and the random stress test.
+# the player, then fails if the app crashed, or if the player opened but the picture never moved or no
+# sound played (Ben 2026-12-07, after 1.0.790's black screen passed this check). Skips the slow button sweep
+# and the random stress test.
 SMOKE = os.environ.get("SMOKE") == "1"
 SERVER = os.environ.get("AUDIT_SERVER", "https://demo.jellyfin.org/stable")
 USER = os.environ.get("AUDIT_USER", "demo")
@@ -272,6 +274,73 @@ def app_running():
 
 
 crash_seen = set()
+
+
+def app_uid():
+    m = re.search(r"userId=(\d+)", sh(f"dumpsys package {PKG}"))
+    return m.group(1) if m else None
+
+
+def frame_sample():
+    """A sample of the middle of the screen, as raw pixel bytes (None if the screen couldn't be read)"""
+    try:
+        raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout
+    except subprocess.TimeoutExpired:
+        return None
+    if len(raw) < 16:
+        return None
+    w = int.from_bytes(raw[0:4], "little")
+    h = int.from_bytes(raw[4:8], "little")
+    if not w or not h:
+        return None
+    head = len(raw) - w * h * 4
+    if head not in (12, 16):
+        return None
+    out = bytearray()
+    # every 8th pixel of every 8th row, in the middle half of the screen (away from the clock and buttons)
+    for y in range(h // 4, h * 3 // 4, 8):
+        row = head + y * w * 4
+        out += raw[row + (w // 4) * 4:row + (w * 3 // 4) * 4:32]
+    return bytes(out)
+
+
+def frames_differ(a, b):
+    if not a or not b or len(a) != len(b):
+        return False
+    changed = sum(1 for x, y in zip(a, b) if abs(x - y) > 12)
+    return changed > len(a) * 0.01
+
+
+def sound_playing(uid):
+    """True if the app has a sound stream playing, False if not, None if Android didn't say"""
+    out = sh("dumpsys audio", timeout=30)
+    if "AudioPlaybackConfiguration" not in out:
+        return None
+    return any(f"u/pid:{uid}/" in line and "state:started" in line for line in out.splitlines())
+
+
+def playback_check():
+    """The player is on screen: for about 20 seconds, check the picture changes and sound plays"""
+    uid = app_uid()
+    frames, heard, asked = [], False, False
+    start = time.time()
+    while time.time() - start < 22:
+        f = frame_sample()
+        if f:
+            frames.append(f)
+        if uid:
+            got = sound_playing(uid)
+            if got is not None:
+                asked = True
+                heard = heard or got
+        time.sleep(2.5)
+    moved = any(frames_differ(frames[i], frames[j]) for i in range(len(frames)) for j in range(i + 1, len(frames)))
+    REPORT["playback"] = {"frames": len(frames), "picture moved": moved, "sound": heard if asked else "not reported"}
+    log(f"playback check: {len(frames)} frames, picture moved {moved}, sound {heard if asked else 'not reported'}")
+    if len(frames) >= 3 and not moved:
+        REPORT["problems"].append({"type": "playback", "what": "the picture never moved for 20 seconds after Play"})
+    if asked and not heard:
+        REPORT["problems"].append({"type": "playback", "what": "no sound played for 20 seconds after Play"})
 
 
 def check_crash(where):
@@ -875,7 +944,10 @@ def main():
     time.sleep(4)
     shot("details-trailer")
     if press(r"^Play$|^Resume$", timeout=8):
-        time.sleep(10)
+        time.sleep(6)
+        shot("playing-start")
+        playback_check()
+        check_crash("player")
         shot("playing")
         key("DPAD_CENTER", wait=1)
         shot("player-controls")
@@ -1091,3 +1163,9 @@ if __name__ == "__main__":
         for p in crashed:
             print(f"--- near '{p.get('where')}' ---\n{p.get('trace', '')[:3000]}", flush=True)
         sys.exit(3)
+    stuck = [p for p in REPORT["problems"] if p.get("type") == "playback"]
+    if SMOKE and stuck:
+        print(f"[{MODE}] The player opened but didn't really play:", flush=True)
+        for p in stuck:
+            print(f"--- {p.get('what')} ---", flush=True)
+        sys.exit(4)

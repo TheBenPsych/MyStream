@@ -131,16 +131,6 @@ sealed class Destination(
     ) : Destination(false)
 
     @Serializable
-    data class Slideshow(
-        val parentId: UUID?,
-        val index: Int,
-        val filter: CollectionFolderFilter,
-        val sortAndDirection: SortAndDirection,
-        val recursive: Boolean,
-        val startSlideshow: Boolean,
-    ) : Destination(true)
-
-    @Serializable
     data object Favorites : Destination(false)
 
     @Serializable
@@ -283,10 +273,6 @@ sealed class Destination(
     @Serializable
     data object WatchOrder : Destination(false)
 
-    /** Full-screen trailers on the TV, one after another */
-    @Serializable
-    data object TrailerShuffle : Destination(true)
-
     /** Your own page on the TV: continue watching, My List, liked, watch history */
     @Serializable
     data object MyBenflix : Destination(false)
@@ -313,11 +299,6 @@ sealed class Destination(
         val moodName: String,
     ) : Destination(false)
 
-    @Serializable
-    data class PlayGame(
-        val gameName: String,
-    ) : Destination(true)
-
     /** Benflix: Settings > You > Things you love (pick a few favourites) */
     @Serializable
     data object ThingsYouLove : Destination(true)
@@ -325,10 +306,6 @@ sealed class Destination(
     /** Benflix: "Guess the movie" game made from your own library */
     @Serializable
     data object GuessTheMovie : Destination(true)
-
-    /** Benflix "Movie riddle": timed riddles one after another until a miss */
-    @Serializable
-    data object DailyRiddle : Destination(true)
 
     /** Benflix: "Higher or Lower" critics score game */
     @Serializable
@@ -338,7 +315,7 @@ sealed class Destination(
     @Serializable
     data object EmberRoad : Destination(true)
 
-    /** Benflix: a game's own page (preview, how to play, scores). id is "movie:NAME" or "arcade:NAME" */
+    /** Benflix: a game's own page (preview, how to play, scores). id is "movie:NAME" or "table:NAME" */
     @Serializable
     data class GameInfo(
         val id: String,

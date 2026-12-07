@@ -170,6 +170,10 @@ jobs:
             echo "::error::Benflix crashed on the pretend ${{ matrix.mode }}. The crash is printed above."
             exit 1
           fi
+          if [ $rc = 4 ]; then
+            echo "::error::On the pretend ${{ matrix.mode }} the player opened but the picture didn't move or no sound played for 20 seconds. Details are printed above."
+            exit 1
+          fi
           if [ $rc != 0 ]; then
             echo "::warning::The robot stopped early (code $rc) without seeing a crash, for example the demo server was slow."
           fi

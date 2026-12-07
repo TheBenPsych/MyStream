@@ -19,7 +19,6 @@ import com.github.damontecres.wholphin.ui.detail.CollectionFolderGeneric
 import com.github.damontecres.wholphin.ui.detail.CollectionFolderLiveTv
 import com.github.damontecres.wholphin.ui.detail.CollectionFolderMovie
 import com.github.damontecres.wholphin.ui.detail.CollectionFolderMusic
-import com.github.damontecres.wholphin.ui.detail.CollectionFolderPhotoAlbum
 import com.github.damontecres.wholphin.ui.detail.CollectionFolderPlaylist
 import com.github.damontecres.wholphin.ui.detail.CollectionFolderRecordings
 import com.github.damontecres.wholphin.ui.detail.CollectionFolderTv
@@ -40,7 +39,6 @@ import com.github.damontecres.wholphin.ui.door.DoorBrowsePage
 import com.github.damontecres.wholphin.ui.door.DoorPage
 import com.github.damontecres.wholphin.ui.door.DoorRowGridPage
 import com.github.damontecres.wholphin.ui.games.GamesPage
-import com.github.damontecres.wholphin.ui.games.PlayGamePage
 import com.github.damontecres.wholphin.ui.main.MoodPage
 import com.github.damontecres.wholphin.ui.playback.PlayExternalPage
 import com.github.damontecres.wholphin.ui.playback.PlaybackPage
@@ -48,7 +46,6 @@ import com.github.damontecres.wholphin.ui.preferences.PreferencesPage
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleStylePage
 import com.github.damontecres.wholphin.ui.preferences.user.UserProfilePreferencesPage
 import com.github.damontecres.wholphin.ui.search.SearchPage
-import com.github.damontecres.wholphin.ui.slideshow.SlideshowPage
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.touch.swipeDownToClose
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -375,16 +372,6 @@ fun DestinationContent(
                     )
                 }
 
-                BaseItemKind.PHOTO_ALBUM -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    CollectionFolderPhotoAlbum(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        recursive = false,
-                        modifier = modifier,
-                    )
-                }
-
                 BaseItemKind.MUSIC_ALBUM -> {
                     LaunchedEffect(Unit) { onClearBackdrop.invoke() }
                     com.github.damontecres.wholphin.ui.music.MusicCollectionPage(
@@ -469,12 +456,6 @@ fun DestinationContent(
             )
         }
 
-        is Destination.Slideshow -> {
-            SlideshowPage(
-                slideshow = destination,
-            )
-        }
-
         Destination.Favorites -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             FavoritesPage(
@@ -498,11 +479,6 @@ fun DestinationContent(
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             com.github.damontecres.wholphin.ui.main
                 .WatchOrderPage(modifier)
-        }
-
-        Destination.TrailerShuffle -> {
-            com.github.damontecres.wholphin.ui.main
-                .TrailerShufflePage(modifier)
         }
 
         Destination.Requests -> {
@@ -551,10 +527,6 @@ fun DestinationContent(
         Destination.Games -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             GamesPage(modifier)
-        }
-
-        is Destination.PlayGame -> {
-            PlayGamePage(destination.gameName, modifier)
         }
 
         Destination.ThingsYouLove -> {
@@ -606,11 +578,6 @@ fun DestinationContent(
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             com.github.damontecres.wholphin.ui.games.ember
                 .EmberRoadPage(modifier)
-        }
-
-        Destination.DailyRiddle -> {
-            com.github.damontecres.wholphin.ui.games
-                .DailyRiddlePage(modifier)
         }
 
         Destination.HowTo -> {
@@ -780,15 +747,6 @@ fun CollectionFolder(
 
         CollectionType.HOMEVIDEOS,
         CollectionType.PHOTOS,
-        -> {
-            CollectionFolderPhotoAlbum(
-                preferences = preferences,
-                itemId = destination.itemId,
-                recursive = recursiveOverride ?: false,
-                modifier = modifier,
-            )
-        }
-
         CollectionType.MUSICVIDEOS,
         CollectionType.BOOKS,
         -> {

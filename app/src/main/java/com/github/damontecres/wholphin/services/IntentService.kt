@@ -127,7 +127,7 @@ class IntentService
 
         /**
          * Test robot only (debug builds): opens one game straight away, so the games robot can visit
-         * every game without walking the Games rows. id = "movie:NAME", "arcade:NAME", "ember", "join"
+         * every game without walking the Games rows. id = "movie:NAME", "table:NAME", "ember", "join"
          * or "games"; tv = "host:port" makes the party phone page join that TV without searching.
          */
         private fun robotGame(intent: Intent): IntentResult {
@@ -139,7 +139,7 @@ class IntentService
                     id == "ember" -> Destination.EmberRoad
                     id == "join" -> Destination.PartyJoin
                     id == "games" -> Destination.Games
-                    id.startsWith("movie:") || id.startsWith("arcade:") -> Destination.GameInfo(id)
+                    id.startsWith("movie:") || id.startsWith("table:") -> Destination.GameInfo(id)
                     else -> return IntentResult.Error("Unknown game $id")
                 }
             return IntentResult.Target(listOf(destination), addHomeToBackStack = true)

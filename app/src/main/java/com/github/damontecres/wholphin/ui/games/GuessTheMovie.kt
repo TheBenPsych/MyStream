@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.games
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +43,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ServerRepository
+import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.games.puzzles.lookAlikes
@@ -60,6 +64,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -72,15 +77,20 @@ import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
 import javax.inject.Inject
 
-/** How a round gives its clue */
-enum class ClueKind { PICTURE, PLOT, CAST }
+/** How a round gives its clue: each round is a different one in turn */
+enum class ClueKind { PICTURE, CLUES, POSTER, SCENE }
 
 data class GuessRound(
     val number: Int,
     val kind: ClueKind,
     /** Pictures from very blurry to sharp (PICTURE rounds) */
     val pictures: List<String> = emptyList(),
-    val text: String = "",
+    /** Clues, hardest first (CLUES rounds): one more shows every few seconds */
+    val clues: List<String> = emptyList(),
+    /** The poster (POSTER rounds) or the scene (SCENE rounds) */
+    val picture: String? = null,
+    /** Shown if Tower can't take a frame from the file (SCENE rounds) */
+    val fallback: String? = null,
     val choices: List<String>,
     val answer: String,
 )
@@ -109,9 +119,10 @@ sealed interface GuessState {
 }
 
 /**
- * Benflix "Guess the movie": a picture from your own library starts very blurry and gets sharper,
- * and you pick the right title from four. Other rounds show a line of the plot or the cast.
- * Kids only gets Kids titles (the Kids filter already covers every list from Tower).
+ * Glowfin "Guess the movie" (Ben 2026-12-07: Guess the movie, Movie riddle, Poster puzzle and Scene by scene
+ * folded into one): 10 rounds, each a different kind in turn: a blurry picture that gets sharper, clues that
+ * get easier, a poster under tiles that flip away, and a real scene from the movie. Pick from four; faster
+ * answers score more. Kids only gets Kids titles (the Kids filter already covers every list from Tower).
  */
 @HiltViewModel
 class GuessTheMovieViewModel
@@ -122,6 +133,7 @@ class GuessTheMovieViewModel
         private val serverRepository: ServerRepository,
         private val imageUrlService: ImageUrlService,
         private val puzzlePool: com.github.damontecres.wholphin.ui.games.puzzles.PuzzlePool,
+        private val helper: GameLibraryClient,
     ) : ViewModel() {
         private val prefs = context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE)
 
@@ -135,6 +147,9 @@ class GuessTheMovieViewModel
         private var correct = 0
         private var roundStarted = 0L
 
+        /** Tower can take real frames from the movie files */
+        private var realScenes = false
+
         init {
             start()
         }
@@ -144,6 +159,16 @@ class GuessTheMovieViewModel
             viewModelScope.launch {
                 try {
                     pool = withContext(WholphinDispatchers.IO) { loadMovies() }
+                    realScenes =
+                        withTimeoutOrNull(4_000) {
+                            try {
+                                helper.getJson("/api/scenes/ok").optBoolean("ok")
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (_: Exception) {
+                                false
+                            }
+                        } == true
                     rounds = buildRounds(pool)
                     if (rounds.size < MIN_ROUNDS) {
                         _state.value = GuessState.NotEnough("You need at least 4 movies with pictures to play.")
@@ -223,7 +248,7 @@ class GuessTheMovieViewModel
                                 recursive = true,
                                 imageTypes = listOf(ImageType.BACKDROP),
                                 sortBy = listOf(ItemSortBy.RANDOM),
-                                fields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE, ItemFields.GENRES),
+                                fields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE, ItemFields.GENRES, ItemFields.TAGLINES),
                                 limit = POOL_SIZE,
                             ),
                         ).content.items
@@ -243,20 +268,33 @@ class GuessTheMovieViewModel
                     lookAlikes(movie, movies, CHOICES - 1, { it.name.orEmpty() }, { it.genres.orEmpty() }, { it.productionYear })
                         .mapNotNull { it.name }
                 val choices = (others + answer).shuffled()
-                val plot = plotClue(movie)
-                val cast =
-                    movie.people
-                        .orEmpty()
-                        .filter { it.type == PersonKind.ACTOR }
-                        .mapNotNull { it.name }
-                        .take(CAST_SHOWN)
-                // Mostly pictures, with a plot or cast round mixed in now and then
+                val clues = clues(movie)
+                val poster =
+                    movie.imageTags?.get(ImageType.PRIMARY)?.let { tag ->
+                        imageUrlService.getItemImageUrl(
+                            itemId = movie.id,
+                            imageType = ImageType.PRIMARY,
+                            maxWidth = POSTER_WIDTH,
+                            tag = tag,
+                        )
+                    }
+                val scene = scene(movie)
+                // Each round a different kind in turn; one this movie can't do falls back to the blurry picture
                 val kind =
                     when {
-                        i % 3 == 1 && plot != null -> ClueKind.PLOT
-                        i % 3 == 2 && cast.size >= 2 -> ClueKind.CAST
+                        i % 4 == 1 && clues.size >= 2 -> ClueKind.CLUES
+                        i % 4 == 2 && poster != null -> ClueKind.POSTER
+                        i % 4 == 3 && scene != null -> ClueKind.SCENE
                         else -> ClueKind.PICTURE
                     }
+                val sharp =
+                    imageUrlService.getItemImageUrl(
+                        itemId = movie.id,
+                        imageType = ImageType.BACKDROP,
+                        maxWidth = PICTURE_WIDTH,
+                        tag = movie.backdropImageTags?.firstOrNull(),
+                        imageIndex = 0,
+                    )
                 GuessRound(
                     number = i + 1,
                     kind = kind,
@@ -275,24 +313,74 @@ class GuessTheMovieViewModel
                         } else {
                             emptyList()
                         },
-                    text =
+                    clues = if (kind == ClueKind.CLUES) clues else emptyList(),
+                    picture =
                         when (kind) {
-                            ClueKind.PLOT -> plot.orEmpty()
-                            ClueKind.CAST -> "Starring " + cast.joinToString(", ")
-                            ClueKind.PICTURE -> ""
+                            ClueKind.POSTER -> poster
+                            ClueKind.SCENE -> scene
+                            else -> null
                         },
+                    fallback = sharp,
                     choices = choices,
                     answer = answer,
                 )
             }
         }
 
-        /** The first sentence of the plot, with the movie's own name hidden */
-        private fun plotClue(movie: BaseItemDto): String? {
-            val overview = movie.overview?.takeIf { it.length > 30 } ?: return null
-            val first = overview.split(Regex("(?<=[.!?])\\s+")).first()
-            val name = movie.name ?: return first
-            return first.replace(name, "▇▇▇▇", ignoreCase = true)
+        /** A real frame Tower takes from the movie file, or a second background picture; null if neither */
+        private fun scene(movie: BaseItemDto): String? {
+            if (realScenes) {
+                val id = movie.id.toString().replace("-", "")
+                return "${helper.address}/api/scenes/$id/${(0 until SCENE_FRAMES).random()}.jpg?api_key=${Uri.encode(helper.token)}"
+            }
+            val tags = movie.backdropImageTags.orEmpty()
+            if (tags.size < 2) return null
+            return imageUrlService.getItemImageUrl(
+                itemId = movie.id,
+                imageType = ImageType.BACKDROP,
+                maxWidth = PICTURE_WIDTH,
+                tag = tags[1],
+                imageIndex = 1,
+            )
+        }
+
+        /** Three clues, hardest first: the year and kind of movie, then the story, then who's in it */
+        private fun clues(movie: BaseItemDto): List<String> {
+            val name = movie.name.orEmpty()
+            // Hide the title, and its series name too ("Harry Potter"), so a clue doesn't give it away
+            val series = name.substringBefore(":").trim()
+
+            fun hide(text: String): String {
+                var out = if (name.length > 2) text.replace(name, "▇▇▇▇", ignoreCase = true) else text
+                if (series.length > 3 && series != name) out = out.replace(series, "▇▇▇▇", ignoreCase = true)
+                return out
+            }
+            val genres = movie.genres.orEmpty().take(2)
+            val first =
+                buildString {
+                    append("A ")
+                    movie.productionYear?.let { append("$it ") }
+                    append(if (genres.isEmpty()) "movie" else genres.joinToString(" and ").lowercase() + " movie")
+                    movie.taglines
+                        ?.firstOrNull()
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { append(":\n“${hide(it)}”") }
+                }
+            val plot =
+                movie.overview
+                    ?.split(Regex("(?<=[.!?])\\s+"))
+                    ?.firstOrNull()
+                    ?.takeIf { it.length > 20 }
+                    ?.let { "“${hide(it)}”" }
+            val cast =
+                movie.people
+                    .orEmpty()
+                    .filter { it.type == PersonKind.ACTOR }
+                    .mapNotNull { it.name }
+                    .take(CAST_SHOWN)
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { "Starring " + it.joinToString(", ") }
+            return listOfNotNull(first, plot, cast)
         }
 
         companion object {
@@ -307,6 +395,15 @@ class GuessTheMovieViewModel
             private const val POINTS_DROP_MS = 15L
             private const val REVEAL_MS = 1_800L
             private const val PICTURE_WIDTH = 960
+            private const val POSTER_WIDTH = 500
+            private const val SCENE_FRAMES = 6
+
+            /** A new clue every 5 seconds (CLUES rounds) */
+            const val CLUE_MS = 5_000L
+
+            /** A tile flips off the poster this often, and at most this many of the 16 (POSTER rounds) */
+            const val TILE_MS = 900L
+            const val TILES_OPEN = 10
 
             /** How blurry the picture is at each step (0 = sharp) */
             val BLUR_STEPS = listOf(60, 35, 20, 10, 4, 0)
@@ -423,23 +520,90 @@ private fun RoundContent(
                 }
             }
 
-            ClueKind.PLOT, ClueKind.CAST -> {
+            ClueKind.SCENE -> {
+                var url by remember(round.number) { mutableStateOf(round.picture) }
+                AsyncImage(
+                    model = url,
+                    onError = { if (url != round.fallback) url = round.fallback },
+                    contentDescription = "A scene",
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        (if (isTv) Modifier.height(tvPictureHeight(0.4f)) else Modifier.fillMaxWidth())
+                            .aspectRatio(16f / 9f)
+                            .clip(BenflixShapes.Card)
+                            .background(Color(0xFF1C1C1F)),
+                )
+            }
+
+            ClueKind.POSTER -> {
+                // Tiles flip off one by one, but the whole poster never shows until you pick
+                var open by remember(round.number) { mutableIntStateOf(0) }
+                val order = remember(round.number) { (0 until 16).shuffled() }
+                LaunchedEffect(round.number) {
+                    while (open < GuessTheMovieViewModel.TILES_OPEN) {
+                        delay(GuessTheMovieViewModel.TILE_MS)
+                        open++
+                    }
+                }
+                val gone = if (state.picked != null) order.toSet() else order.take(open).toSet()
                 Box(
-                    contentAlignment = Alignment.Center,
+                    modifier =
+                        (if (isTv) Modifier.height(tvPictureHeight(0.4f)) else Modifier.fillMaxWidth(0.55f))
+                            .aspectRatio(2f / 3f)
+                            .clip(BenflixShapes.Card)
+                            .background(Color(0xFF1C1C1F)),
+                ) {
+                    AsyncImage(
+                        model = round.picture,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Column(Modifier.fillMaxSize()) {
+                        repeat(4) { r ->
+                            Row(Modifier.weight(1f).fillMaxWidth()) {
+                                repeat(4) { c ->
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .padding(1.dp)
+                                            .background(if (r * 4 + c in gone) Color.Transparent else Color(0xFF2A2A2E)),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            ClueKind.CLUES -> {
+                var shown by remember(round.number) { mutableIntStateOf(1) }
+                LaunchedEffect(round.number) {
+                    while (shown < round.clues.size) {
+                        delay(GuessTheMovieViewModel.CLUE_MS)
+                        shown++
+                    }
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
                         (if (isTv) Modifier.height(tvPictureHeight(0.4f)) else Modifier.fillMaxWidth())
                             .aspectRatio(16f / 7f)
                             .clip(BenflixShapes.Card)
                             .background(Color(0xFF1C1C1F))
-                            .padding(24.dp),
+                            .padding(20.dp),
                 ) {
-                    Text(
-                        text = (if (round.kind == ClueKind.PLOT) "“${round.text}”" else round.text),
-                        fontSize = if (isTv) 24.sp else 19.sp,
-                        lineHeight = if (isTv) 32.sp else 26.sp,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                    )
+                    round.clues.take(if (state.picked != null) round.clues.size else shown).forEach { clue ->
+                        Text(
+                            text = clue,
+                            fontSize = if (isTv) 20.sp else 16.sp,
+                            lineHeight = if (isTv) 27.sp else 22.sp,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }

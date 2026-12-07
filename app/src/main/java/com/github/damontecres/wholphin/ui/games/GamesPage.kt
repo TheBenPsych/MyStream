@@ -523,9 +523,6 @@ fun GamesPage(
                                 GameRows(viewModel = viewModel, isTv = isTv, only = setOf("puzzles"), board = board, onFocus = onFocus)
                             }
                             if (forYou) FavouritesRow()
-                            if (forYou || tab == TAB_MOVIE) {
-                                GameRows(viewModel = viewModel, isTv = isTv, only = setOf("arcade"), board = board, onFocus = onFocus)
-                            }
                             if (tab == TAB_TABLE) {
                                 GameRows(viewModel = viewModel, isTv = isTv, only = setOf("table"), board = board, onFocus = onFocus)
                                 InfoText(
@@ -806,26 +803,18 @@ fun GamesPage(
                             if (tab == TAB_SCORES) {
                                 val boardGames =
                                     remember(board) {
-                                        BuiltInGame.entries.map { g ->
-                                            BoardGame(
-                                                g.name,
-                                                g.title,
-                                                { viewModel.navigationManager.navigateTo(Destination.GameInfo("arcade:${g.name}")) },
-                                                viewModel.best(g),
-                                            )
-                                        } +
-                                            if (KidsMode.isActive) {
-                                                emptyList()
-                                            } else {
-                                                MovieGame.entries.filter { it.boardKey != null && it.visibleNow(false) }.map { g ->
-                                                    BoardGame(
-                                                        g.boardKey!!,
-                                                        g.title,
-                                                        { viewModel.navigationManager.navigateTo(Destination.GameInfo("movie:${g.name}")) },
-                                                        viewModel.bestExtra(g.boardKey),
-                                                    )
-                                                }
+                                        if (KidsMode.isActive) {
+                                            emptyList()
+                                        } else {
+                                            MovieGame.entries.filter { it.boardKey != null && it.visibleNow(false) }.map { g ->
+                                                BoardGame(
+                                                    g.boardKey!!,
+                                                    g.title,
+                                                    { viewModel.navigationManager.navigateTo(Destination.GameInfo("movie:${g.name}")) },
+                                                    viewModel.bestExtra(g.boardKey),
+                                                )
                                             }
+                                        }
                                     }
                                 val myName = remember { viewModel.myBoardName() }
                                 LeaderboardRow(games = boardGames, board = board, myName = myName, isTv = isTv, onFocus = onFocus)

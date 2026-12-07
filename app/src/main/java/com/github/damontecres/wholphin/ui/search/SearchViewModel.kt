@@ -287,15 +287,6 @@ class SearchViewModel
                                 icon = it.icon,
                             )
                         } +
-                        com.github.damontecres.wholphin.ui.games.BuiltInGame.entries.map {
-                            SearchGame(
-                                key = "arcade-${it.name}",
-                                title = it.title,
-                                kind = "Arcade",
-                                destination = Destination.GameInfo("arcade:${it.name}"),
-                                colors = it.colors,
-                            )
-                        } +
                         SearchGame(
                             key = "ember",
                             title = "Ember Road",

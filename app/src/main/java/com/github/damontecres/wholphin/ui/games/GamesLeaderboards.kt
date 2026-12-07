@@ -77,12 +77,10 @@ internal fun Leaderboards(
     firstFocus: FocusRequester,
 ) {
     val games =
-        BuiltInGame.entries.map { it.name to it.title } +
-            if (KidsMode.isActive) emptyList() else GamesViewModel.BOARD_EXTRA_GAMES.entries.map { it.key to it.value }
+        if (KidsMode.isActive) emptyList() else GamesViewModel.BOARD_EXTRA_GAMES.entries.map { it.key to it.value }
     val mine =
         remember(board) {
-            BuiltInGame.entries.associate { it.name to viewModel.best(it) } +
-                GamesViewModel.BOARD_EXTRA_GAMES.keys.associateWith { viewModel.bestExtra(it) }
+            GamesViewModel.BOARD_EXTRA_GAMES.keys.associateWith { viewModel.bestExtra(it) }
         }
     val yours: @Composable (Modifier) -> Unit = { mod ->
         BoardPanel(

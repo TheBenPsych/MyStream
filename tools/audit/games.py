@@ -4,7 +4,6 @@ Glowfin games robot. Opens every game built into Glowfin on a pretend TV (remote
 (finger only), plays it for a while like a person would, and takes pictures along the way:
 
   - every movie puzzle (Scene by scene, Poster puzzle, Movie grid, ...): its page, then a run
-  - the 6 arcade games
   - the 5 party games, with up to 4 pretend phones joined at once. One phone drops out part way and
     another joins late, to check nothing gets stuck waiting for someone who left
   - Ember Road (the adventure)
@@ -38,9 +37,8 @@ ACTIVITY = f"{PKG}/com.github.damontecres.wholphin.MainActivity"
 SIZE = [1920, 1080]
 random.seed(7)
 
-PUZZLES = ["SCENES", "POSTER", "GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "RIDDLE", "HIGHER_LOWER"]
+PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "HIGHER_LOWER"]
 PARTY = ["QUIZ", "CLOSEST", "FAKE_PLOT", "DRAW", "CAPTION"]
-ARCADE = ["POPCORN_POP", "REEL_RUSH", "SNACK_CATCH", "USHER_DASH", "FILM_CAN_STACK", "MATINEE_MATCH"]
 ONLY = [g for g in os.environ.get("GAMES_ONLY", "").split(",") if g]
 
 
@@ -246,39 +244,6 @@ def play_puzzle(game):
             phone_tap_something(root)
     if not over:
         shot("after-55s")
-    d.check_crash(game)
-    leave()
-
-
-def play_arcade(game):
-    entry(game, "arcade")
-    open_link(f"arcade:{game}")
-    if not press_play(game):
-        leave()
-        return
-    start = time.time()
-    shots_at = [2, 10, 22]
-    w, h = SIZE
-    while time.time() - start < 30 and not d.out_of_time():
-        t = time.time() - start
-        if shots_at and t >= shots_at[0]:
-            shots_at.pop(0)
-            shot(f"playing-{int(t)}s")
-        if MODE == "tv":
-            k = random.choice(["DPAD_LEFT", "DPAD_RIGHT", "DPAD_CENTER", "DPAD_CENTER", "DPAD_UP", "DPAD_DOWN"])
-            d.sh(f"input keyevent {'--longpress ' if k in ('DPAD_LEFT', 'DPAD_RIGHT') and random.random() < .4 else ''}{k}")
-        else:
-            x = random.choice([w // 5, w // 2, w * 4 // 5])
-            y = random.choice([h // 3, h // 2, h * 2 // 3])
-            if random.random() < .4:
-                d.sh(f"input swipe {x} {y} {x} {y} 600")
-            else:
-                d.sh(f"input tap {x} {y}")
-        time.sleep(0.35)
-    shot("after-30s")
-    # Pause (Back) and the menu it shows
-    d.key("BACK", wait=1.5)
-    shot("back-pressed")
     d.check_crash(game)
     leave()
 
@@ -715,7 +680,6 @@ def main():
     if MODE != "tv" and want("PARTY_PHONE"):
         jobs.append(("PARTY_PHONE", phone_join_screens))
     jobs += [(g, lambda g=g: play_puzzle(g)) for g in PUZZLES if want(g)]
-    jobs += [(g, lambda g=g: play_arcade(g)) for g in ARCADE if want(g)]
     if want("EMBER"):
         jobs.append(("EMBER", ember))
     for name, job in jobs:

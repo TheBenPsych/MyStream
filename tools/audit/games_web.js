@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Glowfin games robot for the web version. Opens every game the browser has (the movie puzzles and the
-// arcade games), at TV size (960x540, like Ben's TCL), computer size and phone size, plays each one for a
+// Glowfin games robot for the web version. Opens every game the browser has (the movie puzzles), at TV size (960x540, like Ben's TCL), computer size and phone size, plays each one for a
 // while by clicking answers / pressing keys like a person would, and pictures it. It notes:
 //   - javascript errors and "That game didn't start" / "Couldn't load" screens
 //   - a game screen that stops changing (stuck)
@@ -18,8 +17,7 @@ const BASE = process.argv[2] || "http://127.0.0.1:8097/";
 const OUT = process.argv[3] || "results/web";
 fs.mkdirSync(OUT, { recursive: true });
 
-const PUZZLES = ["SCENES", "POSTER", "GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "RIDDLE", "HIGHER_LOWER"];
-const ARCADE = ["POPCORN_POP", "REEL_RUSH", "SNACK_CATCH", "USHER_DASH", "FILM_CAN_STACK", "MATINEE_MATCH"];
+const PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "HIGHER_LOWER"];
 const PARTY = ["QUIZ", "FAKE_PLOT", "DRAW", "CLOSEST", "CAPTION"];
 const report = { started: new Date().toISOString(), games: [], problems: [] };
 let shots = 0;
@@ -118,42 +116,6 @@ async function playPuzzle(page, vp, key, isPhone, size) {
   if (!over) await shot(page, vp, "after-50s", isPhone);
 }
 
-async function playArcade(page, vp, key, isPhone, size) {
-  cur = { size: vp, game: key, kind: "arcade", shots: [], notes: [] };
-  report.games.push(cur);
-  await page.goto(BASE + `#/bgame/${key}`);
-  await settle(page, 8000);
-  await shot(page, vp, "game-page", isPhone);
-  await page.goto(BASE + `#/playb/${key}`);
-  await page.waitForTimeout(2500);
-  const t0 = Date.now();
-  const at = [2, 10, 22];
-  while (Date.now() - t0 < 30000) {
-    const t = (Date.now() - t0) / 1000;
-    if (at.length && t >= at[0]) { at.shift(); await shot(page, vp, `playing-${Math.round(t)}s`, isPhone); }
-    if (isPhone) {
-      const x = [0.2, 0.5, 0.8][Math.floor(Math.random() * 3)] * size.width;
-      const y = [0.35, 0.55, 0.75][Math.floor(Math.random() * 3)] * size.height;
-      await page.touchscreen.tap(x, y).catch(() => {});
-    } else {
-      const k = ["ArrowLeft", "ArrowRight", "Space", "Enter", "ArrowUp", "ArrowDown"][Math.floor(Math.random() * 6)];
-      await page.keyboard.down(k).catch(() => {});
-      await page.waitForTimeout(150 + Math.random() * 300);
-      await page.keyboard.up(k).catch(() => {});
-    }
-    if (await page.locator("#bgAgain:visible").count()) {
-      await shot(page, vp, "game-over", isPhone);
-      await page.click("#bgAgain").catch(() => {});
-      await page.waitForTimeout(1500);
-    }
-    await page.waitForTimeout(250);
-  }
-  await shot(page, vp, "after-30s", isPhone);
-  await page.keyboard.press("Escape").catch(() => {});
-  await page.waitForTimeout(800);
-  await shot(page, vp, "escape-pressed", isPhone);
-}
-
 async function run(browser, vp, size, isPhone) {
   const ctx = await browser.newContext({ viewport: size, isMobile: isPhone, hasTouch: isPhone, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
@@ -171,7 +133,6 @@ async function run(browser, vp, size, isPhone) {
   await shot(page, vp, "games", isPhone);
   for (let i = 1; i <= 3; i++) { await page.mouse.wheel(0, size.height * 0.8); await page.waitForTimeout(700); await shot(page, vp, `games-scroll-${i}`, isPhone); }
   for (const k of PUZZLES) { try { await playPuzzle(page, vp, k, isPhone, size); } catch (e) { problem(vp, k, "robot crashed", String(e).slice(0, 300)); } }
-  for (const k of ARCADE) { try { await playArcade(page, vp, k, isPhone, size); } catch (e) { problem(vp, k, "robot crashed", String(e).slice(0, 300)); } }
   // party games play on the TV: their pages should say so
   for (const k of PARTY) {
     cur = { size: vp, game: k, kind: "party page", shots: [], notes: [] };

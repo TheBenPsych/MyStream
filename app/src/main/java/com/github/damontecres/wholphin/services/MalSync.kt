@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -332,6 +333,42 @@ class MalSync
         }
 
         /**
+         * Everything on the person's MyAnimeList anime list they've watched some of: MyAnimeList id ->
+         * episodes watched (a finished show counts all its episodes). Null if not signed in.
+         * Throws [MalSignedOutException] if they need to sign in again.
+         */
+        suspend fun watchedList(userId: UUID): Map<Int, Int>? {
+            var access = accessToken(userId) ?: return null
+            val out = mutableMapOf<Int, Int>()
+            var url: String? = "$API_URL/users/@me/animelist?fields=list_status,num_episodes&limit=$LIST_PAGE&nsfw=true"
+            var pages = 0
+            while (url != null && pages < MAX_LIST_PAGES) {
+                val page =
+                    try {
+                        call(access, Request.Builder().url(url))
+                    } catch (ex: MalSignedOutException) {
+                        if (pages > 0) throw ex
+                        access = accessToken(userId, force = true) ?: return null
+                        call(access, Request.Builder().url(url))
+                    } ?: break
+                pages++
+                (page["data"] as? JsonArray).orEmpty().forEach { entry ->
+                    val e = entry as? JsonObject ?: return@forEach
+                    val node = e["node"] as? JsonObject ?: return@forEach
+                    val id = (node["id"] as? JsonPrimitive)?.intOrNull ?: return@forEach
+                    val st = e["list_status"] as? JsonObject ?: return@forEach
+                    val watched = (st["num_episodes_watched"] as? JsonPrimitive)?.intOrNull ?: 0
+                    val total = (node["num_episodes"] as? JsonPrimitive)?.intOrNull ?: 0
+                    val done = (st["status"] as? JsonPrimitive)?.contentOrNull == "completed"
+                    val count = if (done && total > 0) maxOf(watched, total) else watched
+                    if (count > 0) out[id] = count
+                }
+                url = ((page["paging"] as? JsonObject)?.get("next") as? JsonPrimitive)?.contentOrNull
+            }
+            return out
+        }
+
+        /**
          * Manga: moves the person's MyAnimeList reading entry forward to [chapter] chapters read (never back).
          * Returns true if something changed. Throws [MalSignedOutException] if they need to sign in again.
          */
@@ -397,6 +434,8 @@ class MalSync
             private const val KEY_EXPIRES = "benflix_mal_expires"
             private const val KEY_NAME = "benflix_mal_name"
             private const val VERIFIER_LENGTH = 64
+            private const val LIST_PAGE = 1000
+            private const val MAX_LIST_PAGES = 20
             private const val STATE_LENGTH = 16
             private const val DAY_MS = 24L * 60 * 60 * 1000
             private const val MONTH_SECONDS = 31L * 24 * 60 * 60
