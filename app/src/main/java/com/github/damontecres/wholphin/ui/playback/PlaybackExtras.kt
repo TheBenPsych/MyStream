@@ -32,7 +32,6 @@ import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.RemoteSubtitleInfo
 import org.jellyfin.sdk.model.api.SubtitlePlaybackMode
@@ -40,7 +39,6 @@ import org.jellyfin.sdk.model.api.request.GetEpisodesRequest
 import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
-import java.time.LocalDateTime
 import java.util.UUID
 
 /** Benflix: a few minutes before the end, wake the disk the next episode is on and ask how it will play */
@@ -76,7 +74,7 @@ internal fun PlaybackViewModel.findPreviousEpisode(item: BaseItemDto) {
     viewModelScope.launchIO {
         try {
             val previous =
-                withTimeoutOrNull(RECAP_LOOKUP_MS) {
+                withTimeoutOrNull(PREVIOUS_LOOKUP_MS) {
                     val episodes =
                         api.tvShowsApi
                             .getEpisodes(
@@ -96,45 +94,6 @@ internal fun PlaybackViewModel.findPreviousEpisode(item: BaseItemDto) {
         } catch (ex: Exception) {
             Timber.v(ex, "No previous episode")
         }
-    }
-}
-
-/**
- * Benflix: if the last episode of this show was watched more than two weeks ago,
- * a short "here's where you left off" card shows before the next one starts.
- */
-internal suspend fun PlaybackViewModel.findRecap(item: BaseItemDto): BenflixRecap? {
-    if (item.type != BaseItemKind.EPISODE) return null
-    val seriesId = item.seriesId ?: return null
-    return try {
-        withTimeoutOrNull(RECAP_LOOKUP_MS) {
-            val episodes =
-                api.tvShowsApi
-                    .getEpisodes(
-                        GetEpisodesRequest(
-                            seriesId = seriesId,
-                            userId = serverRepository.currentUser?.id,
-                            adjacentTo = item.id,
-                            fields = listOf(ItemFields.OVERVIEW),
-                            enableUserData = true,
-                        ),
-                    ).content.items
-            val index = episodes.indexOfFirst { it.id == item.id }
-            val previous = episodes.getOrNull(index - 1)?.takeIf { index > 0 } ?: return@withTimeoutOrNull null
-            val lastPlayed = previous.userData?.lastPlayedDate ?: return@withTimeoutOrNull null
-            if (lastPlayed.isAfter(LocalDateTime.now().minusDays(RECAP_AFTER_DAYS))) return@withTimeoutOrNull null
-            val label =
-                listOfNotNull(
-                    previous.parentIndexNumber?.let { "Season $it" },
-                    previous.indexNumber?.let { "Episode $it" },
-                ).joinToString(", ")
-            BenflixRecap(label = label, name = previous.name, overview = previous.overview?.takeIf { it.isNotBlank() })
-        }
-    } catch (ex: CancellationException) {
-        throw ex
-    } catch (ex: Exception) {
-        Timber.v(ex, "No recap")
-        null
     }
 }
 
@@ -258,8 +217,6 @@ internal fun PlaybackViewModel.benflixStartChecks(
                     Timber.v(ex, "Couldn't get the show")
                     null
                 } ?: return@launchIO
-            // Don't talk over the "It's been a while" card
-            while (isActive && state.value.recap != null) delay(500L)
             if (pending != null) return@launchIO
             if (checkFiller(item, BaseItem(series, false))) return@launchIO
             if (positionMs <= 0 && !shuffleSession && !isPlaylist && !item.played) checkSkipped(item, series)

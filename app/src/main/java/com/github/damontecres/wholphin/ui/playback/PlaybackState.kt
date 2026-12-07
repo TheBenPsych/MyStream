@@ -27,8 +27,6 @@ data class PlaybackState(
     val maxBitrate: Long = -1L,
     /** Benflix: show "Stay! There's a scene after the credits" */
     val afterCreditsScene: Boolean = false,
-    /** Benflix: "It's been a while" card shown before the next episode starts */
-    val recap: BenflixRecap? = null,
     /** Benflix: a similar movie offered in the corner when a movie's credits start (never autoplays) */
     val movieNext: BaseItem? = null,
     /** Benflix: the episode before this one in the show (for the player's Previous episode button), or null */
@@ -76,11 +74,4 @@ data class AnalyticsState(
 data class SubtitleSearchState(
     val status: SubtitleSearchStatus = SubtitleSearchStatus.Inactive,
     val language: String = Locale.current.language,
-)
-
-/** Benflix: what happened last time, for someone coming back to a show after a while */
-data class BenflixRecap(
-    val label: String,
-    val name: String?,
-    val overview: String?,
 )
