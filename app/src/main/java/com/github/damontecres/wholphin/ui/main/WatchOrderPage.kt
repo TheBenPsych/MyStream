@@ -296,6 +296,7 @@ class WatchOrderViewModel
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        enableTotalRecordCount = false,
                                         userId = serverRepository.currentUser?.id,
                                         includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                                         recursive = true,

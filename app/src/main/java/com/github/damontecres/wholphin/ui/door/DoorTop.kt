@@ -72,7 +72,11 @@ import com.github.damontecres.wholphin.ui.theme.BluePurpleLook
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.KidsLook
+import com.github.damontecres.wholphin.util.WholphinDispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.extensions.ticks
@@ -107,7 +111,9 @@ internal fun DoorArt(
             url = null
             return@LaunchedEffect
         }
-        val fill = with(density) { pageHeight.roundToPx() }
+        // Speed batch 1 (Ben 2026-12-06, A1): the picture only fills its box in the top right corner (ART_BOX_SHARE of
+        // the page's height), so it is loaded at that size instead of the whole page (about a third of the pixels)
+        val fill = with(density) { (if (KidsLook.on) pageHeight else pageHeight * ART_BOX_SHARE).roundToPx() }
         val backdrop = imageUrlService.getItemImageUrl(title, ImageType.BACKDROP, fillHeight = fill)
         // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture, so you know exactly
         // where you'll land. Blurry episode fix (Ben 2026-12-03): only when that picture is big enough to fill the
@@ -757,3 +763,39 @@ internal const val BOTTOM_SHADE_FROM = .42f
 /** Home on TV (Ben 2026-11-24, idea A): the rows sit low, so the bottom fade starts lower and more art shows */
 internal const val LOW_ROWS_SHADE_FROM = .54f
 private const val COVER_FADE_MS = 250
+
+/**
+ * Speed batch 1 (Ben 2026-12-06, A2): before an episode's own picture is used at the top, [DoorArt] checks how wide it
+ * is (small guide pictures look blurry). That check used to happen when you stopped on the episode, so the picture
+ * waited for it. Here every episode in the rows is checked once, quietly, when the rows arrive, so stopping on one
+ * shows its picture straight away. The answers are kept by [com.github.damontecres.wholphin.services.ImageUrlService].
+ */
+@Composable
+internal fun PrefetchEpisodeArtWidths(items: List<BaseItem>) {
+    val imageUrlService = LocalImageUrlService.current
+    val episodes =
+        remember(items) {
+            items
+                .asSequence()
+                .filter { it.type == BaseItemKind.EPISODE }
+                .mapNotNull { e ->
+                    e.data.imageTags
+                        ?.get(ImageType.PRIMARY)
+                        ?.let { e.id to it }
+                }.distinct()
+                .take(EPISODE_WIDTH_PREFETCH)
+                .toList()
+        }
+    LaunchedEffect(episodes) {
+        if (episodes.isEmpty()) return@LaunchedEffect
+        withContext(WholphinDispatchers.IO) {
+            // a few at a time, so the rows' own pictures still come first
+            episodes.chunked(EPISODE_WIDTH_AT_ONCE).forEach { group ->
+                group.map { (id, tag) -> async { imageUrlService.primaryImageWidth(id, tag) } }.awaitAll()
+            }
+        }
+    }
+}
+
+private const val EPISODE_WIDTH_PREFETCH = 40
+private const val EPISODE_WIDTH_AT_ONCE = 4

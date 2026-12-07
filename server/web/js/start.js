@@ -223,8 +223,9 @@ B.route(/^\/home$/, async (m, nav) => {
 // Glowfin Home rows: Continue watching, Next up, then Recently added, Top 10 this week, Because you
 // watched, Trending not on Glowfin, Anime airing this season and Watch it again
 B.loadHomeRows = async (nav) => {
-  const u = B.uid(), F = B.FIELDS;
-  const get = (path) => B.get(path).then((r) => B.keep(r.Items || [])).catch(() => []);
+  const u = B.uid(), F = B.ROW_FIELDS;
+  // Speed batch 1 (A3 + W3): slim rows, and Jellyfin isn't asked to count every match (no row shows a total)
+  const get = (path) => B.get(path + (path.includes("?") ? "&" : "?") + "EnableTotalRecordCount=false").then((r) => B.keep(r.Items || [])).catch(() => []);
   // Speed check 2026-11-24: the first three rows draw as soon as they're ready, and the slower rows (Top 10,
   // Just released, trending, anime) join below them when they arrive, so Home never waits for its slowest row.
   // Everything is asked for at the same time (anime airing and Because you watched used to wait their turn).
@@ -290,8 +291,8 @@ B.loadHomeRows = async (nav) => {
 
 // Kids: Picked for you (Ben's picks), then one Keep watching row with names under the pictures
 B.loadFamilyRow = async (nav, kids) => {
-  const u = B.uid(), F = B.FIELDS;
-  const get = (path) => B.get(path).then((r) => B.keep(r.Items || [])).catch(() => []);
+  const u = B.uid(), F = B.ROW_FIELDS;
+  const get = (path) => B.get(path + (path.includes("?") ? "&" : "?") + "EnableTotalRecordCount=false").then((r) => B.keep(r.Items || [])).catch(() => []);
   const [movies, eps, next] = await Promise.all([
     get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=12&Fields=${F}`),
     get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=12&Fields=${F}`).then(B.keepResume),

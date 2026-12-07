@@ -151,6 +151,7 @@ class BenflixWrappedViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = serverRepository.currentUser?.id,
                                 includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
                                 recursive = true,
@@ -182,6 +183,7 @@ class BenflixWrappedViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = serverRepository.currentUser?.id,
                                 includeItemTypes = listOf(BaseItemKind.AUDIO),
                                 recursive = true,

@@ -28,31 +28,36 @@
 </head>
 <body>
 <div id="page"></div>
-<script src="web/vendor/hls.min.js" defer></script>
+<script>
+  // Speed batch 1 (Ben 2026-12-06): what Home doesn't need loads just after the page is up (core.js, B.allLoaded)
+  window.GF_LATER = [
+    "web/vendor/hls.min.js",
+    "web/js/ask.js",
+    "web/js/player.js",
+    "web/js/lobby.js",
+    "web/js/livetv.js",
+    "web/js/search.js",
+    "web/js/games.js",
+    "web/js/bgames.js",
+    "web/js/barcade.js",
+    "web/js/btable.js",
+    "web/js/bcards.js",
+    "web/js/bpuzzles.js",
+    "web/js/music.js",
+    "web/js/reader.js",
+    "web/js/books.js",
+    "web/js/server.js",
+    "web/js/fix.js"
+  ];
+</script>
 <script src="web/js/core.js" defer></script>
 <script src="web/js/sea.js" defer></script>
 <script src="web/js/start.js" defer></script>
 <script src="web/js/title.js" defer></script>
-<script src="web/js/ask.js" defer></script>
 <script src="web/js/media.js" defer></script>
-<script src="web/js/player.js" defer></script>
-<script src="web/js/lobby.js" defer></script>
-<script src="web/js/livetv.js" defer></script>
 <script src="web/js/requests.js" defer></script>
-<script src="web/js/search.js" defer></script>
 <script src="web/js/me.js" defer></script>
-<script src="web/js/games.js" defer></script>
-<script src="web/js/bgames.js" defer></script>
-<script src="web/js/barcade.js" defer></script>
-<script src="web/js/btable.js" defer></script>
-<script src="web/js/bcards.js" defer></script>
-<script src="web/js/bpuzzles.js" defer></script>
-<script src="web/js/music.js" defer></script>
-<script src="web/js/reader.js" defer></script>
-<script src="web/js/books.js" defer></script>
 <script src="web/js/extras.js" defer></script>
-<script src="web/js/server.js" defer></script>
-<script src="web/js/fix.js" defer></script>
 <script src="web/js/doors.js" defer></script>
 <script src="web/js/nav.js" defer></script>
 <script src="web/js/pad.js" defer></script>

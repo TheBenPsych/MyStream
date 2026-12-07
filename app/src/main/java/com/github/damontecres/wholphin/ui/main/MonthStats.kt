@@ -96,6 +96,7 @@ class MonthStatsViewModel
                 api.itemsApi
                     .getItems(
                         GetItemsRequest(
+                            enableTotalRecordCount = false,
                             userId = userId,
                             includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
                             recursive = true,

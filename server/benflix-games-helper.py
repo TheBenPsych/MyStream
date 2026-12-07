@@ -1403,7 +1403,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Security-Policy", self._page_rules)
         super().end_headers()
 
-    def send(self, status, body, content_type="application/json", etag=None):
+    def send(self, status, body, content_type="application/json", etag=None, forever=False):
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
         ctype = content_type or ""
@@ -1422,7 +1422,8 @@ class Handler(BaseHTTPRequestHandler):
             and "gzip" in (self.headers.get("Accept-Encoding") or "")
             and (ctype.startswith("text/") or "json" in ctype or "javascript" in ctype or "svg" in ctype or "font/ttf" in ctype)
         ):
-            body = gzip.compress(body, 5)
+            # Speed batch 1 (W2): a web file is packed once per version, not on every ask
+            body = web.packed(etag, body) if (etag and web is not None and hasattr(web, "packed")) else gzip.compress(body, 5)
             packed = True
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -1430,7 +1431,11 @@ class Handler(BaseHTTPRequestHandler):
         if packed:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
-        if etag:
+        if etag and forever:
+            # A stamped web file (js/core.js?v=...): the stamp changes whenever the file does, so keep it for a year
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        elif etag:
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", "no-cache")
         elif ctype.startswith("image/"):
@@ -1682,6 +1687,12 @@ class Handler(BaseHTTPRequestHandler):
                 rel = path[len("/web/"):] if path.startswith("/web/") else path.lstrip("/") if path in ("/sw.js", "/manifest.webmanifest") else "index.html"
                 if path == "/favicon.ico":  # browsers ask for this for bookmarks: give them the fin
                     rel = "icons/fin-32.png"
+                if hasattr(web, "served"):
+                    # Speed batch 1 (W2): pages come with a stamp on every file they use; a stamped file is kept by the
+                    # browser until it changes. Each file is read, stamped and fingerprinted once per change.
+                    got = web.served(rel)
+                    if got:
+                        return self.send(200, got[0], got[1], etag=got[2], forever=bool(query.get("v")) and not rel.endswith(".html"))
                 found = web.file_for(rel)
                 if found:
                     with open(found[0], "rb") as f:

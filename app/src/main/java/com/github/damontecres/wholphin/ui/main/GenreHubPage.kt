@@ -130,6 +130,7 @@ class GenreHubViewModel
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     userId = userId,
                                     includeItemTypes = types,
                                     recursive = true,

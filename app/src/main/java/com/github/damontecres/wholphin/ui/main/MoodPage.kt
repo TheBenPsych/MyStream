@@ -86,6 +86,7 @@ class MoodViewModel
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     userId = userId,
                                     includeItemTypes = mood.types,
                                     recursive = true,
@@ -116,6 +117,7 @@ class MoodViewModel
                 api.itemsApi
                     .getItems(
                         GetItemsRequest(
+                            enableTotalRecordCount = false,
                             userId = userId,
                             includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                             recursive = true,

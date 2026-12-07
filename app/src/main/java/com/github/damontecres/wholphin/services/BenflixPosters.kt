@@ -259,6 +259,7 @@ class BenflixPosters
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        enableTotalRecordCount = false,
                                         userId = user,
                                         includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.BOX_SET),
                                         recursive = true,
@@ -275,6 +276,7 @@ class BenflixPosters
                                 api.itemsApi
                                     .getItems(
                                         GetItemsRequest(
+                                            enableTotalRecordCount = false,
                                             userId = user,
                                             includeItemTypes = listOf(BaseItemKind.SEASON),
                                             recursive = true,

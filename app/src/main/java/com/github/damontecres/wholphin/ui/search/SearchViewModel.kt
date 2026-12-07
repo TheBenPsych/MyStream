@@ -726,6 +726,7 @@ class SearchViewModel
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     userId = serverRepository.currentUser?.id,
                                     ids = ids,
                                     fields = SearchRowFields,

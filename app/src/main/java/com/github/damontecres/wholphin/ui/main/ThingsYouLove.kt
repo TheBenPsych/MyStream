@@ -162,6 +162,7 @@ class ThingsYouLoveViewModel
                                 api.itemsApi
                                     .getItems(
                                         GetItemsRequest(
+                                            enableTotalRecordCount = false,
                                             userId = userId,
                                             searchTerm = query.trim(),
                                             includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
@@ -214,6 +215,7 @@ class ThingsYouLoveViewModel
                 api.itemsApi
                     .getItems(
                         GetItemsRequest(
+                            enableTotalRecordCount = false,
                             userId = userId,
                             parentId = parentId,
                             includeItemTypes = types,

@@ -188,6 +188,7 @@ class LatestNextUpService
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     userId = userId,
                                     includeItemTypes = listOf(BaseItemKind.BOX_SET),
                                     recursive = true,

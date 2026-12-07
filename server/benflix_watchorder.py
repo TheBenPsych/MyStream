@@ -30,6 +30,10 @@ _tmdb_names = {}  # (kind, normalised title, year) -> {"tmdb": n, "status": n} |
 
 MINUTE = 60
 DAY = 86400
+# Speed batch 1 (Ben 2026-12-06): the person's watched marks are kept 10 minutes (reading every movie and show with
+# its watched count is the slow part), and "this title has no Watch order" is kept 6 hours
+LIBRARY_KEEP = 600
+NONE_KEEP = 6 * 3600
 
 
 def log(text):
@@ -285,7 +289,7 @@ def _library(token, user):
                     out["show_name"].setdefault(_norm(one["name"]), []).append(one)
         return out
 
-    return _cached("library", user, MINUTE, fetch)
+    return _cached("library", user, LIBRARY_KEEP, fetch)
 
 
 def _seasons(series_id, token, user):
@@ -581,13 +585,15 @@ def watch_order(item_id, token, user, is_kids):
     tmdb = int(ids["Tmdb"]) if str(ids.get("Tmdb") or "").isdigit() else None
     tvdb = int(ids["Tvdb"]) if str(ids.get("Tvdb") or "").isdigit() else None
     is_show = kind == "Series"
-    lib = _library(token, user)
+    # Speed batch 1: the whole library (with watched marks) is only read once we know this title has a Watch order
+    lib = None
     order = None
     # 1. A ready-made order (mixed movies and shows)
     made = _ready_made_for(item.get("Name") or "", item.get("ProductionYear"), is_show) or _ready_made_for(
         item.get("OriginalTitle") or "", item.get("ProductionYear"), is_show
     )
     if made:
+        lib = _library(token, user)
         order = _from_ready_made(made[0], made[1], lib, not is_kids)
     # 2. Anime: the whole franchise, MyAnimeList first
     if order is None and _specials is not None and (tmdb or tvdb):
@@ -601,6 +607,7 @@ def watch_order(item_id, token, user, is_kids):
                 if info.get("building"):
                     return {"pieces": [], "building": True}
                 if len(info.get("pieces") or []) >= 2:
+                    lib = lib or _library(token, user)
                     order = _from_anime(info, lib, token, user)
         except Exception as e:  # noqa: BLE001
             log(f"anime order for {item.get('Name')} didn't work ({e})")
@@ -608,6 +615,7 @@ def watch_order(item_id, token, user, is_kids):
     if order is None and not is_show and tmdb:
         col = _collection(tmdb)
         if col:
+            lib = lib or _library(token, user)
             order = _from_collection(col, lib)
     if order is None or len(order["pieces"]) < 2:
         return {"pieces": []}
@@ -681,10 +689,18 @@ def route(method, path, query, token, user_id, is_kids):
             log(f"what comes after {item} failed ({e})")
             return 502, {"error": str(e)}
     try:
+        with _lock:
+            none_at = _cache.get(("none", (item, is_kids)))
+        if none_at and time.time() - none_at[0] < NONE_KEEP:
+            return 200, {"pieces": []}
         answer = _cached("answer", (item, user_id), MINUTE, lambda: watch_order(item, token, user_id, is_kids))
         if answer.get("building"):
             with _lock:
                 _cache.pop(("answer", (item, user_id)), None)
+        elif not answer.get("pieces"):
+            # Most shows have no Watch order: remember that for everyone, so opening them again asks nothing
+            with _lock:
+                _cache[("none", (item, is_kids))] = (time.time(), True)
         return 200, answer
     except Exception as e:  # noqa: BLE001
         log(f"watch order for {item} failed ({e})")

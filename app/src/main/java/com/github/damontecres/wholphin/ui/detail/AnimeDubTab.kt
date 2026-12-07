@@ -74,6 +74,7 @@ class AnimeDubTabViewModel
                                 api.itemsApi
                                     .getItems(
                                         GetItemsRequest(
+                                            enableTotalRecordCount = false,
                                             userId = serverRepository.currentUser?.id,
                                             ids = batch,
                                             fields = SlimItemFields,

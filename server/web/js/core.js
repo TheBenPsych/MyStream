@@ -586,6 +586,12 @@ B.render = async () => {
     if (last && sessionStorage.getItem("benflix.picked") === last) B.pick(last);
     if (!B.me) return B.go("#/who");
   }
+  // Speed batch 1 (W1): only Home, Who's watching and signing in are ready the moment Glowfin opens. Every other place
+  // waits for the rest of Glowfin's files, which load just after (a moment, only on the first page of a visit).
+  if (B.allLoaded && !/^#\/(who|signin|home)\b/.test(hash)) {
+    await B.allLoaded;
+    if (nav !== B.nav) return;
+  }
   for (const [re, fn] of ROUTES) {
     const m = hash.slice(1).match(re);
     if (m) {
@@ -622,6 +628,24 @@ B.fail = (e) => {
   B.wireTop();
 };
 window.addEventListener("hashchange", B.render);
+// Speed batch 1 (Ben 2026-12-06, W1): the files Home doesn't need (games, music, books, the player, the Server page,
+// the Lobby...) are listed in index.html as GF_LATER and load in their usual order right after the page is up, so
+// Home isn't kept waiting for them. B.allLoaded is done once they all have.
+B.allLoaded = new Promise((done) => {
+  const list = window.GF_LATER || [];
+  if (!list.length) return done();
+  const go = () => {
+    let left = list.length;
+    list.forEach((src) => {
+      const s = document.createElement("script");
+      s.src = src; s.async = false;
+      s.onload = s.onerror = () => { if (--left === 0) done(); };
+      document.head.appendChild(s);
+    });
+  };
+  const soon = () => setTimeout(go, 50);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", soon, { once: true }); else soon();
+});
 B.q = (k) => new URLSearchParams((location.hash.split("?")[1] || "")).get(k);
 
 // ---------- "Where am I" line (Idea Box 24) ----------
@@ -837,6 +861,9 @@ B.emptyPage = (icon, title, line, buttons) => `<div class="empty-page"><span cla
 
 // ---------- cards and rows ----------
 B.FIELDS = "Overview,Genres,ProductionYear,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,DateCreated,PremiereDate,ChildCount,RecursiveItemCount,ProviderIds,Path,ParentId,Status,EndDate,AirDays,Taglines,PrimaryImageAspectRatio";
+// Speed batch 1 (Ben 2026-12-06, W3): Home's rows only ask for what a poster and the top's description show. Left out:
+// every episode counted (RecursiveItemCount, slow for Jellyfin), the file's path, taglines, air days and end dates.
+B.ROW_FIELDS = "Overview,Genres,ProductionYear,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,DateCreated,PremiereDate,ChildCount,ProviderIds,Status,PrimaryImageAspectRatio";
 B.items = {}; // id -> item, for the focus line and clicks
 B.keep = (list) => { (list || []).forEach((it) => { B.items[it.Id] = it; }); return list || []; };
 B.isNew = (it) => it.DateCreated && Date.now() - new Date(it.DateCreated) < 7 * 86400000;

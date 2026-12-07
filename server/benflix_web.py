@@ -116,6 +116,94 @@ def file_for(rel):
     return None
 
 
+# ---------- Files with version stamps (Speed batch 1, Ben 2026-12-06, W2) ----------
+# The pages (index.html and the Lobby's pages) and the style sheet are sent with a stamp after every file they use
+# (js/core.js?v=1a2b3c...). The stamp is the file's fingerprint, so it changes exactly when the file does. A browser
+# keeps a stamped file until a new stamp turns up and never asks Tower about it again; only the page itself is
+# checked on each open. Each file is read, stamped and packed once per change, not on every ask.
+
+import gzip as _gzip
+import hashlib as _hashlib
+import posixpath as _posixpath
+import re as _re
+
+_HTML_REF = _re.compile(r"""(?<=["'])((?:web/)?(?:js|css|vendor|fonts|icons|img|sounds)/[A-Za-z0-9_./-]+)(?=["'])""")
+_CSS_REF = _re.compile(r"""url\((["']?)((?:\.\./)?(?:fonts|img|icons|sounds)/[A-Za-z0-9_./-]+)\1\)""")
+_served = {}  # full path -> {"key": (mtime, size), "deps": [(full, mtime, size)], "body", "etag", "gz"}
+_served_lock = threading.Lock()
+
+
+def _key(full):
+    st = os.stat(full)
+    return st.st_mtime, st.st_size
+
+
+def _fresh(hit):
+    try:
+        return all(_key(f) == (m, z) for f, m, z in hit["deps"])
+    except OSError:
+        return False
+
+
+def served(rel):
+    """(body, content type, etag) for a web file, with the stamps filled in for pages and style sheets, or None"""
+    found = file_for(rel)
+    if not found:
+        return None
+    full, ctype = found
+    key = _key(full)
+    with _served_lock:
+        hit = _served.get(full)
+    if hit and hit["key"] == key and _fresh(hit):
+        return hit["body"], ctype, hit["etag"]
+    with open(full, "rb") as f:
+        body = f.read()
+    rel = _safe(rel or "index.html") or "index.html"
+    base = _posixpath.dirname(rel)
+    deps = []
+
+    def stamp(ref):
+        r = ref[4:] if ref.startswith("web/") else _posixpath.normpath(_posixpath.join(base, ref))
+        got = served(r)
+        if not got:
+            return ""
+        dep = file_for(r)[0]
+        deps.append((dep,) + _key(dep))
+        with _served_lock:
+            deps.extend(_served.get(dep, {}).get("deps", []))
+        return "?v=" + got[2].strip('"')[:12]
+
+    try:
+        if full.endswith(".html"):
+            text = _HTML_REF.sub(lambda m: m.group(1) + stamp(m.group(1)), body.decode("utf-8"))
+            body = text.encode("utf-8")
+        elif full.endswith(".css"):
+            text = _CSS_REF.sub(lambda m: "url(" + m.group(1) + m.group(2) + stamp(m.group(2)) + m.group(1) + ")", body.decode("utf-8"))
+            body = text.encode("utf-8")
+    except (UnicodeDecodeError, RecursionError, OSError):
+        pass
+    etag = '"' + _hashlib.sha1(body).hexdigest()[:20] + '"'
+    with _served_lock:
+        if len(_served) > 600:
+            _served.clear()
+        _served[full] = {"key": key, "deps": deps, "body": body, "etag": etag, "gz": None}
+    return body, ctype, etag
+
+
+def packed(etag, body):
+    """The gzip copy of a file, made once per version (Tower no longer packs the same file on every ask)"""
+    with _served_lock:
+        for v in _served.values():
+            if v["etag"] == etag and v["gz"] is not None:
+                return v["gz"]
+    gz = _gzip.compress(body, 6)
+    with _served_lock:
+        for v in _served.values():
+            if v["etag"] == etag:
+                v["gz"] = gz
+    return gz
+
+
 # ---------- Quick Connect ----------
 
 

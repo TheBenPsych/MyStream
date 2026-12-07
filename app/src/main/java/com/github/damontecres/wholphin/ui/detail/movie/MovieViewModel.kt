@@ -214,6 +214,7 @@ class MovieViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = serverRepository.currentUser?.id,
                                 personIds = listOf(director.id),
                                 includeItemTypes = listOf(BaseItemKind.MOVIE),

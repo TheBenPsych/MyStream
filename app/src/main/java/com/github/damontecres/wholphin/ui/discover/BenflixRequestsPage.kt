@@ -719,6 +719,7 @@ class BenflixRequestsViewModel
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     userId = userId,
                                     includeItemTypes = listOf(BaseItemKind.MOVIE),
                                     recursive = true,
@@ -735,6 +736,7 @@ class BenflixRequestsViewModel
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        enableTotalRecordCount = false,
                                         userId = userId,
                                         includeItemTypes = listOf(BaseItemKind.EPISODE),
                                         recursive = true,
@@ -753,6 +755,7 @@ class BenflixRequestsViewModel
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        enableTotalRecordCount = false,
                                         userId = userId,
                                         ids = seriesIds,
                                         fields = listOf(ItemFields.PROVIDER_IDS),
@@ -787,6 +790,7 @@ class BenflixRequestsViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 includeItemTypes = listOf(BaseItemKind.EPISODE),
                                 recursive = true,
@@ -883,6 +887,7 @@ class BenflixRequestsViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 includeItemTypes = listOf(BaseItemKind.BOX_SET),
                                 recursive = true,
