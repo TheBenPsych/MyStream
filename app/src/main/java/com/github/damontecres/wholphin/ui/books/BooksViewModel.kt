@@ -79,6 +79,7 @@ class BooksViewModel
         val books: BenflixBooks,
         private val serverRepository: com.github.damontecres.wholphin.data.ServerRepository,
         val navigationManager: NavigationManager,
+        private val diskCache: com.github.damontecres.wholphin.services.DiskCache,
     ) : ViewModel() {
         private val _state = MutableStateFlow(BooksState())
         val state: StateFlow<BooksState> = _state
@@ -111,7 +112,33 @@ class BooksViewModel
                 viewModelScope.launchIO { loadHome() }
                 return
             }
-            viewModelScope.launchIO { loadAll() }
+            viewModelScope.launchIO {
+                if (!_state.value.loaded) showSaved()
+                loadAll()
+            }
+        }
+
+        private fun diskKey() = memoryKey()?.let { "books-home-$it" }
+
+        /** Speed batch 7 (G4): after a restart, last time's Books Home from disk shows while Tower is asked again */
+        private fun showSaved() {
+            val key = diskKey() ?: return
+            val saved = diskCache.read(key, kotlinx.serialization.serializer<String>(), SAVED_MAX_AGE_MS) ?: return
+            val home =
+                try {
+                    books.homeOf(org.json.JSONObject(saved))
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Books: saved Home was unreadable")
+                    return
+                }
+            _state.update { if (it.loaded) it else it.copy(home = home, loaded = true) }
+        }
+
+        private suspend fun freshHome(): BooksHome {
+            val j = books.homeJson()
+            val home = books.homeOf(j)
+            diskKey()?.let { diskCache.write(it, kotlinx.serialization.serializer<String>(), j.toString()) }
+            return home
         }
 
         fun retry() {
@@ -121,7 +148,7 @@ class BooksViewModel
         }
 
         private suspend fun loadHome() {
-            safe { books.home() }?.let { h -> _state.update { it.copy(home = h) } }
+            safe { freshHome() }?.let { h -> _state.update { it.copy(home = h) } }
             memoryKey()?.let { key -> memory[key]?.let { (at, _) -> memory[key] = at to _state.value } }
         }
 
@@ -133,7 +160,7 @@ class BooksViewModel
                 val series = async { safe { books.series() } }
                 val home =
                     try {
-                        books.home()
+                        freshHome()
                     } catch (ex: CancellationException) {
                         throw ex
                     } catch (ex: Exception) {
@@ -225,6 +252,7 @@ class BooksViewModel
 
         companion object {
             private const val RELOAD_MS = 5 * 60_000L
+            private const val SAVED_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
 
             /** Each profile's Books page in memory for this run of the app, with when it was loaded */
             private val memory = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, BooksState>>()

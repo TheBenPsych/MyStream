@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -111,6 +112,19 @@ class ServerRepository
                 }
                 Timber.v("Changing user to ${user.name} on ${server.url}")
                 apiClient.update(baseUrl = server.url, accessToken = user.accessToken)
+                // Speed batch 8 (H3): Tower's name and version are asked at the same time as who you are, instead
+                // of after it, so Home starts one answer sooner after picking a profile
+                val sysInfoAsk =
+                    async {
+                        try {
+                            apiClient.systemApi.getPublicSystemInfo().content
+                        } catch (ex: kotlinx.coroutines.CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            Timber.w(ex, "Exception fetching public system info")
+                            null
+                        }
+                    }
                 val userDto by apiClient.userApi.getCurrentUser()
                 // Benflix: a kids account on Jellyfin (a max rating set, or named "Kids") always gets the Kids
                 // profile, like on the web. Before, signing in to it directly showed the grown-up app.
@@ -120,13 +134,8 @@ class ServerRepository
                     ProfileModes.save(context, userDto.id)
                 }
                 val updatedServer =
-                    try {
-                        val sysInfo by apiClient.systemApi.getPublicSystemInfo()
-                        server.copy(name = sysInfo.serverName, version = sysInfo.version)
-                    } catch (ex: Exception) {
-                        Timber.w(ex, "Exception fetching public system info")
-                        server
-                    }
+                    sysInfoAsk.await()?.let { sysInfo -> server.copy(name = sysInfo.serverName, version = sysInfo.version) }
+                        ?: server
                 var updatedUser =
                     user.copy(
                         id = userDto.id,

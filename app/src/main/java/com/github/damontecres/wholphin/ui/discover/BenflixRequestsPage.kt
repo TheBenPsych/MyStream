@@ -196,6 +196,7 @@ val FindGenres =
         FindGenre("Documentary", 99, 99),
     )
 
+@kotlinx.serialization.Serializable
 data class FindRow(
     val title: String,
     val items: List<DiscoverItem>,
@@ -231,6 +232,7 @@ class BenflixRequestsViewModel
         private val showArrival: com.github.damontecres.wholphin.services.ShowArrival,
         private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
         private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
+        private val diskCache: com.github.damontecres.wholphin.services.DiskCache,
     ) : ViewModel() {
         val active = seerrService.active
 
@@ -404,6 +406,10 @@ class BenflixRequestsViewModel
             if (!loadingRows.add(key)) return
             val genre = filters.genre
             val failed = AtomicBoolean(false)
+            // Speed batch 7 (G2): last time's shelves (up to a day old) show at once while the fresh ones load
+            val fromDisk = AtomicBoolean(false)
+            val diskKey = "find-${serverRepository.currentUser?.id}-$key"
+            val rowsSerializer = kotlinx.serialization.builtins.ListSerializer(FindRow.serializer())
 
             // Benflix: Japanese anime belongs on the Anime tab, not mixed into Movies and Shows
             fun clean(row: FindRow): FindRow =
@@ -432,6 +438,10 @@ class BenflixRequestsViewModel
                         val titles = listOf("Results", "More results", "Even more")
                         done(pages.mapIndexed { i, items -> FindRow(titles[i], items.orEmpty()) })
                         return@launch
+                    }
+                    diskCache.read(diskKey, rowsSerializer, FIND_SAVED_MS)?.takeIf { it.isNotEmpty() }?.let { saved ->
+                        _rows.update { if (it.containsKey(key)) it else it + (key to saved) }
+                        fromDisk.set(true)
                     }
                     val today = LocalDate.now().toString()
                     val movieGenre = genre?.movieId?.toString()
@@ -601,12 +611,13 @@ class BenflixRequestsViewModel
                                                 ready[i] = row
                                                 ready.takeWhile { it != null }.filterNotNull()
                                             }
-                                        if (shown.isNotEmpty() && shown.size < jobs.size) _rows.update { it + (key to shown) }
+                                        if (!fromDisk.get() && shown.isNotEmpty() && shown.size < jobs.size) _rows.update { it + (key to shown) }
                                     }
                                 }
                             }.awaitAll()
                         }.map { clean(it) }
                     done(rows)
+                    if (!failed.get() && rows.any { it.items.isNotEmpty() }) diskCache.write(diskKey, rowsSerializer, rows)
                 }.invokeOnCompletion {
                     loadingRows.remove(key)
                     // Stopped part way: the half-loaded shelf is loaded again next time
@@ -1571,6 +1582,8 @@ class BenflixRequestsViewModel
         }
 
         companion object {
+            private const val FIND_SAVED_MS = 24L * 60 * 60 * 1000
+
             /** Benflix: how many requests the list shows (all the waiting ones come on top of these) */
             private const val RECENT_MAX = 150
             private const val MINE_MAX = 200

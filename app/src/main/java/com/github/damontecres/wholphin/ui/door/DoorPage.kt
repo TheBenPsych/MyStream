@@ -303,6 +303,7 @@ internal fun WideDoor(
             if (item == null) return@collectLatest
             if (shown != null) delay(REST_DELAY_MS)
             shown = item
+            viewModel.rested(item)
         }
     }
     // Before anything is focused (or on a touch screen), describe the first poster

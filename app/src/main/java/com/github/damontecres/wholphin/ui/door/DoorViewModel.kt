@@ -113,9 +113,16 @@ class DoorViewModel
         private val diskCache: com.github.damontecres.wholphin.services.DiskCache,
         @param:dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
         val navigationManager: NavigationManager,
+        private val detailsPrefetch: com.github.damontecres.wholphin.services.DetailsPrefetch,
     ) : ViewModel() {
         private val _state = MutableStateFlow(DoorPageState())
         val state: StateFlow<DoorPageState> = _state
+
+        /**
+         * Speed batch 6 (F1): resting on a movie or show gets its title page's details ready, so pressing OK opens
+         * the page without waiting (this head start had been unplugged in the redesign)
+         */
+        fun rested(item: BaseItem) = detailsPrefetch.prefetch(viewModelScope, item.id, item.type)
 
         /** Which poster had focus, so coming back to the door lands on it again */
         var focusedRow: String? = null
@@ -852,6 +859,7 @@ class DoorViewModel
         suspend fun everything(
             door: BenflixDoor,
             movies: Boolean = door == BenflixDoor.MOVIES,
+            firstPage: Boolean = false,
         ): List<BaseItem> {
             val userId = serverRepository.currentUser?.id ?: return emptyList()
             val libs = libraries()
@@ -862,6 +870,7 @@ class DoorViewModel
                     movies -> libs.ofKind(LibraryKind.MOVIES) + libs.ofKind(LibraryKind.STANDUP)
                     else -> libs.showLibraries()
                 }
+            if (firstPage) return data.everything(userId, parents, type, limit = FIRST_PAGE)
             return data.everything(userId, parents, type).also { data.keepList(listKey("all-${door.name}-$movies"), it) }
         }
 
@@ -973,6 +982,8 @@ class DoorViewModel
         }
 
         companion object {
+            private const val FIRST_PAGE = 100
+
             const val KEEP = "keep"
             const val MY_LIST = "mylist"
 

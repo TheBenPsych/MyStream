@@ -613,6 +613,16 @@ class SearchViewModel
                                 quietly("plain words") { PlainWordsQuery.search(api, serverRepository.currentUser?.id, words) }
                             }
                         val byScore = compareBy<BaseItem> { SearchRelevance.score(it, query) }
+                        // Speed batch 7 (G3): names already on the device show at once; Tower's answer swaps in after
+                        val local =
+                            FuzzyTitles
+                                .instant(serverRepository.currentUser?.id, query, titleTypes)
+                                .map { BaseItem(it, false) }
+                        if (local.isNotEmpty() && query == typedQuery) {
+                            _state.update {
+                                it.copy(combinedResults = SearchResult.Success(local.sortedWith(byScore)), didYouMean = null, plainWords = null)
+                            }
+                        }
                         val titles = if (titleTypes.isEmpty()) emptyList() else find(query, titleTypes, SearchRowFields)
                         if (titles.isNotEmpty()) {
                             // First look: the movies and shows, in the same order they will end up in

@@ -59,6 +59,7 @@ class LatestNextUpService
         ): List<BaseItem> {
             val request =
                 GetResumeItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     fields = SlimItemFields,
                     limit = limit,
@@ -92,6 +93,7 @@ class LatestNextUpService
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                imageTypeLimit = 1,
                                 userId = userId,
                                 includeItemTypes = listOf(BaseItemKind.EPISODE),
                                 recursive = true,
@@ -116,6 +118,7 @@ class LatestNextUpService
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        imageTypeLimit = 1,
                                         userId = userId,
                                         parentId = seriesId,
                                         includeItemTypes = listOf(BaseItemKind.EPISODE),
@@ -131,6 +134,7 @@ class LatestNextUpService
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        imageTypeLimit = 1,
                                         userId = userId,
                                         parentId = seriesId,
                                         includeItemTypes = listOf(BaseItemKind.EPISODE),
@@ -164,6 +168,7 @@ class LatestNextUpService
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                imageTypeLimit = 1,
                                 userId = userId,
                                 includeItemTypes = listOf(BaseItemKind.MOVIE),
                                 recursive = true,

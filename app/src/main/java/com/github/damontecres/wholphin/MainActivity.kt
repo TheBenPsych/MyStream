@@ -14,7 +14,9 @@ import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -375,40 +377,9 @@ class MainActivity : AppCompatActivity() {
                                                     screensaverService = screensaverService,
                                                     modifier = Modifier.fillMaxSize(),
                                                 )
-                                                com.github.damontecres.wholphin.ui.theme.LateNightLookLayer(
-                                                    prefs = appPreferences.benflixPreferences,
-                                                    currentDestination = navigationManager.backStack.lastOrNull(),
-                                                )
-                                                // Benflix: Kids bedtime (only when a parent PIN is set)
-                                                com.github.damontecres.wholphin.ui.main.BedtimeLayer(
-                                                    currentDestination = navigationManager.backStack.lastOrNull(),
-                                                )
-                                                // Benflix: pop-up messages from Ben
-                                                com.github.damontecres.wholphin.ui.main.MessageLayer(
-                                                    currentDestination = navigationManager.backStack.lastOrNull(),
-                                                )
-                                                // Benflix: "Benflix got better" once this TV or phone is a few days behind
-                                                com.github.damontecres.wholphin.ui.main.UpdateReadyLayer(
-                                                    currentDestination = navigationManager.backStack.lastOrNull(),
-                                                )
-                                                // Benflix: "Your request is here!"
-                                                com.github.damontecres.wholphin.ui.main.RequestArrivedLayer(
-                                                    currentDestination = navigationManager.backStack.lastOrNull(),
-                                                )
-                                                // Benflix notices: the 7-second corner card and the white pill
-                                                BenflixNoticeLayer(
-                                                    currentDestination = navigationManager.backStack.lastOrNull(),
-                                                )
-                                                // Benflix: Ben's auto "Couldn't find it" check (people are told on Home)
-                                                com.github.damontecres.wholphin.ui.main
-                                                    .CantFindLayer()
-                                                // Benflix Wrapped (December)
-                                                com.github.damontecres.wholphin.ui.main.BenflixWrappedLayer(
-                                                    currentDestination = navigationManager.backStack.lastOrNull(),
-                                                )
-                                                // Benflix: YouTube trailers play in a pop-up inside the app
-                                                com.github.damontecres.wholphin.ui.components
-                                                    .YouTubeTrailerLayer()
+                                                // Speed batch 3 (C7): the layers on top read the open page in their own
+                                                // small part, so changing page doesn't redraw everything around them
+                                                TopLayers(navigationManager, appPreferences.benflixPreferences)
                                                 // Benflix: friendly screen while the server is down
                                                 com.github.damontecres.wholphin.ui.main
                                                     .ServerNapLayer()
@@ -880,3 +851,46 @@ private const val UPDATE_CHECK_DELAY_MS = 8_000L
 
 /** The remote buttons that mean "OK" */
 private val OK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+
+/** Speed batch 3 (C7): the notices and pop-up layers, reading the open page once, in their own redraw scope */
+@Composable
+private fun BoxScope.TopLayers(
+    navigationManager: NavigationManager,
+    benflixPreferences: com.github.damontecres.wholphin.preferences.BenflixPreferences,
+) {
+    val dest = navigationManager.backStack.lastOrNull()
+    com.github.damontecres.wholphin.ui.theme.LateNightLookLayer(
+        prefs = benflixPreferences,
+        currentDestination = dest,
+    )
+    // Benflix: Kids bedtime (only when a parent PIN is set)
+    com.github.damontecres.wholphin.ui.main.BedtimeLayer(
+        currentDestination = dest,
+    )
+    // Benflix: pop-up messages from Ben
+    com.github.damontecres.wholphin.ui.main.MessageLayer(
+        currentDestination = dest,
+    )
+    // Benflix: "Benflix got better" once this TV or phone is a few days behind
+    com.github.damontecres.wholphin.ui.main.UpdateReadyLayer(
+        currentDestination = dest,
+    )
+    // Benflix: "Your request is here!"
+    com.github.damontecres.wholphin.ui.main.RequestArrivedLayer(
+        currentDestination = dest,
+    )
+    // Benflix notices: the 7-second corner card and the white pill
+    BenflixNoticeLayer(
+        currentDestination = dest,
+    )
+    // Benflix: Ben's auto "Couldn't find it" check (people are told on Home)
+    com.github.damontecres.wholphin.ui.main
+        .CantFindLayer()
+    // Benflix Wrapped (December)
+    com.github.damontecres.wholphin.ui.main.BenflixWrappedLayer(
+        currentDestination = dest,
+    )
+    // Benflix: YouTube trailers play in a pop-up inside the app
+    com.github.damontecres.wholphin.ui.components
+        .YouTubeTrailerLayer()
+}

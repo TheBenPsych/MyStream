@@ -22,6 +22,7 @@ import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
@@ -93,6 +94,7 @@ class DoorDataService
                 api.itemsApi
                     .getResumeItems(
                         GetResumeItemsRequest(
+                            imageTypeLimit = 1,
                             userId = userId,
                             fields = SlimItemFields,
                             limit = ROW,
@@ -116,6 +118,7 @@ class DoorDataService
                             api.itemsApi
                                 .getResumeItems(
                                     GetResumeItemsRequest(
+                                        imageTypeLimit = 1,
                                         userId = userId,
                                         fields = SlimItemFields,
                                         limit = ROW,
@@ -133,6 +136,7 @@ class DoorDataService
                             api.tvShowsApi
                                 .getNextUp(
                                     GetNextUpRequest(
+                                        imageTypeLimit = 1,
                                         userId = userId,
                                         fields = SlimItemFields,
                                         limit = ROW,
@@ -161,6 +165,7 @@ class DoorDataService
         ): List<BaseItem> =
             items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     includeItemTypes = listOf(type),
                     recursive = true,
@@ -212,6 +217,7 @@ class DoorDataService
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        imageTypeLimit = 1,
                                         enableTotalRecordCount = false,
                                         userId = userId,
                                         ids = ids,
@@ -233,6 +239,7 @@ class DoorDataService
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     parentId = parentId,
                     includeItemTypes = listOf(type),
@@ -255,6 +262,7 @@ class DoorDataService
             val since = LocalDateTime.now().minusDays(NEW_EPISODE_DAYS)
             return items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     ids = seriesIds,
                     fields = SlimItemFields,
@@ -305,6 +313,7 @@ class DoorDataService
                 safe {
                     items(
                         GetItemsRequest(
+                            imageTypeLimit = 1,
                             userId = userId,
                             includeItemTypes = listOf(type),
                             recursive = true,
@@ -424,6 +433,37 @@ class DoorDataService
             }
 
         /**
+         * Speed batch 4 (D4): Jellyfin's "similar titles" is one of its slowest answers, and Because you watched /
+         * Because you loved asked it up to 4 times in a row on every visit. The answer for a title hardly changes,
+         * so it's kept for 6 hours per profile. What's shown is still filtered fresh each time.
+         */
+        private val similarKept = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<BaseItemDto>>>()
+
+        private suspend fun similarTo(
+            userId: UUID,
+            itemId: UUID,
+        ): List<BaseItemDto> {
+            val key = "$userId|$itemId"
+            val now = System.currentTimeMillis()
+            similarKept[key]?.let { (at, list) -> if (now - at < SIMILAR_KEEP_MS) return list }
+            val list =
+                safe {
+                    api.libraryApi
+                        .getSimilarItems(
+                            GetSimilarItemsRequest(
+                                userId = userId,
+                                itemId = itemId,
+                                fields = SlimItemFields,
+                                limit = ROW,
+                            ),
+                        ).content.items
+                }
+            // Only answers that worked are kept (safe gives an empty list on a failure)
+            if (list.isNotEmpty()) similarKept[key] = now to list
+            return list
+        }
+
+        /**
          * "Because you loved X" (Ben 2026-11-21): titles like one this person pressed "Love it" on
          * (liked and in My List). A different loved title each time the page loads. Returns its name and the row.
          */
@@ -457,19 +497,9 @@ class DoorDataService
                     .take(BECAUSE_TRIES)
             for ((id, name) in sources) {
                 val similar =
-                    safe {
-                        api.libraryApi
-                            .getSimilarItems(
-                                GetSimilarItemsRequest(
-                                    userId = userId,
-                                    itemId = id,
-                                    fields = SlimItemFields,
-                                    limit = ROW,
-                                ),
-                            ).content.items
-                            .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
-                            .map { BaseItem(it) }
-                    }
+                    similarTo(userId, id)
+                        .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
+                        .map { BaseItem(it) }
                 if (similar.size >= BECAUSE_MIN) return name to similar
             }
             return null
@@ -517,19 +547,9 @@ class DoorDataService
                     .take(BECAUSE_TRIES)
             for ((id, name) in sources) {
                 val similar =
-                    safe {
-                        api.libraryApi
-                            .getSimilarItems(
-                                GetSimilarItemsRequest(
-                                    userId = userId,
-                                    itemId = id,
-                                    fields = SlimItemFields,
-                                    limit = ROW,
-                                ),
-                            ).content.items
-                            .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
-                            .map { BaseItem(it) }
-                    }
+                    similarTo(userId, id)
+                        .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
+                        .map { BaseItem(it) }
                 if (similar.size >= BECAUSE_MIN) return name to similar
             }
             return null
@@ -541,6 +561,7 @@ class DoorDataService
                 api.itemsApi
                     .getResumeItems(
                         GetResumeItemsRequest(
+                            imageTypeLimit = 1,
                             userId = userId,
                             fields = SlimItemFields,
                             limit = ROW,
@@ -560,6 +581,7 @@ class DoorDataService
                 api.tvShowsApi
                     .getNextUp(
                         GetNextUpRequest(
+                            imageTypeLimit = 1,
                             userId = userId,
                             fields = SlimItemFields,
                             limit = ROW,
@@ -592,6 +614,7 @@ class DoorDataService
                     async {
                         fromLibraries(movieLibs) { parentId ->
                             GetItemsRequest(
+                                imageTypeLimit = 1,
                                 userId = userId,
                                 parentId = parentId,
                                 includeItemTypes = listOf(BaseItemKind.MOVIE),
@@ -647,6 +670,7 @@ class DoorDataService
                         val byId =
                             items(
                                 GetItemsRequest(
+                                    imageTypeLimit = 1,
                                     userId = userId,
                                     ids = newest.map { it.first },
                                     fields = SlimItemFields,
@@ -666,9 +690,12 @@ class DoorDataService
             userId: UUID,
             parentIds: List<UUID>,
             type: BaseItemKind,
+            // Speed batch 4 (D2): the first screenful can be asked on its own so the grid draws before the whole list arrives
+            limit: Int = EVERYTHING_LIMIT,
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     parentId = parentId,
                     includeItemTypes = listOf(type),
@@ -691,6 +718,7 @@ class DoorDataService
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     parentId = parentId,
                     includeItemTypes = listOf(BaseItemKind.SERIES),
@@ -714,6 +742,7 @@ class DoorDataService
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     parentId = parentId,
                     includeItemTypes = listOf(type),
@@ -733,6 +762,7 @@ class DoorDataService
         suspend fun watchAgain(userId: UUID): List<BaseItem> =
             items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                     recursive = true,
@@ -833,6 +863,7 @@ class DoorDataService
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     parentId = parentId,
                     includeItemTypes = listOf(type),
@@ -856,6 +887,7 @@ class DoorDataService
         ): List<BaseItem> =
             items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     includeItemTypes = listOf(type),
                     recursive = true,
@@ -898,6 +930,7 @@ class DoorDataService
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     parentId = parentId,
                     includeItemTypes = listOf(BaseItemKind.SERIES, BaseItemKind.MOVIE),
@@ -920,6 +953,7 @@ class DoorDataService
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     parentId = parentId,
                     includeItemTypes = listOf(type),
@@ -931,7 +965,7 @@ class DoorDataService
                         listOf(ItemFields.SORT_NAME, ItemFields.DATE_CREATED, ItemFields.DATE_LAST_MEDIA_ADDED) +
                             if (type == BaseItemKind.SERIES) listOf(ItemFields.RECURSIVE_ITEM_COUNT) else emptyList(),
                     enableUserData = true,
-                    limit = EVERYTHING_LIMIT,
+                    limit = limit,
                 )
             }
 
@@ -942,6 +976,7 @@ class DoorDataService
         suspend fun boxSets(userId: UUID): List<BaseItem> =
             items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     includeItemTypes = listOf(BaseItemKind.BOX_SET),
                     recursive = true,
@@ -1007,6 +1042,7 @@ class DoorDataService
         suspend fun kidsPicks(userId: UUID): List<BaseItem> =
             items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     tags = listOf(KidsMode.PICK_TAG),
                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
@@ -1025,6 +1061,7 @@ class DoorDataService
         ): List<BaseItem> =
             items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                     recursive = true,
@@ -1230,6 +1267,7 @@ class DoorDataService
             /** How long a big grid's list is shown from memory before it must be asked for again */
             private const val KEEP_MS = 10 * 60_000L
             private const val BECAUSE_TRIES = 4
+            private const val SIMILAR_KEEP_MS = 6 * 60 * 60_000L
             private const val HISTORY_MAX = 120
             private const val BECAUSE_MIN = 5
 
