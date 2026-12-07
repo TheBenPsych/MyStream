@@ -226,7 +226,7 @@ private fun KidsGamesRows(viewModel: KidsGamesViewModel = hiltViewModel()) {
                         // Calm D3 (Ben 2026-12-02): Big kids is gone, so a game is simply on or off for Kids
                         add("On for Kids" to { viewModel.set(game, kids = true, reset = false, onDone = done) })
                         add("Not on Kids" to { viewModel.set(game, kids = false, reset = false, onDone = done) })
-                        if (game.chosen) add("Follow its age rating" to { viewModel.set(game, null, null, reset = true, onDone = done) })
+                        if (game.chosen) add("Follow its age rating" to { viewModel.set(game, null, reset = true, onDone = done) })
                     }
                 choices.forEach { (label, action) ->
                     Button(
