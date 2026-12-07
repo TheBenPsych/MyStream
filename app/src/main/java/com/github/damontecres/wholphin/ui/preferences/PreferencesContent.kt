@@ -599,8 +599,8 @@ fun PreferencesContent(
                                         }
                                     }
 
-                                    AppPreference.AniListTracking -> {
-                                        com.github.damontecres.wholphin.ui.main.AniListSetting(
+                                    AppPreference.AnimeListPref -> {
+                                        com.github.damontecres.wholphin.ui.main.AnimeListSetting(
                                             title = stringResource(pref.title),
                                             modifier = focusModifier,
                                             interactionSource = interactionSource,
@@ -625,14 +625,6 @@ fun PreferencesContent(
 
                                     AppPreference.OmdbKey -> {
                                         OmdbKeySetting(
-                                            title = stringResource(pref.title),
-                                            modifier = focusModifier,
-                                            interactionSource = interactionSource,
-                                        )
-                                    }
-
-                                    AppPreference.MalTracking -> {
-                                        com.github.damontecres.wholphin.ui.main.MalSetting(
                                             title = stringResource(pref.title),
                                             modifier = focusModifier,
                                             interactionSource = interactionSource,

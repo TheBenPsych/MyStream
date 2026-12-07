@@ -1051,15 +1051,10 @@ sealed interface AppPreference<Pref, T> {
                 title = R.string.benflix_parent_pin,
             )
 
-        /** Benflix: tick off finished anime on the person's own AniList account */
-        val AniListTracking =
+        /** Glowfin: the one Anime list line (MyAnimeList first, AniList an extra inside it) */
+        val AnimeListPref =
             AppClickablePreference<AppPreferences>(
-                title = R.string.benflix_anilist_tracking,
-            )
-
-        val MalTracking =
-            AppClickablePreference<AppPreferences>(
-                title = R.string.benflix_mal_tracking,
+                title = R.string.benflix_anime_list,
             )
 
         /** Benflix: which app plays YouTube trailers on this device (saved on the device, see TrailerApps) */
@@ -1381,8 +1376,7 @@ val basicPreferences =
                     AppPreference.ProfileColor,
                     AppPreference.ThingsYouLovePref,
                     AppPreference.HiddenGenresPref,
-                    AppPreference.AniListTracking,
-                    AppPreference.MalTracking,
+                    AppPreference.AnimeListPref,
                     AppPreference.UserInterfaceLanguage,
                     AppPreference.ResumeTimer,
                     AppPreference.SignInAuto,

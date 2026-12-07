@@ -883,11 +883,17 @@ class AniListService
         }
 
         /** The MyAnimeList number of an AniList entry, or null if MyAnimeList doesn't have it */
-        internal suspend fun malIdOf(id: Int): Int? =
-            query("query (\$id: Int) { Media(id: \$id, type: ANIME) { idMal } }", vars { put("id", id) })
-                ?.obj("Media")
-                ?.int("idMal")
-                ?.takeIf { it > 0 }
+        internal suspend fun malIdOf(id: Int): Int? {
+            val cacheName = "anilist-mal-$id"
+            diskCache.read(cacheName, ListSerializer(Int.serializer()), WEEK_MS)?.let { return it.firstOrNull()?.takeIf { m -> m > 0 } }
+            val found =
+                query("query (\$id: Int) { Media(id: \$id, type: ANIME) { idMal } }", vars { put("id", id) })
+                    ?.obj("Media")
+                    ?.int("idMal")
+                    ?.takeIf { it > 0 }
+            if (found != null) diskCache.write(cacheName, ListSerializer(Int.serializer()), listOf(found))
+            return found
+        }
 
         /** AniList's next season of a show (its TV sequel) and how many episodes an entry has */
         internal suspend fun sequelOf(id: Int): Pair<Int?, Int?> {
