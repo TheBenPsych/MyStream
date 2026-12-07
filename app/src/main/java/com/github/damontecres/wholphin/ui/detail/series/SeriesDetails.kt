@@ -55,7 +55,11 @@ fun SeriesDetails(
 ) {
     val context = LocalContext.current
 
-    remember(startEpisodeId) { com.github.damontecres.wholphin.services.ClickedEpisode.take(startEpisodeId)?.let(viewModel::startFrom) }
+    remember(startEpisodeId) {
+        com.github.damontecres.wholphin.services.ClickedEpisode
+            .take(startEpisodeId)
+            ?.let(viewModel::startFrom)
+    }
     val state by viewModel.state.collectAsState()
     val playlistState by playlistViewModel.playlistState.collectAsState()
 

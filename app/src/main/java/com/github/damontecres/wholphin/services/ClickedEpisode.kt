@@ -26,8 +26,7 @@ object ClickedEpisode {
     /** The episode remembered for [episodeId] (the one in the show page's address), if any */
     fun take(episodeId: UUID?): BaseItemDto? = episodeId?.let { synchronized(clicked) { clicked[it] } }
 
-    fun isPartWay(episode: BaseItemDto): Boolean =
-        episode.userData?.played != true && (episode.userData?.playbackPositionTicks ?: 0L) > 0L
+    fun isPartWay(episode: BaseItemDto): Boolean = episode.userData?.played != true && (episode.userData?.playbackPositionTicks ?: 0L) > 0L
 
     /** "Resume S2 · E5", "Play S2 · E6", "Play Mugen Train" (a movie in Specials); null when it can't tell */
     fun playLabel(episode: BaseItemDto): String? {
