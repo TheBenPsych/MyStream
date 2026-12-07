@@ -690,8 +690,6 @@ class DoorDataService
             userId: UUID,
             parentIds: List<UUID>,
             type: BaseItemKind,
-            // Speed batch 4 (D2): the first screenful can be asked on its own so the grid draws before the whole list arrives
-            limit: Int = EVERYTHING_LIMIT,
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
@@ -950,6 +948,8 @@ class DoorDataService
             userId: UUID,
             parentIds: List<UUID>,
             type: BaseItemKind,
+            // Speed batch 4 (D2): the first screenful can be asked on its own so the grid draws before the whole list
+            limit: Int = EVERYTHING_LIMIT,
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
