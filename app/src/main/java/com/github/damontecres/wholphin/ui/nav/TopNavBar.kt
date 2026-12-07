@@ -98,7 +98,7 @@ fun Destination.isMusicHero(): Boolean =
         (this is Destination.MusicList && (kind == "liked" || kind == "mix" || kind == "songs"))
 
 /**
- * The Benflix logo (redesign): four soft door-colour squares and "Benflix". Kids, Big kids and Guest show a
+ * The Benflix logo (redesign): four soft door-colour squares and "Benflix". Kids show a
  * badge next to it in the top bar instead (Redesign 2, section 11), so the logo itself stays the same for everyone.
  */
 @Composable

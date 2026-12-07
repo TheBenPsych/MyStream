@@ -1085,7 +1085,7 @@ sealed interface AppPreference<Pref, T> {
                 title = R.string.glowfin_phone_alerts,
             )
 
-        /** Benflix: Big kids tile, Guest tile and what Kids watched this week */
+        /** Benflix: what Kids watched this week */
         val ParentalMore =
             AppClickablePreference<AppPreferences>(
                 title = R.string.benflix_parental_more,
@@ -1501,19 +1501,6 @@ val basicPreferences =
                 },
         ),
     )
-
-/**
- * Benflix: the only settings Guest sees. A visitor gets the watching basics (subtitle style, audio and
- * subtitle language, autoplay, skip buttons) and Help, but nothing that changes the owner's profile,
- * Parental controls, Quick Connect, the Server page, Advanced or app updates.
- */
-val guestPreferences: Set<AppPreference<AppPreferences, out Any?>> =
-    buildSet {
-        addAll(basicPreferences.first { it.title == R.string.benflix_settings_watching }.preferences)
-        addAll(basicPreferences.first { it.title == R.string.benflix_settings_picture }.preferences)
-        add(AppPreference.HowToUse)
-        add(AppPreference.InstalledVersion)
-    }
 
 private val ExoPlayerSettings =
     listOf(

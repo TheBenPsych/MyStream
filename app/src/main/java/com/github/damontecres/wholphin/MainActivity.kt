@@ -195,7 +195,7 @@ class MainActivity : AppCompatActivity() {
             .load(this)
         com.github.damontecres.wholphin.services.ChannelPrefs
             .load(this)
-        // Benflix safety: Kids, Big kids and Guest come back from this device before anything is drawn. The sign-in
+        // Benflix safety: Kids come back from this device before anything is drawn. The sign-in
         // check that follows turns them off again if the saved one was for someone else.
         com.github.damontecres.wholphin.services.ProfileModes
             .restoreEarly(this)

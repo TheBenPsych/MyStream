@@ -35,7 +35,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.LibraryKind
 import com.github.damontecres.wholphin.ui.games.puzzles.lookAlikes
@@ -156,7 +155,6 @@ class DailyRiddleViewModel
         private fun bestKey(): String {
             val profile =
                 when {
-                    GuestMode.isActive -> "guest"
                     KidsMode.isActive -> "kids_${serverRepository.currentUser?.id}"
                     else -> serverRepository.currentUser?.id?.toString() ?: "guest"
                 }

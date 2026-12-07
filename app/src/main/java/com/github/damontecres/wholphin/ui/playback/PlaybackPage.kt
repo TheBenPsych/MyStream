@@ -218,8 +218,7 @@ fun PlaybackPageContent(
     // Benflix (Idea Box 25): "Also counts for" is for the main profile (Jellyfin only lets an admin save someone else's spot)
     val canAlsoCount =
         userDto?.policy?.isAdministrator == true &&
-            !com.github.damontecres.wholphin.services.KidsMode.isActive &&
-            !com.github.damontecres.wholphin.services.GuestMode.isActive
+            !com.github.damontecres.wholphin.services.KidsMode.isActive
     LaunchedEffect(canAlsoCount) { if (canAlsoCount) viewModel.loadAlsoCountsFamily() }
 
     var showDebugInfo by remember { mutableStateOf(prefs.showDebugInfo) }

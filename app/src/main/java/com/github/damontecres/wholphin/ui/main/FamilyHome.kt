@@ -40,7 +40,6 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
 import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
@@ -54,11 +53,9 @@ import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 
 /**
- * Glowfin Kids and Guest Homes (Ben's pick K1, ui-17, 18 Nov 2026). Easy mode is gone.
+ * Glowfin Kids Home (Ben's pick K1, ui-17, 18 Nov 2026). Easy mode and Guest are gone.
  * - Kids: "Hi there! What do you want to watch?" (no names: Kids is shared by every kid on the TV), three big
  *   round buttons (Movies lilac, Shows sky blue, Games mint), then one Keep watching row ("Picked for you" first).
- * - Guest: the normal Glowfin look, "Welcome!", a Guest tag, "Nothing you watch is saved", then Popular here
- *   and Recently added. No Keep watching, news, requests or My List.
  */
 enum class FamilyKind { KIDS, }
 
@@ -69,7 +66,7 @@ fun familyKindNow(): FamilyKind? =
         else -> null
     }
 
-/** One picture in a Kids or Guest row: the name always shows under it */
+/** One picture in a Kids row: the name always shows under it */
 data class FamilyCard(
     val id: String,
     val title: String,
@@ -79,14 +76,12 @@ data class FamilyCard(
     val item: com.github.damontecres.wholphin.data.model.BaseItem? = null,
 )
 
-/** What the Kids and Guest Homes show, for one profile ([key] says whose) */
+/** What the Kids Homes show, for one profile ([key] says whose) */
 data class FamilyHomeData(
     val key: String = "",
     val cards: List<FamilyCard> = emptyList(),
     /** Kids only (Idea Box 25): titles Ben put on the Kids home, shown first as "Picked for you" */
     val picks: List<FamilyCard> = emptyList(),
-    /** Guest only (ui-17): the newest movies and shows, under Popular here */
-    val recent: List<FamilyCard> = emptyList(),
     val lines: Map<BenflixDoor, String> = emptyMap(),
     val loaded: Boolean = false,
 )
@@ -176,59 +171,6 @@ fun KidsHome(
                 cards = rest,
                 empty = if (data.loaded) "Nothing started yet. Pick Movies or Shows to find something fun!" else null,
                 posterHeight = if (wide) 150.dp else 140.dp,
-                onCard = onCard,
-                onFocus = { focus.raw = it },
-            )
-        }
-    }
-}
-
-/** The Guest Home (ui-17): normal look, nothing saved. [firstFocus] goes on the first poster. */
-@Composable
-fun GuestHome(
-    data: FamilyHomeData,
-    wide: Boolean,
-    firstFocus: FocusRequester,
-    onCard: (FamilyCard) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val focus = rememberFamilyFocus()
-    FamilyArt(wide = wide, focus = focus)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(if (wide) 22.dp else 16.dp),
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = if (wide) 8.dp else 0.dp,
-                    end = if (wide) 24.dp else 8.dp,
-                    top = if (wide) 24.dp else 8.dp,
-                    bottom = 24.dp,
-                ),
-    ) {
-        FamilyHeader(
-            title = "Welcome!",
-            line = "Watch anything here. Nothing you watch is saved.",
-            wide = wide,
-            tag = "Guest",
-        )
-        val height = if (wide) 165.dp else 140.dp
-        FamilyRow(
-            title = "Popular here",
-            cards = data.cards,
-            empty = if (data.loaded) "Pick Movies or Shows to find something to watch." else null,
-            posterHeight = height,
-            firstFocus = firstFocus,
-            onCard = onCard,
-            onFocus = { focus.raw = it },
-        )
-        if (data.recent.isNotEmpty()) {
-            FamilyRow(
-                title = "Recently added",
-                cards = data.recent,
-                posterHeight = height,
-                firstFocus = if (data.cards.isEmpty()) firstFocus else null,
                 onCard = onCard,
                 onFocus = { focus.raw = it },
             )
@@ -485,7 +427,7 @@ fun ProfileBadge(scale: Float = 1f) {
 /** The Kids badge colour (warm amber, as on the sheet) */
 private val KIDS_BADGE = Color(0xFFFFB547)
 
-/** Which card the remote is on, on the Kids and Guest Homes ([shown] waits until you stop moving) */
+/** Which card the remote is on, on the Kids Homes ([shown] waits until you stop moving) */
 @androidx.compose.runtime.Stable
 internal class FamilyFocus {
     var raw by androidx.compose.runtime.mutableStateOf<FamilyCard?>(null)
@@ -504,7 +446,7 @@ internal fun rememberFamilyFocus(): FamilyFocus {
 }
 
 /**
- * Glowfin new look "Kids pages in the same layout" (Ben 2026-11-22): on a TV the Kids (and Guest) Home gets the
+ * Glowfin new look "Kids pages in the same layout" (Ben 2026-11-22): on a TV the Kids Home gets the
  * big picture of the card you're on behind everything, like the grown-up Home, in the Kids colours.
  */
 @Composable

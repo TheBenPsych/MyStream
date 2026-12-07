@@ -171,7 +171,7 @@ class DoorViewModel
         fun start(door: BenflixDoor?) {
             val userId = serverRepository.currentUser?.id ?: return
             if (door == null && !home) return
-            // Each profile (and Kids, Big kids, Guest) keeps its own rows; picking rows in Settings loads again
+            // Each profile (and Kids) keeps its own rows; picking rows in Settings loads again
             val key = userId to "${KidsMode.level}-${PageRows.changes.intValue}"
             val fresh = System.currentTimeMillis() - loadedAt < REFRESH_MS
             if (this.door == door && loadedFor == key && (fresh || loadJob?.isActive == true)) return

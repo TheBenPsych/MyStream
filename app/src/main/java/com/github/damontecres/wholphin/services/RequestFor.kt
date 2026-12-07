@@ -58,7 +58,7 @@ object RequestFor {
     /** The person picked for this ask (null = me). Starts on me again after a while without asking. */
     fun current(): Person? {
         val p = _picked.value ?: return null
-        if (KidsMode.isActive || GuestMode.isActive || System.currentTimeMillis() - lastUsed > KEEP_MS) {
+        if (KidsMode.isActive || System.currentTimeMillis() - lastUsed > KEEP_MS) {
             clear()
             return null
         }

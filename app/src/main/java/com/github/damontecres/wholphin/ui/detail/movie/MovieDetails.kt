@@ -15,7 +15,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.preferences.UserPreferences
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.TrailerService
 import com.github.damontecres.wholphin.services.orBenflixSubtitleLanguage
@@ -113,7 +112,7 @@ fun MovieDetails(
                 movie = movie,
                 state = state,
                 easy = easy,
-                isAdmin = userDto?.policy?.isAdministrator == true && !GuestMode.isActive,
+                isAdmin = userDto?.policy?.isAdministrator == true,
                 actions =
                     MovieHeroActions(
                         play = { viewModel.navigateTo(Destination.Playback(movie.id, it.inWholeMilliseconds)) },

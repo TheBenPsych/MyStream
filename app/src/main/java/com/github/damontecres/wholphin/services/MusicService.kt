@@ -94,7 +94,7 @@ class MusicService
          */
         fun skipToNext() {
             val audio = _state.value.currentAudio
-            if (audio != null && player.currentPosition < SKIP_LEARN_MS && !KidsMode.isActive && !GuestMode.isActive) {
+            if (audio != null && player.currentPosition < SKIP_LEARN_MS && !KidsMode.isActive) {
                 defaultScope.launch { musicMeLazy.get().skipped(audio.id) }
             }
             movedForward = true
@@ -119,14 +119,14 @@ class MusicService
         private val _lastDisliked = MutableStateFlow<Pair<AudioItem, Long>?>(null)
         val lastDisliked: StateFlow<Pair<AudioItem, Long>?> = _lastDisliked
 
-        private fun isDisliked(id: UUID) = !KidsMode.isActive && !GuestMode.isActive && musicMeLazy.get().isDisliked(id)
+        private fun isDisliked(id: UUID) = !KidsMode.isActive && musicMeLazy.get().isDisliked(id)
 
         /** Drops disliked songs from [songs], but keeps [keep] (a song picked on purpose) */
         private fun withoutDisliked(
             songs: List<BaseItem>,
             keep: UUID? = null,
         ): List<BaseItem> {
-            if (KidsMode.isActive || GuestMode.isActive) return songs
+            if (KidsMode.isActive) return songs
             val gone = musicMeLazy.get().dislikedIds()
             if (gone.isEmpty()) return songs
             return songs.filter { it.id == keep || it.id !in gone }

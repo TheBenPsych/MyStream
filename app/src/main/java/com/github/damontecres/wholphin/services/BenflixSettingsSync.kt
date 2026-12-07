@@ -52,7 +52,7 @@ import javax.inject.Singleton
  * and "Styled subtitles in MPV" (it depends on whether this device can run MPV).
  * So the device check's picks (Lite mode and screensaver motion, see BenflixDeviceCheck) and the Kids
  * bedtime hour stay on the device they were made for.
- * Changes made while the Kids or Guest profile is open are never saved to the grown-up's account.
+ * Changes made while the Kids profile is open are never saved to the grown-up's account.
  */
 @Singleton
 class BenflixSettingsSync
@@ -171,7 +171,7 @@ class BenflixSettingsSync
 
         private suspend fun uploadExtras() {
             val userId = serverRepository.currentUser?.id ?: return
-            if (userId != readyUserId || KidsMode.isActive || GuestMode.isActive) return
+            if (userId != readyUserId || KidsMode.isActive) return
             val encoded = extrasNow()
             if (encoded == lastExtras) return
             try {
@@ -243,7 +243,7 @@ class BenflixSettingsSync
 
         private suspend fun upload(prefs: AppPreferences) {
             val userId = serverRepository.currentUser?.id ?: return
-            if (userId != readyUserId || KidsMode.isActive || GuestMode.isActive) return
+            if (userId != readyUserId || KidsMode.isActive) return
             // Remember their colour on this device for the Who's watching tiles
             // (on the main thread: the Who's watching tiles read it while they draw)
             val accent = prefs.benflixPreferences.accent

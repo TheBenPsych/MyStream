@@ -9,19 +9,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.RequestFor
 import com.github.damontecres.wholphin.services.RequestForViewModel
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
 
-/** Whether this profile gets Ben's "Request for" picker (admins only; never Kids or Guest) */
+/** Whether this profile gets Ben's "Request for" picker (admins only; never Kids) */
 @Composable
 fun rememberCanRequestFor(isAdmin: Boolean): Boolean {
     val kids by KidsMode.active.collectAsState()
-    val guest by GuestMode.active.collectAsState()
-    return isAdmin && !kids && !guest
+    return isAdmin && !kids
 }
 
 /**

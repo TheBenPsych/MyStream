@@ -29,7 +29,6 @@ import androidx.core.content.edit
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.cards.ItemRowTitle
@@ -55,7 +54,7 @@ object RecentSearches {
 
     private fun key(account: String?): String? =
         when {
-            account.isNullOrBlank() || GuestMode.isActive -> null
+            account.isNullOrBlank() -> null
             KidsMode.isActive -> "recent_${account}_kids"
             else -> "recent_$account"
         }

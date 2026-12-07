@@ -221,11 +221,11 @@ class SeerrService
          * live action. [AskMore.best] = TMDB's recommendations then its similar list (two pages each);
          * [AskMore.more] tops that up with popular titles of the same kind sharing this one's genres. Leaves out
          * blocklisted ones, repeats and what Seerr says is here; callers also run it through
-         * BenflixLibraryTmdb.notOnBenflix for the real library check. Empty for Kids and Guest, null when Seerr
+         * BenflixLibraryTmdb.notOnBenflix for the real library check. Empty for Kids, null when Seerr
          * isn't connected (the tab then stays hidden).
          */
         suspend fun moreToAsk(item: BaseItem): AskMore? {
-            if (KidsMode.isActive || GuestMode.isActive) return AskMore.EMPTY
+            if (KidsMode.isActive) return AskMore.EMPTY
             if (!active.first()) return null
             val tmdbId =
                 item.data.providerIds

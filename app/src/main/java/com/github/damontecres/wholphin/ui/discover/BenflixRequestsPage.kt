@@ -1638,7 +1638,7 @@ fun BenflixRequestsPage(
         return
     }
     val admin = viewModel.isAdmin
-    // Redesign 2 (Ben 2026-11-10): the same tabs for everyone who can ask (Kids and Guest never see Requests).
+    // Redesign 2 (Ben 2026-11-10): the same tabs for everyone who can ask (Kids never see Requests).
     // Grown-up family profiles see Music too; their song and album asks wait for Ben's Approve.
     val tabs =
         remember {

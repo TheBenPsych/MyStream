@@ -271,7 +271,7 @@
   // Saved per profile on Tower (api/music/me/dislike), the same list the TV and phones use
   let pickedKey = null;
   function isDisliked(id) {
-    if (!B.me || B.me.kids || B.me.guest) return false;
+    if (!B.me || B.me.kids) return false;
     return !!(me && (me.dislikes || []).some((d) => d.id === id));
   }
   M.isDisliked = isDisliked;
@@ -450,7 +450,7 @@
         <canvas class="mbar-towers"></canvas>`;
       bar.addEventListener("click", (e) => {
         const a = e.target.closest("[data-a]");
-        if (a && a.dataset.a === "more") { e.stopPropagation(); return M.current() && songMenu(a, M.current(), B.me.kids || B.me.guest ? null : [{ label: "Songs like this to ask for", value: "similar", run: () => { openNow(); showTab("like"); } }]); }
+        if (a && a.dataset.a === "more") { e.stopPropagation(); return M.current() && songMenu(a, M.current(), B.me.kids ? null : [{ label: "Songs like this to ask for", value: "similar", run: () => { openNow(); showTab("like"); } }]); }
         if (a) { e.stopPropagation(); return act(a.dataset.a); }
         if (e.target.closest("[data-open]")) openNow();
       });
@@ -620,7 +620,7 @@
   // panel under the song (the round buttons always stay circles).
   let np, raf, npTab = "lyrics", tabMoved = false;
   const tabFor = {};
-  const TABS = () => [["lyrics", "Lyrics"], ["upnext", "Up next"], ["about", "About"]].concat(B.me.kids || B.me.guest ? [] : [["like", "Songs like this"]]);
+  const TABS = () => [["lyrics", "Lyrics"], ["upnext", "Up next"], ["about", "About"]].concat(B.me.kids ? [] : [["like", "Songs like this"]]);
   const roundBtn = (a, ic, word, cls) => `<button class="np-rb ${cls || ""}" data-a="${a}"><span class="circle">${ic}</span><small>${word}</small></button>`;
   function openNow() {
     if (!M.current()) return;
@@ -644,7 +644,7 @@
         </div>`;
       np.addEventListener("click", (e) => {
         const a = e.target.closest("[data-a]");
-        if (a && a.dataset.a === "more") return M.current() && songMenu(a, M.current(), B.me.kids || B.me.guest ? null : [{ label: "Songs like this to ask for", value: "similar", run: () => showTab("like") }]);
+        if (a && a.dataset.a === "more") return M.current() && songMenu(a, M.current(), B.me.kids ? null : [{ label: "Songs like this to ask for", value: "similar", run: () => showTab("like") }]);
         if (a) return act(a.dataset.a);
         if (e.target.closest("[data-x]")) return closeNow();
         const tab = e.target.closest("[data-tab]");
@@ -974,7 +974,7 @@
   const songMenu = (anchor, s, extra) => {
     const opts = [{ label: "Play next", value: "next" }, { label: "Add to Up next", value: "add" }, { label: "Add to a playlist", value: "pl" }, { label: M.liked.has(s.Id) || (s.UserData || {}).IsFavorite ? "Unlike" : "Like", value: "like" }];
     // Dislikes (Ben 2026-12-02)
-    if (!B.me.kids && !B.me.guest) {
+    if (!B.me.kids) {
       opts.push({ label: isDisliked(s.Id) ? "Remove dislike" : "Dislike song", value: "dislike" });
       const who = s.AlbumArtist || (s.Artists || [])[0];
       if (who) opts.push({ label: ((me || {}).noartists || []).some((n) => n.toLowerCase() === who.toLowerCase()) ? `Play ${who} in my mixes again` : "Don't play this artist", value: "noartist" });

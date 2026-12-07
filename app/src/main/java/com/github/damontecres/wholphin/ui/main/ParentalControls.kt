@@ -49,7 +49,6 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.services.BenflixBedtime
 import com.github.damontecres.wholphin.services.BenflixKidsLog
 import com.github.damontecres.wholphin.services.BenflixScreenTime
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.KidsWatch
 import com.github.damontecres.wholphin.ui.components.BasicDialog

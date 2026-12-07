@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,9 +75,7 @@ object UpdateNotice {
 fun rememberUpdateAlert(): Boolean {
     val version by UpdateNotice.version.collectAsState()
     val kids by KidsMode.active.collectAsState()
-    // Guest can't install updates either, so no "!" for them
-    val guest by GuestMode.active.collectAsState()
-    return version != null && !kids && !guest
+    return version != null && !kids
 }
 
 /**
@@ -116,8 +113,7 @@ object ServerAlertNotice {
 fun rememberServerAlert(): Boolean {
     val text by ServerAlertNotice.text.collectAsState()
     val kids by KidsMode.active.collectAsState()
-    val guest by GuestMode.active.collectAsState()
-    return text != null && !kids && !guest
+    return text != null && !kids
 }
 
 /**
@@ -168,13 +164,12 @@ object RequestReadyNotice {
     const val TIP_MS = 7_000L
 }
 
-/** How many request arrivals to show on the red number (0 = none, and always 0 for Kids and Guest) */
+/** How many request arrivals to show on the red number (0 = none, and always 0 for Kids) */
 @Composable
 fun rememberRequestReadyCount(): Int {
     val count by RequestReadyNotice.count.collectAsState()
     val kids by KidsMode.active.collectAsState()
-    val guest by GuestMode.active.collectAsState()
-    return if (kids || guest) 0 else count
+    return if (kids) 0 else count
 }
 
 // Benflix redesign: the update dot is white with dark words, not red

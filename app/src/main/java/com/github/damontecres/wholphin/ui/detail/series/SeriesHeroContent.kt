@@ -124,7 +124,6 @@ fun SeriesHeroContent(
     var showRate by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf<BaseItem?>(null) }
     val anime = state.subDub != null
-    val guest = com.github.damontecres.wholphin.services.GuestMode.isActive
     // Glowfin Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
     val watchQuery =
         remember(series.id) {
@@ -171,17 +170,14 @@ fun SeriesHeroContent(
                     off = if (trailer == null) "No trailer for this one yet" else null,
                 ),
             )
-            // Glowfin Guest (ui-17): nothing saved, so no My List
-            if (!guest) {
-                add(
-                    TitleButton(
-                        label = "My List",
-                        icon = if (series.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
-                        onClick = { actions.setMyList(!series.favorite) },
-                        note = if (series.favorite) "On your list" else null,
-                    ),
-                )
-            }
+            add(
+                TitleButton(
+                    label = "My List",
+                    icon = if (series.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
+                    onClick = { actions.setMyList(!series.favorite) },
+                    note = if (series.favorite) "On your list" else null,
+                ),
+            )
             add(TitleButton(label = "More", icon = BenflixIcon.MORE, onClick = { showMore = true }))
         }
     val scores = rememberScoreParts(series)
@@ -225,7 +221,7 @@ fun SeriesHeroContent(
                     },
                 )
             }
-            if (franchise != null && !guest) {
+            if (franchise != null) {
                 add(
                     TitleTab("Watch order", scrolls = false) { scope ->
                         WatchOrderSection(scope, watchOrder)
@@ -238,7 +234,7 @@ fun SeriesHeroContent(
                 add(TitleTab("Bonus") { scope -> BonusRow(scope, bonus, actions.openExtra) })
             }
             // Calm T3: Ask for similar sits inside More like this
-            val askSimilar = !easy && !guest && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())
+            val askSimilar = !easy && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())
             if (state.similar.isNotEmpty() || askSimilar) {
                 add(
                     TitleTab("More like this") { scope ->
@@ -279,7 +275,7 @@ fun SeriesHeroContent(
                     if (anime && !easy) {
                         AnimeRows(series, Modifier.padding(start = scope.side, top = 14.dp), withMovies = franchise == null)
                     }
-                    if (!easy && !guest && reviews.isNotEmpty()) {
+                    if (!easy && reviews.isNotEmpty()) {
                         com.github.damontecres.wholphin.ui.detail.title
                             .TitleRowName("What people said", scope, top = true)
                         com.github.damontecres.wholphin.ui.detail.title

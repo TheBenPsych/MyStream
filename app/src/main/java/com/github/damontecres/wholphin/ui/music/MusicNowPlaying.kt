@@ -40,7 +40,6 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.AudioItem
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.MusicService
 import com.github.damontecres.wholphin.services.MusicSong
@@ -87,8 +86,8 @@ class MusicNowPlayingViewModel
             arrivals.check()
         }
 
-        /** Ben, or a grown-up family profile (their asks wait for Ben's yes). Never Kids or Guest. */
-        val canAsk: Boolean get() = !KidsMode.isActive && !GuestMode.isActive
+        /** Ben, or a grown-up family profile (their asks wait for Ben's yes). Never Kids. */
+        val canAsk: Boolean get() = !KidsMode.isActive
 
         val isAdmin: Boolean get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
 

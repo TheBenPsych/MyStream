@@ -122,8 +122,8 @@
     <string name="benflix_settings_hint_advanced">For Ben only</string>
     <string name="benflix_settings_advanced">Behind the scenes</string>
     <string name="benflix_settings_parental">Family</string>
-    <string name="benflix_settings_hint_parental">Parent PIN, Kids bedtime, Guest</string>
-    <string name="benflix_parental_more">Big kids, Guest tile, what Kids watched</string>
+    <string name="benflix_settings_hint_parental">Parent PIN and Kids bedtime</string>
+    <string name="benflix_parental_more">What Kids watched</string>
     <string name="benflix_parental_more_summary">Asks for the parent PIN first if one is set</string>
     <string name="benflix_parent_pin">Parent PIN</string>
     <string name="benflix_parent_pin_on">On: Kids bedtime is 9 PM, the PIN unlocks 30 more minutes</string>

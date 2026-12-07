@@ -68,8 +68,7 @@ fun ItemDetailsDialog(
     onDismissRequest: () -> Unit,
 ) {
     val resources = LocalResources.current
-    // Benflix: file paths are an admin thing, so Guest never sees them
-    val showPaths = showFilePath && !com.github.damontecres.wholphin.services.GuestMode.isActive
+    val showPaths = showFilePath
     // Extract stringResource calls outside of ScrollableDialog's non-composable lambda
     val pathLabel = stringResource(R.string.path)
     val fileSizeLabel = stringResource(R.string.file_size)

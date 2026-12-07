@@ -31,7 +31,6 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.BenflixWatchTime
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.WatchTime
 import com.github.damontecres.wholphin.ui.components.BasicDialog
@@ -108,11 +107,11 @@ class BenflixWrappedViewModel
                 viewModelScope.launch(WholphinDispatchers.IO) {
                     // Let Home settle first
                     delay(6_000)
-                    // Not on Kids or Guest: they'd see the grown-up's year and use up their one showing
-                    if (KidsMode.isActive || GuestMode.isActive) return@launch
+                    // Not on Kids: they'd see the grown-up's year and use up their one showing
+                    if (KidsMode.isActive) return@launch
                     if (!prefs().getBoolean(key(today.year), false)) {
                         val year = build(today.year)
-                        if (!KidsMode.isActive && !GuestMode.isActive) _wrapped.value = year
+                        if (!KidsMode.isActive) _wrapped.value = year
                     }
                 }
             }
@@ -125,11 +124,11 @@ class BenflixWrappedViewModel
         fun showNow(press: Int) {
             if (press <= handledPresses) return
             handledPresses = press
-            if (KidsMode.isActive || GuestMode.isActive) return
+            if (KidsMode.isActive) return
             manual = true
             viewModelScope.launch(WholphinDispatchers.IO) {
                 val year = build(LocalDate.now().year)
-                if (year != null && !KidsMode.isActive && !GuestMode.isActive) _wrapped.value = year
+                if (year != null && !KidsMode.isActive) _wrapped.value = year
             }
         }
 
@@ -141,7 +140,7 @@ class BenflixWrappedViewModel
                 _wrapped.value = null
                 return
             }
-            if (!KidsMode.isActive && !GuestMode.isActive) prefs().edit { putBoolean(key(year), true) }
+            if (!KidsMode.isActive) prefs().edit { putBoolean(key(year), true) }
             _wrapped.value = null
         }
 
@@ -315,10 +314,9 @@ fun BenflixWrappedLayer(
     LaunchedEffect(asked) { if (asked > 0) viewModel.showNow(asked) }
     val wrapped by viewModel.wrapped.collectAsState()
     val playing = currentDestination is Destination.Playback || currentDestination is Destination.PlaybackList
-    // Never on Kids or Guest (e.g. if the profile changed after the recap was built)
+    // Never on Kids (e.g. if the profile changed after the recap was built)
     val kids by KidsMode.active.collectAsState()
-    val guest by GuestMode.active.collectAsState()
-    if (!popupTurn("wrapped", BenflixPopups.WRAPPED, wrapped != null && !playing && !kids && !guest)) return
+    if (!popupTurn("wrapped", BenflixPopups.WRAPPED, wrapped != null && !playing && !kids)) return
     val w = wrapped ?: return
     val focus = remember { FocusRequester() }
     // Benflix music: a second slide for your year in music (or the only one, if you only listened)

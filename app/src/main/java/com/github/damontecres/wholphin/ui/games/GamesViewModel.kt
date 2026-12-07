@@ -17,7 +17,6 @@ import com.github.damontecres.wholphin.services.BenflixHighScores
 import com.github.damontecres.wholphin.services.GameConsole
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.GameLibraryException
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.HighScore
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -171,7 +170,7 @@ class GamesViewModel
         private val _towerRecent = MutableStateFlow<List<Pair<Int, Long>>>(emptyList())
         val towerRecent: StateFlow<List<Pair<Int, Long>>> = _towerRecent
 
-        /** Favourite games (the heart), per account; Kids and Guest have their own, like scores */
+        /** Favourite games (the heart), per account; Kids have their own, like scores */
         private val _favourites = MutableStateFlow<Set<Int>>(emptySet())
         val favourites: StateFlow<Set<Int>> = _favourites
 
@@ -261,12 +260,12 @@ class GamesViewModel
             reload()
         }
 
-        /** Saves this account's bests to the server and fetches everyone's (Kids and Guest only look) */
+        /** Saves this account's bests to the server and fetches everyone's (Kids only look) */
         fun refreshBoard() {
             val user = serverRepository.currentUser ?: return
             val isAdmin = serverRepository.currentUserDto?.policy?.isAdministrator == true
             val mine =
-                if (KidsMode.isActive || GuestMode.isActive) {
+                if (KidsMode.isActive) {
                     emptyMap()
                 } else {
                     BuiltInGame.entries.associate { it.name to prefs.getInt("${user.id}_${it.name}", 0) } +
@@ -279,7 +278,7 @@ class GamesViewModel
             }
             viewModelScope.launch {
                 val fresh =
-                    highScores.sync(user.id, user.name, isAdmin && !KidsMode.isActive && !GuestMode.isActive, mine) { bests ->
+                    highScores.sync(user.id, user.name, isAdmin && !KidsMode.isActive, mine) { bests ->
                         // Bring back best scores made on other devices (or before a reinstall)
                         val editor = prefs.edit()
                         bests.forEach { (game, score) ->
@@ -481,7 +480,7 @@ class GamesViewModel
 
         /**
          * Benflix "Continue playing": the last few games played, newest first, as "id:time".
-         * Kids and Guest have their own list, like scores
+         * Kids have their own list, like scores
          */
         private fun recentKey() = "recent_$profile"
 
@@ -514,11 +513,7 @@ class GamesViewModel
         private val profile: String
             get() =
                 when {
-                    // Guest scores are kept apart from the owner's, like the Movie riddle
-                    GuestMode.isActive -> "guest"
-
                     KidsMode.isActive -> "kids"
-
                     else -> serverRepository.currentUser?.id?.toString() ?: "guest"
                 }
 
@@ -546,11 +541,11 @@ class GamesViewModel
         fun best(game: BuiltInGame): Int = prefs.getInt(key(game), 0)
 
         /** The name this profile shows on the leaderboards */
-        fun myBoardName(): String? = if (KidsMode.isActive || GuestMode.isActive) null else serverRepository.currentUser?.name
+        fun myBoardName(): String? = if (KidsMode.isActive) null else serverRepository.currentUser?.name
 
         /** This account's best in a movie game (Higher or Lower, Movie riddle, Guess the movie) */
         fun bestExtra(boardKey: String): Int {
-            val owner = if (GuestMode.isActive) "guest" else serverRepository.currentUser?.id?.toString() ?: "guest"
+            val owner = serverRepository.currentUser?.id?.toString() ?: "guest"
             return prefs.getInt("${owner}_$boardKey", 0)
         }
 

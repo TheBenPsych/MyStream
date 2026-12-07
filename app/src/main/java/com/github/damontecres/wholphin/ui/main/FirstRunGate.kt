@@ -14,7 +14,6 @@ import com.github.damontecres.wholphin.services.BenflixDeviceCheck
 import com.github.damontecres.wholphin.services.BenflixSettingsSync
 import com.github.damontecres.wholphin.services.DeviceProfileService
 import com.github.damontecres.wholphin.services.DisplayPreferencesService
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.ProfilePictureSync
 import com.github.damontecres.wholphin.ui.setup.AvatarChoices
@@ -58,7 +57,7 @@ class FirstRunViewModel
                 deviceChecked = true
                 viewModelScope.launch(WholphinDispatchers.IO) { checkDevice() }
             }
-            if (KidsMode.isActive || GuestMode.isActive) return
+            if (KidsMode.isActive) return
             val current = serverRepository.current.value ?: return
             val userId = current.user.id
             if (userId in checked) return

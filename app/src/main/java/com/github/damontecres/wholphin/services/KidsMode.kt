@@ -27,16 +27,9 @@ object KidsMode {
     /** The name shown in the menus (Big kids was removed, calm D3, Ben 2026-12-02) */
     val displayName: String get() = "Kids"
 
-    /**
-     * The profile kind for saved-copy names: "off", "kids" or "guest". Guest borrows a grown-up's
-     * sign-in, so it needs its own saved rows too (otherwise the owner's rows flash up for a visitor).
-     */
+    /** The profile kind for saved-copy names: "off" or "kids" */
     val level: String
-        get() =
-            when {
-                !isActive -> if (GuestMode.isActive) "guest" else "off"
-                else -> "kids"
-            }
+        get() = if (isActive) "kids" else "off"
 
     fun set(on: Boolean) {
         if (_active.value != on) Timber.i("Kids mode: %s", on)
