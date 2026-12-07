@@ -19,6 +19,7 @@ import com.github.damontecres.wholphin.services.AskMore
 import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.BenflixAnimeTracks
 import com.github.damontecres.wholphin.services.BenflixLibraryTmdb
+import com.github.damontecres.wholphin.services.ClickedEpisode
 import com.github.damontecres.wholphin.services.DetailsPrefetch
 import com.github.damontecres.wholphin.services.EpisodeFacts
 import com.github.damontecres.wholphin.services.ExtrasService
@@ -179,9 +180,7 @@ class SeriesViewModel
                     }
                 }
                 // Benflix: get the episode Play will start ready while the page is open
-                viewModelScope.launchIO {
-                    findNextUp()?.let { prepareNextUp(it, series.data) }
-                }
+                nextUpJob = lookUpNextUp(series.data)
 
                 // Speed batch 4 (D1/B5): the show page draws its top (picture, name, Play) as soon as the show itself
                 // arrives, like Jellyfin's own apps; the seasons and episodes fill in under it when they come
@@ -389,12 +388,13 @@ class SeriesViewModel
                 }
                 val returning = !firstResume
                 firstResume = false
-                // Benflix: something may have been watched since, so find the next episode again
-                nextUpReady = null
-                viewModelScope.launchIO {
+                // Benflix: something may have been watched since, so find the next episode again. Not on the page's
+                // first showing: the page is already looking it up, and the episode from the card you pressed
+                // (Continue watching) must not be wiped (Ben 2026-12-07: the button said plain "Play")
+                if (returning) {
+                    nextUpReady = null
                     // Coming back from the player, which may still be reporting "stopped"
-                    if (returning) delay(RESUME_REFRESH_DELAY_MS)
-                    findNextUp()?.let { prepareNextUp(it, item.data) }
+                    nextUpJob = lookUpNextUp(item.data, RESUME_REFRESH_DELAY_MS)
                 }
                 viewModelScope.launchIO {
                     if (returning) delay(RESUME_REFRESH_DELAY_MS)
@@ -709,27 +709,45 @@ class SeriesViewModel
         /** Benflix: the next-up episode found when the page opened */
         @Volatile private var nextUpReady: BaseItemDto? = null
 
+        /** The lookup of the next episode under way (Play waits for it instead of asking again) */
+        @Volatile private var nextUpJob: Deferred<BaseItemDto?>? = null
+
+        /** The page has its own answer, so a card's episode no longer applies */
+        @Volatile private var nextUpChecked = false
+
+        private fun lookUpNextUp(
+            series: BaseItemDto,
+            wait: Long = 0L,
+        ): Deferred<BaseItemDto?> =
+            viewModelScope.async(ExceptionHandler() + WholphinDispatchers.IO) {
+                if (wait > 0) delay(wait)
+                val found = findNextUp()
+                if (found != null) {
+                    nextUpChecked = true
+                    prepareNextUp(found, series)
+                }
+                found
+            }
+
+        /**
+         * Ben 2026-12-07: opened from a Continue watching card, Play names that episode ("Resume S2 · E5") and plays
+         * it at once, instead of saying "Play" until the page has worked it out again. The page's own lookup still
+         * runs and wins if it finds a different episode.
+         */
+        fun startFrom(episode: BaseItemDto) {
+            if (nextUpChecked || episode.seriesId != seriesId) return
+            nextUpReady = episode
+            ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label) } }
+        }
+
         /** Keep the next episode ready to play, and read SUB / DUB from it on anime */
         private suspend fun prepareNextUp(
             episode: BaseItemDto,
             series: BaseItemDto,
         ) {
             nextUpReady = episode
-            // Benflix look A: the show page's Play button names the episode ("Resume S2 · E4")
-            val started = episode.userData?.played != true && (episode.userData?.playbackPositionTicks ?: 0L) > 0L
-            val where =
-                if (episode.parentIndexNumber == 0) {
-                    // A movie filed in the show's Specials: "Play Mugen Train"
-                    episode.name?.take(28).orEmpty()
-                } else {
-                    listOfNotNull(
-                        episode.parentIndexNumber?.let { "S$it" },
-                        episode.indexNumber?.let { "E$it" },
-                    ).joinToString(" · ")
-                }
-            _state.update {
-                it.copy(nextUpLabel = if (where.isBlank()) null else (if (started) "Resume " else "Play ") + where)
-            }
+            // Benflix look A: the show page's Play button names the episode ("Resume S2 · E4", "Play Mugen Train")
+            _state.update { it.copy(nextUpLabel = ClickedEpisode.playLabel(episode)) }
             val full =
                 try {
                     api.userLibraryApi.getItem(episode.id).content
@@ -762,7 +780,19 @@ class SeriesViewModel
          */
         fun playNextUp() {
             viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
-                val nextUp = nextUpReady.also { nextUpReady = null } ?: findNextUp()
+                // The episode the button names; while the page is still working it out, wait for that answer
+                // instead of asking a second time (Ben 2026-12-07)
+                val pending =
+                    try {
+                        nextUpJob?.await()
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Next episode lookup failed")
+                        null
+                    }
+                val nextUp = nextUpReady ?: pending ?: findNextUp()
+                nextUpReady = null
                 if (nextUp != null) {
                     withContext(WholphinDispatchers.Main) {
                         navigateTo(Destination.Playback(BaseItem(nextUp)))
