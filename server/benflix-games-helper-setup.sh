@@ -314,18 +314,35 @@ slsk_can_download() {
   local yml=$1 key=$2 tmp
   [ -f "$yml" ] || return 0
   tmp=$(mktemp)
+  # Two reads of the file: the first finds the key's own block (its role line can sit before or after the key),
+  # the second writes it with exactly one "role: readwrite" right after the key (never a second role line).
   awk -v want="$key" '
     function ind(s) { match(s, /^ */); return RLENGTH }
-    function addrole() { if (pending) { printf "%*srole: readwrite\n", kind, ""; pending=0 } }
-    {
-      if (pending && $0 ~ /[^ ]/ && ind($0) < kind) addrole()
-      if (pending && ind($0) == kind && $0 ~ /^ *role:/) { r=$2; gsub(/["\047]/, "", r); r=tolower(r)
-        if (r != "readwrite" && r != "administrator") { printf "%*srole: readwrite\n", kind, ""; pending=0; next }
-        pending=0 }
-      if ($0 ~ /^ *key:/) { k=$2; gsub(/["\047]/, "", k); if (k == want) { pending=1; kind=ind($0) } }
-      print
+    function blank(s) { return s !~ /[^ ]/ || s ~ /^ *#/ }
+    FNR == NR {
+      line[FNR] = $0; n = FNR
+      if (blank($0)) next
+      if (!inside) { if ($0 ~ /^ *api_keys:/) { inside = 1; top = ind($0) } next }
+      if (ind($0) <= top) inside = 0
+      if (inside && !at && $0 ~ /^ *key:/) { k = $2; gsub(/["\047]/, "", k); if (k == want) { at = FNR; kind = ind($0) } }
+      next
     }
-    END { addrole() }' "$yml" >"$tmp"
+    FNR == 1 && at {
+      s = at; while (s > 1 && (blank(line[s-1]) || ind(line[s-1]) >= kind)) s--
+      e = at; while (e < n && (blank(line[e+1]) || ind(line[e+1]) >= kind)) e++
+      roles = 0; good = 0
+      for (i = s; i <= e; i++) if (!blank(line[i]) && ind(line[i]) == kind && line[i] ~ /^ *role:/) {
+        roles++; r = line[i]; sub(/^ *role: */, "", r); sub(/ *#.*/, "", r); gsub(/["\047 ]/, "", r); r = tolower(r)
+        if (r == "readwrite" || r == "administrator") good++
+        drop[i] = 1
+      }
+      if (roles == 1 && good == 1) { delete drop; at = 0 }
+    }
+    {
+      if (FNR in drop) next
+      print
+      if (at && FNR == at) printf "%*srole: readwrite\n", kind, ""
+    }' "$yml" "$yml" >"$tmp"
   if [ -s "$tmp" ] && ! cmp -s "$tmp" "$yml"; then
     [ -f "$yml.before-glowfin" ] || cp -p "$yml" "$yml.before-glowfin"
     cat "$tmp" >"$yml"
