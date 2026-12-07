@@ -529,7 +529,6 @@ class MainActivity : AppCompatActivity() {
                             when (navigationManager.backStack.lastOrNull()) {
                                 is Destination.Playback,
                                 is Destination.PlaybackList,
-                                is Destination.PlayGame,
                                 is Destination.MovieGamePlay,
                                 Destination.Channels,
                                 -> true

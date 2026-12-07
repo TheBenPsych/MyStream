@@ -1741,7 +1741,7 @@ body.nav-on:has(.brail.always) .np, body.nav-on:has(.brail.always) .lb, body.nav
 .top .hstart .place.where > * { flex: none; }
 .rl-i.lit { color: var(--lc, var(--c)); }
 
-/* ---------- Benflix's own games in the browser (js/bgames.js, barcade.js, bpuzzles.js) ---------- */
+/* ---------- Benflix's own games in the browser (js/bgames.js, bpuzzles.js) ---------- */
 .bg-top3 { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--ink2); }
 .bg-top3 b { color: var(--ink); margin-right: 4px; }
 .bg-steps { margin: 12px 0 4px; padding-left: 22px; color: var(--ink2); line-height: 1.6; max-width: 760px; }

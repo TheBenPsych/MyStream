@@ -24,15 +24,6 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 
-/** One spot on the Arcade wall */
-internal sealed interface WallItem {
-    data class Game(
-        val game: BuiltInGame,
-    ) : WallItem
-
-    data object Surprise : WallItem
-}
-
 /**
  * "Your best scores": every built-in game with this profile's best, highest first.
  * TV: one slim strip across the page, a cell per game. Phone: a simple list.

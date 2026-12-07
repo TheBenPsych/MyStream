@@ -197,11 +197,11 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     setGameCover("web/img/games/ember.png");
     return;
   }
-  // Glowfin's own games (puzzles, party games, arcade, Ember Road) don't need RomM
+  // Glowfin's own games (puzzles, party games, table games, Ember Road) don't need RomM
   if (place === "movie" || place === "party" || place === "table" || place === "scores") {
     if (!B.bgRows) { rows.innerHTML = ""; return; }
     try {
-      rows.innerHTML = place === "scores" ? await B.bgScores() : await B.bgRows(place === "movie" ? ["puzzles", "arcade"] : place === "table" ? ["table"] : ["party"]);
+      rows.innerHTML = place === "scores" ? await B.bgScores() : await B.bgRows(place === "movie" ? ["puzzles"] : place === "table" ? ["table"] : ["party"]);
     } catch (e) { rows.innerHTML = `<div class="wrap empty">${esc(B.say(e))}</div>`; }
     if (place === "party") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Party games run on the TV. Everyone opens Glowfin on their Android phone, goes to Games and presses Join a party, then answers on the phone. 3 to 8 players.</p></div>`);
     if (place === "table") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Table games play right here with the mouse, keyboard or touch. Pass the device to a friend, or play against Glowfin. Card games for phones are coming next.</p></div>`);
@@ -213,7 +213,7 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
   catch (e) {
     if (!B.alive(nav)) return;
     // For you still has Glowfin's own games when the console games can't load
-    const own = home && B.bgRows ? await B.bgRows(["puzzles", "arcade"]).catch(() => "") : "";
+    const own = home && B.bgRows ? await B.bgRows(["puzzles"]).catch(() => "") : "";
     rows.innerHTML = `<div class="wrap" style="padding-top:24px"><div class="note">${esc(B.say(e))}</div><button class="btn white" onclick="B.render()">Try again</button></div>` + own;
     if (own && B.bgWire) B.bgWire(rows, $("#gInfo"));
     return;
@@ -231,13 +231,11 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
   }
   if (home) {
     const own = B.bgRows ? await B.bgRows(["puzzles"]).catch(() => "") : "";
-    const arc = B.bgRows ? await B.bgRows(["arcade"]).catch(() => "") : "";
     if (!B.alive(nav)) return;
     rows.innerHTML = [
       B.row("Continue playing", cont.map((g) => gameCard(g, "Continue playing"))),
       own,
       B.row("Favourites", fav.map((g) => gameCard(g))),
-      arc,
     ].join("");
     if (B.bgWire) B.bgWire(rows, $("#gInfo"));
     const first = cont[0] || fav[0];

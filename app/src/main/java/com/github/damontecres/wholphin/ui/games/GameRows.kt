@@ -67,15 +67,15 @@ internal data class RowGame(
 )
 
 /**
- * The Games page rows (Ben's pick A, roomier): Movie puzzles, Party and Arcade, each one sideways
+ * The Games page rows (Ben's pick A, roomier): Movie puzzles, Party and Table, each one sideways
  * row of tiles with the description always showing. About 4 and a half tiles per row on TV.
  */
 @Composable
 internal fun GameRows(
     viewModel: GamesViewModel,
     isTv: Boolean,
-    /** Which rows to draw here: "puzzles", "party", "arcade" (the page puts other rows between them) */
-    only: Set<String> = setOf("puzzles", "party", "arcade"),
+    /** Which rows to draw here: "puzzles", "party", "table" (the page puts other rows between them) */
+    only: Set<String> = setOf("puzzles", "party"),
     board: Map<String, List<HighScore>>? = null,
     onFocus: (GamePreview) -> Unit = {},
 ) {
@@ -135,31 +135,6 @@ internal fun GameRows(
                         playWith = listOf(PlayWith.PHONE),
                     )
                 }
-    val arcade =
-        BuiltInGame.entries.map { g ->
-            RowGame(
-                g.name,
-                g.title,
-                g.tagline,
-                g.colors,
-                R.string.fa_bolt,
-                badge(viewModel.best(g)),
-                onClick = { open("arcade:${g.name}") },
-                kind = "Arcade · Play alone",
-                boardId = g.name,
-                playWith = listOfNotNull(if (g.remoteOk) PlayWith.REMOTE else null, PlayWith.CONTROLLER, PlayWith.PHONE),
-            )
-        } +
-            RowGame(
-                "surprise",
-                "Surprise me",
-                "Starts a random arcade game.",
-                listOf(Color(0xFF3A3A44), Color(0xFF16161B)),
-                R.string.fa_dice,
-                "Random",
-                onClick = { viewModel.surprise(viewModel.featured()) },
-                kind = "Arcade",
-            )
 
     fun tableRow(games: List<com.github.damontecres.wholphin.ui.games.table.TableGame>) =
         games.filter { it.kids || !kids }.map { g ->
@@ -195,7 +170,6 @@ internal fun GameRows(
     }
     if ("puzzles" in only) GameRow("Movie puzzles", puzzles, isTv, focus)
     if ("party" in only && party.isNotEmpty()) GameRow("Party · needs phones", party, isTv, focus)
-    if ("arcade" in only) GameRow("Arcade", arcade, isTv, focus)
     if ("table" in only) {
         GameRow("Board and dice games", tableBoards, isTv, focus)
         GameRow("Card games", tableCards, isTv, focus)

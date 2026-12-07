@@ -299,11 +299,6 @@ sealed class Destination(
         val moodName: String,
     ) : Destination(false)
 
-    @Serializable
-    data class PlayGame(
-        val gameName: String,
-    ) : Destination(true)
-
     /** Benflix: Settings > You > Things you love (pick a few favourites) */
     @Serializable
     data object ThingsYouLove : Destination(true)
@@ -324,7 +319,7 @@ sealed class Destination(
     @Serializable
     data object EmberRoad : Destination(true)
 
-    /** Benflix: a game's own page (preview, how to play, scores). id is "movie:NAME" or "arcade:NAME" */
+    /** Benflix: a game's own page (preview, how to play, scores). id is "movie:NAME" or "table:NAME" */
     @Serializable
     data class GameInfo(
         val id: String,

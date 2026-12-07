@@ -39,7 +39,6 @@ import com.github.damontecres.wholphin.ui.door.DoorBrowsePage
 import com.github.damontecres.wholphin.ui.door.DoorPage
 import com.github.damontecres.wholphin.ui.door.DoorRowGridPage
 import com.github.damontecres.wholphin.ui.games.GamesPage
-import com.github.damontecres.wholphin.ui.games.PlayGamePage
 import com.github.damontecres.wholphin.ui.main.MoodPage
 import com.github.damontecres.wholphin.ui.playback.PlayExternalPage
 import com.github.damontecres.wholphin.ui.playback.PlaybackPage
@@ -528,10 +527,6 @@ fun DestinationContent(
         Destination.Games -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             GamesPage(modifier)
-        }
-
-        is Destination.PlayGame -> {
-            PlayGamePage(destination.gameName, modifier)
         }
 
         Destination.ThingsYouLove -> {

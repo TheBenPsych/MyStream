@@ -21,7 +21,7 @@ import com.github.damontecres.wholphin.R
 /**
  * Glowfin's own game covers (Ben 2026-11-18): one drawn cover for every Glowfin game, the same pictures as the
  * browser (server/web/img/games). The drawings live in the project files (benflix/game-covers/covers.js).
- * [key] is the game's name: a MovieGame or BuiltInGame name, "EMBER" or "surprise".
+ * [key] is the game's name: a MovieGame name, "EMBER" or "surprise".
  */
 @DrawableRes
 internal fun gameCover(key: String): Int? =
@@ -44,12 +44,6 @@ internal fun gameCover(key: String): Int? =
         "FAKE_PLOT" -> R.drawable.game_cover_fake_plot
         "DRAW" -> R.drawable.game_cover_draw
         "CLOSEST" -> R.drawable.game_cover_closest
-        "POPCORN_POP" -> R.drawable.game_cover_popcorn_pop
-        "REEL_RUSH" -> R.drawable.game_cover_reel_rush
-        "SNACK_CATCH" -> R.drawable.game_cover_snack_catch
-        "USHER_DASH" -> R.drawable.game_cover_usher_dash
-        "FILM_CAN_STACK" -> R.drawable.game_cover_film_can_stack
-        "MATINEE_MATCH" -> R.drawable.game_cover_matinee_match
         "EMBER", "EMBER_ROAD" -> R.drawable.game_cover_ember
         "TABLE_SOLITAIRE" -> R.drawable.game_cover_table_solitaire
         "TABLE_CHECKERS" -> R.drawable.game_cover_table_checkers
