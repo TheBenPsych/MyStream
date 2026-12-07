@@ -90,7 +90,17 @@ fun phoneTabs(
         add(PhoneTab(TAB_HOME, "Home", GlowfinIcon.HOME, BenflixColors.Text))
         shown.forEach { add(PhoneTab(it.name, it.title, it.glowIcon(), BenflixColors.Text, it)) }
         if (anime) add(PhoneTab(TAB_ANIME, "Anime", GlowfinIcon.ANIME, BenflixColors.Text, BenflixDoor.ANIME))
-        if (music) add(PhoneTab(BenflixDoor.MUSIC.name, BenflixDoor.MUSIC.title, BenflixDoor.MUSIC.glowIcon(), BenflixColors.Text, BenflixDoor.MUSIC))
+        if (music) {
+            add(
+                PhoneTab(
+                    BenflixDoor.MUSIC.name,
+                    BenflixDoor.MUSIC.title,
+                    BenflixDoor.MUSIC.glowIcon(),
+                    BenflixColors.Text,
+                    BenflixDoor.MUSIC,
+                ),
+            )
+        }
         add(PhoneTab(TAB_MORE, "More", GlowfinIcon.MORE, BenflixColors.Text))
     }
 }
