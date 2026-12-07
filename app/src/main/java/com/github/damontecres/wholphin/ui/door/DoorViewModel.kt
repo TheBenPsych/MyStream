@@ -612,8 +612,9 @@ class DoorViewModel
                     putOrRemove(order, DoorRowData(AIRING, "Airing this season", items))
                 }
                 launch {
-                    val items = data.top10(userId, BaseItemKind.SERIES, showIds.await(), anime = true)
-                    putOrRemove(order, DoorRowData(TOP_10_ANIME, "Top 10 anime", items, style = DoorRowStyle.TOP10))
+                    val dislikes = disliked.await()
+                    val items = data.animeTop10(userId, shows + movies, showIds.await(), exclude = dislikes)
+                    putOrRemove(order, DoorRowData(TOP_10_ANIME, "Top 10 anime this week", items, style = DoorRowStyle.TOP10))
                 }
                 launch { justReleasedRow(order, userId, movies, shows, disliked.await()) }
                 launch {

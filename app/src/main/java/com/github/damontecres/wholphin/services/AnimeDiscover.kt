@@ -244,10 +244,6 @@ class AnimeDiscover
         val trendingAsk =
             Ask(key = "trending-anilist", sort = "TRENDING_DESC", formats = SHOW_FORMATS, pages = 2)
 
-        /** Glowfin new look (Ben 2026-11-22): MyAnimeList's top anime airing now */
-        val malTrendingAsk =
-            Ask(key = "trending-mal", malOnly = true, backup = "top/anime" to mapOf("filter" to "airing"))
-
         /** Great scores (80 and up) that few people know (under 50,000 AniList members) */
         val gemsAsk =
             Ask(

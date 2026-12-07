@@ -136,6 +136,23 @@ class SharedAnimeScores
             }
         }
 
+        /**
+         * Top 10 anime (Ben 2026-12-07, MyAnimeList first): MyAnimeList's live lists that Tower keeps, best first, as
+         * TMDB keys like "tv:30991" or "movie:129". Null when Tower can't be reached or has no list yet.
+         */
+        suspend fun topAnime(): List<String>? =
+            try {
+                val items = helper.getJson("/api/anime/top").optJSONArray("items")
+                (0 until (items?.length() ?: 0))
+                    .mapNotNull { items?.optJSONObject(it)?.optString("tmdb")?.takeIf { t -> t.contains(':') } }
+                    .takeIf { it.isNotEmpty() }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.i("Tower has no Top 10 anime list right now: %s", ex.message)
+                null
+            }
+
         private fun uuidOf(key: String): UUID? {
             val hex = key.replace("-", "")
             if (hex.length != 32) return null

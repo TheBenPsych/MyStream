@@ -210,33 +210,80 @@ const doorTop = () => `<section class="door-top" id="doorTop"><div class="art"><
 B.doorTop = doorTop;
 
 // ---------- top 10: what's trending (from Requests), on the server; otherwise the best rated lately ----------
+// Top 10 rows (Ben 2026-12-07): "trending this week" from Requests (the same list the TV app uses; the browser used
+// to ask for "most popular", which moves slowly), only titles on Glowfin; thumbs-down titles never take a spot
+const liked = (x) => !(x.UserData && x.UserData.Likes === false);
 B.trending = async (type, onlyAnime) => {
-  const kind = type === "Movie" ? "movies" : "tv";
+  if (onlyAnime) return B.animeTop();
+  const want = type === "Movie" ? "movie" : "tv";
   let ids = [];
   try {
-    const pages = await B.cached("trend-" + kind, 1800000, () => Promise.all([1, 2, 3].map((p) => B.get(`/JellyfinEnhanced/jellyseerr/discover/${kind === "movies" ? "movies" : "tv"}?page=${p}&sortBy=popularity.desc`).catch(() => null))));
-    pages.forEach((p) => ((p && p.results) || []).forEach((r) => { const id = r.mediaInfo && (r.mediaInfo.jellyfinMediaId || r.mediaInfo.jellyfinMediaId4k); if (id && !ids.includes(id)) ids.push(id); }));
+    const pages = await B.cached("trend-week", 1800000, () => Promise.all([1, 2, 3, 4, 5].map((p) => B.get(`/JellyfinEnhanced/jellyseerr/discover/trending?page=${p}`).catch(() => null))));
+    pages.forEach((p) => ((p && p.results) || []).forEach((r) => {
+      if (r.mediaType !== want) return;
+      const id = r.mediaInfo && (r.mediaInfo.jellyfinMediaId || r.mediaInfo.jellyfinMediaId4k);
+      if (id && !ids.includes(id)) ids.push(id);
+    }));
   } catch (e) {}
   const anime = await B.animeIds(type);
-  const keep = (id) => (onlyAnime ? anime.has(id) : !anime.has(id));
+  const keep = (x) => !anime.has(x.Id) && liked(x);
   let items = [];
   if (ids.length) {
     const r = await B.get(`/Items?userId=${B.uid()}&Ids=${ids.slice(0, 40).join(",")}&Fields=${B.FIELDS}`);
     const by = {}; (r.Items || []).forEach((x) => { by[x.Id] = x; });
-    items = ids.map((id) => by[id]).filter((x) => x && keep(x.Id));
+    items = ids.map((id) => by[id]).filter((x) => x && keep(x));
   }
   // Fewer than ten trending titles are on the server: fill the rest with the best rated of this year and
   // last, then the best rated of any year, so the row always reaches 10
   const fill = async (years) => {
-    const r = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=${type}&Recursive=true${years}&SortBy=CommunityRating&SortOrder=Descending&Limit=${onlyAnime ? 200 : 60}&Fields=${B.FIELDS}&ImageTypes=Primary`).catch(() => null);
+    const r = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=${type}&Recursive=true${years}&SortBy=CommunityRating&SortOrder=Descending&Limit=60&Fields=${B.FIELDS}&ImageTypes=Primary`).catch(() => null);
     const seen = new Set(items.map((x) => x.Id));
-    items = items.concat(((r && r.Items) || []).filter((x) => keep(x.Id) && !seen.has(x.Id)));
+    items = items.concat(((r && r.Items) || []).filter((x) => keep(x) && !seen.has(x.Id)));
   };
   if (items.length < 10) {
     const y = new Date().getFullYear();
-    // Top 10 anime: the best rated anime of any year (like the TV app)
-    await fill(onlyAnime ? "" : `&Years=${y},${y - 1}`);
-    if (items.length < 10 && !onlyAnime) await fill("");
+    await fill(`&Years=${y},${y - 1}`);
+    if (items.length < 10) await fill("");
+  }
+  return B.keep(items.slice(0, 10));
+};
+// Top 10 anime (Ben 2026-12-07: "Anime has been showing Pokemon for a while", MyAnimeList first): Tower keeps
+// MyAnimeList's Top airing list, then this season's most watched, then its all-time top (AniList trending as the
+// backup), as TMDB numbers; the anime shows and movies on Glowfin go in that order. The old way fills any gap.
+B.animeTmdb = () => B.cached("animeTmdb", 3600000, async () => {
+  const libs = (await B.libs("shows")).filter(B.isAnimeLib).concat((await B.libs("movies")).filter(B.isAnimeLib));
+  const map = {};
+  for (const l of libs) {
+    const r = await B.get(`/Items?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=Series,Movie&Recursive=true&Fields=ProviderIds&EnableImages=false&EnableUserData=false`).catch(() => null);
+    ((r && r.Items) || []).forEach((x) => {
+      const p = x.ProviderIds || {}, t = p.Tmdb || p.tmdb;
+      const k = t && (x.Type === "Movie" ? "movie:" : "tv:") + t;
+      if (k && !map[k]) map[k] = x.Id;
+    });
+  }
+  return map;
+});
+B.animeTop = async () => {
+  let items = [];
+  try {
+    const top = await B.cached("animeTop", 1800000, () => B.call("GET", "api/anime/top"));
+    const keys = ((top && top.items) || []).map((x) => x.tmdb).filter(Boolean);
+    if (keys.length) {
+      const map = await B.animeTmdb();
+      const ids = [...new Set(keys.map((k) => map[k]).filter(Boolean))].slice(0, 30);
+      if (ids.length) {
+        const r = await B.get(`/Items?userId=${B.uid()}&Ids=${ids.join(",")}&Fields=${B.FIELDS}`);
+        const by = {}; (r.Items || []).forEach((x) => { by[x.Id] = x; });
+        items = ids.map((id) => by[id]).filter((x) => x && liked(x));
+      }
+    }
+  } catch (e) {}
+  if (items.length < 10) {
+    // Tower has no list yet (or fewer than ten match): the best rated anime shows of any year fill the rest
+    const anime = await B.animeIds("Series");
+    const r = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Series&Recursive=true&SortBy=CommunityRating&SortOrder=Descending&Limit=200&Fields=${B.FIELDS}&ImageTypes=Primary`).catch(() => null);
+    const seen = new Set(items.map((x) => x.Id));
+    items = items.concat(((r && r.Items) || []).filter((x) => anime.has(x.Id) && liked(x) && !seen.has(x.Id)));
   }
   return B.keep(items.slice(0, 10));
 };
@@ -470,7 +517,7 @@ B.route(/^\/anime$/, async (m, nav) => {
   const fresh = freshShows.concat(films).sort(newestFirst("DateCreated")).slice(0, 20);
   pageRows([
     B.row("Keep watching", cont.map(card)),
-    top.length >= 3 ? B.row("Top 10 anime", B.top10(top)) : "",
+    top.length >= 3 ? B.row("Top 10 anime this week", B.top10(top)) : "",
     B.row("Just released", released),
     B.row("Airing this season", airing.map((it) => B.posterCard(it))),
     because ? B.row(`Because you watched ${because.name}`, because.items.map((it) => B.posterCard(it))) : "",
