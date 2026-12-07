@@ -1906,7 +1906,11 @@ private fun NotConnected(
     if (GlowfinTheme.calm) {
         // Calm R13 (Ben 2026-12-02): a calm centred page whose words wrap, with Try again and Type my password
         val title =
-            if (canConnect && !viewModel.isAdmin) "Ask for movies and shows" else "Requests aren't connected on this device yet"
+            when {
+                canConnect && !viewModel.isAdmin -> "Ask for movies and shows"
+                viewModel.isAdmin -> "Requests aren't connected yet"
+                else -> "Requests aren't turned on yet"
+            }
         val asker = canConnect && !viewModel.isAdmin
         val line =
             when {
@@ -1930,39 +1934,25 @@ private fun NotConnected(
                     "Ask Ben to turn on requests for your account, then you can ask for movies and shows here."
                 }
             }
-        Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.widthIn(max = 560.dp),
-            ) {
-                Text(
-                    text = title,
-                    fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.SemiBold,
-                    color = BenflixColors.Text,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = line,
-                    fontSize = BenflixType.body,
-                    color = BenflixColors.Soft,
-                    textAlign = TextAlign.Center,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    Button(onClick = { viewModel.retry() }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                        Text(if (connecting == true) "Connecting…" else "Try again")
-                    }
-                    if (viewModel.isAdmin) {
-                        Button(onClick = { showSignIn = true }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                            Text("Sign in to Seerr")
-                        }
-                    } else if (canConnect) {
-                        Button(onClick = { askPassword = true }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                            Text("Type my password")
-                        }
-                    }
-                }
+        // DT5: the same empty-page look as Live TV (line icon, big title, one line, white Try again first)
+        EmptyPage(
+            icon = BenflixIcon.PLUS,
+            title = title,
+            line = line,
+            modifier = modifier,
+        ) {
+            com.github.damontecres.wholphin.ui.music.MusicButton(
+                if (connecting == true) "Connecting…" else "Try again",
+                BenflixIcon.REFRESH,
+                onClick = { viewModel.retry() },
+                primary = true,
+            )
+            if (viewModel.isAdmin) {
+                com.github.damontecres.wholphin.ui.music
+                    .MusicButton("Sign in to Seerr", null, onClick = { showSignIn = true })
+            } else if (canConnect) {
+                com.github.damontecres.wholphin.ui.music
+                    .MusicButton("Type my password", null, onClick = { askPassword = true })
             }
         }
         return

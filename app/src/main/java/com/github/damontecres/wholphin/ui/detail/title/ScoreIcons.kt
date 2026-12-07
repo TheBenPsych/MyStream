@@ -19,13 +19,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import kotlin.math.PI
@@ -84,7 +84,7 @@ fun ScoreIcons(
                     fontSize = BenflixType.body,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
-                    style = TextStyle(shadow = NUMBER_EDGE),
+                    style = LocalTextStyle.current.copy(shadow = NUMBER_EDGE),
                 )
             }
         }

@@ -17,11 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
@@ -152,7 +152,7 @@ fun CardWatchedTick(modifier: Modifier = Modifier) {
         fontFamily = FontAwesome,
         fontSize = 14.sp,
         color = Color.White,
-        style = TextStyle(shadow = Shadow(color = Color.Black, blurRadius = 6f)),
+        style = LocalTextStyle.current.copy(shadow = Shadow(color = Color.Black, blurRadius = 6f)),
         modifier = modifier.padding(2.dp),
     )
 }

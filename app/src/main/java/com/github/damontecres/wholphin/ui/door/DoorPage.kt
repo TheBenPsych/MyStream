@@ -464,34 +464,45 @@ internal fun WideDoor(
                                 rowsHaveFocus = it.hasFocus
                             },
                 ) {
-                    state.entries().forEach { entry ->
+                    val entries = state.entries()
+                    // DT3: where each row sits, so the rows above the one you're on can be hidden whole
+                    val order = entries.mapIndexed { i, e -> ((e as? DoorEntry.Real)?.row?.key) to i }.toMap()
+                    entries.forEachIndexed { index, entry ->
                         val row = (entry as? DoorEntry.Real)?.row
                         item(key = entry.key) {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                if (row == null) {
-                                    WaitingRow(posterWidth = posterWidth, showName = !isTv)
-                                    return@CompositionLocalProvider
-                                }
-                                DoorRow(
-                                    row = row,
-                                    posterWidth = posterWidth,
-                                    showName = !isTv,
-                                    onOpen = onOpen,
-                                    startIndex = if (row.key == targetRow) targetIndex else 0,
-                                    focusRequester = if (row.key == targetRow) restore else null,
-                                    focusIndex = targetIndex,
-                                    scrollKey = if (row.key == targetRow) topRequest else 0,
-                                    // Calm Home D4 (Ben 2026-12-02): the rows you're not on are a little darker
-                                    dim = { rowsHaveFocus && focusedKey != null && focusedKey != row.key },
-                                    onClick = onClick,
-                                    onSeeAll = { onSeeAll(row) },
-                                    onFocus = { index, item ->
-                                        focused.value = item
-                                        focusedKey = row.key
-                                        viewModel.focusedRow = row.key
-                                        viewModel.focusedIndex = index
+                                Box(
+                                    // DT3 (TV): a row above the one you're on never shows as a thin slice under the top
+                                    Modifier.graphicsLayer {
+                                        val on = focusedKey?.let { order[it] }
+                                        alpha = if (isTv && on != null && index < on) 0f else 1f
                                     },
-                                )
+                                ) {
+                                    if (row == null) {
+                                        WaitingRow(posterWidth = posterWidth, showName = !isTv)
+                                        return@CompositionLocalProvider
+                                    }
+                                    DoorRow(
+                                        row = row,
+                                        posterWidth = posterWidth,
+                                        showName = !isTv,
+                                        onOpen = onOpen,
+                                        startIndex = if (row.key == targetRow) targetIndex else 0,
+                                        focusRequester = if (row.key == targetRow) restore else null,
+                                        focusIndex = targetIndex,
+                                        scrollKey = if (row.key == targetRow) topRequest else 0,
+                                        // Calm Home D4 (Ben 2026-12-02): the rows you're not on are a little darker
+                                        dim = { rowsHaveFocus && focusedKey != null && focusedKey != row.key },
+                                        onClick = onClick,
+                                        onSeeAll = { onSeeAll(row) },
+                                        onFocus = { index, item ->
+                                            focused.value = item
+                                            focusedKey = row.key
+                                            viewModel.focusedRow = row.key
+                                            viewModel.focusedIndex = index
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

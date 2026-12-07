@@ -53,16 +53,29 @@ fun DoorTabs(
     modifier: Modifier = Modifier,
     /** Where Down goes: the page under the tabs (the tab bar rule, see [tabLineDown]) */
     down: FocusRequester? = null,
+    /** DT2: room kept free on the right for the clock, so tabs never run under it (they slide instead) */
+    endRoom: Dp = 0.dp,
 ) {
     val picked = remember(sections) { sections.associate { it.key to FocusRequester() } }
     val on = sections.firstOrNull { it.key == state.section } ?: sections.firstOrNull()
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
+        // DT2: calm tabs sit a little closer together, so more of them fit before the clock
+        horizontalArrangement =
+            Arrangement.spacedBy(
+                if (GlowfinTheme.calm) {
+                    2.dp
+                } else if (wide) {
+                    8.dp
+                } else {
+                    6.dp
+                },
+            ),
         contentPadding = PaddingValues(horizontal = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
                 .fillMaxWidth()
+                .padding(end = endRoom)
                 .tabLineDown(down)
                 .then(on?.let { picked[it.key] }?.let { Modifier.focusRestorer(it) } ?: Modifier),
     ) {

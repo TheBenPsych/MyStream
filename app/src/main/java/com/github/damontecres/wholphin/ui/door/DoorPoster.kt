@@ -171,6 +171,7 @@ fun DoorPoster(
         }
     val progress = remember(item) { item.progress() }
     val newLabel = remember(item) { item.newLabel() }
+    var ready by remember(url) { mutableStateOf(false) }
     // Benflix: holding a poster (finger on phones, OK on TV) opens its menu, unless the page has its own
     var timesHeld by remember(item.id) { mutableIntStateOf(0) }
     // Calm D6 (Ben 2026-12-02): the hold menu opens right beside this poster on TV
@@ -210,85 +211,89 @@ fun DoorPoster(
                     name = item.title.orEmpty(),
                     door = item.doorColor(),
                     small = width <= 90.dp,
+                    onReady = { ready = true },
                     modifier = Modifier.fillMaxSize(),
                 )
-                // Calm A2 (Ben 2026-12-03): one dot at most in the corner; a watched tick wins over the NEW dot
-                if (newLabel != null && GlowfinTheme.calm && !(item.played && progress == null)) {
-                    // Calm H11 (Ben 2026-12-02): a small aqua dot in the corner instead of the NEW pill
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(7.dp)
-                            .size(12.dp)
-                            .background(Color.Black, CircleShape)
-                            .padding(2.dp)
-                            .background(Glowfin.Aqua, CircleShape),
-                    )
-                } else if (newLabel != null) {
-                    Text(
-                        text = newLabel,
-                        color = BenflixColors.Tray,
-                        fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(6.dp)
-                                .background(BenflixColors.Text, BenflixShapes.Small)
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
-                if (item.played && progress == null) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .size(18.dp)
-                                .background(BenflixColors.Text, CircleShape),
-                    ) {
-                        BenflixIconImage(BenflixIcon.CHECK, color = BenflixColors.Tray, size = 13.dp)
-                    }
-                }
-                if (dateChip != null) {
-                    val today = dateChip == RELEASED_TODAY
-                    Text(
-                        text = dateChip,
-                        color = if (today) BenflixColors.Tray else BenflixColors.Text,
-                        fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(start = 6.dp, end = 6.dp, bottom = if (progress != null) 16.dp else 6.dp)
-                                .background(
-                                    if (today) com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua else Color(0xE00B0D1A),
-                                    BenflixShapes.Small,
-                                ).padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                }
-                if (progress != null) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(BenflixShapes.Small)
-                            .background(Color(0x99000000)),
-                    ) {
+                // DT4: the dot, ticks, chips and progress line arrive together with the poster, never on an empty tile
+                if (ready) {
+                    // Calm A2 (Ben 2026-12-03): one dot at most in the corner; a watched tick wins over the NEW dot
+                    if (newLabel != null && GlowfinTheme.calm && !(item.played && progress == null)) {
+                        // Calm H11 (Ben 2026-12-02): a small aqua dot in the corner instead of the NEW pill
                         Box(
                             Modifier
-                                .fillMaxWidth(progress)
-                                .height(4.dp)
-                                // Calm H1: aqua is for progress
-                                .background(if (GlowfinTheme.calm) Glowfin.Aqua else BenflixColors.Text),
+                                .align(Alignment.TopEnd)
+                                .padding(7.dp)
+                                .size(12.dp)
+                                .background(Color.Black, CircleShape)
+                                .padding(2.dp)
+                                .background(Glowfin.Aqua, CircleShape),
                         )
+                    } else if (newLabel != null) {
+                        Text(
+                            text = newLabel,
+                            color = BenflixColors.Tray,
+                            fontSize = BenflixType.tag,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(6.dp)
+                                    .background(BenflixColors.Text, BenflixShapes.Small)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                    if (item.played && progress == null) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(6.dp)
+                                    .size(18.dp)
+                                    .background(BenflixColors.Text, CircleShape),
+                        ) {
+                            BenflixIconImage(BenflixIcon.CHECK, color = BenflixColors.Tray, size = 13.dp)
+                        }
+                    }
+                    if (dateChip != null) {
+                        val today = dateChip == RELEASED_TODAY
+                        Text(
+                            text = dateChip,
+                            color = if (today) BenflixColors.Tray else BenflixColors.Text,
+                            fontSize = BenflixType.tag,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(start = 6.dp, end = 6.dp, bottom = if (progress != null) 16.dp else 6.dp)
+                                    .background(
+                                        if (today) com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua else Color(0xE00B0D1A),
+                                        BenflixShapes.Small,
+                                    ).padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    }
+                    if (progress != null) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(BenflixShapes.Small)
+                                .background(Color(0x99000000)),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(progress)
+                                    .height(4.dp)
+                                    // Calm H1: aqua is for progress
+                                    .background(if (GlowfinTheme.calm) Glowfin.Aqua else BenflixColors.Text),
+                            )
+                        }
                     }
                 }
             }
@@ -369,29 +374,49 @@ fun SeeAllTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // DT7 (calm): a thin grey outline with black inside and grey words, instead of a solid grey block. The remote
+    // still lights it up with the white ring like any poster.
+    val calm = GlowfinTheme.calm
+    var lit by remember { mutableStateOf(false) }
+    val words = if (calm && !lit) BenflixColors.Soft else BenflixColors.Text
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(PosterShape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = BenflixColors.Raised,
-                contentColor = BenflixColors.Text,
-                focusedContainerColor = BenflixColors.FocusRow,
+                containerColor = if (calm) Color.Black else BenflixColors.Raised,
+                contentColor = words,
+                focusedContainerColor = if (calm) Color.Black else BenflixColors.FocusRow,
                 focusedContentColor = BenflixColors.Text,
             ),
-        border = doorFocusBorder(),
+        border =
+            if (calm) {
+                ClickableSurfaceDefaults.border(
+                    border = Border(border = BorderStroke(1.dp, Color.White.copy(alpha = .22f)), shape = PosterShape),
+                    focusedBorder =
+                        Border(
+                            border = BorderStroke(3.dp, BenflixColors.Outline),
+                            inset =
+                                com.github.damontecres.wholphin.ui.theme
+                                    .calmRingInset(),
+                            shape = PosterShape,
+                        ),
+                )
+            } else {
+                doorFocusBorder()
+            },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.size(width, width / POSTER_RATIO),
+        modifier = modifier.size(width, width / POSTER_RATIO).onFocusChanged { lit = it.isFocused },
     ) {
         Column(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxSize(),
         ) {
-            BenflixIconImage(BenflixIcon.ARROW, color = BenflixColors.Text, size = 26.dp)
+            BenflixIconImage(BenflixIcon.ARROW, color = words, size = 26.dp)
             Text(
                 text = "See all",
-                color = BenflixColors.Text,
+                color = words,
                 fontSize = BenflixType.body,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 8.dp),

@@ -1259,7 +1259,8 @@ private fun RailTip(
         visible = show,
         enter = fadeIn(tween(300)),
         exit = fadeOut(tween(300)),
-        modifier = Modifier.offset(x = RAIL_TUCKED * scale + 6.dp, y = 96.dp * scale),
+        // DT9: below the page's top words (name, scores, story), just above the first row, so it covers nothing
+        modifier = Modifier.offset(x = RAIL_TUCKED * scale + 6.dp, y = 196.dp * scale),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

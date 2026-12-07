@@ -25,9 +25,9 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.services.LiteMode
@@ -156,7 +156,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MovingClock(night: Boole
         fontSize = BenflixType.rowName,
         // Approved design: no pill, just a soft shadow; dimmer and a little blue in the night tank
         color = if (night) Color(210, 225, 255).copy(alpha = .7f) else Color.White.copy(alpha = .9f),
-        style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), 10f)),
+        style = LocalTextStyle.current.copy(shadow = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), 10f)),
         modifier =
             Modifier
                 .align(clockCorners[corner])

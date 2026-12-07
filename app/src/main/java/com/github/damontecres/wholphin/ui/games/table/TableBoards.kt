@@ -644,7 +644,7 @@ internal fun FourRowGame(
                                 Box(
                                     Modifier
                                         .size(cell * .74f)
-                                        .background(if (v == 0) Color(0xFF0B0D1A) else colors[v - 1], CircleShape)
+                                        .background(if (v == 0) emptyHole() else colors[v - 1], CircleShape)
                                         .then(if (idx in line) Modifier.border(4.dp, Color.White, CircleShape) else Modifier),
                                 )
                             }
@@ -655,3 +655,6 @@ internal fun FourRowGame(
         }
     }
 }
+
+/** DT15: an empty Four in a Row hole is the page's own black on the calm look (old night blue on other themes) */
+private fun emptyHole(): Color = if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) Color.Black else Color(0xFF0B0D1A)

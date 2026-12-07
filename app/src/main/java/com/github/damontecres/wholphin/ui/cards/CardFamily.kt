@@ -157,11 +157,14 @@ fun CardPicture(
     small: Boolean = false,
     centred: Boolean = false,
     onSuccess: ((AsyncImagePainter.State.Success) -> Unit)? = null,
+    /** DT4: called once the card has its look (the picture arrived, or the no-picture card shows) */
+    onReady: (() -> Unit)? = null,
 ) {
     var failed by remember(model) { mutableStateOf(false) }
     val request = rememberFadeIn(model)
     Box(modifier.background(BenflixColors.Raised)) {
         if (request == null || failed) {
+            if (onReady != null) androidx.compose.runtime.LaunchedEffect(Unit) { onReady() }
             NoPictureCard(name = name, door = door, small = small, centred = centred)
         } else {
             AsyncImage(
@@ -169,7 +172,10 @@ fun CardPicture(
                 contentDescription = name,
                 contentScale = contentScale,
                 onError = { failed = true },
-                onSuccess = onSuccess,
+                onSuccess = {
+                    onSuccess?.invoke(it)
+                    onReady?.invoke()
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }

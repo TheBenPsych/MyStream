@@ -37,6 +37,7 @@ import com.github.damontecres.wholphin.services.RemoteKeys
 import com.github.damontecres.wholphin.services.RemoteKeysRequest
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
@@ -149,7 +150,7 @@ fun PhoneKeysPrompt(viewModel: PhoneKeysViewModel = hiltViewModel()) {
                     viewModel.send(req, it)
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = BenflixType.lead),
+                textStyle = TextStyle(fontFamily = BenflixFont, color = Color.White, fontSize = BenflixType.lead),
                 cursorBrush = SolidColor(Color.White),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { RemoteKeys.dismiss() }),

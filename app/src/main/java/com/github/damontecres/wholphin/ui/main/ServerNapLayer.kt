@@ -191,7 +191,7 @@ fun ServerNapLayer(viewModel: ServerNapViewModel = hiltViewModel()) {
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        "Nothing is wrong with your TV. Glowfin will keep checking and bring you back as soon as it's up.",
+                        "Nothing is wrong with your ${napDevice(isTv)}. Glowfin will keep checking and bring you back as soon as it's up.",
                         fontSize = BenflixType.lead,
                         color = Color(0xFFD8D8F0),
                         textAlign = TextAlign.Center,
@@ -249,7 +249,7 @@ private fun CalmNap(
             modifier = Modifier.padding(top = 22.dp),
         )
         Text(
-            "Nothing is wrong with your TV. Glowfin will keep checking and bring you back as soon as it's up.",
+            "Nothing is wrong with your ${napDevice(isTv)}. Glowfin will keep checking and bring you back as soon as it's up.",
             fontSize = BenflixType.body,
             color = BenflixColors.Soft,
             textAlign = TextAlign.Center,
@@ -287,3 +287,12 @@ private fun CalmNap(
         }
     }
 }
+
+/** DT8: the nap page names the device you're on: TV, tablet or phone */
+@Composable
+private fun napDevice(isTv: Boolean): String =
+    when {
+        isTv -> "TV"
+        androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600 -> "tablet"
+        else -> "phone"
+    }

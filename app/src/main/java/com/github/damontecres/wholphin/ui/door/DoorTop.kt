@@ -42,12 +42,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.BaseItem
@@ -273,7 +273,7 @@ internal fun DoorInfo(
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
                 fontWeight = FontWeight.Normal,
-                style = TextStyle(shadow = edge),
+                style = LocalTextStyle.current.copy(shadow = edge),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -298,7 +298,7 @@ internal fun DoorInfo(
                 // Calm C1 (Ben 2026-12-03): Lexend Light only from 18 up; the story is normal weight
                 fontWeight = if (BenflixType.body.value >= 18f) FontWeight.Light else FontWeight.Normal,
                 lineHeight = BenflixType.body * 1.4f,
-                style = TextStyle(shadow = edge),
+                style = LocalTextStyle.current.copy(shadow = edge),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp).widthIn(max = 500.dp),
@@ -321,7 +321,7 @@ internal fun DoorName(
         fontSize = if (easy) size * 1.1f else size,
         fontWeight = FontWeight.SemiBold,
         lineHeight = size * 1.1f,
-        style = TextStyle(shadow = edge),
+        style = LocalTextStyle.current.copy(shadow = edge),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.widthIn(max = 520.dp),
@@ -364,7 +364,7 @@ internal fun DoorLeft(
             text = words,
             color = LEFT_WORDS,
             fontSize = BenflixType.small,
-            style = TextStyle(shadow = edge),
+            style = LocalTextStyle.current.copy(shadow = edge),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -697,7 +697,7 @@ private fun CoverWords(
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
                 fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
-                style = TextStyle(shadow = SOFT_EDGE),
+                style = LocalTextStyle.current.copy(shadow = SOFT_EDGE),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -708,7 +708,7 @@ private fun CoverWords(
                 color = if (calm) BenflixColors.Soft else BenflixColors.Text,
                 fontSize = BenflixType.body,
                 fontWeight = factWeight,
-                style = TextStyle(shadow = SOFT_EDGE),
+                style = LocalTextStyle.current.copy(shadow = SOFT_EDGE),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -731,7 +731,7 @@ private fun CoverWords(
                 color = BenflixColors.Text.copy(alpha = .92f),
                 fontSize = BenflixType.small,
                 lineHeight = BenflixType.small * 1.35f,
-                style = TextStyle(shadow = SOFT_EDGE),
+                style = LocalTextStyle.current.copy(shadow = SOFT_EDGE),
                 maxLines = storyLines,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -742,7 +742,7 @@ private fun CoverWords(
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.small,
                 fontWeight = if (calm) FontWeight.Normal else FontWeight.Bold,
-                style = TextStyle(shadow = SOFT_EDGE),
+                style = LocalTextStyle.current.copy(shadow = SOFT_EDGE),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

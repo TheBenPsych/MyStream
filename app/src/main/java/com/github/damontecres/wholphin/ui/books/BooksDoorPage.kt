@@ -149,9 +149,9 @@ fun BooksDoorPage(
         LaunchedEffect(Unit) { retryFocus.tryRequestFocus() }
         EmptyPage(
             icon = BenflixIcon.WARNING,
-            title = "Couldn't reach the Books helper on Tower",
-            line = "If Books is new, Tower's Glowfin helper needs its setup run once more (the same one-line paste as before).",
-            more = plainProblem(state.problem),
+            // DT12: one short heading and one plain line (no programmer words)
+            title = "Books can't reach Tower",
+            line = "Try again in a moment. If it keeps happening, ask Ben to check Tower.",
             modifier = modifier.padding(top = overlap),
         ) {
             MusicButton(
@@ -710,15 +710,4 @@ private fun EmptyBooks(
                 null
             },
     )
-}
-
-/** Ground rule: plain words. Programmer messages (like "Value <!doctype ... JSONObject") become one plain line. */
-private fun plainProblem(problem: String?): String {
-    val p = problem?.trim().orEmpty()
-    val techy = Regex("""java\.|kotlin\.|exception|jsonobject|<!doctype|<html|stacktrace|\bnull\b""", RegexOption.IGNORE_CASE)
-    return when {
-        p.isEmpty() -> ""
-        techy.containsMatchIn(p) -> "Tower answered, but not with Books (the helper may be old or not running)."
-        else -> p
-    }
 }
