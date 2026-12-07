@@ -1280,18 +1280,6 @@ sealed interface AppPreference<Pref, T> {
                 valueToIndex = { LATE_NIGHT_HOURS.indexOf(it).coerceAtLeast(0) },
             )
 
-        val SmartResume =
-            AppSwitchPreference<AppPreferences>(
-                title = R.string.benflix_smart_resume,
-                defaultValue = true,
-                getter = { !it.benflixPreferences.smartResumeOff },
-                setter = { prefs, value ->
-                    prefs.updateBenflixPreferences { smartResumeOff = !value }
-                },
-                summaryOn = R.string.benflix_smart_resume_on,
-                summaryOff = R.string.disabled,
-            )
-
         val HapticsPref =
             AppSwitchPreference<AppPreferences>(
                 title = R.string.benflix_haptics,
@@ -1442,7 +1430,6 @@ val basicPreferences =
                     AppPreference.AutoPlayNextDelay,
                     AppPreference.AutoplayTimeLimit,
                     AppPreference.ShowNextUpTiming,
-                    AppPreference.SmartResume,
                     AppPreference.SkipForward,
                     AppPreference.SkipBack,
                     AppPreference.SkipBackOnResume,

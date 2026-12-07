@@ -276,8 +276,9 @@ message BenflixPreferences {
   bool late_night_look = 2;
   // 0 means the default (22 = 10 PM)
   int32 late_night_start_hour = 3;
-  // Smart resume is on unless this is set
-  bool smart_resume_off = 4;
+  // 4 was Smart resume (start a few seconds early), removed by Ben 2026-12-07: never re-add
+  reserved 4;
+  reserved "smart_resume_off";
   MobileDataQuality mobile_data_quality = 5;
   // 6 was Easy-read mode (removed with Easy mode in the Glowfin redesign)
   reserved 6;

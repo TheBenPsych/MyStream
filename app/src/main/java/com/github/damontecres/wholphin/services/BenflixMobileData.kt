@@ -7,31 +7,6 @@ import com.github.damontecres.wholphin.preferences.BenflixPreferences
 import com.github.damontecres.wholphin.preferences.MobileDataQuality
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import java.time.Duration
-import java.time.LocalDateTime
-
-/**
- * Benflix Smart resume: when you come back to something you stopped part way through,
- * start a little earlier so you can get back into it.
- * Less than a day away: 5 seconds. A day or more: 15 seconds. A week or more: 30 seconds.
- */
-object SmartResume {
-    /** @param lastPlayed when it was last played (Jellyfin's time, already in this time zone) */
-    fun rewindMs(
-        lastPlayed: LocalDateTime?,
-        now: LocalDateTime = LocalDateTime.now(),
-    ): Long {
-        if (lastPlayed == null) return 5_000L
-        val away = Duration.between(lastPlayed, now)
-        return when {
-            away.isNegative -> 0L
-            away.toMinutes() < 2 -> 0L
-            away.toDays() >= 7 -> 30_000L
-            away.toDays() >= 1 -> 15_000L
-            else -> 5_000L
-        }
-    }
-}
 
 /**
  * Benflix "Quality on mobile data": when a phone is on mobile data (not Wi-Fi or a cable),

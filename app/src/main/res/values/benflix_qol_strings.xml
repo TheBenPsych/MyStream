@@ -82,10 +82,6 @@
         <item>Midnight</item>
     </string-array>
 
-    <!-- Smart resume -->
-    <string name="benflix_smart_resume">Smart resume</string>
-    <string name="benflix_smart_resume_on">Starts a few seconds early when you come back to something</string>
-    <string name="benflix_smart_resume_toast">Rewound %1$d seconds so you can catch up</string>
 
     <!-- Mobile data -->
     <string name="benflix_mobile_data_quality">Quality on mobile data</string>
