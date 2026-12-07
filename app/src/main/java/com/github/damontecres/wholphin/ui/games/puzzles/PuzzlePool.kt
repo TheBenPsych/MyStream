@@ -281,6 +281,7 @@ class PuzzlePool
                                     api.itemsApi
                                         .getItems(
                                             GetItemsRequest(
+                                                enableTotalRecordCount = false,
                                                 userId = userId,
                                                 parentId = lib,
                                                 includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),

@@ -221,6 +221,7 @@ class AnimeDubIndex
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 parentId = parentId,
                                 includeItemTypes = listOf(BaseItemKind.MOVIE),
@@ -247,6 +248,7 @@ class AnimeDubIndex
                 api.itemsApi
                     .getItems(
                         GetItemsRequest(
+                            enableTotalRecordCount = false,
                             userId = userId,
                             parentId = parentId,
                             includeItemTypes = listOf(BaseItemKind.SERIES),

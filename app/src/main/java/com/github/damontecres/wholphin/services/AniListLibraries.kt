@@ -112,6 +112,7 @@ class AniListLibraries
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 parentId = libraryId,
                                 includeItemTypes = listOf(BaseItemKind.SERIES, BaseItemKind.MOVIE),

@@ -347,6 +347,7 @@ class HigherLowerViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = serverRepository.currentUser?.id,
                                 parentId = parent,
                                 includeItemTypes = puzzlePool.animeTypes(),

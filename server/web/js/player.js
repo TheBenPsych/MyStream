@@ -41,6 +41,20 @@ const FIXES = [
 const withKey = (url) => url + (url.includes("?") ? "&" : "?") + "api_key=" + enc(B.me.token);
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const streamUrl = (url) => "api/web/stream" + (url.startsWith("/") ? url : "/" + url);
+// Speed batch 1 (Ben 2026-12-06, W4): at home (Glowfin opened as http://<Tower>:8097) a file that plays as it is comes
+// straight from Jellyfin on the same computer, instead of being passed along by Tower's helper: quicker to start and to
+// jump around in, and less work for Tower. Away from home, or if Jellyfin can't be reached, it goes through the helper
+// as before. Converted videos always go through the helper.
+let jfDirect = null;
+if (location.protocol === "http:" && location.port === "8097") {
+  const base = `http://${location.hostname}:8096`, stop = new AbortController();
+  setTimeout(() => stop.abort(), 2000);
+  fetch(base + "/System/Info/Public", { signal: stop.signal, cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (j && j.Id) jfDirect = base; })
+    .catch(() => {});
+}
+const fileUrl = (url) => (jfDirect ? jfDirect + url : streamUrl(url));
 const playItemPath = (u, id) => `/Users/${u}/Items/${id}?Fields=${B.FIELDS},Chapters,MediaSources,People,Trickplay`;
 // Batch list 2 (F1): during the credits, fetch the next episode and read the start of its file (wakes Tower's
 // sleeping drive), so it starts the moment the countdown ends
@@ -297,7 +311,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     if (!retried && /SubtitleMethod=Encode/i.test(source.TranscodingUrl || "") && sentSub && +sentSub[1] !== subIndex) return load(atSeconds, noDirect, true);
     if (source.SupportsDirectPlay && !forceStream && !source.TranscodingUrl) {
       method = "DirectPlay";
-      v.src = streamUrl(`/Videos/${it.Id}/stream?static=true&mediaSourceId=${enc(source.Id)}&api_key=${enc(B.me.token)}`);
+      v.src = fileUrl(`/Videos/${it.Id}/stream?static=true&mediaSourceId=${enc(source.Id)}&api_key=${enc(B.me.token)}`);
       v.currentTime = atSeconds || 0;
     } else if (source.TranscodingUrl) {
       method = /videocodec=copy|copytimestamps/i.test(source.TranscodingUrl) && !/TranscodeReasons=.*Video/i.test(source.TranscodingUrl) ? "DirectStream" : "Transcode";
@@ -524,7 +538,10 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   });
   v.addEventListener("playing", () => msg(""));
   v.addEventListener("waiting", () => msg("Loading…"));
-  v.addEventListener("error", () => { if (method === "DirectPlay" && !stopped) { audioIndex = audioIndex ?? 0; settings.quality = settings.quality || "auto"; forceTranscode(); } });
+  v.addEventListener("error", () => {
+    // Straight from Jellyfin didn't work: go back through Tower's helper for the rest of the visit, same file, same spot
+    if (method === "DirectPlay" && !stopped && jfDirect && String(v.currentSrc || v.src).startsWith(jfDirect)) { jfDirect = null; load(v.currentTime).catch((e) => msg(B.say(e))); return; }
+    if (method === "DirectPlay" && !stopped) { audioIndex = audioIndex ?? 0; settings.quality = settings.quality || "auto"; forceTranscode(); } });
   const forceTranscode = () => { const at = v.currentTime; source = Object.assign({}, source, { DefaultAudioStreamIndex: -99 }); load(at).catch((e) => msg(B.say(e))); };
 
   // ---------- skip intro / credits, Up next ----------

@@ -360,6 +360,7 @@ class PlaylistCreator
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     userId = userId,
                                     includeItemTypes = listOf(BaseItemKind.BOX_SET),
                                     recursive = true,
@@ -377,6 +378,7 @@ class PlaylistCreator
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        enableTotalRecordCount = false,
                                         userId = userId,
                                         parentId = set.id,
                                         includeItemTypes = listOf(BaseItemKind.MOVIE),

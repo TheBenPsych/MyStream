@@ -74,6 +74,7 @@ class CollectionLookup
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 parentId = UUID.fromString(collectionId),
                                 includeItemTypes = listOf(BaseItemKind.MOVIE),
@@ -114,6 +115,7 @@ class CollectionLookup
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     userId = userId,
                                     includeItemTypes = listOf(BaseItemKind.BOX_SET),
                                     recursive = true,
@@ -132,6 +134,7 @@ class CollectionLookup
                                                 api.itemsApi
                                                     .getItems(
                                                         GetItemsRequest(
+                                                            enableTotalRecordCount = false,
                                                             userId = userId,
                                                             parentId = collection.id,
                                                             enableImages = false,

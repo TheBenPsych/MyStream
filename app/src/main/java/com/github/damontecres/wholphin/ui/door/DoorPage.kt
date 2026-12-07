@@ -421,6 +421,8 @@ internal fun WideDoor(
                 else -> overlap + 2.dp
             }
         var brightArt by remember { mutableStateOf(false) }
+        // Speed batch 1 (A2): episode pictures' sizes are checked once when the rows arrive, not when you stop on one
+        PrefetchEpisodeArtWidths(remember(state.rows) { state.rows.flatMap { it.items } })
         // The art of the card you're on fills the whole page, behind the tabs and the rows too
         ShownArt(
             shown = shownArtState,

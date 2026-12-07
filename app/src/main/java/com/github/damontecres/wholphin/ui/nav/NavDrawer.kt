@@ -194,6 +194,7 @@ class NavDrawerViewModel
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                                     recursive = true,
                                     isPlayed = false,

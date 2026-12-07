@@ -50,6 +50,7 @@ class OverviewCache
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = serverRepository.currentUser?.id,
                                 ids = listOf(itemId),
                                 fields = listOf(ItemFields.OVERVIEW),

@@ -140,6 +140,7 @@ class ShareLookup
                 api.itemsApi
                     .getItems(
                         GetItemsRequest(
+                            enableTotalRecordCount = false,
                             userId = serverRepository.currentUser?.id,
                             searchTerm = shared.title,
                             recursive = true,

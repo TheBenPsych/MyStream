@@ -187,6 +187,7 @@ class AnimeExtrasViewModel
                 api.itemsApi
                     .getItems(
                         GetItemsRequest(
+                            enableTotalRecordCount = false,
                             userId = userId,
                             parentId = series.id,
                             includeItemTypes = listOf(BaseItemKind.SEASON),
@@ -260,6 +261,7 @@ class AnimeExtrasViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = serverRepository.currentUser?.id,
                                 searchTerm = title,
                                 includeItemTypes = listOf(BaseItemKind.MOVIE),
@@ -290,6 +292,7 @@ class AnimeExtrasViewModel
                                 api.itemsApi
                                     .getItems(
                                         GetItemsRequest(
+                                            enableTotalRecordCount = false,
                                             userId = serverRepository.currentUser?.id,
                                             parentId = lib.id,
                                             includeItemTypes = listOf(BaseItemKind.SERIES),

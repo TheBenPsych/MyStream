@@ -70,6 +70,7 @@ class DoorDataService
                         api.itemsApi
                             .getItems(
                                 GetItemsRequest(
+                                    enableTotalRecordCount = false,
                                     userId = userId,
                                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                                     recursive = true,
@@ -183,6 +184,7 @@ class DoorDataService
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
                                 recursive = true,
@@ -208,6 +210,7 @@ class DoorDataService
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        enableTotalRecordCount = false,
                                         userId = userId,
                                         ids = ids,
                                         fields = SlimItemFields,
@@ -354,6 +357,7 @@ class DoorDataService
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 includeItemTypes = listOf(type),
                                 recursive = true,
@@ -407,6 +411,7 @@ class DoorDataService
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 includeItemTypes = listOf(watchType),
                                 recursive = true,
@@ -883,6 +888,7 @@ class DoorDataService
                             api.itemsApi
                                 .getItems(
                                     GetItemsRequest(
+                                        enableTotalRecordCount = false,
                                         userId = userId,
                                         parentId = parentId,
                                         includeItemTypes = listOf(type),

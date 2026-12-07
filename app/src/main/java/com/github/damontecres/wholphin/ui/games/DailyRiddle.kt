@@ -362,6 +362,7 @@ class DailyRiddleViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 parentId = libraryId,
                                 includeItemTypes = listOf(BaseItemKind.MOVIE),
@@ -415,6 +416,7 @@ class DailyRiddleViewModel
             api.itemsApi
                 .getItems(
                     GetItemsRequest(
+                        enableTotalRecordCount = false,
                         userId = serverRepository.currentUser?.id,
                         ids = listOf(id),
                         fields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE, ItemFields.GENRES, ItemFields.TAGLINES),

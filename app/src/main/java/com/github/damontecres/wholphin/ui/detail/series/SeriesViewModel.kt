@@ -284,6 +284,7 @@ class SeriesViewModel
                                 api.itemsApi
                                     .getItems(
                                         GetItemsRequest(
+                                            enableTotalRecordCount = false,
                                             userId = serverRepository.currentUser?.id,
                                             parentId = seriesId,
                                             recursive = true,
@@ -447,6 +448,7 @@ class SeriesViewModel
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
+                                enableTotalRecordCount = false,
                                 userId = userId,
                                 parentId = series.id,
                                 recursive = true,
