@@ -62,7 +62,6 @@ import com.github.damontecres.wholphin.services.PlaylistCreator
 import com.github.damontecres.wholphin.services.PreviewPlayers
 import com.github.damontecres.wholphin.services.RefreshRateService
 import com.github.damontecres.wholphin.services.ScreensaverService
-import com.github.damontecres.wholphin.services.SmartResume
 import com.github.damontecres.wholphin.services.StreamChoiceService
 import com.github.damontecres.wholphin.services.TowerSkips
 import com.github.damontecres.wholphin.services.UserPreferencesService
@@ -140,7 +139,6 @@ import timber.log.Timber
 import java.util.Date
 import java.util.UUID
 import javax.inject.Inject
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -485,29 +483,8 @@ class PlaybackViewModel
             this.itemId = itemId
             // Benflix: the details page may already have it ready
             val queriedItem = playbackPrep?.take(itemId) ?: api.userLibraryApi.getItem(itemId).content
-            // Benflix Smart resume: when coming back to something, start a few seconds early
-            // Only when actually resuming the saved spot: not a chapter pick or other chosen start,
-            // and not something that's never been played
-            val savedPositionMs = (queriedItem.userData?.playbackPositionTicks ?: 0L) / 10_000L
-            val lastPlayed = queriedItem.userData?.lastPlayedDate
-            val isResume =
-                positionMs > 0 &&
-                    lastPlayed != null &&
-                    abs(positionMs - savedPositionMs) <= SMART_RESUME_MATCH_MS
-            val smartRewindMs =
-                if (isResume && !preferences.appPreferences.benflixPreferences.smartResumeOff) {
-                    SmartResume.rewindMs(lastPlayed)
-                } else {
-                    0L
-                }
-            val startPositionMs = (positionMs - smartRewindMs).coerceAtLeast(0L)
-            if (smartRewindMs > 0 && startPositionMs > 0) {
-                showToast(
-                    context,
-                    context.getString(R.string.benflix_smart_resume_toast, (smartRewindMs / 1000).toInt()),
-                    Toast.LENGTH_SHORT,
-                )
-            }
+            // Smart resume (start a few seconds early) was removed (Ben 2026-12-07): never re-add it
+            val startPositionMs = positionMs
             val playlistItem =
                 if (queriedItem.type.playable) {
                     PlaylistItem.Media(BaseItem(queriedItem, false))
@@ -2746,9 +2723,6 @@ class PlaybackViewModel
     }
 
 internal const val WHAT_DID_THEY_SAY_MS = 12_000L
-
-/** Benflix Smart resume: how close the start must be to the saved spot to count as resuming */
-private const val SMART_RESUME_MATCH_MS = 2_000L
 
 /** Show the after-credits notice this close to the end, if there are no credits marks */
 internal const val AFTER_CREDITS_NOTICE_MS = 5 * 60_000L

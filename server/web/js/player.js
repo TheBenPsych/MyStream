@@ -110,15 +110,6 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const settings = B.webSettings();
   const ud = it.UserData || {};
   let startTicks = B.q("resume") === "1" && ud.PlaybackPositionTicks && !ud.Played ? ud.PlaybackPositionTicks : 0;
-  // Smart resume (same as the TV and phone): coming back after a while starts a few seconds early, so you
-  // catch the sentence you were in the middle of. 5s after a few minutes, 15s after a day, 30s after a week.
-  let backedUp = 0;
-  if (startTicks && ud.LastPlayedDate) {
-    const away = Date.now() - Date.parse(ud.LastPlayedDate);
-    backedUp = !(away >= 120000) ? 0 : away >= 7 * 864e5 ? 30 : away >= 864e5 ? 15 : 5;
-    startTicks = Math.max(0, startTicks - backedUp * B.TICKS);
-    if (backedUp) setTimeout(() => { if (B.alive(nav)) B.toast(`Started ${backedUp} seconds back, so you don't miss anything`); }, 1800);
-  }
   if (B.q("t")) startTicks = +B.q("t");
   let audioIndex = B.q("audio") != null ? +B.q("audio") : null;
   let subIndex = B.q("sub") != null ? +B.q("sub") : null;
