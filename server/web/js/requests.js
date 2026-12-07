@@ -1353,7 +1353,8 @@ B.animeRequests = (nav, getLists, openList) => {
   const SEASONS = [NOW, step(NOW, -1), step(NOW, -2)];
   const asks = {
     season: (i) => ({ key: "season-" + SEASONS[i].join("-"), season: SEASONS[i][0], seasonYear: SEASONS[i][1], formats: SHOWS }),
-    top: () => ({ key: "top", sort: ["TRENDING_DESC"], formats: SHOWS.concat("MOVIE"), pages: 1 }),
+    // Ben 2026-12-07 (MAL first): the Top 10 is MyAnimeList's Top airing list; AniList trending only when MAL can't answer
+    top: () => ({ key: "top", malFirst: true, sort: ["TRENDING_DESC"], formats: SHOWS.concat("MOVIE"), pages: 1 }),
     trending: () => ({ key: "trending-anilist", sort: ["TRENDING_DESC"], formats: SHOWS, pages: 2 }),
     mal: () => ({ key: "trending-mal", mal: true }),
     gems: () => ({ key: "gems", sort: ["SCORE_DESC"], formats: SHOWS.concat("MOVIE"), scoreOver: 79, popUnder: 50000, popOver: 2000 }),
@@ -1388,7 +1389,7 @@ B.animeRequests = (nav, getLists, openList) => {
     }
     return cards;
   };
-  const load = (a) => (a.mal ? malTrending() : loadAl(a)).then(withMal);
+  const load = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a)).then(withMal);
   const loadAl = (a) => B.cached("anime-req2-" + a.key, 6 * 3600000, async () => {
     const out = [];
     for (let page = 1; page <= (a.pages || 2); page++) {
@@ -1613,14 +1614,13 @@ B.animeRequests = (nav, getLists, openList) => {
   };
   let described = false;
   const draw = () => {
-    const ROWS = ["season", "top", "week", "tr-al", "tr-mal", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
+    const ROWS = ["season", "top", "week", "tr-al", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
     $("#rows").innerHTML = ROWS.map(rowBox).join("");
     $("#anr-tags").innerHTML = `<section class="rowx"><h3>Mix and match tags</h3><div class="row" style="padding:0 var(--gutter);gap:8px"><button class="chip on" data-an-tags>Every genre and tag ›</button></div></section>`;
     fillRow("season", asks.season(0), "This season", sLabel(SEASONS[0]) + " · airing now");
-    fillRow("top", asks.top(), "Top 10 this week", "What anime fans are watching most", { ranked: true, onShown: (l) => { topIds = new Set(l.map((c) => c.id)); } })
+    fillRow("top", asks.top(), "Top 10 this week", "MyAnimeList's top anime airing now", { ranked: true, onShown: (l) => { topIds = new Set(l.map((c) => c.id)); } })
       .then(() => fillRow("tr-al", asks.trending(), "Trending on AniList", "Right after the Top 10", { keep: (c) => !topIds.has(c.id) }));
     fillWeek();
-    fillRow("tr-mal", asks.mal(), "Trending on MyAnimeList", "Top anime airing now");
     drawMoods();
     if (dub && dub.size) fillRow("dubbed", asks.dubbed(), "Finished and dubbed", "Every episode out, with English voices", { keep: (c) => c.idMal && dub.has(c.idMal) });
     fillRow("gems", asks.gems(), "Hidden gems", "Scores of 8 and up that few people have found");

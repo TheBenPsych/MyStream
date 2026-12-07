@@ -77,7 +77,7 @@ object PageRows {
 
             Page.ANIME -> {
                 listOf(
-                    DoorViewModel.TOP_10_ANIME to "Top 10 anime",
+                    DoorViewModel.TOP_10_ANIME to "Top 10 anime this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
                     DoorViewModel.AIRING to "Airing this season",
                     DoorViewModel.BECAUSE to "Because you watched…",

@@ -332,7 +332,6 @@ class AnimeRequestsViewModel
 
         val topAsk get() = discover.topAsk
         val trendingAsk get() = discover.trendingAsk
-        val malTrendingAsk get() = discover.malTrendingAsk
         val gemsAsk get() = discover.gemsAsk
         val finishedAsk get() = discover.finishedAsk
         val moviesAsk get() = discover.moviesAsk
@@ -433,14 +432,13 @@ internal fun AnimeShelf(
         remember(nowSeason) {
             listOf(
                 AnimeRowSpec("season", "This season", "${nowSeason.label} · airing now", viewModel.seasonAsk(nowSeason)),
-                AnimeRowSpec("top", "Top 10 this week", "What anime fans are watching most", viewModel.topAsk, ranked = true),
+                AnimeRowSpec("top", "Top 10 this week", "MyAnimeList's top anime airing now", viewModel.topAsk, ranked = true),
             )
         }
     val trendRows =
         remember {
             listOf(
-                // Calm R6 (MAL first): MyAnimeList's list comes before AniList's
-                AnimeRowSpec("tr-mal", "Trending on MyAnimeList", "Top anime airing now", viewModel.malTrendingAsk),
+                // Ben 2026-12-07: the Top 10 is MyAnimeList's Top airing list now, so its own row would repeat it
                 AnimeRowSpec("tr-al", "Trending on AniList", null, viewModel.trendingAsk),
             )
         }

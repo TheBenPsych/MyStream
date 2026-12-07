@@ -1787,6 +1787,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/anime/mal":
                 # MyAnimeList scores and covers Tower looked up (Ben 2026-12-05: MAL first, then AniList)
                 return self.send(200, anime_mal_get(query))
+            if method == "GET" and path == "/api/anime/top":
+                # Top 10 anime: MyAnimeList's live lists in order, with TMDB numbers (Ben 2026-12-07)
+                return self.send(200, anime_top_get())
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
                 return self.send(200, anime_tmdb(query))
@@ -2379,6 +2382,146 @@ def anime_mal_get(query):
     if _mal_wanted:
         _mal_fill_wake.set()
     return out
+
+
+# Top 10 anime (Ben 2026-12-07: "Anime has been showing Pokemon for a while", MyAnimeList first): Tower keeps
+# MyAnimeList's live lists, in order, with each one's TMDB number so every TV, phone and browser can find the ones
+# on Glowfin. Order: Top airing (MAL's ranking of what's airing now), then this season's most watched, then MAL's
+# all-time top. AniList trending is the backup when MyAnimeList can't be reached.
+ANIME_TOP_FILE = os.path.join(SAVES, ".benflix", "anime-top.json")
+ANIME_TOP_KEEP_S = 6 * 3600
+_anime_top = {"at": 0, "src": "", "items": []}
+_anime_top_lock = threading.Lock()
+_anime_top_wake = threading.Event()
+
+
+def _jikan_list(path):
+    req = urllib.request.Request(
+        "https://api.jikan.moe/v4/" + path,
+        headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return (json.load(r) or {}).get("data") or []
+
+
+def _anime_top_from_mal():
+    """[(mal id, which list)] in order, from MyAnimeList through Jikan; [] when Jikan can't answer"""
+    out = []
+
+    def add(rows, tag):
+        for x in rows:
+            m = x.get("mal_id") if isinstance(x, dict) else None
+            if isinstance(m, int) and m > 0:
+                out.append((m, tag))
+
+    for page in (1, 2):
+        add(_jikan_list(f"top/anime?filter=airing&sfw=true&limit=25&page={page}"), "airing")
+        time.sleep(MAL_FILL_GAP_S)
+    season = []
+    for page in (1, 2):
+        try:
+            season += _jikan_list(f"seasons/now?sfw=true&limit=25&page={page}")
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:anime_top_season", e)
+            break
+        time.sleep(MAL_FILL_GAP_S)
+    add(sorted(season, key=lambda x: -(x.get("members") or 0)), "season")
+    for page in (1, 2, 3, 4):
+        try:
+            add(_jikan_list(f"top/anime?sfw=true&limit=25&page={page}"), "all")
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:anime_top_all", e)
+            break
+        time.sleep(MAL_FILL_GAP_S)
+    return out
+
+
+def _anime_top_from_anilist():
+    """[(MAL id or None, AniList id, "anilist")] in AniList's trending order, the backup"""
+    q = "query { Page(page: 1, perPage: 50) { media(type: ANIME, isAdult: false, sort: TRENDING_DESC) { id idMal } } }"
+    req = urllib.request.Request(
+        "https://graphql.anilist.co",
+        data=json.dumps({"query": q}).encode(),
+        headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as r:
+        media = ((((json.load(r) or {}).get("data") or {}).get("Page") or {}).get("media")) or []
+    return [(m.get("idMal"), m.get("id"), "anilist") for m in media if isinstance(m, dict)]
+
+
+def _anime_top_refresh():
+    ids = _anime_ids_load()
+    items, src = [], "mal"
+    try:
+        found = _anime_top_from_mal()
+    except Exception as e:  # noqa: BLE001
+        _quiet.noted("helper:anime_top_mal", e)
+        found = []
+    seen = set()
+    for m, tag in found:
+        t = ids["mal"].get(str(m))
+        if t and t not in seen:
+            seen.add(t)
+            items.append({"mal": m, "tmdb": t, "from": tag})
+    if not any(i["from"] == "airing" for i in items):
+        try:
+            # MyAnimeList's airing list didn't come: AniList's trending goes first, any MyAnimeList lists after it
+            backup = []
+            for m, a, tag in _anime_top_from_anilist():
+                t = (m and ids["mal"].get(str(m))) or (a and ids["al"].get(str(a)))
+                if t and t not in seen:
+                    seen.add(t)
+                    backup.append({"mal": m, "tmdb": t, "from": tag})
+            items = backup + items
+            src = "anilist"
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:anime_top_anilist", e)
+    if not items:
+        return False
+    with _anime_top_lock:
+        _anime_top.update({"at": time.time(), "src": src, "items": items})
+        try:
+            os.makedirs(os.path.dirname(ANIME_TOP_FILE), exist_ok=True)
+            with open(ANIME_TOP_FILE + ".tmp", "w") as f:
+                json.dump(_anime_top, f)
+            os.replace(ANIME_TOP_FILE + ".tmp", ANIME_TOP_FILE)
+        except OSError as _qe:
+            _quiet.noted("helper:anime_top_save", _qe)
+    return True
+
+
+def anime_top_loop():
+    """Refreshes the Top 10 anime lists two minutes after start (unless saved ones are fresh), then every 6 hours"""
+    try:
+        with open(ANIME_TOP_FILE) as f:
+            saved = json.load(f)
+        if isinstance(saved, dict) and isinstance(saved.get("items"), list):
+            with _anime_top_lock:
+                _anime_top.update(saved)
+    except (OSError, ValueError):
+        pass
+    time.sleep(120)
+    while True:
+        wait = ANIME_TOP_KEEP_S
+        if time.time() - _anime_top.get("at", 0) >= ANIME_TOP_KEEP_S - 60:
+            try:
+                if not _anime_top_refresh():
+                    wait = 1800  # nothing reachable: try again in half an hour
+            except Exception as e:  # noqa: BLE001
+                _quiet.noted("helper:anime_top", e)
+                wait = 1800
+        else:
+            wait = max(60, ANIME_TOP_KEEP_S - (time.time() - _anime_top.get("at", 0)))
+        _anime_top_wake.wait(wait)
+        _anime_top_wake.clear()
+
+
+def anime_top_get():
+    """GET /api/anime/top -> {"at", "src": "mal"|"anilist", "items": [{"mal", "tmdb": "tv:123", "from"}]}, best first"""
+    with _anime_top_lock:
+        if not _anime_top.get("items"):
+            _anime_top_wake.set()
+        return {"at": _anime_top.get("at", 0), "src": _anime_top.get("src", ""), "items": list(_anime_top.get("items") or [])}
 
 
 def anime_mal_fill_loop():
@@ -3202,5 +3345,6 @@ if __name__ == "__main__":
     threading.Thread(target=wifi_finder, daemon=True).start()
     threading.Thread(target=requests_follow_loop, name="requests-follow", daemon=True).start()
     threading.Thread(target=anime_mal_fill_loop, name="anime-mal-fill", daemon=True).start()
+    threading.Thread(target=anime_top_loop, name="anime-top", daemon=True).start()
     print(f"Benflix games helper on port {PORT} (RomM {ROMM_URL}, Jellyfin {JELLYFIN_URL})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

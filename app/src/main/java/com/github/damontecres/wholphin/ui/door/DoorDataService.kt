@@ -8,6 +8,7 @@ import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.LatestNextUpService
 import com.github.damontecres.wholphin.services.NextEpisode
 import com.github.damontecres.wholphin.services.SeerrService
+import com.github.damontecres.wholphin.services.SharedAnimeScores
 import com.github.damontecres.wholphin.ui.SlimItemFields
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -51,6 +52,7 @@ class DoorDataService
         private val api: ApiClient,
         private val seerrService: SeerrService,
         private val latestNextUpService: LatestNextUpService,
+        private val towerAnime: SharedAnimeScores,
     ) {
         private val dislikeLock = Mutex()
         private var dislikes: Triple<UUID, Long, Set<UUID>>? = null
@@ -320,6 +322,85 @@ class DoorDataService
             // Still short (few new titles on the server): fill the rest with the best rated of any year
             return (recent + best(null)).distinctBy { it.id }.take(TOP)
         }
+
+        /**
+         * Top 10 anime (Ben 2026-12-07: "Anime has been showing Pokemon for a while"): MyAnimeList's Top airing list,
+         * then this season's most watched, then MyAnimeList's all-time top (kept by Tower, AniList trending as its
+         * backup), the anime shows and movies on Glowfin in that order. Thumbs-down titles never take a spot. When
+         * Tower has no list (or fewer than ten match), the old way fills the rest.
+         */
+        suspend fun animeTop10(
+            userId: UUID,
+            libraries: List<UUID>,
+            animeIds: Set<UUID>,
+            exclude: Set<UUID> = emptySet(),
+        ): List<BaseItem> {
+            val keys = towerAnime.topAnime().orEmpty()
+            val ranked =
+                if (keys.isEmpty()) {
+                    emptyList()
+                } else {
+                    val byTmdb = tmdbKeys(userId, libraries)
+                    val ids =
+                        keys
+                            .mapNotNull { byTmdb[it] }
+                            .distinct()
+                            .filter { it !in exclude }
+                            // More than ten: some may be hidden from this profile, the next ones take their place
+                            .take(TOP * 3)
+                    if (ids.isEmpty()) {
+                        emptyList()
+                    } else {
+                        val found =
+                            safe { items(GetItemsRequest(userId = userId, ids = ids, fields = SlimItemFields, enableUserData = true)) }
+                                .associateBy { it.id }
+                        ids.mapNotNull { found[it] }.take(TOP)
+                    }
+                }
+            if (ranked.size >= TOP) return ranked
+            val rest = top10(userId, BaseItemKind.SERIES, animeIds, anime = true, exclude = exclude)
+            return (ranked + rest).distinctBy { it.id }.take(TOP)
+        }
+
+        /** "tv:123" / "movie:456" (TMDB) -> the anime show or movie with that number, for [animeTop10] */
+        private suspend fun tmdbKeys(
+            userId: UUID,
+            libraries: List<UUID>,
+        ): Map<String, UUID> {
+            val key = "$userId-${libraries.sorted().joinToString()}"
+            tmdbCache[key]?.let { (at, map) -> if (System.currentTimeMillis() - at < ID_CACHE_MS) return map }
+            val out = mutableMapOf<String, UUID>()
+            libraries.forEach { parentId ->
+                safe {
+                    api.itemsApi
+                        .getItems(
+                            GetItemsRequest(
+                                userId = userId,
+                                parentId = parentId,
+                                includeItemTypes = listOf(BaseItemKind.SERIES, BaseItemKind.MOVIE),
+                                recursive = true,
+                                fields = listOf(ItemFields.PROVIDER_IDS),
+                                enableImages = false,
+                                enableUserData = false,
+                            ),
+                        ).content.items
+                }.forEach { dto ->
+                    val tmdb =
+                        dto.providerIds
+                            ?.entries
+                            ?.firstOrNull { it.key.equals("Tmdb", true) }
+                            ?.value
+                    if (!tmdb.isNullOrBlank()) {
+                        val kind = if (dto.type == BaseItemKind.MOVIE) "movie" else "tv"
+                        out.putIfAbsent("$kind:$tmdb", dto.id)
+                    }
+                }
+            }
+            if (out.isNotEmpty()) tmdbCache[key] = System.currentTimeMillis() to out
+            return out
+        }
+
+        private val tmdbCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, UUID>>>()
 
         private val trendingLock = Mutex()
 
@@ -1145,7 +1226,9 @@ class DoorDataService
             private const val BECAUSE_TRIES = 4
             private const val HISTORY_MAX = 120
             private const val BECAUSE_MIN = 5
-            private const val TRENDING_PAGES = 3
+
+            // Ben 2026-12-07: five pages (100 titles), so more of the ten come from what's trending before the top-up
+            private const val TRENDING_PAGES = 5
 
             /** TMDB's Animation genre and its "anime" tag, which together mean anime */
             private const val ANIMATION_GENRE = "16"
