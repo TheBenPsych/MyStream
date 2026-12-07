@@ -54,10 +54,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -98,6 +101,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
@@ -532,6 +536,36 @@ fun BenflixRail(
                     )
                 },
         )
+        if (GlowfinTheme.glass) {
+            // Glass (Ben 2026-12-07): the menu floats in a glass pill. Painted (see-through fill, light rim and a soft
+            // shine at the top), never a live blur, so it costs the TCL almost nothing.
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(railWidth + GLASS_OUT * scale)
+                    .drawBehind {
+                        val left = GLASS_LEFT.toPx() * scale
+                        val right = if (wide) railWidth.toPx() + GLASS_OUT.toPx() * scale else railWidth.toPx() - GLASS_LEFT.toPx() * scale
+                        val top = GLASS_TOP.toPx() * scale
+                        val pill = Size(right - left, size.height - top * 2)
+                        val corner = CornerRadius(minOf(pill.width / 2f, GLASS_CORNER.toPx() * scale))
+                        val at = Offset(left, top)
+                        drawRoundRect(GlassPieces.Panel, at, pill, corner)
+                        drawRoundRect(
+                            Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = .10f),
+                                .3f to Color.Transparent,
+                                startY = top,
+                                endY = top + pill.height,
+                            ),
+                            at,
+                            pill,
+                            corner,
+                        )
+                        drawRoundRect(GlassPieces.Rim, at, pill, corner, style = Stroke(1.dp.toPx()))
+                    },
+            )
+        }
         val entryFocus = spotFocus.getValue(Spot.HOME)
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier
@@ -1451,7 +1485,20 @@ private val RAIL_INSET = 16.dp
 private val RAIL_TILE get() = BenflixShapes.Card
 
 /** Side menu A: the soft aqua square behind the page you're on */
-private val CURRENT_TILE get() = if (GlowfinTheme.calm) Glowfin.Raise else Glowfin.Aqua.copy(alpha = .13f)
+private val CURRENT_TILE
+    get() =
+        when {
+            // Glass: the page you're on sits in a brighter glass lens
+            GlowfinTheme.glass -> GlassPieces.Lens
+            GlowfinTheme.calm -> Glowfin.Raise
+            else -> Glowfin.Aqua.copy(alpha = .13f)
+        }
+
+/** Glass: the pill starts this far from the screen edge (6 left of the highlights), and reaches this far past an open menu */
+private val GLASS_LEFT = 10.dp
+private val GLASS_OUT = 4.dp
+private val GLASS_TOP = 4.dp
+private val GLASS_CORNER = 24.dp
 
 private val barMark get() = GlowfinTheme.pieces.menuMark == MenuMark.Bar
 

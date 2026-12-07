@@ -80,13 +80,19 @@ data class ThemeLook(
      * under it, grey Top 10 numbers, a quiet side menu and plain words with an aqua line for time left
      */
     val calm: Boolean = false,
+    /**
+     * Glass (Ben 2026-12-07): Apple-style clear glass pieces on top of the calm look. Faked for the TCL: see-through
+     * white fills, a thin light rim and a soft shine, never a live blur (see [GlassPieces])
+     */
+    val glass: Boolean = false,
 )
 
 /**
  * How a theme draws one kind of piece (Ben 2026-11-28, "level 2"): a theme may restyle pieces, never move
  * pages. Every style of a piece is the same size, so nothing below it shifts when the theme changes.
  */
-enum class TabStyle { Pill, Underline }
+/** [Glass]: clear glass pills with a brighter glass "lens" on the open tab (Glass theme) */
+enum class TabStyle { Pill, Underline, Glass }
 
 enum class ListStyle { Card, Plain }
 
@@ -158,6 +164,42 @@ val CalmLook =
         flatBackdrop = false,
         calm = true,
     )
+
+/**
+ * Glass (Ben 2026-12-07, "make this a theme"): Apple's Liquid Glass look on top of calm Glowfin. The black page,
+ * words and aqua stay calm's; the side menu floats in a glass pill, tabs and buttons are clear glass with a light
+ * rim, and the lit poster gets a white rim with a shine across its corner and a small lift. All painted, no blur,
+ * so it costs about what calm does on the TCL. Phones and the browser use the same pieces.
+ */
+val GlassLook =
+    CalmLook.copy(
+        card = RoundedCornerShape(12.dp),
+        panel = RoundedCornerShape(22.dp),
+        button = RoundedCornerShape(percent = 50),
+        tabs = TabStyle.Glass,
+        grow = 1.06f,
+        glass = true,
+    )
+
+/** The glass theme's painted pieces: one place for every see-through fill, rim and shine */
+object GlassPieces {
+    /** A resting glass button, tab or panel */
+    val Fill = Color.White.copy(alpha = .12f)
+
+    /** The brighter glass "lens" on the page or tab you're on */
+    val Lens = Color.White.copy(alpha = .22f)
+
+    /** The thin light rim round glass, and the brighter one round a lens */
+    val Rim = Color.White.copy(alpha = .18f)
+    val LensRim = Color.White.copy(alpha = .4f)
+
+    /** The shine across the top corner of a lit poster (fades out by [SHINE_END] of the way across) */
+    val Shine = Color.White.copy(alpha = .32f)
+    const val SHINE_END = .42f
+
+    /** The glass pill behind the side menu and the phone's bar */
+    val Panel = Color(0xFF1C1E22).copy(alpha = .78f)
+}
 
 /** Sunset (Ben 2026-11-27): the same Glowfin shapes in rose > orange > gold on a warm dark background */
 val SunsetLook =
@@ -399,6 +441,7 @@ val ThemeChoices =
         ThemeChoice(GlowfinLook.LOOK_CLASSIC, "classic", "Classic", "Plain and square, like stock Jellyfin", ClassicLook),
         ThemeChoice(GlowfinLook.LOOK_MARQUEE, "marquee", "Marquee", "Old cinema: warm black, gold and sharp corners", MarqueeLook),
         ThemeChoice(GlowfinLook.LOOK_NEON, "neon", "Neon", "Arcade night: cyan and pink with framed cards", NeonLook),
+        ThemeChoice(GlowfinLook.LOOK_GLASS, "glass", "Glass", "Apple-style clear glass over calm black", GlassLook),
     )
 
 /** The theme for a saved pick (anything this version doesn't know shows as Glowfin) */
@@ -413,4 +456,7 @@ object GlowfinTheme {
 
     /** The calm look is in use (never on Kids, which keeps its own look until its own batch) */
     val calm: Boolean get() = pieces.calm
+
+    /** The glass theme is in use (never on Kids) */
+    val glass: Boolean get() = pieces.glass
 }

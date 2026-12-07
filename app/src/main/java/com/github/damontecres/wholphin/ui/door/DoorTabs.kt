@@ -32,6 +32,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
@@ -96,14 +97,26 @@ internal fun DoorTab(
         return
     }
     val shape = BenflixShapes.Pill
+    // Glass (Ben 2026-12-07): clear glass pills with a light rim; the open tab is a brighter glass lens with white words
+    val glass = GlowfinTheme.pieces.tabs == TabStyle.Glass
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
                 // Glowfin new look: see-through pills over the art, the open one solid white
-                containerColor = if (selected) Color.White.copy(alpha = .92f) else Glowfin.Ink.copy(alpha = .35f),
-                contentColor = if (selected) Glowfin.Ink else Glowfin.Text.copy(alpha = .88f),
+                containerColor =
+                    when {
+                        glass -> if (selected) GlassPieces.Lens else GlassPieces.Fill
+                        selected -> Color.White.copy(alpha = .92f)
+                        else -> Glowfin.Ink.copy(alpha = .35f)
+                    },
+                contentColor =
+                    when {
+                        glass -> if (selected) Color.White else Glowfin.Text.copy(alpha = .8f)
+                        selected -> Glowfin.Ink
+                        else -> Glowfin.Text.copy(alpha = .88f)
+                    },
                 focusedContainerColor = Color.White,
                 focusedContentColor = Glowfin.Ink,
                 pressedContainerColor = Color.White,
@@ -111,7 +124,17 @@ internal fun DoorTab(
             ),
         border =
             ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color.White.copy(alpha = if (selected) 0f else .14f)), shape = shape),
+                border =
+                    Border(
+                        BorderStroke(
+                            1.dp,
+                            when {
+                                glass -> if (selected) GlassPieces.LensRim else GlassPieces.Rim
+                                else -> Color.White.copy(alpha = if (selected) 0f else .14f)
+                            },
+                        ),
+                        shape = shape,
+                    ),
                 focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = shape),
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),

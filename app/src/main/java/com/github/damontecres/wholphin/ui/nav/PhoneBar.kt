@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.nav
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 
@@ -107,13 +109,35 @@ fun PhoneBottomBar(
     onTab: (PhoneTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val glass = GlowfinTheme.glass
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
+                .then(
+                    if (glass) {
+                        // Glass (Ben 2026-12-07): the bar floats as a glass pill with a light rim (painted, no blur)
+                        Modifier
+                            .background(Glowfin.Ink)
+                            .navigationBarsPadding()
+                            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                            .background(GlassPieces.Panel, BenflixShapes.Pill)
+                            .border(1.dp, GlassPieces.Rim, BenflixShapes.Pill)
+                            .padding(horizontal = 6.dp)
+                    } else {
+                        Modifier
+                    },
+                )
                 // Calm H15 (Ben 2026-12-02): a plain black bar with a thin line on top
-                .background(if (GlowfinTheme.calm) Glowfin.Ink else Glowfin.Deep)
+                .background(
+                    when {
+                        glass -> Color.Transparent
+                        GlowfinTheme.calm -> Glowfin.Ink
+                        else -> Glowfin.Deep
+                    },
+                )
                 .drawBehind {
+                    if (glass) return@drawBehind
                     drawLine(
                         Glowfin.Line,
                         androidx.compose.ui.geometry
@@ -122,7 +146,7 @@ fun PhoneBottomBar(
                             .Offset(size.width, 0f),
                         1.dp.toPx(),
                     )
-                }.navigationBarsPadding()
+                }.then(if (glass) Modifier else Modifier.navigationBarsPadding())
                 .padding(top = 4.dp, bottom = 4.dp),
     ) {
         tabs.forEach { tab ->
@@ -151,7 +175,11 @@ fun PhoneBottomBar(
                                 .width(56.dp)
                                 .height(30.dp)
                                 .then(
-                                    if (on && !GlowfinTheme.calm) Modifier.background(Glowfin.GlowAcross, BenflixShapes.Pill) else Modifier,
+                                    when {
+                                        on && glass -> Modifier.background(GlassPieces.Lens, BenflixShapes.Pill)
+                                        on && !GlowfinTheme.calm -> Modifier.background(Glowfin.GlowAcross, BenflixShapes.Pill)
+                                        else -> Modifier
+                                    },
                                 ),
                     ) {
                         // Glowfin: the tab you're on sits on the glow

@@ -3964,3 +3964,46 @@ html.calm:not(.kids) .rowx .arrow.l { left: 6px; } html.calm:not(.kids) .rowx .a
 html.calm:not(.kids) .rowx .arrow:hover { background: #fff; color: #000; }
 /* F1: touch browsers never show hover-only pieces, even when the browser says it can hover */
 html.touch .rowx .arrow, html.touch .hoverbar { display: none !important; }
+
+/* ---------- Glass theme (Ben 2026-12-07, "make this a theme") ----------
+   Apple-style clear glass on top of the calm look (html.calm is on too). Computers are strong, so the browser
+   gets real blur behind the side menu and the phone bar; every other piece is a see-through fill, a thin light
+   rim and a soft shine, like the TV. Same sizes as calm, so nothing on a page moves. */
+html.th-glass.calm:not(.kids) { --glass: rgba(255,255,255,.12); --glass-lens: rgba(255,255,255,.22); --glass-rim: rgba(255,255,255,.18);
+  --glass-panel: rgba(28,30,34,.48); --glass-edge: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.4), 0 10px 28px rgba(0,0,0,.45); }
+/* The side menu floats in a glass pill */
+html.th-glass.calm:not(.kids) .brail::before, html.th-glass.calm:not(.kids) .brail:hover::before, html.th-glass.calm:not(.kids) .brail:focus-within::before,
+html.th-glass.calm:not(.kids) .brail.always::before, html.th-glass.calm:not(.kids) body.nav-panel .brail::before,
+html.th-glass.calm:not(.kids) body:not(.nav-panel) .brail.tucked:not(.always):not(:focus-within)::before {
+  left: 6px; top: 8px; bottom: 8px; width: calc(var(--nrail) - 12px); border-radius: 26px; background: var(--glass-panel);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); box-shadow: var(--glass-edge); }
+html.th-glass.calm:not(.kids) .brail:hover::before, html.th-glass.calm:not(.kids) .brail:focus-within::before,
+html.th-glass.calm:not(.kids) .brail.always::before, html.th-glass.calm:not(.kids) body.nav-panel .brail::before { width: calc(var(--nopen) - 6px); }
+html.th-glass.calm:not(.kids) .rl-i.on:not(:hover):not(:focus-visible) { background: var(--glass-lens); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), inset 0 1px 0 rgba(255,255,255,.55); }
+/* Tabs: clear glass pills, the open one a brighter lens */
+html.th-glass.calm:not(.kids) .ptabs a, html.th-glass.calm:not(.kids) #page:has(#doorTop) .ptabs a { padding: 6px 14px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-rim); }
+html.th-glass.calm:not(.kids) .ptabs a.on, html.th-glass.calm:not(.kids) #page:has(#doorTop) .ptabs a.on { background: var(--glass-lens); box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), inset 0 1px 0 rgba(255,255,255,.6); }
+html.th-glass.calm:not(.kids) .ptabs a.on::after { display: none; }
+html.th-glass.calm:not(.kids) .ptabs a:focus-visible, html.th-glass.calm:not(.kids) .ptabs a.on:focus-visible { background: #fff; color: #000; box-shadow: none; }
+/* Buttons and round buttons: clear glass with a light rim; lit stays solid white */
+html.th-glass.calm:not(.kids) .btn:not(.white):not(.red):not(.ghost), html.th-glass.calm:not(.kids) .circle:not(.white) { background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255,255,255,.3); }
+html.th-glass.calm:not(.kids) .btn:not(.white):not(.red):not(.ghost):is(:hover, :focus-visible), html.th-glass.calm:not(.kids) .circle:not(.white):is(:hover, :focus-visible) { background: #fff; color: #000; box-shadow: none; }
+html.th-glass.calm:not(.kids) .btn, html.th-glass.calm:not(.kids) .circle { border-radius: var(--r-pill); }
+html.th-glass.calm:not(.kids) .circle { border-radius: 50%; }
+/* The lit poster: a white rim, a shine across its top corner and a small lift */
+html.th-glass.calm:not(.kids) .poster .im, html.th-glass.calm:not(.kids) .wide .im { transition: transform .15s ease; }
+html.th-glass.calm:not(.kids) .poster .im::before, html.th-glass.calm:not(.kids) .wide .im::before { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: linear-gradient(140deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,.06) 26%, rgba(255,255,255,0) 42%); transition: opacity .15s; }
+html.th-glass.calm:not(.kids) .poster:focus-visible .im, html.th-glass.calm:not(.kids) .wide:focus-visible .im { transform: scale(1.05); box-shadow: 0 0 0 2px #fff, 0 16px 30px rgba(0,0,0,.65); }
+html.th-glass.calm:not(.kids) .poster:focus-visible .im::before, html.th-glass.calm:not(.kids) .wide:focus-visible .im::before { opacity: 1; }
+@media (hover: hover) {
+  html.th-glass.calm:not(.kids) .poster:hover .im, html.th-glass.calm:not(.kids) .wide:hover .im { transform: scale(1.05); box-shadow: 0 0 0 2px #fff, 0 16px 30px rgba(0,0,0,.65); }
+  html.th-glass.calm:not(.kids) .poster:hover .im::before, html.th-glass.calm:not(.kids) .wide:hover .im::before { opacity: 1; }
+}
+/* Player: every button rests in a clear glass circle; the bottom strip stays solid so subtitles never show through */
+html.th-glass.calm:not(.kids) .player .pbtn { background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-rim); }
+html.th-glass.calm:not(.kids) .player .pbtn:hover, html.th-glass.calm:not(.kids) .player .pbtn:focus-visible { background: #fff; color: #000; box-shadow: none; }
+/* Phone: the bottom bar floats as a glass pill, the tab you're on a brighter lens */
+html.th-glass.calm:not(.kids) .bbar { left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom)); padding: 3px 6px; border: 0; border-radius: 999px; background: var(--glass-panel);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: var(--glass-edge); }
+html.th-glass.calm:not(.kids) .bt.on i { background: var(--glass-lens); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }

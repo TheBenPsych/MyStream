@@ -64,17 +64,31 @@ val OnWhite: Color get() = GlowfinTheme.look.onFocusFill
 /** The TV library's normal button colours, but lit = white with dark words (Kids: the Kids colour) */
 @Composable
 fun glowfinButtonColors(): ButtonColors =
-    ButtonDefaults.colors(
-        focusedContainerColor = BenflixColors.FocusFill,
-        focusedContentColor = BenflixColors.OnFocusFill,
-        pressedContainerColor = BenflixColors.FocusFill,
-        pressedContentColor = BenflixColors.OnFocusFill,
-    )
+    if (GlowfinTheme.glass) {
+        // Glass (Ben 2026-12-07): resting buttons are clear glass with white words; lit stays solid white
+        ButtonDefaults.colors(
+            containerColor = GlassPieces.Fill,
+            contentColor = Color.White,
+            focusedContainerColor = BenflixColors.FocusFill,
+            focusedContentColor = BenflixColors.OnFocusFill,
+            pressedContainerColor = BenflixColors.FocusFill,
+            pressedContentColor = BenflixColors.OnFocusFill,
+        )
+    } else {
+        ButtonDefaults.colors(
+            focusedContainerColor = BenflixColors.FocusFill,
+            focusedContentColor = BenflixColors.OnFocusFill,
+            pressedContainerColor = BenflixColors.FocusFill,
+            pressedContentColor = BenflixColors.OnFocusFill,
+        )
+    }
 
 /** The aqua ring round a lit button. Pass the button's own [shape] when it isn't round. */
 @Composable
 fun glowfinButtonBorder(shape: Shape = CircleShape): ButtonBorder =
     ButtonDefaults.border(
+        // Glass: a thin light rim round a resting button
+        border = if (GlowfinTheme.glass) Border(border = BorderStroke(1.dp, GlassPieces.Rim), shape = shape) else Border.None,
         focusedBorder = Border(border = BorderStroke(FocusRingWidth, BenflixColors.Focus), shape = shape),
         pressedBorder = Border(border = BorderStroke(FocusRingWidth, BenflixColors.Focus), shape = shape),
     )
