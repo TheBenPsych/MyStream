@@ -821,11 +821,17 @@ internal fun SignInButton(
                 focusedContentColor = if (white) BenflixColors.Tray else BenflixColors.Text,
                 pressedContainerColor = BenflixColors.Soft,
                 pressedContentColor = BenflixColors.Tray,
-                disabledContainerColor = BenflixColors.Raised,
-                disabledContentColor = BenflixColors.Muted,
+                // DT11: switched off but easy to see: black inside, a grey edge and grey words
+                disabledContainerColor = Color.Black,
+                disabledContentColor = Color(0xFF8C8E95),
             ),
         border =
             ClickableSurfaceDefaults.border(
+                disabledBorder =
+                    androidx.tv.material3.Border(
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55575E)),
+                        shape = shape,
+                    ),
                 focusedBorder =
                     androidx.tv.material3.Border(
                         border = androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),

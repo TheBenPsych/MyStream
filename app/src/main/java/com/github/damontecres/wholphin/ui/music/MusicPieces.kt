@@ -736,6 +736,8 @@ fun MusicButton(
     big: Boolean = false,
     filledPlay: Boolean = false,
     filledHeart: Boolean = false,
+    /** DT11/DT18: nothing to do yet (an empty playlist's Play): black inside, grey edge and grey words */
+    off: Boolean = false,
 ) {
     val shape = BenflixShapes.Pill
     val isTv =
@@ -745,8 +747,21 @@ fun MusicButton(
     // words, with no ring and nothing growing
     val calm = GlowfinTheme.calm
     var hasFocus by remember { mutableStateOf(false) }
-    val bg = if (primary) BenflixColors.Text else BenflixColors.Raised
-    val fg = if (primary || (calm && hasFocus)) BenflixColors.Tray else BenflixColors.Text
+    val bg =
+        if (off) {
+            Color.Black
+        } else if (primary) {
+            BenflixColors.Text
+        } else {
+            BenflixColors.Raised
+        }
+    val fg =
+        when {
+            calm && hasFocus -> BenflixColors.Tray
+            off -> OFF_WORDS
+            primary -> BenflixColors.Tray
+            else -> BenflixColors.Text
+        }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -758,7 +773,9 @@ fun MusicButton(
                 focusedContentColor = fg,
             ),
         border =
-            if (calm) {
+            if (off) {
+                ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, OFF_EDGE), shape = shape))
+            } else if (calm) {
                 ClickableSurfaceDefaults.border()
             } else {
                 ClickableSurfaceDefaults.border(
@@ -915,3 +932,7 @@ private val CalmPlaylistColours =
         Color(0xFF402028),
         Color(0xFF243440),
     )
+
+/** DT11/DT18: the grey of a button with nothing to do yet */
+private val OFF_EDGE = Color(0xFF55575E)
+private val OFF_WORDS = Color(0xFF8C8E95)

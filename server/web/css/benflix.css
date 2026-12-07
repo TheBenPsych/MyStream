@@ -4011,3 +4011,7 @@ html.th-glass.calm:not(.kids) .bt.on i { background: var(--glass-lens); color: #
 /* DT12: problem and empty page headings break into even lines (never one word alone), words wrap evenly */
 .empty-page h2, #bkMain > .h1 { text-wrap: balance; }
 .empty-page p { text-wrap: pretty; }
+
+/* DT7: the row-end See all card is a thin grey outline with black inside, not a solid block (calm) */
+html.calm:not(.kids) .strip > .poster.see { background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); color: var(--ink2); }
+html.calm:not(.kids) .strip > .poster.see:hover, html.calm:not(.kids) .strip > .poster.see:focus-visible { box-shadow: 0 0 0 3px #fff; color: var(--ink); }

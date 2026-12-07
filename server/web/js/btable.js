@@ -28,6 +28,7 @@
   .tb-four .frame{background:#2346A8;border-radius:16px;padding:6px}
   .tb-four .cell{aspect-ratio:1;display:grid;place-items:center;cursor:pointer}
   .tb-four .cell i{width:80%;height:80%;border-radius:50%;background:#0B0D1A}
+  html.calm .tb-four .row .cell i:not(.p1):not(.p2){background:#000}
   .tb-four .cell i.p1{background:#3FE0E8}.tb-four .cell i.p2{background:#FFC94D}.tb-four .cell i.win{box-shadow:0 0 0 4px #fff}
   .tb-four .top .cell i{background:transparent}.tb-four .top .cell.cur i{background:var(--c)}
   .tb-dice{display:flex;gap:min(12px,2.4vw);justify-content:center}

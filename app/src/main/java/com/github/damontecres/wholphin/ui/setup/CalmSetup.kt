@@ -109,11 +109,13 @@ internal fun CalmButton(
                 focusedContentColor = Color.Black,
                 pressedContainerColor = BenflixColors.Soft,
                 pressedContentColor = Color.Black,
-                disabledContainerColor = BenflixColors.Panel,
-                disabledContentColor = CalmSetup.OffWords,
+                // DT11: switched off but easy to see: black inside, a grey edge and grey words
+                disabledContainerColor = Color.Black,
+                disabledContentColor = DISABLED_WORDS,
             ),
         border =
             ClickableSurfaceDefaults.border(
+                disabledBorder = Border(border = BorderStroke(1.dp, DISABLED_EDGE), shape = shape),
                 focusedBorder =
                     if (white) {
                         Border(border = BorderStroke(2.dp, Color.White), inset = (-4).dp, shape = shape)
@@ -375,3 +377,7 @@ internal fun CalmDrainLine(
 private const val SCAN_MS = 1400
 private const val DRAIN_STEP_MS = 1000
 private val CALM_PROBLEM = Color(0xFFFF8A6B)
+
+/** DT11: a button that can't be pressed yet still shows where it is */
+private val DISABLED_EDGE = Color(0xFF55575E)
+private val DISABLED_WORDS = Color(0xFF8C8E95)

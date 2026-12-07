@@ -251,7 +251,17 @@ fun MusicCollectionPage(
                 state.item?.let { imageUrlService.musicCover(it, 96) }
                     ?: state.collage.firstOrNull()?.let { imageUrlService.albumCover(it, 96) }
             }
-        val tint = if (kind == CollectionKind.LIKED) BenflixColors.Music else rememberCoverTint(tintUrl)
+        // DT18: an empty playlist keeps the page black (its old picture's colour isn't about these songs)
+        val emptyList = state.item?.type == BaseItemKind.PLAYLIST && state.loaded && state.songs.isEmpty()
+        val coverTint = rememberCoverTint(tintUrl)
+        val tint =
+            if (kind == CollectionKind.LIKED) {
+                BenflixColors.Music
+            } else if (emptyList) {
+                null
+            } else {
+                coverTint
+            }
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
             val heroHeight = if (wide) ((maxHeight - overlap) * 0.46f).coerceIn(200.dp, 340.dp) + overlap else 0.dp
             // A little of the cover's colour at the top of the page only (it scrolls away with the top)
@@ -724,6 +734,11 @@ private fun CollectionHero(
                 )
             }
 
+            // DT18: no songs yet, so the calm playlist cover (like Liked songs), not an old picture
+            item?.type == BaseItemKind.PLAYLIST && state.loaded && state.songs.isEmpty() -> {
+                CalmPlaylistCover(name = state.title, icon = BenflixIcon.LIST, size = if (wide) height else 280.dp, modifier = m)
+            }
+
             item?.type == BaseItemKind.PLAYLIST && state.collage.size < 4 -> {
                 CoverImage(remember(item.id) { imageUrlService.musicCover(item, coverPx) }, m)
             }
@@ -738,6 +753,7 @@ private fun CollectionHero(
             }
         }
     }
+    val nothingYet = item?.type == BaseItemKind.PLAYLIST && state.loaded && state.songs.isEmpty()
     val buttons: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             MusicButton(
@@ -746,9 +762,11 @@ private fun CollectionHero(
                 filledPlay = true,
                 primary = true,
                 onClick = onPlay,
+                // DT18: nothing to play yet
+                off = nothingYet,
                 modifier = Modifier.focusRequester(playFocus),
             )
-            MusicButton(null, BenflixIcon.SHUFFLE, onClick = onShuffle)
+            MusicButton(null, BenflixIcon.SHUFFLE, onClick = onShuffle, off = nothingYet)
             if (onSaveOnPhone != null && !editing) MusicButton("Save on phone", BenflixIcon.DOWNLOAD, onClick = onSaveOnPhone)
             if (state.kind == CollectionKind.ALBUM && item != null) {
                 MusicButton(
@@ -771,19 +789,24 @@ private fun CollectionHero(
         // The words never go up under the top bar: the area grows taller when they need more room (Ben's photo)
         Box(Modifier.fillMaxWidth().heightIn(min = height)) {
             Box(Modifier.align(Alignment.TopEnd).height(height).aspectRatio(1f)) {
-                cover(Modifier.fillMaxSize())
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                0f to BenflixColors.Tray,
-                                0.5f to BenflixColors.Tray.copy(alpha = .35f),
-                                1f to Color.Transparent,
+                if (nothingYet) {
+                    // DT18: the calm cover as a card under the clock, with no fade over it
+                    cover(Modifier.fillMaxSize().padding(top = overlap + 8.dp, end = side, bottom = 24.dp, start = 24.dp))
+                } else {
+                    cover(Modifier.fillMaxSize())
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0f to BenflixColors.Tray,
+                                    0.5f to BenflixColors.Tray.copy(alpha = .35f),
+                                    1f to Color.Transparent,
+                                ),
                             ),
-                        ),
-                )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to BenflixColors.Tray)))
+                    )
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to BenflixColors.Tray)))
+                }
             }
             Column(
                 modifier =
