@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.games.party
 
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -309,6 +310,9 @@ private fun Live(
         }
 
         else -> {
+            if (ui.kind == PartyKind.NAME_INTRO) {
+                SoundBars(playing = ui.sound != null, modifier = Modifier.width(if (isTv) tvPictureHeight(0.42f) * 1.6f else 300.dp))
+            }
             ui.image?.let { url ->
                 val w = if (ui.wide) tvPictureHeight(0.42f) * (16f / 9f) else tvPictureHeight(0.42f) * (2f / 3f)
                 AsyncImage(
@@ -333,6 +337,62 @@ private fun Live(
         }
     }
     PlayerChips(ui.players.filter { !it.away }.map { (if (it.id in ui.answered) "✓ " else "") + it.name })
+}
+
+/** Name that intro: bars that move while the opening song plays on the TV (one cheap drawing, no layout work) */
+@Composable
+private fun SoundBars(
+    playing: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val t =
+        if (playing) {
+            val tr =
+                androidx.compose.animation.core
+                    .rememberInfiniteTransition(label = "bars")
+            tr
+                .animateFloat(
+                    0f,
+                    6.2832f,
+                    androidx.compose.animation.core.infiniteRepeatable(
+                        androidx.compose.animation.core
+                            .tween(1400, easing = androidx.compose.animation.core.LinearEasing),
+                    ),
+                    label = "bars_t",
+                ).value
+        } else {
+            0f
+        }
+    val on = Color(0xFF3FE0D0)
+    val off = Color(0xFF34363A)
+    androidx.compose.foundation.Canvas(modifier.aspectRatio(4.2f)) {
+        val n = 40
+        val gap = size.width / n
+        val w = gap * 0.6f
+        for (i in 0 until n) {
+            val wave =
+                if (playing) {
+                    kotlin.math.abs(
+                        kotlin.math.sin(i * 0.7f + t) * 0.6f + kotlin.math.sin(i * 0.23f - t * 2) * 0.4f,
+                    )
+                } else {
+                    0.08f
+                }
+            val h = size.height * (0.12f + 0.88f * wave)
+            drawRoundRect(
+                color = if (playing) on else off,
+                topLeft =
+                    androidx.compose.ui.geometry
+                        .Offset(i * gap + (gap - w) / 2, (size.height - h) / 2),
+                size =
+                    androidx.compose.ui.geometry
+                        .Size(w, h),
+                cornerRadius =
+                    androidx.compose.ui.geometry
+                        .CornerRadius(w / 2, w / 2),
+            )
+        }
+    }
 }
 
 @Composable

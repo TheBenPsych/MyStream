@@ -285,6 +285,11 @@ fun PlayOnTvButton(
                                     viewModel.viewModelScope.launch {
                                         val sent = viewModel.play(screen, item, position)
                                         open = false
+                                        // Batch list 5 (R1): pause, back 10, ahead 10 and Next on the phone's lock screen
+                                        if (sent) {
+                                            com.github.damontecres.wholphin.services.TvRemoteService
+                                                .start(context, screen.sessionId, screen.name)
+                                        }
                                         val text = if (sent) "Playing on ${screen.name}" else "Couldn't reach ${screen.name}"
                                         com.github.damontecres.wholphin.ui.components.BenflixNotices
                                             .pill(text)

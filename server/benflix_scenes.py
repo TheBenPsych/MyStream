@@ -12,6 +12,7 @@ so it skips black fades and blurry cuts.
   GET /api/scenes/<show>/seasons -> {"seasons": [1, 2, ...]} the seasons with episode files ("Which season?")
   GET /api/scenes/<show>/s<season>-<n>.jpg -> picture n (0 to 2) from an episode of that season
   GET /api/scenes/<item>/quotes  -> {"lines": [...]} lines people say, from the title's English subtitles ("Quote it")
+  GET /api/scenes/<show>/intro.m4a -> 6 seconds of the show's opening song ("Name that intro" party game)
 
 Pictures are made once and kept in /skips/scenes (about 100 KB each). The first picture of a title also starts
 making the other five in the background, so the next scene in a round is ready by the time it's needed.
@@ -268,6 +269,95 @@ def _quotes(item_id, token, user_id):
     return answer
 
 
+# ---------- "Name that intro" (Batch list 5, P1) ----------
+# The opening song comes from where Skip intro says the intro is (benflix_skips.py works that out for every
+# episode), so no new downloads are needed. A clip is cut once and kept next to the pictures.
+CLIP_SECONDS = 6
+NO_INTRO_DAYS = 7  # a show with no intro found is tried again after a week (its skip times may have arrived)
+
+
+def _intro_spans(ep_id, token, user_id):
+    """[(start, end)] seconds of the intro in one episode, best first"""
+    try:
+        import benflix_skips as skips  # noqa: PLC0415 (next to this file on Tower)
+
+        found = skips.answer(ep_id, token, user_id, False) or {}
+        spans = [(float(x.get("start") or 0), float(x.get("end") or 0)) for x in found.get("segments") or [] if x.get("type") == "Intro"]
+        if spans:
+            return spans
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("scenes:intro_skips", _qe)
+    try:  # Jellyfin's own skip times (the intro skipper plugin)
+        found = _get(f"/MediaSegments/{ep_id}", token) or {}
+        return [((x.get("StartTicks") or 0) / 10_000_000, (x.get("EndTicks") or 0) / 10_000_000)
+                for x in found.get("Items") or [] if str(x.get("Type") or "").lower() == "intro"]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _intro_make(item_id, token, user_id, out):
+    q = {"fields": "Path"}
+    if user_id:
+        q["userId"] = user_id
+    item = _get(f"/Items/{item_id}?{urllib.parse.urlencode(q)}", token) or {}
+    if item.get("Type") != "Series":
+        raise LookupError("Only shows have an opening song")
+    eps = (_get(f"/Shows/{item_id}/Episodes?{urllib.parse.urlencode(q)}", token) or {}).get("Items") or []
+    eps = [e for e in eps if e.get("Path") and e.get("LocationType") != "Virtual" and (e.get("ParentIndexNumber") or 0) > 0]
+    # Episode 1 often has no opening song (it plays at the end, or not at all), so try episodes 2 to 5 first
+    eps.sort(key=lambda e: (e.get("ParentIndexNumber") or 0, e.get("IndexNumber") or 0))
+    order = eps[1:5] + eps[:1] + eps[5:8]
+    for ep in order:
+        length = _length(ep.get("RunTimeTicks"))
+        for start, end in _intro_spans(ep.get("Id"), token, user_id):
+            if end - start < 15 or (length and start > length * 0.5):
+                continue  # too short to be a song, or it's really the credits
+            local = _local_path(ep.get("Path"))
+            if not local:
+                continue
+            at = start + min(2.0, (end - start) / 8)  # just past any silence at the very start
+            with _slots, tempfile.TemporaryDirectory(prefix="benflix-intro-") as d:
+                tmp = os.path.join(d, "i.m4a")
+                subprocess.run(
+                    ["nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-ss", f"{at:.2f}", "-i", local,
+                     "-t", str(CLIP_SECONDS), "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "44100",
+                     "-af", f"afade=t=in:d=0.3,afade=t=out:st={CLIP_SECONDS - 0.6}:d=0.6",
+                     "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-f", "mp4", "-y", tmp],
+                    check=True, capture_output=True, timeout=60,
+                )
+                if os.path.isfile(tmp) and os.path.getsize(tmp) > 8000:
+                    shutil.move(tmp, out)
+                    return
+    raise LookupError("No opening song found for this show")
+
+
+def _intro(item_id, token, user_id):
+    """(status, bytes or error)"""
+    out = os.path.join(_dir, f"{item_id}-intro.m4a")
+    none = out + ".none"
+    q = urllib.parse.urlencode({"userId": user_id} if user_id else {})
+    if os.path.isfile(out):
+        _get(f"/Items/{item_id}?{q}", token)  # still check this person may see the show (Kids only see Kids shows)
+    else:
+        try:
+            import time  # noqa: PLC0415
+
+            if os.path.isfile(none) and time.time() - os.path.getmtime(none) < NO_INTRO_DAYS * 86400:
+                _get(f"/Items/{item_id}?{q}", token)
+                return 404, "No opening song found for this show"
+        except OSError:
+            pass
+        try:
+            _intro_make(item_id, token, user_id, out)
+        except LookupError as e:
+            if "Jellyfin answered" not in str(e):
+                with open(none, "w") as f:
+                    f.write(str(e))
+            return 404, str(e)
+    with open(out, "rb") as f:
+        return 200, f.read()
+
+
 def _file(item_id, n):
     return os.path.join(_dir, f"{item_id}-{n}.jpg")
 
@@ -295,7 +385,7 @@ def route(method, path, token, user_id):
     if method not in ("GET", "HEAD"):
         return 405, {"error": "Not allowed"}, None
     if path == "/api/scenes/ok":
-        return 200, {"ok": ok(), "count": COUNT, "seasons": True, "quotes": True}, None
+        return 200, {"ok": ok(), "count": COUNT, "seasons": True, "quotes": True, "intros": True}, None
     m = re.fullmatch(r"/api/scenes/([0-9a-fA-F-]{32,36})/(seasons|quotes)", path)
     if m:
         if not ok():
@@ -307,6 +397,17 @@ def route(method, path, token, user_id):
             return 200, {"seasons": sorted(_season_sources(item_id, token, user_id))}, None
         except Exception as e:  # noqa: BLE001
             return 404, {"error": f"Couldn't read this title ({str(e)[:120]})"}, None
+    m = re.fullmatch(r"/api/scenes/([0-9a-fA-F-]{32,36})/intro\.m4a", path)
+    if m:
+        if not ok():
+            return 503, {"error": "Name that intro needs ffmpeg on Tower."}, None
+        try:
+            code, body = _intro(_safe(m.group(1)), token, user_id)
+        except Exception as e:  # noqa: BLE001
+            return 404, {"error": f"Couldn't read this show ({str(e)[:120]})"}, None
+        if code != 200:
+            return code, {"error": body}, None
+        return 200, body, "audio/mp4"
     m = re.fullmatch(r"/api/scenes/([0-9a-fA-F-]{32,36})/s(\d{1,3})-([0-2])\.jpg", path)
     if m:
         if not ok():

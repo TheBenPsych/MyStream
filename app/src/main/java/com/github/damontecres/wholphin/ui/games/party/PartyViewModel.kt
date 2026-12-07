@@ -19,10 +19,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.abs
 
-/** The four party games (Ben's picks from Idea Box 21) */
+/** The party games (Ben's picks from Idea Box 21, plus Name that intro from Batch list 5) */
 enum class PartyKind(
     val title: String,
     val about: String,
@@ -67,6 +68,12 @@ enum class PartyKind(
             "Vote for the best. 500 points for every vote you get.",
         ),
     ),
+    NAME_INTRO(
+        "Name that intro",
+        "The TV plays a few seconds of a show's opening song. Everyone picks the show on their own Android phone.",
+        1,
+        listOf("Listen to the opening on the TV.", "Pick the show on your phone.", "Fast right answers score more."),
+    ),
 }
 
 enum class PartyPhase { LOBBY, QUESTION, WRITE, VOTE, DRAWING, REVEAL, OVER }
@@ -107,6 +114,8 @@ data class PartyUi(
     val drawer: String? = null,
     val lines: List<String> = emptyList(),
     val title: PuzzleTitle? = null,
+    /** Name that intro: the opening song playing on the TV (a file on this device) */
+    val sound: String? = null,
     val loading: Boolean = false,
     val error: String? = null,
 )
@@ -140,6 +149,12 @@ class PartyViewModel
         /** Fake plot: who voted for which plot (player id to plot index) */
         private val votes = mutableMapOf<String, Int>()
         private var drawOrder: List<String> = emptyList()
+
+        /** Name that intro: opening songs already fetched from Tower, ready to play, and the player for them */
+        private val introsReady = ArrayDeque<Pair<PuzzleTitle, java.io.File>>()
+        private val introsTried = mutableSetOf<UUID>()
+        private var introWarm: Job? = null
+        private var clipPlayer: android.media.MediaPlayer? = null
 
         fun setup(kind: PartyKind) {
             if (host != null && _ui.value.kind == kind) return
@@ -182,6 +197,7 @@ class PartyViewModel
             viewModelScope.launch {
                 try {
                     titles = pool.titles()
+                    if (kind == PartyKind.NAME_INTRO) warmIntros()
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -191,7 +207,10 @@ class PartyViewModel
             }
         }
 
-        fun canStart(): Boolean = _ui.value.players.size >= _ui.value.kind.minPlayers && titles.size >= 12
+        fun canStart(): Boolean =
+            _ui.value.players.size >= _ui.value.kind.minPlayers &&
+                titles.size >= 12 &&
+                (_ui.value.kind != PartyKind.NAME_INTRO || titles.count { it.isSeries } >= 4)
 
         fun startGame() {
             if (!canStart()) return
@@ -205,14 +224,17 @@ class PartyViewModel
                         PartyKind.FAKE_PLOT -> runFakePlot()
                         PartyKind.DRAW -> runDraw()
                         PartyKind.CAPTION -> runCaption()
+                        PartyKind.NAME_INTRO -> runNameIntro()
                     }
-                    _ui.update { it.copy(phase = PartyPhase.OVER) }
+                    stopClip()
+                    _ui.update { it.copy(phase = PartyPhase.OVER, sound = null) }
                     push()
                 }
         }
 
         fun backToLobby() {
             job?.cancel()
+            stopClip()
             _ui.update { u -> u.copy(phase = PartyPhase.LOBBY, players = u.players.filter { !it.away }) }
             push()
         }
@@ -582,6 +604,146 @@ class PartyViewModel
             }
         }
 
+        // ---------- Name that intro (Batch list 5, P1) ----------
+
+        private fun introDir() = java.io.File(context.cacheDir, "party-intros").also { it.mkdirs() }
+
+        /**
+         * Fetches opening songs from Tower in the background while everyone joins. Tower cuts each one from where
+         * Skip intro says the intro is, the first time a show is asked for (a few seconds), then keeps it.
+         */
+        private fun warmIntros() {
+            if (introWarm?.isActive == true) return
+            introWarm =
+                viewModelScope.launch {
+                    val shows = titles.filter { it.isSeries && it.id !in introsTried }.shuffled()
+                    for (t in shows) {
+                        if (introsReady.size >= INTRO_ROUNDS + 2) break
+                        introsTried += t.id
+                        val file = java.io.File(introDir(), "${t.id}.m4a")
+                        val ok =
+                            try {
+                                (file.isFile && file.length() > 8000) ||
+                                    helper.download("/api/scenes/${t.id.toString().replace("-", "")}/intro.m4a", file)
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (ex: Exception) {
+                                Timber.w(ex, "No opening song for %s", t.name)
+                                false
+                            }
+                        if (ok) introsReady.addLast(t to file)
+                    }
+                }
+        }
+
+        private suspend fun nextIntro(): Pair<PuzzleTitle, java.io.File>? {
+            warmIntros()
+            val end = System.currentTimeMillis() + 30_000
+            while (introsReady.isEmpty() && System.currentTimeMillis() < end) {
+                if (introWarm?.isActive != true) warmIntros()
+                if (introWarm?.isActive != true && introsReady.isEmpty()) return null
+                delay(300)
+            }
+            return introsReady.removeFirstOrNull()
+        }
+
+        private fun playClip(file: java.io.File) {
+            stopClip()
+            try {
+                clipPlayer =
+                    android.media.MediaPlayer().apply {
+                        setAudioAttributes(
+                            android.media.AudioAttributes
+                                .Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build(),
+                        )
+                        setDataSource(file.path)
+                        setOnCompletionListener { _ui.update { u -> u.copy(sound = null) } }
+                        prepare()
+                        start()
+                    }
+            } catch (ex: Exception) {
+                Timber.w(ex, "Couldn't play the opening song")
+                stopClip()
+            }
+        }
+
+        private fun stopClip() {
+            clipPlayer?.let {
+                try {
+                    it.stop()
+                } catch (_: Exception) {
+                }
+                it.release()
+            }
+            clipPlayer = null
+        }
+
+        private suspend fun runNameIntro() {
+            val rounds = INTRO_ROUNDS
+            val shows = titles.filter { it.isSeries }
+            repeat(rounds) { r ->
+                val (t, file) =
+                    nextIntro() ?: run {
+                        if (r == 0) {
+                            _ui.update {
+                                it.copy(
+                                    error =
+                                        "Tower couldn't find any opening songs yet. " +
+                                            "They come from Skip intro's times, so try again later.",
+                                )
+                            }
+                        }
+                        return
+                    }
+                val others =
+                    shows
+                        .filter { it.name != t.name }
+                        .shuffled()
+                        .take(3)
+                        .map { it.name }
+                val choices = (others + t.name).shuffled()
+                answers.clear()
+                answerTimes.clear()
+                answerIndex = choices.indexOf(t.name)
+                startedAt = System.currentTimeMillis()
+                _ui.update {
+                    it.copy(
+                        phase = PartyPhase.QUESTION,
+                        round = r + 1,
+                        rounds = rounds,
+                        prompt = "Which show's opening song is this?",
+                        image = null,
+                        wide = false,
+                        choices = choices,
+                        endsAt = startedAt + QUESTION_MS,
+                        answered = emptySet(),
+                        title = t,
+                        sound = file.path,
+                    )
+                }
+                push()
+                playClip(file)
+                waitForAnswers(QUESTION_MS)
+                stopClip()
+                _ui.update { it.copy(sound = null) }
+                val gained =
+                    answers
+                        .mapNotNull { (id, a) ->
+                            if (a == "c$answerIndex") {
+                                val took = (answerTimes[id] ?: startedAt) - startedAt
+                                id to (500 + (500 * (1f - took.toFloat() / QUESTION_MS)).toInt().coerceIn(0, 500))
+                            } else {
+                                null
+                            }
+                        }.toMap()
+                award(gained)
+                showReveal("It's ${t.name}!", gained)
+            }
+        }
+
         // ---------- Shared ----------
 
         /** Waits until everyone who can answer has, or the time runs out */
@@ -797,6 +959,8 @@ class PartyViewModel
 
         override fun onCleared() {
             job?.cancel()
+            introWarm?.cancel()
+            stopClip()
             host?.stop()
             host = null
             super.onCleared()
@@ -812,6 +976,7 @@ class PartyViewModel
             private const val DRAW_MS = 70_000L
             private const val CAPTION_MS = 75_000L
             private const val REVEAL_MS = 5_000L
+            private const val INTRO_ROUNDS = 10
 
             /** The first few sentences of a plot */
             fun firstSentences(

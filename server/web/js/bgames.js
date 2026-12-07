@@ -35,6 +35,7 @@
     { key: "DRAW", title: "Draw the movie", short: "Draw a secret movie on your Android phone. Others guess.", colors: C("#0284C7", "#082F49") },
     { key: "CLOSEST", title: "Closest wins", short: "Guess the year, length or score. Closest wins.", colors: C("#65A30D", "#1A2E05"), kids: true },
     { key: "CAPTION", title: "Caption this", short: "Write a funny caption for a real scene, then vote.", colors: C("#F43F5E", "#4C0519"), kids: true },
+    { key: "NAME_INTRO", title: "Name that intro", short: "Hear a show's opening song. Name the show first.", colors: C("#0D9488", "#042F2E"), kids: true },
   ];
   // Table games (2026-11-28): the same as the app's Table tab (ui/games/table/TableGames.kt), played in js/btable.js
   const TABLE = [
