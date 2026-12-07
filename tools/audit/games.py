@@ -248,6 +248,11 @@ def play_puzzle(game):
     leave()
 
 
+# ---------- party games: pretend phones ----------
+
+PH = "/data/local/tmp/gfph"
+
+
 def link_port(label):
     out = d.adb("logcat", "-d", "-s", "*:I", timeout=60)
     ports = re.findall(rf"Phone link for {re.escape(label)} is on port (\d+)", out)
