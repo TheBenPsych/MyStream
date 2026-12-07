@@ -1225,6 +1225,15 @@ private fun SpeedMeter(ping: Long?) {
             "Home shown from last time" to if (SpeedStats.homeFromSaved) "yes" else "no",
             "First Clips video" to ms(SpeedStats.clipsFirstMs),
             "Sped up by Android" to (spedUp ?: "checking..."),
+            // Speed batch 9 (I5): updates go in already prepared, unless that didn't work once on this device
+            "Updates arrive prepared" to
+                if (com.github.damontecres.wholphin.services.SpeedUpInstall
+                        .isOn(context)
+                ) {
+                    "on"
+                } else {
+                    "off on this device"
+                },
         )
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
