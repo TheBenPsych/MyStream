@@ -103,23 +103,31 @@ B.route(/^\/search/, async (m, nav) => {
       words ? B.extras.searchWords(words).catch(() => []) : [],
       games !== null ? games : B.call("GET", "api/games").then((g) => g.consoles.flatMap((c) => c.games.filter((x) => (B.webPlayable ? B.webPlayable(c.slug) : x.playable)).map((x) => Object.assign({ console: c.name, slug: c.slug }, x)))).catch(() => []).then((l) => (games = l)),
     ]);
-    const quick = await Promise.all([
+    // Speed batch 8 (H5): movies, shows and people paint first. Channels (the whole guide), music and books join
+    // the rows when they answer, instead of holding every result back until the slowest of them is in.
+    const fastP = Promise.all([
       B.get(`/Items?userId=${u}&searchTerm=${enc(t)}&IncludeItemTypes=Movie&Recursive=true&Limit=30&Fields=${F}${NC}`).then((r) => B.keep(r.Items)).catch(() => []),
       B.get(`/Items?userId=${u}&searchTerm=${enc(t)}&IncludeItemTypes=Series&Recursive=true&Limit=30&Fields=${F}${NC}`).then((r) => B.keep(r.Items)).catch(() => []),
       kids ? [] : B.get(`/Persons?userId=${u}&searchTerm=${enc(t)}&Limit=16&EnableImages=true`).then((r) => r.Items || []).catch(() => []),
+    ]);
+    const sideP = Promise.all([
       // Kids search only finds kids titles: live programmes have no kids rating
-      kids ? [] : B.channels().then((l) => l.filter((c) => {
-        const now = c._progs.find((p) => new Date(p.StartDate) <= Date.now() && new Date(p.EndDate) > Date.now());
+      kids ? [] : (B.channelList || B.channels)().then((l) => l.filter((c) => {
+        const now = c._progs.find((p) => new Date(p.StartDate) <= Date.now() && new Date(p.EndDate) > Date.now()) || c.CurrentProgram;
         const s = t.toLowerCase();
         return (c.Name || "").toLowerCase().includes(s) || ((now && now.Name) || "").toLowerCase().includes(s);
       })).catch(() => []),
       kids ? [] : B.get(`/Items?userId=${u}&searchTerm=${enc(t)}&IncludeItemTypes=Audio,MusicAlbum,MusicArtist,Playlist&Recursive=true&Limit=40&Fields=ChildCount,ProductionYear${NC}`).then((r) => (r.Items || []).filter((x) => x.Type !== "Playlist" || x.MediaType !== "Video")).catch(() => []),
       kids ? [] : B.cached("books-lib", 15000, () => B.call("GET", "api/books/library")).then((l) => (l.titles || []).filter((b) => !b.notHere)).catch(() => []),
     ]);
+    const fast = await fastP;
     if (my !== seq || !B.alive(nav)) return;
-    let painted = null;
+    const sideNow = await Promise.race([sideP, new Promise((r) => setTimeout(r, 0, null))]);
+    let quick = [...fast, ...(sideNow || [[], [], []])];
+    let painted = null, lastMore = null;
     // [more] is what the slower places found, or null while they are still looking
     const paint = (more) => {
+    lastMore = more;
     const [movies, shows, people, chans, mine, shelf] = quick;
     const [ask, cat, described] = more || [[], null, []];
     // Songs and albums to ask for: not already in your music
@@ -263,6 +271,13 @@ B.route(/^\/search/, async (m, nav) => {
     const first = res.querySelector(".srow:not([hidden]) .strip [data-id]");
     if (first) first.dispatchEvent(new Event("mouseover", { bubbles: true }));
     };
+    if (!sideNow) {
+      sideP.then((side) => {
+        if (my !== seq || !B.alive(nav)) return;
+        quick = [...fast, ...side];
+        paint(lastMore);
+      });
+    }
     // The slower places already answered (usual on a second search): one look, not two
     const ready = await Promise.race([slow, new Promise((r) => setTimeout(r, 0, null))]);
     if (my !== seq || !B.alive(nav)) return;

@@ -3,4 +3,4 @@
 "use strict";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", () => {});
+// Speed batch 3 (C6): no fetch listener, so the browser never wakes this helper for each file (it did nothing)

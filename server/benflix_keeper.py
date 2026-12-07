@@ -1201,7 +1201,75 @@ def _jellyfin_card():
 
 # --------------------------------------------------------------------------- the helper's side
 
-CARDS = {"jobs": _jobs_card, "backup": _backup_card, "away": _away_card, "try": _try_card, "fixlist": _fix_card, "addons": _addons_card, "convert": _convert_card, "jellyfin": _jellyfin_card}
+# Speed batch 6 (F6): how fast Glowfin opens and starts videos on each screen, kept on Tower for 2 weeks
+# (each TV and phone only remembered its own last opening). Shown on Server > Health > Speed.
+SPEED_KEEP_DAYS = 14
+_speed_lock = threading.Lock()
+
+
+def note_speed(body, who=""):
+    kind = str(body.get("kind") or "")
+    if kind not in ("open", "play", "page"):
+        return {"ok": False}
+    try:
+        ms = int(body.get("ms") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False}
+    if not 0 < ms < 300000:
+        return {"ok": False}
+    device = re.sub(r"[^\w .()'-]", "", str(body.get("device") or "A screen"))[:40] or "A screen"
+    what = re.sub(r"[^\w .()'-]", "", str(body.get("what") or ""))[:40]
+    now = time.time()
+    with _speed_lock:
+        log_ = [x for x in _read("speed.json", []) if now - x.get("at", 0) < SPEED_KEEP_DAYS * 86400]
+        log_.append({"at": now, "kind": kind, "ms": ms, "device": device, "what": what, "who": str(who)[:30]})
+        _write("speed.json", log_[-3000:])
+    return {"ok": True}
+
+
+def _median(values):
+    v = sorted(values)
+    return v[len(v) // 2] if v else 0
+
+
+def _speed_card():
+    now = time.time()
+    log_ = [x for x in _read("speed.json", []) if now - x.get("at", 0) < SPEED_KEEP_DAYS * 86400]
+    words = {"open": "Opening Glowfin", "play": "Play to picture", "page": "Opening a page"}
+    rows, slow = [], 0
+    for kind in ("open", "play", "page"):
+        mine = [x for x in log_ if x.get("kind") == kind]
+        if not mine:
+            continue
+        devices = sorted({x.get("device") for x in mine})
+        for d in devices:
+            these = [x["ms"] for x in mine if x.get("device") == d]
+            week = [x["ms"] for x in mine if x.get("device") == d and now - x["at"] < 7 * 86400]
+            before = [x["ms"] for x in mine if x.get("device") == d and now - x["at"] >= 7 * 86400]
+            mid = _median(week or these)
+            limit = {"open": 5000, "play": 4000, "page": 2000}[kind]
+            light = "warn" if mid > limit else "ok"
+            if light == "warn":
+                slow += 1
+            change = ""
+            if week and before:
+                diff = _median(before) - _median(week)
+                if abs(diff) >= 200:
+                    change = f" · {abs(diff) / 1000:.1f} s {'quicker' if diff > 0 else 'slower'} than the week before"
+            rows.append({"light": light, "t": f"{words[kind]} on {d}: {mid / 1000:.1f} s", "s": f"Middle of {len(week or these)} times this week, quickest {min(these) / 1000:.1f} s{change}", "acts": []})
+    if not rows:
+        return {"title": "Speed", "intro": "How fast Glowfin opens and starts videos on each screen.", "level": "off", "headline": "No timings yet", "reason": "Each TV and phone sends its timings after its next update.", "rows": []}
+    return {
+        "title": "Speed",
+        "intro": "How fast Glowfin opens and starts videos on each screen, over the last two weeks.",
+        "level": "warn" if slow else "ok",
+        "headline": f"{slow} slower than it should be" if slow else "Everything opens quickly",
+        "reason": "The middle time of the last week on each screen.",
+        "rows": rows,
+    }
+
+
+CARDS = {"jobs": _jobs_card, "backup": _backup_card, "away": _away_card, "try": _try_card, "fixlist": _fix_card, "addons": _addons_card, "convert": _convert_card, "jellyfin": _jellyfin_card, "speed": _speed_card}
 
 
 _EXTRA_DO = {}  # cards other modules add: name -> do(button id) -> message

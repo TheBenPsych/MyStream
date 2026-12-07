@@ -168,9 +168,15 @@ fun CardPicture(
     val context = LocalContext.current
     val preview =
         remember(blurHash) {
-            blurHash?.takeUnless { com.github.damontecres.wholphin.services.LiteMode.isOn(context) }?.let {
-                com.github.damontecres.wholphin.ui.util.BlurHash.decode(it)?.asImageBitmap()
-            }
+            blurHash
+                ?.takeUnless {
+                    com.github.damontecres.wholphin.services.LiteMode
+                        .isOn(context)
+                }?.let {
+                    com.github.damontecres.wholphin.ui.util.BlurHash
+                        .decode(it)
+                        ?.asImageBitmap()
+                }
         }
     Box(modifier.background(BenflixColors.Raised)) {
         // drawn under the poster, which fades in over it

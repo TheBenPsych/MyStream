@@ -241,6 +241,25 @@ B.loadHomeRows = async (nav) => {
     get(`/Items?userId=${u}&IncludeItemTypes=Movie&Recursive=true&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=1&Fields=${F}`)
       .then(async (played) => ({ played: played[0], because: played[0] ? await get(`/Items/${played[0].Id}/Similar?userId=${u}&Limit=20&Fields=${F}`) : [] })),
   ]);
+  // Speed batch 8 (H4): last time's first three rows (kept on this computer for each profile) show at once while the
+  // fresh ones load, like the TV app's saved Home
+  const card = (it) => (it.Type === "Episode"
+    ? B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), sub: `S${it.ParentIndexNumber} E${it.IndexNumber}`, noTick: true, progress: true })
+    : B.posterCard(it, { progress: true }));
+  const firstRows = (cont, next, fresh) => [
+    B.row("Keep watching", cont.slice(0, 20).map(card)),
+    B.row("Up next", next.map(card)),
+    B.row("Recently added", fresh.map((it) => B.posterCard(it, { markNew: true }))),
+  ].join("");
+  const savedKey = "gf-home-" + u;
+  try {
+    const saved = JSON.parse(localStorage.getItem(savedKey) || "null");
+    if (saved && Date.now() - saved.t < 86400000 && $("#rows")) {
+      [...saved.cont, ...saved.next, ...saved.fresh].forEach((it) => { B.items[it.Id] = it; });
+      $("#rows").innerHTML = firstRows(saved.cont, saved.next, saved.fresh);
+      const f0 = $("#rows .poster"); if (f0) f0.focus({ preventScroll: true });
+    }
+  } catch (e) { /* a broken saved copy is ignored */ }
   const [movies, eps, next, freshM, freshS] = await Promise.all([
     get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=20&Fields=${F}`),
     get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume),
@@ -253,15 +272,11 @@ B.loadHomeRows = async (nav) => {
   const cont = movies.concat(eps)
     .sort((a, b) => String((b.UserData || {}).LastPlayedDate || "").localeCompare(String((a.UserData || {}).LastPlayedDate || "")))
     .filter((it) => { const k = it.SeriesId || it.Id; if (seen.has(k)) return false; seen.add(k); return true; });
-  const card = (it) => (it.Type === "Episode"
-    ? B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), sub: `S${it.ParentIndexNumber} E${it.IndexNumber}`, noTick: true, progress: true })
-    : B.posterCard(it, { progress: true }));
   const fresh = freshM.concat(freshS).sort((a, b) => String(b.DateCreated || "").localeCompare(String(a.DateCreated || ""))).slice(0, 20);
-  $("#rows").innerHTML = [
-    B.row("Keep watching", cont.slice(0, 20).map(card)),
-    B.row("Up next", next.map(card)),
-    B.row("Recently added", fresh.map((it) => B.posterCard(it, { markNew: true }))),
-  ].join("");
+  $("#rows").innerHTML = firstRows(cont, next, fresh);
+  try { localStorage.setItem(savedKey, JSON.stringify({ t: Date.now(), cont: cont.slice(0, 20), next, fresh })); } catch (e) { /* full: not kept */ }
+  // Speed batch 6 (F6): the first Home of this visit says how long the browser took to open, for Server > Health > Speed
+  if (!B.openSent) { B.openSent = true; B.call("POST", "api/speed/report", { kind: "open", ms: Math.round(performance.now()), device: /Mobi/.test(navigator.userAgent) ? "Phone browser" : "Browser" }).catch(() => {}); }
   B.wireDescribe(cont[0] || next[0] || fresh[0]);
   const f = $("#rows .poster"); if (f) f.focus({ preventScroll: true });
   B.loadHomeNotices(nav);

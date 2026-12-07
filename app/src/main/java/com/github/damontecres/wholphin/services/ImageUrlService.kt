@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.github.damontecres.wholphin.data.model.BaseItem
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.model.UUID
@@ -13,7 +14,6 @@ import org.jellyfin.sdk.model.api.ImageType
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -252,36 +252,37 @@ class ImageUrlService
             val noSize =
                 maxWidth == null && maxHeight == null && width == null && height == null &&
                     fillWidth == null && fillHeight == null
-            return api.imageApi.getItemImageUrl(
-                itemId = itemId,
-                imageType = imageType,
-                maxWidth =
-                    maxWidth ?: if (noSize) {
-                        when (imageType) {
-                            ImageType.BACKDROP, ImageType.THUMB, ImageType.ART, ImageType.BANNER -> BackdropMaxWidth
-                            ImageType.LOGO -> LOGO_MAX_WIDTH
-                            else -> null
-                        }
-                    } else {
-                        null
-                    },
-                // Benflix: posters with no size asked for came at full size too (often 2000 x 3000).
-                // No screen shows a poster taller than this, so the picture looks the same and loads faster.
-                maxHeight = maxHeight ?: if (noSize && imageType == ImageType.PRIMARY) PosterMaxHeight else null,
-                width = width?.takeIf { it > 0 },
-                height = height?.takeIf { it > 0 },
-                quality = quality,
-                fillWidth = fillWidth?.takeIf { it > 0 },
-                fillHeight = fillHeight?.takeIf { it > 0 },
-                tag = tag,
-                format = format,
-                percentPlayed = percentPlayed,
-                unplayedCount = unplayedCount,
-                blur = blur,
-                backgroundColor = backgroundColor,
-                foregroundLayer = foregroundLayer,
-                imageIndex = imageIndex,
-            ).also { noteSize(it) }
+            return api.imageApi
+                .getItemImageUrl(
+                    itemId = itemId,
+                    imageType = imageType,
+                    maxWidth =
+                        maxWidth ?: if (noSize) {
+                            when (imageType) {
+                                ImageType.BACKDROP, ImageType.THUMB, ImageType.ART, ImageType.BANNER -> BackdropMaxWidth
+                                ImageType.LOGO -> LOGO_MAX_WIDTH
+                                else -> null
+                            }
+                        } else {
+                            null
+                        },
+                    // Benflix: posters with no size asked for came at full size too (often 2000 x 3000).
+                    // No screen shows a poster taller than this, so the picture looks the same and loads faster.
+                    maxHeight = maxHeight ?: if (noSize && imageType == ImageType.PRIMARY) PosterMaxHeight else null,
+                    width = width?.takeIf { it > 0 },
+                    height = height?.takeIf { it > 0 },
+                    quality = quality,
+                    fillWidth = fillWidth?.takeIf { it > 0 },
+                    fillHeight = fillHeight?.takeIf { it > 0 },
+                    tag = tag,
+                    format = format,
+                    percentPlayed = percentPlayed,
+                    unplayedCount = unplayedCount,
+                    blur = blur,
+                    backgroundColor = backgroundColor,
+                    foregroundLayer = foregroundLayer,
+                    imageIndex = imageIndex,
+                ).also { noteSize(it) }
         }
 
         /**

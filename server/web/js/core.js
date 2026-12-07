@@ -345,7 +345,39 @@ B.call = async (method, path, body, opts) => {
 B.jf = (method, path, body, opts) => B.call(method, "api/web/jf" + path, body, opts);
 // Jellyfin's "Group movies into collections" swaps movies for their box sets in library lists, so every
 // list asks for plain movies (box sets only show on the Collections tab, which asks for them by name).
-B.get = (path) => B.jf("GET", /\/Items\?/.test(path) && !/CollapseBoxSetItems=/.test(path) ? path + "&CollapseBoxSetItems=false" : path);
+B.get = (path) => {
+  // Speed batch 6 (F4): asked for a moment ago because the pointer rested on its poster (used once, up to 20 s old)
+  const early = B.ahead[path];
+  if (early) { delete B.ahead[path]; if (Date.now() - early.t < 20000) return early.p; }
+  return B.jf("GET", /\/Items\?/.test(path) && !/CollapseBoxSetItems=/.test(path) ? path + "&CollapseBoxSetItems=false" : path);
+};
+B.ahead = {};
+// Speed batch 6 (F4): pointing at a movie or show (or touching it) asks for its title page's details right away,
+// so the page usually has them by the time the click lands
+B.askAhead = (href) => {
+  const m = /^#\/(movie|show)\/([\w-]+)/.exec(href || "");
+  if (!m || !B.me || !B.me.id) return;
+  const u = B.uid();
+  const paths = m[1] === "movie"
+    ? [`/Users/${u}/Items/${m[2]}?Fields=${B.FIELDS},People,Studios,MediaSources,ProductionLocations,RemoteTrailers,LocalTrailerCount,Chapters`]
+    : [`/Users/${u}/Items/${m[2]}?Fields=${B.FIELDS},People,Studios,RemoteTrailers,LocalTrailerCount`, `/Shows/${m[2]}/Seasons?userId=${u}&Fields=ChildCount`];
+  paths.forEach((path) => {
+    if (B.ahead[path] && Date.now() - B.ahead[path].t < 20000) return;
+    const p = B.jf("GET", path);
+    p.catch(() => { delete B.ahead[path]; });
+    B.ahead[path] = { t: Date.now(), p };
+  });
+};
+(() => {
+  let timer = null;
+  const pick = (e) => { const a = e.target.closest && e.target.closest("a.poster[href]"); return a ? a.getAttribute("href") : null; };
+  document.addEventListener("mouseover", (e) => {
+    const href = pick(e);
+    clearTimeout(timer);
+    if (href) timer = setTimeout(() => B.askAhead(href), 120);
+  }, { passive: true });
+  document.addEventListener("touchstart", (e) => { const href = pick(e); if (href) B.askAhead(href); }, { passive: true });
+})();
 B.uid = () => enc(B.me.id);
 // Which episode a show's Play / Resume opens, by episode order (Jellyfin's next up goes by date, so an old
 // episode with leftover progress could win): one part way through after the last watched, else the next unwatched.
@@ -443,15 +475,78 @@ B.cached = async (key, ms, fn) => {
   return v;
 };
 
+// Speed batch 2 (B4): at home (Glowfin opened as http://<Tower>:8097) pictures come straight from Jellyfin on the
+// same computer instead of through Tower's helper. Remembered for this visit, so later pages use it from the start.
+B.jfBase = sessionStorage.getItem("gf-jf-direct") || "";
+if (!B.jfBase && location.protocol === "http:" && location.port === "8097") {
+  const base = `http://${location.hostname}:8096`, stop = new AbortController();
+  setTimeout(() => stop.abort(), 2000);
+  fetch(base + "/System/Info/Public", { signal: stop.signal, cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (j && j.Id) { B.jfBase = base + "/"; sessionStorage.setItem("gf-jf-direct", B.jfBase); } })
+    .catch(() => {});
+}
 // Pictures from Jellyfin (an <img> can't send the sign-in header, so it rides in the address)
 B.img = (id, type, o) => {
   o = o || {};
   if (!id) return "";
-  let q = `quality=${o.q || 88}`;
+  // Speed batch 3 (C5): WebP is about a third smaller than the JPEG Jellyfin sends otherwise
+  let q = `quality=${o.q || 88}&format=Webp`;
   if (o.h) q += `&fillHeight=${o.h}`;
   if (o.w) q += `&fillWidth=${o.w}`;
   if (o.tag) q += `&tag=${enc(o.tag)}`;
-  return `api/web/jf/Items/${enc(id)}/Images/${type || "Primary"}${o.index != null ? "/" + o.index : ""}?${q}&api_key=${enc(B.me.token)}`;
+  return `${B.jfBase || "api/web/jf/"}Items/${enc(id)}/Images/${type || "Primary"}${o.index != null ? "/" + o.index : ""}?${q}&api_key=${enc(B.me.token)}`;
+};
+// Speed batch 5 (E2): posters asked for at the size they are shown (times the screen's sharpness), in steps of 60
+// so the same few sizes are reused. Was a fixed 420 pixels for a 252-pixel-tall poster.
+B.posterH = () => {
+  if (B._posterH) return B._posterH;
+  const w = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--poster-w")) || 168;
+  B._posterH = Math.max(240, Math.min(900, Math.ceil((w * 1.5 * (window.devicePixelRatio || 1)) / 60) * 60));
+  return B._posterH;
+};
+addEventListener("resize", () => { B._posterH = 0; });
+// Speed batch 5 (E3): the tiny blurry preview Jellyfin sends with every picture (BlurHash), drawn as the card's
+// background until the poster arrives. 4 x 6 dots, decoded once per picture and kept.
+B._blur = {};
+B.blurOf = (it) => {
+  const hashes = (it.ImageBlurHashes || {}).Primary || {};
+  const tag = it.Type === "Episode" ? null : (it.ImageTags || {}).Primary;
+  const hash = tag && hashes[tag];
+  if (!hash || hash.length < 6) return "";
+  if (B._blur[hash] !== undefined) return B._blur[hash];
+  let url = "";
+  try {
+    const C = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~";
+    const d83 = (t, a, b) => { let v = 0; for (let i = a; i < b; i++) v = v * 83 + C.indexOf(t[i]); return v; };
+    const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const srgb = (v) => { v = Math.max(0, Math.min(1, v)); return Math.round(v <= 0.0031308 ? v * 12.92 * 255 : (1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255); };
+    const sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+    const size = d83(hash, 0, 1), nx = (size % 9) + 1, ny = Math.floor(size / 9) + 1;
+    const maxV = (d83(hash, 1, 2) + 1) / 166;
+    const dc = d83(hash, 2, 6);
+    const cols = [[lin(dc >> 16), lin((dc >> 8) & 255), lin(dc & 255)]];
+    for (let i = 1; i < nx * ny; i++) {
+      const v = d83(hash, 4 + i * 2, 6 + i * 2);
+      cols.push([sp((Math.floor(v / 361) - 9) / 9, 2) * maxV, sp(((Math.floor(v / 19) % 19) - 9) / 9, 2) * maxV, sp(((v % 19) - 9) / 9, 2) * maxV]);
+    }
+    const W = 4, H = 6, cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let rr = 0, g = 0, b = 0;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const f = Math.cos((Math.PI * x * i) / W) * Math.cos((Math.PI * y * j) / H), c = cols[i + j * nx];
+        rr += c[0] * f; g += c[1] * f; b += c[2] * f;
+      }
+      const o = 4 * (x + y * W);
+      img.data[o] = srgb(rr); img.data[o + 1] = srgb(g); img.data[o + 2] = srgb(b); img.data[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    url = cv.toDataURL();
+  } catch (e) { url = ""; }
+  B._blur[hash] = url;
+  return url;
 };
 B.poster = (it, h) => {
   const tags = it.ImageTags || {};
@@ -988,12 +1083,13 @@ B.posterCard = (it, opts) => {
   opts = opts || {};
   B.items[it.Id] = it;
   const ud = it.UserData || {};
-  const src = B.poster(it, 420);
+  const src = B.poster(it, B.posterH());
+  const blur = src ? B.blurOf(it) : "";
   const pct = opts.progress && ud.PlayedPercentage ? Math.min(100, ud.PlayedPercentage) : 0;
   const newCount = it.Type === "Series" && ud.UnplayedItemCount && opts.newCount ? opts.newCount : 0;
   const year = it.ProductionYear ? String(it.ProductionYear) : "";
   return `<a class="poster" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(it.Name)}">
-    <div class="im">${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:${B.doorOf(it)}"><span class="nt">${esc(it.SeriesName || it.Name)}</span></div>`}
+    <div class="im"${blur ? ` style="background:url('${blur}') center/cover"` : ""}>${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:${B.doorOf(it)}"><span class="nt">${esc(it.SeriesName || it.Name)}</span></div>`}
       ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
       ${ud.Played && !opts.noTick ? `<span class="tick">${I("check")}</span>` : ""}
       ${opts.chip ? `<span class="relchip${opts.chip === "Today" ? " today" : ""}">${esc(opts.chip)}</span>` : ""}

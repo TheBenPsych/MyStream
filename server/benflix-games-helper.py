@@ -1783,6 +1783,11 @@ class Handler(BaseHTTPRequestHandler):
                 except lobby.LobbyError as e:
                     raise HelperError(e.status, e.message)
                 return self.send(status, answer)
+            if path == "/api/speed/report" and method == "POST":
+                # Speed batch 6 (F6): a TV, phone or browser says how long it took to open and to start a video
+                if keeper is None or not hasattr(keeper, "note_speed"):
+                    return self.send(200, {"ok": False})
+                return self.send(200, keeper.note_speed(self.read_json() or {}, _names.get(user_id, "")))
             if path.startswith("/api/posters/"):
                 # A details page with no title logo asks Tower to find one (everyone signed in; only fills missing ones)
                 if posters is None:

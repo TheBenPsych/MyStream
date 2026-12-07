@@ -1530,6 +1530,22 @@
     B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage"><h1 class="mtitle">${esc(titles[kind] || "Music")}</h1><div class="mgrid" id="mg">${B.spinner("wall")}</div></div>`;
     B.wireTop();
     let html = "";
+    // Speed batch 5 (E4): albums and artists show the first 100 at once, then the rest are added below
+    const inTwo = async (ask, card) => {
+      const first = await ask("&StartIndex=0&Limit=100");
+      if (!B.alive(nav)) return null;
+      $("#mg").innerHTML = first.map(card).join("") || `<p class="dim">Nothing here yet.</p>`;
+      if (first.length < 100) return true;
+      const rest = await ask("&StartIndex=100&Limit=2900").catch(() => []);
+      if (B.alive(nav) && rest.length) $("#mg").insertAdjacentHTML("beforeend", rest.map(card).join(""));
+      return true;
+    };
+    const artistsAsk = async (page) => ((await B.get(`/Artists/AlbumArtists?UserId=${B.uid()}&SortBy=SortName${page}`)).Items || []);
+    const albumsAsk = (q) => (page) => items(q + page);
+    if (kind === "artists") { if (await inTwo(artistsAsk, artistCard)) return; }
+    else if (kind === "genre") { if (await inTwo(albumsAsk(`IncludeItemTypes=MusicAlbum&GenreIds=${enc(id)}&SortBy=SortName`), albumCard)) return; }
+    else if (kind !== "genres" && kind !== "playlists") { if (await inTwo(albumsAsk(`IncludeItemTypes=MusicAlbum&SortBy=${kind === "recent" ? "DateCreated&SortOrder=Descending" : "SortName"}`), albumCard)) return; }
+    if (!B.alive(nav)) return;
     if (kind === "artists") html = ((await B.get(`/Artists/AlbumArtists?UserId=${B.uid()}&SortBy=SortName&Limit=3000`)).Items || []).map(artistCard).join("");
     else if (kind === "genres") html = ((await B.get(`/MusicGenres?UserId=${B.uid()}&SortBy=SortName&Limit=500`)).Items || []).map((g) => `<a class="mgenre" href="#/mgrid/genre/${g.Id}?name=${enc(g.Name)}">${esc(g.Name)}</a>`).join("");
     else if (kind === "playlists") html = (await items(`IncludeItemTypes=Playlist&MediaTypes=Audio&SortBy=SortName&Fields=ChildCount`)).map(playlistCard).join("");

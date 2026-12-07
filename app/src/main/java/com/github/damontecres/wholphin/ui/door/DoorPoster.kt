@@ -217,8 +217,11 @@ fun DoorPoster(
                         remember(item.id) {
                             item.data.imageBlurHashes
                                 ?.get(ImageType.PRIMARY)
-                                ?.let { hashes -> item.data.imageTags?.get(ImageType.PRIMARY)?.let { hashes[it] } }
-                                ?.takeIf { item.type != BaseItemKind.EPISODE }
+                                ?.let { hashes ->
+                                    item.data.imageTags
+                                        ?.get(ImageType.PRIMARY)
+                                        ?.let { hashes[it] }
+                                }?.takeIf { item.type != BaseItemKind.EPISODE }
                         },
                     modifier = Modifier.fillMaxSize(),
                 )

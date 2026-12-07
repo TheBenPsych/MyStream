@@ -4,6 +4,7 @@ import android.content.Context
 import com.github.damontecres.wholphin.data.ServerRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -58,6 +59,29 @@ class GameLibraryClient
         private val serverRepository: ServerRepository,
     ) {
         private val prefs = context.getSharedPreferences("benflix_games_server", Context.MODE_PRIVATE)
+
+        init {
+            // Speed batch 6 (F6): timings go to Tower's Server > Health > Speed
+            val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+            SpeedReport.send = { kind, ms ->
+                scope.launch {
+                    try {
+                        postJson(
+                            "/api/speed/report",
+                            JSONObject()
+                                .put("kind", kind)
+                                .put("ms", ms)
+                                .put("device", android.os.Build.MODEL ?: "A screen"),
+                        )
+                    } catch (ex: kotlinx.coroutines.CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.v(ex, "Couldn't send a timing")
+                    }
+                }
+            }
+        }
+
         private val http =
             OkHttpClient
                 .Builder()

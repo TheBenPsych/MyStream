@@ -620,7 +620,11 @@ class SearchViewModel
                                 .map { BaseItem(it, false) }
                         if (local.isNotEmpty() && query == typedQuery) {
                             _state.update {
-                                it.copy(combinedResults = SearchResult.Success(local.sortedWith(byScore)), didYouMean = null, plainWords = null)
+                                it.copy(
+                                    combinedResults = SearchResult.Success(local.sortedWith(byScore)),
+                                    didYouMean = null,
+                                    plainWords = null,
+                                )
                             }
                         }
                         val titles = if (titleTypes.isEmpty()) emptyList() else find(query, titleTypes, SearchRowFields)

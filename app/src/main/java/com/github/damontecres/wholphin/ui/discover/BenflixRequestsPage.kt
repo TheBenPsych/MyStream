@@ -611,7 +611,11 @@ class BenflixRequestsViewModel
                                                 ready[i] = row
                                                 ready.takeWhile { it != null }.filterNotNull()
                                             }
-                                        if (!fromDisk.get() && shown.isNotEmpty() && shown.size < jobs.size) _rows.update { it + (key to shown) }
+                                        if (!fromDisk.get() && shown.isNotEmpty() &&
+                                            shown.size < jobs.size
+                                        ) {
+                                            _rows.update { it + (key to shown) }
+                                        }
                                     }
                                 }
                             }.awaitAll()
