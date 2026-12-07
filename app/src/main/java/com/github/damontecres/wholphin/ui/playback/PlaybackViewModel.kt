@@ -485,6 +485,10 @@ class PlaybackViewModel
             val queriedItem = playbackPrep?.take(itemId) ?: api.userLibraryApi.getItem(itemId).content
             // Smart resume (start a few seconds early) was removed (Ben 2026-12-07): never re-add it
             val startPositionMs = positionMs
+            // Glowfin 2026-12-07: Play was pressed (from Continue watching, Up next, Search...), so wake the drive this
+            // video is on right now, while the player asks its other questions, not once the video opens. Only on
+            // Play, never while browsing (Ben 2026-12-06), and skipped if the details page already did it
+            playbackPrep?.warm(queriedItem, startPositionMs)
             val playlistItem =
                 if (queriedItem.type.playable) {
                     PlaylistItem.Media(BaseItem(queriedItem, false))
