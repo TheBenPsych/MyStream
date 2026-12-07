@@ -291,7 +291,10 @@ fun InstallUpdatePage(
     // background), because some TVs quietly ignored the background launch, so the install screen never showed up.
     // It opens in its own task: inside Benflix's task, an older TCL TV (Android 9) closed the install
     // screen when the update replaced Benflix, so it never showed "App installed" / Open.
-    fun openInstaller(uri: Uri) {
+    fun openInstaller(
+        uri: Uri,
+        allowPrepared: Boolean = true,
+    ) {
         fun launch(plainView: Boolean): Boolean =
             try {
                 // Coming back from the installer isn't "away" (no Who's watching)
@@ -327,6 +330,13 @@ fun InstallUpdatePage(
         } catch (ex: Exception) {
             Timber.w(ex, "Couldn't read the free space")
         }
+        // Speed batch 9 (I5, Ben 2026-12-06): the update goes in already prepared, so Android readies Glowfin's code
+        // during the install instead of the next time the TV sleeps. No extra screen or button: if this way can't be
+        // used, or didn't work once on this device, the usual install screen below opens as always.
+        val prepared =
+            allowPrepared &&
+                com.github.damontecres.wholphin.services.SpeedUpInstall
+                    .canUse(context)
         // Notice if the install screen covers Benflix at all, even for a moment or as a small box on top
         var leftScreen = false
         lateinit var observer: LifecycleEventObserver
@@ -338,9 +348,32 @@ fun InstallUpdatePage(
                     lastInstallerOpenAt = 0L
                     lifecycleOwner.lifecycle.removeObserver(observer)
                     viewModel.installerCameBack()
+                    if (prepared) {
+                        // Still here, so the update didn't go in: give a cancel a moment to be heard, then decide
+                        scope.launch {
+                            delay(PREPARED_ANSWER_WAIT_MS)
+                            com.github.damontecres.wholphin.services.SpeedUpInstall
+                                .cameBack(context)
+                        }
+                    }
                 }
             }
         lifecycleOwner.lifecycle.addObserver(observer)
+        if (prepared) {
+            scope.launch {
+                com.github.damontecres.wholphin.ui.components.BenflixNotices
+                    .pill("Getting the update ready...")
+                val handed =
+                    com.github.damontecres.wholphin.services.SpeedUpInstall
+                        .start(context, uri)
+                if (!handed) {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                    lastInstallerOpenAt = 0L
+                    openInstaller(uri, allowPrepared = false)
+                }
+            }
+            return
+        }
         if (!launch(plainView = false) && !launch(plainView = true)) {
             lifecycleOwner.lifecycle.removeObserver(observer)
             lastInstallerOpenAt = 0L
@@ -494,6 +527,9 @@ private const val INSTALLER_CHECK_MS = 6_000L
 
 /** After opening the install screen, ignore another open for this long, so two never stack up */
 private const val INSTALLER_REOPEN_GAP_MS = 10_000L
+
+/** How long to wait, back on this page after a prepared update, for Android to say it was cancelled */
+private const val PREPARED_ANSWER_WAIT_MS = 2_000L
 
 /** Under this much free room, warn that the update may not fit (Android needs a second copy to install it) */
 private const val LOW_SPACE_MB = 650L

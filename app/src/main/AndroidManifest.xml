@@ -171,6 +171,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Glowfin updates: hears back from Android when an update goes in already prepared (speed batch 9, I5) -->
+        <receiver
+            android:name=".services.SpeedUpInstallReceiver"
+            android:exported="false" />
+
         <!-- Benflix music: keeps songs playing with the screen off, with controls on the phone's lock screen -->
         <service
             android:name=".services.BenflixMusicPlaybackService"
