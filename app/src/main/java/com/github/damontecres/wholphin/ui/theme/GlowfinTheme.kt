@@ -90,8 +90,8 @@ data class ThemeLook(
 /**
  * How a theme draws one kind of piece (Ben 2026-11-28, "level 2"): a theme may restyle pieces, never move
  * pages. Every style of a piece is the same size, so nothing below it shifts when the theme changes.
+ * Tabs' Glass style (Ben 2026-12-07): clear glass pills with a brighter glass "lens" on the open tab.
  */
-/** [Glass]: clear glass pills with a brighter glass "lens" on the open tab (Glass theme) */
 enum class TabStyle { Pill, Underline, Glass }
 
 enum class ListStyle { Card, Plain }

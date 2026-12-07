@@ -1490,7 +1490,9 @@ private val CURRENT_TILE
         when {
             // Glass: the page you're on sits in a brighter glass lens
             GlowfinTheme.glass -> GlassPieces.Lens
+
             GlowfinTheme.calm -> Glowfin.Raise
+
             else -> Glowfin.Aqua.copy(alpha = .13f)
         }
 

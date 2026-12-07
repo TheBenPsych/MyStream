@@ -135,8 +135,7 @@ fun PhoneBottomBar(
                         GlowfinTheme.calm -> Glowfin.Ink
                         else -> Glowfin.Deep
                     },
-                )
-                .drawBehind {
+                ).drawBehind {
                     if (glass) return@drawBehind
                     drawLine(
                         Glowfin.Line,

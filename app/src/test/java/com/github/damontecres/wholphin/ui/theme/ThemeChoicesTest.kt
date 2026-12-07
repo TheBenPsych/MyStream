@@ -18,7 +18,8 @@ class ThemeChoicesTest {
         assertEquals("Two themes share a short name", ThemeChoices.size, ThemeChoices.map { it.key }.toSet().size)
         assertEquals("Two themes share a saved pick", ThemeChoices.size, ThemeChoices.map { it.choice }.toSet().size)
         val missing =
-            GlowfinLook.values()
+            GlowfinLook
+                .values()
                 .filter { it != GlowfinLook.UNRECOGNIZED && it !in RETIRED }
                 .filter { look -> ThemeChoices.none { it.choice == look } }
         assertTrue("These saved themes have no line on the Theme page: $missing", missing.isEmpty())
