@@ -24,9 +24,19 @@ import javax.inject.Singleton
  *
  * - On a details page, the item Play will start is fetched and kept for a minute, so the player
  *   doesn't have to ask the server for it again.
- * - The first bit of the video file is read, which wakes the server's hard drive if it went to
+ * - A small bit of the video file is read, which wakes the server's hard drive if it went to
  *   sleep (that spin-up is often the slowest part of starting a video on a home server).
  * - During the credits, the same is done for the next episode.
+ * - When Play is pressed from anywhere (Continue watching, Up next, Search), the player does the same the moment
+ *   it knows the video, alongside its other questions, instead of waiting for the video to open. That drive was
+ *   going to wake for this Play anyway, so it is never an extra spin-up (Ben 2026-12-06: no waking drives while
+ *   just browsing Home).
+ *
+ * Glowfin 2026-12-07 (episode took longer than the drive's spin-up): it used to read only the file's first bytes.
+ * Tower usually still holds those in memory (Jellyfin and Tdarr read every file's start), so the read came back
+ * at once without touching the drive, and the drive only woke after Play, when the player reached the part
+ * where the episode starts. Now it reads where the video will start (the resume point) and a little further on,
+ * which are the parts the player is about to need.
  */
 @Singleton
 class PlaybackPrep
@@ -49,7 +59,7 @@ class PlaybackPrep
             if (!item.isVideo()) return
             ready[item.id] = Ready(item, SystemClock.elapsedRealtime())
             trim()
-            warm(item)
+            warm(item, resumeMs(item))
         }
 
         /** Fetch the full item (like the next episode of a show), keep it and wake its disk */
@@ -69,38 +79,68 @@ class PlaybackPrep
         /** The item kept by [hold] or [prepare], if it's less than a minute old (used once) */
         fun take(itemId: UUID): BaseItemDto? = fresh(itemId)?.also { ready.remove(itemId) }
 
-        /** Read the first bit of the video so a sleeping hard drive spins up now, not after Play */
-        fun warm(item: BaseItemDto) {
+        /**
+         * Read a little of the video where it will start playing, so a sleeping hard drive spins up now, not after
+         * the player asks for that part. [startMs] is where playback will begin (0 = the start).
+         */
+        fun warm(
+            item: BaseItemDto,
+            startMs: Long = 0L,
+        ) {
             if (!item.isVideo()) return
             val now = SystemClock.elapsedRealtime()
             val last = warmedAt[item.id]
             if (last != null && now - last < WARM_AGAIN_MS) return
             warmedAt[item.id] = now
-            scope.launch {
+            val source = item.mediaSources?.firstOrNull()
+            val spots = warmSpots(source?.size, item.runTimeTicks ?: source?.runTimeTicks, startMs)
+            val url =
                 try {
-                    val url =
-                        api.videosApi.getVideoStreamUrl(
-                            itemId = item.id,
-                            mediaSourceId = item.mediaSources?.firstOrNull()?.id,
-                            static = true,
-                        )
-                    val request =
-                        Request
-                            .Builder()
-                            .url(url)
-                            .header("Range", "bytes=0-${WARM_BYTES - 1}")
-                            .build()
-                    http.newCall(request).execute().use { response ->
-                        response.body.byteStream().use { it.read(ByteArray(READ_BUFFER)) }
-                    }
-                    Timber.v("Woke the disk for %s in %s ms", item.id, SystemClock.elapsedRealtime() - now)
-                } catch (ex: CancellationException) {
-                    throw ex
+                    api.videosApi.getVideoStreamUrl(
+                        itemId = item.id,
+                        mediaSourceId = source?.id,
+                        static = true,
+                    )
                 } catch (ex: Exception) {
-                    Timber.v(ex, "Could not wake the disk for %s", item.id)
+                    Timber.v(ex, "Could not make the address to wake the disk for %s", item.id)
+                    return
+                }
+            spots.forEach { offset ->
+                scope.launch {
+                    try {
+                        val request =
+                            Request
+                                .Builder()
+                                .url(url)
+                                .header("Range", "bytes=$offset-${offset + WARM_BYTES - 1}")
+                                .build()
+                        warmHttp.newCall(request).execute().use { response ->
+                            response.body.byteStream().use { it.read(ByteArray(READ_BUFFER)) }
+                        }
+                        val took = SystemClock.elapsedRealtime() - now
+                        Timber.v("Woke the disk for %s at byte %s in %s ms", item.id, offset, took)
+                        // Only a drive that was really asleep takes this long; Server > Health > Speed shows it
+                        if (took >= ASLEEP_MS && reported.add(item.id)) SpeedReport.note(SpeedReport.WAKE, took)
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.v(ex, "Could not wake the disk for %s", item.id)
+                    }
                 }
             }
         }
+
+        /** A drive can take longer to spin up than a normal request is allowed to wait */
+        private val warmHttp: OkHttpClient by lazy {
+            http
+                .newBuilder()
+                .readTimeout(WARM_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+                .callTimeout(WARM_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+        }
+
+        /** Videos whose wake-up time was already sent to Tower (one per video per app start) */
+        private val reported: MutableSet<UUID> = ConcurrentHashMap.newKeySet<UUID>()
 
         private fun fresh(itemId: UUID): BaseItemDto? {
             val entry = ready[itemId] ?: return null
@@ -125,8 +165,38 @@ class PlaybackPrep
         companion object {
             private const val FRESH_MS = 60_000L
             private const val WARM_AGAIN_MS = 5 * 60_000L
-            private const val WARM_BYTES = 262_144
+            internal const val WARM_BYTES = 65_536L
             private const val READ_BUFFER = 65_536
             private const val MAX_ITEMS = 6
+            private const val WARM_TIMEOUT_S = 40L
+            private const val ASLEEP_MS = 1_500L
+
+            /** Past what Jellyfin and Tdarr read of every file's start, so this part is rarely held in memory */
+            internal const val FURTHER_BYTES = 24L * 1024 * 1024
+
+            /** Where the details page's Play will start: the resume point, or the start */
+            fun resumeMs(item: BaseItemDto): Long = (item.userData?.playbackPositionTicks ?: 0L) / 10_000L
+
+            /**
+             * Which bytes of the file to read: where [startMs] is in the file (guessed from its size and length),
+             * and a little further on. Pure, so it can be tested.
+             */
+            fun warmSpots(
+                sizeBytes: Long?,
+                runTimeTicks: Long?,
+                startMs: Long,
+            ): List<Long> {
+                val size = sizeBytes?.takeIf { it > WARM_BYTES * 2 }
+                val lengthMs = runTimeTicks?.div(10_000L)?.takeIf { it > 0 }
+                val start =
+                    if (size != null && lengthMs != null && startMs > 0) {
+                        (size.toDouble() * (startMs.coerceAtMost(lengthMs).toDouble() / lengthMs)).toLong()
+                    } else {
+                        0L
+                    }
+                val further = start + FURTHER_BYTES
+                val last = size?.let { it - WARM_BYTES } ?: Long.MAX_VALUE
+                return listOf(start.coerceIn(0L, last), further.coerceIn(0L, last)).distinct()
+            }
         }
     }

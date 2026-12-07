@@ -34,4 +34,7 @@ object SpeedReport {
 
     const val OPEN = "open"
     const val PLAY = "play"
+
+    /** How long a sleeping Tower drive took to wake when a video was about to play */
+    const val WAKE = "wake"
 }

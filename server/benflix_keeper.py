@@ -1209,7 +1209,7 @@ _speed_lock = threading.Lock()
 
 def note_speed(body, who=""):
     kind = str(body.get("kind") or "")
-    if kind not in ("open", "play", "page"):
+    if kind not in ("open", "play", "page", "wake"):
         return {"ok": False}
     try:
         ms = int(body.get("ms") or 0)
@@ -1235,9 +1235,10 @@ def _median(values):
 def _speed_card():
     now = time.time()
     log_ = [x for x in _read("speed.json", []) if now - x.get("at", 0) < SPEED_KEEP_DAYS * 86400]
-    words = {"open": "Opening Glowfin", "play": "Play to picture", "page": "Opening a page"}
+    # "wake": how long a sleeping Tower drive took to spin up once Play was pressed (only sent when it was asleep)
+    words = {"open": "Opening Glowfin", "play": "Play to picture", "page": "Opening a page", "wake": "Waking a sleeping drive"}
     rows, slow = [], 0
-    for kind in ("open", "play", "page"):
+    for kind in ("open", "play", "page", "wake"):
         mine = [x for x in log_ if x.get("kind") == kind]
         if not mine:
             continue
@@ -1247,7 +1248,7 @@ def _speed_card():
             week = [x["ms"] for x in mine if x.get("device") == d and now - x["at"] < 7 * 86400]
             before = [x["ms"] for x in mine if x.get("device") == d and now - x["at"] >= 7 * 86400]
             mid = _median(week or these)
-            limit = {"open": 5000, "play": 4000, "page": 2000}[kind]
+            limit = {"open": 5000, "play": 4000, "page": 2000, "wake": 10000}[kind]
             light = "warn" if mid > limit else "ok"
             if light == "warn":
                 slow += 1
