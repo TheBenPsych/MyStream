@@ -480,7 +480,10 @@ internal fun AnimeShelf(
     // Trending on AniList leaves out what the Top 10 already shows
     val topIds =
         remember(lists, owned) {
-            lists[firstRows[1].ask.key]
+            // Crash fix 2026-12-07: find rows by their key, never by a fixed place in a list (rows come and go)
+            firstRows
+                .firstOrNull { it.key == "top" }
+                ?.let { lists[it.ask.key] }
                 ?.items
                 ?.filterNot { owned.has(it) }
                 ?.take(10)
@@ -557,7 +560,8 @@ internal fun AnimeShelf(
                         }
                     }
                     val skipTop: (AnimeCard) -> Boolean = { it.id !in topIds }
-                    rows(listOf(trendRows[0].copyKeep(skipTop), trendRows[1]))
+                    // Trending on AniList leaves out the Top 10 (crash fix 2026-12-07: no fixed places, the list has one row now)
+                    rows(trendRows.map { if (it.key == "tr-al") it.copyKeep(skipTop) else it })
                     if (feels.isNotEmpty()) {
                         item(key = "anrow-moods") {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
