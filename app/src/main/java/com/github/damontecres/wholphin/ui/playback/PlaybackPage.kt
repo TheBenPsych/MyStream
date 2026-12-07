@@ -27,7 +27,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -80,7 +79,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -130,9 +128,7 @@ import com.github.damontecres.wholphin.ui.playback.overlay.rememberSeekBarState
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings.applyTo
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings.calculateEdgeSize
 import com.github.damontecres.wholphin.ui.seasonEpisode
-import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
-import com.github.damontecres.wholphin.ui.theme.BenflixRed
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
@@ -1029,7 +1025,7 @@ fun PlaybackPageContent(
         AgeRatingNote(
             item = ratingItem,
             rating = ageRating,
-            hidden = controllerViewState.controlsVisible || state.recap != null,
+            hidden = controllerViewState.controlsVisible,
             modifier =
                 Modifier
                     .align(Alignment.TopStart)
@@ -1171,11 +1167,6 @@ fun PlaybackPageContent(
             show = showSegment && state.currentSegment?.segment?.type == MediaSegmentType.INTRO,
             alignment = Alignment.BottomStart,
         )
-
-        // Benflix: back after a while? A short "here's where you left off" before the episode
-        state.recap?.let { recap ->
-            RecapCard(recap = recap, onStart = viewModel::startAfterRecap, modifier = Modifier.align(Alignment.Center))
-        }
 
         // Benflix: a heads-up when there's a scene after the credits
         AnimatedVisibility(
@@ -1576,52 +1567,6 @@ fun PlaybackPageContent(
 }
 
 private val AMBIENT_DELAY = 15.seconds
-
-/** Benflix: shown before the next episode when someone hasn't watched the show in a while */
-@Composable
-private fun RecapCard(
-    recap: BenflixRecap,
-    onStart: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val focusRequester = remember { FocusRequester() }
-    var secondsLeft by remember(recap) { mutableIntStateOf(RECAP_SECONDS) }
-    LaunchedEffect(recap) {
-        focusRequester.tryRequestFocus()
-        while (secondsLeft > 0) {
-            delay(1.seconds)
-            secondsLeft--
-        }
-        onStart()
-    }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier =
-            modifier
-                .padding(24.dp)
-                .widthIn(max = 640.dp)
-                .background(Color(0xF0141418), BenflixShapes.Panel)
-                .padding(24.dp),
-    ) {
-        Text(text = "It's been a while. Here's where you left off.", fontSize = BenflixType.body, color = BenflixColors.Soft)
-        if (recap.label.isNotBlank()) {
-            Text(text = recap.label.uppercase(), fontSize = BenflixType.small, fontWeight = FontWeight.Bold, color = BenflixRed)
-        }
-        recap.name?.let { Text(text = it, fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White) }
-        recap.overview?.let {
-            Text(text = it, fontSize = BenflixType.body, color = BenflixColors.Text, maxLines = 5, overflow = TextOverflow.Ellipsis)
-        }
-        Button(
-            onClick = onStart,
-            modifier = Modifier.padding(top = 6.dp).focusRequester(focusRequester),
-            scale = ButtonDefaults.scale(focusedScale = 1f),
-        ) {
-            Text("Start next episode ($secondsLeft)")
-        }
-    }
-}
-
-private const val RECAP_SECONDS = 20
 
 /** Benflix: how far a double-tap jumps on phones */
 private const val DOUBLE_TAP_SEEK_MS = 10_000L

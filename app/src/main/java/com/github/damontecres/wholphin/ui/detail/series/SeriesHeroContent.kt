@@ -123,7 +123,6 @@ fun SeriesHeroContent(
     var showMore by remember { mutableStateOf(false) }
     var showRate by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf<BaseItem?>(null) }
-    var showCatchUp by remember { mutableStateOf(false) }
     val anime = state.subDub != null
     val guest = com.github.damontecres.wholphin.services.GuestMode.isActive
     // Glowfin Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
@@ -159,17 +158,6 @@ fun SeriesHeroContent(
                     progress = state.progress?.takeIf { it.started }?.let { showSeen(series) },
                 ),
             )
-            // Idea Box 25: back after three weeks or more? A quick reminder of the last episodes watched
-            if (!easy && state.catchUp.isNotEmpty()) {
-                add(
-                    TitleButton(
-                        label = "Catch me up",
-                        icon = BenflixIcon.INFO,
-                        onClick = { showCatchUp = true },
-                        note = "What happened in the last episodes you watched",
-                    ),
-                )
-            }
             if (state.inlineEpisodes.isNotEmpty()) {
                 add(TitleButton(label = "Episodes", icon = BenflixIcon.LIST, onClick = {}, opensTab = "Episodes"))
             }
@@ -329,30 +317,6 @@ fun SeriesHeroContent(
             },
         modifier = modifier,
     )
-
-    if (showCatchUp) {
-        BenflixChoiceDialog(
-            title = "Where you left off",
-            subtitle = series.title,
-            choices =
-                state.catchUp.map { line ->
-                    BenflixChoice(
-                        label = listOf(line.number, line.name).filter { it.isNotBlank() }.joinToString(" · "),
-                        note = line.story,
-                        onClick = {},
-                    )
-                } +
-                    BenflixChoice(
-                        label = state.nextUpLabel ?: "Play",
-                        icon = BenflixIcon.PLAY,
-                        onClick = {
-                            showCatchUp = false
-                            actions.playNext()
-                        },
-                    ),
-            onDismissRequest = { showCatchUp = false },
-        )
-    }
 
     if (showMore) {
         val context = androidx.compose.ui.platform.LocalContext.current

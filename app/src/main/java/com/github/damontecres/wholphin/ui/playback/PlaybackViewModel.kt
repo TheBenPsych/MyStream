@@ -807,8 +807,6 @@ class PlaybackViewModel
                         trickPlayInfo = trickPlayInfo,
                     )
                 }
-                // Benflix: back after a while? Show where they left off before starting
-                val recap = if (positionMs <= 0) findRecap(base) else null
                 withContext(WholphinDispatchers.Main) {
                     changeStreams(
                         item = item,
@@ -820,9 +818,8 @@ class PlaybackViewModel
                         enableDirectStream = !forceTranscoding,
                     )
                     player.prepare()
-                    if (recap == null) player.play()
+                    player.play()
                 }
-                mutableState.update { it.copy(recap = recap) }
                 findPreviousEpisode(base)
                 listenForSegments(item.id)
                 watchForAfterCreditsScene(item.id)
@@ -1489,13 +1486,6 @@ class PlaybackViewModel
 
         /** Benflix: set after a fix, so the times are fetched again straight away */
         @Volatile internal var refreshSegmentsNow = false
-
-        /** Benflix: the recap card was closed (or timed out), so start the episode */
-        fun startAfterRecap() {
-            if (state.value.recap == null) return
-            mutableState.update { it.copy(recap = null) }
-            player.play()
-        }
 
         // Benflix: movies with a scene during or after the credits
         @Volatile internal var hasAfterCreditsScene = false
@@ -2780,8 +2770,7 @@ internal const val STUTTER_COUNT = 3
 internal const val AUTO_SUBS_AFTER_MS = 4_000L
 internal const val FINISHED_LOOKUP_MS = 5_000L
 
-internal const val RECAP_LOOKUP_MS = 3_000L
-internal const val RECAP_AFTER_DAYS = 14L
+internal const val PREVIOUS_LOOKUP_MS = 3_000L
 
 /** Benflix: player errors that mean the file's data is broken (not a format the TV can't play) */
 private val DAMAGED_FILE_ERRORS =
