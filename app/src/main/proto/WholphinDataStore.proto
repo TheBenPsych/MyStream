@@ -340,6 +340,8 @@ enum GlowfinLook {
   LOOK_NEON = 8;
   // Calm redesign (2026-12-02): the earlier night-blue Glowfin, kept as a choice once calm became Glowfin's own look
   LOOK_NIGHT_BLUE = 9;
+  // Glass (2026-12-07): Apple-style clear glass pieces on top of the calm look
+  LOOK_GLASS = 10;
 }
 
 enum BenflixAccent {

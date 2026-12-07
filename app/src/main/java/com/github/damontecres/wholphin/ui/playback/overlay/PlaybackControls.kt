@@ -5,6 +5,7 @@ package com.github.damontecres.wholphin.ui.playback.overlay
 import androidx.annotation.DrawableRes
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -93,7 +94,9 @@ import com.github.damontecres.wholphin.ui.seekForward
 import com.github.damontecres.wholphin.ui.skipStringRes
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.ExceptionHandler
@@ -530,7 +533,8 @@ internal fun PlayerIconButton(
             contentPadding = PaddingValues(0.dp),
             colors =
                 ButtonDefaults.colors(
-                    containerColor = Color.Transparent,
+                    // Glass (Ben 2026-12-07): every player button rests in a clear glass circle with a light rim
+                    containerColor = if (GlowfinTheme.glass) GlassPieces.Fill else Color.Transparent,
                     contentColor = Color.White,
                     focusedContainerColor = Color.White,
                     focusedContentColor = Glowfin.Ink,
@@ -539,7 +543,12 @@ internal fun PlayerIconButton(
                 ),
             border =
                 ButtonDefaults.border(
-                    border = androidx.tv.material3.Border.None,
+                    border =
+                        if (GlowfinTheme.glass) {
+                            androidx.tv.material3.Border(BorderStroke(1.dp, GlassPieces.Rim), shape = CircleShape)
+                        } else {
+                            androidx.tv.material3.Border.None
+                        },
                     focusedBorder = androidx.tv.material3.Border.None,
                 ),
             scale = ButtonDefaults.scale(focusedScale = 1f),

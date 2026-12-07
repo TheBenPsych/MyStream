@@ -103,6 +103,15 @@ fun Modifier.glowFocus(
                 val ring = shape.createOutline(Size(size.width + ringPx + gapPx, size.height + ringPx + gapPx), layoutDirection, this)
                 val framePx = FRAME_WIDTH.toPx()
                 val frame = shape.createOutline(Size(size.width - framePx, size.height - framePx), layoutDirection, this)
+                // Glass (Ben 2026-12-07): the shine across the lit card's top corner, painted inside its own shape
+                val inside = shape.createOutline(size, layoutDirection, this)
+                val shine =
+                    Brush.linearGradient(
+                        0f to GlassPieces.Shine,
+                        GlassPieces.SHINE_END to Color.Transparent,
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    )
                 val outlines: List<Pair<Float, Outline>> =
                     (1..steps).map { i ->
                         val out = ringPx + haloPx * i / steps
@@ -120,6 +129,7 @@ fun Modifier.glowFocus(
                             drawOutline(frame, frameColor, style = Stroke(width = framePx))
                         }
                     }
+                    if (focused && !kids && look.glass) drawOutline(inside, shine)
                     if (focused) {
                         // Calm C1: calm Kids gets just the white ring, no glow
                         if ((kids && !KidsLook.calmKids) || look.halo) {
