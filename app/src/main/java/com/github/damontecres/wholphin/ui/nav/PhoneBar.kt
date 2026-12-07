@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,8 +68,9 @@ const val TAB_MORE = "more"
 
 /**
  * Glowfin (Ben, 2026-11-18): Home, Movies, Shows, Anime and More along the bottom of every phone page.
- * Without Anime (Kids, easy mode) the next door takes its place. Everything else (Search, Live TV, Music,
- * Games, Books, Requests, your profile, Settings) is under More.
+ * Ben 2026-12-07: Music gets its own spot too, right before More, so it's one tap away (e.g. before driving):
+ * Home, Movies, Shows, Anime, Music, More. Kids keep Home, Movies, Shows, Games, More. Everything else
+ * (Search, Live TV, Games, Books, Requests, your profile, Settings) is under More.
  */
 fun phoneTabs(
     doors: List<BenflixDoor>,
@@ -80,13 +82,15 @@ fun phoneTabs(
         if (kids) {
             listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS, BenflixDoor.GAMES)
         } else {
-            listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS, BenflixDoor.MUSIC, BenflixDoor.GAMES)
+            listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS)
         }
-    val shown = wanted.filter { it in doors }.take(if (anime) 2 else 3)
+    val shown = wanted.filter { it in doors }.take(if (kids) 3 else 2)
+    val music = !kids && BenflixDoor.MUSIC in doors
     return buildList {
         add(PhoneTab(TAB_HOME, "Home", GlowfinIcon.HOME, BenflixColors.Text))
         shown.forEach { add(PhoneTab(it.name, it.title, it.glowIcon(), BenflixColors.Text, it)) }
         if (anime) add(PhoneTab(TAB_ANIME, "Anime", GlowfinIcon.ANIME, BenflixColors.Text, BenflixDoor.ANIME))
+        if (music) add(PhoneTab(BenflixDoor.MUSIC.name, BenflixDoor.MUSIC.title, BenflixDoor.MUSIC.glowIcon(), BenflixColors.Text, BenflixDoor.MUSIC))
         add(PhoneTab(TAB_MORE, "More", GlowfinIcon.MORE, BenflixColors.Text))
     }
 }
@@ -171,7 +175,10 @@ fun PhoneBottomBar(
                         contentAlignment = Alignment.Center,
                         modifier =
                             Modifier
-                                .width(56.dp)
+                                // Six spots on narrow phones (Ben 2026-12-07): the glow shrinks with the spot, never past it
+                                .widthIn(max = 56.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp)
                                 .height(30.dp)
                                 .then(
                                     when {
@@ -214,6 +221,8 @@ fun PhoneBottomBar(
                         fontSize = 11.sp,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
@@ -289,7 +298,7 @@ private fun SheetRow(
  * Calm X1 (Ben 2026-12-02, built with batch 4 so every later batch has it): the phone's More tab is a full calm page
  * instead of a sheet. A Search box on top (on phones Search lives here), then every other place as a plain line, with a
  * grey word on the right when something needs you ("2 waiting"), then your picture and name, which opens your page
- * (Settings and the Server page live there). The bottom bar stays: Home, Movies, Shows, Anime, More.
+ * (Settings and the Server page live there). The bottom bar stays: Home, Movies, Shows, Anime, Music, More.
  */
 @Composable
 fun PhoneMorePage(
