@@ -162,16 +162,6 @@ private val HALO_MAX = 6.dp
 private val FRAME_WIDTH = 1.5.dp
 private val EDGE_WIDTH = 4.dp
 
-/** Where the glow's gradient runs for a box of [size] (bottom-left to top-right, like the logo) */
-fun glowBrushFor(size: Size): Brush =
-    Brush.linearGradient(
-        0f to Glowfin.Violet,
-        0.6f to Glowfin.Blue,
-        1f to Glowfin.Aqua,
-        start = Offset(0f, size.height),
-        end = Offset(size.width, 0f),
-    )
-
 /**
  * Calm look (Ben 2026-12-02, H2): a plain dark shadow under the lit card, painted as a few soft outlines below it.
  * No blur and nothing that keeps running, so it costs the TCL almost nothing. Call it before drawing the card.

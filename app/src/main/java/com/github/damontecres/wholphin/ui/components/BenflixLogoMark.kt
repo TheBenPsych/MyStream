@@ -48,27 +48,6 @@ const val LOGO_GAP = 0.1f
 const val LOGO_CORNER = 0.17f
 
 /**
- * Draws the soft 2 x 2 squares filling a square of side [side] at [topLeft].
- * [squareAlpha] lets the intro fade squares one at a time.
- */
-fun DrawScope.drawLogoSquares(
-    topLeft: Offset = Offset.Zero,
-    side: Float = size.minDimension,
-    squareAlpha: (Int) -> Float = { 1f },
-) {
-    val gap = side * LOGO_GAP
-    val sq = (side - gap) / 2f
-    val r = CornerRadius(side * LOGO_CORNER, side * LOGO_CORNER)
-    LogoSquareColors.forEachIndexed { i, color ->
-        val a = squareAlpha(i)
-        if (a <= 0f) return@forEachIndexed
-        val x = topLeft.x + if (i % 2 == 0) 0f else sq + gap
-        val y = topLeft.y + if (i < 2) 0f else sq + gap
-        drawRoundRect(color = color, topLeft = Offset(x, y), size = Size(sq, sq), cornerRadius = r, alpha = a)
-    }
-}
-
-/**
  * The Glowfin fin mark, [size] wide. Calm logo (Ben 2026-12-02, batch 3b G1): the same fin and colours, drawn
  * crisp with no blurred glow or bright rim, on three clean water lines. At small sizes (the side menu, small
  * logos) it is the fin alone, so it stays sharp instead of turning into a smudge. Both are vector drawings

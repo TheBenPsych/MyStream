@@ -391,8 +391,6 @@ class MusicService
             }
         }
 
-        fun isLikedNow(id: UUID): Boolean = id in likedIds
-
         private fun keepGoing(last: AudioItem?) {
             if (extending) return
             val from = sourceId ?: last?.id ?: return

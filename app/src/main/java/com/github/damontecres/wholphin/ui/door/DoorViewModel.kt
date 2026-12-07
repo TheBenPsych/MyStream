@@ -965,22 +965,6 @@ class DoorViewModel
             }
         }
 
-        /** A "More Comedy" row for one of the genres they picked "More of this" for in setup */
-        private suspend fun moreGenreRow(
-            userId: UUID,
-            order: List<String>,
-            type: BaseItemKind,
-        ) {
-            val genre = hiddenGenresStore.loadMore(userId).randomOrNull()
-            if (genre == null) {
-                remove(MORE_GENRE)
-                return
-            }
-            val items = data.inGenre(userId, type, genre)
-            val name = genre.split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
-            putOrRemove(order, DoorRowData(MORE_GENRE, "More $name", items))
-        }
-
         companion object {
             private const val FIRST_PAGE = 100
 

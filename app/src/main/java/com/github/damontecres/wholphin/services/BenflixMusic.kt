@@ -164,12 +164,6 @@ class BenflixMusic
     ) {
         suspend fun status(): MusicStatus = parseStatus(helper.getJson("/api/music/status"))
 
-        /** How many songs the whole album has in the music catalogue (0 when unknown). Anyone but Kids. */
-        suspend fun albumSize(
-            artist: String,
-            album: String,
-        ): Int = helper.getJson("/api/music/albumsize?artist=" + Uri.encode(artist) + "&album=" + Uri.encode(album)).optInt("songs")
-
         /** The whole album in the music catalogue: how many songs it has and its id (for Ask for the rest) */
         suspend fun albumFind(
             artist: String,
@@ -264,14 +258,6 @@ class BenflixMusic
                 related = j.optJSONArray("related").objects().map(::artist),
             )
         }
-
-        /** Songs on Benflix whose words have these words: (artist, title, the line that matched) */
-        suspend fun lyricsSearch(words: String): List<Triple<String, String, String>> =
-            helper
-                .getJson("/api/music/lyricsearch?q=" + Uri.encode(words))
-                .optJSONArray("songs")
-                .objects()
-                .map { Triple(it.optString("artist"), it.optString("title"), it.optString("line")) }
 
         /** An album and its songs */
         suspend fun album(id: Long): Pair<MusicAlbum, List<MusicSong>> {

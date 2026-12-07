@@ -122,12 +122,6 @@ class MusicNowPlayingViewModel
             }
         }
 
-        fun closeSimilar() {
-            preview.stop()
-            _similar.value = null
-            similarPicked.value = null
-        }
-
         /** [kind] is "song" or "album" */
         fun askSimilar(
             kind: String,
@@ -483,10 +477,6 @@ class MusicNowPlayingViewModel
                         AboutSong(audio.id, artistName = audio.artistNames)
                     }
             }
-        }
-
-        fun closeAbout() {
-            _about.value = null
         }
 
         fun goToArtist(id: UUID) {

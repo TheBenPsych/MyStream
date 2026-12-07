@@ -323,11 +323,6 @@ class AnimeRequestsViewModel
             }
         }
 
-        fun retryDubs() {
-            _dubs.value = null
-            viewModelScope.launch(WholphinDispatchers.IO) { _dubs.value = discover.dubbed() }
-        }
-
         fun seasonAsk(pick: AnimeSeasonPick) = discover.seasonAsk(pick)
 
         val topAsk get() = discover.topAsk

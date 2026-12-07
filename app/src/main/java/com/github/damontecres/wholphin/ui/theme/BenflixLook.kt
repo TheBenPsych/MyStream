@@ -142,9 +142,4 @@ enum class BenflixDoor(
                 BOOKS -> BenflixColors.OnBooks
                 ANIME -> BenflixColors.OnShows
             }
-
-    companion object {
-        /** The doors on Home: Kids profiles get five (Books where Music would be; no music on Kids) */
-        fun forHome(kids: Boolean): List<BenflixDoor> = if (kids) entries.filter { it != MUSIC } else entries
-    }
 }

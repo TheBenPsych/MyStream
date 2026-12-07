@@ -114,16 +114,6 @@ class MusicMe
             post("/api/music/me/search", JSONObject().put("q", words))
         }
 
-        suspend fun removeSearch(q: String) {
-            _state.update { st -> st.copy(searches = st.searches.filter { !it.q.equals(q, true) }) }
-            post("/api/music/me/search", JSONObject().put("q", q).put("remove", true))
-        }
-
-        suspend fun clearSearches() {
-            _state.update { it.copy(searches = emptyList()) }
-            post("/api/music/me/search", JSONObject().put("clear", true))
-        }
-
         fun isPinned(place: MusicPlace): Boolean = _state.value.pins.any { it.key == place.key }
 
         /** Pin or unpin in Your library. Returns words to show when it can't (4 pins already). */

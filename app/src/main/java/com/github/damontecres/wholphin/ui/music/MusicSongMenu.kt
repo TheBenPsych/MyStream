@@ -241,8 +241,6 @@ class MusicActionsViewModel
             title: String,
         ) = musicMe.isNotForMe(artist, title)
 
-        fun loadMe() = viewModelScope.launchIO { musicMe.load() }
-
         fun goToArtist(song: BaseItem) {
             val artist = song.data.albumArtists?.firstOrNull() ?: song.data.artistItems?.firstOrNull() ?: return
             navigationManager.navigateTo(Destination.MediaItem(artist.id, BaseItemKind.MUSIC_ARTIST))
@@ -252,8 +250,6 @@ class MusicActionsViewModel
             val album = song.data.albumId ?: return
             navigationManager.navigateTo(Destination.MediaItem(album, BaseItemKind.MUSIC_ALBUM))
         }
-
-        fun openNowPlaying() = navigationManager.navigateTo(Destination.NowPlaying)
 
         fun songInfo(song: BaseItem) = navigationManager.navigateTo(Destination.MediaItem(song.id, BaseItemKind.AUDIO))
     }
