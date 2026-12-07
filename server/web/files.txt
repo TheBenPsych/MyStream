@@ -80,6 +80,7 @@ img/games/role.png
 img/games/blitz.png
 img/games/season.png
 img/games/caption.png
+img/games/name_intro.png
 img/games/closest.png
 img/games/draw.png
 img/games/ember.png

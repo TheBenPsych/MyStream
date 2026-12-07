@@ -284,6 +284,21 @@ enum class MovieGame(
         MovieGameGroup.PARTY,
         PartyKind.CAPTION,
     ),
+    NAME_INTRO(
+        "Name that intro",
+        "Hear a show's opening song. Name the show first.",
+        PartyKind.NAME_INTRO.about,
+        PartyKind.NAME_INTRO.steps,
+        "1 to 8 players",
+        "About 6 min",
+        null,
+        "",
+        listOf(Color(0xFF0D9488), Color(0xFF042F2E)),
+        R.string.fa_music,
+        true,
+        MovieGameGroup.PARTY,
+        PartyKind.NAME_INTRO,
+    ),
     ;
 
     /** Shown on a Kids profile? The others show posters from the whole library. */
