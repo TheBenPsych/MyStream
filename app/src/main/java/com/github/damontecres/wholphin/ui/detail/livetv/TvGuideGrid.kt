@@ -209,7 +209,7 @@ fun TvGuideGrid(
                 val onDismissRequest = { showItemDialog = null }
                 ProgramDialog(
                     state = programDialogState,
-                    canRecord = true,
+                    canRecord = false, // Glowfin: no recording (Ben 2026-12-07)
                     onDismissRequest = onDismissRequest,
                     onWatch = {
                         onDismissRequest.invoke()

@@ -60,8 +60,6 @@
         <item>4 hours</item>
     </string-array>
 
-    <!-- Late-night look -->
-    <string name="benflix_late_night_look">Late-night look</string>
     <string name="benflix_fan_favourites">Fan favourite episodes</string>
     <string name="benflix_auto_mpv">Fancy subtitles player (test)</string>
     <string name="benflix_auto_mpv_on">Anime-style subtitles play in MPV so they look right. Falls back to the normal player if MPV has trouble</string>
@@ -71,16 +69,6 @@
     <string name="benflix_english_subs_only_off">Off: every subtitle language shows</string>
     <string name="benflix_auto_mpv_off">Off: everything plays in the normal player</string>
     <string name="benflix_content_issue">This video has a problem and couldn\'t play. Try another version, or tell Ben</string>
-    <string name="benflix_late_night_look_on">Menus dim a little at night (not the movie itself)</string>
-    <string name="benflix_late_night_look_off">Off</string>
-    <string name="benflix_late_night_start">Late-night look starts at</string>
-    <string-array name="benflix_late_night_hours">
-        <item>8 PM</item>
-        <item>9 PM</item>
-        <item>10 PM</item>
-        <item>11 PM</item>
-        <item>Midnight</item>
-    </string-array>
 
 
     <!-- Mobile data -->
@@ -143,7 +131,6 @@
     <!-- TV More menu: one short line under each extra -->
     <string name="more_hint_my_benflix">My List, downloads, likes and your profile</string>
     <string name="more_hint_now_playing">The music that\'s playing right now</string>
-    <string name="more_hint_trailer_shuffle">Flip through trailers, OK to watch</string>
     <string name="more_hint_watch_in_order">Marvel, Star Wars and more, in the right order</string>
     <string name="more_hint_mood_quiz">A few quick questions, then a pick</string>
     <string name="more_extras">Extras</string>

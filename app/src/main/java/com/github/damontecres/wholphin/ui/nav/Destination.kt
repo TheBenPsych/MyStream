@@ -131,16 +131,6 @@ sealed class Destination(
     ) : Destination(false)
 
     @Serializable
-    data class Slideshow(
-        val parentId: UUID?,
-        val index: Int,
-        val filter: CollectionFolderFilter,
-        val sortAndDirection: SortAndDirection,
-        val recursive: Boolean,
-        val startSlideshow: Boolean,
-    ) : Destination(true)
-
-    @Serializable
     data object Favorites : Destination(false)
 
     @Serializable
@@ -282,10 +272,6 @@ sealed class Destination(
     /** Big franchises in story or release order */
     @Serializable
     data object WatchOrder : Destination(false)
-
-    /** Full-screen trailers on the TV, one after another */
-    @Serializable
-    data object TrailerShuffle : Destination(true)
 
     /** Your own page on the TV: continue watching, My List, liked, watch history */
     @Serializable

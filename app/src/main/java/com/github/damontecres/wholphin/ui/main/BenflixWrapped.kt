@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -82,8 +81,9 @@ data class WrappedMusic(
 )
 
 /**
- * Benflix Wrapped: in December, each profile gets a fun pop-up recap of their year once:
- * hours watched, top shows, top genre and a "you're a ___ watcher" card.
+ * Benflix Wrapped: a recap of the profile's year (hours watched, top shows, top genre and a
+ * "you're a ___ watcher" card). It only opens from the "Your year so far" button on the Me page;
+ * it never pops up by itself (Ben 2026-12-07).
  */
 @HiltViewModel
 class BenflixWrappedViewModel
@@ -96,26 +96,6 @@ class BenflixWrappedViewModel
     ) : ViewModel() {
         private val _wrapped = MutableStateFlow<WrappedYear?>(null)
         val wrapped: StateFlow<WrappedYear?> = _wrapped
-
-        private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-        private fun key(year: Int) = "shown-$year-" + (serverRepository.currentUser?.id?.toString() ?: "none")
-
-        init {
-            val today = LocalDate.now()
-            if (today.monthValue == 12) {
-                viewModelScope.launch(WholphinDispatchers.IO) {
-                    // Let Home settle first
-                    delay(6_000)
-                    // Not on Kids: they'd see the grown-up's year and use up their one showing
-                    if (KidsMode.isActive) return@launch
-                    if (!prefs().getBoolean(key(today.year), false)) {
-                        val year = build(today.year)
-                        if (!KidsMode.isActive) _wrapped.value = year
-                    }
-                }
-            }
-        }
 
         /** The "Your year so far" button on My watching: build this year's recap now, any month */
         private var manual = false
@@ -133,14 +113,7 @@ class BenflixWrappedViewModel
         }
 
         fun done() {
-            val year = _wrapped.value?.year ?: return
-            // Opened with the button: the December pop-up still comes once
-            if (manual) {
-                manual = false
-                _wrapped.value = null
-                return
-            }
-            if (!KidsMode.isActive) prefs().edit { putBoolean(key(year), true) }
+            manual = false
             _wrapped.value = null
         }
 
@@ -296,7 +269,6 @@ class BenflixWrappedViewModel
         }
 
         companion object {
-            private const val PREFS = "benflix_wrapped"
             private const val MIN_WATCHED = 5
             private const val TICKS_PER_HOUR = 36_000_000_000L
             private const val TICKS_PER_MINUTE = 600_000_000L
