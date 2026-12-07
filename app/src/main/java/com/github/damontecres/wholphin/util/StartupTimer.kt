@@ -55,6 +55,12 @@ object StartupTimer {
         finished = true
         val text = summary()
         Timber.i("Benflix start-up summary: %s", text)
+        openMs()?.let {
+            com.github.damontecres.wholphin.services.SpeedReport.note(
+                com.github.damontecres.wholphin.services.SpeedReport.OPEN,
+                it,
+            )
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, text) }
     }
 
@@ -71,6 +77,15 @@ object StartupTimer {
         val waitText = if (waited > 0) ", waited on Who's watching ${seconds(waited)} s" else ""
         return "Opened in ${seconds(end - waited)} s (" +
             steps.entries.joinToString(", ") { "${it.key} ${seconds(it.value)}" } + waitText + ")"
+    }
+
+    /** How long opening took, leaving out time spent choosing on Who's watching */
+    private fun openMs(): Long? {
+        val end = steps.values.maxOrNull() ?: return null
+        val who = steps[WHO]
+        val picked = steps[PICKED]
+        val waited = if (who != null && picked != null && picked > who) picked - who else 0L
+        return (end - waited).takeIf { it > 0 }
     }
 
     /** The last start-up on this device, for the Server page */

@@ -212,6 +212,17 @@ fun DoorPoster(
                     door = item.doorColor(),
                     small = width <= 90.dp,
                     onReady = { ready = true },
+                    // Speed batch 4 (D3): the blurry preview Jellyfin already sent (episodes show their show's poster, so none)
+                    blurHash =
+                        remember(item.id) {
+                            item.data.imageBlurHashes
+                                ?.get(ImageType.PRIMARY)
+                                ?.let { hashes ->
+                                    item.data.imageTags
+                                        ?.get(ImageType.PRIMARY)
+                                        ?.let { hashes[it] }
+                                }?.takeIf { item.type != BaseItemKind.EPISODE }
+                        },
                     modifier = Modifier.fillMaxSize(),
                 )
                 // DT4: the dot, ticks, chips and progress line arrive together with the poster, never on an empty tile

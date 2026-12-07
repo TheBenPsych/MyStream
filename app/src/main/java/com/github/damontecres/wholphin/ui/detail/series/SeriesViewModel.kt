@@ -183,6 +183,11 @@ class SeriesViewModel
                     findNextUp()?.let { prepareNextUp(it, series.data) }
                 }
 
+                // Speed batch 4 (D1/B5): the show page draws its top (picture, name, Play) as soon as the show itself
+                // arrives, like Jellyfin's own apps; the seasons and episodes fill in under it when they come
+                if (seriesPageType == SeriesPageType.DETAILS) {
+                    _state.update { it.copy(series = DataLoadingState.Success(series)) }
+                }
                 val seasonsDeferred = getSeasons(series, seasonEpisodeIds?.seasonNumber)
 
                 val episodeListDeferred =

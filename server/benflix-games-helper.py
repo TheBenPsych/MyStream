@@ -1438,6 +1438,9 @@ class Handler(BaseHTTPRequestHandler):
         elif etag:
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", "no-cache")
+        elif ctype.startswith("image/") and re.search(r"[?&]tag=[0-9a-fA-F]", self.path or ""):
+            # Speed batch 3 (C5): a picture asked for by its tag never changes (a new picture gets a new tag)
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         elif ctype.startswith("image/"):
             self.send_header("Cache-Control", "max-age=86400")
         elif ctype.startswith("text/"):
@@ -1780,6 +1783,11 @@ class Handler(BaseHTTPRequestHandler):
                 except lobby.LobbyError as e:
                     raise HelperError(e.status, e.message)
                 return self.send(status, answer)
+            if path == "/api/speed/report" and method == "POST":
+                # Speed batch 6 (F6): a TV, phone or browser says how long it took to open and to start a video
+                if keeper is None or not hasattr(keeper, "note_speed"):
+                    return self.send(200, {"ok": False})
+                return self.send(200, keeper.note_speed(self.read_json() or {}, _names.get(user_id, "")))
             if path.startswith("/api/posters/"):
                 # A details page with no title logo asks Tower to find one (everyone signed in; only fills missing ones)
                 if posters is None:

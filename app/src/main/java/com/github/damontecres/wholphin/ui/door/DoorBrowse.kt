@@ -160,6 +160,11 @@ private fun AllTitlesPage(
     var loaded by remember(door, movies) { mutableStateOf(kept?.items) }
     LaunchedEffect(door, movies) {
         if (kept.isStale()) {
+            // Speed batch 4 (D2): with nothing kept, the newest 100 draw first and the full list swaps in after
+            if (loaded == null) {
+                val first = viewModel.everything(door, movies, firstPage = true)
+                if (first.isNotEmpty() && loaded == null) loaded = first
+            }
             val fresh = viewModel.everything(door, movies)
             if (fresh.isNotEmpty() || loaded == null) loaded = fresh
         }

@@ -17,7 +17,7 @@ import org.junit.Test
 
 class ImageUrlServiceTest {
     private val mockApiClient = mockk<ApiClient>()
-    private val imageUrlService = ImageUrlService(mockApiClient)
+    private val imageUrlService = ImageUrlService(mockApiClient, { mockk<GameLibraryClient>(relaxed = true) })
 
     private val itemId = UUID.randomUUID()
     private val seriesId = UUID.randomUUID()

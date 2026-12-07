@@ -20,6 +20,7 @@ object FuzzyTitles {
         val type: BaseItemKind,
         val clean: String,
         val words: List<String>,
+        val dto: org.jellyfin.sdk.model.api.BaseItemDto,
     )
 
     private val mutex = Mutex()
@@ -91,6 +92,28 @@ object FuzzyTitles {
         return out.takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * Speed batch 7 (G3): movies and shows whose name has [query] in it, straight from the list already on the
+     * device (no asking Tower), so Search shows something the moment a word is typed. Empty if the list isn't in yet.
+     */
+    fun instant(
+        userId: UUID?,
+        query: String,
+        types: List<BaseItemKind>,
+        limit: Int = 30,
+    ): List<org.jellyfin.sdk.model.api.BaseItemDto> {
+        val q = clean(query)
+        if (q.length < 2 || loadedFor != userId) return emptyList()
+        if (System.currentTimeMillis() - loadedAt > KEEP_MS) return emptyList()
+        return titles
+            .asSequence()
+            .filter { it.type in types && it.clean.contains(q) }
+            .sortedWith(compareBy({ !it.clean.startsWith(q) }, { it.clean.length }))
+            .take(limit)
+            .map { it.dto }
+            .toList()
+    }
+
     /** Ids of titles that look like a misspelling of [query], closest first */
     suspend fun closeMatches(
         api: ApiClient,
@@ -144,7 +167,10 @@ object FuzzyTitles {
                                 userId = userId,
                                 recursive = true,
                                 includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.BOX_SET),
-                                enableImages = false,
+                                // Speed batch 7 (G3): with each poster's tag, the list can also show results instantly
+                                enableImages = true,
+                                imageTypeLimit = 1,
+                                enableImageTypes = listOf(org.jellyfin.sdk.model.api.ImageType.PRIMARY),
                                 enableUserData = false,
                                 enableTotalRecordCount = false,
                             ),
@@ -153,7 +179,7 @@ object FuzzyTitles {
                         .mapNotNull { dto ->
                             val name = dto.name ?: return@mapNotNull null
                             val c = clean(name)
-                            Title(dto.id, dto.type, c, c.split(" "))
+                            Title(dto.id, dto.type, c, c.split(" "), dto)
                         }
                 loadedFor = userId
                 loadedAt = System.currentTimeMillis()

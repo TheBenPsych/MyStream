@@ -208,6 +208,9 @@ enum class ServerTool(
     HEALTH_CRASHES(ServerSection.HEALTH, null, "Crash notebook", "The black box before a crash", BenflixIcon.WARNING, card = "crashes"),
     HEALTH_DIARY(ServerSection.HEALTH, null, "Changes diary", "What changed on Tower", BenflixIcon.NOTE, card = "diary"),
 
+    // Speed batch 6 (F6): how fast each screen opens and starts videos (benflix_keeper.py)
+    HEALTH_SPEED(ServerSection.HEALTH, null, "Speed", "How fast each screen opens and plays", BenflixIcon.STATS, card = "speed"),
+
     // Batch list 4 (M1): small problems that keep coming back (benflix_quiet.py)
     HEALTH_SMALL(
         ServerSection.HEALTH,

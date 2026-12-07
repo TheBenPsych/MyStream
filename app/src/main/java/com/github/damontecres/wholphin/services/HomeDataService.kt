@@ -317,6 +317,7 @@ class HomeDataService
                         } ?: ResStringProvider(R.string.recently_released)
                     val request =
                         GetItemsRequest(
+                            imageTypeLimit = 1,
                             parentId = row.parentId,
                             limit = limit,
                             sortBy =
@@ -364,6 +365,7 @@ class HomeDataService
                     val library = libraries.firstOrNull { it.itemId == row.parentId }
                     val request =
                         GetItemsRequest(
+                            imageTypeLimit = 1,
                             userId = userDto.id,
                             parentId = row.parentId,
                             recursive = row.recursive,
@@ -517,6 +519,7 @@ class HomeDataService
                                     }
                                 val request =
                                     GetItemsRequest(
+                                        imageTypeLimit = 1,
                                         userId = userDto.id,
                                         recursive = true,
                                         limit = limit,

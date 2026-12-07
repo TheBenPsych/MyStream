@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -159,10 +160,34 @@ fun CardPicture(
     onSuccess: ((AsyncImagePainter.State.Success) -> Unit)? = null,
     /** DT4: called once the card has its look (the picture arrived, or the no-picture card shows) */
     onReady: (() -> Unit)? = null,
+    /** Speed batch 4 (D3): the poster's tiny blurry preview, shown until the real one fades in (off in Lite mode) */
+    blurHash: String? = null,
 ) {
     var failed by remember(model) { mutableStateOf(false) }
     val request = rememberFadeIn(model)
+    val context = LocalContext.current
+    val preview =
+        remember(blurHash) {
+            blurHash
+                ?.takeUnless {
+                    com.github.damontecres.wholphin.services.LiteMode
+                        .isOn(context)
+                }?.let {
+                    com.github.damontecres.wholphin.ui.util.BlurHash
+                        .decode(it)
+                        ?.asImageBitmap()
+                }
+        }
     Box(modifier.background(BenflixColors.Raised)) {
+        // drawn under the poster, which fades in over it
+        if (preview != null && request != null && !failed) {
+            androidx.compose.foundation.Image(
+                bitmap = preview,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         if (request == null || failed) {
             if (onReady != null) androidx.compose.runtime.LaunchedEffect(Unit) { onReady() }
             NoPictureCard(name = name, door = door, small = small, centred = centred)

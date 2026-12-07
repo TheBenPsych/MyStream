@@ -840,6 +840,7 @@ class PlaybackViewModel
             enableDirectPlay: Boolean,
             enableDirectStream: Boolean,
             allowAudioStreamCopy: Boolean,
+            autoOpenLiveStream: Boolean = true,
         ): PlaybackInfoDto =
             PlaybackInfoDto(
                 startTimeTicks = null,
@@ -866,7 +867,7 @@ class PlaybackViewModel
                 allowVideoStreamCopy = enableDirectStream,
                 allowAudioStreamCopy = allowAudioStreamCopy,
                 enableTranscoding = true,
-                autoOpenLiveStream = true,
+                autoOpenLiveStream = autoOpenLiveStream,
             )
 
         /** Benflix (Batch list 2, F1): an answer kept from asking ahead, for the next episode */
@@ -992,6 +993,14 @@ class PlaybackViewModel
                 )
                 mutableState.update { it.copy(maxBitrate = maxBitrate) }
 
+                // Speed batch 3 (C2): a free Live TV channel plays Tower's own address straight on the TV, so Jellyfin
+                // doesn't need to open (and probe) the channel first. Only the fallback through the server needs it.
+                val openLive =
+                    !(
+                        item.type == BaseItemKind.TV_CHANNEL &&
+                            !(liveTriesFor == itemId && liveViaServer) &&
+                            currentPlayer.value?.backend == PlayerBackend.EXO_PLAYER
+                    )
                 val infoDto =
                     playbackInfoDto(
                         audioIndex,
@@ -1001,6 +1010,7 @@ class PlaybackViewModel
                         enableDirectPlay,
                         enableDirectStream,
                         allowAudioStreamCopy,
+                        autoOpenLiveStream = openLive,
                     )
                 // Benflix (Batch list 2, F1): the next episode's answer was asked for during the credits
                 val response = takeReadyInfo(itemId, infoDto) ?: api.mediaInfoApi.getPostedPlaybackInfo(itemId, infoDto).content

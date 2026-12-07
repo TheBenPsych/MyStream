@@ -387,9 +387,13 @@ class BenflixBooks
         val address: String get() = helper.address
         val token: String get() = helper.token
 
-        suspend fun home(): BooksHome {
-            val j = helper.getJson("/api/books/home")
-            return BooksHome(
+        suspend fun home(): BooksHome = homeOf(homeJson())
+
+        /** Books' Home as Tower sends it (speed batch 7, G4: kept on disk so the page shows at once next time) */
+        suspend fun homeJson(): JSONObject = helper.getJson("/api/books/home")
+
+        fun homeOf(j: JSONObject): BooksHome =
+            BooksHome(
                 rows =
                     j.optJSONArray("rows").objects().map { r ->
                         BookRow(r.optString("key"), r.optString("title"), r.optJSONArray("tiles").objects().map(::tile))
@@ -406,7 +410,6 @@ class BenflixBooks
                             .toList()
                     } ?: emptyList(),
             )
-        }
 
         suspend fun library(): BookLibrary {
             val j = helper.getJson("/api/books/library")

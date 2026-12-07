@@ -17,6 +17,11 @@ B.deviceProfile = (maxBitrate) => {
       { Container: "mp3,aac,m4a,flac,webm,ogg,opus", Type: "Audio" },
     ],
     TranscodingProfiles: [
+      // Speed batch 3 (C4): Tdarr makes HEVC files. Where the browser plays HEVC (or AV1), only the sound or the
+      // wrapper is changed and the picture is passed on as it is (fMP4 pieces), instead of Tower re-making every frame
+      ...(vcodecs.some((c) => c === "hevc" || c === "av1")
+        ? [{ Container: "mp4", Type: "Video", AudioCodec: "aac,mp3", VideoCodec: vcodecs.filter((c) => c !== "vp9").join(","), Context: "Streaming", Protocol: "hls", MaxAudioChannels: "2", MinSegments: "1", BreakOnNonKeyFrames: true }]
+        : []),
       { Container: "ts", Type: "Video", AudioCodec: "aac,mp3", VideoCodec: "h264", Context: "Streaming", Protocol: "hls", MaxAudioChannels: "2", MinSegments: "1", BreakOnNonKeyFrames: true },
       { Container: "aac", Type: "Audio", AudioCodec: "aac", Context: "Streaming", Protocol: "http", MaxAudioChannels: "2" },
     ],

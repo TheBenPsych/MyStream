@@ -144,6 +144,7 @@ class LibraryHomeService
             coroutineScope {
                 val base =
                     GetItemsRequest(
+                        imageTypeLimit = 1,
                         userId = userId,
                         parentId = parentId,
                         includeItemTypes = listOf(kind.itemType),
@@ -199,6 +200,7 @@ class LibraryHomeService
         ): BaseItem? =
             items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     parentId = parentId,
                     includeItemTypes = listOf(kind.itemType),
@@ -256,6 +258,7 @@ class LibraryHomeService
             val songs =
                 items(
                     GetItemsRequest(
+                        imageTypeLimit = 1,
                         userId = userId,
                         artistIds = listOf(artist.id),
                         includeItemTypes = listOf(BaseItemKind.AUDIO),
@@ -332,6 +335,7 @@ class LibraryHomeService
                             safe {
                                 items(
                                     GetItemsRequest(
+                                        imageTypeLimit = 1,
                                         userId = userId,
                                         parentId = parentId,
                                         includeItemTypes = listOf(BaseItemKind.MUSIC_ALBUM),
@@ -358,6 +362,7 @@ class LibraryHomeService
             val songs =
                 items(
                     GetItemsRequest(
+                        imageTypeLimit = 1,
                         userId = userId,
                         parentId = parentId,
                         includeItemTypes = listOf(BaseItemKind.AUDIO),
@@ -442,6 +447,7 @@ class LibraryHomeService
             if (ids.isEmpty()) return emptyList()
             return items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     ids = ids,
                     fields = SlimItemFields,
@@ -458,6 +464,7 @@ class LibraryHomeService
         private suspend fun unfinishedCollections(): List<BaseItem> =
             items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     includeItemTypes = listOf(BaseItemKind.BOX_SET),
                     recursive = true,
@@ -561,6 +568,7 @@ class LibraryHomeService
                 api.tvShowsApi
                     .getNextUp(
                         GetNextUpRequest(
+                            imageTypeLimit = 1,
                             userId = userId,
                             parentId = parentId,
                             fields = SlimItemFields,
@@ -696,6 +704,7 @@ class LibraryHomeService
             if (seriesIds.isEmpty()) return emptyList()
             return items(
                 GetItemsRequest(
+                    imageTypeLimit = 1,
                     userId = userId,
                     ids = seriesIds,
                     fields = SlimItemFields,
@@ -1051,6 +1060,7 @@ class LibraryHomeService
             parentId: UUID,
             type: BaseItemKind,
         ) = GetItemsRequest(
+            imageTypeLimit = 1,
             userId = userId,
             parentId = parentId,
             includeItemTypes = listOf(type),

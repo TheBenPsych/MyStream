@@ -25,11 +25,27 @@ const chPrefs = {
 };
 B.chPrefs = chPrefs;
 
-B.channels = () => B.cached("channels", 60000, async () => {
-  const [ch, progs] = await Promise.all([
-    B.get(`/LiveTv/Channels?userId=${B.uid()}&EnableImages=true&EnableUserData=false&Fields=ChannelInfo&SortBy=SortName&AddCurrentProgram=true`),
-    B.get(`/LiveTv/Programs?userId=${B.uid()}&MaxStartDate=${new Date(Date.now() + 3 * 3600000).toISOString()}&MinEndDate=${new Date().toISOString()}&Fields=Overview&EnableImages=false&EnableTotalRecordCount=false&Limit=20000`).catch(() => ({ Items: [] })),
-  ]);
+// Speed batch 9 (I3): the channel list on its own (with what's on now), kept 15 minutes. Search and anything that
+// only needs names and "on now" use this instead of waiting for the whole guide.
+const CHANNEL_KEEP_MS = 15 * 60000;
+const channelAsk = () => B.get(`/LiveTv/Channels?userId=${B.uid()}&EnableImages=true&EnableUserData=false&Fields=ChannelInfo&SortBy=SortName&AddCurrentProgram=true`);
+B.channelList = () => (B.cache.channels && Date.now() - B.cache.channels.t < CHANNEL_KEEP_MS
+  ? Promise.resolve(B.cache.channels.v)
+  : B.cached("channel-list", CHANNEL_KEEP_MS, async () => {
+    const ch = await channelAsk();
+    return (ch.Items || []).map((c) => Object.assign({}, c, { _progs: [], _type: typeOf(c.ChannelNumber) }))
+      .sort((a, b) => parseFloat(a.ChannelNumber || 99999) - parseFloat(b.ChannelNumber || 99999));
+  }));
+B.channels = () => B.cached("channels", CHANNEL_KEEP_MS, async () => {
+  const ch = await channelAsk();
+  // The next 3 hours of the guide, asked for 100 channels at a time all at once (Jellyfin answers the pieces side by
+  // side), instead of one ask for every programme on ~570 channels
+  const ids = (ch.Items || []).map((c) => c.Id);
+  const until = new Date(Date.now() + 3 * 3600000).toISOString(), from = new Date().toISOString();
+  const parts = [];
+  for (let i = 0; i < ids.length; i += 100) parts.push(ids.slice(i, i + 100));
+  const answers = await Promise.all(parts.map((p) => B.get(`/LiveTv/Programs?userId=${B.uid()}&ChannelIds=${p.join(",")}&MaxStartDate=${until}&MinEndDate=${from}&Fields=Overview&EnableImages=false&EnableTotalRecordCount=false&Limit=5000`).catch(() => ({ Items: [] }))));
+  const progs = { Items: answers.flatMap((a) => a.Items || []) };
   const byCh = {};
   (progs.Items || []).forEach((p) => { (byCh[p.ChannelId] = byCh[p.ChannelId] || []).push(p); });
   Object.values(byCh).forEach((l) => l.sort((a, b) => new Date(a.StartDate) - new Date(b.StartDate)));

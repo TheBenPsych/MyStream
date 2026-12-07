@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.github.damontecres.wholphin.data.model.BaseItem
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.model.UUID
@@ -25,6 +26,7 @@ class ImageUrlService
     @Inject
     constructor(
         private val api: ApiClient,
+        private val helper: dagger.Lazy<GameLibraryClient>,
     ) {
         fun getItemImageUrl(
             itemId: UUID,
@@ -250,37 +252,94 @@ class ImageUrlService
             val noSize =
                 maxWidth == null && maxHeight == null && width == null && height == null &&
                     fillWidth == null && fillHeight == null
-            return api.imageApi.getItemImageUrl(
-                itemId = itemId,
-                imageType = imageType,
-                maxWidth =
-                    maxWidth ?: if (noSize) {
-                        when (imageType) {
-                            ImageType.BACKDROP, ImageType.THUMB, ImageType.ART, ImageType.BANNER -> BackdropMaxWidth
-                            ImageType.LOGO -> LOGO_MAX_WIDTH
-                            else -> null
-                        }
-                    } else {
-                        null
-                    },
-                // Benflix: posters with no size asked for came at full size too (often 2000 x 3000).
-                // No screen shows a poster taller than this, so the picture looks the same and loads faster.
-                maxHeight = maxHeight ?: if (noSize && imageType == ImageType.PRIMARY) PosterMaxHeight else null,
-                width = width?.takeIf { it > 0 },
-                height = height?.takeIf { it > 0 },
-                quality = quality,
-                fillWidth = fillWidth?.takeIf { it > 0 },
-                fillHeight = fillHeight?.takeIf { it > 0 },
-                tag = tag,
-                format = format,
-                percentPlayed = percentPlayed,
-                unplayedCount = unplayedCount,
-                blur = blur,
-                backgroundColor = backgroundColor,
-                foregroundLayer = foregroundLayer,
-                imageIndex = imageIndex,
-            )
+            return api.imageApi
+                .getItemImageUrl(
+                    itemId = itemId,
+                    imageType = imageType,
+                    maxWidth =
+                        maxWidth ?: if (noSize) {
+                            when (imageType) {
+                                ImageType.BACKDROP, ImageType.THUMB, ImageType.ART, ImageType.BANNER -> BackdropMaxWidth
+                                ImageType.LOGO -> LOGO_MAX_WIDTH
+                                else -> null
+                            }
+                        } else {
+                            null
+                        },
+                    // Benflix: posters with no size asked for came at full size too (often 2000 x 3000).
+                    // No screen shows a poster taller than this, so the picture looks the same and loads faster.
+                    maxHeight = maxHeight ?: if (noSize && imageType == ImageType.PRIMARY) PosterMaxHeight else null,
+                    width = width?.takeIf { it > 0 },
+                    height = height?.takeIf { it > 0 },
+                    quality = quality,
+                    fillWidth = fillWidth?.takeIf { it > 0 },
+                    fillHeight = fillHeight?.takeIf { it > 0 },
+                    tag = tag,
+                    format = format,
+                    percentPlayed = percentPlayed,
+                    unplayedCount = unplayedCount,
+                    blur = blur,
+                    backgroundColor = backgroundColor,
+                    foregroundLayer = foregroundLayer,
+                    imageIndex = imageIndex,
+                ).also { noteSize(it) }
         }
+
+        /**
+         * Speed batch 2 (B3): the picture sizes this screen asks for (type and size, never which title), sent to Tower
+         * now and then, so Tower can have Jellyfin make those sizes for new arrivals before anyone opens a page.
+         */
+        private val sizesSeen = ConcurrentHashMap<String, Int>()
+
+        @Volatile private var sizesSentAt = 0L
+
+        private val startedAt = System.currentTimeMillis()
+
+        private fun noteSize(url: String) {
+            try {
+                val at = url.indexOf("/Images/")
+                if (at < 0) return
+                val type = url.substring(at + 8).substringBefore('?').substringBefore('/')
+                val query =
+                    url
+                        .substringAfter('?', "")
+                        .split('&')
+                        .filter { it.isNotBlank() && !it.startsWith("tag=", true) && !it.startsWith("api_key=", true) }
+                        .sorted()
+                        .joinToString("&")
+                val shape = "$type|$query"
+                if (sizesSeen.size < MAX_SIZES || sizesSeen.containsKey(shape)) sizesSeen.merge(shape, 1, Int::plus)
+                val now = System.currentTimeMillis()
+                if (now - startedAt > SIZES_AFTER_MS && now - sizesSentAt > SIZES_EVERY_MS) {
+                    sizesSentAt = now
+                    sendSizes()
+                }
+            } catch (ex: Exception) {
+                timber.log.Timber.v(ex, "Picture size note")
+            }
+        }
+
+        private fun sendSizes() {
+            val top =
+                sizesSeen.entries
+                    .sortedByDescending { it.value }
+                    .take(SIZES_SENT)
+                    .map { it.key }
+            if (top.isEmpty()) return
+            sizesScope.launch {
+                try {
+                    val q = top.joinToString("&") { "s=" + android.net.Uri.encode(it) }
+                    helper.get().postJson("/api/posters/sizes?$q")
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    timber.log.Timber.v(ex, "Couldn't send picture sizes")
+                }
+            }
+        }
+
+        private val sizesScope =
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
         private val primaryWidths = ConcurrentHashMap<String, Int>()
 
@@ -328,6 +387,11 @@ class ImageUrlService
         }
 
         companion object {
+            private const val MAX_SIZES = 40
+            private const val SIZES_SENT = 12
+            private const val SIZES_AFTER_MS = 90_000L
+            private const val SIZES_EVERY_MS = 6L * 60 * 60 * 1000
+
             /** Widest a background picture ever needs to be: the screen's long side, 1280 to 1920 pixels */
             val BackdropMaxWidth: Int by lazy {
                 runCatching {

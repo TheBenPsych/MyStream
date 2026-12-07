@@ -39,7 +39,11 @@ object PlayerTimer {
     private fun pictureReady(context: Context) {
         val start = loadAt
         loadAt = 0L
-        if (start > 0L) add(context, START, now() - start)
+        if (start > 0L) {
+            add(context, START, now() - start)
+            com.github.damontecres.wholphin.services.SpeedReport
+                .note(com.github.damontecres.wholphin.services.SpeedReport.PLAY, now() - start)
+        }
     }
 
     /** Someone skipped forward or back */
