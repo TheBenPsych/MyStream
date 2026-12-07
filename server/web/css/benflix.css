@@ -1711,8 +1711,8 @@ body.nav-on:has(.brail.always) .np, body.nav-on:has(.brail.always) .lb, body.nav
 .nback:focus-visible { outline: 2.5px solid #fff; outline-offset: 2px; }
 /* Phones: the bottom bar and the sheets */
 .bbar { position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; display: flex; background: var(--tray); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
-.bt { flex: 1; min-width: 0; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: none; border: 0; border-radius: 14px; color: var(--ink3); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
-.bt i { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: var(--r-pill); font-style: normal; }
+.bt { flex: 1; min-width: 0; height: 58px; white-space: nowrap; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: none; border: 0; border-radius: 14px; color: var(--ink3); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.bt i { position: relative; display: grid; place-items: center; width: min(56px, calc(100% - 4px)); height: 30px; border-radius: var(--r-pill); font-style: normal; }
 .bt svg.i { width: 24px; height: 24px; }
 .bt.on { color: var(--ink); font-weight: 800; }
 .bt.on i { background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); }

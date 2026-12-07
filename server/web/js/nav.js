@@ -4,7 +4,7 @@
      into it). Clicking a door slides out that door's panel: a picture strip at the top, the door's places, and
      Jump back in. Requests (teal number) and your picture (white dot when there's news) sit at the bottom.
      Touch screens that are wide enough keep the rail open all the time.
-   - Phone-sized windows: a bottom bar (Home, Movies, Shows, Music, More). Tap the door you're in again for its places.
+   - Phone-sized windows: a bottom bar (Home, Movies, Shows, Anime, Music, More). Tap the door you're in again for its places.
    - Kids: a bigger rail with only Movies, Shows and Games, and no Requests.
    - When Glowfin opens, the rail's icons light up one after another in their door colours (in place of the doors
      growing on Home), with the same door notes.
@@ -236,10 +236,13 @@
   // Glowfin (Ben, 2026-11-18): Home, Movies, Shows, Anime and More (Kids: Games in Anime's place)
   const tabs = () => {
     const kids = !!(B.me && B.me.kids);
-    const ds = doors().filter((d) => ["movies", "shows", "music", "games"].includes(d.key)).slice(0, kids ? 3 : 2);
+    // Ben 2026-12-07: Music gets its own spot right before More (Home, Movies, Shows, Anime, Music, More); Kids unchanged
+    const ds = doors().filter((d) => (kids ? ["movies", "shows", "games"] : ["movies", "shows"]).includes(d.key)).slice(0, kids ? 3 : 2);
+    const music = kids ? [] : doors().filter((d) => d.key === "music");
     return [{ key: "home", label: "Home", icon: "home" }]
       .concat(ds.map((d) => ({ key: d.key, label: d.name, icon: d.key, door: true })))
       .concat(kids ? [] : [{ key: "anime", label: "Anime", icon: "anime" }])
+      .concat(music.map((d) => ({ key: d.key, label: d.name, icon: d.key, door: true })))
       .concat([{ key: "more", label: "More", icon: "more" }]);
   };
   const paintBar = () => {
