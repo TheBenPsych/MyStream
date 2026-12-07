@@ -26,25 +26,32 @@ class FavoriteWatchManager
             played: Boolean,
         ): UserItemDataDto {
             datePlayedService.invalidate(itemId)
-            return if (played) {
-                api.playStateApi.markPlayedItem(itemId).content.also {
-                    // Benflix: an anime episode marked watched is ticked off on AniList too
-                    AniListSync.instance?.markedWatched(itemId)
+            DetailsPrefetch.marked()
+            return (
+                if (played) {
+                    api.playStateApi.markPlayedItem(itemId).content.also {
+                        // Benflix: an anime episode marked watched is ticked off on AniList too
+                        AniListSync.instance?.markedWatched(itemId)
+                    }
+                } else {
+                    api.playStateApi.markUnplayedItem(itemId).content
                 }
-            } else {
-                api.playStateApi.markUnplayedItem(itemId).content
-            }
+            ).also { DetailsPrefetch.marked() }
         }
 
         suspend fun setFavorite(
             itemId: UUID,
             favorite: Boolean,
-        ): UserItemDataDto =
-            if (favorite) {
-                api.userLibraryApi.markFavoriteItem(itemId).content
-            } else {
-                api.userLibraryApi.unmarkFavoriteItem(itemId).content
-            }
+        ): UserItemDataDto {
+            DetailsPrefetch.marked()
+            return (
+                if (favorite) {
+                    api.userLibraryApi.markFavoriteItem(itemId).content
+                } else {
+                    api.userLibraryApi.unmarkFavoriteItem(itemId).content
+                }
+            ).also { DetailsPrefetch.marked() }
+        }
 
         /**
          * Thumbs up (true), thumbs down (false) or clear (null), using Jellyfin's built-in Likes
@@ -52,18 +59,23 @@ class FavoriteWatchManager
         suspend fun setLikes(
             itemId: UUID,
             likes: Boolean?,
-        ): UserItemDataDto =
-            if (likes == null) {
-                api.userLibraryApi.deleteUserItemRating(itemId).content
-            } else {
-                api.userLibraryApi.updateUserItemRating(itemId, likes = likes).content
-            }
+        ): UserItemDataDto {
+            DetailsPrefetch.marked()
+            return (
+                if (likes == null) {
+                    api.userLibraryApi.deleteUserItemRating(itemId).content
+                } else {
+                    api.userLibraryApi.updateUserItemRating(itemId, likes = likes).content
+                }
+            ).also { DetailsPrefetch.marked() }
+        }
 
         /**
          * Glowfin (Idea Box 26, Ben 2026-11-22): take a title out of Keep watching without marking it
          * watched. Only the saved spot is cleared, so it stays unwatched and keeps its play count.
          */
         suspend fun removeContinueWatching(item: BaseItem) {
+            DetailsPrefetch.marked()
             api.itemsApi.updateItemUserData(
                 itemId = item.id,
                 data = UpdateUserItemDataDto(playbackPositionTicks = 0L),

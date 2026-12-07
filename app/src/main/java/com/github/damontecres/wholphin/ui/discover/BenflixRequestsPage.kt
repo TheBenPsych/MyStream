@@ -726,8 +726,10 @@ class BenflixRequestsViewModel
                         val newSeasons = async { if (movies) null else newSeasonsRow(userId) }
                         because.await() + listOfNotNull(collection.await(), newSeasons.await())
                     }
-                _special.update { if (rows.isEmpty() && !it[section].isNullOrEmpty()) it else it + (section to rows) }
-                if (rows.isNotEmpty()) diskCache.write(diskKey, rowsSerializer, rows)
+                // Issue hunt 2026-12-07 (R2): the fresh answer always wins, even when it's empty (the collection is
+                // finished, every new season is here), so last time's shelf never stays up offering things you have
+                _special.update { it + (section to rows) }
+                diskCache.write(diskKey, rowsSerializer, rows)
             }
         }
 

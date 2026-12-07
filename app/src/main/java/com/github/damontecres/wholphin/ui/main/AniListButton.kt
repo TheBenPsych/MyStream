@@ -36,7 +36,6 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import timber.log.Timber
 import javax.inject.Inject
@@ -82,15 +81,11 @@ class MalButtonViewModel
         val sync: MalSync,
         val importer: MalImport,
     ) : ViewModel() {
-        private val _result = MutableStateFlow<String?>(null)
-
         /** What the last "Bring in what I've watched" did, in plain words */
-        val result: StateFlow<String?> = _result
+        val result: StateFlow<String?> = importer.result
 
-        fun bringIn() {
-            _result.value = null
-            viewModelScope.launchIO { _result.value = importer.run() }
-        }
+        /** Runs for the whole app, so it keeps going if Settings closes (issue hunt 2026-12-07, R5) */
+        fun bringIn() = importer.start()
 
         fun refresh() {
             viewModelScope.launchIO { sync.refresh() }

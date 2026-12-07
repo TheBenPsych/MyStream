@@ -332,15 +332,24 @@ class MalSync
             return true
         }
 
+        /** One show on the person's MyAnimeList list: episodes watched, and when (finish date or last change) */
+        data class WatchedEntry(
+            val episodes: Int,
+            val watchedAt: java.time.LocalDateTime?,
+        )
+
         /**
          * Everything on the person's MyAnimeList anime list they've watched some of: MyAnimeList id ->
-         * episodes watched (a finished show counts all its episodes). Null if not signed in.
+         * episodes watched (a finished show counts all its episodes) and when. Shows marked Dropped are left out
+         * (issue hunt 2026-12-07, R4: they would otherwise come back in Up next). Null if not signed in.
          * Throws [MalSignedOutException] if they need to sign in again.
          */
-        suspend fun watchedList(userId: UUID): Map<Int, Int>? {
+        suspend fun watchedList(userId: UUID): Map<Int, WatchedEntry>? {
             var access = accessToken(userId) ?: return null
-            val out = mutableMapOf<Int, Int>()
-            var url: String? = "$API_URL/users/@me/animelist?fields=list_status,num_episodes&limit=$LIST_PAGE&nsfw=true"
+            val out = mutableMapOf<Int, WatchedEntry>()
+            var url: String? =
+                "$API_URL/users/@me/animelist?fields=list_status%7Bstatus,num_episodes_watched,updated_at,start_date,finish_date%7D," +
+                    "num_episodes&limit=$LIST_PAGE&nsfw=true"
             var pages = 0
             while (url != null && pages < MAX_LIST_PAGES) {
                 val page =
@@ -357,11 +366,18 @@ class MalSync
                     val node = e["node"] as? JsonObject ?: return@forEach
                     val id = (node["id"] as? JsonPrimitive)?.intOrNull ?: return@forEach
                     val st = e["list_status"] as? JsonObject ?: return@forEach
+                    val status = (st["status"] as? JsonPrimitive)?.contentOrNull
+                    if (status == "dropped") return@forEach
                     val watched = (st["num_episodes_watched"] as? JsonPrimitive)?.intOrNull ?: 0
                     val total = (node["num_episodes"] as? JsonPrimitive)?.intOrNull ?: 0
-                    val done = (st["status"] as? JsonPrimitive)?.contentOrNull == "completed"
+                    val done = status == "completed"
                     val count = if (done && total > 0) maxOf(watched, total) else watched
-                    if (count > 0) out[id] = count
+
+                    fun text(key: String) = (st[key] as? JsonPrimitive)?.contentOrNull
+                    val at =
+                        (if (done) listOf("finish_date", "updated_at", "start_date") else listOf("updated_at", "start_date"))
+                            .firstNotNullOfOrNull { k -> text(k)?.let(::malDate) }
+                    if (count > 0) out[id] = WatchedEntry(count, at)
                 }
                 url = ((page["paging"] as? JsonObject)?.get("next") as? JsonPrimitive)?.contentOrNull
             }
@@ -441,4 +457,41 @@ class MalSync
             private const val MONTH_SECONDS = 31L * 24 * 60 * 60
             private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
         }
+    }
+
+/** A MyAnimeList date ("2024-05-02", "2024-05", "2024" or "2024-05-02T19:51:22+00:00") as a UTC time; null if unreadable */
+internal fun malDate(text: String): java.time.LocalDateTime? =
+    try {
+        when {
+            text.contains('T') -> {
+                java.time.OffsetDateTime
+                    .parse(text)
+                    .withOffsetSameInstant(java.time.ZoneOffset.UTC)
+                    .toLocalDateTime()
+            }
+
+            text.length == 10 -> {
+                java.time.LocalDate
+                    .parse(text)
+                    .atTime(20, 0)
+            }
+
+            text.length == 7 -> {
+                java.time.LocalDate
+                    .parse("$text-01")
+                    .atTime(20, 0)
+            }
+
+            text.length == 4 -> {
+                java.time.LocalDate
+                    .parse("$text-01-01")
+                    .atTime(20, 0)
+            }
+
+            else -> {
+                null
+            }
+        }
+    } catch (ex: Exception) {
+        null
     }

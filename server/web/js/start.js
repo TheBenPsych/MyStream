@@ -23,6 +23,8 @@ B.intro = () => new Promise((done) => {
 // Redesign 2 (su-family): the night sea behind, the grown-ups as big round pictures in one row,
 // and Kids profiles a little smaller at the end with the names lined up.
 B.route(/^\/who$/, async () => {
+  // Issue hunt 2026-12-07 (R6): the time spent here choosing (and typing a PIN) isn't part of how long Glowfin took to open
+  if (!B.openSent && !B.whoAt) B.whoAt = performance.now();
   // Switching profile stops the last person's music and forgets their hearts
   if (B.music) { B.music.stop(); B.music.liked.clear(); }
   B.me = null;
@@ -90,6 +92,7 @@ B.signInProblem = (err, name) => {
   return { kind: "other", title: "That didn't work", line: msg || "Something went wrong signing in. Try again in a minute.", button: "Try again" };
 };
 B.route(/^\/signin/, async () => {
+  if (!B.openSent && !B.whoAt) B.whoAt = performance.now();
   B.me = null;
   const name0 = B.q("name") || "";
   const back = B.profiles().length ? `<button class="linkbtn" id="toWho">Back to Who's watching</button>` : "";
@@ -252,11 +255,13 @@ B.loadHomeRows = async (nav) => {
     B.row("Recently added", fresh.map((it) => B.posterCard(it, { markNew: true }))),
   ].join("");
   const savedKey = "gf-home-" + u;
+  let savedHtml = null;
   try {
     const saved = JSON.parse(localStorage.getItem(savedKey) || "null");
     if (saved && Date.now() - saved.t < 86400000 && $("#rows")) {
       [...saved.cont, ...saved.next, ...saved.fresh].forEach((it) => { B.items[it.Id] = it; });
-      $("#rows").innerHTML = firstRows(saved.cont, saved.next, saved.fresh);
+      savedHtml = firstRows(saved.cont, saved.next, saved.fresh);
+      $("#rows").innerHTML = savedHtml;
       const f0 = $("#rows .poster"); if (f0) f0.focus({ preventScroll: true });
     }
   } catch (e) { /* a broken saved copy is ignored */ }
@@ -273,12 +278,29 @@ B.loadHomeRows = async (nav) => {
     .sort((a, b) => String((b.UserData || {}).LastPlayedDate || "").localeCompare(String((a.UserData || {}).LastPlayedDate || "")))
     .filter((it) => { const k = it.SeriesId || it.Id; if (seen.has(k)) return false; seen.add(k); return true; });
   const fresh = freshM.concat(freshS).sort((a, b) => String(b.DateCreated || "").localeCompare(String(a.DateCreated || ""))).slice(0, 20);
-  $("#rows").innerHTML = firstRows(cont, next, fresh);
+  // Issue hunt 2026-12-07 (R1): the fresh rows swap in quietly over last time's copy: nothing is redrawn when they're
+  // the same, and otherwise the poster you're on and how far each row is scrolled stay where they were
+  const freshHtml = firstRows(cont, next, fresh);
+  const rowsEl = $("#rows");
+  let keptPlace = false;
+  if (savedHtml === null) rowsEl.innerHTML = freshHtml;
+  else if (freshHtml !== savedHtml) {
+    const onEl = rowsEl.contains(document.activeElement) ? document.activeElement : null;
+    const onHref = onEl ? onEl.getAttribute("href") : null;
+    const p0 = rowsEl.querySelector(".poster"), firstHref = p0 ? p0.getAttribute("href") : null;
+    const rowName = (sec) => ((sec.querySelector("h3") || {}).textContent || "").trim();
+    const at = {};
+    rowsEl.querySelectorAll(":scope > section").forEach((sec) => { const st = sec.querySelector(".strip"); if (st) at[rowName(sec)] = st.scrollLeft; });
+    rowsEl.innerHTML = freshHtml;
+    rowsEl.querySelectorAll(":scope > section").forEach((sec) => { const st = sec.querySelector(".strip"); const x = at[rowName(sec)]; if (st && x) st.scrollLeft = x; });
+    const back = onHref && onHref !== firstHref ? [...rowsEl.querySelectorAll("a.poster")].find((a) => a.getAttribute("href") === onHref) : null;
+    if (back) { back.focus({ preventScroll: true }); keptPlace = true; }
+  } else keptPlace = rowsEl.contains(document.activeElement) && document.activeElement !== rowsEl.querySelector(".poster");
   try { localStorage.setItem(savedKey, JSON.stringify({ t: Date.now(), cont: cont.slice(0, 20), next, fresh })); } catch (e) { /* full: not kept */ }
   // Speed batch 6 (F6): the first Home of this visit says how long the browser took to open, for Server > Health > Speed
-  if (!B.openSent) { B.openSent = true; B.call("POST", "api/speed/report", { kind: "open", ms: Math.round(performance.now()), device: /Mobi/.test(navigator.userAgent) ? "Phone browser" : "Browser" }).catch(() => {}); }
+  if (!B.openSent) { B.openSent = true; B.call("POST", "api/speed/report", { kind: "open", ms: Math.round(performance.now() - (B.whoAt && B.pickedAt > B.whoAt ? B.pickedAt - B.whoAt : 0)), device: /Mobi/.test(navigator.userAgent) ? "Phone browser" : "Browser" }).catch(() => {}); }
   B.wireDescribe(cont[0] || next[0] || fresh[0]);
-  const f = $("#rows .poster"); if (f) f.focus({ preventScroll: true });
+  if (!keptPlace) { const f = $("#rows .poster"); if (f) f.focus({ preventScroll: true }); }
   B.loadHomeNotices(nav);
   holiday.then((html) => {
     const rows = $("#rows");
