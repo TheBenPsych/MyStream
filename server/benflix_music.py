@@ -1869,6 +1869,10 @@ def _worker():
         except Exception as e:
             log(f"playlist problem: {e!r}")
         try:
+            slsk_check()
+        except Exception as e:
+            log(f"slskd key check problem: {e!r}")
+        try:
             _doubles_daily()
         except Exception as e:
             log(f"doubles check problem: {e!r}")
@@ -2693,6 +2697,10 @@ def _slsk_on():
 
 
 _slsk_key_look = [0.0]  # When Tower last read slskd's own settings for a working key
+_slsk_heal_at = [0.0]  # When Tower last gave Glowfin's key its download rights back (at most every 2 minutes)
+_slsk_check_at = [0.0]  # When Tower last checked, unasked, that the key can still download (hourly)
+SLSK_NO_SEARCH = "00000000-0000-0000-0000-000000000000"
+KEY_LOOK = "slskd's API key can only look, not download"
 
 
 def slskd(method, path, body=None, _again=True):
@@ -2700,13 +2708,15 @@ def slskd(method, path, body=None, _again=True):
         answer = _http(SLSKD_URL + "/api/v0" + path, method, body, {"X-API-Key": SLSKD_KEY}, timeout=30)
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
-            # The key changed in slskd (or can only read): Tower looks up slskd's current key itself and tries again
-            if _again and _slsk_new_key(need_write=(e.code == 403)):
+            # 403: the key lost its download rights (its role in slskd.yml). Tower gives them back itself, right now,
+            # and tries again. 401: the key changed in slskd, so Tower looks up slskd's current key.
+            fixed = _slsk_heal() if e.code == 403 else _slsk_new_key()
+            if _again and fixed:
                 return slskd(method, path, body, _again=False)
             if e.code == 403:
                 _slsk_problem[0] = (
-                    "slskd's API key can only look, not download. Tower fixes this by itself at its next update (within an hour). "
-                    "If this is still here tomorrow, run the Glowfin setup command again."
+                    KEY_LOOK + ", and Tower couldn't give it download rights by itself. "
+                    "Run the Glowfin setup command again."
                 )
             else:
                 _slsk_problem[0] = "slskd (Soulseek) didn't accept the key. Run the Glowfin setup command again."
@@ -2719,8 +2729,20 @@ def slskd(method, path, body=None, _again=True):
     return answer
 
 
-def _docker_raw(path, timeout=20):
-    """One GET to Docker on Tower (the helper has Docker's socket), raw bytes back"""
+def _slsk_can_write():
+    """True when slskd lets Glowfin's key download, False when the key can only look, None when slskd can't be asked.
+    (Deleting a search that doesn't exist changes nothing: slskd answers 404 to a key that may download, 403 otherwise.)"""
+    try:
+        _http(SLSKD_URL + "/api/v0/searches/" + SLSK_NO_SEARCH, "DELETE", None, {"X-API-Key": SLSKD_KEY}, timeout=15)
+        return True
+    except urllib.error.HTTPError as e:
+        return {403: False, 401: False}.get(e.code, True)
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+
+
+def _docker_raw(path, timeout=20, method="GET", body=None, ctype="application/x-tar"):
+    """One call to Docker on Tower (the helper has Docker's socket), raw bytes back"""
     import http.client
     import socket
 
@@ -2730,14 +2752,191 @@ def _docker_raw(path, timeout=20):
     try:
         sock.connect("/var/run/docker.sock")
         conn.sock = sock
-        conn.request("GET", path)
+        conn.request(method, path, body=body, headers={"Content-Type": ctype} if body is not None else {})
         r = conn.getresponse()
-        body = r.read()
+        data = r.read()
     finally:
         conn.close()
     if r.status >= 400:
         raise OSError(f"Docker answered {r.status}")
-    return body
+    return data
+
+
+def _slsk_apps():
+    """slskd apps on Tower as (id, name), the running one first"""
+    apps = json.loads(_docker_raw("/containers/json?all=1") or b"[]")
+    out = []
+    for c in apps:
+        name = next((n.lstrip("/") for n in (c.get("Names") or []) if "slskd" in n.lower()), None)
+        if name:
+            out.append((c.get("Id") or name, name, c.get("State") == "running"))
+    out.sort(key=lambda a: not a[2])
+    return [(i, n) for i, n, _ in out]
+
+
+def _slsk_yml_read(app_id):
+    """slskd's settings file (slskd.yml) as text, and its file details (owner, mode, last changed)"""
+    import io
+    import tarfile
+
+    tar = _docker_raw(f"/containers/{urllib.parse.quote(app_id)}/archive?path=/app/slskd.yml")
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        member = next((m for m in t.getmembers() if m.isfile()), None)
+        if not member:
+            return "", None
+        return t.extractfile(member).read().decode("utf-8", "replace"), member
+
+
+def _slsk_yml_write(app_id, text, member):
+    """Puts slskd.yml back through Docker (same owner and mode as before). slskd reads it again by itself."""
+    import io
+    import tarfile
+
+    data = text.encode("utf-8")
+    info = tarfile.TarInfo("slskd.yml")
+    info.size, info.mtime = len(data), int(time.time())
+    if member is not None:
+        info.mode, info.uid, info.gid, info.uname, info.gname = member.mode, member.uid, member.gid, member.uname, member.gname
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as t:
+        t.addfile(info, io.BytesIO(data))
+    _docker_raw(f"/containers/{urllib.parse.quote(app_id)}/archive?path=/app", method="PUT", body=buf.getvalue())
+
+
+def slsk_with_role(yml, want):
+    """slskd.yml with the API key `want` given the readwrite role (slskd makes a key with no role read-only).
+    Any other role line of that key goes, wherever it sits (before or after the key). Same text back when the key
+    already may download, or isn't in the file."""
+    lines = yml.split("\n")
+
+    def ind(line):
+        return len(line) - len(line.lstrip(" "))
+
+    def blank(line):
+        return not line.strip() or line.lstrip().startswith("#")
+
+    at, inside, top = None, False, 0
+    for i, line in enumerate(lines):
+        if blank(line):
+            continue
+        if not inside:
+            if line.strip().startswith("api_keys:"):
+                inside, top = True, ind(line)
+            continue
+        if ind(line) <= top:
+            break
+        m = re.match(r"key:\s*[\"']?([^\"'\s#]*)", line.strip())
+        if m and m.group(1) == want:
+            at = i
+            break
+    if at is None:
+        return yml
+    kind = ind(lines[at])
+    start = at
+    while start > 0 and (blank(lines[start - 1]) or ind(lines[start - 1]) >= kind):
+        start -= 1
+    end = at + 1
+    while end < len(lines) and (blank(lines[end]) or ind(lines[end]) >= kind):
+        end += 1
+    roles = [i for i in range(start, end) if not blank(lines[i]) and ind(lines[i]) == kind and lines[i].strip().startswith("role:")]
+    good = [i for i in roles if re.sub(r"[\"'\s]|#.*", "", lines[i].strip()[5:]).lower() in ("readwrite", "administrator")]
+    if len(roles) == 1 and good:
+        return yml
+    keep = [line for i, line in enumerate(lines) if i not in roles]
+    at -= len([i for i in roles if i < at])
+    keep.insert(at + 1, " " * kind + "role: readwrite")
+    return "\n".join(keep)
+
+
+def _slsk_mask(yml):
+    """slskd.yml with passwords and keys hidden, for Tower's notes"""
+    return re.sub(r"(?im)^(\s*(?:key|password|secret|api_key|token)\s*:\s*).*$", r"\1(hidden)", yml)
+
+
+def _slsk_note(text):
+    """Keeps a short history of every time the key lost its download rights, so the cause can be found"""
+    log(text)
+    try:
+        with open(os.path.join(_dir, "slskd-key-history.txt"), "a") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M ") + text + "\n")
+    except OSError as _qe:
+        _quiet.noted("music:_slsk_note", _qe)
+
+
+def _slsk_heal():
+    """slskd said Glowfin's key can only look. Tower puts the readwrite role back on the key in slskd.yml itself
+    (through Docker, so it doesn't wait for the hourly update), waits for slskd to read the file again, and restarts
+    slskd only if it didn't. If the key isn't in slskd.yml any more, it switches to a key there that may download.
+    True when the key may download again."""
+    if time.time() - _slsk_heal_at[0] < 120:
+        return False
+    _slsk_heal_at[0] = time.time()
+    try:
+        apps = _slsk_apps()
+    except Exception as e:  # noqa: BLE001 (any Docker trouble: nothing to fix with)
+        log(f"couldn't reach Docker to fix slskd's key: {e}")
+        return False
+    for app_id, name in apps:
+        try:
+            yml, member = _slsk_yml_read(app_id)
+        except Exception as e:  # noqa: BLE001
+            log(f"couldn't read {name}'s slskd.yml: {e}")
+            continue
+        if SLSKD_KEY not in [k for k, _ in slsk_keys_in(yml)]:
+            continue
+        fixed = slsk_with_role(yml, SLSKD_KEY)
+        changed = time.strftime("%Y-%m-%d %H:%M", time.localtime(member.mtime)) if member is not None else "unknown"
+        last = (_read("slskd-key.json") or {}).get("set_at")
+        if fixed != yml:
+            _slsk_note(
+                f"{name}: Glowfin's key had lost its readwrite role in slskd.yml (file last changed {changed}"
+                + (f", Glowfin last set the role {last}" if last else "")
+                + "). Putting it back."
+            )
+            try:
+                with open(os.path.join(_dir, "slskd-yml-when-role-lost.txt"), "w") as f:
+                    f.write(_slsk_mask(yml))
+                _slsk_yml_write(app_id, fixed, member)
+                _write("slskd-key.json", {"set_at": time.strftime("%Y-%m-%d %H:%M")})
+            except Exception as e:  # noqa: BLE001
+                _slsk_note(f"couldn't write {name}'s slskd.yml: {e}")
+                return False
+        for _ in range(10):  # slskd reads its settings again within a few seconds
+            if _slsk_can_write():
+                _slsk_problem[0] = None
+                _slsk_note(f"{name}: Glowfin's key can download again")
+                return True
+            time.sleep(2)
+        # The role is in the file but slskd hasn't taken it in: a restart makes slskd read the file fresh
+        _slsk_note(f"{name}: slskd.yml says readwrite but slskd still says look-only, so restarting slskd")
+        try:
+            _docker_raw(f"/containers/{urllib.parse.quote(app_id)}/restart?t=10", timeout=60, method="POST", body=b"", ctype="text/plain")
+        except Exception as e:  # noqa: BLE001
+            _slsk_note(f"couldn't restart {name}: {e}")
+            return False
+        for _ in range(30):
+            time.sleep(3)
+            if _slsk_can_write():
+                _slsk_problem[0] = None
+                _slsk_note(f"{name}: Glowfin's key can download again (after a restart)")
+                return True
+        return False
+    # The key isn't in slskd.yml any more: use one there that may download
+    _slsk_key_look[0] = 0.0
+    return _slsk_new_key(need_write=True)
+
+
+def slsk_check():
+    """Hourly, unasked: Glowfin's key can still download (fixed before anyone sees a warning), and an old key
+    warning goes once the key works again"""
+    if not _slsk_on() or time.time() - _slsk_check_at[0] < 3600:
+        return
+    _slsk_check_at[0] = time.time()
+    ok = _slsk_can_write()
+    if ok is False:
+        _slsk_heal()
+    elif ok and _slsk_problem[0] and "key" in _slsk_problem[0]:
+        _slsk_problem[0] = None
 
 
 def slsk_keys_in(yml):
@@ -2775,17 +2974,10 @@ def _slsk_new_key(need_write=False):
         return False
     _slsk_key_look[0] = time.time()
     try:
-        apps = json.loads(_docker_raw("/containers/json?all=1") or b"[]")
-        names = [n.lstrip("/") for c in apps for n in (c.get("Names") or []) if "slskd" in n.lower()]
-        if not names:
+        apps = _slsk_apps()
+        if not apps:
             return False
-        tar = _docker_raw(f"/containers/{urllib.parse.quote(names[0])}/archive?path=/app/slskd.yml")
-        import io
-        import tarfile
-
-        with tarfile.open(fileobj=io.BytesIO(tar)) as t:
-            member = next((m for m in t.getmembers() if m.isfile()), None)
-            yml = t.extractfile(member).read().decode("utf-8", "replace") if member else ""
+        yml, _ = _slsk_yml_read(apps[0][0])
     except Exception as e:  # noqa: BLE001 (any Docker trouble: keep the old key)
         log(f"couldn't read slskd's settings for its key: {e}")
         return False
