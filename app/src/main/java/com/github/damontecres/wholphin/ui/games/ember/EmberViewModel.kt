@@ -12,7 +12,6 @@ import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.BenflixHighScores
 import com.github.damontecres.wholphin.services.DisplayPreferencesService
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -125,7 +124,6 @@ class EmberViewModel
             private set
 
         val kids = KidsMode.isActive
-        private val guest = GuestMode.isActive
 
         // ---- phones
         val joined = mutableStateListOf<Joined>()
@@ -166,13 +164,7 @@ class EmberViewModel
         private val profile: String
             get() {
                 val id = serverRepository.currentUser?.id?.toString() ?: "guest"
-                return if (kids) {
-                    "${id}_kids"
-                } else if (guest) {
-                    "${id}_guest"
-                } else {
-                    id
-                }
+                return if (kids) "${id}_kids" else id
             }
         private val serverSaveKey get() = if (kids) "benflix_ember_save_kids" else "benflix_ember_save"
         private val serverMetaKey get() = if (kids) "benflix_ember_me_kids" else "benflix_ember_me"
@@ -223,7 +215,6 @@ class EmberViewModel
         /** Continue on another device: the server's save wins if it's newer */
         private suspend fun loadServer(s: Story) {
             val user = serverRepository.currentUser ?: return
-            if (guest) return
             try {
                 val custom = withContext(WholphinDispatchers.IO) { displayPreferencesService.getDisplayPreferences(user.id).customPrefs }
                 custom[BenflixHighScores.KEY_CODE]?.takeIf { it.isNotBlank() }?.let { myCode = it }
@@ -293,7 +284,6 @@ class EmberViewModel
 
         private fun queueServerSave(json: String?) {
             val user = serverRepository.currentUser ?: return
-            if (guest) return
             serverSaveJob?.cancel()
             serverSaveJob =
                 viewModelScope.launch {
@@ -861,9 +851,9 @@ class EmberViewModel
             newBest = e.state.score > meta.best
             meta = m
             saveMetaLocal()
-            // The Games page "Highest scores" board (not for Kids or Guest)
+            // The Games page "Highest scores" board (not for Kids)
             val user = serverRepository.currentUser
-            if (user != null && !kids && !guest) {
+            if (user != null && !kids) {
                 val key = "${user.id}_$BOARD_KEY"
                 if (e.state.score > gamePrefs.getInt(key, 0)) gamePrefs.edit { putInt(key, e.state.score) }
             }
@@ -893,7 +883,7 @@ class EmberViewModel
             while (meta.marks.size > 3) meta.marks.removeAt(0)
             saveMetaLocal()
             val user = serverRepository.currentUser ?: return
-            if (guest || kids) return
+            if (kids) return
             val encoded = meta.marks.joinToString("\n") { "${it.land}~${it.spot}~${it.line}~${it.ending}" }
             viewModelScope.launch {
                 try {

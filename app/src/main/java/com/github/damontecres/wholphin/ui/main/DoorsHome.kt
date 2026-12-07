@@ -28,7 +28,6 @@ import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.BenflixIntroState
@@ -56,7 +55,7 @@ import java.time.LocalTime
 import javax.inject.Inject
 
 /**
- * Home's data. Grown-ups get the Glowfin Home (its rows come from DoorViewModel). Kids and Guest get their own
+ * Home's data. Grown-ups get the Glowfin Home (its rows come from DoorViewModel). Kids gets its own
  * smaller Home, and this looks up what goes on it. Home has no news list any more (Ben 2026-11-18).
  */
 @HiltViewModel
@@ -88,10 +87,9 @@ class HomeDoorsViewModel
                     val cards = keepWatchingCards(userId)
                     val lines = kidsDoorLines(userId)
                     val picks = doorData.kidsPicks(userId).map { card(it) }
-                    val recent = emptyList<FamilyCard>()
                     // Only if this profile is still the one on screen
                     if (familyKey(kind) != key) return@launchIO
-                    val data = FamilyHomeData(key = key, cards = cards, picks = picks, recent = recent, lines = lines, loaded = true)
+                    val data = FamilyHomeData(key = key, cards = cards, picks = picks, lines = lines, loaded = true)
                     familyMemory[key] = data
                     _family.value = data
                 } catch (ex: CancellationException) {
@@ -213,7 +211,7 @@ fun greetingFor(
 }
 
 /**
- * Glowfin Home: grown-ups get the top area + rows Home ([GlowfinHome]); Kids and Guest get their own smaller Home.
+ * Glowfin Home: grown-ups get the top area + rows Home ([GlowfinHome]); Kids gets its own smaller Home.
  * The doors live in the rail on the left of every page.
  *
  * Right after someone is picked on Who's watching, the rail's door icons light up one after another with the
@@ -337,29 +335,19 @@ fun DoorsHomePage(
             GlowfinHome()
             return@Box
         }
-        // Glowfin K1 (ui-17): the Kids Home and the Guest Home
+        // Glowfin K1 (ui-17): the Kids Home
         val data = if (familyData.key.endsWith("-" + familyKind?.name)) familyData else FamilyHomeData()
         val openCard: (FamilyCard) -> Unit = { viewModel.navigationManager.navigateTo(it.destination) }
-        if (familyKind == FamilyKind.KIDS) {
-            KidsHome(
-                data = data,
-                wide = wide,
-                firstFocus = playFocus,
-                onDoor = { door ->
-                    viewModel.navigationManager.navigateTo(door.destination())
-                },
-                onCard = openCard,
-                modifier = Modifier.graphicsLayer { alpha = bloom.floatValue },
-            )
-        } else {
-            GuestHome(
-                data = data,
-                wide = wide,
-                firstFocus = playFocus,
-                onCard = openCard,
-                modifier = Modifier.graphicsLayer { alpha = bloom.floatValue },
-            )
-        }
+        KidsHome(
+            data = data,
+            wide = wide,
+            firstFocus = playFocus,
+            onDoor = { door ->
+                viewModel.navigationManager.navigateTo(door.destination())
+            },
+            onCard = openCard,
+            modifier = Modifier.graphicsLayer { alpha = bloom.floatValue },
+        )
     }
 }
 
@@ -376,5 +364,5 @@ private const val DOOR_STAGGER_MS = 70f
  */
 private const val MUSIC_DOOR_START_MS = 4 * DOOR_STAGGER_MS
 
-/** The longest the Kids and Guest Home wait for their rows before the light-up (a slow server goes on anyway) */
+/** The longest the Kids Home waits for their rows before the light-up (a slow server goes on anyway) */
 private const val WAIT_FOR_ROWS_MS = 1500L

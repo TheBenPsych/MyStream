@@ -70,7 +70,7 @@ LINEUP = {
         'Racing America',
         'Tennis TV',
         'UEFA.tv',
-        # Follow your teams (Idea Box 28, Ben 2026-11-24): channels that carry or talk about teams' games
+        # More sports channels (added 2026-11-24; the Sports tab and team following are gone, the channels stay)
         'MLB Channel',
         'Scripps Sports Network',
         'Roku Sports Channel',

@@ -46,37 +46,6 @@ data class DeviceReport(
 
     val deviceWord: String get() = if (isTv) "TV" else "phone"
 
-    /** "2 GB memory, 4 cores, Android 9, a Full HD screen at 60 Hz" */
-    fun hardwareLine(): String {
-        val memory = if (memoryGb % 1f == 0f) "${memoryGb.toInt()} GB" else "$memoryGb GB"
-        val screen =
-            when {
-                screenWidth >= 3840 || screenHeight >= 3840 -> "a 4K screen"
-                screenWidth >= 1920 || screenHeight >= 1920 -> "a Full HD screen"
-                screenWidth >= 1280 || screenHeight >= 1280 -> "an HD screen"
-                screenWidth > 0 -> "a ${screenWidth}x$screenHeight screen"
-                else -> null
-            }
-        val refresh = if (maxRefreshHz > 0) " at $maxRefreshHz Hz" else ""
-        return listOfNotNull(
-            "$memory memory",
-            "$cores cores",
-            "Android $androidVersion",
-            screen?.let { it + refresh },
-        ).joinToString(", ")
-    }
-
-    /** "Plays 4K, HDR and HEVC. Doesn't play AV1." */
-    fun playsLine(): String {
-        val all = listOf("4K" to plays4k, "HDR" to hdr, "HEVC" to hevc, "AV1" to av1)
-        val yes = all.filter { it.second }.map { it.first }
-        val no = all.filterNot { it.second }.map { it.first }
-        return listOfNotNull(
-            if (yes.isEmpty()) "Plays HD video" else "Plays ${yes.joinWords()}",
-            if (no.isEmpty()) null else "Doesn't play ${no.joinWords()}",
-        ).joinToString(". ") + "."
-    }
-
     private fun List<String>.joinWords(): String = if (size <= 1) joinToString("") else dropLast(1).joinToString(", ") + " and " + last()
 
     companion object {

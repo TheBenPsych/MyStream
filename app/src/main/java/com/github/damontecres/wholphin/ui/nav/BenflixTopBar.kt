@@ -252,11 +252,6 @@ class ProfileMenuViewModel
             }
         }
 
-        fun switchProfile() {
-            val server = serverRepository.currentServer ?: return
-            setupNavigationManager.navigateTo(SetupDestination.UserList(server))
-        }
-
         /** Signs this profile out of this TV or phone (the password is asked next time) */
         fun signOut() {
             val current = serverRepository.current.value ?: return

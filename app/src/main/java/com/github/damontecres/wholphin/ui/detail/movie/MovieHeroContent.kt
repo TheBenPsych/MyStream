@@ -117,7 +117,6 @@ fun MovieHeroContent(
         } else {
             null
         }
-    val guest = com.github.damontecres.wholphin.services.GuestMode.isActive
     // Glowfin Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
     val watchQuery =
         remember(movie.id) {
@@ -170,17 +169,14 @@ fun MovieHeroContent(
                     off = if (trailer == null) "No trailer for this one yet" else null,
                 ),
             )
-            // Glowfin Guest (ui-17): nothing saved, so no My List
-            if (!guest) {
-                add(
-                    TitleButton(
-                        label = "My List",
-                        icon = if (movie.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
-                        onClick = { actions.setMyList(!movie.favorite) },
-                        note = if (movie.favorite) "On your list" else null,
-                    ),
-                )
-            }
+            add(
+                TitleButton(
+                    label = "My List",
+                    icon = if (movie.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
+                    onClick = { actions.setMyList(!movie.favorite) },
+                    note = if (movie.favorite) "On your list" else null,
+                ),
+            )
             if (!easy) {
                 add(
                     TitleButton(
@@ -212,7 +208,7 @@ fun MovieHeroContent(
     // the other rows (Ask for similar, the collection, the director's other films) sit inside More like this.
     val tabs =
         buildList {
-            if (franchise != null && !guest) {
+            if (franchise != null) {
                 add(
                     TitleTab("Watch order", scrolls = false) { scope ->
                         com.github.damontecres.wholphin.ui.detail.series
@@ -220,7 +216,7 @@ fun MovieHeroContent(
                     },
                 )
             }
-            val askSimilar = !easy && !guest && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())
+            val askSimilar = !easy && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())
             val finish = franchise == null && collection != null && collection.items.size > 1
             val director = !easy && state.fromDirector.isNotEmpty()
             if (state.similar.isNotEmpty() || askSimilar || finish || director) {
@@ -275,7 +271,7 @@ fun MovieHeroContent(
                             .TitleRowName("Cast and crew", scope, top = true)
                         TitleCastRow(scope, state.people, actions.openPerson)
                     }
-                    if (!easy && !guest && reviews.isNotEmpty()) {
+                    if (!easy && reviews.isNotEmpty()) {
                         com.github.damontecres.wholphin.ui.detail.title
                             .TitleRowName("What people said", scope, top = true)
                         com.github.damontecres.wholphin.ui.detail.title

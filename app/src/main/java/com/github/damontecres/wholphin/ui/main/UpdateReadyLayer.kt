@@ -26,7 +26,6 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.OutlinedButtonDefaults
 import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.UpdateChecker
@@ -52,7 +51,7 @@ import javax.inject.Inject
  * shows on Home (right after the logo and Who's watching), never during a show. "Update now" goes
  * straight to the install; the update is usually already downloaded, so it's quick.
  * "Not now" waits a day, and can be pressed twice; after that only "Update now" is offered
- * (Back still closes it until Benflix is opened again). Never on Kids or Guest.
+ * (Back still closes it until Benflix is opened again). Never on Kids.
  */
 @HiltViewModel
 class UpdateReadyViewModel
@@ -142,13 +141,11 @@ fun UpdateReadyLayer(
     val days by UpdateNotice.daysBehind.collectAsState()
     val closed by viewModel.closed.collectAsState()
     val kids by KidsMode.active.collectAsState()
-    val guest by GuestMode.active.collectAsState()
     val wants =
         release != null &&
             days >= DAYS_BEFORE_ASKING &&
             !closed &&
             !kids &&
-            !guest &&
             currentDestination is Destination.Home &&
             !viewModel.snoozed()
     if (!popupTurn("update-ready", BenflixPopups.UPDATE, wants)) return

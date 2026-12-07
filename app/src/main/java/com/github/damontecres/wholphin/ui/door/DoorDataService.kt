@@ -1054,25 +1054,6 @@ class DoorDataService
                 ),
             )
 
-        /** Glowfin Guest Home (ui-17): the newest movies and shows on Tower, from every library this profile sees */
-        suspend fun recentlyAdded(
-            userId: UUID,
-            limit: Int = ROW,
-        ): List<BaseItem> =
-            items(
-                GetItemsRequest(
-                    imageTypeLimit = 1,
-                    userId = userId,
-                    includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-                    recursive = true,
-                    sortBy = listOf(ItemSortBy.DATE_CREATED),
-                    sortOrder = listOf(SortOrder.DESCENDING),
-                    fields = SlimItemFields,
-                    enableUserData = false,
-                    limit = limit,
-                ),
-            )
-
         /**
          * Ben 2026-12-02: everything on Tower that fits [holiday] (see [Holiday]): movies, shows and a show's holiday
          * episodes. Fitting titles come first in a mix that stays the same all day (so posters don't swap under you),

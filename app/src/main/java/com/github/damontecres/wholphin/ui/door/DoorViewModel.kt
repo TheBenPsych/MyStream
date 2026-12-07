@@ -171,7 +171,7 @@ class DoorViewModel
         fun start(door: BenflixDoor?) {
             val userId = serverRepository.currentUser?.id ?: return
             if (door == null && !home) return
-            // Each profile (and Kids, Big kids, Guest) keeps its own rows; picking rows in Settings loads again
+            // Each profile (and Kids) keeps its own rows; picking rows in Settings loads again
             val key = userId to "${KidsMode.level}-${PageRows.changes.intValue}"
             val fresh = System.currentTimeMillis() - loadedAt < REFRESH_MS
             if (this.door == door && loadedFor == key && (fresh || loadJob?.isActive == true)) return
@@ -963,22 +963,6 @@ class DoorViewModel
                         .orEmpty()
                 }
             }
-        }
-
-        /** A "More Comedy" row for one of the genres they picked "More of this" for in setup */
-        private suspend fun moreGenreRow(
-            userId: UUID,
-            order: List<String>,
-            type: BaseItemKind,
-        ) {
-            val genre = hiddenGenresStore.loadMore(userId).randomOrNull()
-            if (genre == null) {
-                remove(MORE_GENRE)
-                return
-            }
-            val items = data.inGenre(userId, type, genre)
-            val name = genre.split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
-            putOrRemove(order, DoorRowData(MORE_GENRE, "More $name", items))
         }
 
         companion object {

@@ -31,7 +31,7 @@ class MusicArrivals
         private var lastAt = 0L
 
         fun check() {
-            if (KidsMode.isActive || GuestMode.isActive) return
+            if (KidsMode.isActive) return
             val now = System.currentTimeMillis()
             if (now - lastAt < CHECK_MS) return
             lastAt = now

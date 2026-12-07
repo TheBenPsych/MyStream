@@ -81,7 +81,6 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.JellyfinUser
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.BenflixIntroState
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
@@ -247,7 +246,7 @@ class RailModel(
     val big: Boolean,
     /** Wide touch screens: no remote to open it, so it stays open with names */
     val alwaysOpen: Boolean,
-    /** The profile panel's lines; null = the picture goes straight to Who's watching (Kids, Guest, Easy) */
+    /** The profile panel's lines; null = the picture goes straight to Who's watching (Kids) */
     val profileItems: List<ProfileMenuItem>?,
     val minutesWatched: Long?,
     val onHome: () -> Unit,
@@ -1059,12 +1058,10 @@ private fun ProfileRailButton(
     modifier: Modifier = Modifier,
 ) {
     val kids by KidsMode.active.collectAsState()
-    val guest by GuestMode.active.collectAsState()
     val shape = RAIL_TILE
     val name =
         when {
             kids -> KidsMode.displayName
-            guest -> "Guest"
             else -> model.user.name.orEmpty()
         }
     // Ben 2026-11-18: no glow on the tucked-away menu while it only holds the focus for a page that's loading

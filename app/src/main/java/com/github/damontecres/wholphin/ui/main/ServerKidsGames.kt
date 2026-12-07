@@ -45,7 +45,6 @@ data class KidsGame(
     /** "everyone", "teen", "grown" or "none" */
     val level: String,
     val kids: Boolean,
-    val big: Boolean,
     /** Switched by hand (not just from its age rating) */
     val chosen: Boolean,
 )
@@ -83,7 +82,6 @@ class KidsGamesViewModel
                                 rating = g.optString("rating", "No rating"),
                                 level = g.optString("level", "none"),
                                 kids = g.optBoolean("kids"),
-                                big = g.optBoolean("big"),
                                 chosen = g.optBoolean("chosen"),
                             )
                         }
@@ -97,11 +95,10 @@ class KidsGamesViewModel
             }
         }
 
-        /** [kids] / [big]: the new switches; [reset] goes back to what the age rating says */
+        /** [kids]: the new switch; [reset] goes back to what the age rating says */
         fun set(
             game: KidsGame,
             kids: Boolean?,
-            big: Boolean?,
             reset: Boolean,
             onDone: (String) -> Unit,
         ) {
@@ -110,7 +107,6 @@ class KidsGamesViewModel
                     try {
                         val body = JSONObject().put("id", game.id).put("reset", reset)
                         kids?.let { body.put("kids", it) }
-                        big?.let { body.put("big", it) }
                         client.postJson("/api/games/kids", body)
                         load()
                         when {
@@ -228,9 +224,9 @@ private fun KidsGamesRows(viewModel: KidsGamesViewModel = hiltViewModel()) {
                 val choices =
                     buildList {
                         // Calm D3 (Ben 2026-12-02): Big kids is gone, so a game is simply on or off for Kids
-                        add("On for Kids" to { viewModel.set(game, kids = true, big = true, reset = false, onDone = done) })
-                        add("Not on Kids" to { viewModel.set(game, kids = false, big = false, reset = false, onDone = done) })
-                        if (game.chosen) add("Follow its age rating" to { viewModel.set(game, null, null, reset = true, onDone = done) })
+                        add("On for Kids" to { viewModel.set(game, kids = true, reset = false, onDone = done) })
+                        add("Not on Kids" to { viewModel.set(game, kids = false, reset = false, onDone = done) })
+                        if (game.chosen) add("Follow its age rating" to { viewModel.set(game, null, reset = true, onDone = done) })
                     }
                 choices.forEach { (label, action) ->
                     Button(

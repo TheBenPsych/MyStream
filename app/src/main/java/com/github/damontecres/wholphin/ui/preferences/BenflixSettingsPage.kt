@@ -46,7 +46,6 @@ import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.advancedPreferences
 import com.github.damontecres.wholphin.preferences.basicPreferences
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.main.ServerSection
 import com.github.damontecres.wholphin.ui.main.ServerToolGroup
@@ -82,15 +81,10 @@ private fun hintFor(
  * Glowfin (S1): the 8 groups in Ben's order (You, Watching, Picture and sound, Look, Family, Phones and TVs,
  * Help, Behind the scenes), built from the same lists the settings search uses, so nothing can go missing.
  */
-private fun buildSections(guest: Boolean): List<SettingsSection> =
+private fun buildSections(): List<SettingsSection> =
     buildList {
         basicPreferences.forEach { group ->
-            val guestHidden =
-                group.title != R.string.benflix_settings_watching &&
-                    group.title != R.string.benflix_settings_help
-            if (guest && guestHidden) {
-                // Glowfin Guest (ui-17): only Watching (subtitles) and Help (how to use)
-            } else if (group.title == R.string.more) {
+            if (group.title == R.string.more) {
                 if (AppPreference.AdvancedSettings in group.preferences) {
                     add(
                         SettingsSection(
@@ -121,14 +115,12 @@ fun BenflixSettingsPage(
 ) {
     val isTv = rememberIsTv()
     val currentUserDto by viewModel.currentUserDto.collectAsState()
-    val guest by GuestMode.active.collectAsState()
-    // Always false for Guest, even on the owner's admin sign-in
-    val isAdmin = !guest && GuestMode.isAdmin(currentUserDto)
+    val isAdmin = currentUserDto?.policy?.isAdministrator == true
     // Get the Server page ready in the background for the admin
     com.github.damontecres.wholphin.ui.main
         .PreloadServerPage(isAdmin)
     val sections =
-        remember(isAdmin, guest) { buildSections(guest).filter { isAdmin || !it.adminOnly } }
+        remember(isAdmin) { buildSections().filter { isAdmin || !it.adminOnly } }
     // An update is ready, so Help says "Update ready" (the update is inside Help)
     val updateAlert =
         com.github.damontecres.wholphin.ui.components

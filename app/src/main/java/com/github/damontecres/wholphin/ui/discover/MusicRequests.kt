@@ -216,13 +216,6 @@ class MusicRequestsViewModel
             }
         }
 
-        fun openSongs(
-            title: String,
-            songs: List<MusicSong>,
-        ) {
-            page.value = MusicPage.Songs(title, songs)
-        }
-
         fun openArtist(artist: MusicArtist) {
             page.value = MusicPage.Artist(artist, null)
             viewModelScope.launch {

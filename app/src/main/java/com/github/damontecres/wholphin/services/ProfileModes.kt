@@ -20,7 +20,6 @@ object ProfileModes {
     /** Turn Kids on or off in memory only (saved with [save] once the switch worked) */
     fun set(kids: Boolean) {
         KidsMode.set(kids)
-        GuestMode.set(false)
         RequestFor.clear()
     }
 
@@ -82,7 +81,6 @@ object ProfileModes {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val kids = prefs.getString(KEY_USER, null) == userId.toString() && prefs.getBoolean(KEY_KIDS, false)
         if (KidsMode.isActive != kids) KidsMode.set(kids)
-        GuestMode.set(false)
         RequestFor.clear()
         Timber.i("Restored profile mode: kids=%s", kids)
     }

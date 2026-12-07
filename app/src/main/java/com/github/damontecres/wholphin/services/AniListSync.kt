@@ -202,7 +202,7 @@ class AniListSync
             durationMs: Long,
         ) {
             if (durationMs <= 0 || positionMs < durationMs * DONE_FRACTION) return
-            if (KidsMode.active.value || GuestMode.isActive) return
+            if (KidsMode.active.value) return
             val userId = serverRepository.currentUser?.id ?: return
             scope.launch {
                 if (currentToken(userId) == null && !mal.isSignedIn(userId)) return@launch
@@ -314,7 +314,7 @@ class AniListSync
             chapter: Int,
         ) {
             if (chapter <= 0 || (anilistId == null && malId == null)) return
-            if (KidsMode.active.value || GuestMode.isActive) return
+            if (KidsMode.active.value) return
             val userId = serverRepository.currentUser?.id ?: return
             val key = "manga-$userId-${anilistId ?: 0}-${malId ?: 0}"
             if (prefs.getInt(key, 0) >= chapter) return

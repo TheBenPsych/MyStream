@@ -149,7 +149,7 @@ const SETUP_WAITING = {
   1: ["Glowfin can tell you when Tower needs this command (this card)", "Anything from the last few updates that said it needs the setup command again"],
   2: ["Safer ebook reading: book pages can't run hidden code", "Other websites can't show Glowfin inside their pages"],
   3: ["Kids accounts in the web browser only see titles rated for kids", "Games in more console folders (like ps1 or fds) play everywhere"],
-  4: ["Kids and Big kids game choices, and the \"Games that didn't start\" list", "Games on more than one disc, and browser play for games made of several files", "Drive health from Scrutiny on the Server page"],
+  4: ["Kids game choices, and the \"Games that didn't start\" list", "Games on more than one disc, and browser play for games made of several files", "Drive health from Scrutiny on the Server page"],
   5: ["The family can ask for music (it waits for Ben's Approve)"],
   6: ["The Lobby: a 3D room in web Glowfin to watch together, chat and play pool"],
   7: ["TVs find Tower on the Wi-Fi by themselves, even after Tower's address changes"],
@@ -481,7 +481,7 @@ PAGES.booklists = (el) => {
 };
 
 // ---------- Kids ratings: kids-looking titles with no rating (Redesign 2, section 11) ----------
-// Kids and Big kids leave out anything with no rating, so some kids shows and anime never showed up. This lists the
+// Kids leaves out anything with no rating, so some kids shows and anime never showed up. This lists the
 // family, kids and animation movies and shows with no rating, so each can be given one in one place (it's locked so
 // Jellyfin doesn't take it away again).
 const KIDS_MOVIE_RATINGS = ["G", "PG", "PG-13", "R"];
@@ -516,7 +516,7 @@ PAGES.kidsratings = (el) => {
   draw();
 };
 
-// ---------- Kids games (Idea Box 24): which games Kids and Big kids get ----------
+// ---------- Kids games (Idea Box 24): which games Kids get ----------
 // Games rated E start on for Kids. Games with no rating start off (listed first), so they
 // can be switched on here. Tower keeps the choices, so every TV, phone and browser follows them.
 // Calm D3 (Ben 2026-12-02): Big kids is gone, so a game is simply on or off for Kids
@@ -538,7 +538,7 @@ PAGES.kidsgames = (el) => {
         const choices = [{ value: "both", label: "On for Kids" }, { value: "off", label: "Not on Kids" }];
         if (g.chosen) choices.push({ value: "reset", label: "Follow its age rating" });
         B.dropdown(b, choices, null, (v) => B.busy(b, async () => {
-          const body = v === "reset" ? { id: g.id, reset: true } : { id: g.id, kids: v === "both", big: v !== "off" };
+          const body = v === "reset" ? { id: g.id, reset: true } : { id: g.id, kids: v === "both" };
           await call("POST", "api/games/kids", body);
           await load();
           return v === "reset" ? `${g.name} follows its age rating again.` : v === "both" ? `${g.name} is on for Kids.` : `${g.name} is off for Kids.`;

@@ -13,7 +13,6 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.SeerrServerRepository
 import com.github.damontecres.wholphin.services.SeerrService
@@ -86,10 +85,10 @@ class RequestReadyService
 
         private val _onTheWay = MutableStateFlow<List<OnTheWay>>(emptyList())
 
-        /** Your requests still on the way, newest first (empty for Kids and Guest) */
+        /** Your requests still on the way, newest first (empty for Kids) */
         val onTheWay: StateFlow<List<OnTheWay>> = _onTheWay
 
-        /** Your arrived requests, newest first (empty for Kids and Guest) */
+        /** Your arrived requests, newest first (empty for Kids) */
         val ready: StateFlow<List<Ready>> = _ready
 
         private val lock = Mutex()
@@ -124,7 +123,7 @@ class RequestReadyService
         /** Looks again, unless it looked in the last [minGapMs] */
         suspend fun refresh(minGapMs: Long = 60_000L) {
             val id = seerrUserId ?: return
-            if (KidsMode.isActive || GuestMode.isActive) return
+            if (KidsMode.isActive) return
             lock.withLock {
                 if (System.currentTimeMillis() - lastCheck < minGapMs) return
                 if (!seerrService.active.first()) return

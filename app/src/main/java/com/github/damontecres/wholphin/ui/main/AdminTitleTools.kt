@@ -60,9 +60,7 @@ class AdminTitleViewModel
         private val navigationManager: com.github.damontecres.wholphin.services.NavigationManager,
     ) : ViewModel() {
         val isAdmin: Boolean
-            get() =
-                com.github.damontecres.wholphin.services.GuestMode
-                    .isAdmin(serverRepository.currentUserDto)
+            get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
 
         /** File details to show (title to text) */
         private val _details = MutableStateFlow<Pair<String, String>?>(null)

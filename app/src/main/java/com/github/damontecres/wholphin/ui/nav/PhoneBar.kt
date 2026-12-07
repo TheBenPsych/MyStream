@@ -297,12 +297,12 @@ fun PhoneMorePage(
     showSearch: Boolean,
     showRequests: Boolean,
     requestsNote: String?,
-    /** Glowfin (ui-17): Kids and Guest have no My List here */
+    /** Glowfin (ui-17): Kids have no My List here */
     showMyList: Boolean = true,
     user: JellyfinUser,
     userImageUrl: String?,
     userName: String,
-    /** Tapping your picture opens the Me page (Settings, Help and the rest live there). Null = Kids/Guest */
+    /** Tapping your picture opens the Me page (Settings, Help and the rest live there). Null = Kids */
     onMe: (() -> Unit)?,
     /** Ben 2026-11-18 (approved update-button-1): Update is the first line when a new version is ready */
     onUpdate: (() -> Unit)? = null,

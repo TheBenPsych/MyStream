@@ -315,20 +315,6 @@ class MusicLibrary
                 ),
             )
 
-        /** The songs you played last, newest first (Recently played) */
-        suspend fun recentlyPlayedSongs(limit: Int): List<BaseItem> =
-            items(
-                GetItemsRequest(
-                    includeItemTypes = listOf(BaseItemKind.AUDIO),
-                    recursive = true,
-                    filters = listOf(ItemFilter.IS_PLAYED),
-                    sortBy = listOf(ItemSortBy.DATE_PLAYED),
-                    sortOrder = listOf(SortOrder.DESCENDING),
-                    fields = SongListFields,
-                    limit = limit,
-                ),
-            )
-
         /** Music search: songs, albums, artists and playlists whose name has [term] */
         suspend fun search(
             term: String,

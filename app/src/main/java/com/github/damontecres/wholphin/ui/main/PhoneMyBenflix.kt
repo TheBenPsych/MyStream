@@ -68,14 +68,13 @@ fun PhoneMyBenflixHeader(
     name: String,
     userImageUrl: String?,
     kids: Boolean,
-    guest: Boolean,
     onClickParents: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showRemote by remember { mutableStateOf(false) }
     if (showRemote) PhoneRemoteDialog(onDismiss = { showRemote = false })
     var showQuickConnect by remember { mutableStateOf(false) }
-    if (showQuickConnect && !guest) {
+    if (showQuickConnect) {
         com.github.damontecres.wholphin.ui.preferences
             .BenflixQuickConnect(onDismiss = { showQuickConnect = false })
     }
@@ -133,16 +132,15 @@ fun PhoneMyBenflixHeader(
             if (!kids) {
                 RoundButton(R.string.fa_mobile_screen, "TV remote") { showRemote = true }
             }
-            if (!kids && !guest) {
+            if (!kids) {
                 RoundButton(R.string.fa_user_shield, "Parents", onClickParents)
             }
-            // Sign another TV or phone in with the code it shows (not for Guest: it would sign
-            // the visitor's phone in as the owner)
-            if (!kids && !guest) {
+            // Sign another TV or phone in with the code it shows
+            if (!kids) {
                 RoundButton(R.string.fa_link, stringResource(R.string.quick_connect)) { showQuickConnect = true }
             }
             // Keeps the buttons the same size as with four
-            repeat(4 - listOf(true, !kids, !kids && !guest, !kids && !guest).count { it }) { Spacer(Modifier.weight(1f)) }
+            repeat(4 - listOf(true, !kids, !kids, !kids).count { it }) { Spacer(Modifier.weight(1f)) }
         }
         if (menu.libraries.isNotEmpty()) {
             TileGrid(stringResource(R.string.phone_browse), menu.libraries)

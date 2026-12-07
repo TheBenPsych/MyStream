@@ -47,11 +47,6 @@ object ChannelPrefs {
     /** Shows the person asked to be reminded about (Live TV "Remind me"), on this device only */
     val reminders: StateFlow<List<ChannelReminder>> = _reminders
 
-    fun hasReminder(
-        key: String,
-        startMs: Long,
-    ) = _reminders.value.any { it.key == key && it.startMs == startMs }
-
     fun toggleReminder(reminder: ChannelReminder) {
         val now = System.currentTimeMillis()
         val kept = _reminders.value.filter { it.startMs > now - REMINDER_KEEP_MS }
@@ -99,9 +94,6 @@ object ChannelPrefs {
         save(REMINDERS, _reminders.value.map { it.encode() })
     }
 
-    /** The saved settings file (null before [load]) */
-    fun prefsOrNull(): SharedPreferences? = prefs
-
     /** Called once when the app starts */
     fun load(context: Context) {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -114,8 +106,6 @@ object ChannelPrefs {
         val now = System.currentTimeMillis()
         _reminders.value = read(p, REMINDERS).mapNotNull { ChannelReminder.decode(it) }.filter { it.startMs > now - REMINDER_KEEP_MS }
     }
-
-    fun isFavourite(key: String) = key in _favourites.value
 
     fun toggleFavourite(key: String) {
         val now = _favourites.value

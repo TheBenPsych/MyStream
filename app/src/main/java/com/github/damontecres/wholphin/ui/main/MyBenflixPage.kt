@@ -28,7 +28,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.HomeItemFields
@@ -86,8 +85,8 @@ class MyBenflixViewModel
         fun load() {
             viewModelScope.launch(WholphinDispatchers.IO) {
                 val userId = serverRepository.currentUser?.id ?: return@launch
-                // Kids, Big kids and Guest each keep their own saved rows, so no grown-up lists flash up
-                val rowsKey = "$userId-${KidsMode.level}-${GuestMode.isActive}"
+                // Kids each keep their own saved rows, so no grown-up lists flash up
+                val rowsKey = "$userId-${KidsMode.level}-false"
 
                 suspend fun safe(block: suspend () -> List<BaseItem>): List<BaseItem> =
                     try {
@@ -136,7 +135,7 @@ class MyBenflixViewModel
                             HubRow(
                                 REQUESTS_ROW,
                                 safe {
-                                    if (KidsMode.isActive || GuestMode.isActive) return@safe emptyList()
+                                    if (KidsMode.isActive) return@safe emptyList()
                                     // Look again (at most once a minute), then the red number goes since you're here
                                     requestReady.refresh()
                                     requestReady.markAllSeen()
@@ -236,8 +235,6 @@ fun MyBenflixPage(
         val name =
             if (kids) {
                 KidsMode.displayName
-            } else if (GuestMode.isActive) {
-                "Guest"
             } else {
                 user?.name.orEmpty()
             }
@@ -257,18 +254,15 @@ fun MyBenflixPage(
                         name = name.orEmpty(),
                         userImageUrl = if (kids) null else user?.let { remember(it.id) { viewModel.userImageUrl(it.id) } },
                         kids = kids,
-                        guest = GuestMode.isActive,
                         onClickParents = { showParentPin = true },
                     )
-                    if (!GuestMode.isActive) {
-                        Button(
-                            onClick = { viewModel.navigationManager.navigateTo(WatchHistoryPage) },
-                            scale = ButtonDefaults.scale(focusedScale = 1f),
-                        ) {
-                            Text("Watch history")
-                        }
+                    Button(
+                        onClick = { viewModel.navigationManager.navigateTo(WatchHistoryPage) },
+                        scale = ButtonDefaults.scale(focusedScale = 1f),
+                    ) {
+                        Text("Watch history")
                     }
-                    if (!GuestMode.isActive && !KidsMode.isActive) {
+                    if (!KidsMode.isActive) {
                         WeekWatchingCard()
                         MonthStatsCard()
                         com.github.damontecres.wholphin.ui.music
@@ -306,8 +300,6 @@ fun MyBenflixPage(
                         name =
                             if (kids) {
                                 KidsMode.displayName
-                            } else if (GuestMode.isActive) {
-                                "Guest"
                             } else {
                                 it.name
                             },
@@ -326,8 +318,6 @@ fun MyBenflixPage(
                         text =
                             if (kids) {
                                 KidsMode.displayName
-                            } else if (GuestMode.isActive) {
-                                "Guest"
                             } else {
                                 user?.name.orEmpty()
                             },
@@ -339,10 +329,10 @@ fun MyBenflixPage(
             }
             val userDto by viewModel.serverRepository.currentUserDtoFlow.collectAsState(null)
             // Benflix: get the Server page ready in the background for the admin
-            PreloadServerPage(isAdmin = GuestMode.isAdmin(userDto) && !kids)
+            PreloadServerPage(isAdmin = (userDto?.policy?.isAdministrator == true) && !kids)
             // Approved redesign: My watching is only your own watching. Server lives in the profile menu,
             // and Parental controls, AniList and MyAnimeList live in Settings. Wrapped = December pop-up + this button.
-            if (!kids && !GuestMode.isActive) {
+            if (!kids) {
                 Button(
                     onClick = { BenflixWrappedButton.press() },
                     modifier = Modifier.padding(start = 8.dp),
@@ -352,17 +342,15 @@ fun MyBenflixPage(
                 }
             }
             // Watch history (Ben 2026-11-21): everything watched, newest first. Hold a poster to mark it not watched.
-            if (!GuestMode.isActive) {
-                Button(
-                    onClick = { viewModel.navigationManager.navigateTo(WatchHistoryPage) },
-                    modifier = Modifier.padding(start = 8.dp),
-                    scale = ButtonDefaults.scale(focusedScale = 1f),
-                ) {
-                    Text("Watch history")
-                }
+            Button(
+                onClick = { viewModel.navigationManager.navigateTo(WatchHistoryPage) },
+                modifier = Modifier.padding(start = 8.dp),
+                scale = ButtonDefaults.scale(focusedScale = 1f),
+            ) {
+                Text("Watch history")
             }
             // Benflix: this month so far
-            if (!GuestMode.isActive && !KidsMode.isActive) {
+            if (!KidsMode.isActive) {
                 // Benflix redesign (My watching): this week's big number and door bar, then this month
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(start = 8.dp)) {
                     WeekWatchingCard(Modifier.weight(1f, fill = false))

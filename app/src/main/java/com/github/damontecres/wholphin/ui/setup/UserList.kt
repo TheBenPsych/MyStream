@@ -228,7 +228,7 @@ fun UserList(
 }
 
 /**
- * Kids, Big kids and Guest: a little smaller than the grown-ups, pushed down so every name sits on
+ * Kids: a little smaller than the grown-ups, pushed down so every name sits on
  * the same line as the grown-ups' names.
  */
 @Composable
@@ -330,7 +330,7 @@ private fun AddSomeoneCard(onClick: () -> Unit) {
     }
 }
 
-/** How big the Kids, Big kids and Guest pictures are next to the grown-ups' */
+/** How big the Kids pictures are next to the grown-ups' */
 private const val SMALL_TILE = 0.78f
 
 /** A quiet text link on Who's watching that lights up when focused */

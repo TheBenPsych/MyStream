@@ -54,53 +54,6 @@ internal data class SideList(
     val short: String? = null,
 )
 
-/**
- * The frame the Music and Books request tabs use. Glowfin R1 (Ben 2026-11-18): the lists are chips across
- * the top (TV, phone and browser alike), and [wall] below draws the one you picked. OK or a tap picks;
- * moving along the chips only moves, so nothing loads as you pass. Your requests and Waiting for you live on
- * the page's top line and the Your requests tab now, so [yoursCount], [waitingCount], [searchLabel] and
- * [extraSide] are only kept for the callers. Search on the top line runs [onSearch].
- */
-@Suppress("UNUSED_PARAMETER")
-@Composable
-internal fun RequestSideFrame(
-    isTv: Boolean,
-    lists: List<SideList>,
-    picked: String,
-    onPick: (String) -> Unit,
-    yoursCount: Int,
-    waitingCount: Int?,
-    onSearch: () -> Unit,
-    loading: Boolean,
-    wall: @Composable (Modifier) -> Unit,
-    phoneTop: @Composable () -> Unit = {},
-    searchLabel: String = "Search to ask for anything",
-    extraSide: LazyListScope.() -> Unit = {},
-    extraChips: LazyListScope.() -> Unit = {},
-    phoneWall: Boolean = true,
-    phoneAlt: @Composable (Modifier) -> Unit = {},
-) {
-    OnRequestsSearch(onSearch)
-    Column(Modifier.fillMaxSize()) {
-        if (!isTv) {
-            phoneTop()
-            if (!phoneWall) {
-                phoneAlt(Modifier.fillMaxWidth().weight(1f))
-                return@Column
-            }
-        }
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        ) {
-            if (loading && lists.isEmpty()) item(key = "chip-loading") { RequestsChip("Loading…", false, {}) }
-            items(lists, key = { "chip-${it.key}" }) { l -> RequestsChip(l.title, picked == l.key, { onPick(l.key) }) }
-            extraChips()
-        }
-        wall(Modifier.fillMaxWidth().weight(1f))
-    }
-}
-
 /** The end of a list: "4 more are already on Benflix ›" (owned titles never show in the lists themselves) */
 @Composable
 internal fun OwnedMoreButton(

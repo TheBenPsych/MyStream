@@ -67,21 +67,6 @@ object MusicPlaceNav {
     }
 }
 
-/** A page that belongs to Music: the door, its lists, Up next, and album, artist, playlist and song pages */
-fun Destination.isMusicPage(): Boolean =
-    this is Destination.MusicDoor ||
-        this is Destination.MusicList ||
-        this is Destination.MusicUpNext ||
-        (
-            this is Destination.MediaItem &&
-                (
-                    type == BaseItemKind.MUSIC_ALBUM ||
-                        type == BaseItemKind.MUSIC_ARTIST ||
-                        type == BaseItemKind.PLAYLIST ||
-                        type == BaseItemKind.AUDIO
-                )
-        )
-
 @HiltViewModel
 class MusicPlacesViewModel
     @Inject

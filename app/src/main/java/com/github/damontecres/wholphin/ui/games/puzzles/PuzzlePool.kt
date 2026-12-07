@@ -2,7 +2,6 @@ package com.github.damontecres.wholphin.ui.games.puzzles
 
 import android.content.Context
 import com.github.damontecres.wholphin.data.ServerRepository
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -168,7 +167,6 @@ class PuzzlePool
         /** Who the saved best scores belong to: this account, Kids or a guest */
         fun profileKey(): String =
             when {
-                GuestMode.isActive -> "guest"
                 KidsMode.isActive -> "kids"
                 else -> serverRepository.currentUser?.id?.toString() ?: "guest"
             }

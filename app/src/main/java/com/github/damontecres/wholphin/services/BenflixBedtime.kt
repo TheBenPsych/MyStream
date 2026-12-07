@@ -217,16 +217,6 @@ object BenflixBedtime {
         bedtimeHour = if (hour in BEDTIME_HOURS) hour else DEFAULT_BEDTIME_HOUR
     }
 
-    /** Sets this TV's bedtime: one of [BEDTIME_HOURS] */
-    fun setBedtimeHour(
-        context: Context,
-        hour: Int,
-    ) {
-        val value = if (hour in BEDTIME_HOURS) hour else DEFAULT_BEDTIME_HOUR
-        context.getSharedPreferences(DEVICE_FILE, Context.MODE_PRIVATE).edit { putInt(BEDTIME_HOUR_KEY, value) }
-        bedtimeHour = value
-    }
-
     /** "9 PM" */
     fun label(hour: Int = bedtimeHour): String =
         when {

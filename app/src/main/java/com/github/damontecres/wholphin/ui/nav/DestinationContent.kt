@@ -507,10 +507,8 @@ fun DestinationContent(
 
         Destination.Requests -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-            if (com.github.damontecres.wholphin.services.KidsMode.isActive ||
-                com.github.damontecres.wholphin.services.GuestMode.isActive
-            ) {
-                // Benflix safety: Requests checks for itself, so Kids and Guest never reach it by any route
+            if (com.github.damontecres.wholphin.services.KidsMode.isActive) {
+                // Benflix safety: Requests checks for itself, so Kids never reach it by any route
                 Text(
                     text = "Ask a grown-up to ask for something new.",
                     color = MaterialTheme.colorScheme.onSurface,
@@ -535,17 +533,8 @@ fun DestinationContent(
 
         Destination.MyBenflix -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-            if (com.github.damontecres.wholphin.services.GuestMode.isActive) {
-                // Benflix safety: Guest never sees anyone's watching history
-                Text(
-                    text = "Nothing you watch as Guest is saved, so there's no history here.",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = modifier,
-                )
-            } else {
-                com.github.damontecres.wholphin.ui.main
-                    .MyBenflixPage(modifier)
-            }
+            com.github.damontecres.wholphin.ui.main
+                .MyBenflixPage(modifier)
         }
 
         is Destination.GenreHub -> {
@@ -644,30 +633,13 @@ fun DestinationContent(
 
         Destination.ServerStatus -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-            if (com.github.damontecres.wholphin.services.GuestMode.isActive) {
-                // Benflix: the Server page is never open to Guest, whoever's sign-in it borrows
-                Text(
-                    text = "The Server page isn't available for Guest.",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = modifier,
-                )
-            } else {
-                com.github.damontecres.wholphin.ui.main
-                    .ServerStatusPage(modifier)
-            }
+            com.github.damontecres.wholphin.ui.main
+                .ServerStatusPage(modifier)
         }
 
         Destination.UpdateApp -> {
-            if (com.github.damontecres.wholphin.services.GuestMode.isActive) {
-                Text(
-                    text = "Updates can be installed by the owner, not Guest.",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = modifier,
-                )
-            } else {
-                com.github.damontecres.wholphin.ui.setup
-                    .HelpAndUpdatesPage(preferences, modifier)
-            }
+            com.github.damontecres.wholphin.ui.setup
+                .HelpAndUpdatesPage(preferences, modifier)
         }
 
         Destination.License -> {

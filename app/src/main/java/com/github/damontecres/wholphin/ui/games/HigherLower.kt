@@ -50,7 +50,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.github.damontecres.wholphin.data.ServerRepository
-import com.github.damontecres.wholphin.services.GuestMode
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.games.puzzles.LocalPuzzleAccent
@@ -329,10 +328,8 @@ class HigherLowerViewModel
         fun best(m: HigherLowerMode = HigherLowerMode.IMDB): Int = prefs.getInt(bestKey(m), 0)
 
         private fun bestKey(m: HigherLowerMode): String {
-            // Guest scores are kept apart from the owner's, like the Movie riddle
             val profile =
                 when {
-                    GuestMode.isActive -> "guest"
                     KidsMode.isActive -> "kids"
                     else -> serverRepository.currentUser?.id?.toString() ?: "guest"
                 }

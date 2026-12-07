@@ -920,7 +920,7 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
     scores: B.tpStrip(scores),
     strip: B.tpStrip([audio ? [audio] : null, directors.length ? ["Director", directors.join(", "), true] : null]),
     tabs: [
-      { name: "Watch order", id: "tpWatch", html: "", skip: !!B.me.guest },
+      { name: "Watch order", id: "tpWatch", html: "" },
       { name: "Cast", id: "tpCast", html: B.peopleRow(it), under: "tpOverview" },
       { name: "Reviews", id: "tpReviews", under: "tpOverview", load: (pane) => B.reviewsRow(pane, it, "movie", nav) },
       { name: "More like this", id: "below", load: async (pane) => {
@@ -1078,7 +1078,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
       // Calm (batch 5): the seasons are plain words on one line, the episode groups of a long season at its end
       { name: "Episodes", id: "tpEpisodes", keep: true, html: `<div class="seasons" id="seasons">${seasons.map((s) => `<button class="chip ${s.Id === seasonId ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-season="${s.Id}" ${seasonSeen(s).say ? `title="${seasonSeen(s).say}"` : ""}>${esc(s.IndexNumber === 0 ? "Specials" : s.Name)}${seasonSeen(s).pct ? `<i class="seen"><i style="width:${seasonSeen(s).pct}%"></i></i>` : ""}</button>`).join("")}${calm ? `<span class="tp-gsep" aria-hidden="true"></span><span class="tp-groups" id="groups"></span>` : ""}</div>
         ${calm ? "" : `<div class="seasons" id="groups"></div>`}<div id="eps">${B.spinner("list")}</div><div id="story"></div>${calm ? "" : `<div id="bonus"></div>`}` },
-      { name: "Watch order", id: "tpWatch", html: "", skip: !!B.me.guest },
+      { name: "Watch order", id: "tpWatch", html: "" },
       { name: "Bonus", id: "tpBonus", html: `<div id="bonus"></div>`, skip: !calm },
       { name: "Cast", id: "tpCast", html: B.peopleRow(it), under: "tpOverview" },
       { name: "Characters and voices", id: "tpChars", under: "tpOverview", skip: !calm },

@@ -511,9 +511,7 @@ fun NavDrawer(
     hiltViewModel<RequestsBadgeViewModel>(key = "requests-badge-${user.id}")
     val requestsWaiting by RequestsWaiting.count.collectAsState()
     val kids by KidsMode.active.collectAsState()
-    val guest by com.github.damontecres.wholphin.services.GuestMode.active
-        .collectAsState()
-    val easy = kids || guest
+    val easy = kids
     val updateAlert =
         com.github.damontecres.wholphin.ui.components
             .rememberUpdateAlert()
@@ -537,7 +535,7 @@ fun NavDrawer(
     }
     val onClickProfile = {
         if (easy) {
-            // Kids, Guest and Easy mode: the picture goes straight to Who's watching
+            // Kids: the picture goes straight to Who's watching
             viewModel.navigateToSetup(SetupDestination.UserList(server))
         } else {
             menuViewModel.load()
@@ -674,13 +672,10 @@ fun NavDrawer(
             .load(context)
     }
     val railDoors =
-        remember(kids, guest) {
+        remember(kids) {
             when {
                 // Glowfin K1 (ui-17): Kids gets Home, Movies, Shows and Games only
                 kids -> com.github.damontecres.wholphin.ui.main.KidsDoors
-
-                // Guest: Search, Home, Movies, Shows and Anime
-                guest -> listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS)
 
                 // Anime isn't in this list: it has its own spot just under Shows (showAnime)
                 else -> BenflixDoor.entries.filter { it != BenflixDoor.ANIME }
@@ -754,8 +749,8 @@ fun NavDrawer(
             PhoneMorePage(
                 doors = railDoors.filter { it !in tabDoors },
                 showSearch = !kids,
-                showRequests = !kids && !guest,
-                showMyList = !kids && !guest,
+                showRequests = !kids,
+                showMyList = !kids,
                 requestsNote =
                     when {
                         requestsWaiting > 0 -> "$requestsWaiting waiting"
@@ -767,7 +762,6 @@ fun NavDrawer(
                 userName =
                     when {
                         kids -> KidsMode.displayName
-                        guest -> "Guest"
                         else -> user.name.orEmpty()
                     },
                 onUpdate =
@@ -966,7 +960,7 @@ fun NavDrawer(
             destination = destination,
             doors = railDoors,
             showSearch = !kids,
-            showRequests = !kids && !guest,
+            showRequests = !kids,
             showSettings = !kids,
             requestsCount = if (requestsWaiting > 0) requestsWaiting else readyCount,
             user = user,

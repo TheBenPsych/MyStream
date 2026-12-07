@@ -196,7 +196,7 @@ class SearchViewModel
 
         private val _musicAsk = MutableStateFlow<List<SearchMusicAsk>>(emptyList())
 
-        /** Benflix: songs and albums that aren't on Benflix yet, for the Ask for it door (every profile but Kids and Guest) */
+        /** Benflix: songs and albums that aren't on Benflix yet, for the Ask for it door (every profile but Kids) */
         val musicAsk: StateFlow<List<SearchMusicAsk>> = _musicAsk
 
         /** A short line after asking for music, shown as a toast */
@@ -204,9 +204,7 @@ class SearchViewModel
 
         // Ben 2026-11-15: every account but Kids can ask (family asks wait for Ben's yes). Guest borrows the owner's
         // sign-in, so it would skip Ben's yes: no asking there.
-        private fun canAskForMusic(): Boolean =
-            !KidsMode.isActive &&
-                !com.github.damontecres.wholphin.services.GuestMode.isActive
+        private fun canAskForMusic(): Boolean = !KidsMode.isActive
 
         private val musicAdmin: Boolean get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
 

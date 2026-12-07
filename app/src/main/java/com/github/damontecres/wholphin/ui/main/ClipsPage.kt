@@ -356,12 +356,6 @@ class ClipsViewModel
             nextId = null
         }
 
-        fun toggleMute() {
-            val muted = !_state.value.muted
-            _state.update { it.copy(muted = muted) }
-            player?.volume = if (muted) 0f else 1f
-        }
-
         fun playMovie(clip: Clip) {
             pause()
             // Movies start right away; for a show, its page lets you pick where to start

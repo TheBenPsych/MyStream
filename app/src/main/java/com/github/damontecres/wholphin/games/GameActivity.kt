@@ -1967,7 +1967,7 @@ class GameActivity : ComponentActivity() {
         const val EXTRA_USER = "user"
         const val EXTRA_COVER = "cover"
 
-        /** Kids tile on, and whether it's Big kids (the game runs in its own process, where Kids is otherwise off) */
+        /** Kids tile on (the game runs in its own process, where Kids is otherwise off) */
         const val EXTRA_KIDS = "kids"
         private const val PREFS = "game_player"
         private const val BACK_HOLD_MS = 700L

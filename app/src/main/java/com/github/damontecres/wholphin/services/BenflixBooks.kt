@@ -558,13 +558,6 @@ class BenflixBooks
             index: Int? = null,
         ): String = url("/api/books/file/$id" + (index?.let { "/$it" } ?: ""))!!
 
-        suspend fun whatNext(id: String): List<BookTile> =
-            helper
-                .getJson("/api/books/next/" + Uri.encode(id))
-                .optJSONArray("picks")
-                .objects()
-                .map(::tile)
-
         /** Idea Box 29: the other way of this book (ebook or audiobook) jumps to where you are in this one */
         suspend fun handoff(id: String) {
             helper.postJson("/api/books/handoff/" + Uri.encode(id))
@@ -996,10 +989,6 @@ class BenflixBooks
 
         suspend fun mangaRetry(id: String) {
             helper.postJson("/api/books/manga/requests/" + Uri.encode(id) + "/retry")
-        }
-
-        suspend fun mangaForget(id: String) {
-            helper.deleteJson("/api/books/manga/requests/" + Uri.encode(id))
         }
 
         /** An AniList manga as a cover card ("al:<number>"), with its year and AniList score as the small line */

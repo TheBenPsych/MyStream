@@ -283,7 +283,7 @@ SETUP_VERSION = 24
 _games = {}  # RomM id -> (platform folder, file name)
 _tokens = {}  # Jellyfin token -> (time it was checked, account id, is admin)
 _names = {}  # Jellyfin account id -> the profile's name (for "asked by")
-_kids_big = {}  # Jellyfin kids account id -> True when its max rating is PG-13 / TV-14 ("Big kids")
+_kids_big = {}  # Jellyfin kids account id -> True when its Jellyfin max rating is PG-13 / TV-14 (movies and shows)
 _lock = threading.Lock()
 # Benflix silent updates: when someone last used the helper (anything but the quick health checks), so Tower's
 # hourly self-update can wait until nobody is using Benflix
@@ -342,7 +342,7 @@ def check_signed_in(token):
     if not user_id:
         raise HelperError(502, "Jellyfin didn't say who you are.")
     is_admin = bool(policy.get("IsAdministrator"))
-    # Big kids: a kids account Jellyfin lets watch PG-13 / TV-14 (rating score 13 or more) also gets Teen games
+    # A kids account Jellyfin lets watch PG-13 / TV-14 (rating score 13 or more) gets those movies and shows too
     try:
         big = is_kids and int(policy.get("MaxParentalRating") or 0) >= 13
     except (TypeError, ValueError):
@@ -352,10 +352,6 @@ def check_signed_in(token):
         now = time.time()
         for old in [t for t, k in _tokens.items() if now - k[0] > 10 * TOKEN_MEMORY_S]:
             del _tokens[old]
-        if big:
-            _big_users.add(user_id)
-        else:
-            _big_users.discard(user_id)
         _tokens[token] = (time.time(), user_id, is_admin, is_kids)
         _kids_big[user_id] = big
         _names[user_id] = str(user.get("Name") or "")
@@ -641,7 +637,7 @@ KIDS_OK = {"E", "EC", "E10", "E10+", "EVERYONE", "EVERYONE10+", "3", "7", "A", "
 KIDS_NO = {"T", "M", "AO", "TEEN", "MATURE", "ADULTSONLY", "12", "16", "18", "B", "C", "D", "Z", "USK12", "USK16", "USK18", "RP"}
 
 
-# Big kids (like PG-13 / TV-14 for movies) may also play these: ESRB E10+ and Teen, PEGI 12, CERO B, USK 12
+# Teen-rated games (shown as "teen" on the Server page; off for Kids unless switched on): ESRB E10+ and Teen, PEGI 12, CERO B, USK 12
 TEEN_OK = {"E10", "E10+", "EVERYONE10+", "T", "TEEN", "12", "B", "USK12"}
 GROWN_UP = {"M", "AO", "MATURE", "ADULTSONLY", "16", "18", "C", "D", "Z", "USK16", "USK18"}
 
@@ -681,15 +677,7 @@ def kids_safe(g):
     return rating_level(g) == "everyone"
 
 
-def bigkids_safe(g):
-    """Big kids: everything Kids gets, plus E10+ and Teen games (or what Ben chose)"""
-    choice = kids_choices().get(str(g.get("id")))
-    if choice is not None:
-        return bool(choice.get("kids") or choice.get("big"))
-    return rating_level(g) in ("everyone", "teen")
-
-
-# Ben's own choices from the Server page, kept with the saves: {"<game id>": {"kids": bool, "big": bool}}
+# Ben's own choices from the Server page, kept with the saves: {"<game id>": {"kids": bool}} (old files may also hold "big", ignored)
 KIDS_CHOICES = os.path.join(SAVES, ".benflix", "kids-games.json")
 _kids_choices = None
 
@@ -705,22 +693,18 @@ def kids_choices():
     return _kids_choices
 
 
-def set_kids_choice(game_id, kids=None, big=None, reset=False):
-    """Server page: switches one game on or off for Kids / Big kids (reset = back to its age rating)"""
+def set_kids_choice(game_id, kids=None, reset=False):
+    """Server page: switches one game on or off for Kids (reset = back to its age rating)"""
     choices = dict(kids_choices())
     key = str(int(game_id))
     if reset:
         choices.pop(key, None)
     else:
         now = dict(choices.get(key) or {})
+        now.pop("big", None)
         if kids is not None:
             now["kids"] = bool(kids)
-            if kids:
-                now["big"] = True  # anything fine for Kids is fine for Big kids too
-        if big is not None:
-            now["big"] = bool(big) or bool(now.get("kids"))
         now.setdefault("kids", False)
-        now.setdefault("big", bool(now["kids"]))
         choices[key] = now
     os.makedirs(os.path.dirname(KIDS_CHOICES), exist_ok=True)
     tmp = KIDS_CHOICES + ".tmp"
@@ -733,7 +717,7 @@ def set_kids_choice(game_id, kids=None, big=None, reset=False):
 
 
 def kids_games_list():
-    """Server page: every game, its age rating, and whether Kids and Big kids get it"""
+    """Server page: every game, its age rating, and whether Kids get it"""
     load_games()
     out = []
     with _lock:
@@ -749,7 +733,6 @@ def kids_games_list():
                 "rating": ", ".join(sorted(age_ratings(g))) or "No rating",
                 "level": level,
                 "kids": kids_safe(g),
-                "big": bigkids_safe(g),
                 "chosen": choice is not None,
             }
         )
@@ -813,8 +796,6 @@ def clear_game_problems(game_id=None):
 
 
 _kids_ids = set()  # games a kids account may download, filled by load_games()
-_bigkids_ids = set()  # and a Big kids account
-_big_users = set()  # Jellyfin accounts that are Big kids
 _raw_games = []  # RomM's own list, for the Server page
 
 
@@ -990,7 +971,6 @@ def load_games():
                     "year": release_year(g),
                     "genres": genres_of(g),
                     "kids": kids_safe(g),
-                    "bigkids": bigkids_safe(g),
                     "rating": rating_of(g),
                     "players": players_of(g),
                 }
@@ -999,10 +979,6 @@ def load_games():
                 _kids_ids.add(g["id"])
             else:
                 _kids_ids.discard(g["id"])
-            if bigkids_safe(g):
-                _bigkids_ids.add(g["id"])
-            else:
-                _bigkids_ids.discard(g["id"])
         _raw_games[:] = games
     return {
         "consoles": [
@@ -1962,9 +1938,8 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/games":
                 games = load_games()
                 if is_kids:
-                    field = "bigkids" if user_id in _big_users else "kids"
                     games["consoles"] = [
-                        dict(c, games=[x for x in c["games"] if x[field]]) for c in games["consoles"]
+                        dict(c, games=[x for x in c["games"] if x["kids"]]) for c in games["consoles"]
                     ]
                     games["consoles"] = [c for c in games["consoles"] if c["games"]]
                 return self.send(200, games)
@@ -1979,20 +1954,19 @@ class Handler(BaseHTTPRequestHandler):
                     gid = (query.get("id") or [""])[0]
                     return self.send(200, clear_game_problems(int(gid) if gid.isdigit() else None))
             if path == "/api/games/kids":
-                # Server page: which games Kids and Big kids get (the main profile only)
+                # Server page: which games Kids get (the main profile only)
                 if not is_admin:
                     raise HelperError(403, "Only the main profile can change this.")
                 if method == "GET":
                     return self.send(200, kids_games_list())
                 if method == "POST":
                     body = self.read_json()
-                    return self.send(200, set_kids_choice(body.get("id"), body.get("kids"), body.get("big"), bool(body.get("reset"))))
+                    return self.send(200, set_kids_choice(body.get("id"), body.get("kids"), bool(body.get("reset"))))
             m = re.fullmatch(r"/api/(?:info|cover|rom|save)/(\d+)(?:/.*)?", path)
             if is_kids and m:
                 if not _kids_ids:
                     load_games()
-                allowed = _bigkids_ids if user_id in _big_users else _kids_ids
-                if int(m.group(1)) not in allowed:
+                if int(m.group(1)) not in _kids_ids:
                     raise HelperError(403, "That game isn't rated for kids.")
             m = re.fullmatch(r"/api/info/(\d+)", path)
             if method == "GET" and m:
