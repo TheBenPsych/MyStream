@@ -75,4 +75,3 @@ data class SubtitleSearchState(
     val status: SubtitleSearchStatus = SubtitleSearchStatus.Inactive,
     val language: String = Locale.current.language,
 )
-
