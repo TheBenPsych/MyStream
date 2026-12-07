@@ -37,7 +37,7 @@ ACTIVITY = f"{PKG}/com.github.damontecres.wholphin.MainActivity"
 SIZE = [1920, 1080]
 random.seed(7)
 
-PUZZLES = ["SCENES", "POSTER", "GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "RIDDLE", "HIGHER_LOWER"]
+PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "HIGHER_LOWER"]
 PARTY = ["QUIZ", "CLOSEST", "FAKE_PLOT", "DRAW", "CAPTION"]
 ONLY = [g for g in os.environ.get("GAMES_ONLY", "").split(",") if g]
 

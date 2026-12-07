@@ -169,7 +169,7 @@ class GameInfoViewModel
                                 titles.flatMap { t -> t.actors.mapNotNull { it.photo } }.distinct().take(6)
                             }
 
-                            MovieGame.POSTER, MovieGame.TIMELINE, MovieGame.HIGHER_LOWER, MovieGame.CLOSEST -> {
+                            MovieGame.TIMELINE, MovieGame.HIGHER_LOWER, MovieGame.CLOSEST -> {
                                 titles
                                     .mapNotNull { it.poster }
                                     .take(
@@ -209,7 +209,6 @@ class GameInfoViewModel
             navigationManager.navigateTo(
                 when (g) {
                     MovieGame.GUESS -> Destination.GuessTheMovie
-                    MovieGame.RIDDLE -> Destination.DailyRiddle
                     MovieGame.HIGHER_LOWER -> Destination.HigherLower
                     else -> if (g.party != null) Destination.PartyHost(g.party.name) else Destination.MovieGamePlay(g.name)
                 },

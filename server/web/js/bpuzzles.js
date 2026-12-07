@@ -1,5 +1,5 @@
 /* Benflix web: the movie puzzles, made from what's on Tower (the same games and scoring as the app,
-   ui/games/puzzles/*.kt, GuessTheMovie.kt, DailyRiddle.kt and HigherLower.kt).
+   ui/games/puzzles/*.kt, GuessTheMovie.kt and HigherLower.kt).
    Kids profiles only get titles rated for kids (the helper filters every list it passes on). */
 "use strict";
 (() => {
@@ -130,90 +130,6 @@
   // Scenes are real frames Tower takes from the movie file itself (benflix_scenes.py), spread across the movie,
   // so every scene is different. Without them (older Tower) it falls back to chapter and background pictures.
   const frames = (t) => shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4).map((n) => `api/scenes/${t.id.replace(/-/g, "")}/${n}.jpg?api_key=${encodeURIComponent(B.me.token)}`);
-  const preload = (urls) => urls.forEach((u) => { const i = new Image(); i.src = u; });
-  PUZ.SCENES = async (ctx) => {
-    const [all, real] = await Promise.all([titles(), B.call("GET", "api/scenes/ok").then((r) => !!(r && r.ok)).catch(() => false)]);
-    let pool = real ? all.filter((t) => t.stills.length >= 1) : all.filter((t) => t.stills.length >= 2);
-    if (pool.length < 8) pool = all.filter((t) => t.stills.length >= 1);
-    if (pool.length < 8) return notEnough(ctx, "Scene by scene needs at least 8 titles with pictures on Tower." + tip());
-    let deck = fresh("SCENES", pool), points = 0, round = 0;
-    const run = [];
-    const next = () => {
-      if (!deck.length) deck = fresh("SCENES", pool);
-      const a = deck.shift(); round++; saw("SCENES", a.id);
-      // One picture only: show it twice, so a wrong guess still gets a second try
-      const scenes = real ? frames(a) : a.stills.length === 1 ? [a.stills[0], a.stills[0]] : a.stills.slice(0, 4);
-      // A wrong pick that Tower can't take a picture from (no file it can see) falls back to its own pictures
-      const fallback = a.stills.slice();
-      preload(scenes.slice(1));
-      if (real && deck.length) preload([frames(deck[0])[0]]);
-      let shown = 0;
-      const names = shuffle(otherNames(pool, a, 5).concat(a.name));
-      const q = screen(ctx, `${head("Scene by scene", `Round ${round} · ${points} points · Best ${ctx.best()}`)}<div class="bgq-pic wide"><img id="bgPic" alt=""></div><div class="bg-thumbs" id="bgTh"></div><div class="bgq-say" id="bgSay">Scene 1 of ${scenes.length}: worth 400</div><div class="bgq-choices" id="bgCh"></div>`);
-      // The scenes so far as small pictures (the one showing now ringed in gold), the rest locked with their points
-      const thumbs = () => { $("#bgTh", q).innerHTML = scenes.map((u, k) => k <= shown ? `<span class="${k === shown ? "now" : ""}"><img src="${u}" alt="" onerror="this.remove()"></span>` : `<span class="lock">${[400, 300, 200, 100][k]}</span>`).join(""); };
-      $("#bgPic", q).onerror = (e) => { const f = fallback.shift(); if (f) { e.target.src = f; } };
-      const show = () => { $("#bgPic", q).src = scenes[shown]; thumbs(); $("#bgSay", q).textContent = `Scene ${shown + 1} of ${scenes.length}: worth ${[400, 300, 200, 100][shown]}`; };
-      show();
-      choices($("#bgCh", q), names, (n, b) => {
-        if (n === a.name) {
-          const won = [400, 300, 200, 100][shown]; points += won; B.bgSound("point"); run.push(runPick(a, `+${won}`));
-          b.classList.add("right"); $("#bgSay", q).textContent = `Right! ${label(a)} +${won}`;
-          $$(".bg-choice", q).forEach((x) => { x.disabled = true; });
-          setTimeout(() => ctx.alive() && next(), 1400);
-        } else {
-          b.disabled = true; b.classList.add("wrong"); B.bgSound("miss");
-          shown++;
-          if (shown >= scenes.length) { B.bgOver(ctx, "Out of scenes!", `It was ${label(a)}.\nYou got ${round - 1} right for ${points} points.`, points, { run, answer: a }); return; }
-          show();
-        }
-      });
-    };
-    keyFn = true; next();
-  };
-
-  // Poster puzzle: 16 tiles flip away; 100 + 25 for each tile still covering it; one wrong guess ends the run
-  PUZ.POSTER = async (ctx) => {
-    const pool = (await titles()).filter((t) => t.poster);
-    if (pool.length < 8) return notEnough(ctx, "Poster puzzle needs at least 8 titles with posters on Tower." + tip());
-    const every = timers(ctx);
-    let deck = fresh("POSTER", pool), points = 0, round = 0, tick = null;
-    const run = [];
-    const next = () => {
-      if (!deck.length) deck = fresh("POSTER", pool);
-      const a = deck.shift(); round++; saw("POSTER", a.id);
-      const names = shuffle(otherNames(pool, a, 5).concat(a.name));
-      const q = screen(ctx, `${head("Poster puzzle", `Round ${round} · ${points} points · Best ${ctx.best()}`)}<div class="bgq-pic tall"><img src="${a.poster}" alt=""><div class="bg-tiles">${"<i></i>".repeat(16)}</div></div><div class="bgq-say" id="bgSay">Guess now for 500 points</div><div class="bgq-choices" id="bgCh"></div>`);
-      const tiles = $$(".bg-tiles i", q), order = shuffle(tiles.map((_, i) => i));
-      let covered = 16, done = false, waited = 0;
-      // The whole poster never shows (Ben: waiting until it was almost all showing was too easy). At most 10
-      // tiles flip, one fewer every 3 rounds, down to 6
-      const maxOpen = Math.max(6, 10 - Math.floor((round - 1) / 3));
-      const step = Math.max(450, 900 - round * 30);
-      const worth = () => 100 + covered * 25;
-      tick = every(() => {
-        if (done) return;
-        if (16 - covered < maxOpen) { tiles[order[16 - covered]].classList.add("off"); covered--; $("#bgSay", q).textContent = `Guess now for ${worth()} points`; B.bgSound("flip"); }
-        else { waited += step; if (waited >= 4000) { done = true; clearInterval(tick); B.bgOver(ctx, "Run over", `Too slow! No more tiles were flipping. It was ${label(a)}.\nYou got ${round - 1} right for ${points} points.`, points, { run, answer: a }); } }
-      }, step);
-      choices($("#bgCh", q), names, (n, b) => {
-        if (done) return;
-        done = true; clearInterval(tick);
-        $$(".bg-choice", q).forEach((x) => { x.disabled = true; });
-        tiles.forEach((t) => t.classList.add("off"));
-        if (n === a.name) {
-          const won = worth(); points += won; B.bgSound("point"); b.classList.add("right"); run.push(runPick(a, `+${won}`));
-          $("#bgSay", q).textContent = `Right! ${label(a)} +${won}`;
-          setTimeout(() => ctx.alive() && next(), 1400);
-        } else {
-          b.classList.add("wrong"); B.bgSound("miss");
-          B.bgOver(ctx, "Run over", `Not ${n}. It was ${label(a)}.\nYou got ${round - 1} right for ${points} points.`, points, { run, answer: a });
-        }
-      });
-    };
-    keyFn = true; next();
-  };
-
   // Timeline: slot each poster into a growing line of years; one wrong spot ends the run (score = line length - 1)
   PUZ.TIMELINE = async (ctx) => {
     // Names with a year in them ("Halloween 2018") would give the answer away
@@ -316,9 +232,28 @@
     keyFn = true; next();
   };
 
-  // Guess the movie: 10 rounds; a blurry picture sharpens every 2 s (or a plot or cast clue); up to 1,000 for speed
+  // Guess the movie (Ben 2026-12-07: Guess the movie, Movie riddle, Poster puzzle and Scene by scene folded into
+  // one): 10 rounds, each a different kind in turn: a blurry picture that sharpens, clues that get easier, a poster
+  // under tiles that flip away, and a real scene from the movie. Up to 1,000 points for speed.
+  const hideIn = (m, text) => {
+    const re = (x) => new RegExp(x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
+    let out = m.name.length > 2 ? text.replace(re(m.name), "▇▇▇▇") : text;
+    const sr = m.name.split(":")[0].trim();
+    if (sr.length > 3 && sr !== m.name) out = out.replace(re(sr), "▇▇▇▇");
+    return out;
+  };
+  const riddleClues = (m) => {
+    const g = m.genres.slice(0, 2);
+    const first = `A ${m.year ? m.year + " " : ""}${g.length ? g.join(" and ").toLowerCase() + " movie" : "movie"}${m.tagline ? `:\n“${hideIn(m, m.tagline)}”` : ""}`;
+    const s = (m.overview.split(/(?<=[.!?])\s+/)[0] || "");
+    const cast = m.actors.slice(0, 3).map((a) => a.name);
+    return [first, s.length > 20 ? `“${hideIn(m, s)}”` : null, cast.length ? "Starring " + cast.join(", ") : null].filter(Boolean);
+  };
+  const KINDS = ["pic", "clues", "poster", "scene"];
+  const KIND_SAY = { pic: "The picture gets sharper", clues: "More clues show as you wait", poster: "Tiles flip off the poster", scene: "A scene from the movie" };
   PUZ.GUESS = async (ctx) => {
-    const pool = (await titles()).filter((t) => !t.series && t.backdrop);
+    const [all, real] = await Promise.all([titles(), B.call("GET", "api/scenes/ok").then((r) => !!(r && r.ok)).catch(() => false)]);
+    const pool = all.filter((t) => !t.series && t.backdrop);
     if (pool.length < 4) return notEnough(ctx, "Guess the movie needs at least 4 movies with pictures on Tower." + tip());
     const every = timers(ctx);
     const rounds = fresh("GUESS", pool).slice(0, 10);
@@ -328,22 +263,44 @@
     const play = () => {
       if (i >= rounds.length) { B.bgOver(ctx, "All done!", `You got ${correct} of ${rounds.length} right for ${score.toLocaleString()} points.`, score); return; }
       const m = rounds[i++];
-      const plot = m.overview.length > 30 ? m.overview.split(/(?<=[.!?])\s+/)[0].replace(new RegExp(m.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "▇▇▇▇") : "";
-      const cast = m.actors.slice(0, 3).map((a) => a.name);
-      const kind = i % 3 === 2 && plot ? "plot" : i % 3 === 0 && i > 0 && cast.length >= 2 ? "cast" : "pic";
+      const cl = riddleClues(m);
+      // Each round a different kind in turn; a kind this movie can't do falls back to the blurry picture
+      let kind = KINDS[(i - 1) % KINDS.length];
+      if (kind === "clues" && cl.length < 2) kind = "pic";
+      if (kind === "poster" && !m.poster) kind = "pic";
+      const sceneUrl = kind === "scene" ? (real ? frames(m)[0] : m.stills[0]) : null;
+      if (kind === "scene" && !sceneUrl) kind = "pic";
       const names = shuffle(otherNames(pool, m, 3).concat(m.name));
       const base = B.img(m.id, "Backdrop", { w: 1280, tag: m.backdrop.tag, index: 0 });
-      const q = screen(ctx, `${head("Guess the movie", `Round ${i} of ${rounds.length} · ${score.toLocaleString()} points · Your best ${ctx.best().toLocaleString()}`)}${kind === "pic" ? `<div class="bgq-pic wide"><img id="bgPic" src="${base}&blur=${BLUR[0]}" alt=""></div>` : `<div class="bgq-clue">${esc(kind === "plot" ? plot : "Starring " + cast.join(", "))}</div>`}<div class="bgq-say" id="bgSay"></div><div class="bgq-choices four" id="bgCh"></div>`);
-      // load every blur step now so each one swaps in at once
+      const stage =
+        kind === "pic" ? `<div class="bgq-pic wide"><img id="bgPic" src="${base}&blur=${BLUR[0]}" alt=""></div>`
+        : kind === "scene" ? `<div class="bgq-pic wide"><img id="bgPic" src="${sceneUrl}" alt=""></div>`
+        : kind === "poster" ? `<div class="bgq-pic tall"><img src="${m.poster}" alt=""><div class="bg-tiles">${"<i></i>".repeat(16)}</div></div>`
+        : `<div class="bgq-clue" id="bgClues"></div>`;
+      const q = screen(ctx, `${head("Guess the movie", `Round ${i} of ${rounds.length} · ${score.toLocaleString()} points · Your best ${ctx.best().toLocaleString()}`)}${stage}<div class="bgq-say" id="bgSay">${KIND_SAY[kind]}</div><div class="bgq-choices four" id="bgCh"></div>`);
       if (kind === "pic") BLUR.slice(1).forEach((b) => { const im = new Image(); im.src = `${base}&blur=${b}`; });
+      // Tower couldn't take a frame from this one: show one of its own pictures instead
+      if (kind === "scene") $("#bgPic", q).onerror = (e) => { if (m.stills[0] && !e.target.src.endsWith(m.stills[0])) e.target.src = m.stills[0]; else if (!e.target.src.startsWith(base)) e.target.src = base; };
+      const tiles = kind === "poster" ? $$(".bg-tiles i", q) : [];
+      const order = shuffle(tiles.map((_, k) => k));
       const started = Date.now();
       let step = 0, done = false;
-      const t = every(() => { if (done || kind !== "pic" || step >= BLUR.length - 1) return; step++; $("#bgPic", q).src = `${base}${BLUR[step] ? `&blur=${BLUR[step]}` : ""}`; }, 2000);
+      const paintClues = () => { const shown = Math.min(cl.length, 1 + Math.floor((Date.now() - started) / 5000)); $("#bgClues", q).innerHTML = cl.slice(0, shown).map((c) => `<p>${esc(c).replace(/\n/g, "<br>")}</p>`).join(""); };
+      if (kind === "clues") paintClues();
+      const t = every(() => {
+        if (done) return;
+        if (kind === "pic" && step < BLUR.length - 1) { step++; $("#bgPic", q).src = `${base}${BLUR[step] ? `&blur=${BLUR[step]}` : ""}`; }
+        if (kind === "clues") paintClues();
+        // At most 10 of the 16 tiles flip: the whole poster never shows
+        if (kind === "poster" && step < 10) { tiles[order[step++]].classList.add("off"); B.bgSound("flip"); }
+      }, kind === "poster" ? 900 : kind === "clues" ? 500 : 2000);
       choices($("#bgCh", q), names, (n, b) => {
         if (done) return;
         done = true; clearInterval(t);
         $$(".bg-choice", q).forEach((x) => { x.disabled = true; if (x.textContent.slice(1) === m.name) x.classList.add("right"); });
         if (kind === "pic") $("#bgPic", q).src = base;
+        if (kind === "poster") tiles.forEach((x) => x.classList.add("off"));
+        if (kind === "clues") $("#bgClues", q).innerHTML = cl.map((c) => `<p>${esc(c).replace(/\n/g, "<br>")}</p>`).join("");
         if (n === m.name) {
           const pts = Math.max(100, Math.round(1000 - (Date.now() - started) / 15));
           score += pts; correct++; B.bgSound("point"); $("#bgSay", q).textContent = `Right! +${pts}`;
@@ -352,69 +309,6 @@
       });
     };
     keyFn = true; play();
-  };
-
-  // Movie riddle: clues get easier each third of a 20 s clock (Kids 30 s); 100 + up to 400 for speed; one miss ends it
-  PUZ.RIDDLE = async (ctx) => {
-    const BUNDLE = /\b(collection|trilogy|quadrilogy|box ?set|double feature)\b/i;
-    const pool = (await titles()).filter((t) => !t.series && !t.stand && !BUNDLE.test(t.name));
-    if (pool.length < 5) return notEnough(ctx, "Movie riddle needs at least 5 movies on Tower." + tip());
-    const every = timers(ctx);
-    // A title's series ("Harry Potter" in "Harry Potter and the..."), so wrong choices aren't from the same one
-    const series = (n) => n.split(/[:\-–]/)[0].trim().toLowerCase().replace(/^(the|a|an) /, "").split(" ").slice(0, 2).join(" ");
-    const hideIn = (m, text) => {
-      const re = (s) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
-      let out = m.name.length > 2 ? text.replace(re(m.name), "▇▇▇▇") : text;
-      const s = m.name.split(":")[0].trim();
-      if (s.length > 3 && s !== m.name) out = out.replace(re(s), "▇▇▇▇");
-      return out;
-    };
-    const clues = (m) => {
-      const g = m.genres.slice(0, 2);
-      const first = `A ${m.year ? m.year + " " : ""}${g.length ? g.join(" and ").toLowerCase() + " movie" : "movie"}${m.tagline ? `:\n“${hideIn(m, m.tagline)}”` : ""}`;
-      const s = (m.overview.split(/(?<=[.!?])\s+/)[0] || "");
-      const cast = m.actors.slice(0, 3).map((a) => a.name);
-      return [first, s.length > 20 ? `“${hideIn(m, s)}”` : null, cast.length ? "Starring " + cast.join(", ") : null].filter(Boolean);
-    };
-    const total = ctx.kids ? 30 : 20;
-    let deck = fresh("RIDDLE", pool), score = 0, streak = 0;
-    const next = () => {
-      if (deck.length < 1) deck = fresh("RIDDLE", pool);
-      let m = null, cl = [];
-      for (let tries = 0; tries < 4 && deck.length; tries++) { const c = deck.shift(); cl = clues(c); if (cl.length >= 2) { m = c; saw("RIDDLE", c.id); break; } }
-      if (!m) return notEnough(ctx, "Movie riddle couldn't find movies with enough details for clues.");
-      let others = otherNames(pool, m, 4, (t) => series(t.name) !== series(m.name));
-      if (others.length < 4) others = others.concat(pickN(pool.filter((t) => t.name !== m.name && !others.includes(t.name)), 4 - others.length).map((t) => t.name));
-      const names = shuffle(others.concat(m.name));
-      const q = screen(ctx, `${head("Movie riddle", `${streak} right · ${score.toLocaleString()} points · Your best ${ctx.best().toLocaleString()}`)}<div class="bg-clock"><i id="bgClock"></i></div><div class="bgq-clue" id="bgClues"></div><div class="bgq-say" id="bgSay"></div><div class="bgq-choices" id="bgCh"></div>`);
-      const started = Date.now();
-      let done = false;
-      const paint = () => {
-        const left = Math.max(0, total - (Date.now() - started) / 1000);
-        const shown = Math.min(cl.length, 1 + Math.floor(((total - left) * cl.length) / total));
-        $("#bgClues", q).innerHTML = cl.slice(0, shown).map((c) => `<p>${esc(c).replace(/\n/g, "<br>")}</p>`).join("");
-        $("#bgClock", q).style.width = `${(left / total) * 100}%`;
-        $("#bgSay", q).textContent = `${Math.ceil(left)} seconds · worth ${Math.round(100 + (400 * left) / total)}`;
-        return left;
-      };
-      paint();
-      const t = every(() => { if (done) return; if (paint() <= 0) { done = true; clearInterval(t); B.bgSound("miss"); B.bgOver(ctx, "Time's up!", `It was ${label(m)}.\n${streak} right in a row for ${score.toLocaleString()} points.`, score); } }, 200);
-      choices($("#bgCh", q), names, (n, b) => {
-        if (done) return;
-        done = true; clearInterval(t);
-        const left = Math.max(0, total - (Date.now() - started) / 1000);
-        $$(".bg-choice", q).forEach((x) => { x.disabled = true; });
-        if (n === m.name) {
-          const pts = Math.round(100 + (400 * left) / total); score += pts; streak++;
-          b.classList.add("right"); B.bgSound("point"); $("#bgSay", q).textContent = `Right! ${label(m)} +${pts}`;
-          setTimeout(() => ctx.alive() && next(), 1600);
-        } else {
-          b.classList.add("wrong"); B.bgSound("miss");
-          B.bgOver(ctx, "Run over", `It was ${label(m)}.\n${streak} right in a row for ${score.toLocaleString()} points.`, score);
-        }
-      });
-    };
-    keyFn = true; next();
   };
 
   // Higher or Lower: is the next one's number higher or lower? Endless until the first miss (score = streak).

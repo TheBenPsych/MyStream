@@ -447,7 +447,6 @@ class GamesViewModel
             val BOARD_EXTRA_GAMES =
                 linkedMapOf(
                     HigherLowerViewModel.BOARD_KEY to "Higher or Lower",
-                    DailyRiddleViewModel.BOARD_KEY to "Movie riddle",
                     "GUESS_THE_MOVIE" to "Guess the movie",
                     com.github.damontecres.wholphin.ui.games.ember.EmberViewModel.BOARD_KEY to "Ember Road",
                 ) +
@@ -461,7 +460,6 @@ class GamesViewModel
             val BOARD_RANKED =
                 mapOf(
                     HigherLowerViewModel.BOARD_KEY to "best streak",
-                    DailyRiddleViewModel.BOARD_KEY to "most points in a run",
                     com.github.damontecres.wholphin.ui.games.ember.EmberViewModel.BOARD_KEY to "most points in a journey",
                 ) +
                     MovieGame.entries.filter { it.boardKey != null && it.group == MovieGameGroup.PUZZLE }.associate {

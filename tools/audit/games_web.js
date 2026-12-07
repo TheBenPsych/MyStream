@@ -17,7 +17,7 @@ const BASE = process.argv[2] || "http://127.0.0.1:8097/";
 const OUT = process.argv[3] || "results/web";
 fs.mkdirSync(OUT, { recursive: true });
 
-const PUZZLES = ["SCENES", "POSTER", "GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "RIDDLE", "HIGHER_LOWER"];
+const PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "HIGHER_LOWER"];
 const PARTY = ["QUIZ", "FAKE_PLOT", "DRAW", "CLOSEST", "CAPTION"];
 const report = { started: new Date().toISOString(), games: [], problems: [] };
 let shots = 0;

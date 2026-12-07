@@ -26,8 +26,6 @@ import com.github.damontecres.wholphin.R
 @DrawableRes
 internal fun gameCover(key: String): Int? =
     when (key.uppercase()) {
-        "SCENES" -> R.drawable.game_cover_scenes
-        "POSTER" -> R.drawable.game_cover_poster
         "GRID" -> R.drawable.game_cover_grid
         "TIMELINE" -> R.drawable.game_cover_timeline
         "ACTOR" -> R.drawable.game_cover_actor
@@ -38,7 +36,6 @@ internal fun gameCover(key: String): Int? =
         "CAPTION" -> R.drawable.game_cover_caption
         "NAME_INTRO" -> R.drawable.game_cover_name_intro
         "GUESS" -> R.drawable.game_cover_guess
-        "RIDDLE" -> R.drawable.game_cover_riddle
         "HIGHER_LOWER" -> R.drawable.game_cover_higher_lower
         "QUIZ" -> R.drawable.game_cover_quiz
         "FAKE_PLOT" -> R.drawable.game_cover_fake_plot

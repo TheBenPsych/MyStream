@@ -87,10 +87,7 @@ img/games/fake_plot.png
 img/games/grid.png
 img/games/guess.png
 img/games/higher_lower.png
-img/games/poster.png
 img/games/quiz.png
-img/games/riddle.png
-img/games/scenes.png
 img/games/surprise.png
 img/games/timeline.png
 fonts/glowfin_anton.ttf

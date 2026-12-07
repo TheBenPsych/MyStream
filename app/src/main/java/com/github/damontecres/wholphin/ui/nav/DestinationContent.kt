@@ -580,11 +580,6 @@ fun DestinationContent(
                 .EmberRoadPage(modifier)
         }
 
-        Destination.DailyRiddle -> {
-            com.github.damontecres.wholphin.ui.games
-                .DailyRiddlePage(modifier)
-        }
-
         Destination.HowTo -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             com.github.damontecres.wholphin.ui.main

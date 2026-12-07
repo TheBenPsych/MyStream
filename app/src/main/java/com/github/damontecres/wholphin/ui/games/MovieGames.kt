@@ -5,9 +5,7 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.games.party.PartyKind
 import com.github.damontecres.wholphin.ui.games.puzzles.BlitzViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.MovieGridViewModel
-import com.github.damontecres.wholphin.ui.games.puzzles.PosterPuzzleViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.QuoteItViewModel
-import com.github.damontecres.wholphin.ui.games.puzzles.SceneBySceneViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.TimelineViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.WhichSeasonViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.WhoPlayedViewModel
@@ -37,38 +35,6 @@ enum class MovieGame(
     val group: MovieGameGroup,
     val party: PartyKind? = null,
 ) {
-    SCENES(
-        "Scene by scene",
-        "Guess the movie from a still scene. Each miss shows an easier one.",
-        "Guess the movie or show from a still picture taken from it. Each wrong guess shows a new, easier scene.",
-        listOf("Look at the scene.", "Pick the title from 6 names.", "Wrong? An easier scene shows. Out of scenes ends the run."),
-        "1 player",
-        "About 3 min",
-        SceneBySceneViewModel.BOARD_KEY,
-        "most points in a run",
-        listOf(Color(0xFFBE123C), Color(0xFF4C0519)),
-        R.string.fa_film,
-        true,
-        MovieGameGroup.PUZZLE,
-    ),
-    POSTER(
-        "Poster puzzle",
-        "Tiles flip off a poster. Guess early for more points.",
-        "A poster hides under 16 tiles that flip away one by one, but never all of them. Guess as soon as you know it.",
-        listOf(
-            "Watch the tiles flip away.",
-            "Pick the title whenever you know it.",
-            "Fewer tiles flip as you go. One wrong guess ends the run.",
-        ),
-        "1 player",
-        "About 3 min",
-        PosterPuzzleViewModel.BOARD_KEY,
-        "most points in a run",
-        listOf(Color(0xFFA16207), Color(0xFF422006)),
-        R.string.fa_images,
-        true,
-        MovieGameGroup.PUZZLE,
-    ),
     GRID(
         "Movie grid",
         "Fill a 3 by 3 board with titles that fit both rules.",
@@ -169,30 +135,17 @@ enum class MovieGame(
     ),
     GUESS(
         "Guess the movie",
-        "A blurry picture gets sharper. Guess it fast!",
-        "A blurry picture from a movie gets sharper and sharper. Guess it fast for more points.",
-        listOf("Watch the picture sharpen.", "Pick the movie.", "Faster answers score more."),
+        "A different clue every round. Guess it fast!",
+        "Ten rounds, each a different kind: a blurry picture that sharpens, clues that get easier, " +
+            "a poster under flipping tiles, and a real scene from the movie. Guess fast for more points.",
+        listOf("Watch the clue: a picture, a poster, a scene or words.", "Pick the movie from 4.", "Faster answers score more."),
         "1 player",
         "About 3 min",
         "GUESS_THE_MOVIE",
         "most points",
         listOf(Color(0xFF0E7490), Color(0xFF1E3A8A)),
         R.string.fa_eye,
-        false,
-        MovieGameGroup.PUZZLE,
-    ),
-    RIDDLE(
-        "Movie riddle",
-        "Guess the movie from its clues before time runs out.",
-        "Guess the movie from its clues. Clues get easier as the clock runs down, and it keeps going until you miss.",
-        listOf("Read the clues.", "Pick from 5 movies.", "Fast answers score more. One miss ends the run."),
-        "1 player",
-        "About 3 min",
-        DailyRiddleViewModel.BOARD_KEY,
-        "most points in a run",
-        listOf(Color(0xFFC2410C), Color(0xFF6D28D9)),
-        R.string.fa_clock,
-        false,
+        true,
         MovieGameGroup.PUZZLE,
     ),
     HIGHER_LOWER(

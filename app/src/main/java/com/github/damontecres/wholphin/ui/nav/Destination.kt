@@ -307,10 +307,6 @@ sealed class Destination(
     @Serializable
     data object GuessTheMovie : Destination(true)
 
-    /** Benflix "Movie riddle": timed riddles one after another until a miss */
-    @Serializable
-    data object DailyRiddle : Destination(true)
-
     /** Benflix: "Higher or Lower" critics score game */
     @Serializable
     data object HigherLower : Destination(true)

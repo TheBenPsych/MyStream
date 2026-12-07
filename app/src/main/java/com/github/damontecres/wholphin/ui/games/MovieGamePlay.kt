@@ -11,9 +11,7 @@ import com.github.damontecres.wholphin.ui.games.party.PartyJoinScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.BlitzScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.LocalPuzzleAccent
 import com.github.damontecres.wholphin.ui.games.puzzles.MovieGridScreen
-import com.github.damontecres.wholphin.ui.games.puzzles.PosterPuzzleScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.QuoteItScreen
-import com.github.damontecres.wholphin.ui.games.puzzles.SceneBySceneScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.TimelineScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.WhichSeasonScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.WhoPlayedScreen
@@ -40,14 +38,6 @@ private fun MovieGamePlayContent(
     modifier: Modifier,
 ) {
     when (game) {
-        MovieGame.SCENES -> {
-            SceneBySceneScreen(modifier)
-        }
-
-        MovieGame.POSTER -> {
-            PosterPuzzleScreen(modifier)
-        }
-
         MovieGame.GRID -> {
             MovieGridScreen(modifier)
         }
