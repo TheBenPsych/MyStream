@@ -13,6 +13,7 @@ import org.jellyfin.sdk.model.api.ImageType
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -25,6 +26,7 @@ class ImageUrlService
     @Inject
     constructor(
         private val api: ApiClient,
+        private val helper: dagger.Lazy<GameLibraryClient>,
     ) {
         fun getItemImageUrl(
             itemId: UUID,
@@ -279,8 +281,64 @@ class ImageUrlService
                 backgroundColor = backgroundColor,
                 foregroundLayer = foregroundLayer,
                 imageIndex = imageIndex,
-            )
+            ).also { noteSize(it) }
         }
+
+        /**
+         * Speed batch 2 (B3): the picture sizes this screen asks for (type and size, never which title), sent to Tower
+         * now and then, so Tower can have Jellyfin make those sizes for new arrivals before anyone opens a page.
+         */
+        private val sizesSeen = ConcurrentHashMap<String, Int>()
+
+        @Volatile private var sizesSentAt = 0L
+
+        private val startedAt = System.currentTimeMillis()
+
+        private fun noteSize(url: String) {
+            try {
+                val at = url.indexOf("/Images/")
+                if (at < 0) return
+                val type = url.substring(at + 8).substringBefore('?').substringBefore('/')
+                val query =
+                    url
+                        .substringAfter('?', "")
+                        .split('&')
+                        .filter { it.isNotBlank() && !it.startsWith("tag=", true) && !it.startsWith("api_key=", true) }
+                        .sorted()
+                        .joinToString("&")
+                val shape = "$type|$query"
+                if (sizesSeen.size < MAX_SIZES || sizesSeen.containsKey(shape)) sizesSeen.merge(shape, 1, Int::plus)
+                val now = System.currentTimeMillis()
+                if (now - startedAt > SIZES_AFTER_MS && now - sizesSentAt > SIZES_EVERY_MS) {
+                    sizesSentAt = now
+                    sendSizes()
+                }
+            } catch (ex: Exception) {
+                timber.log.Timber.v(ex, "Picture size note")
+            }
+        }
+
+        private fun sendSizes() {
+            val top =
+                sizesSeen.entries
+                    .sortedByDescending { it.value }
+                    .take(SIZES_SENT)
+                    .map { it.key }
+            if (top.isEmpty()) return
+            sizesScope.launch {
+                try {
+                    val q = top.joinToString("&") { "s=" + android.net.Uri.encode(it) }
+                    helper.get().postJson("/api/posters/sizes?$q")
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    timber.log.Timber.v(ex, "Couldn't send picture sizes")
+                }
+            }
+        }
+
+        private val sizesScope =
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
         private val primaryWidths = ConcurrentHashMap<String, Int>()
 
@@ -328,6 +386,11 @@ class ImageUrlService
         }
 
         companion object {
+            private const val MAX_SIZES = 40
+            private const val SIZES_SENT = 12
+            private const val SIZES_AFTER_MS = 90_000L
+            private const val SIZES_EVERY_MS = 6L * 60 * 60 * 1000
+
             /** Widest a background picture ever needs to be: the screen's long side, 1280 to 1920 pixels */
             val BackdropMaxWidth: Int by lazy {
                 runCatching {

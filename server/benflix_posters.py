@@ -82,6 +82,7 @@ def start(jellyfin_call, admin):
         log("no folder to save notes in, so the night-time poster fill is off")
         return
     threading.Thread(target=_nightly, name="posters-nightly", daemon=True).start()
+    threading.Thread(target=_prewarm_loop, name="posters-prewarm", daemon=True).start()
     log(f"ready (saving in {_dir})")
 
 
@@ -497,9 +498,109 @@ def user_route(method, path, query):
     try:
         if method == "POST" and path == "/api/posters/logo":
             return 200, logo((query.get("id") or [""])[0])
+        if method == "POST" and path == "/api/posters/sizes":
+            return 200, note_sizes(query.get("s") or [])
     except PosterError as e:
         return e.status, {"error": e.message}
     return None
+
+
+# Speed batch 2 (B3): pictures made ahead. Each TV, phone and browser tells Tower the picture sizes it asks
+# Jellyfin for (type and size only). Tower asks Jellyfin for those sizes of every new arrival, and at night of the
+# newest few hundred, so Jellyfin has already shrunk them when someone opens a page (the first ask of a size is slow).
+SIZE_KEEP_DAYS = 30
+SIZE_MAX = 24
+PREWARM_NEW = 60
+PREWARM_NIGHT = 400
+_sizes_lock = threading.Lock()
+
+
+def note_sizes(shapes):
+    now = time.time()
+    with _sizes_lock:
+        sizes = _read("sizes.json", {}) or {}
+        for shape in shapes[:20]:
+            kind, _, q = str(shape).partition("|")
+            if not kind.isalpha() or len(q) > 200 or not all(c.isalnum() or c in "=&._-" for c in q):
+                continue
+            sizes[f"{kind}|{q}"] = now
+        sizes = {k: t for k, t in sizes.items() if now - t < SIZE_KEEP_DAYS * 86400}
+        sizes = dict(sorted(sizes.items(), key=lambda kv: -kv[1])[:SIZE_MAX])
+        _write("sizes.json", sizes)
+    return {"ok": True}
+
+
+def _picture(item_id, kind, tag, q):
+    token = _admin()[0]
+    path = f"/Items/{item_id}/Images/{kind}?" + (q + "&" if q else "") + "tag=" + urllib.parse.quote(tag)
+    try:
+        _jf("GET", path, token=token)
+    except Exception as e:  # noqa: BLE001
+        _quiet.noted("posters:_picture", e)
+
+
+def prewarm(limit=PREWARM_NEW):
+    """Asks Jellyfin for every known size of the newest titles' pictures it hasn't been asked for yet."""
+    token, user = _admin()
+    sizes = list((_read("sizes.json", {}) or {}).keys())
+    if not token or not sizes:
+        return 0
+    q = urllib.parse.urlencode(
+        {
+            "IncludeItemTypes": "Movie,Series,Episode",
+            "Recursive": "true",
+            "SortBy": "DateCreated",
+            "SortOrder": "Descending",
+            "Limit": str(limit),
+            "EnableImageTypes": "Primary,Backdrop,Thumb,Logo",
+            "Fields": "ParentId",
+            "EnableUserData": "false",
+            "EnableTotalRecordCount": "false",
+            "userId": user or "",
+        }
+    )
+    items = (_get("/Items?" + q) or {}).get("Items") or []
+    done = set(_read("prewarmed.json", []) or [])
+    made = 0
+    for it in items:
+        pics = []  # (item id, kind, tag)
+        for kind, tag in (it.get("ImageTags") or {}).items():
+            pics.append((it.get("Id"), kind, tag))
+        for tag in (it.get("BackdropImageTags") or [])[:1]:
+            pics.append((it.get("Id"), "Backdrop", tag))
+        if it.get("SeriesId") and it.get("SeriesPrimaryImageTag"):
+            pics.append((it["SeriesId"], "Primary", it["SeriesPrimaryImageTag"]))
+        for item_id, kind, tag in pics:
+            for shape in sizes:
+                want, _, sq = shape.partition("|")
+                if want.lower() != str(kind).lower():
+                    continue
+                key = f"{item_id}/{kind}/{tag}/{sq}"
+                if key in done:
+                    continue
+                _picture(item_id, kind, tag, sq)
+                done.add(key)
+                made += 1
+                time.sleep(0.05)
+    _write("prewarmed.json", list(done)[-20000:])
+    return made
+
+
+def _prewarm_loop():
+    time.sleep(600)
+    night_day = None
+    while True:
+        try:
+            now = time.localtime()
+            night = 4 <= now.tm_hour < 5 and night_day != now.tm_yday
+            if night:
+                night_day = now.tm_yday
+            made = prewarm(PREWARM_NIGHT if night else PREWARM_NEW)
+            if made:
+                log(f"made {made} picture sizes ahead")
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("posters:_prewarm_loop", e)
+        time.sleep(900)
 
 
 def _nightly():

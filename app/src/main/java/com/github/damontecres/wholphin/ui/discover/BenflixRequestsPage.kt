@@ -707,6 +707,13 @@ class BenflixRequestsViewModel
             _special.update { it + (section to emptyList()) }
             viewModelScope.launch(WholphinDispatchers.IO) {
                 val userId = serverRepository.currentUser?.id ?: return@launch
+                // Speed batch 7 (G2): Because you watched, Finish the collection and New seasons from last time show
+                // at once (they ask Seerr about 20 shows), then the fresh ones swap in
+                val diskKey = "find-special-$userId-${section.name}"
+                val rowsSerializer = kotlinx.serialization.builtins.ListSerializer(FindRow.serializer())
+                diskCache.read(diskKey, rowsSerializer, FIND_SAVED_MS)?.takeIf { it.isNotEmpty() }?.let { saved ->
+                    _special.update { if (it[section].isNullOrEmpty()) it + (section to saved) else it }
+                }
                 val movies = section == FindSection.MOVIES
                 val rows =
                     coroutineScope {
@@ -715,7 +722,8 @@ class BenflixRequestsViewModel
                         val newSeasons = async { if (movies) null else newSeasonsRow(userId) }
                         because.await() + listOfNotNull(collection.await(), newSeasons.await())
                     }
-                _special.update { it + (section to rows) }
+                _special.update { if (rows.isEmpty() && !it[section].isNullOrEmpty()) it else it + (section to rows) }
+                if (rows.isNotEmpty()) diskCache.write(diskKey, rowsSerializer, rows)
             }
         }
 

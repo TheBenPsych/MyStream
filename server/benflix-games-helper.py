@@ -1438,6 +1438,9 @@ class Handler(BaseHTTPRequestHandler):
         elif etag:
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", "no-cache")
+        elif ctype.startswith("image/") and re.search(r"[?&]tag=[0-9a-fA-F]", self.path or ""):
+            # Speed batch 3 (C5): a picture asked for by its tag never changes (a new picture gets a new tag)
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         elif ctype.startswith("image/"):
             self.send_header("Cache-Control", "max-age=86400")
         elif ctype.startswith("text/"):

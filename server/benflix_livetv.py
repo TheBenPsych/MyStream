@@ -39,7 +39,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from benflix_livetv_lineup import LINEUP
 
@@ -596,20 +596,96 @@ def play(key, skip=0):
     if good and now - good[1] < GOOD_FOR and good[0] in order and not skip:
         order.remove(good[0])
         order.insert(0, good[0])
+        found = _try(good[0])
+        if found is not None:
+            _played(key, good[0])
+            return found
+        order = order[1:]
+    if not skip:
+        # Speed batch 3 (C3): the first few copies are asked at the same time and the first that plays wins,
+        # so a dead copy no longer costs 8 seconds (16 with its picture-size list) before the next is tried
+        race = order[:RACE]
+        if race:
+            pool = ThreadPoolExecutor(max_workers=len(race))
+            jobs = {pool.submit(_try, u): u for u in race}
+            try:
+                for job in as_completed(jobs):
+                    found = job.result()
+                    if found is not None:
+                        _played(key, jobs[job])
+                        return found
+            finally:
+                pool.shutdown(wait=False)
+        order = order[RACE:]
     for url in order[:8]:
-        found = _answer(url)
-        with _lock:
-            if found is None:
-                _bad[url] = time.time()
-                continue
-            _bad.pop(url, None)
+        found = _try(url)
+        if found is None:
+            continue
         if skip > 0:
             skip -= 1
             continue
-        with _lock:
-            _good[key] = (url, time.time())
+        _played(key, url)
         return found
     return None
+
+
+RACE = 3
+
+
+def _try(url):
+    """_answer, remembering whether the copy answered (a silent one is skipped for a while)."""
+    found = _answer(url)
+    with _lock:
+        if found is None:
+            _bad[url] = time.time()
+        else:
+            _bad.pop(url, None)
+    return found
+
+
+def _played(key, url):
+    with _lock:
+        _good[key] = (url, time.time())
+    _warm_neighbours(key)
+
+
+_warming = set()
+
+
+def _warm_neighbours(key):
+    """Speed batch 7 (G5): while a channel plays, quietly find a working copy of the channels next to it,
+    so flipping up or down starts on a copy that is known to play."""
+    with _lock:
+        keys = list(_copies)
+    try:
+        i = keys.index(key)
+    except ValueError:
+        return
+    near = [keys[j] for j in (i + 1, i - 1) if 0 <= j < len(keys)]
+
+    def warm(k):
+        try:
+            with _lock:
+                g = _good.get(k)
+                if (g and time.time() - g[1] < GOOD_FOR) or k in _warming:
+                    return
+                _warming.add(k)
+                broken = load_broken()
+                bad = {u for u, t in _bad.items() if time.time() - t < BAD_FOR}
+                urls = [u for u in _copies.get(k, []) if u not in broken and u not in bad]
+            for u in urls[:3]:
+                if _try(u) is not None:
+                    with _lock:
+                        _good[k] = (u, time.time())
+                    return
+        except Exception as e:
+            _quiet.noted("livetv:warm", e)
+        finally:
+            with _lock:
+                _warming.discard(k)
+
+    for k in near:
+        threading.Thread(target=warm, args=(k,), daemon=True).start()
 
 
 def playing_copy(key):

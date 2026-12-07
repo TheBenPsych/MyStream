@@ -1251,10 +1251,45 @@ def admin_route(method, path, read_json, token=None):
     return None
 
 
+def _speed_settings():
+    """Speed batch 9 (I1, I2), done once: Jellyfin keeps far more of the library in memory (CacheSize, used after
+    Jellyfin's next restart) and makes scrub pictures from key frames only, on the graphics chip when it has one.
+    Remembered in speedset.json, so if Ben turns either back off on Jellyfin's pages it stays off."""
+    if _read("speedset.json", {}).get("done") or not _jellyfin or not _admin.get("token"):
+        return
+    conf = _jf("GET", "/System/Configuration")
+    if not isinstance(conf, dict) or "CacheSize" not in conf:
+        return
+    changed = []
+    if int(conf.get("CacheSize") or 0) < CACHE_SIZE:
+        conf["CacheSize"] = CACHE_SIZE
+        changed.append("cache")
+    trick = conf.get("TrickplayOptions")
+    if isinstance(trick, dict):
+        if not trick.get("EnableKeyFrameOnlyExtraction"):
+            trick["EnableKeyFrameOnlyExtraction"] = True
+            changed.append("keyframes")
+        enc = _jf("GET", "/System/Configuration/encoding") or {}
+        if str(enc.get("HardwareAccelerationType") or "none").lower() != "none" and not trick.get("EnableHwAcceleration"):
+            trick["EnableHwAcceleration"] = True
+            changed.append("chip")
+    if changed:
+        _jf("POST", "/System/Configuration", conf)
+        log("Jellyfin speed settings set: " + ", ".join(changed))
+    _write("speedset.json", {"done": True, "at": time.time(), "changed": changed})
+
+
+CACHE_SIZE = 20000
+
+
 def _nightly():
     time.sleep(300)
     done_day = None
     while True:
+        try:
+            _speed_settings()
+        except CardError as _qe:
+            _quiet.noted("keeper:_speed_settings", _qe)
         now = time.localtime()
         if 5 <= now.tm_hour < 6 and done_day != now.tm_yday:
             done_day = now.tm_yday
