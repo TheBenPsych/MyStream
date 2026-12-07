@@ -267,6 +267,7 @@ fun DoorFrame(
                 // The tab bar rule: the page's art and rows start at the top of the screen, behind the tabs, so
                 // Down is told to go into the page (it used to get stuck on the tabs)
                 down = state.content,
+                endRoom = if (inHeader) CLOCK_ROOM else 0.dp,
                 modifier =
                     if (inHeader) {
                         Modifier
@@ -646,4 +647,7 @@ internal fun doorPageTop(
 
 /** The TV header's row: 18dp from the top, with 6dp under it (see BenflixPageHeader) */
 private val HEADER_ROW_TOP = 18.dp
+
+/** DT2: the clock's corner (its width plus the page's right edge), kept free of tabs */
+private val CLOCK_ROOM = 176.dp
 private val HEADER_ROW_GAP = 24.dp

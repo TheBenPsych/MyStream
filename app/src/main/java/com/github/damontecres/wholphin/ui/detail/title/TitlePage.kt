@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1376,7 +1377,8 @@ fun TitleOverview(
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { cut = it.hasVisualOverflow },
                 )
-                if (cut) TitleTextLink("More", onClick = { showStory = true })
+                // DT6: the word lines up with the story's left edge (its focus pad sits outside it)
+                if (cut) TitleTextLink("More", onClick = { showStory = true }, modifier = Modifier.offset(x = (-6).dp))
             }
             if (shownStrip.isNotEmpty()) {
                 val text =
@@ -1399,9 +1401,19 @@ fun TitleOverview(
     }
     if (scope.wide && details.isNotEmpty()) {
         // TV: side by side in one short block, so all of it fits on the screen at once
+        // DT10: the Details side keeps clear of the screen's edge even when the open side menu slides the page
+        // right, and long values wrap onto a second line instead of being cut off
         Row(
-            horizontalArrangement = Arrangement.spacedBy(48.dp),
-            modifier = modifier.padding(start = scope.side, end = scope.side).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(40.dp),
+            modifier =
+                modifier
+                    .padding(
+                        start = scope.side,
+                        end =
+                            scope.side +
+                                com.github.damontecres.wholphin.ui.nav
+                                    .railPush(false),
+                    ).fillMaxWidth(),
         ) {
             if (hasLeft) left(Modifier.weight(1.2f).widthIn(max = 760.dp))
             if (details.isNotEmpty()) TitleDetailsList(details, wide = true, modifier = Modifier.weight(1f).widthIn(max = 560.dp))
@@ -1445,7 +1457,7 @@ fun TitleDetailsList(
                     text = value,
                     color = BenflixColors.Soft,
                     fontSize = BenflixType.small,
-                    maxLines = if (wide) 1 else 3,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
