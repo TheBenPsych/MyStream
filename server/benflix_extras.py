@@ -1599,6 +1599,191 @@ def _shift_do(what, key):
     return f"Fixing {info.get('title')} now. Look again in a minute."
 
 
+# ---------------------------------------------------------------- story specials only (Ben 2026-12-06)
+#
+# Sonarr (and Harbor after the switch-over) has no idea which specials matter. Glowfin already labels each one
+# Part of the story / Nice to have / Extra, so once a week it ticks only the story ones on every show. Ben's
+# picks: shows already in the library switch too, Nice to have only comes free inside packs, and every show
+# gets a story-specials / all-specials / no-specials tag so Sonarr shows the choice. Unticking never deletes.
+
+STORY_TAGS = {"story": "story-specials", "all": "all-specials", "none": "no-specials"}
+STORY_CHOICE_WORDS = {"story": "Story only", "all": "All specials", "none": "No specials"}
+STORY_SEARCH = 20  # most missing story specials searched per check, so the search sites stay calm
+
+
+def _next_sunday_night():
+    t = time.localtime()
+    at = time.mktime((t.tm_year, t.tm_mon, t.tm_mday + (6 - t.tm_wday) % 7, 23, 0, 0, 0, 0, -1))
+    return at if at > time.time() + 60 else at + WEEK
+
+
+def _story_choice(tvdb):
+    """story / all / none: Ben's pick on the card, else "all" when he asked for all specials, else story"""
+    with _lock:
+        pick = ((_state.get("story") or {}).get("choice") or {}).get(tvdb)
+        asked = (_state.get("shows") or {}).get(tvdb) or {}
+    return pick or ("all" if asked.get("all") else "story")
+
+
+def _story_tag_ids():
+    tags = {str(t.get("label") or "").lower(): t.get("id") for t in _arr("GET", "/api/v3/tag") or []}
+    for label in STORY_TAGS.values():
+        if tags.get(label) is None:
+            tags[label] = (_arr("POST", "/api/v3/tag", {"label": label}) or {}).get("id")
+    return {k: tags.get(v) for k, v in STORY_TAGS.items()}
+
+
+def _story_tag(series, choice, ids):
+    ours = {i for i in ids.values() if i is not None}
+    have = list(series.get("tags") or [])
+    want = [t for t in have if t not in ours] + ([ids[choice]] if ids.get(choice) is not None else [])
+    if sorted(want) != sorted(have):
+        _arr("PUT", f"/api/v3/series/{series['id']}", dict(series, tags=want))
+
+
+def story_round(force=False, only=None):
+    """Weekly (Sunday night): tick only story specials on every show. -> what it did, in words"""
+    with _lock:
+        st = _state.setdefault("story", {})
+        if not only and (not st.get("on", True) or (not force and time.time() < float(st.get("next") or 0))):
+            return ""
+        if not only:
+            st["next"] = _next_sunday_night()
+    try:
+        ids = _story_tag_ids()
+    except Exception as e:  # noqa: BLE001
+        ids = {}
+        log(f"story specials: couldn't make the tags: {e}")
+    on, off, search, per = [], [], [], {}
+    for s in _series_all(fresh=True):
+        tvdb = str(s.get("tvdbId") or "")
+        if not tvdb or (only and tvdb != only):
+            continue
+        _cache.pop(("eps", s["id"]), None)
+        _cache.pop(("labels", s["id"]), None)
+        try:
+            lab = labels(s)
+        except Exception as e:  # noqa: BLE001
+            log(f"story specials: {s.get('title')}: {e}")
+            continue
+        if not lab:
+            continue
+        choice = _story_choice(tvdb)
+        story = 0
+        for sp in lab.values():
+            want = choice == "all" or (choice == "story" and sp["label"] == "story")
+            story += sp["label"] == "story"
+            if want != sp["monitored"]:
+                (on if want else off).append(sp["id"])
+            if want and sp["label"] == "story" and not sp["have"] and sp["aired"] and s.get("monitored"):
+                search.append(sp["id"])
+        per[tvdb] = {"title": s.get("title"), "story": story, "count": len(lab), "choice": choice}
+        if ids:
+            try:
+                _story_tag(s, choice, ids)
+            except Exception as e:  # noqa: BLE001
+                log(f"story specials: couldn't tag {s.get('title')}: {e}")
+    for i in range(0, len(off), 200):
+        _arr("PUT", "/api/v3/episode/monitor", {"episodeIds": off[i:i + 200], "monitored": False})
+    for i in range(0, len(on), 200):
+        _arr("PUT", "/api/v3/episode/monitor", {"episodeIds": on[i:i + 200], "monitored": True})
+    if search:
+        _arr("POST", "/api/v3/command", {"name": "EpisodeSearch", "episodeIds": search[:STORY_SEARCH]})
+    said = f"ticked {len(on)} and unticked {len(off)} specials" if on or off else "nothing needed changing"
+    with _lock:
+        st = _state.setdefault("story", {})
+        if on or off:
+            st["undo"] = {"on": on, "off": off, "at": time.time()}
+        if only:
+            st.setdefault("shows", {}).update(per)
+        else:
+            st.update({"shows": per, "last": time.time(), "said": said, "searched": min(len(search), STORY_SEARCH)})
+    _save()
+    log(f"story specials: {len(per)} show{'s' if len(per) != 1 else ''} checked, {said}")
+    return said
+
+
+def _story_undo():
+    with _lock:
+        last = (_state.get("story") or {}).pop("undo", None)
+    if not last:
+        return "There's nothing to put back."
+    if last.get("on"):
+        _arr("PUT", "/api/v3/episode/monitor", {"episodeIds": last["on"], "monitored": False})
+    if last.get("off"):
+        _arr("PUT", "/api/v3/episode/monitor", {"episodeIds": last["off"], "monitored": True})
+    _save()
+    return f"Put back {len(last.get('on') or []) + len(last.get('off') or [])} specials the way they were."
+
+
+def _story_rows():
+    with _lock:
+        st = json.loads(json.dumps(_state.get("story") or {}))
+    if not st.get("on", True):
+        return [{"light": "off", "t": "Story specials only is off", "s": "Sonarr keeps whatever specials are ticked now.", "acts": [{"label": "Turn on", "do": "story:on"}]}]
+    shows = st.get("shows") or {}
+    total = sum(1 for v in shows.values() if v.get("count"))
+    if st.get("last"):
+        when = time.strftime("%a %b %d", time.localtime(st["last"])).replace(" 0", " ")
+        line = f"{total} shows with specials checked {when}: {st.get('said', '')}. Next check Sunday night. Files you already have are never removed."
+    else:
+        line = "The first check runs in the next few minutes. After that, every Sunday night."
+    acts = [{"label": "Check all shows now", "do": "story:run"}]
+    if st.get("undo"):
+        acts.append({"label": "Put back last change", "do": "story:undo"})
+    acts.append({"label": "Turn off", "do": "story:off"})
+    rows = [{"light": "ok", "t": "Story specials only", "s": line, "acts": acts}]
+    picked = (st.get("choice") or {})
+    order = sorted(shows.items(), key=lambda x: (x[0] not in picked, not x[1].get("story"), str(x[1].get("title"))))
+    for tvdb, v in order[:30]:
+        c = v.get("choice") or "story"
+        bits = f"{v.get('story', 0)} of {v.get('count', 0)} specials are part of the story. {STORY_CHOICE_WORDS[c]}"
+        bits += " (you picked this)." if tvdb in picked else "."
+        rows.append({"light": "ok" if c == "story" else ("warn" if c == "all" else "off"), "t": v.get("title") or tvdb, "s": bits,
+                     "acts": [{"label": w, "do": f"story:set:{tvdb}:{k}"} for k, w in STORY_CHOICE_WORDS.items() if k != c]})
+    if len(order) > 30:
+        rows.append({"light": "off", "t": f"{len(order) - 30} more shows", "s": "Shows you picked come first, then shows with story specials.", "acts": []})
+    return rows
+
+
+def _story_do(rest):
+    what, _, arg = rest.partition(":")
+    if what in ("on", "off"):
+        with _lock:
+            st = _state.setdefault("story", {})
+            st["on"] = what == "on"
+            if what == "on":
+                st["next"] = 0
+        _save()
+        _wake.set()
+        return "Story specials only is on. Glowfin checks every show in a few minutes." if what == "on" else "Story specials only is off. Sonarr keeps the specials ticked as they are now."
+    if what == "undo":
+        return _story_undo()
+    if what == "set":
+        tvdb, _, choice = arg.partition(":")
+        if choice not in STORY_CHOICE_WORDS or not tvdb.isdigit():
+            return "Glowfin didn't understand that button."
+        with _lock:
+            _state.setdefault("story", {}).setdefault("choice", {})[tvdb] = choice
+        _save()
+        job = lambda: story_round(only=tvdb)  # noqa: E731
+        reply = f"{STORY_CHOICE_WORDS[choice]} for this show. Look again in a minute."
+    elif what == "run":
+        job = lambda: story_round(force=True)  # noqa: E731
+        reply = "Checking every show now. Look again in a few minutes."
+    else:
+        return "Glowfin didn't understand that button."
+
+    def run():
+        try:
+            job()
+        except Exception as e:  # noqa: BLE001
+            log(f"story specials: {e}")
+
+    threading.Thread(target=run, name="story-specials", daemon=True).start()
+    return reply
+
+
 # ---------------------------------------------------------------- loop
 
 
@@ -1616,7 +1801,7 @@ def check(sort=True):
         if sort:
             if qbit is not None:
                 steps += [sort_round, _hunts]
-            steps.append(shift_round)
+            steps += [shift_round, story_round]
         first = None
         for step in steps:
             try:
@@ -1736,6 +1921,7 @@ def card():
             acts.append({"label": "Pick which special", "do": f"list:{key}"})
         acts += [{"label": "It's a bonus video", "do": f"bonus:{key}"}, {"label": "Leave it", "do": f"leave:{key}"}]
         rows.append({"light": "warn", "t": what, "s": sub, "acts": acts})
+    rows += _story_rows()
     rows += _progress()
     rows += _shift_rows()
     for tvdb, sh in sorted(shows.items(), key=lambda x: -float(x[1].get("at") or 0))[:12]:
@@ -1797,6 +1983,8 @@ def card_do(do):
         _save()
         return "Pack hunting is on." if do == "hunt:on" else "Pack hunting is off. Finished packs are still sorted."
     kind, _, rest = do.partition(":")
+    if kind == "story":
+        return _story_do(rest)
     if kind == "shift":
         what, _, key = rest.partition(":")
         return _shift_do(what, key)
