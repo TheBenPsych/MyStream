@@ -2724,7 +2724,6 @@ class PlaybackViewModel
 
 internal const val WHAT_DID_THEY_SAY_MS = 12_000L
 
-
 /** Show the after-credits notice this close to the end, if there are no credits marks */
 internal const val AFTER_CREDITS_NOTICE_MS = 5 * 60_000L
 internal const val NEXT_CHECK_MS = 15_000L
