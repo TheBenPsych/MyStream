@@ -59,14 +59,26 @@ class WholphinApplication :
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+        // Speed batch 8 (H2): simply going out of sight (screensaver, the TV's Home button, another input) used to
+        // throw every poster away, so Home reloaded poster by poster afterwards. Now posters are only let go when
+        // Android says memory is actually short: half of them when running low, all of them when it's critical
+        // or Glowfin is in the background and likely to be closed.
+        val cache =
             runCatching {
                 coil3.SingletonImageLoader
                     .get(this)
                     .memoryCache
-                    ?.clear()
+            }.getOrNull() ?: return
+        when {
+            level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL -> {
+                runCatching { cache.clear() }
+                Timber.i("Glowfin: memory warning %s, let go of posters in memory", level)
             }
-            Timber.i("Glowfin: memory warning %s, let go of posters in memory", level)
+
+            level == TRIM_MEMORY_RUNNING_LOW -> {
+                runCatching { cache.trimToSize(cache.size / 2) }
+                Timber.i("Glowfin: memory running low, let go of half the posters in memory")
+            }
         }
     }
 

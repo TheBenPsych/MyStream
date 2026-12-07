@@ -191,6 +191,8 @@ class PlayerFactory
                             .setMediaSourceFactory(mediaSourceFactory)
                             .setRenderersFactory(renderersFactory)
                             .setTrackSelector(trackSelector)
+                            // Speed batch 2 (B1): start after 1 s of picture, carry on 2 s after a jump
+                            .setLoadControl(QuickStartLoadControl.create())
                             // Glowfin: slow TVs get longer to let go of the video decoder before the next
                             // video asks for it (the player's own wait is half a second, then it moves on
                             // regardless, and an older TCL's decoder stopped answering altogether)

@@ -1,6 +1,13 @@
 package com.github.damontecres.wholphin.services
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -10,6 +17,7 @@ import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.request.GetEpisodesRequest
 import timber.log.Timber
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Benflix: which episode a show's Play / Resume button (and Continue Watching) should open.
@@ -178,6 +186,49 @@ object NextEpisode {
         }
 
     /**
+     * Speed batch 8 (H1): Home, Shows, Anime and the library pages each fix their own Up next and Keep watching,
+     * usually at the same moment. A show's answer is shared between them for a few seconds (asked once, even
+     * while it's still on its way), instead of each page downloading the same episode list again. Kept only
+     * briefly so a just-finished episode is never answered from an old list.
+     */
+    private class Shared(
+        val at: Long,
+        val answer: Deferred<BaseItemDto?>,
+    )
+
+    private val shared = ConcurrentHashMap<String, Shared>()
+    private const val SHARE_MS = 20_000L
+    private const val AT_ONCE = 4
+
+    private suspend fun findShared(
+        api: ApiClient,
+        seriesId: UUID,
+        userId: UUID?,
+        fields: List<ItemFields>?,
+        limit: Semaphore,
+    ): BaseItemDto? =
+        coroutineScope {
+            val key = "$seriesId|$userId|${fields?.joinToString(",")}"
+            val now = System.currentTimeMillis()
+            shared.entries.removeIf { now - it.value.at > SHARE_MS }
+            val mine =
+                Shared(
+                    now,
+                    async(start = CoroutineStart.LAZY) { limit.withPermit { find(api, seriesId, userId, fields) } },
+                )
+            val use = shared.putIfAbsent(key, mine) ?: mine
+            if (use !== mine) mine.answer.cancel()
+            try {
+                use.answer.await()
+            } catch (ex: CancellationException) {
+                // The page that started this left; ask for ourselves
+                shared.remove(key, use)
+                if (use === mine) throw ex
+                limit.withPermit { find(api, seriesId, userId, fields) }
+            }
+        }
+
+    /**
      * Fix a "next up" list: a show offered with an already-watched episode, or offered twice (Jellyfin's rewatching
      * mode adds a second pick after the episode played most recently), gets the show's real next episode from
      * [choose], rewatches included. Only touches shows that need it, so normal lists cost nothing extra.
@@ -194,7 +245,11 @@ object NextEpisode {
         val needsCheck = items.filter { isWatchedEpisode(it) || (it.seriesId != null && (counts[it.seriesId] ?: 0) > 1) }
         if (needsCheck.isEmpty()) return items
         val picks = mutableMapOf<UUID, BaseItemDto?>()
-        needsCheck.mapNotNull { it.seriesId }.distinct().forEach { picks[it] = find(api, it, userId, fields) }
+        // Speed batch 8 (H1): every show at once (a few at a time), not one after another
+        val limit = Semaphore(AT_ONCE)
+        val ids = needsCheck.mapNotNull { it.seriesId }.distinct()
+        val found = coroutineScope { ids.map { async { findShared(api, it, userId, fields, limit) } }.awaitAll() }
+        ids.forEachIndexed { i, id -> picks[id] = found[i] }
         val done = mutableSetOf<UUID>()
         return items
             .mapNotNull { item ->
@@ -221,6 +276,11 @@ object NextEpisode {
         userId: UUID? = null,
     ): List<BaseItemDto> {
         if (items.none { isWatchedEpisode(it) }) return items
+        // Speed batch 8 (H1): all the rewatched shows are checked at once
+        val limit = Semaphore(AT_ONCE)
+        val ids = items.filter { isWatchedEpisode(it) }.mapNotNull { it.seriesId }.distinct()
+        val picks = coroutineScope { ids.map { async { findShared(api, it, userId, null, limit) } }.awaitAll() }
+        val pickOf = ids.zip(picks).toMap()
         return items.filter { item ->
             val seriesId = item.seriesId
             if (!isWatchedEpisode(item)) {
@@ -228,7 +288,7 @@ object NextEpisode {
             } else if (seriesId == null) {
                 false
             } else {
-                find(api, seriesId, userId)?.id == item.id
+                pickOf[seriesId]?.id == item.id
             }
         }
     }
