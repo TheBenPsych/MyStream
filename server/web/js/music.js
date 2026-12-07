@@ -946,7 +946,7 @@
     const look = covers.length ? "" : ` empty" style="background:linear-gradient(135deg, ${a}, ${b})`;
     return `<a class="mcard mix" href="#/mix/${enc(m.key)}"><div class="im collage${look}">${covers.length ? art : `<i>${esc(m.name)}</i>`}<b>${esc(m.name)}</b></div><div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
   };
-  const likedCard = (n) => `<a class="mcard" href="#/liked">${B.isCalm() ? B.calmPlCover("Liked songs", "heart") : `<div class="im liked">${I("heart")}</div>`}<div class="cap"><span class="nm">Liked songs</span><small>${n} songs</small></div></a>`;
+  const likedCard = (n) => `<a class="mcard" href="#/liked">${B.isCalm() ? B.calmPlCover("Liked songs", "heart") : `<div class="im liked">${I("heart")}</div>`}<div class="cap"><span class="nm">Liked songs</span><small>${n ? `${n} song${n === 1 ? "" : "s"}` : "No songs yet"}</small></div></a>`;
   B.musicMixes = () => B.cached("music-mixes-" + B.me.id + new Date().toDateString(), 3600000, async () => ((await B.call("GET", "api/music/mixes")) || {}).mixes || []);
   // Themed playlists (Ben 2026-11-16): holidays in season, decades, genres, moods, throwbacks
   B.musicThemes = () => B.cached("music-themes-" + B.me.id + new Date().toDateString(), 3600000, async () => (await B.call("GET", "api/music/themes")) || { themes: [] });
@@ -1336,7 +1336,7 @@
     const entry = (p, line, added, madeBy) => ({ p, line, added: added || 0, madeBy });
     const itemEntry = (it, madeBy) => { r.byId[it.Id] = it; return entry(placeOfItem(it), it.Type === "Playlist" ? `Playlist${it.ChildCount ? ` · ${it.ChildCount} songs` : ""}` : it.Type === "MusicAlbum" ? `Album · ${it.AlbumArtist || ""}` : "Artist", Date.parse(it.DateCreated || 0) || 0, madeBy); };
     const extras = Object.values(r.byId).filter((it) => !pls.concat(likedAlbums, likedArtists).some((x) => x.Id === it.Id));
-    const base = [entry({ kind: "liked", id: "", name: "Liked songs" }, `Playlist · ${liked} songs`, 0, 1)]
+    const base = [entry({ kind: "liked", id: "", name: "Liked songs" }, liked ? `Playlist · ${liked} song${liked === 1 ? "" : "s"}` : "Press the heart on any song to keep it here", 0, 1)]
       .concat(mixes.map((x) => entry(placeOfMix(x), "Made for you", 0, 0)), pls.map((it) => itemEntry(it, 1)), likedAlbums.concat(likedArtists, extras).map((it) => itemEntry(it, 2)),
         [entry({ kind: "songs", id: "", name: "All songs" }, "Every song, A to Z", 0, 1)]);
     let allAlbums = null, allArtists = null;

@@ -33,6 +33,7 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.BACKSPACE
 import com.github.damontecres.wholphin.services.BENFLIX_TYPE
+import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -411,7 +412,11 @@ fun PhoneRemoteDialog(
                     singleLine = true,
                     textStyle =
                         androidx.compose.ui.text
-                            .TextStyle(color = androidx.compose.ui.graphics.Color.White, fontSize = BenflixType.lead),
+                            .TextStyle(
+                                fontFamily = BenflixFont,
+                                color = androidx.compose.ui.graphics.Color.White,
+                                fontSize = BenflixType.lead,
+                            ),
                     cursorBrush =
                         androidx.compose.ui.graphics
                             .SolidColor(androidx.compose.ui.graphics.Color.White),

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,12 +27,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,6 +61,7 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -256,6 +261,8 @@ internal fun CalmAnswer(
         } else {
             val focus = remember { FocusRequester() }
             LaunchedEffect(password) { focus.tryRequestFocus() }
+            // DT17: a thin aqua edge while typing, so the box shows on the black page
+            var typing by remember { mutableStateOf(false) }
             Box(
                 contentAlignment = Alignment.CenterStart,
                 modifier =
@@ -263,13 +270,17 @@ internal fun CalmAnswer(
                         .fillMaxWidth()
                         .height(48.dp)
                         .background(BenflixColors.Panel, CalmSetup.Shape)
-                        .padding(horizontal = 14.dp),
+                        .border(
+                            width = if (typing) 1.5.dp else 1.dp,
+                            color = if (typing) CalmSetup.Aqua else Color.White.copy(alpha = .14f),
+                            shape = CalmSetup.Shape,
+                        ).padding(horizontal = 14.dp),
             ) {
                 BasicTextField(
                     value = value,
                     onValueChange = onValue,
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = BenflixType.body),
+                    textStyle = TextStyle(fontFamily = BenflixFont, color = Color.White, fontSize = BenflixType.body),
                     cursorBrush = SolidColor(CalmSetup.Aqua),
                     visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
                     keyboardOptions =
@@ -284,6 +295,7 @@ internal fun CalmAnswer(
                         Modifier
                             .fillMaxWidth()
                             .focusRequester(focus)
+                            .onFocusChanged { typing = it.isFocused }
                             .testTag(fieldTag),
                 )
             }

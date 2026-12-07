@@ -579,7 +579,13 @@ fun NameField(
         value = value,
         onValueChange = { onChange(it.replace("\n", "").take(14)) },
         singleLine = true,
-        textStyle = TextStyle(color = EmberText, fontSize = if (isTv) 18.sp else 17.sp, fontWeight = FontWeight.Bold),
+        textStyle =
+            TextStyle(
+                fontFamily = BenflixFont,
+                color = EmberText,
+                fontSize = if (isTv) 18.sp else 17.sp,
+                fontWeight = FontWeight.Bold,
+            ),
         cursorBrush = SolidColor(EmberGold),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = {}),

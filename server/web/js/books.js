@@ -74,7 +74,7 @@
       home = await B.cached("books-home", 15000, () => api("GET", "home"));
     } catch (e) {
       if (!B.alive(nav)) return;
-      $("#bkMain").innerHTML = `<div class="h1">Couldn't reach the Books helper on Tower</div><p class="sub">${esc(B.say(e))}</p><p class="sub">If Books is new, Tower's Glowfin helper needs its setup run once more.</p>`;
+      $("#bkMain").innerHTML = `<div class="h1">Books can't reach Tower</div><p class="sub">Try again in a moment. If it keeps happening, ask Ben to check Tower.</p>`;
       return;
     }
     if (!B.alive(nav)) return;

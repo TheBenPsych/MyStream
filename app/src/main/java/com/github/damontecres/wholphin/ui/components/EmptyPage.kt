@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -50,6 +52,8 @@ fun EmptyPage(
                 lineHeight = BenflixType.pageTitle * 1.15f,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
+                // DT12: even lines, so a heading never leaves one word alone on its second line
+                style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
                 modifier = Modifier.widthIn(max = 560.dp),
             )
             Text(
@@ -58,6 +62,7 @@ fun EmptyPage(
                 fontSize = BenflixType.body,
                 lineHeight = BenflixType.body * 1.4f,
                 textAlign = TextAlign.Center,
+                style = LocalTextStyle.current.copy(lineBreak = LineBreak.Paragraph),
                 modifier = Modifier.widthIn(max = 520.dp),
             )
             if (!more.isNullOrBlank()) {

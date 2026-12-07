@@ -821,7 +821,7 @@ fun TypeBox(
             value = text,
             onValueChange = { text = it.replace("\n", "").take(120) },
             singleLine = true,
-            textStyle = TextStyle(color = EmberText, fontSize = 17.sp),
+            textStyle = TextStyle(fontFamily = BenflixFont, color = EmberText, fontSize = 17.sp),
             cursorBrush = SolidColor(EmberGold),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { send() }),

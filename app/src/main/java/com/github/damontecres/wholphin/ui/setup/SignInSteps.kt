@@ -67,6 +67,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixWordLogo
 import com.github.damontecres.wholphin.ui.components.QrCode
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -514,7 +515,13 @@ private fun PhoneField(
             value = value,
             onValueChange = onValue,
             singleLine = true,
-            textStyle = TextStyle(color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold),
+            textStyle =
+                TextStyle(
+                    fontFamily = BenflixFont,
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.rowName,
+                    fontWeight = FontWeight.Bold,
+                ),
             cursorBrush = SolidColor(BenflixColors.Text),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions =
@@ -577,7 +584,13 @@ private fun CalmPhoneField(
             value = value,
             onValueChange = onValue,
             singleLine = true,
-            textStyle = TextStyle(color = BenflixColors.Text, fontSize = BenflixType.lead, fontWeight = FontWeight.Medium),
+            textStyle =
+                TextStyle(
+                    fontFamily = BenflixFont,
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.lead,
+                    fontWeight = FontWeight.Medium,
+                ),
             cursorBrush = SolidColor(aqua),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions =
@@ -721,6 +734,7 @@ internal fun Answer(
                 singleLine = true,
                 textStyle =
                     TextStyle(
+                        fontFamily = BenflixFont,
                         color = BenflixColors.Text,
                         fontSize = BenflixType.rowName,
                         fontWeight = FontWeight.Bold,

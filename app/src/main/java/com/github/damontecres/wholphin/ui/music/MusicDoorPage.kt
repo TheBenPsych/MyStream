@@ -640,11 +640,18 @@ private fun topKicker(tile: MusicTile): String =
 private fun topLine(tile: MusicTile): String? =
     when (tile) {
         is MusicTile.Mix -> tile.mix.line
-        is MusicTile.Liked -> songCount(tile.count)
+
+        // DT19: no liked songs yet? Say how to add one instead of "0 songs"
+        is MusicTile.Liked -> if (tile.count == 0) "Press the heart on any song to keep it here" else songCount(tile.count)
+
         is MusicTile.Item -> if (tile.item.type == BaseItemKind.MUSIC_ALBUM) albumLine(tile.item) else musicCardLine(tile.item)
+
         MusicTile.Ask -> "Songs, albums and playlists Glowfin doesn't have yet"
+
         is MusicTile.SeeAll -> if (tile.kind == IMPORT_KIND) "Paste a Spotify, Apple Music or YouTube playlist link" else null
+
         is MusicTile.Browse -> browseLine(tile.group)
+
         MusicTile.AllSongs -> "A to Z"
     }
 
@@ -685,7 +692,7 @@ fun MusicTileCard(
         is MusicTile.Liked -> {
             MusicCardFrame(
                 name = "Liked songs",
-                line = songCount(tile.count),
+                line = if (tile.count == 0) "No songs yet" else songCount(tile.count),
                 size = size,
                 onClick = onClick,
                 onFocus = onFocus,

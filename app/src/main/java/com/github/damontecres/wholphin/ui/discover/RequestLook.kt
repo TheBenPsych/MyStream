@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -427,7 +428,8 @@ fun RequestTopText(
 ) {
     // Calm R1: the Home top's words (semi-bold name, grey facts, plain status words, no shadows)
     val calm = GlowfinTheme.calm
-    val edge = if (calm) null else TextStyle(shadow = SOFT_EDGE)
+    // Keep the page's own font (Lexend): a bare TextStyle would drop it
+    val edge = if (calm) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = SOFT_EDGE)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier.widthIn(max = 520.dp)) {
         Text(
             text = title,
@@ -436,7 +438,7 @@ fun RequestTopText(
             fontSize = BenflixType.pageTitle,
             lineHeight = BenflixType.pageTitle * 1.1f,
             fontWeight = if (calm) FontWeight.SemiBold else FontWeight.Bold,
-            style = edge ?: TextStyle.Default,
+            style = edge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -446,7 +448,7 @@ fun RequestTopText(
                 color = if (calm) BenflixColors.Soft else BenflixColors.Text,
                 fontSize = BenflixType.body,
                 fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
-                style = edge ?: TextStyle.Default,
+                style = edge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -463,7 +465,7 @@ fun RequestTopText(
                 color = if (calm) BenflixColors.Soft else BenflixColors.Text.copy(alpha = .92f),
                 fontSize = BenflixType.small,
                 lineHeight = BenflixType.small * 1.35f,
-                style = edge ?: TextStyle.Default,
+                style = edge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -474,7 +476,7 @@ fun RequestTopText(
                 color = if (calm) BenflixColors.Muted else BenflixColors.Text.copy(alpha = .62f),
                 fontSize = BenflixType.tag,
                 fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
-                style = edge ?: TextStyle.Default,
+                style = edge,
                 maxLines = 1,
             )
         }

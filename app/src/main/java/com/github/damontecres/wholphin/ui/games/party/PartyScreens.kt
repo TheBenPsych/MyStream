@@ -666,7 +666,7 @@ private fun SendBox(
         },
         singleLine = number,
         minLines = if (number) 1 else 3,
-        textStyle = TextStyle(color = Color.White, fontSize = 20.sp),
+        textStyle = TextStyle(fontFamily = BenflixFont, color = Color.White, fontSize = 20.sp),
         cursorBrush = SolidColor(PuzzleGold),
         keyboardOptions =
             KeyboardOptions(
