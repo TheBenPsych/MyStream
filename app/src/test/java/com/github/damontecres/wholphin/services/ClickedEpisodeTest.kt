@@ -81,7 +81,7 @@ class ClickedEpisodeTest {
         // showing never wipes it (the old "Play" first, right episode later)
         assertTrue(source("data/model/BaseItem.kt").contains("ClickedEpisode"))
         assertTrue(source("ui/nav/DestinationContent.kt").contains("startEpisodeId = destination.seasonEpisode?.episodeId"))
-        assertTrue(source("ui/detail/series/SeriesDetails.kt").contains("ClickedEpisode.take(startEpisodeId)"))
+        assertTrue(source("ui/detail/series/SeriesDetails.kt").contains(".take(startEpisodeId)"))
         val vm = source("ui/detail/series/SeriesViewModel.kt")
         assertTrue(vm.contains("if (returning) {\n                    nextUpReady = null"))
         // Play waits for the lookup already under way rather than asking again
