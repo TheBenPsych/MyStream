@@ -14,7 +14,9 @@ import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -100,13 +102,33 @@ object SpeedUpInstall {
                 sessionId = installer.createSession(params)
                 lastAnswer = null
                 installer.openSession(sessionId).use { session ->
+                    val size = fileSize(context, apk)
                     val input = context.contentResolver.openInputStream(apk) ?: return@withContext false
                     input.use { inp ->
-                        session.openWrite("base.apk", 0, -1).use { out ->
-                            inp.copyTo(out, 256 * 1024)
+                        // Telling Android the size up front lets it set the room aside once, and the copy's
+                        // progress fills the ring Android draws on the app icon while it installs
+                        session.openWrite("base.apk", 0, size).use { out ->
+                            val buffer = ByteArray(256 * 1024)
+                            var copied = 0L
+                            var lastShown = 0f
+                            while (true) {
+                                val read = inp.read(buffer)
+                                if (read < 0) break
+                                out.write(buffer, 0, read)
+                                copied += read
+                                if (size > 0) {
+                                    val part = (copied.toFloat() / size).coerceAtMost(1f)
+                                    if (part - lastShown >= 0.02f) {
+                                        // Android counts staging as the first 80% of the ring
+                                        session.setStagingProgress(part * 0.8f)
+                                        lastShown = part
+                                    }
+                                }
+                            }
                             session.fsync(out)
                         }
                     }
+                    session.setStagingProgress(0.8f)
                     // Same name as the update file, so Android knows the list belongs to it
                     session.openWrite("base.dm", 0, dm.size.toLong()).use { out ->
                         out.write(dm)
@@ -134,6 +156,15 @@ object SpeedUpInstall {
             }
         }
 
+    /** The update file's size in bytes, or -1 when Android can't say */
+    private fun fileSize(
+        context: Context,
+        apk: Uri,
+    ): Long =
+        runCatching {
+            context.contentResolver.openFileDescriptor(apk, "r")?.use { it.statSize } ?: -1L
+        }.getOrDefault(-1L)
+
     /** The speed-up list taken out of the update file, packed the way Android reads it, or null if it has none */
     private fun speedUpFile(
         context: Context,
@@ -141,15 +172,33 @@ object SpeedUpInstall {
     ): ByteArray? {
         var profile: ByteArray? = null
         var meta: ByteArray? = null
-        context.contentResolver.openInputStream(apk)?.use { input ->
-            ZipInputStream(input.buffered()).use { zip ->
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    when (entry.name) {
-                        PROFILE -> profile = zip.readBytes()
-                        PROFILE_META -> meta = zip.readBytes()
+        // Jump straight to the two small files through the update file's table of contents. Reading the file
+        // front to back (the old way) unpacked all ~50 MB of code and libraries first, which took several
+        // seconds on a TV before Android's install screen could even show.
+        val jumped =
+            runCatching {
+                context.contentResolver.openFileDescriptor(apk, "r")?.use { fd ->
+                    ZipFile(File("/proc/self/fd/${fd.fd}")).use { zip ->
+                        profile = zip.getEntry(PROFILE)?.let { e -> zip.getInputStream(e).use { it.readBytes() } }
+                        meta = zip.getEntry(PROFILE_META)?.let { e -> zip.getInputStream(e).use { it.readBytes() } }
                     }
-                    if (profile != null && meta != null) break
+                    true
+                } ?: false
+            }.getOrElse {
+                Timber.w(it, "Speed-up install: couldn't jump to the speed-up list, reading the whole file")
+                false
+            }
+        if (!jumped) {
+            context.contentResolver.openInputStream(apk)?.use { input ->
+                ZipInputStream(input.buffered()).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        when (entry.name) {
+                            PROFILE -> profile = zip.readBytes()
+                            PROFILE_META -> meta = zip.readBytes()
+                        }
+                        if (profile != null && meta != null) break
+                    }
                 }
             }
         }
