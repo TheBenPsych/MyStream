@@ -1377,6 +1377,7 @@ B.animeRequests = (nav, getLists, openList) => {
     // Ben 2026-12-07 (MAL first): the Top 10 is MyAnimeList's Top airing list; AniList trending only when MAL can't answer
     top: () => ({ key: "top", tower: "top", src: "MyAnimeList", malFirst: true, sort: ["TRENDING_DESC"], formats: SHOWS.concat("MOVIE"), pages: 1 }),
     trending: () => ({ key: "trending-anilist", tower: "trending-anilist", sort: ["TRENDING_DESC"], formats: SHOWS, pages: 2 }),
+    kitsu: () => ({ key: "trending-kitsu", tower: "trending-kitsu", src: "Kitsu", towerOnly: true }),
     mal: () => ({ key: "trending-mal", tower: "trending-mal", src: "MyAnimeList", mal: true }),
     gems: () => ({ key: "gems", tower: "gems", sort: ["SCORE_DESC"], formats: SHOWS.concat("MOVIE"), scoreOver: 79, popUnder: 50000, popOver: 2000 }),
     dubbed: () => ({ key: "finished", tower: "finished", status: "FINISHED", formats: SHOWS, pages: 4 }),
@@ -1424,7 +1425,7 @@ B.animeRequests = (nav, getLists, openList) => {
   const loadOwn = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a));
   const load = (a) => (a.tower
     ? fromTower(a.tower).then((r) => {
-      if (!r) return loadOwn(a);
+      if (!r) { if (a.towerOnly) throw notReady("Glowfin can't reach Tower right now."); return loadOwn(a); }
       if (!r.items.length) throw notReady(r.note);
       return r.items.map(towerCard).filter((c) => c.titles.length);
     })
@@ -1688,7 +1689,7 @@ B.animeRequests = (nav, getLists, openList) => {
   };
   let described = false;
   const draw = () => {
-    const ROWS = ["season", "top", "week", "tr-al", "tr-mal", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
+    const ROWS = ["season", "top", "week", "tr-al", "tr-mal", "tr-kitsu", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
     $("#rows").innerHTML = ROWS.map(rowBox).join("");
     $("#anr-tags").innerHTML = `<section class="rowx"><h3>Mix and match tags</h3><div class="row" style="padding:0 var(--gutter);gap:8px"><button class="chip on" data-an-tags>Every genre and tag ›</button></div></section>`;
     fillRow("season", asks.season(0), "This season", sLabel(SEASONS[0]) + " · airing now");
@@ -1698,6 +1699,8 @@ B.animeRequests = (nav, getLists, openList) => {
         fillRow("tr-al", asks.trending(), "Trending on AniList", "Right after the Top 10", { keep: skipTop });
         // Ben 2026-12-07: "we should have that and one for MAL"
         fillRow("tr-mal", asks.mal(), "Trending on MyAnimeList", "Right after the Top 10", { keep: skipTop });
+        // Ben 2026-12-07: "also give a top 10 to Kitsu as well"
+        fillRow("tr-kitsu", asks.kitsu(), "Trending on Kitsu", "Right after the Top 10", { keep: skipTop });
       });
     fillWeek();
     drawMoods();

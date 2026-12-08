@@ -232,9 +232,17 @@ class AnimeDiscover
             val malOnly: Boolean = false,
             /** The name Tower keeps this list under (/api/anime/requests?list=), ready at once */
             val tower: String? = null,
+            /** Only Tower makes this list (Trending on Kitsu) */
+            val towerOnly: Boolean = false,
         ) {
             /** Where the list comes from first, for "These didn't load" (MyAnimeList for every list it can make) */
-            val source: String get() = if (malOnly || backup != null) "MyAnimeList" else "AniList"
+            val source: String
+                get() =
+                    when {
+                        tower == "trending-kitsu" -> "Kitsu"
+                        malOnly || backup != null -> "MyAnimeList"
+                        else -> "AniList"
+                    }
         }
 
         fun seasonAsk(pick: AnimeSeasonPick) =
@@ -278,6 +286,9 @@ class AnimeDiscover
                 backup = "top/anime" to mapOf("filter" to "airing"),
                 tower = "trending-mal",
             )
+
+        /** Ben 2026-12-07 ("also give a top 10 to Kitsu as well"): Kitsu's trending anime, kept on Tower */
+        val kitsuTrendingAsk = Ask(key = "trending-kitsu", tower = "trending-kitsu", towerOnly = true)
 
         /** Great scores (80 and up) that few people know (under 50,000 AniList members) */
         val gemsAsk =
@@ -356,6 +367,7 @@ class AnimeDiscover
                 diskCache.read(cacheName, serializer, Long.MAX_VALUE)?.takeIf { it.isNotEmpty() }?.let { return withMal(it) }
                 throw TowerNotReadyException(fromTower.note ?: "Tower is getting these ready. Try again in a minute.")
             }
+            if (ask.towerOnly) throw IllegalStateException("Tower can't be reached")
             val found =
                 try {
                     fromSources(ask)

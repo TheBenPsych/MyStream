@@ -2314,7 +2314,7 @@ MAL_FILL_GAP_S = 1.2
 _JIKAN_GAP_S = 1.6
 _jikan_gate = threading.Lock()
 _jikan_last = [0.0]
-_anime_rest = {"jikan": 0.0, "anilist": 0.0}
+_anime_rest = {"jikan": 0.0, "anilist": 0.0, "kitsu": 0.0}
 
 
 class AnimeSiteResting(Exception):
@@ -2765,6 +2765,8 @@ def _mal_with_anilist(cards):
                 "id idMal format isAdult bannerImage nextAiringEpisode { episode } relations { edges { relationType node { id format } } } } } }",
                 {"ids": ids[i:i + 50]},
             ).get("Page") or {})
+        except AnimeSiteResting:
+            break  # AniList asked to slow down: the cards go without its extras this time
         except Exception as e:  # noqa: BLE001
             _quiet.noted("helper:anime_lists_al_extras", e)
             break
@@ -2860,6 +2862,134 @@ _anime_list_errors = {}
 _anime_lists_woke = [0.0]
 
 
+# Backups (Ben 2026-12-07 "Are there other ways to pull top anime shows without those services too as a fallback?"):
+# Kitsu (free, no key) after MyAnimeList and AniList, then TMDB through Glowfin's own Seerr. Cards only keep what has a
+# MyAnimeList number (Kitsu's own link, or the anime id table for TMDB), so every device can find them on Glowfin.
+KITSU_URLS = ("https://kitsu.app/api/edge", "https://kitsu.io/api/edge")
+_KITSU_GAP_S = 1.0
+_kitsu_last = [0.0]
+_KITSU_TYPES = {"TV": "TV", "ONA": "ONA", "movie": "MOVIE"}
+_KITSU_STATUS = {"current": "RELEASING", "finished": "FINISHED", "upcoming": "NOT_YET_RELEASED", "unreleased": "NOT_YET_RELEASED"}
+
+
+def _kitsu(path):
+    """One Kitsu answer (JSON:API), trying its new address first"""
+    _anime_site_check("kitsu")
+    last = None
+    for base in KITSU_URLS:
+        wait = _kitsu_last[0] + _KITSU_GAP_S - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        _kitsu_last[0] = time.time()
+        req = urllib.request.Request(
+            base + path, headers={"Accept": "application/vnd.api+json", "User-Agent": "Glowfin-Tower/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=25) as r:
+                return json.load(r) or {}
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                _anime_site_rest("kitsu", e)
+                raise
+            last = e
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            last = e
+    raise last or OSError("Kitsu didn't answer")
+
+
+def _kitsu_cards(body, types):
+    """AnimeCards from a Kitsu answer that included its "mappings" (MyAnimeList numbers)"""
+    mal_of = {}
+    for x in body.get("included") or []:
+        a = (x or {}).get("attributes") or {}
+        if x.get("type") == "mappings" and a.get("externalSite") == "myanimelist/anime" and str(a.get("externalId", "")).isdigit():
+            mal_of[x.get("id")] = int(a["externalId"])
+    out, seen = [], set()
+    for x in body.get("data") or []:
+        a = (x or {}).get("attributes") or {}
+        kind = _KITSU_TYPES.get(a.get("subtype") or a.get("showType") or "")
+        if not kind or kind not in types or a.get("nsfw") or a.get("ageRating") == "R18":
+            continue
+        maps = (((x.get("relationships") or {}).get("mappings") or {}).get("data")) or []
+        mal = next((mal_of[m.get("id")] for m in maps if m.get("id") in mal_of), None)
+        if not mal or mal in seen:
+            continue
+        seen.add(mal)
+        t = a.get("titles") or {}
+        titles = []
+        for n in [t.get("en"), t.get("en_us"), a.get("canonicalTitle"), t.get("en_jp"), t.get("ja_jp")] + list(a.get("abbreviatedTitles") or []):
+            if isinstance(n, str) and n.strip() and n not in titles:
+                titles.append(n)
+        try:
+            score = int(round(float(a.get("averageRating"))))
+        except (TypeError, ValueError):
+            score = None
+        poster = a.get("posterImage") or {}
+        start = str(a.get("startDate") or "")
+        out.append({
+            "id": -mal, "idMal": mal, "titles": titles, "format": kind,
+            "year": int(start[:4]) if start[:4].isdigit() else None, "score": score, "malScore": None,
+            "popularity": a.get("userCount"), "episodes": a.get("episodeCount"), "nextEpisode": None,
+            "status": _KITSU_STATUS.get(a.get("status")), "cover": poster.get("large") or poster.get("original") or poster.get("medium"),
+            "genres": [], "later": bool(_SEASON_TAIL.search(" ".join(titles[:2]))), "banner": None,
+            "story": (a.get("synopsis") or "").strip() or None,
+        })
+    return out
+
+
+def _kitsu_list(query, pages, types, keep_later=False):
+    """A Kitsu anime list, like "filter[status]=current&sort=-userCount", 20 a page"""
+    cards = []
+    for page in range(pages):
+        body = _kitsu(f"/anime?{query}&include=mappings&fields[mappings]=externalSite,externalId"
+                      f"&page[limit]=20&page[offset]={page * 20}")
+        cards += _kitsu_cards(body, types)
+        if not (body.get("links") or {}).get("next"):
+            break
+    cards = _mal_with_anilist(list({c["idMal"]: c for c in cards}.values()))
+    return cards if keep_later else [c for c in cards if not c.get("later")]
+
+
+def _kitsu_trending():
+    """Kitsu's trending anime (its own short list, best first), topped up with what's most watched airing now"""
+    body = _kitsu("/trending/anime?limit=20&include=mappings&fields[mappings]=externalSite,externalId")
+    cards = _kitsu_cards(body, ("TV", "ONA", "MOVIE"))
+    if len(cards) < 10:
+        cards += _kitsu_cards(_kitsu("/anime?filter[status]=current&sort=-userCount&include=mappings"
+                                     "&fields[mappings]=externalSite,externalId&page[limit]=20"), ("TV", "ONA", "MOVIE"))
+    return _mal_with_anilist(list({c["idMal"]: c for c in cards}.values()))
+
+
+def _tmdb_anime(kind, pages):
+    """TMDB's most popular anime (its "anime" keyword) through Glowfin's own Seerr, the last backup; only titles the
+    anime id table knows a MyAnimeList number for"""
+    token = _admin_token()
+    link = _seerr_link(token) if token else None
+    if not link:
+        raise OSError("Seerr isn't reachable for the TMDB backup")
+    tmdb_to_mal = {v: int(k) for k, v in _anime_ids_load()["mal"].items() if str(k).isdigit()}
+    out, seen = [], set()
+    for page in range(1, pages + 1):
+        got = _seerr(link, "GET", f"/discover/{'movies' if kind == 'movie' else 'tv'}?page={page}&keywords=210024&sortBy=popularity.desc") or {}
+        for x in got.get("results") or []:
+            mal = tmdb_to_mal.get(f"{kind}:{x.get('id')}")
+            if not mal or mal in seen or x.get("adult"):
+                continue
+            seen.add(mal)
+            titles = [n for n in dict.fromkeys([x.get("title") or x.get("name"), x.get("originalTitle") or x.get("originalName")]) if n]
+            date = str(x.get("releaseDate") or x.get("firstAirDate") or "")
+            out.append({
+                "id": -mal, "idMal": mal, "titles": titles, "format": "MOVIE" if kind == "movie" else "TV",
+                "year": int(date[:4]) if date[:4].isdigit() else None,
+                "score": int(round(float(x.get("voteAverage") or 0) * 10)) or None, "malScore": None,
+                "popularity": None, "episodes": None, "nextEpisode": None, "status": None,
+                "cover": ("https://image.tmdb.org/t/p/w500" + x["posterPath"]) if x.get("posterPath") else None,
+                "genres": [], "later": False,
+                "banner": ("https://image.tmdb.org/t/p/w1280" + x["backdropPath"]) if x.get("backdropPath") else None,
+                "story": x.get("overview") or None,
+            })
+    return out
+
+
 def _anime_list_recipes():
     """name -> (label, [(source, maker)]) in the order to try; the first that gives anything wins"""
     now = anime_quarter()
@@ -2871,25 +3001,40 @@ def _anime_list_recipes():
     def season_al(q, keep_later, formats=_AL_SHOWS):
         return lambda: _al_list(2, sort=["POPULARITY_DESC"], season=q[0], seasonYear=q[1], formats=formats, keep_later=keep_later)
 
+    def season_kitsu(q, keep_later, types=("TV", "ONA")):
+        return lambda: _kitsu_list(f"filter[season]={q[0].lower()}&filter[seasonYear]={q[1]}&sort=-userCount", 3, types, keep_later)
+
     return {
-        "season-now": (_anime_label(now), [("mal", season_mal(now, True)), ("anilist", season_al(now, True))]),
-        "season-last": (_anime_label(last), [("mal", season_mal(last, False)), ("anilist", season_al(last, False))]),
+        "season-now": (_anime_label(now), [
+            ("mal", season_mal(now, True)), ("anilist", season_al(now, True)), ("kitsu", season_kitsu(now, True)),
+        ]),
+        "season-last": (_anime_label(last), [
+            ("mal", season_mal(last, False)), ("anilist", season_al(last, False)), ("kitsu", season_kitsu(last, False)),
+        ]),
         "season-next": (_anime_label(nxt), [
             ("mal", season_mal(nxt, False, ANIME_SHOW_TYPES + ("Movie",))),
             ("anilist", season_al(nxt, False, _AL_SHOWS + ["MOVIE"])),
+            ("kitsu", season_kitsu(nxt, False, ("TV", "ONA", "MOVIE"))),
         ]),
         "top": ("", [
             ("mal", lambda: _mal_list("top/anime?filter=airing", 1, ANIME_SHOW_TYPES + ("Movie",), keep_later=True)),
             ("anilist", lambda: _al_list(1, sort=["TRENDING_DESC"], formats=_AL_SHOWS + ["MOVIE"], keep_later=True)),
+            ("kitsu", _kitsu_trending),
+            ("tmdb", lambda: _tmdb_anime("tv", 1)),
         ]),
         "movies": ("", [
             ("mal", lambda: _mal_list("top/anime?type=movie&filter=bypopularity", 2, ("Movie",), keep_later=True)),
             ("anilist", lambda: _al_list(2, sort=["POPULARITY_DESC"], formats=["MOVIE"])),
+            ("kitsu", lambda: _kitsu_list("filter[subtype]=movie&sort=-userCount", 2, ("MOVIE",), True)),
+            ("tmdb", lambda: _tmdb_anime("movie", 2)),
         ]),
         "finished": ("", [
             ("mal", lambda: _mal_list("anime?status=complete&type=tv&order_by=members&sort=desc", 6, ANIME_SHOW_TYPES)),
             ("anilist", lambda: _al_list(4, sort=["POPULARITY_DESC"], status="FINISHED", formats=_AL_SHOWS)),
+            ("kitsu", lambda: _kitsu_list("filter[status]=finished&filter[subtype]=TV&sort=-userCount", 5, ("TV",))),
         ]),
+        # Ben 2026-12-07: "also give a top 10 to Kitsu as well": Kitsu's own trending, next to AniList's and MyAnimeList's
+        "trending-kitsu": ("", [("kitsu", _kitsu_trending)]),
         # Ben 2026-12-07: "we should have that [Trending on AniList] and one for MAL": MyAnimeList's Top airing, deeper
         # than the Top 10 (the rows leave out what the Top 10 shows)
         "trending-mal": ("", [
@@ -2920,7 +3065,7 @@ def _anime_lists_save():
 
 # How long each row is kept before Tower rebuilds it (Ben 2026-12-07: "only update the top 10 like maybe once a day
 # or week and it would be fine"): Top 10s, trending and seasons once a day, the calendar twice a day, the rest weekly
-_ANIME_DAILY = ("season-now", "season-last", "season-next", "top", "trending-mal", "trending-anilist")
+_ANIME_DAILY = ("season-now", "season-last", "season-next", "top", "trending-mal", "trending-anilist", "trending-kitsu")
 
 
 def _anime_list_keep(name):
@@ -3016,9 +3161,9 @@ def anime_lists_get(query):
     note = ""
     if not items:
         if time.time() < max(_anime_rest.values()):
-            note = "MyAnimeList or AniList asked Glowfin to slow down. Tower gets these again in a few minutes."
+            note = "The anime sites asked Glowfin to slow down. Tower gets these again in a few minutes."
         elif name in _anime_list_errors:
-            note = "Tower couldn't get these from MyAnimeList or AniList just now. It tries again in a few minutes."
+            note = "Tower couldn't get these from any anime site just now. It tries again in a few minutes."
         else:
             note = "Tower is getting these ready. Try again in a minute."
     return {"at": have.get("at", 0), "src": have.get("src", ""), "label": have.get("label", ""), "items": items, "note": note}
