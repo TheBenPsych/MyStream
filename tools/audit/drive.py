@@ -364,6 +364,7 @@ def find_video():
         with urllib.request.urlopen(req, timeout=20) as r:
             login = json.load(r)
         token, uid = login["AccessToken"], login["User"]["Id"]
+        sid = login.get("ServerId") or login["User"].get("ServerId", "")
         for kind in ("Movie", "Episode"):
             url = (f"{SERVER}/Items?userId={uid}&IncludeItemTypes={kind}&Recursive=true&MediaTypes=Video"
                    "&Filters=IsNotFolder&Fields=MediaSources&SortBy=SortName&Limit=30")
@@ -372,7 +373,8 @@ def find_video():
                 items = json.load(r).get("Items", [])
             for it in items:
                 if it.get("MediaSources") and (it.get("RunTimeTicks") or 0) > 60 * 10**7:
-                    return it["Id"], it.get("Name", "?")
+                    # serverId + userId: without them the app shows Who's watching instead of the movie
+                    return f"itemId={it['Id']}&serverId={sid}&userId={uid}", it.get("Name", "?")
     except Exception as ex:  # the demo server is busy or changed: fall back to walking the screens
         log(f"couldn't ask the server for a video ({ex})")
     return None
@@ -383,11 +385,15 @@ def open_video_details():
     Fallback: the first poster in Continue watching / Keep watching on Home (always a movie or episode)."""
     found = find_video()
     if found:
-        vid, name = found
+        query, name = found
         log(f"opening '{name}' for the play check")
-        sh(f"am start -W -n {PKG}/com.github.damontecres.wholphin.MainActivity -d 'wholphin://view?itemId={vid}'", timeout=60)
+        sh(f"am start -W -n {PKG}/com.github.damontecres.wholphin.MainActivity -d 'wholphin://view?{query}'", timeout=60)
         time.sleep(4)
-        return
+        if wait_for(r"^Play$|^Resume$", 20) is not None:
+            return
+        log(f"the link didn't open '{name}', using Keep watching instead")
+        if find(dump(), r"Who's watching") is not None:
+            sign_in()
     back_to_home()
     time.sleep(3)
     if MODE == "tv":
