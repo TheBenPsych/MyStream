@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.services
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -165,7 +166,15 @@ class SharedAnimeScores
          * text of its cards (AnimeCard's names; the "week" list holds AnimeAiringCard). Null only when Tower can't be
          * reached (or is too old to keep rows); when Tower answers without cards, [TowerAnimeList.note] says why.
          */
+        // Ben 2026-12-08 ("can't reach Tower" on two rows): a hiccup (Tower restarting for its update) gets one
+        // more try 3 seconds later before the row says Tower can't be reached
         suspend fun requestList(name: String): TowerAnimeList? =
+            askList(name) ?: run {
+                delay(TOWER_RETRY_MS)
+                askList(name)
+            }
+
+        private suspend fun askList(name: String): TowerAnimeList? =
             try {
                 withTimeoutOrNull(TOWER_LIST_WAIT_MS) {
                     val answer = helper.getJson("/api/anime/requests?list=$name")
@@ -196,5 +205,6 @@ class SharedAnimeScores
             private const val BATCH = 200
             private const val MAL_BATCH = 100
             private const val TOWER_LIST_WAIT_MS = 8_000L
+            private const val TOWER_RETRY_MS = 3_000L
         }
     }
