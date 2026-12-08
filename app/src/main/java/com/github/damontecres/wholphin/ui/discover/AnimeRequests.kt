@@ -436,6 +436,7 @@ class AnimeRequestsViewModel
         val topAsk get() = discover.topAsk
         val trendingAsk get() = discover.trendingAsk
         val malTrendingAsk get() = discover.malTrendingAsk
+        val kitsuTrendingAsk get() = discover.kitsuTrendingAsk
         val gemsAsk get() = discover.gemsAsk
         val finishedAsk get() = discover.finishedAsk
         val moviesAsk get() = discover.moviesAsk
@@ -546,6 +547,8 @@ internal fun AnimeShelf(
                 AnimeRowSpec("tr-al", "Trending on AniList", null, viewModel.trendingAsk),
                 // Ben 2026-12-07: "we should have that and one for MAL" (both leave out what the Top 10 shows)
                 AnimeRowSpec("tr-mal", "Trending on MyAnimeList", null, viewModel.malTrendingAsk),
+                // Ben 2026-12-07: "also give a top 10 to Kitsu as well"
+                AnimeRowSpec("tr-kitsu", "Trending on Kitsu", null, viewModel.kitsuTrendingAsk),
             )
         }
     val laterRows =
