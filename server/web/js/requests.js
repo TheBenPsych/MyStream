@@ -102,6 +102,23 @@ B.rqStatus = (r) => {
   if (out) return { k: "out", w: "Out " + out, dot: false };
   return { k: "nyet", w: "Not on Glowfin yet", dot: false };
 };
+// Ben 2026-12-08 ("the dots are still confusing", approved words-not-dots page): a cover carries a short word
+// instead of a dot, and only when something is happening. No label = not on Glowfin yet, you can ask for it.
+B.rqLabel = (k, w) => {
+  w = String(w || "");
+  let word = "", c = k;
+  if (k === "wait") word = B.me && B.me.admin ? "Needs your OK" : "Asked";
+  else if (k === "way") word = "Coming";
+  else if (k === "out") word = w.split(" · ")[0];
+  else if (k === "bad") {
+    if (/^Ben said no/.test(w)) { word = "Turned down"; c = "out"; }
+    else if (/^Missing/.test(w)) { word = "Some here"; c = "some"; }
+    else if (/^Stuck/.test(w)) word = "Stuck";
+    else if (/^Partly/.test(w)) word = "";
+    else word = "Can't find";
+  }
+  return word ? `<span class="rqlabel l-${c}" title="${esc(w)}">${esc(word)}</span>` : "";
+};
 B.askCard = (r) => {
   const t = r.title || r.name || "";
   const year = (r.releaseDate || r.firstAirDate || "").slice(0, 4);
@@ -111,7 +128,7 @@ B.askCard = (r) => {
   // Glowfin new look (browser): a small Ask button on the cover your mouse is on, so you don't have to open it first
   const canAsk = !s.dot && (s.k === "nyet" || s.k === "out") && (r.mediaType === "movie" || r.mediaType === "tv");
   return `<button class="poster askcard" data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}" title="${esc(t)}">
-    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${(B.isCalm() ? s.k !== "here" : s.dot) ? `<span class="rqdot d-${s.k}" title="${esc(s.w)}"></span>` : ""}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
+    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${B.rqLabel(s.k, s.w)}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
     <div class="cap">${esc(t)}<small${r._part ? ' class="rqpart"' : ""}>${esc(r._part || year)}</small></div></button>`;
 };
 // Glowfin (Ben, 2026-11-21) "Finish your sets": movies missing from film series you already own part of.
@@ -701,13 +718,13 @@ B.yoursTab = async (nav) => {
     const md = r.media || {}, key = "ya:" + r.id, tag = famTag(r);
     B.items[key] = { title: md.title || md.name || "", facts: [r.type === "movie" ? "Movie" : "Show", md.year].filter(Boolean).join(" · "), tag, story: md.overview || "", cover: md.poster ? tmdbImg(md.poster, "w500") : "" };
     const img = md.poster ? tmdbImg(md.poster) : "";
-    return `<button class="poster askcard" data-ask="${esc(r.type)}:${esc(md.tmdbId)}" data-id="${key}" title="${esc(B.items[key].title)}"><div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(B.items[key].title)}</span></div>`}<span class="rqdot d-${tag.k}" title="${esc(tag.w)}"></span></div></button>`;
+    return `<button class="poster askcard" data-ask="${esc(r.type)}:${esc(md.tmdbId)}" data-id="${key}" title="${esc(B.items[key].title)}"><div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(B.items[key].title)}</span></div>`}${B.rqLabel(tag.k, tag.w)}</div></button>`;
   };
   const otherCard = (l, i) => {
     const key = "yo:" + i, k = { ready: "here", getting: "way", looking: "way", cant: "bad" }[l.pill.k] || "wait";
     B.items[key] = { title: l.title, facts: l.sub, tag: { k, w: l.pill.w }, story: l.why || "", cover: l.cover || "" };
     const open = l.book ? `href="#/book/${enc(l.book)}"` : "";
-    return `<a class="poster askcard" ${open} data-id="${key}" title="${esc(l.title)}"><div class="im" style="${l.square ? "aspect-ratio:1;" : ""}${l.cover ? `background-image:url('${esc(l.cover)}')` : ""}">${l.cover ? "" : `<div class="noart"><span class="nt">${esc(l.title)}</span></div>`}<span class="rqdot d-${k}" title="${esc(l.pill.w)}"></span></div></a>`;
+    return `<a class="poster askcard" ${open} data-id="${key}" title="${esc(l.title)}"><div class="im" style="${l.square ? "aspect-ratio:1;" : ""}${l.cover ? `background-image:url('${esc(l.cover)}')` : ""}">${l.cover ? "" : `<div class="noart"><span class="nt">${esc(l.title)}</span></div>`}${k === "here" ? "" : B.rqLabel(k, l.pill.k === "cant" ? "" : l.pill.w)}</div></a>`;
   };
   const famDescribe = (it) => `<h1>${esc(it.title)}</h1><p>${esc(it.facts)}</p><span class="mtop-kick rqfam-${esc(it.tag.k)}">${esc(it.tag.w)}</span>${it.story ? `<p class="ov">${esc(it.story)}</p>` : ""}`;
   const drawRows = (mine, others) => {
@@ -1376,11 +1393,11 @@ B.animeRequests = (nav, getLists, openList) => {
     dubbed: () => ({ key: "finished", tower: "finished", status: "FINISHED", formats: SHOWS, pages: 4 }),
     movies: () => ({ key: "movies", tower: "movies", src: "MyAnimeList", formats: ["MOVIE"] }),
     next: () => { const n = step(NOW, 1); return { key: "next-" + n.join("-"), tower: "season-next", src: "MyAnimeList", season: n[0], seasonYear: n[1], formats: SHOWS.concat("MOVIE") }; },
-    feel: (f) => Object.assign({ key: "feel-" + f[0], formats: SHOWS.concat("MOVIE") }, f[3], { noGenres: (f[3].noGenres || []).concat("Ecchi") }),
+    feel: (f) => Object.assign({ key: "feel-" + f[0], tower: "feel-" + f[0], formats: SHOWS.concat("MOVIE") }, f[3], { noGenres: (f[3].noGenres || []).concat("Ecchi") }),
   };
   // Glowfin new look (Ben 2026-11-22): Trending on MyAnimeList too (Jikan's top anime airing now), matched to AniList cards
   const malTrending = () => B.cached("anime-req2-trending-mal", 6 * 3600000, async () => {
-    const r = await fetch("https://api.jikan.moe/v4/top/anime?filter=airing&limit=25");
+    const r = await fetch("https://api.jikan.moe/v4/top/anime?filter=airing&limit=25", { signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("MyAnimeList " + r.status);
     const mal = ((await r.json()).data || []).map((x) => x.mal_id).filter(Boolean);
     if (!mal.length) return [];
@@ -1391,7 +1408,8 @@ B.animeRequests = (nav, getLists, openList) => {
   // Ben 2026-12-05 (MAL first): every card gets MyAnimeList's cover and score from Tower (which looks up any it
   // doesn't have yet, so they show next time); AniList's cover stays when MyAnimeList has none
   const withMal = async (cards) => {
-    const ids = [...new Set(cards.map((c) => c.idMal).filter((x) => x > 0))];
+    // Cards from Tower's MyAnimeList rows already carry MyAnimeList's score and cover
+    const ids = [...new Set(cards.filter((c) => !c.malScore).map((c) => c.idMal).filter((x) => x > 0))];
     for (let i = 0; i < ids.length; i += 100) {
       const got = await B.call("GET", "api/anime/mal?ids=" + ids.slice(i, i + 100).join(",")).catch(() => null);
       if (!got) break;
@@ -1404,16 +1422,23 @@ B.animeRequests = (nav, getLists, openList) => {
     }
     return cards;
   };
-  // A row Tower keeps ready (cards use the app's names), [] when Tower has nothing yet
+  // A row Tower keeps ready (cards use the app's names): {items, note}, or null when Tower can't be reached.
+  // Ben 2026-12-07 evening (every row failed): Tower and every device share the home's MyAnimeList and AniList limits,
+  // so when Tower answers, the browser never asks those sites for a Tower row itself; it shows Tower's note instead.
   const fromTower = (name) => B.cached("anime-req-tower-" + name, 600000, async () => {
     const r = await B.call("GET", "api/anime/requests?list=" + name).catch(() => null);
-    return (r && Array.isArray(r.items)) ? r.items : [];
-  }).then((items) => { if (!items.length) delete B.cache["anime-req-tower-" + name]; return items; });
+    return r && Array.isArray(r.items) ? { items: r.items, note: r.note || "" } : null;
+  }).then((r) => { if (!r || !r.items.length) delete B.cache["anime-req-tower-" + name]; return r; });
+  const notReady = (note) => Object.assign(new Error(note || "Tower is getting these ready. Try again in a minute."), { tower: true });
   const towerCard = (c) => ({ id: c.id, idMal: c.idMal, titles: c.titles || [], format: c.format, year: c.year, score: c.score, malScore: c.malScore,
     episodes: c.episodes, next: c.nextEpisode, status: c.status, cover: c.cover, later: !!c.later, banner: c.banner || null, story: c.story || "" });
   const loadOwn = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a));
   const load = (a) => (a.tower
-    ? fromTower(a.tower).then((l) => (l.length ? l.map(towerCard).filter((c) => c.titles.length) : loadOwn(a)))
+    ? fromTower(a.tower).then((r) => {
+      if (!r) return loadOwn(a);
+      if (!r.items.length) throw notReady(r.note);
+      return r.items.map(towerCard).filter((c) => c.titles.length);
+    })
     : loadOwn(a)).then((l) => withMal(l.map((c) => Object.assign({}, c))));
   const loadAl = (a) => B.cached("anime-req2-" + a.key, 6 * 3600000, async () => {
     const out = [];
@@ -1431,7 +1456,8 @@ B.animeRequests = (nav, getLists, openList) => {
   const week = () => B.cached("anime-req-week", 3 * 3600000, async () => {
     // Tower keeps the calendar ready (Ben 2026-12-07: rows took long)
     const kept = await fromTower("week");
-    if (kept.length) return kept.filter((x) => x && x.card).map((x) => ({ card: towerCard(x.card), ep: x.episode, at: x.airingAt }));
+    if (kept && kept.items.length) return kept.items.filter((x) => x && x.card).map((x) => ({ card: towerCard(x.card), ep: x.episode, at: x.airingAt }));
+    if (kept) throw notReady(kept.note || "Tower is getting the calendar ready. Try again in a minute.");
     const now = Math.floor(Date.now() / 1000), out = [];
     for (let page = 1; page <= 8; page++) {
       const p = (await al(WEEK_Q, { page, from: now - 12 * 3600, to: now + 7 * 86400 })).Page;
@@ -1538,7 +1564,7 @@ B.animeRequests = (nav, getLists, openList) => {
   const poster = (c, rank) => {
     B.animeCards[c.id] = c;
     return `<button class="poster ancard" data-an="${c.id}" title="${esc(c.titles[0] || "")}">
-      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? '<span class="newp miss">Missing episodes</span>' : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
+      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? B.rqLabel("bad", "Missing episodes") : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
       <div class="cap">${esc(c.titles[0] || "")}<small>${esc(airing(c) || c.year || "")}</small></div></button>`;
   };
   // Glowfin new look (Ben approved 2026-11-22): Anime lands straight on a row, like Movies and Shows. The top
@@ -1574,7 +1600,7 @@ B.animeRequests = (nav, getLists, openList) => {
     box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3>${B.spinner()}</section>`;
     let items;
     try { items = await load(a); } catch (e) {
-      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3><div class="wrap empty">These didn't load. ${a.src || "AniList"} may be busy. <button class="btn small" data-an-retry>Try again</button></div></section>`;
+      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3><div class="wrap empty">${esc(e && e.tower ? e.message : `These didn't load. ${a.src || "AniList"} may be busy.`)} <button class="btn small" data-an-retry>Try again</button></div></section>`;
       return;
     }
     if (!B.alive(nav) || !box.isConnected) return;
@@ -1601,7 +1627,7 @@ B.animeRequests = (nav, getLists, openList) => {
     box.innerHTML = `<section class="rowx"><h3>${title}</h3>${B.spinner()}</section>`;
     let all;
     try { all = await week(); } catch (e) {
-      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${title}</h3><div class="wrap empty">The calendar didn't load. AniList may be busy. <button class="btn small" data-an-retry>Try again</button></div></section>`;
+      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${title}</h3><div class="wrap empty">${esc(e && e.tower ? e.message : "The calendar didn't load. AniList may be busy.")} <button class="btn small" data-an-retry>Try again</button></div></section>`;
       return;
     }
     if (!B.alive(nav) || !box.isConnected) return;

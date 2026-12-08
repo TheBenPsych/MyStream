@@ -71,8 +71,8 @@ internal class RqCoverCard(
     val onLongClick: (() -> Unit)? = null,
     /** Artists: a round picture */
     val round: Boolean = false,
-    /** The small coloured dot at the top right (asked for, on its way, here) */
-    val dot: Color? = null,
+    /** Ben 2026-12-08: the word at the top left (Asked, Coming, Can't find), none when nothing's happening */
+    val label: RqLabel? = null,
 )
 
 /** One row on the page: covers, or a row of pills (Genres, Bring in a playlist, Your asks) */
@@ -285,7 +285,7 @@ private fun RqCover(
                     }
                 }
             }
-            c.dot?.let { RqCoverDot(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
+            c.label?.let { RqCoverLabel(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
         }
         Text(
             c.name,
@@ -313,20 +313,21 @@ private fun RqCover(
 
 private const val COVER_WAIT_MS = 450L
 
-/** The cover's dot for a song, album or book: none until it's asked for, green once it's here */
-internal fun askDot(
+/** The cover's word for a song, album or book (Ben 2026-12-08): none until it's asked for, none once it's here */
+internal fun askLabel(
     asked: String?,
     have: Boolean,
     kind: AskKind,
-): Color? {
-    // Calm R2A: no mark once it's here, the yellow dot for anything not on Glowfin yet
-    val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
-    if (have) return if (calm) null else RqTagKind.HERE.dot
-    if (asked == null) return if (calm) RqTagKind.NOT_YET.dot else null
-    return when (pillFromWords(asked, kind).state) {
-        AskState.READY -> RqTagKind.HERE.dot
-        AskState.GETTING -> RqTagKind.ON_WAY.dot
-        AskState.CANT -> RqTagKind.PROBLEM.dot
-        else -> RqTagKind.WAITING.dot
-    }
+): RqLabel? {
+    if (have || asked == null) return null
+    return pillLabel(pillFromWords(asked, kind).state)
 }
+
+/** The cover word for an ask's state */
+internal fun pillLabel(state: AskState): RqLabel? =
+    when (state) {
+        AskState.READY -> null
+        AskState.GETTING, AskState.LOOKING -> RqLabels.coming
+        AskState.CANT -> RqLabels.cantFind
+        AskState.ASKED -> RqLabels.asked
+    }

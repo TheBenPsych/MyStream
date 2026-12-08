@@ -61,6 +61,7 @@ import com.github.damontecres.wholphin.services.AnimeSeasonPick
 import com.github.damontecres.wholphin.services.MalFacts
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrService
+import com.github.damontecres.wholphin.services.TowerNotReadyException
 import com.github.damontecres.wholphin.ui.components.GlowRanked
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.detail.discover.findAnimeInRequests
@@ -101,6 +102,8 @@ import javax.inject.Singleton
 data class AnimeListState(
     val items: List<AnimeCard>? = null,
     val failed: Boolean = false,
+    /** Tower's plain words when it has no copy yet ("Tower is getting these ready") */
+    val note: String? = null,
 )
 
 /** What's already on Benflix, from the anime libraries (their AniList matches and their names) */
@@ -348,6 +351,8 @@ class AnimeRequestsViewModel
         val week: StateFlow<List<AnimeAiringCard>?> = _week
         private val _weekFailed = MutableStateFlow(false)
         val weekFailed: StateFlow<Boolean> = _weekFailed
+        private val _weekNote = MutableStateFlow<String?>(null)
+        val weekNote: StateFlow<String?> = _weekNote
 
         private val _dubs = MutableStateFlow<Set<Int>?>(null)
 
@@ -402,7 +407,7 @@ class AnimeRequestsViewModel
                         throw ex
                     } catch (ex: Exception) {
                         Timber.w(ex, "Anime list %s didn't load", ask.key)
-                        AnimeListState(emptyList(), failed = true)
+                        AnimeListState(emptyList(), failed = true, note = (ex as? TowerNotReadyException)?.message)
                     }
                 _lists.update { it + (ask.key to state) }
             }
@@ -419,6 +424,7 @@ class AnimeRequestsViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Anime calendar didn't load")
+                    _weekNote.value = (ex as? TowerNotReadyException)?.message
                     _weekFailed.value = true
                     _week.value = emptyList()
                 }
@@ -734,7 +740,10 @@ private fun AnimeRow(
             }
 
             state?.failed == true && shown.isEmpty() -> {
-                LoadFailed("These didn't load. ${spec.ask.source} may be busy.", onRetry = { viewModel.load(spec.ask, again = true) })
+                LoadFailed(
+                    state.note ?: "These didn't load. ${spec.ask.source} may be busy.",
+                    onRetry = { viewModel.load(spec.ask, again = true) },
+                )
             }
 
             shown.isEmpty() -> {
@@ -816,6 +825,7 @@ private fun AnimeWeekRow(
     onFocus: (AnimeCard) -> Unit,
 ) {
     val failed by viewModel.weekFailed.collectAsState()
+    val weekNote by viewModel.weekNote.collectAsState()
     val owned by viewModel.owned.collectAsState()
     val dubs by viewModel.dubs.collectAsState()
     val opening by viewModel.opening.collectAsState()
@@ -854,7 +864,7 @@ private fun AnimeWeekRow(
             }
 
             failed -> {
-                LoadFailed("The calendar didn't load. AniList may be busy.", onRetry = { viewModel.loadWeek(again = true) })
+                LoadFailed(weekNote ?: "The calendar didn't load. AniList may be busy.", onRetry = { viewModel.loadWeek(again = true) })
             }
 
             list.isEmpty() -> {
@@ -968,13 +978,10 @@ private fun AnimeCardPoster(
                         modifier = Modifier.align(Alignment.Center).padding(10.dp),
                     )
                 }
-                // Calm R1/R6: covers stay clean, just the yellow "not on Glowfin yet" dot (the score is in the top)
+                // Calm R1/R6: covers stay clean (the score is in the top). Ben 2026-12-08: no "not on Glowfin" dot
+                // either, since everything in these rows can be asked for
                 val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
-                if (calm) {
-                    RqCoverDot(RqTagKind.NOT_YET.dot, Modifier.align(Alignment.TopEnd).padding(6.dp))
-                } else {
-                    card.scoreText?.let { Badge(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
-                }
+                if (!calm) card.scoreText?.let { Badge(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
                 if (rank != null) {
                     Badge("No. $rank", Modifier.align(Alignment.TopStart).padding(6.dp), light = true)
                 } else if (card.isMovie && !calm) {

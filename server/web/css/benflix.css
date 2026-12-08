@@ -3097,6 +3097,13 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 .door-top .dt-tag.rqtag.t-bad { background: rgba(255,107,107,.16); border-color: rgba(255,107,107,.6); color: #FFD2D2; }
 .door-top .dt-tag.rqtag.t-bad::before { background: #FF6B6B; }
 .door-top .rqhint { color: rgba(236,238,251,.62); font-size: 13px; font-weight: 600; }
+/* Ben 2026-12-08: a short word on the cover instead of a dot (Asked, Coming, Out Mar 14, Some here, Can't find) */
+.poster .rqlabel { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(0, 0, 0, .86); border: 1px solid currentColor; border-radius: 7px; padding: 2px 8px; font-size: 13px; font-weight: 600; line-height: 1.3; color: #fff; pointer-events: none; }
+.poster .rqlabel.l-way { color: var(--aqua); }
+.poster .rqlabel.l-out { color: #C3C9CD; }
+.poster .rqlabel.l-some { color: #F2B33D; }
+.poster .rqlabel.l-bad { color: #FF7A45; }
+@media (max-width: 600px) { .poster .rqlabel { font-size: 11px; padding: 1px 6px; left: 6px; top: 6px; } }
 .poster .rqdot { position: absolute; right: 8px; top: 8px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid rgba(var(--nightrgb),.8); box-sizing: content-box; }
 .poster .rqdot.d-wait { background: #F2B33D; }
 .poster .rqdot.d-way { background: var(--aqua); }
@@ -3938,6 +3945,12 @@ html.calm:not(.kids) .door-top .dt-tag.rqtag.t-way::before { background: var(--a
 html.calm:not(.kids) .door-top .dt-tag.rqtag.t-out::before { background: #8A8F98; }
 html.calm:not(.kids) .door-top .dt-tag.rqtag.t-bad::before { background: #FF7A45; }
 html.calm:not(.kids) .door-top .dt-tag.rqtag.t-here::before { display: none; }
+/* Ben 2026-12-08: words only at the top too (no dot), in the label's colour */
+html.calm:not(.kids) .door-top .dt-tag.rqtag::before { display: none; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-wait { color: #fff !important; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-way { color: var(--aqua) !important; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-out { color: #C3C9CD !important; }
+html.calm:not(.kids) .door-top .dt-tag.rqtag.t-bad { color: #FF7A45 !important; }
 
 /* ---------- Calm Settings and Server (Ben 2026-12-02, calm batch 11) ---------- */
 /* K1: black page, plain-word groups (open one white with a short line, the rest grey), grey values, a lock for

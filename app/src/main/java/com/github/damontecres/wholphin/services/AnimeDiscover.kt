@@ -73,6 +73,11 @@ data class AnimeCard(
     val scoreText: String? get() = score?.let { String.format(java.util.Locale.US, "%.1f", it / 10.0) }
 }
 
+/** Tower answered but has no copy of a Requests > Anime row yet; [message] is Tower's plain note for the page */
+class TowerNotReadyException(
+    message: String,
+) : Exception(message)
+
 /** Benflix (anime Requests): one new episode on the This week calendar */
 @Serializable
 data class AnimeAiringCard(
@@ -317,6 +322,7 @@ class AnimeDiscover
             val noTags = feel.noTags.mapNotNull { AniListService.resolveName(it, catalog) ?: it.takeIf { catalog.isEmpty() } }
             return Ask(
                 key = "feel-${feel.name}",
+                tower = "feel-${feel.name}",
                 genres = feel.genres,
                 tags = tags,
                 noGenres = (feel.noGenres + "Ecchi").distinct(),
@@ -328,17 +334,27 @@ class AnimeDiscover
         /**
          * One list, from the device when it was saved in the last few hours. Ben 2026-12-07 ("Requests for anime takes
          * a long time to load rows"): next from Tower, which keeps every row ready (MyAnimeList first), so a row no
-         * longer waits in line behind every other AniList question on the device. Only when Tower has nothing does
-         * the device ask MyAnimeList and AniList itself, and when they don't answer an older saved copy is shown.
+         * longer waits in line behind every other AniList question on the device.
+         *
+         * Ben 2026-12-07 evening (every row failed): Tower and every TV, phone and browser reach MyAnimeList and AniList
+         * from the same home address, and both sites count questions per address. So when Tower answers, the device
+         * never asks those sites for a Tower row itself: it shows an older saved copy, or Tower's note ("getting these
+         * ready"). Only when Tower can't be reached does the device ask MyAnimeList and AniList.
          */
         suspend fun list(ask: Ask): List<AnimeCard> {
             val cacheName = "anime-req4-${ask.key}"
             val serializer = ListSerializer(AnimeCard.serializer())
             diskCache.read(cacheName, serializer, LIST_CACHE_MS)?.let { return withMal(it) }
-            val kept = ask.tower?.let { fromTower(it) }
-            if (!kept.isNullOrEmpty()) {
-                diskCache.write(cacheName, serializer, kept)
-                return withMal(kept)
+            val towerName = ask.tower
+            val fromTower = towerName?.let { tower.requestList(it) }
+            if (towerName != null && fromTower != null) {
+                val kept = fromTower.items?.let { readTower(towerName, it) }
+                if (!kept.isNullOrEmpty()) {
+                    diskCache.write(cacheName, serializer, kept)
+                    return withMal(kept)
+                }
+                diskCache.read(cacheName, serializer, Long.MAX_VALUE)?.takeIf { it.isNotEmpty() }?.let { return withMal(it) }
+                throw TowerNotReadyException(fromTower.note ?: "Tower is getting these ready. Try again in a minute.")
             }
             val found =
                 try {
@@ -353,15 +369,16 @@ class AnimeDiscover
             return withMal(found)
         }
 
-        /** A row Tower keeps ready, or null when Tower can't be reached or hasn't made it yet */
-        private suspend fun fromTower(name: String): List<AnimeCard>? =
-            tower.requestList(name)?.let { items ->
-                try {
-                    json.decodeFromString(ListSerializer(AnimeCard.serializer()), items).filter { it.titles.isNotEmpty() }
-                } catch (ex: Exception) {
-                    Timber.w(ex, "Tower's anime list %s didn't read", name)
-                    null
-                }
+        /** The cards of a row Tower keeps ready, or null when they don't read */
+        private fun readTower(
+            name: String,
+            items: String,
+        ): List<AnimeCard>? =
+            try {
+                json.decodeFromString(ListSerializer(AnimeCard.serializer()), items).filter { it.titles.isNotEmpty() }
+            } catch (ex: Exception) {
+                Timber.w(ex, "Tower's anime list %s didn't read", name)
+                null
             }
 
         private suspend fun fromSources(ask: Ask): List<AnimeCard> =
@@ -380,7 +397,8 @@ class AnimeDiscover
          * up any it doesn't have yet, so they show next time). AniList's cover stays when MyAnimeList has none.
          */
         private suspend fun withMal(cards: List<AnimeCard>): List<AnimeCard> {
-            val ids = cards.filter { it.id > 0 }.mapNotNull { it.idMal?.takeIf { m -> m > 0 } }
+            // Cards from Tower's MyAnimeList rows already carry MyAnimeList's score and cover
+            val ids = cards.filter { it.id > 0 && it.malScore == null }.mapNotNull { it.idMal?.takeIf { m -> m > 0 } }
             if (ids.isEmpty()) return cards
             val found = tower.malFor(ids) ?: return cards
             if (found.isEmpty()) return cards
@@ -474,15 +492,20 @@ class AnimeDiscover
             val cacheName = "anime-req-week"
             val serializer = ListSerializer(AnimeAiringCard.serializer())
             diskCache.read(cacheName, serializer, WEEK_CACHE_MS)?.let { return it }
-            // Tower keeps the calendar ready (Ben 2026-12-07: rows took long)
-            tower
-                .requestList("week")
-                ?.let { items -> runCatching { json.decodeFromString(serializer, items) }.getOrNull() }
-                ?.takeIf { it.isNotEmpty() }
-                ?.let {
-                    diskCache.write(cacheName, serializer, it)
-                    return it
-                }
+            // Tower keeps the calendar ready (Ben 2026-12-07: rows took long); when Tower answers, the device doesn't
+            // ask AniList itself (the home shares AniList's limit), see list()
+            val fromTower = tower.requestList("week")
+            if (fromTower != null) {
+                fromTower.items
+                    ?.let { items -> runCatching { json.decodeFromString(serializer, items) }.getOrNull() }
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let {
+                        diskCache.write(cacheName, serializer, it)
+                        return it
+                    }
+                diskCache.read(cacheName, serializer, Long.MAX_VALUE)?.takeIf { it.isNotEmpty() }?.let { return it }
+                throw TowerNotReadyException(fromTower.note ?: "Tower is getting the calendar ready. Try again in a minute.")
+            }
             return try {
                 weekFromAniList(cacheName, serializer)
             } catch (ex: CancellationException) {

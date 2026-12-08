@@ -190,10 +190,10 @@ fun RequestPoster(
                                 .padding(10.dp),
                     )
                 }
-                // Glowfin new look: a small coloured dot on covers already asked for (amber waiting, aqua on its
-                // way, green here, red couldn't find or missing episodes)
-                item.rqDot(cantFind)?.let { dot ->
-                    RqCoverDot(dot, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                // Ben 2026-12-08: a short word instead of a dot (Asked, Coming, Out Mar 14, Some here), only when
+                // something's happening; "couldn't find" already has its own strip at the bottom
+                item.rqLabel(cantFind = false)?.takeUnless { adult || cantFind }?.let {
+                    RqCoverLabel(it, Modifier.align(Alignment.TopStart).padding(6.dp))
                 }
                 if (adult) {
                     AdultContentBanner(modifier = Modifier.align(Alignment.BottomCenter))
