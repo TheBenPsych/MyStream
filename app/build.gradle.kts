@@ -82,7 +82,11 @@ configure<ApplicationExtension> {
         // Benflix builds from GitHub Actions are numbered 1.0.<build number> so the in-app updater
         // can tell when a newer build is available
         val benflixBuild = providers.environmentVariable("BENFLIX_BUILD").orNull?.toIntOrNull()
-        versionCode = benflixBuild ?: gitTags.trim().lines().size
+        // Glowfin (U2 "Put back"): build N is number 2N, so the version before can be rebuilt as 2N+1
+        // (BENFLIX_CODE) and Android installs it over the newest
+        versionCode = providers.environmentVariable("BENFLIX_CODE").orNull?.toIntOrNull()
+            ?: benflixBuild?.let { it * 2 }
+            ?: gitTags.trim().lines().size
         versionName =
             if (benflixBuild != null) {
                 "1.0.$benflixBuild"

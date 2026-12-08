@@ -157,6 +157,7 @@ class UpdateViewModel
                                     it.copy(
                                         downloadedUri = uri,
                                         downloadedVersion = release.version,
+                                        plainInstall = false,
                                         installRequest = it.installRequest + 1,
                                     )
                                 }
@@ -185,6 +186,39 @@ class UpdateViewModel
                         throw ex
                     } catch (ex: Exception) {
                         Timber.e(ex, "Error downloading")
+                        _state.update { it.copy(loading = LoadingState.Error(ex)) }
+                    } finally {
+                        _state.update { it.copy(downloading = false, retryMessage = null) }
+                    }
+                }
+        }
+
+        /**
+         * Glowfin (Ben 2026-12-08, U2): installs the version before the newest (rebuilt with a higher number, so
+         * Android takes it). This device stays on it until a newer version than the newest comes out.
+         */
+        fun putBack(release: Release) {
+            if (downloadJob?.isActive == true || release.putBackUrl == null) return
+            downloadJob =
+                viewModelScope.launchIO {
+                    try {
+                        _state.update { it.copy(downloading = true, retryMessage = null, installNote = null) }
+                        _bytesDownloaded.value = 0L
+                        val uri = updater.downloadPutBack(release, this@UpdateViewModel)
+                        updater.makeRoomForInstall(uri)
+                        _state.update {
+                            it.copy(
+                                downloadedUri = uri,
+                                // Not the newest version's file, so Install now never reuses it
+                                downloadedVersion = null,
+                                plainInstall = true,
+                                installRequest = it.installRequest + 1,
+                            )
+                        }
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.e(ex, "Error downloading the version to put back")
                         _state.update { it.copy(loading = LoadingState.Error(ex)) }
                     } finally {
                         _state.update { it.copy(downloading = false, retryMessage = null) }
@@ -270,6 +304,8 @@ data class InstallUpdateState(
     val installRequest: Int = 0,
     /** Shown under the buttons after Android's install screen closed without updating */
     val installNote: String? = null,
+    /** Glowfin (U2): the file is a put-back version, installed the usual way (never the prepared way) */
+    val plainInstall: Boolean = false,
 )
 
 @Composable
@@ -398,7 +434,7 @@ fun InstallUpdatePage(
             viewModel.handledInstallRequest = state.installRequest
             // Wait until Benflix is really on screen, so Android doesn't treat it as a background launch
             lifecycleOwner.lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-            openInstaller(uri)
+            openInstaller(uri, allowPrepared = !state.plainInstall)
         }
     }
 
@@ -500,6 +536,7 @@ fun InstallUpdatePage(
                     onCancel = {
                         viewModel.navigationManager.goBack()
                     },
+                    onPutBack = { viewModel.putBack(release) },
                     modifier = modifier.dimAndBlur(state.downloading),
                 )
             } else {
@@ -546,6 +583,7 @@ fun InstallUpdatePageContent(
     modifier: Modifier = Modifier,
     alreadyDownloaded: Boolean = false,
     installNote: String? = null,
+    onPutBack: () -> Unit = {},
 ) {
     // Only offer the download when it's really newer than what's installed
     val newer = release.version.isGreaterThan(currentVersion)
@@ -567,6 +605,7 @@ fun InstallUpdatePageContent(
                 installNote = installNote,
                 onInstallRelease = onInstallRelease,
                 onCancel = onCancel,
+                onPutBack = onPutBack,
                 modifier = Modifier.fillMaxWidth(),
             )
             WhatsNewBox(release, currentVersion, Modifier.fillMaxWidth())
@@ -586,6 +625,7 @@ fun InstallUpdatePageContent(
             installNote = installNote,
             onInstallRelease = onInstallRelease,
             onCancel = onCancel,
+            onPutBack = onPutBack,
             modifier = Modifier.fillMaxWidth(),
         )
         val scrollAmount = 100f
@@ -684,7 +724,15 @@ private fun UpdateActions(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     installNote: String? = null,
+    onPutBack: () -> Unit = {},
 ) {
+    // Glowfin (U2): on the newest version (not already a put-back one), the version before it can be put back
+    val canPutBack =
+        !newer &&
+            release.putBackUrl != null &&
+            release.putBackOf != null &&
+            release.version == currentVersion &&
+            com.github.damontecres.wholphin.BuildConfig.VERSION_CODE % 2 == 0
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier,
@@ -724,7 +772,23 @@ private fun UpdateActions(
                     onClick = onCancel,
                     modifier = Modifier.focusRequester(firstFocus),
                 )
+                if (canPutBack) {
+                    GlowfinTextButton(
+                        label = "Put back ${release.putBackOf}",
+                        onClick = onPutBack,
+                    )
+                }
             }
+        }
+        if (canPutBack) {
+            Text(
+                text =
+                    "Something wrong since this update? Put back installs the version before it. " +
+                        "The next new version still arrives as usual.",
+                color = Glowfin.Dim,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
         if (newer && installNote != null) {
             Text(
