@@ -310,32 +310,52 @@ class LocalGames
 
         private fun downloadCore(console: LocalConsole) {
             val target = coreFile(console)
-            val url = "$BUILDBOT/${DevicePower.coreAbi()}/${console.core}_libretro_android.so.zip"
-            try {
-                http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw GameLibraryException(
-                            "Couldn't download the ${console.title} player (${response.code}).",
-                        )
-                    }
-                    ZipInputStream(response.body.byteStream()).use { zip ->
-                        while (true) {
-                            val entry = zip.nextEntry ?: break
-                            if (entry.name.endsWith(".so")) {
-                                val tmp = File(target.path + ".part")
-                                tmp.outputStream().use { zip.copyTo(it) }
-                                tmp.renameTo(target)
-                                break
-                            }
+            val file = "${DevicePower.coreAbi()}/${console.core}_libretro_android.so.zip"
+            // Backups (Ben 2026-12-08, F9): through Tower first, which keeps a copy of every player it hands out,
+            // so games still start when libretro's site is down; libretro's site itself is the backup
+            val urls = listOf(client.address.trimEnd('/') + "/cores/" + file, "$BUILDBOT/$file")
+            var lastCode = 0
+            for (url in urls) {
+                try {
+                    val done = downloadCoreFrom(url, target) { lastCode = it }
+                    if (done) return
+                } catch (e: Exception) {
+                    Timber.w(e, "Downloading emulator ${console.core} from $url failed")
+                }
+            }
+            throw GameLibraryException(
+                if (lastCode > 0) {
+                    "Couldn't download the ${console.title} player ($lastCode)."
+                } else {
+                    "Couldn't download the ${console.title} player. Check this device has internet."
+                },
+            )
+        }
+
+        /** One try at an emulator download: true when [target] was written; [code] hears a refused answer */
+        private fun downloadCoreFrom(
+            url: String,
+            target: File,
+            code: (Int) -> Unit,
+        ): Boolean {
+            http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    code(response.code)
+                    return false
+                }
+                ZipInputStream(response.body.byteStream()).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        if (entry.name.endsWith(".so")) {
+                            val tmp = File(target.path + ".part")
+                            tmp.outputStream().use { zip.copyTo(it) }
+                            tmp.renameTo(target)
+                            break
                         }
                     }
                 }
-            } catch (e: GameLibraryException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.w(e, "Downloading emulator ${console.core} failed")
-                throw GameLibraryException("Couldn't download the ${console.title} player. Check this device has internet.")
             }
+            return target.exists() && target.length() > 0
         }
 
         /** BIOS files from Games/bios on Tower, if it has any this console can use */

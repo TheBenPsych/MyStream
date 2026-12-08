@@ -347,7 +347,7 @@ B.route(/^\/help(?:\/(\w+))?/, async (m, nav) => {
   if (sec.id === "new") {
     hp.innerHTML = B.spinner("list");
     try {
-      const r = await fetch("https://api.github.com/repos/TheBenPsych/MyStream/releases/tags/latest-build").then((x) => x.json());
+      const r = await B.release();
       const lines = String(r.body || "").split("\n").map((l) => l.trim()).filter((l) => /^[-*]\s/.test(l)).slice(0, 25).map((l) => l.replace(/^[-*]\s+/, "").replace(/\(#\d+\)/, "").replace(/<!--.*?-->/g, "").trim()).filter(Boolean);
       hp.innerHTML = lines.length ? `<div class="list">${lines.map((l) => `<div class="item"><div class="grow">${esc(l)}</div></div>`).join("")}</div>` : `<p class="dim">No news yet.</p>`;
     } catch (e) { hp.innerHTML = `<p class="dim">Couldn't get the list of changes right now.</p>`; }

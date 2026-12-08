@@ -1287,7 +1287,7 @@ PAGES.versions = (el) => {
     try {
       const [devs, rel] = await Promise.all([
         jf("GET", "/Devices"),
-        fetch("https://api.github.com/repos/TheBenPsych/MyStream/releases/tags/latest-build").then((x) => x.json()).catch(() => null),
+        B.release().catch(() => null),
       ]);
       if (current !== "versions") return;
       const latest = verParts(rel && rel.name);

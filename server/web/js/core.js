@@ -485,11 +485,65 @@ B.cached = async (key, ms, fn) => {
   const box = B.cache;
   const c = box[key];
   if (c && Date.now() - c.t < ms) return c.v;
-  const v = await fn();
+  let v;
+  try {
+    v = await fn();
+  } catch (e) {
+    // Backups (Ben 2026-12-08, F1: "We should never have an area just stop working"): when a list can't be
+    // refreshed, the last good copy is shown (this tab's, else the one kept in this browser) instead of an error
+    const old = c || B.keptRead(key);
+    if (old && old.v != null) { B.savedCopyNote(old.t); return old.v; }
+    throw e;
+  }
   // Deep check 2026-11-29: an answer still on its way when someone picked another profile (which empties this)
   // was kept for the new person. It's only kept when nothing was emptied while it was fetched.
-  if (box === B.cache) box[key] = { t: Date.now(), v };
+  if (box === B.cache) { box[key] = { t: Date.now(), v }; B.keptWrite(key, v); }
   return v;
+};
+// The last good answer of each list, kept in this browser between visits (per profile, about 80 lists, each up to
+// 300 KB), so a new tab opened while Tower restarts or a site is out still shows your rows
+const KEPT_MAX = 80;
+const keptKey = (key) => (B.me && B.me.id ? `gf.kept.${B.me.id}.${key}` : "");
+const keptList = () => { try { return JSON.parse(localStorage.getItem("gf.kept.list") || "[]"); } catch (e) { return []; } };
+B.keptRead = (key) => {
+  const k = keptKey(key);
+  if (!k) return null;
+  try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; }
+};
+B.keptWrite = (key, v) => {
+  const k = keptKey(key);
+  if (!k || v == null) return;
+  try {
+    const text = JSON.stringify({ t: Date.now(), v });
+    if (text.length > 300000) return;
+    localStorage.setItem(k, text);
+    const list = keptList().filter((x) => x !== k);
+    list.push(k);
+    while (list.length > KEPT_MAX) localStorage.removeItem(list.shift());
+    localStorage.setItem("gf.kept.list", JSON.stringify(list));
+  } catch (e) {
+    // Browser storage full: the oldest kept lists make room next time
+    try { const list = keptList(); for (const x of list.splice(0, 10)) localStorage.removeItem(x); localStorage.setItem("gf.kept.list", JSON.stringify(list)); } catch (e2) {}
+  }
+};
+// The newest Glowfin's notes: GitHub first, Tower's kept copy when GitHub can't answer or the home's hourly limit
+// is used up (Backups F8, Ben 2026-12-08)
+B.release = () => B.cached("gf-release", 600000, async () => {
+  try {
+    const r = await fetch("https://api.github.com/repos/TheBenPsych/MyStream/releases/tags/latest-build");
+    if (r.ok) return await r.json();
+  } catch (e) {}
+  const t = await fetch("update/release.json", { cache: "no-store" });
+  if (!t.ok) throw new Error("No copy of the newest version");
+  return t.json();
+});
+let savedNoteAt = 0;
+B.savedCopyNote = (t) => {
+  if (Date.now() - savedNoteAt < 300000) return;
+  savedNoteAt = Date.now();
+  const mins = Math.max(1, Math.round((Date.now() - (t || Date.now())) / 60000));
+  const ago = mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.round(mins / 60)} h` : `${Math.round(mins / 1440)} days`;
+  setTimeout(() => { if (B.toast) B.toast(`Showing a saved copy from ${ago} ago. It freshens by itself.`); }, 0);
 };
 
 // Speed batch 2 (B4): at home (Glowfin opened as http://<Tower>:8097) pictures come straight from Jellyfin on the

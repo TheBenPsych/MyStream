@@ -121,7 +121,10 @@ B.gameFit = (slug) => (EJS_CORES[slug] ? powerFit(powerNow, EJS_CORES[slug]) : "
 B.webPlayable = (slug) => !!EJS_CORES[slug] && B.gameFit(slug) !== "no";
 // Benflix security: one fixed version of the game player, never "whatever is newest today", so a change on
 // their website can't reach Benflix by itself. To update: check the newest at https://www.npmjs.com/package/@emulatorjs/emulatorjs
-const EJS_DATA = "https://cdn.emulatorjs.org/4.2.3/data/";
+// Backups (Ben 2026-12-08, F9): the game player comes through Tower, which keeps a copy of every file it hands
+// out, so games still start when the EmulatorJS site is down. Their site is only the backup.
+const EJS_SITE = "https://cdn.emulatorjs.org/4.2.3/data/";
+const EJS_DATA = "ejs/4.2.3/data/";
 B.gamesList = () => B.cached("games", 300000, () => B.call("GET", "api/games"));
 const cover = (g) => (g.cover ? `${g.cover}?api_key=${enc(B.me.token)}` : "");
 const playableHere = (c) => B.webPlayable(c.slug);
@@ -414,7 +417,14 @@ B.route(/^\/playgame\/(\d+)/, async (m, nav) => {
   };
   const s = document.createElement("script");
   s.src = EJS_DATA + "loader.js";
-  s.onerror = () => B.toast("Couldn't load the game player. Check the internet is working.");
+  s.onerror = () => {
+    // Tower couldn't hand out the player: straight from the EmulatorJS site instead
+    window.EJS_pathtodata = EJS_SITE;
+    const s2 = document.createElement("script");
+    s2.src = EJS_SITE + "loader.js";
+    s2.onerror = () => B.toast("Couldn't load the game player. Check the internet is working.");
+    document.body.appendChild(s2);
+  };
   document.body.appendChild(s);
   let saved = false;
   const saveNow = async () => {

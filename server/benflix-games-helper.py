@@ -2825,11 +2825,20 @@ def _jikan_list(path):
     _jikan_turn()
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
-            return (json.load(r) or {}).get("data") or []
+            got = (json.load(r) or {}).get("data") or []
     except urllib.error.HTTPError as e:
         if e.code == 429:
             _anime_site_rest("jikan", e)
+        elif e.code >= 500 and _sources is not None:
+            _sources.note("mal", False, f"MyAnimeList answered {e.code}")
         raise
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        if _sources is not None:
+            _sources.note("mal", False, repr(e))
+        raise
+    if _sources is not None:
+        _sources.note("mal", True)
+    return got
 
 
 def _anime_top_from_mal():
@@ -3256,7 +3265,10 @@ def _kitsu(path):
             base + path, headers={"Accept": "application/vnd.api+json", "User-Agent": "Glowfin-Tower/1.0"})
         try:
             with urllib.request.urlopen(req, timeout=25) as r:
-                return json.load(r) or {}
+                got = json.load(r) or {}
+            if _sources is not None:
+                _sources.note("kitsu", True)
+            return got
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 _anime_site_rest("kitsu", e)
@@ -3264,6 +3276,8 @@ def _kitsu(path):
             last = e
         except (urllib.error.URLError, OSError, ValueError) as e:
             last = e
+    if _sources is not None:
+        _sources.note("kitsu", False, repr(last))
     raise last or OSError("Kitsu didn't answer")
 
 
