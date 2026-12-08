@@ -643,7 +643,14 @@ class UpdateChecker
         private fun openUpdateFile(url: String): Response {
             val first =
                 try {
-                    okHttpClient.newCall(Request.Builder().url(url).get().build()).execute()
+                    okHttpClient
+                        .newCall(
+                            Request
+                                .Builder()
+                                .url(url)
+                                .get()
+                                .build(),
+                        ).execute()
                 } catch (ex: IOException) {
                     Timber.w(ex, "Couldn't reach %s", url)
                     null
@@ -653,7 +660,15 @@ class UpdateChecker
             val tower = helper.address.trimEnd('/') + "/update/files/" + name
             if (tower != url && name.endsWith(".apk")) {
                 try {
-                    val second = okHttpClient.newCall(Request.Builder().url(tower).get().build()).execute()
+                    val second =
+                        okHttpClient
+                            .newCall(
+                                Request
+                                    .Builder()
+                                    .url(tower)
+                                    .get()
+                                    .build(),
+                            ).execute()
                     if (second.isSuccessful) {
                         first?.close()
                         Timber.i("Downloading the update from Tower's copy")
