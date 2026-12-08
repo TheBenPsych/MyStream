@@ -4377,6 +4377,8 @@ if __name__ == "__main__":
         if health is not None:
             health.start(tools)
             health.register(keeper)
+        if _sources is not None:  # Backups (F11): Server > Health > Outside sites
+            _sources.register(keeper)
         if hasattr(_quiet, "register"):  # Batch list 4 (M1): Server > Health > Small problems this week
             _quiet.register(keeper)
             if tools is not None:

@@ -635,7 +635,7 @@ class BenflixBooks
         }
 
         suspend fun requests(): BookRequests {
-            val j = helper.getJson("/api/books/requests")
+            val j = helper.getJsonKept("/api/books/requests")
             return BookRequests(
                 mine = j.optJSONArray("mine").objects().map(::request),
                 waiting = j.optJSONArray("waiting").objects().map(::request),
@@ -679,9 +679,9 @@ class BenflixBooks
 
         // ---------- Requests > Books rows and details ----------
 
-        suspend fun discover(): BookDiscover = discoverOf(helper.getJson("/api/books/discover"))
+        suspend fun discover(): BookDiscover = discoverOf(helper.getJsonKept("/api/books/discover"))
 
-        suspend fun genre(slug: String): BookDiscover = discoverOf(helper.getJson("/api/books/discover/genre/" + Uri.encode(slug)))
+        suspend fun genre(slug: String): BookDiscover = discoverOf(helper.getJsonKept("/api/books/discover/genre/" + Uri.encode(slug)))
 
         suspend fun allGenres(): List<BookGenre> =
             helper
@@ -926,7 +926,7 @@ class BenflixBooks
         // ---------- Requests > Manga (AniList lists; a yes goes to Harbor) ----------
 
         suspend fun mangaDiscover(): MangaDiscover {
-            val j = helper.getJson("/api/books/manga/discover")
+            val j = helper.getJsonKept("/api/books/manga/discover")
             return MangaDiscover(
                 rows =
                     j.optJSONArray("rows").objects().map { r ->
@@ -951,7 +951,7 @@ class BenflixBooks
                 .map(::mangaCard)
 
         suspend fun mangaAbout(id: Int): MangaAbout {
-            val j = helper.getJson("/api/books/manga/title/$id")
+            val j = helper.getJsonKept("/api/books/manga/title/$id")
             return MangaAbout(
                 card = mangaCard(j),
                 author = j.optString("author"),
@@ -967,7 +967,7 @@ class BenflixBooks
         }
 
         suspend fun mangaRequests(): BookRequests {
-            val j = helper.getJson("/api/books/manga/requests")
+            val j = helper.getJsonKept("/api/books/manga/requests")
             return BookRequests(
                 mine = j.optJSONArray("mine").objects().map(::mangaRequest),
                 waiting = j.optJSONArray("waiting").objects().map(::mangaRequest),

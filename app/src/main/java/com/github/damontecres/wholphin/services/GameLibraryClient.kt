@@ -356,6 +356,48 @@ class GameLibraryClient
         suspend fun getJson(path: String): JSONObject =
             withContext(Dispatchers.IO) { JSONObject(call(Request.Builder().url(address + path))) }
 
+        /**
+         * Backups (Ben 2026-12-08, F2: "We should never have an area just stop working"): like [getJson], but the
+         * answer is kept on this TV or phone (per profile), and when Tower can't answer (restarting after an update,
+         * or a site behind it is out) the kept copy is returned instead of an error. [keptAt] says when that copy
+         * was made (0 when the answer is fresh).
+         */
+        suspend fun getJsonKept(path: String): JSONObject =
+            withContext(Dispatchers.IO) {
+                val file = keptFile(path)
+                try {
+                    val text = call(Request.Builder().url(address + path))
+                    val answer = JSONObject(text)
+                    // "Still being made" answers aren't worth keeping over a real one
+                    if (answer.optBoolean("building")) return@withContext answer
+                    try {
+                        file.parentFile?.mkdirs()
+                        val tmp = java.io.File(file.path + ".tmp")
+                        tmp.writeText(text)
+                        tmp.renameTo(file)
+                    } catch (ex: java.io.IOException) {
+                        Timber.w(ex, "Couldn't keep a copy of %s", path)
+                    }
+                    answer
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    val kept =
+                        try {
+                            if (file.exists()) JSONObject(file.readText()) else null
+                        } catch (_: Exception) {
+                            null
+                        } ?: throw ex
+                    Timber.i("Tower didn't answer %s: showing the copy kept on this device", path)
+                    kept.put("keptAt", file.lastModified())
+                }
+            }
+
+        private fun keptFile(path: String): java.io.File {
+            val key = (userId + "|" + path).hashCode().toUInt().toString(16)
+            return java.io.File(java.io.File(context.filesDir, "benflix-kept"), "$key.json")
+        }
+
         /** Benflix Server page tools: sends [body] to the helper and returns its JSON answer */
         suspend fun postJson(
             path: String,

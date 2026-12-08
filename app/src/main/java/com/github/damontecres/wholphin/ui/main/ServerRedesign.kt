@@ -230,6 +230,16 @@ enum class ServerTool(
         BenflixIcon.WARNING,
         card = "smallproblems",
     ),
+
+    // Backups (Ben 2026-12-08, F11): the outside sites and which backup each area is using (benflix_sources.py)
+    HEALTH_SOURCES(
+        ServerSection.HEALTH,
+        null,
+        "Outside sites",
+        "Which sites answer, and which backups are in use",
+        BenflixIcon.SERVER,
+        card = "sources",
+    ),
     ;
 
     companion object {

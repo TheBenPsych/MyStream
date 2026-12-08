@@ -164,3 +164,39 @@ def status():
             "out": sum(1 for x in sources if x["state"] == "out"),
             "onBackup": sum(1 for x in areas if x["backup"]),
         }
+
+
+def _when(ts):
+    return time.strftime("%a %-I:%M %p", time.localtime(ts)) if ts else "a while ago"
+
+
+def card():
+    """Server > Health > Outside sites (the card's shape is benflix_keeper's)"""
+    st = status()
+    rows = []
+    for a in st["areas"]:
+        if a["backup"]:
+            rows.append({"light": "warn", "t": f"{a['area']}: using {a['source']}", "s": f"{a['first']} didn't answer, so the backup took over ({_when(a['at'])})", "acts": []})
+    for x in st["sources"]:
+        if x["state"] == "out":
+            rows.append({"light": "bad", "t": f"{x['name']}: out since {_when(x['since'])}", "s": (x.get("words") or "Didn't answer") + (f". Last worked {_when(x['lastOk'])}" if x.get("lastOk") else ""), "acts": []})
+        else:
+            rows.append({"light": "ok", "t": f"{x['name']}: working", "s": f"Last answered {_when(x['lastOk'])}", "acts": []})
+    for a in st["areas"]:
+        if not a["backup"]:
+            rows.append({"light": "off", "t": f"{a['area']}: {a['source']}", "s": "Its first choice", "acts": []})
+    out, backup = st["out"], st["onBackup"]
+    if not rows:
+        return {"title": "Outside sites", "intro": "The websites Glowfin reads lists, covers and details from, and which backup each area is using.", "level": "ok", "headline": "Nothing asked yet", "reason": "Sites show up here the first time Tower asks them.", "rows": []}
+    return {
+        "title": "Outside sites",
+        "intro": "The websites Glowfin reads lists, covers and details from, and which backup each area is using. When one is out, its backup or the last saved copy is shown instead of an error.",
+        "level": "warn" if out or backup else "ok",
+        "headline": (f"{out} site{'s' if out != 1 else ''} out" if out else "Every site is answering") + (f", {backup} area{'s' if backup != 1 else ''} on a backup" if backup else ""),
+        "reason": "Nothing to do: each area goes back to its first choice by itself once the site answers again.",
+        "rows": rows,
+    }
+
+
+def register(keeper):
+    keeper.add_card("sources", card, lambda do: "Glowfin didn't understand that button.")
