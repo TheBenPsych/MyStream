@@ -76,6 +76,8 @@ fun createDeviceProfile(
     forceEnabledHdr: Set<String>,
     forceDisabledHdr: Set<String>,
     maxResolution: Int,
+    // Glowfin: Tower's converted copy is plain H.264 (see convertToH264)
+    convertToH264: Boolean = false,
 ) = buildDeviceProfile {
     val allowedAudioCodecs =
         when {
@@ -144,8 +146,18 @@ fun createDeviceProfile(
         container = Codec.Container.TS
         protocol = MediaStreamProtocol.HLS
 
-        if (supportsHevc) videoCodec(Codec.Video.HEVC)
-        videoCodec(Codec.Video.H264)
+        // The server makes its converted copy in the first format listed here. Glowfin: for an everyday
+        // (not HDR, not 4K) video that's H.264, the format every TV plays most surely. Converted to HEVC,
+        // Ben's TCL (Android 9, Realtek chip) played Family Guy for 5 minutes and then its video chip
+        // gave up with an error, and the episode stopped (2026-12-08). HEVC is still listed, so a file
+        // that is already HEVC can be passed through as is.
+        if (convertToH264) {
+            videoCodec(Codec.Video.H264)
+            if (supportsHevc) videoCodec(Codec.Video.HEVC)
+        } else {
+            if (supportsHevc) videoCodec(Codec.Video.HEVC)
+            videoCodec(Codec.Video.H264)
+        }
 
         if (preferAc3ForSurround) {
             audioCodec(Codec.Audio.AC3)
@@ -635,3 +647,14 @@ fun DeviceProfileBuilder.subtitleProfile(
     if (hls) subtitleProfile(format, SubtitleDeliveryMethod.HLS)
     if (encode) subtitleProfile(format, SubtitleDeliveryMethod.ENCODE)
 }
+
+/**
+ * Glowfin: Tower's converted copy of this video is made in H.264 (not HEVC). True for an everyday video:
+ * not HDR and no bigger than 1080p, where H.264 looks the same and every TV's video chip copes with it.
+ * HDR and 4K videos keep HEVC, which carries their extra colour and size. Unknown stays as before (HEVC).
+ */
+fun convertToH264(
+    height: Int?,
+    width: Int?,
+    hdr: Boolean,
+): Boolean = height != null && height > 0 && height <= 1088 && (width ?: 0) <= 1920 && !hdr

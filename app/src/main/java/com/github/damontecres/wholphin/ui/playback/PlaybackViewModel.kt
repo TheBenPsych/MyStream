@@ -122,6 +122,7 @@ import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.PlayMethod
@@ -825,6 +826,7 @@ class PlaybackViewModel
             enableDirectStream: Boolean,
             allowAudioStreamCopy: Boolean,
             autoOpenLiveStream: Boolean = true,
+            convertToH264: Boolean = false,
         ): PlaybackInfoDto =
             PlaybackInfoDto(
                 startTimeTicks = null,
@@ -836,6 +838,7 @@ class PlaybackViewModel
                             preferences.appPreferences,
                             serverRepository.currentServer?.serverVersion,
                             maxBitrateNow = maxBitrate,
+                            convertToH264 = convertToH264,
                         )
                     } else {
                         mpvDeviceProfile
@@ -853,6 +856,26 @@ class PlaybackViewModel
                 enableTranscoding = true,
                 autoOpenLiveStream = autoOpenLiveStream,
             )
+
+        /** Glowfin: the video whose converted copy already stopped once and was started again (see onPlayerError) */
+        private var convertRetryFor: UUID? = null
+
+        /** Glowfin: the video whose converted copy must be H.264 whatever it is (its HEVC copy stopped) */
+        @Volatile private var h264OnlyFor: UUID? = null
+
+        /** Glowfin: Tower converts this video to H.264, the format the TV plays most surely (see convertToH264) */
+        private fun convertToH264For(
+            itemId: UUID,
+            source: MediaSourceInfo?,
+        ): Boolean {
+            if (h264OnlyFor == itemId) return true
+            val video = source?.mediaStreams?.firstOrNull { it.type == MediaStreamType.VIDEO } ?: return false
+            return com.github.damontecres.wholphin.util.profile.convertToH264(
+                height = video.height,
+                width = video.width,
+                hdr = video.videoRange == VideoRange.HDR,
+            )
+        }
 
         /** Benflix (Batch list 2, F1): an answer kept from asking ahead, for the next episode */
         private class ReadyInfo(
@@ -915,7 +938,17 @@ class PlaybackViewModel
                         )?.stream
                         ?.index
                 val maxBitrate = state.value.maxBitrate
-                val dto = playbackInfoDto(audioStream?.index, subtitleIndex, mediaSource.id, maxBitrate, true, true, true)
+                val dto =
+                    playbackInfoDto(
+                        audioStream?.index,
+                        subtitleIndex,
+                        mediaSource.id,
+                        maxBitrate,
+                        true,
+                        true,
+                        true,
+                        convertToH264 = convertToH264For(base.id, mediaSource),
+                    )
                 val response = api.mediaInfoApi.getPostedPlaybackInfo(base.id, dto).content
                 if (response.errorCode == null) {
                     readyInfo = ReadyInfo(base.id, dto, response, android.os.SystemClock.elapsedRealtime())
@@ -995,6 +1028,12 @@ class PlaybackViewModel
                         enableDirectStream,
                         allowAudioStreamCopy,
                         autoOpenLiveStream = openLive,
+                        convertToH264 =
+                            convertToH264For(
+                                itemId,
+                                item.data.mediaSources?.firstOrNull { it.id == sourceId }
+                                    ?: item.data.mediaSources?.firstOrNull(),
+                            ),
                     )
                 // Benflix (Batch list 2, F1): the next episode's answer was asked for during the credits
                 val response = takeReadyInfo(itemId, infoDto) ?: api.mediaInfoApi.getPostedPlaybackInfo(itemId, infoDto).content
@@ -2389,6 +2428,60 @@ class PlaybackViewModel
                             it.playMethod == PlayMethod.DIRECT_STREAM -> 3
                             else -> 0
                         }
+                    // Glowfin (2026-12-08, "TV just stopped mid video"): Tower's converted copy played for 5 minutes,
+                    // then the TV's video chip gave up with an error and the episode just stopped. That's a hiccup
+                    // in the TV, not a broken video, so start it again once from the same spot with a brand new
+                    // player, and ask Tower for its plainest copy (H.264) this time
+                    if (step == 0 && it.playMethod == PlayMethod.TRANSCODE &&
+                        it.item.type != BaseItemKind.TV_CHANNEL &&
+                        convertRetryFor != itemNow
+                    ) {
+                        convertRetryFor = itemNow
+                        h264OnlyFor = itemNow
+                        val positionMs = player.currentPosition.coerceAtLeast(0L)
+                        Timber.w(error, "Converted copy stopped at %s ms, starting it again with a new player", positionMs)
+                        AutoProblems.note(
+                            AutoProblems.FIXER,
+                            "Converted copy stopped (${error.errorCodeName}), started again from the same spot",
+                        )
+                        showNotice(
+                            PlayerNotice(
+                                title = "Your TV's player hiccuped, so Glowfin picked up where you were",
+                                autoHideMs = 6_000L,
+                                busy = true,
+                            ),
+                        )
+                        val video = it.mediaSourceInfo.mediaStreams?.firstOrNull { s -> s.type == MediaStreamType.VIDEO }
+                        withContext(WholphinDispatchers.IO) {
+                            createPlayer(
+                                isHdr = video?.videoRange == VideoRange.HDR,
+                                is4k = (video?.width ?: 0) > 2560,
+                                force = true,
+                            )
+                        }
+                        if (state.value.currentPlayback
+                                ?.item
+                                ?.id != itemNow
+                        ) {
+                            return@launch
+                        }
+                        mutableState.update { s -> s.copy(currentPlayback = null) }
+                        changeStreams(
+                            item = currentItem.item,
+                            sourceId = it.mediaSourceInfo.id,
+                            audioIndex = it.audioIndex,
+                            subtitleIndex = it.subtitleIndex,
+                            positionMs = positionMs,
+                            enableDirectPlay = false,
+                            enableDirectStream = false,
+                            allowAudioStreamCopy = false,
+                        )
+                        withContext(WholphinDispatchers.Main) {
+                            player.prepare()
+                            player.play()
+                        }
+                        return@launch
+                    }
                     if (step == 0) {
                         mutableState.update {
                             it.copy(
