@@ -359,7 +359,7 @@ def find_video():
         req = urllib.request.Request(
             f"{SERVER}/Users/AuthenticateByName",
             data=json.dumps({"Username": USER, "Pw": os.environ.get("AUDIT_PASSWORD", "")}).encode(),
-            headers={"Content-Type": "application/json", "X-Emby-Authorization": auth},
+            headers={"Content-Type": "application/json", "Authorization": auth},
         )
         with urllib.request.urlopen(req, timeout=20) as r:
             login = json.load(r)
@@ -367,7 +367,7 @@ def find_video():
         for kind in ("Movie", "Episode"):
             url = (f"{SERVER}/Items?userId={uid}&IncludeItemTypes={kind}&Recursive=true&MediaTypes=Video"
                    "&Filters=IsNotFolder&Fields=MediaSources&SortBy=SortName&Limit=30")
-            req = urllib.request.Request(url, headers={"X-Emby-Authorization": f'{auth}, Token="{token}"'})
+            req = urllib.request.Request(url, headers={"Authorization": f'{auth}, Token="{token}"'})
             with urllib.request.urlopen(req, timeout=20) as r:
                 items = json.load(r).get("Items", [])
             for it in items:
@@ -394,13 +394,14 @@ def open_video_details():
         # Home lands on its first row (Keep watching), focused on the first poster
         key("DPAD_CENTER", wait=1)
     else:
-        root = dump()
-        heading = find(root, r"^Keep watching$|^Continue watching$|picks$|^New on|^Because you|^Top 10")
-        if heading is not None:
-            a, b, c, d = bounds(heading)
-            sh(f"input tap {a + 120} {d + 200}")
+        # tap the first title under Keep watching (a playlist row further down is never picked)
+        all_nodes = nodes(dump())
+        heads = [i for i, n in enumerate(all_nodes) if re.search(r"^(Keep|Continue) watching$", n.get("text") or "", re.I)]
+        title = next((n for n in all_nodes[heads[0] + 1:] if (n.get("text") or "").strip()), None) if heads else None
+        if title is not None:
+            tap(title)
         else:
-            log("no poster row found on phone Home")
+            log("no Keep watching row found on phone Home")
 
 
 def on_player():
