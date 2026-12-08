@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
@@ -54,12 +55,42 @@ object SpeedUpInstall {
      */
     fun cameBack(context: Context) {
         val answer = lastAnswer
+        // Android is still putting the update in (past the copy, which is the first 80%): Glowfin is about to
+        // close, so this isn't a failure and the "Updating Glowfin" notice stays
+        val stillInstalling =
+            runCatching {
+                lastSession >= 0 &&
+                    (
+                        context.packageManager.packageInstaller
+                            .getSessionInfo(lastSession)
+                            ?.progress ?: 0f
+                    ) > 0.81f
+            }.getOrDefault(false)
+        if (stillInstalling) {
+            Timber.i("Prepared update: back on the page while Android is still installing")
+            return
+        }
+        // Still on the Update page, so the update didn't go in: the "Updating Glowfin" notice goes away
+        if (answer != "installed") {
+            UpdateProgressNotice.setPending(context, false)
+            UpdateProgressNotice.clear(context)
+        }
         // "shown" with no final answer = the TV opened something that never installed (seen on a TCL in November)
         if (answer == null || answer == "shown" || answer == "failed") {
             Timber.w("Prepared update: no answer from Android (%s), using the usual install from now on", answer)
             turnOff(context)
         }
     }
+
+    /**
+     * How far Glowfin is in handing the update to Android (0 to 1), shown as a bar under Install now; null when
+     * it isn't handing one over
+     */
+    val handOver = MutableStateFlow<Float?>(null)
+
+    /** The last update handed to Android, to ask how far it is */
+    @Volatile
+    private var lastSession: Int = -1
 
     /** The update file being installed, for the usual install screen if this way fails */
     @Volatile
@@ -100,6 +131,8 @@ object SpeedUpInstall {
                         setAppPackageName(context.packageName)
                     }
                 sessionId = installer.createSession(params)
+                lastSession = sessionId
+                handOver.value = 0f
                 lastAnswer = null
                 installer.openSession(sessionId).use { session ->
                     val size = fileSize(context, apk)
@@ -121,6 +154,7 @@ object SpeedUpInstall {
                                     if (part - lastShown >= 0.02f) {
                                         // Android counts staging as the first 80% of the ring
                                         session.setStagingProgress(part * 0.8f)
+                                        handOver.value = part
                                         lastShown = part
                                     }
                                 }
@@ -145,12 +179,19 @@ object SpeedUpInstall {
                             Intent(context, SpeedUpInstallReceiver::class.java).setPackage(context.packageName),
                             flags,
                         )
+                    // Glowfin closes once Android installs it: leave a notice that says what's happening
+                    UpdateProgressNotice.setPending(context, true)
+                    UpdateProgressNotice.showInstalling(context)
+                    handOver.value = null
                     session.commit(done.intentSender)
                 }
                 Timber.i("Speed-up install: handed to Android")
                 true
             } catch (ex: Exception) {
                 Timber.w(ex, "Speed-up install didn't work, using the usual install")
+                handOver.value = null
+                UpdateProgressNotice.setPending(context, false)
+                UpdateProgressNotice.clear(context)
                 if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
                 false
             }
@@ -244,6 +285,8 @@ class SpeedUpInstallReceiver : BroadcastReceiver() {
                     Timber.w(ex, "Speed-up install: couldn't show Android's install screen")
                     SpeedUpInstall.lastAnswer = "failed"
                     SpeedUpInstall.turnOff(context)
+                    UpdateProgressNotice.setPending(context, false)
+                    UpdateProgressNotice.clear(context)
                     fallBack(context)
                 }
             }
@@ -256,6 +299,8 @@ class SpeedUpInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
                 // Cancelled on the install screen: same as cancelling the usual one
                 SpeedUpInstall.lastAnswer = "cancelled"
+                UpdateProgressNotice.setPending(context, false)
+                UpdateProgressNotice.clear(context)
                 Timber.i("Speed-up install: cancelled")
             }
 
@@ -267,6 +312,8 @@ class SpeedUpInstallReceiver : BroadcastReceiver() {
                 )
                 SpeedUpInstall.lastAnswer = "failed"
                 SpeedUpInstall.turnOff(context)
+                UpdateProgressNotice.setPending(context, false)
+                UpdateProgressNotice.clear(context)
                 fallBack(context)
             }
         }
