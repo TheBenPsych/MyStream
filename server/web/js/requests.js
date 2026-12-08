@@ -119,6 +119,76 @@ B.rqLabel = (k, w) => {
   }
   return word ? `<span class="rqlabel l-${c}" title="${esc(w)}">${esc(word)}</span>` : "";
 };
+// Age ratings (Ben 2026-12-08: "Requests pages do not show age ratings?"): an "Adult" label in the same top-left
+// spot as the other words, under them when there is one. Adult = MyAnimeList's R+ / Rx, AniList's adult switch, or an
+// adults-only film or show rating (NC-17, X, 18...). R and TV-MA titles show their rating on the title page only.
+const ADULT_AGES = new Set(["R+", "RX", "NC-17", "X", "XXX", "X18+", "18", "18+", "R18", "R18+", "R-18", "TV-X"]);
+B.ageAdult = (age) => !!age && ADULT_AGES.has(String(age).trim().toUpperCase());
+B.adultLabel = (under) => `<span class="rqlabel l-adult${under ? " under" : ""}" title="For adults only">Adult</span>`;
+// Seerr's age rating for a movie or show: the US one first, then any
+B.ageOf = (d, isMovie) => {
+  if (!d) return "";
+  if (isMovie) {
+    const rs = (d.releases && d.releases.results) || [];
+    const pick = (list) => list.flatMap((x) => x.release_dates || []).map((x) => String(x.certification || "").trim()).find(Boolean) || "";
+    return pick(rs.filter((x) => x.iso_3166_1 === "US")) || pick(rs);
+  }
+  const rs = (d.contentRatings && d.contentRatings.results) || [];
+  const one = rs.find((x) => x.iso_3166_1 === "US" && x.rating) || rs.find((x) => x.rating);
+  return one ? String(one.rating).trim() : "";
+};
+// Covers of movies and shows get their Adult label once their details are looked up (only covers you can see,
+// three at a time, kept a week on this browser)
+(() => {
+  const KEY = "bf-rq-ages";
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { kept = {}; }
+  const WEEK = 7 * 864e5;
+  let saveSoon = 0;
+  const save = () => { clearTimeout(saveSoon); saveSoon = setTimeout(() => { try { const now = Date.now(); Object.keys(kept).forEach((k) => { if (now - kept[k].t > WEEK) delete kept[k]; }); localStorage.setItem(KEY, JSON.stringify(kept)); } catch (e) { /* private window */ } }, 800); };
+  B.ageKept = (key) => { const v = kept[key]; return v && Date.now() - v.t < WEEK ? v : null; };
+  B.ageKeep = (key, age, adult) => { kept[key] = { a: age || "", x: adult ? 1 : 0, t: Date.now() }; save(); };
+  const mark = (el, v) => {
+    if (!v || !v.x) return;
+    const im = el.querySelector(".im");
+    if (!im || im.querySelector(".l-adult")) return;
+    im.insertAdjacentHTML("beforeend", B.adultLabel(!!im.querySelector(".rqlabel")));
+  };
+  const queue = [];
+  let running = 0;
+  const pump = () => {
+    while (running < 3 && queue.length) {
+      const el = queue.shift();
+      const [type, id] = String(el.dataset.ask || "").split(":");
+      if (!/^(movie|tv)$/.test(type) || !/^\d+$/.test(id)) continue;
+      running++;
+      B.seerr(`/${type}/${id}`).then((d) => {
+        const age = B.ageOf(d, type === "movie");
+        const v = { a: age, x: d && d.adult || B.ageAdult(age) ? 1 : 0 };
+        B.ageKeep(type + ":" + id, v.a, v.x);
+        mark(el, v);
+      }).catch(() => {}).finally(() => { running--; pump(); });
+    }
+  };
+  const seen = typeof IntersectionObserver === "function" ? new IntersectionObserver((list) => {
+    list.forEach((e) => {
+      if (!e.isIntersecting) return;
+      seen.unobserve(e.target);
+      queue.push(e.target);
+    });
+    pump();
+  }, { rootMargin: "200px" }) : null;
+  const scan = () => {
+    document.querySelectorAll(".askcard[data-ask]:not([data-aged])").forEach((el) => {
+      el.dataset.aged = "1";
+      const v = B.ageKept(el.dataset.ask);
+      if (v) mark(el, v);
+      else if (seen) seen.observe(el);
+    });
+  };
+  let soon = 0;
+  new MutationObserver(() => { cancelAnimationFrame(soon); soon = requestAnimationFrame(scan); }).observe(document.body, { childList: true, subtree: true });
+})();
 B.askCard = (r) => {
   const t = r.title || r.name || "";
   const year = (r.releaseDate || r.firstAirDate || "").slice(0, 4);
@@ -128,7 +198,7 @@ B.askCard = (r) => {
   // Glowfin new look (browser): a small Ask button on the cover your mouse is on, so you don't have to open it first
   const canAsk = !s.dot && (s.k === "nyet" || s.k === "out") && (r.mediaType === "movie" || r.mediaType === "tv");
   return `<button class="poster askcard" data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}" title="${esc(t)}">
-    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${B.rqLabel(s.k, s.w)}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
+    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${B.rqLabel(s.k, s.w)}${r.adult ? B.adultLabel(!!B.rqLabel(s.k, s.w)) : ""}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
     <div class="cap">${esc(t)}<small${r._part ? ' class="rqpart"' : ""}>${esc(r._part || year)}</small></div></button>`;
 };
 // Glowfin (Ben, 2026-11-21) "Finish your sets": movies missing from film series you already own part of.
@@ -354,10 +424,12 @@ const RQ_TABS = [["movies", "Movies"], ["shows", "Shows"], ["anime", "Anime"], [
 B.rqDescribe = (r) => {
   if (!r) return "";
   const t = r.title || r.name || "", year = (r.releaseDate || r.firstAirDate || "").slice(0, 4), s = B.rqStatus(r);
-  const bits = [r.mediaType === "tv" ? (isAnime(r) ? "Anime" : "Show") : isAnime(r) ? "Anime movie" : "Movie", year, r.voteAverage ? "★ " + r.voteAverage.toFixed(1) : ""].filter(Boolean);
+  const kept = B.ageKept(r.mediaType + ":" + r.id);
+  const bits = [r.mediaType === "tv" ? (isAnime(r) ? "Anime" : "Show") : isAnime(r) ? "Anime movie" : "Movie", year, kept && kept.a, r.voteAverage ? "★ " + r.voteAverage.toFixed(1) : ""].filter(Boolean);
+  const adult = r.adult || (kept && kept.x);
   const canAsk = s.k === "nyet" || (s.k === "out" && !s.dot);
   return `<div class="dt-name"><div class="t">${esc(t)}</div></div>
-    <div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div><div class="dt-tag rqtag t-${esc(s.k)}">${esc(s.w)}</div>
+    <div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div><div class="row" style="gap:8px">${adult ? '<div class="dt-tag rqtag t-adult">Adult</div>' : ""}<div class="dt-tag rqtag t-${esc(s.k)}">${esc(s.w)}</div></div>
     <div class="ov">${esc(r.overview || "")}</div><div class="rqhint">${canAsk ? "Click it to open it and ask for it" : "Asked already, so clicking just opens it"}</div>`;
 };
 const rqArt = (r) => tmdbImg(r && r.backdropPath, "w1280");
@@ -1410,7 +1482,7 @@ B.animeRequests = (nav, getLists, openList) => {
   // doesn't have yet, so they show next time); AniList's cover stays when MyAnimeList has none
   const withMal = async (cards) => {
     // Cards from Tower's MyAnimeList rows already carry MyAnimeList's score and cover
-    const ids = [...new Set(cards.filter((c) => !c.malScore).map((c) => c.idMal).filter((x) => x > 0))];
+    const ids = [...new Set(cards.filter((c) => !c.malScore || !c.age).map((c) => c.idMal).filter((x) => x > 0))];
     for (let i = 0; i < ids.length; i += 100) {
       const got = await B.call("GET", "api/anime/mal?ids=" + ids.slice(i, i + 100).join(",")).catch(() => null);
       if (!got) break;
@@ -1419,6 +1491,7 @@ B.animeRequests = (nav, getLists, openList) => {
         if (!m) return;
         if (m.c) c.cover = m.c;
         if (m.s) c.malScore = m.s;
+        if (m.r && !c.age) c.age = m.r;
       });
     }
     return cards;
@@ -1440,7 +1513,7 @@ B.animeRequests = (nav, getLists, openList) => {
   }).then((r) => { if (!r || !r.items.length) delete B.cache["anime-req-tower-" + name]; return r; });
   const notReady = (note) => Object.assign(new Error(note || "Tower is getting these ready. Try again in a minute."), { tower: true });
   const towerCard = (c) => ({ id: c.id, idMal: c.idMal, titles: c.titles || [], format: c.format, year: c.year, score: c.score, malScore: c.malScore,
-    episodes: c.episodes, next: c.nextEpisode, status: c.status, cover: c.cover, later: !!c.later, banner: c.banner || null, story: c.story || "" });
+    episodes: c.episodes, next: c.nextEpisode, status: c.status, cover: c.cover, later: !!c.later, banner: c.banner || null, story: c.story || "", age: c.age || "" });
   const loadOwn = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a));
   const load = (a) => (a.tower
     ? fromTower(a.tower).then((r) => {
@@ -1573,7 +1646,7 @@ B.animeRequests = (nav, getLists, openList) => {
   const poster = (c, rank) => {
     B.animeCards[c.id] = c;
     return `<button class="poster ancard" data-an="${c.id}" title="${esc(c.titles[0] || "")}">
-      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? B.rqLabel("bad", "Missing episodes") : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
+      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? B.rqLabel("bad", "Missing episodes") : ""}${B.ageAdult(c.age) ? B.adultLabel(!!c._missing || c.format === "MOVIE") : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
       <div class="cap">${esc(c.titles[0] || "")}<small>${esc(airing(c) || c.year || "")}</small></div></button>`;
   };
   // Glowfin new look (Ben approved 2026-11-22): Anime lands straight on a row, like Movies and Shows. The top
@@ -1582,7 +1655,7 @@ B.animeRequests = (nav, getLists, openList) => {
   // Mix and match tags, Finished and dubbed, Hidden gems, Anime movies, Coming next season, Last season.
   const anDescribe = (c) => {
     if (!c) return "";
-    const bits = [c.format === "MOVIE" ? "Anime movie" : "Anime", c.year, c.format !== "MOVIE" && c.episodes ? c.episodes + " episodes" : "",
+    const bits = [c.format === "MOVIE" ? "Anime movie" : "Anime", c.year, c.format !== "MOVIE" && c.episodes ? c.episodes + " episodes" : "", c.age || "",
       dub && dub.size ? (c.idMal && dub.has(c.idMal) ? "Sub+Dub" : "Sub") : ""].filter(Boolean);
     const air = airing(c);
     // Design check (Ben 2026-11-24): the AniList score is a bare icon under the facts line (AL 74), no words or %
@@ -1591,7 +1664,7 @@ B.animeRequests = (nav, getLists, openList) => {
     const score = parts.length ? B.scoreIcons("", parts.join("")) : "";
     return `<div class="dt-name"><div class="t">${esc(c.titles[0] || "")}</div></div>
       <div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div>${score}
-      <div class="row" style="gap:8px">${c._missing ? '<div class="dt-tag rqtag t-nyet">Missing episodes</div>' : '<div class="dt-tag rqtag t-nyet">Not on Glowfin yet</div>'}${air ? `<div class="dt-tag rqtag t-way">Airing now · ${esc(air)}</div>` : ""}</div>
+      <div class="row" style="gap:8px">${B.ageAdult(c.age) ? '<div class="dt-tag rqtag t-adult">Adult</div>' : ""}${c._missing ? '<div class="dt-tag rqtag t-nyet">Missing episodes</div>' : '<div class="dt-tag rqtag t-nyet">Not on Glowfin yet</div>'}${air ? `<div class="dt-tag rqtag t-way">Airing now · ${esc(air)}</div>` : ""}</div>
       <div class="ov">${esc(c.story || "")}</div><div class="rqhint">Click it to open it and ask for it</div>`;
   };
   const anArt = (c) => (c && (c.banner || c.cover)) || "";

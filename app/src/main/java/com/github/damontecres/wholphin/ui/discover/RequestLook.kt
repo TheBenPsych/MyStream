@@ -219,6 +219,9 @@ object RqLabels {
     val stuck = RqLabel("Stuck", CALM_RED_ORANGE)
     val turnedDown = RqLabel("Turned down", LABEL_GREY)
 
+    /** Ben 2026-12-08: adults-only titles say "Adult" in the same top-left spot (see [isAdultAge]) */
+    val adult = RqLabel("Adult", ADULT_RED)
+
     fun out(date: LocalDate) =
         RqLabel(
             "Out ${date.format(OUT_DATE)}" + if (date.year != LocalDate.now().year) " '${date.year % 100}" else "",
@@ -228,6 +231,29 @@ object RqLabels {
 
 /** A light grey that still reads on a black label */
 internal val LABEL_GREY = Color(0xFFC3C9CD)
+
+/** The Adult label's red, light enough to read on black */
+internal val ADULT_RED = Color(0xFFFF6B6B)
+
+/**
+ * A cover's top-left labels, one under the other: the status word (Asked, Coming...) and, for adults-only titles,
+ * "Adult" (Ben 2026-12-08: "The card should have one labeled Adult in the same area we put the other tags")
+ */
+@Composable
+fun RqCoverLabels(
+    label: RqLabel?,
+    adult: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (label == null && !adult) return
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier,
+    ) {
+        label?.let { RqCoverLabel(it) }
+        if (adult) RqCoverLabel(RqLabels.adult)
+    }
+}
 
 /** The word on a Movies / Shows cover, or null for no label */
 fun DiscoverItem.rqLabel(cantFind: Boolean): RqLabel? {
@@ -432,6 +458,8 @@ fun RequestTopWords(
     scores: String? = null,
 ) {
     val scoreParts = remember(scores) { requestScoreParts(scores) }
+    val adultFlags by com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags.flagged
+        .collectAsState()
     val facts =
         listOfNotNull(
             when (item.type) {
@@ -445,7 +473,17 @@ fun RequestTopWords(
     RequestTopText(
         title = item.title.orEmpty(),
         facts = facts,
-        tags = listOf(tag),
+        // Ben 2026-12-08: adults-only titles say "Adult" next to where they are
+        tags =
+            if (
+                com.github.damontecres.wholphin.ui.detail.discover
+                    .isAdultAge(age) ||
+                item.requestKey() in adultFlags
+            ) {
+                listOf(RqTag(RqTagKind.PROBLEM, "Adult"), tag)
+            } else {
+                listOf(tag)
+            },
         story = item.overview,
         hint =
             if (tag.kind == RqTagKind.NOT_YET || (tag.kind == RqTagKind.OUT_LATER && item.availability == SeerrAvailability.UNKNOWN)) {

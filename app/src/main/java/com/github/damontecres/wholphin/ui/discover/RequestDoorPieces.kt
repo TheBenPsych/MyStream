@@ -39,7 +39,6 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.services.CantFindBlocked
-import com.github.damontecres.wholphin.ui.cards.AdultContentBanner
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.door.POSTER_RATIO
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
@@ -147,7 +146,7 @@ fun RequestPoster(
     val cantFindKeys by CantFindBlocked.keys.collectAsState()
     val key = item.requestKey()
     val adult = key in adultFlags
-    val cantFind = !adult && key in cantFindKeys
+    val cantFind = key in cantFindKeys
     Column(modifier = modifier.width(width)) {
         Surface(
             onClick = onClick,
@@ -192,12 +191,13 @@ fun RequestPoster(
                 }
                 // Ben 2026-12-08: a short word instead of a dot (Asked, Coming, Out Mar 14, Some here), only when
                 // something's happening; "couldn't find" already has its own strip at the bottom
-                item.rqLabel(cantFind = false)?.takeUnless { adult || cantFind }?.let {
-                    RqCoverLabel(it, Modifier.align(Alignment.TopStart).padding(6.dp))
-                }
-                if (adult) {
-                    AdultContentBanner(modifier = Modifier.align(Alignment.BottomCenter))
-                } else if (cantFind) {
+                // Ben 2026-12-08: adults-only titles add "Adult" in the same spot (it was a red strip at the bottom)
+                RqCoverLabels(
+                    label = item.rqLabel(cantFind = false)?.takeUnless { cantFind },
+                    adult = adult,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                )
+                if (cantFind) {
                     CantFindStrip(modifier = Modifier.align(Alignment.BottomCenter))
                 }
                 if (cornerNote != null) {
@@ -211,7 +211,7 @@ fun RequestPoster(
                         modifier =
                             Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(start = 6.dp, end = 6.dp, bottom = if (adult || cantFind) 26.dp else 6.dp)
+                                .padding(start = 6.dp, end = 6.dp, bottom = if (cantFind) 26.dp else 6.dp)
                                 .background(Color.Black.copy(alpha = .75f), BenflixShapes.Small)
                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                     )

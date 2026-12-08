@@ -55,6 +55,8 @@ data class AnimeCard(
     val banner: String? = null,
     /** The story, as plain words */
     val story: String? = null,
+    /** MyAnimeList's age rating, shortened ("PG-13", "R 17+", "R+"), from Tower (Ben 2026-12-08) */
+    val age: String? = null,
 ) {
     val title: String get() = titles.firstOrNull() ?: ""
     val isMovie: Boolean get() = format == "MOVIE"
@@ -410,13 +412,22 @@ class AnimeDiscover
          */
         private suspend fun withMal(cards: List<AnimeCard>): List<AnimeCard> {
             // Cards from Tower's MyAnimeList rows already carry MyAnimeList's score and cover
-            val ids = cards.filter { it.id > 0 && it.malScore == null }.mapNotNull { it.idMal?.takeIf { m -> m > 0 } }
+            // Ben 2026-12-08: and MyAnimeList's age rating, for the Adult label, when the card has none yet
+            val ids =
+                cards
+                    .filter { (it.id > 0 && it.malScore == null) || it.age == null }
+                    .mapNotNull { it.malId?.takeIf { m -> m > 0 } }
             if (ids.isEmpty()) return cards
             val found = tower.malFor(ids) ?: return cards
             if (found.isEmpty()) return cards
             return cards.map { c ->
-                val m = c.idMal?.let { found[it] }
-                if (c.id <= 0 || m == null) c else c.copy(cover = m.cover ?: c.cover, malScore = m.score)
+                val m = c.malId?.let { found[it] }
+                val age = c.age ?: m?.age
+                when {
+                    m == null -> c
+                    c.id <= 0 -> c.copy(age = age)
+                    else -> c.copy(cover = m.cover ?: c.cover, malScore = m.score, age = age)
+                }
             }
         }
 

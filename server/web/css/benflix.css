@@ -3104,6 +3104,13 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 .poster .rqlabel.l-some { color: #F2B33D; }
 .poster .rqlabel.l-bad { color: #FF7A45; }
 @media (max-width: 600px) { .poster .rqlabel { font-size: 11px; padding: 1px 6px; left: 6px; top: 6px; } }
+/* Ben 2026-12-08: "Adult" label in the same top-left spot, under the other word when there is one */
+.poster .rqlabel.l-adult { color: #FF6B6B; }
+.poster .rqlabel.under { top: 36px; }
+@media (max-width: 600px) { .poster .rqlabel.under { top: 29px; } }
+.door-top .dt-tag.rqtag.t-adult, html.calm:not(.kids) .door-top .dt-tag.rqtag.t-adult { color: #FF6B6B !important; border-color: rgba(255,107,107,.6); }
+.door-top .dt-tag.rqtag.t-adult::before { display: none; }
+.tp .rate.adult, .rate.adult { color: #FF6B6B; border-color: rgba(255,107,107,.6); }
 .poster .rqdot { position: absolute; right: 8px; top: 8px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid rgba(var(--nightrgb),.8); box-sizing: content-box; }
 .poster .rqdot.d-wait { background: #F2B33D; }
 .poster .rqdot.d-way { background: var(--aqua); }

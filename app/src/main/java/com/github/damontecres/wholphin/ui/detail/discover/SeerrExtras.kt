@@ -116,6 +116,7 @@ class SeerrExtrasViewModel
         private val aniList: AniListService,
         private val malScores: MalScores,
         private val navigationManager: NavigationManager,
+        private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
     ) : ViewModel() {
         /** Opens the wall of everything this title's main studio (or network) made */
         fun openStudio() {
@@ -174,6 +175,15 @@ class SeerrExtrasViewModel
                         extras = extras.copy(studio = studio, studioIsNetwork = studio != null && networks.any { it.name == studio.name })
                     }
                     _extras.value = extras
+                    // Ben 2026-12-08 (MAL first): an anime's age rating is MyAnimeList's (R+, PG-13...), from Tower
+                    if (extras.anime) {
+                        malAge(isMovie, tmdbId)?.let { mal ->
+                            val adult = extras.adult || isAdultAge(mal)
+                            if (adult) AdultContentFlags.mark("${if (isMovie) "MOVIE" else "TV"}-$tmdbId")
+                            extras = extras.copy(ageRating = mal, adult = adult)
+                            _extras.value = extras
+                        }
+                    }
                     // Benflix: anime scores from AniList and MyAnimeList
                     if (extras.anime && details != null) {
                         val anime = animeScores(key, isMovie, details)
@@ -250,6 +260,23 @@ class SeerrExtrasViewModel
                 }
             }
         }
+
+        /** MyAnimeList's age rating of an anime, through Tower (which knows its MyAnimeList number); null if none */
+        private suspend fun malAge(
+            isMovie: Boolean,
+            tmdbId: Int,
+        ): String? =
+            try {
+                helper
+                    .getJson("/api/specials/age?tmdb=$tmdbId&kind=${if (isMovie) "movie" else "tv"}")
+                    .optString("age")
+                    .takeIf { it.isNotBlank() }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.i("No MyAnimeList age rating for %s: %s", tmdbId, ex.message)
+                null
+            }
 
         /** AniList score (0-100) and MyAnimeList score (0-10) for an anime on the Requests pages */
         private suspend fun animeScores(
@@ -439,8 +466,15 @@ private val ADULT_CONTENT_WORDS =
         "sexploitation",
     )
 
-/** Age ratings that only adult films get */
-private val ADULT_CONTENT_RATINGS = setOf("X", "XXX", "X18+")
+/**
+ * Age ratings only adults get. Ben 2026-12-08 ("This one is very much an adult anime"): MyAnimeList's R+ (mild nudity)
+ * and Rx, and adults-only film and TV ratings (NC-17, 18, R18...) count too, so Requests covers say "Adult". R, TV-MA
+ * and MyAnimeList's "R 17+" show on the title page only.
+ */
+private val ADULT_CONTENT_RATINGS = setOf("X", "XXX", "X18+", "R+", "RX", "NC-17", "18", "18+", "R18", "R18+", "R-18", "TV-X")
+
+/** True for an adults-only age rating (see [ADULT_CONTENT_RATINGS]) */
+fun isAdultAge(age: String?): Boolean = age != null && age.trim().uppercase() in ADULT_CONTENT_RATINGS
 
 /**
  * Benflix: true when a Seerr movie or show looks like adult content (porn, hentai, softcore, erotica).
@@ -451,7 +485,7 @@ fun isAdultContent(
     ageRating: String?,
 ): Boolean {
     if (details["adult"].str() == "true") return true
-    if (ageRating?.trim()?.uppercase() in ADULT_CONTENT_RATINGS) return true
+    if (isAdultAge(ageRating)) return true
     return tags(details).any { tag ->
         val lower = tag.lowercase()
         ADULT_CONTENT_WORDS.any { lower.contains(it) }
