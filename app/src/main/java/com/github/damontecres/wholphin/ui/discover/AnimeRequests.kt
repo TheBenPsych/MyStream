@@ -626,7 +626,7 @@ private fun AnimeRow(
             }
 
             state?.failed == true && shown.isEmpty() -> {
-                LoadFailed("These didn't load. AniList may be busy.", onRetry = { viewModel.load(spec.ask, again = true) })
+                LoadFailed("These didn't load. ${spec.ask.source} may be busy.", onRetry = { viewModel.load(spec.ask, again = true) })
             }
 
             shown.isEmpty() -> {

@@ -1345,22 +1345,26 @@ B.animeRequests = (nav, getLists, openList) => {
       episodes: m.episodes, next: m.nextAiringEpisode && m.nextAiringEpisode.episode, status: m.status, cover: m.coverImage && (m.coverImage.large || m.coverImage.medium), later,
       banner: m.bannerImage || null, story: String(m.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() };
   };
-  const seasonOf = (d) => { const mo = d.getMonth() + 1; return [mo === 12 || mo <= 2 ? "WINTER" : mo <= 5 ? "SPRING" : mo <= 8 ? "SUMMER" : "FALL", mo === 12 ? d.getFullYear() + 1 : d.getFullYear()]; };
+  // MyAnimeList's seasons (Ben 2026-12-07): Winter Jan-Mar, Spring Apr-Jun, Summer Jul-Sep, Fall Oct-Dec. December used
+  // to count as next year's Winter, so "This season" showed shows that hadn't started yet.
+  const seasonOf = (d) => [["WINTER", "SPRING", "SUMMER", "FALL"][Math.floor(d.getMonth() / 3)], d.getFullYear()];
   const ORDER = ["WINTER", "SPRING", "SUMMER", "FALL"];
   const step = ([s, y], n) => { let i = ORDER.indexOf(s) + n, yy = y; while (i < 0) { i += 4; yy--; } while (i > 3) { i -= 4; yy++; } return [ORDER[i], yy]; };
   const sLabel = ([s, y]) => s.charAt(0) + s.slice(1).toLowerCase() + " " + y;
   const NOW = seasonOf(new Date());
   const SEASONS = [NOW, step(NOW, -1), step(NOW, -2)];
   const asks = {
-    season: (i) => ({ key: "season-" + SEASONS[i].join("-"), season: SEASONS[i][0], seasonYear: SEASONS[i][1], formats: SHOWS }),
+    // Ben 2026-12-07 ("Requests for anime takes a long time to load rows", MyAnimeList first): every row Tower keeps
+    // ready comes from Tower at once (tower: its name there); the browser only asks AniList itself when Tower has nothing
+    season: (i) => ({ key: "season-" + SEASONS[i].join("-"), tower: ["season-now", "season-last"][i], src: "MyAnimeList", season: SEASONS[i][0], seasonYear: SEASONS[i][1], formats: SHOWS }),
     // Ben 2026-12-07 (MAL first): the Top 10 is MyAnimeList's Top airing list; AniList trending only when MAL can't answer
-    top: () => ({ key: "top", malFirst: true, sort: ["TRENDING_DESC"], formats: SHOWS.concat("MOVIE"), pages: 1 }),
-    trending: () => ({ key: "trending-anilist", sort: ["TRENDING_DESC"], formats: SHOWS, pages: 2 }),
+    top: () => ({ key: "top", tower: "top", src: "MyAnimeList", malFirst: true, sort: ["TRENDING_DESC"], formats: SHOWS.concat("MOVIE"), pages: 1 }),
+    trending: () => ({ key: "trending-anilist", tower: "trending-anilist", sort: ["TRENDING_DESC"], formats: SHOWS, pages: 2 }),
     mal: () => ({ key: "trending-mal", mal: true }),
-    gems: () => ({ key: "gems", sort: ["SCORE_DESC"], formats: SHOWS.concat("MOVIE"), scoreOver: 79, popUnder: 50000, popOver: 2000 }),
-    dubbed: () => ({ key: "finished", status: "FINISHED", formats: SHOWS, pages: 4 }),
-    movies: () => ({ key: "movies", formats: ["MOVIE"] }),
-    next: () => { const n = step(NOW, 1); return { key: "next-" + n.join("-"), season: n[0], seasonYear: n[1], formats: SHOWS.concat("MOVIE") }; },
+    gems: () => ({ key: "gems", tower: "gems", sort: ["SCORE_DESC"], formats: SHOWS.concat("MOVIE"), scoreOver: 79, popUnder: 50000, popOver: 2000 }),
+    dubbed: () => ({ key: "finished", tower: "finished", status: "FINISHED", formats: SHOWS, pages: 4 }),
+    movies: () => ({ key: "movies", tower: "movies", src: "MyAnimeList", formats: ["MOVIE"] }),
+    next: () => { const n = step(NOW, 1); return { key: "next-" + n.join("-"), tower: "season-next", src: "MyAnimeList", season: n[0], seasonYear: n[1], formats: SHOWS.concat("MOVIE") }; },
     feel: (f) => Object.assign({ key: "feel-" + f[0], formats: SHOWS.concat("MOVIE") }, f[3], { noGenres: (f[3].noGenres || []).concat("Ecchi") }),
   };
   // Glowfin new look (Ben 2026-11-22): Trending on MyAnimeList too (Jikan's top anime airing now), matched to AniList cards
@@ -1389,7 +1393,17 @@ B.animeRequests = (nav, getLists, openList) => {
     }
     return cards;
   };
-  const load = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a)).then(withMal);
+  // A row Tower keeps ready (cards use the app's names), [] when Tower has nothing yet
+  const fromTower = (name) => B.cached("anime-req-tower-" + name, 600000, async () => {
+    const r = await B.call("GET", "api/anime/requests?list=" + name).catch(() => null);
+    return (r && Array.isArray(r.items)) ? r.items : [];
+  }).then((items) => { if (!items.length) delete B.cache["anime-req-tower-" + name]; return items; });
+  const towerCard = (c) => ({ id: c.id, idMal: c.idMal, titles: c.titles || [], format: c.format, year: c.year, score: c.score, malScore: c.malScore,
+    episodes: c.episodes, next: c.nextEpisode, status: c.status, cover: c.cover, later: !!c.later, banner: c.banner || null, story: c.story || "" });
+  const loadOwn = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a));
+  const load = (a) => (a.tower
+    ? fromTower(a.tower).then((l) => (l.length ? l.map(towerCard).filter((c) => c.titles.length) : loadOwn(a)))
+    : loadOwn(a)).then((l) => withMal(l.map((c) => Object.assign({}, c))));
   const loadAl = (a) => B.cached("anime-req2-" + a.key, 6 * 3600000, async () => {
     const out = [];
     for (let page = 1; page <= (a.pages || 2); page++) {
@@ -1404,6 +1418,9 @@ B.animeRequests = (nav, getLists, openList) => {
     return out.filter((c) => !seen.has(c.id) && seen.add(c.id));
   });
   const week = () => B.cached("anime-req-week", 3 * 3600000, async () => {
+    // Tower keeps the calendar ready (Ben 2026-12-07: rows took long)
+    const kept = await fromTower("week");
+    if (kept.length) return kept.filter((x) => x && x.card).map((x) => ({ card: towerCard(x.card), ep: x.episode, at: x.airingAt }));
     const now = Math.floor(Date.now() / 1000), out = [];
     for (let page = 1; page <= 8; page++) {
       const p = (await al(WEEK_Q, { page, from: now - 12 * 3600, to: now + 7 * 86400 })).Page;
@@ -1521,7 +1538,7 @@ B.animeRequests = (nav, getLists, openList) => {
     box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3>${B.spinner()}</section>`;
     let items;
     try { items = await load(a); } catch (e) {
-      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3><div class="wrap empty">These didn't load. AniList may be busy. <button class="btn small" data-an-retry>Try again</button></div></section>`;
+      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3><div class="wrap empty">These didn't load. ${a.src || "AniList"} may be busy. <button class="btn small" data-an-retry>Try again</button></div></section>`;
       return;
     }
     if (!B.alive(nav) || !box.isConnected) return;

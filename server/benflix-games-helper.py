@@ -1785,6 +1785,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/anime/top":
                 # Top 10 anime: MyAnimeList's live lists in order, with TMDB numbers (Ben 2026-12-07)
                 return self.send(200, anime_top_get())
+            if method == "GET" and path == "/api/anime/requests":
+                # Requests > Anime rows Tower keeps ready (Ben 2026-12-07: rows took long, MyAnimeList first)
+                return self.send(200, anime_lists_get(query))
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
                 return self.send(200, anime_tmdb(query))
@@ -2292,6 +2295,18 @@ def _anime_scores_save(table, now):
 _mal_wanted = set()
 _mal_fill_wake = threading.Event()
 MAL_FILL_GAP_S = 1.2
+_jikan_gate = threading.Lock()
+_jikan_last = [0.0]
+
+
+def _jikan_turn():
+    """Every Jikan question Tower asks (scores, Top 10, Requests rows) takes its turn, a little over a second apart,
+    so together they stay under MyAnimeList's limit"""
+    with _jikan_gate:
+        wait = _jikan_last[0] + MAL_FILL_GAP_S - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        _jikan_last[0] = time.time()
 
 
 def _jikan_mal_score(mal_id, kind="anime"):
@@ -2301,6 +2316,7 @@ def _jikan_mal_score(mal_id, kind="anime"):
         f"https://api.jikan.moe/v4/{kind}/{int(mal_id)}",
         headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
     )
+    _jikan_turn()
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             data = (json.load(r) or {}).get("data") or {}
@@ -2393,6 +2409,7 @@ def _jikan_list(path):
         "https://api.jikan.moe/v4/" + path,
         headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
     )
+    _jikan_turn()
     with urllib.request.urlopen(req, timeout=20) as r:
         return (json.load(r) or {}).get("data") or []
 
@@ -2528,6 +2545,367 @@ def anime_mal_fill_loop():
         _mal_fill_wake.wait(6 * 3600)
         _mal_fill_wake.clear()
         time.sleep(5)  # let a burst of device posts land first
+
+
+# Requests > Anime rows kept on Tower (Ben 2026-12-07: "Requests for anime takes a long time to load rows", and
+# MyAnimeList first). Every TV, phone and browser used to build each row itself, one AniList or Jikan question at a
+# time through one shared queue, so rows further down waited minutes and sometimes gave up. Tower now builds every
+# row once, keeps it on disk, serves it at once and refreshes it in the background. MyAnimeList (Jikan) makes every
+# list it can (this, last and next season, Top airing, movies, finished shows); AniList only fills in the extras
+# MyAnimeList doesn't have (wide banner art, next episode number, "is this a later season") and makes the lists only it
+# can (Trending on AniList, Hidden gems, the This week calendar). Cards use the app's AnimeCard field names.
+ANIME_LISTS_FILE = os.path.join(SAVES, ".benflix", "anime-request-lists.json")
+ANIME_LISTS_KEEP_S = 6 * 3600
+ANIME_WEEK_KEEP_S = 3 * 3600
+ANIME_SHOW_TYPES = ("TV", "ONA")
+_anime_lists = {}
+_anime_lists_lock = threading.Lock()
+_anime_lists_wake = threading.Event()
+_ANIME_AL_GAP_S = 2.1
+_anime_al_last = [0.0]
+
+_JIKAN_STATUS = {"Currently Airing": "RELEASING", "Finished Airing": "FINISHED", "Not yet aired": "NOT_YET_RELEASED"}
+_SEASON_TAIL = re.compile(
+    r"(\b(season|part|cour)\s*(\d+|[ivx]+)\b|\b\d+(st|nd|rd|th)\s+season\b|\b(second|third|fourth|fifth|final)\s+season\b)",
+    re.I,
+)
+
+
+def anime_quarter(t=None):
+    """("FALL", 2026) for the season airing now, MyAnimeList's way: Winter Jan-Mar, Spring Apr-Jun, Summer Jul-Sep,
+    Fall Oct-Dec"""
+    lt = time.localtime(t if t is not None else time.time())
+    return ("WINTER", "SPRING", "SUMMER", "FALL")[(lt.tm_mon - 1) // 3], lt.tm_year
+
+
+def _anime_quarter_step(q, n):
+    order = ["WINTER", "SPRING", "SUMMER", "FALL"]
+    i = order.index(q[0]) + n
+    return order[i % 4], q[1] + i // 4
+
+
+def _anime_label(q):
+    return q[0].capitalize() + " " + str(q[1])
+
+
+def _jikan_pages(path, pages):
+    out = []
+    for page in range(1, pages + 1):
+        sep = "&" if "?" in path else "?"
+        req = urllib.request.Request(
+            "https://api.jikan.moe/v4/" + path + sep + f"sfw=true&limit=25&page={page}",
+            headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
+        )
+        for attempt in range(3):
+            _jikan_turn()
+            try:
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    body = json.load(r) or {}
+                break
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+                    time.sleep(4 * (attempt + 1))
+                    continue
+                raise
+        out += [x for x in (body.get("data") or []) if isinstance(x, dict)]
+        if not (body.get("pagination") or {}).get("has_next_page"):
+            break
+    return out
+
+
+def _anime_al(query, variables):
+    """One AniList question, at most one every two seconds (Tower shares AniList's limit with nobody)"""
+    wait = _anime_al_last[0] + _ANIME_AL_GAP_S - time.time()
+    if wait > 0:
+        time.sleep(wait)
+    req = urllib.request.Request(
+        "https://graphql.anilist.co",
+        data=json.dumps({"query": query, "variables": variables}).encode(),
+        headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
+    )
+    for attempt in range(3):
+        _anime_al_last[0] = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=25) as r:
+                return (json.load(r) or {}).get("data") or {}
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < 2:
+                try:
+                    secs = int(e.headers.get("Retry-After") or 60)
+                except ValueError:
+                    secs = 60
+                time.sleep(min(max(secs, 1), 90))
+                continue
+            raise
+    return {}
+
+
+_AL_CARD = (
+    "id idMal format status episodes popularity averageScore meanScore isAdult genres seasonYear "
+    "title { english romaji native } synonyms startDate { year } coverImage { large medium } "
+    "bannerImage description(asHtml: false) nextAiringEpisode { episode } relations { edges { relationType node { id format } } }"
+)
+_AL_SHOWS = ["TV", "TV_SHORT", "ONA"]
+
+
+def _al_story(text):
+    s = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text or "")).strip()
+    return s or None
+
+
+def _al_later(m):
+    if m.get("format") not in _AL_SHOWS:
+        return False
+    for e in ((m.get("relations") or {}).get("edges") or []):
+        if e.get("relationType") == "PREQUEL" and ((e.get("node") or {}).get("format") in _AL_SHOWS):
+            return True
+    return False
+
+
+def _al_card(m):
+    if not isinstance(m, dict) or m.get("isAdult") or "Hentai" in (m.get("genres") or []) or not m.get("id"):
+        return None
+    t = m.get("title") or {}
+    titles = []
+    for n in [t.get("english"), t.get("romaji"), t.get("native")] + list(m.get("synonyms") or []):
+        if isinstance(n, str) and n.strip() and n not in titles:
+            titles.append(n)
+    cover = m.get("coverImage") or {}
+    return {
+        "id": m["id"], "idMal": m.get("idMal"), "titles": titles, "format": m.get("format"),
+        "year": (m.get("startDate") or {}).get("year") or m.get("seasonYear"),
+        "score": m.get("averageScore") or m.get("meanScore"), "popularity": m.get("popularity"),
+        "episodes": m.get("episodes"), "nextEpisode": (m.get("nextAiringEpisode") or {}).get("episode"),
+        "status": m.get("status"), "cover": cover.get("large") or cover.get("medium"), "genres": m.get("genres") or [],
+        "later": _al_later(m), "banner": m.get("bannerImage"), "story": _al_story(m.get("description")),
+    }
+
+
+def _mal_card(x):
+    mal = x.get("mal_id")
+    if not isinstance(mal, int) or mal <= 0:
+        return None
+    titles = []
+    for n in [x.get("title_english"), x.get("title"), x.get("title_japanese")] + list(x.get("title_synonyms") or []):
+        if isinstance(n, str) and n.strip() and n not in titles:
+            titles.append(n)
+    genres = [g.get("name") for g in (x.get("genres") or []) + (x.get("explicit_genres") or []) if isinstance(g, dict)]
+    if "Hentai" in genres or "Erotica" in genres:
+        return None
+    jpg = (x.get("images") or {}).get("jpg") or {}
+    s = x.get("score")
+    s = float(s) if isinstance(s, (int, float)) and not isinstance(s, bool) and s > 0 else None
+    year = x.get("year") or ((((x.get("aired") or {}).get("prop") or {}).get("from") or {}).get("year"))
+    story = re.sub(r"\s*\[Written by MAL Rewrite\]\s*$", "", (x.get("synopsis") or "").strip()) or None
+    kind = x.get("type") or ""
+    return {
+        "id": -mal, "idMal": mal, "titles": titles, "format": "MOVIE" if kind == "Movie" else ("ONA" if kind == "ONA" else "TV"),
+        "year": year, "score": int(round(s * 10)) if s else None, "malScore": s, "popularity": x.get("members"),
+        "episodes": x.get("episodes"), "nextEpisode": None, "status": _JIKAN_STATUS.get(x.get("status")),
+        "cover": jpg.get("large_image_url") or jpg.get("image_url"), "genres": [g for g in genres if g],
+        "later": bool(_SEASON_TAIL.search(" ".join(titles[:2]))), "banner": None, "story": story, "_type": kind,
+    }
+
+
+def _mal_with_anilist(cards):
+    """Adds AniList's number, banner, next episode and "later season" to MyAnimeList cards (50 at a time); the cards
+    stay as they are when AniList doesn't answer"""
+    ids = [c["idMal"] for c in cards if c.get("idMal")]
+    found = {}
+    for i in range(0, len(ids), 50):
+        try:
+            page = (_anime_al(
+                "query ($ids: [Int]) { Page(page: 1, perPage: 50) { media(type: ANIME, idMal_in: $ids) { "
+                "id idMal format isAdult bannerImage nextAiringEpisode { episode } relations { edges { relationType node { id format } } } } } }",
+                {"ids": ids[i:i + 50]},
+            ).get("Page") or {})
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:anime_lists_al_extras", e)
+            break
+        for m in page.get("media") or []:
+            if isinstance(m, dict) and m.get("idMal"):
+                found[m["idMal"]] = m
+    out = []
+    for c in cards:
+        m = found.get(c["idMal"])
+        if m:
+            if m.get("isAdult"):
+                continue
+            c["id"] = m.get("id") or c["id"]
+            c["banner"] = m.get("bannerImage")
+            c["nextEpisode"] = (m.get("nextAiringEpisode") or {}).get("episode")
+            c["later"] = _al_later(m)
+        out.append(c)
+    return out
+
+
+def _mal_list(path, pages, types, keep_later=False, by_members=False):
+    rows = _jikan_pages(path, pages)
+    cards, seen = [], set()
+    for x in rows:
+        c = _mal_card(x)
+        if not c or c["idMal"] in seen or c.pop("_type") not in types:
+            continue
+        seen.add(c["idMal"])
+        cards.append(c)
+    if by_members:
+        cards.sort(key=lambda c: -(c.get("popularity") or 0))
+    cards = _mal_with_anilist(cards)
+    return cards if keep_later else [c for c in cards if not c.get("later")]
+
+
+def _al_list(pages=2, **v):
+    q = (
+        "query ($page: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int, $status: MediaStatus, "
+        "$formats: [MediaFormat], $noGenres: [String], $scoreOver: Int, $popUnder: Int, $popOver: Int) { "
+        "Page(page: $page, perPage: 50) { pageInfo { hasNextPage } media(type: ANIME, isAdult: false, sort: $sort, "
+        "season: $season, seasonYear: $seasonYear, status: $status, format_in: $formats, genre_not_in: $noGenres, "
+        "averageScore_greater: $scoreOver, popularity_lesser: $popUnder, popularity_greater: $popOver) { " + _AL_CARD + " } } }"
+    )
+    keep_later = v.pop("keep_later", False)
+    out, seen = [], set()
+    for page in range(1, pages + 1):
+        p = _anime_al(q, dict(v, page=page, noGenres=["Hentai", "Ecchi"])).get("Page") or {}
+        for m in p.get("media") or []:
+            c = _al_card(m)
+            if c and c["id"] not in seen and (keep_later or not c["later"]):
+                seen.add(c["id"])
+                out.append(c)
+        if not (p.get("pageInfo") or {}).get("hasNextPage"):
+            break
+    return out
+
+
+def _al_week():
+    now = int(time.time())
+    out = []
+    q = (
+        "query ($page: Int, $from: Int, $to: Int) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage } "
+        "airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { episode airingAt media { " + _AL_CARD + " } } } }"
+    )
+    for page in range(1, 9):
+        p = _anime_al(q, {"page": page, "from": now - 12 * 3600, "to": now + 7 * 86400}).get("Page") or {}
+        for s in p.get("airingSchedules") or []:
+            c = _al_card((s or {}).get("media"))
+            if c and s.get("episode") and s.get("airingAt"):
+                out.append({"card": c, "episode": s["episode"], "airingAt": s["airingAt"]})
+        if not (p.get("pageInfo") or {}).get("hasNextPage"):
+            break
+    return out
+
+
+def _anime_list_recipes():
+    """name -> (label, [(source, maker)]) in the order to try; the first that gives anything wins"""
+    now = anime_quarter()
+    last, nxt = _anime_quarter_step(now, -1), _anime_quarter_step(now, 1)
+
+    def season_mal(q, keep_later, types=ANIME_SHOW_TYPES):
+        return lambda: _mal_list(f"seasons/{q[1]}/{q[0].lower()}", 3, types, keep_later=keep_later, by_members=True)
+
+    def season_al(q, keep_later, formats=_AL_SHOWS):
+        return lambda: _al_list(2, sort=["POPULARITY_DESC"], season=q[0], seasonYear=q[1], formats=formats, keep_later=keep_later)
+
+    return {
+        "season-now": (_anime_label(now), [("mal", season_mal(now, True)), ("anilist", season_al(now, True))]),
+        "season-last": (_anime_label(last), [("mal", season_mal(last, False)), ("anilist", season_al(last, False))]),
+        "season-next": (_anime_label(nxt), [
+            ("mal", season_mal(nxt, False, ANIME_SHOW_TYPES + ("Movie",))),
+            ("anilist", season_al(nxt, False, _AL_SHOWS + ["MOVIE"])),
+        ]),
+        "top": ("", [
+            ("mal", lambda: _mal_list("top/anime?filter=airing", 1, ANIME_SHOW_TYPES + ("Movie",), keep_later=True)),
+            ("anilist", lambda: _al_list(1, sort=["TRENDING_DESC"], formats=_AL_SHOWS + ["MOVIE"], keep_later=True)),
+        ]),
+        "movies": ("", [
+            ("mal", lambda: _mal_list("top/anime?type=movie&filter=bypopularity", 2, ("Movie",), keep_later=True)),
+            ("anilist", lambda: _al_list(2, sort=["POPULARITY_DESC"], formats=["MOVIE"])),
+        ]),
+        "finished": ("", [
+            ("mal", lambda: _mal_list("anime?status=complete&type=tv&order_by=members&sort=desc", 6, ANIME_SHOW_TYPES)),
+            ("anilist", lambda: _al_list(4, sort=["POPULARITY_DESC"], status="FINISHED", formats=_AL_SHOWS)),
+        ]),
+        # Only AniList can make these: what's trending this week, and great scores few people know
+        "trending-anilist": ("", [("anilist", lambda: _al_list(2, sort=["TRENDING_DESC"], formats=_AL_SHOWS))]),
+        "gems": ("", [("anilist", lambda: _al_list(
+            2, sort=["SCORE_DESC"], formats=_AL_SHOWS + ["MOVIE"], scoreOver=79, popUnder=50000, popOver=2000))]),
+        "week": ("", [("anilist", _al_week)]),
+    }
+
+
+def _anime_lists_save():
+    try:
+        os.makedirs(os.path.dirname(ANIME_LISTS_FILE), exist_ok=True)
+        with open(ANIME_LISTS_FILE + ".tmp", "w") as f:
+            json.dump(_anime_lists, f)
+        os.replace(ANIME_LISTS_FILE + ".tmp", ANIME_LISTS_FILE)
+    except OSError as _qe:
+        _quiet.noted("helper:anime_lists_save", _qe)
+
+
+def _anime_list_keep(name):
+    return ANIME_WEEK_KEEP_S if name == "week" else ANIME_LISTS_KEEP_S
+
+
+def _anime_lists_refresh(force=False):
+    """Rebuilds every list that's old (or made for a season that's over); True when all are fresh"""
+    all_ok = True
+    for name, (label, tries) in _anime_list_recipes().items():
+        with _anime_lists_lock:
+            have = _anime_lists.get(name) or {}
+        fresh = time.time() - have.get("at", 0) < _anime_list_keep(name) - 60 and have.get("label", "") == label
+        if fresh and have.get("items") and not force:
+            continue
+        got = None
+        for src, make in tries:
+            try:
+                items = make()
+            except Exception as e:  # noqa: BLE001
+                _quiet.noted(f"helper:anime_lists_{name}_{src}", e)
+                continue
+            if items:
+                got = {"at": time.time(), "src": src, "label": label, "items": items}
+                break
+        if got is None:
+            all_ok = False
+            continue
+        with _anime_lists_lock:
+            _anime_lists[name] = got
+            _anime_lists_save()
+    return all_ok
+
+
+def anime_lists_loop():
+    """Builds the Requests > Anime rows 30 seconds after start (keeping saved ones that are fresh), then checks every
+    10 minutes and rebuilds the ones that are old"""
+    try:
+        with open(ANIME_LISTS_FILE) as f:
+            saved = json.load(f)
+        if isinstance(saved, dict):
+            with _anime_lists_lock:
+                _anime_lists.update({k: v for k, v in saved.items() if isinstance(v, dict) and isinstance(v.get("items"), list)})
+    except (OSError, ValueError):
+        pass
+    time.sleep(30)
+    while True:
+        try:
+            _anime_lists_refresh()
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:anime_lists", e)
+        _anime_lists_wake.wait(600)
+        _anime_lists_wake.clear()
+
+
+def anime_lists_get(query):
+    """GET /api/anime/requests?list=season-now -> {"at", "src": "mal"|"anilist", "label", "items": [cards]}. An old
+    list is still given (and rebuilt behind the scenes); "items" is empty only before Tower has made it once"""
+    name = (query.get("list") or [""])[0]
+    if name not in ("season-now", "season-last", "season-next", "top", "movies", "finished", "trending-anilist", "gems", "week"):
+        raise HelperError(404, "Tower doesn't keep that anime list.")
+    with _anime_lists_lock:
+        have = dict(_anime_lists.get(name) or {})
+    if not have.get("items") or time.time() - have.get("at", 0) > _anime_list_keep(name):
+        _anime_lists_wake.set()
+    return {"at": have.get("at", 0), "src": have.get("src", ""), "label": have.get("label", ""), "items": have.get("items") or []}
 
 
 def anime_tmdb(query):
@@ -3339,5 +3717,6 @@ if __name__ == "__main__":
     threading.Thread(target=requests_follow_loop, name="requests-follow", daemon=True).start()
     threading.Thread(target=anime_mal_fill_loop, name="anime-mal-fill", daemon=True).start()
     threading.Thread(target=anime_top_loop, name="anime-top", daemon=True).start()
+    threading.Thread(target=anime_lists_loop, name="anime-lists", daemon=True).start()
     print(f"Benflix games helper on port {PORT} (RomM {ROMM_URL}, Jellyfin {JELLYFIN_URL})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

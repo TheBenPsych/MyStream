@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -92,16 +93,15 @@ enum class AnimeQuarter(
     ;
 
     companion object {
-        fun of(date: LocalDate): AnimeQuarter =
-            when (date.monthValue) {
-                12, 1, 2 -> WINTER
-                in 3..5 -> SPRING
-                in 6..8 -> SUMMER
-                else -> FALL
-            }
+        /**
+         * The anime season airing on [date], MyAnimeList's way (Ben 2026-12-07, MAL first): Winter is January to March,
+         * Spring April to June, Summer July to September, Fall October to December. (It used to call December next
+         * year's Winter, so "This season" showed shows that hadn't started yet.)
+         */
+        fun of(date: LocalDate): AnimeQuarter = entries[(date.monthValue - 1) / 3]
 
-        /** The season [date] is in, and its year (December counts as next year's Winter) */
-        fun yearOf(date: LocalDate): Int = if (date.monthValue == 12) date.year + 1 else date.year
+        /** The year of the season [date] is in */
+        fun yearOf(date: LocalDate): Int = date.year
     }
 }
 
@@ -195,7 +195,11 @@ class AnimeDiscover
         @param:StandardOkHttpClient private val http: OkHttpClient,
         private val tower: SharedAnimeScores,
     ) {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json =
+            Json {
+                ignoreUnknownKeys = true
+                coerceInputValues = true
+            }
         private val dubLock = Mutex()
 
         @Volatile private var dubs: Set<Int>? = null
@@ -221,11 +225,24 @@ class AnimeDiscover
             val backup: Pair<String, Map<String, String>>? = null,
             /** Only MyAnimeList's list (Trending on MyAnimeList) */
             val malOnly: Boolean = false,
-        )
+            /** The name Tower keeps this list under (/api/anime/requests?list=), ready at once */
+            val tower: String? = null,
+        ) {
+            /** Where the list comes from first, for "These didn't load" (MyAnimeList for every list it can make) */
+            val source: String get() = if (malOnly || backup != null) "MyAnimeList" else "AniList"
+        }
 
         fun seasonAsk(pick: AnimeSeasonPick) =
             Ask(
                 key = "season-${pick.season}-${pick.year}",
+                tower =
+                    AnimeSeasonPick.now().let { now ->
+                        when (pick) {
+                            now -> "season-now"
+                            now.previous() -> "season-last"
+                            else -> null
+                        }
+                    },
                 season = pick,
                 formats = SHOW_FORMATS,
                 backup = "seasons/${pick.year}/${pick.season.name.lowercase()}" to emptyMap(),
@@ -234,6 +251,7 @@ class AnimeDiscover
         val topAsk =
             Ask(
                 key = "top-week",
+                tower = "top",
                 sort = "TRENDING_DESC",
                 formats = SHOW_FORMATS + "MOVIE",
                 pages = 1,
@@ -242,12 +260,13 @@ class AnimeDiscover
 
         /** Glowfin new look (Ben 2026-11-22): what's trending on AniList right now, shows only */
         val trendingAsk =
-            Ask(key = "trending-anilist", sort = "TRENDING_DESC", formats = SHOW_FORMATS, pages = 2)
+            Ask(key = "trending-anilist", sort = "TRENDING_DESC", formats = SHOW_FORMATS, pages = 2, tower = "trending-anilist")
 
         /** Great scores (80 and up) that few people know (under 50,000 AniList members) */
         val gemsAsk =
             Ask(
                 key = "gems",
+                tower = "gems",
                 sort = "SCORE_DESC",
                 formats = SHOW_FORMATS + "MOVIE",
                 scoreOver = 79,
@@ -256,11 +275,12 @@ class AnimeDiscover
             )
 
         val finishedAsk =
-            Ask(key = "finished", status = "FINISHED", formats = SHOW_FORMATS, pages = 4)
+            Ask(key = "finished", status = "FINISHED", formats = SHOW_FORMATS, pages = 4, tower = "finished")
 
         val moviesAsk =
             Ask(
                 key = "movies",
+                tower = "movies",
                 formats = listOf("MOVIE"),
                 backup = "top/anime" to mapOf("type" to "movie", "filter" to "bypopularity"),
             )
@@ -269,6 +289,7 @@ class AnimeDiscover
             AnimeSeasonPick.now().next().let { pick ->
                 Ask(
                     key = "next-${pick.season}-${pick.year}",
+                    tower = "season-next",
                     season = pick,
                     formats = SHOW_FORMATS + "MOVIE",
                     backup = "seasons/upcoming" to emptyMap(),
@@ -292,24 +313,55 @@ class AnimeDiscover
             )
         }
 
-        /** One list, from the device when it was saved in the last few hours */
+        /**
+         * One list, from the device when it was saved in the last few hours. Ben 2026-12-07 ("Requests for anime takes
+         * a long time to load rows"): next from Tower, which keeps every row ready (MyAnimeList first), so a row no
+         * longer waits in line behind every other AniList question on the device. Only when Tower has nothing does
+         * the device ask MyAnimeList and AniList itself, and when they don't answer an older saved copy is shown.
+         */
         suspend fun list(ask: Ask): List<AnimeCard> {
-            val cacheName = "anime-req3-${ask.key}"
+            val cacheName = "anime-req4-${ask.key}"
             val serializer = ListSerializer(AnimeCard.serializer())
             diskCache.read(cacheName, serializer, LIST_CACHE_MS)?.let { return withMal(it) }
+            val kept = ask.tower?.let { fromTower(it) }
+            if (!kept.isNullOrEmpty()) {
+                diskCache.write(cacheName, serializer, kept)
+                return withMal(kept)
+            }
             val found =
-                if (ask.malOnly) {
-                    fromMal(ask) ?: throw IllegalStateException("MyAnimeList had no answer")
-                } else if (ask.backup != null) {
-                    // Calm R6 (Ben 2026-12-02, MAL first): lists MyAnimeList has (seasons, Top 10, movies, next
-                    // season) come from MyAnimeList, with its covers; AniList only fills in when it doesn't answer
-                    fromMalOrAniList(ask)
-                } else {
-                    fromAniListOrMal(ask)
+                try {
+                    fromSources(ask)
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    diskCache.read(cacheName, serializer, Long.MAX_VALUE)?.takeIf { it.isNotEmpty() }?.let { return withMal(it) }
+                    throw ex
                 }
             if (found.isNotEmpty()) diskCache.write(cacheName, serializer, found)
             return withMal(found)
         }
+
+        /** A row Tower keeps ready, or null when Tower can't be reached or hasn't made it yet */
+        private suspend fun fromTower(name: String): List<AnimeCard>? =
+            tower.requestList(name)?.let { items ->
+                try {
+                    json.decodeFromString(ListSerializer(AnimeCard.serializer()), items).filter { it.titles.isNotEmpty() }
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Tower's anime list %s didn't read", name)
+                    null
+                }
+            }
+
+        private suspend fun fromSources(ask: Ask): List<AnimeCard> =
+            if (ask.malOnly) {
+                fromMal(ask) ?: throw IllegalStateException("MyAnimeList had no answer")
+            } else if (ask.backup != null) {
+                // Calm R6 (Ben 2026-12-02, MAL first): lists MyAnimeList has (seasons, Top 10, movies, next
+                // season) come from MyAnimeList, with its covers; AniList only fills in when it doesn't answer
+                fromMalOrAniList(ask)
+            } else {
+                fromAniListOrMal(ask)
+            }
 
         /**
          * Ben 2026-12-05 (MAL first): AniList's cards get MyAnimeList's cover and score too, from Tower (which looks
@@ -410,6 +462,28 @@ class AnimeDiscover
             val cacheName = "anime-req-week"
             val serializer = ListSerializer(AnimeAiringCard.serializer())
             diskCache.read(cacheName, serializer, WEEK_CACHE_MS)?.let { return it }
+            // Tower keeps the calendar ready (Ben 2026-12-07: rows took long)
+            tower
+                .requestList("week")
+                ?.let { items -> runCatching { json.decodeFromString(serializer, items) }.getOrNull() }
+                ?.takeIf { it.isNotEmpty() }
+                ?.let {
+                    diskCache.write(cacheName, serializer, it)
+                    return it
+                }
+            return try {
+                weekFromAniList(cacheName, serializer)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                diskCache.read(cacheName, serializer, Long.MAX_VALUE)?.takeIf { it.isNotEmpty() } ?: throw ex
+            }
+        }
+
+        private suspend fun weekFromAniList(
+            cacheName: String,
+            serializer: KSerializer<List<AnimeAiringCard>>,
+        ): List<AnimeAiringCard> {
             val now = System.currentTimeMillis() / 1000
             val out = mutableListOf<AnimeAiringCard>()
             for (page in 1..MAX_WEEK_PAGES) {
