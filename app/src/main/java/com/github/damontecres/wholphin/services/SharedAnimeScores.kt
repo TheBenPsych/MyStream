@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.services
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
@@ -153,6 +154,27 @@ class SharedAnimeScores
                 null
             }
 
+        /**
+         * One Requests > Anime row Tower keeps ready (Ben 2026-12-07: rows took long, MyAnimeList first), as the JSON
+         * text of its cards (AnimeCard's names; the "week" list holds AnimeAiringCard). Null when Tower can't be
+         * reached quickly or hasn't made it yet.
+         */
+        suspend fun requestList(name: String): String? =
+            try {
+                withTimeoutOrNull(TOWER_LIST_WAIT_MS) {
+                    helper
+                        .getJson("/api/anime/requests?list=$name")
+                        .optJSONArray("items")
+                        ?.takeIf { it.length() > 0 }
+                        ?.toString()
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.i("Tower has no %s anime list right now: %s", name, ex.message)
+                null
+            }
+
         private fun uuidOf(key: String): UUID? {
             val hex = key.replace("-", "")
             if (hex.length != 32) return null
@@ -167,5 +189,6 @@ class SharedAnimeScores
             private const val PATH = "/api/anime/scores"
             private const val BATCH = 200
             private const val MAL_BATCH = 100
+            private const val TOWER_LIST_WAIT_MS = 8_000L
         }
     }

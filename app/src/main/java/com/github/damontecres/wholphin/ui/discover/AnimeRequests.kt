@@ -327,6 +327,7 @@ class AnimeRequestsViewModel
 
         val topAsk get() = discover.topAsk
         val trendingAsk get() = discover.trendingAsk
+        val malTrendingAsk get() = discover.malTrendingAsk
         val gemsAsk get() = discover.gemsAsk
         val finishedAsk get() = discover.finishedAsk
         val moviesAsk get() = discover.moviesAsk
@@ -435,6 +436,8 @@ internal fun AnimeShelf(
             listOf(
                 // Ben 2026-12-07: the Top 10 is MyAnimeList's Top airing list now, so its own row would repeat it
                 AnimeRowSpec("tr-al", "Trending on AniList", null, viewModel.trendingAsk),
+                // Ben 2026-12-07: "we should have that and one for MAL" (both leave out what the Top 10 shows)
+                AnimeRowSpec("tr-mal", "Trending on MyAnimeList", null, viewModel.malTrendingAsk),
             )
         }
     val laterRows =
@@ -482,7 +485,7 @@ internal fun AnimeShelf(
                 ?.items
                 ?.filterNot { owned.has(it) }
                 ?.take(10)
-                ?.map { it.id }
+                ?.flatMap { listOfNotNull(it.id, it.malId?.let { m -> -m }) }
                 ?.toSet()
                 .orEmpty()
         }
@@ -554,9 +557,12 @@ internal fun AnimeShelf(
                             AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus)
                         }
                     }
-                    val skipTop: (AnimeCard) -> Boolean = { it.id !in topIds }
-                    // Trending on AniList leaves out the Top 10 (crash fix 2026-12-07: no fixed places, the list has one row now)
-                    rows(trendRows.map { if (it.key == "tr-al") it.copyKeep(skipTop) else it })
+                    val skipTop: (AnimeCard) -> Boolean = { c ->
+                        val mal = c.malId
+                        c.id !in topIds && (mal == null || -mal !in topIds)
+                    }
+                    // Trending on AniList and on MyAnimeList leave out the Top 10 (crash fix 2026-12-07: rows by key, no fixed places)
+                    rows(trendRows.map { it.copyKeep(skipTop) })
                     if (feels.isNotEmpty()) {
                         item(key = "anrow-moods") {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
@@ -626,7 +632,7 @@ private fun AnimeRow(
             }
 
             state?.failed == true && shown.isEmpty() -> {
-                LoadFailed("These didn't load. AniList may be busy.", onRetry = { viewModel.load(spec.ask, again = true) })
+                LoadFailed("These didn't load. ${spec.ask.source} may be busy.", onRetry = { viewModel.load(spec.ask, again = true) })
             }
 
             shown.isEmpty() -> {
