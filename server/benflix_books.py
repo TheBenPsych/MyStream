@@ -3732,7 +3732,12 @@ def _mal_media(filt=""):
         extra[x["mal_id"]] = {"cover": jpg.get("large_image_url") or jpg.get("image_url"), "score": x.get("score")}
     if not mal:
         return []
-    media = (_anilist(_MR_BY_MAL, {"ids": mal}).get("Page") or {}).get("media") or []
+    try:
+        media = (_anilist(_MR_BY_MAL, {"ids": mal}).get("Page") or {}).get("media") or []
+    except Exception as e:  # noqa: BLE001 - Backups (F4): AniList out of reach, MyAnimeList's own cards
+        _note_source("anilist", False)
+        log(f"Manga: AniList out of reach, MyAnimeList's cards instead ({e!r})")
+        return [m for m in (_mal_to_media(x) for x in j.get("data") or [] if x.get("mal_id") in extra) if m and not m.get("isAdult")]
     order = {m: i for i, m in enumerate(mal)}
     out = []
     for m in sorted((m for m in media if not m.get("isAdult")), key=lambda m: order.get(m.get("idMal"), 999)):
@@ -3776,7 +3781,11 @@ def _manga_rows_build():
                 if got:
                     return got
                 v = v[1]
-            return (_anilist(_MR_LIST, v).get("Page") or {}).get("media") or []
+            try:
+                return (_anilist(_MR_LIST, v).get("Page") or {}).get("media") or []
+            except Exception:  # noqa: BLE001 - Backups (F4): AniList out of reach, Kitsu's list of the same kind
+                _note_source("anilist", False)
+                return _kitsu_list(v) or None
         except Exception:  # noqa: BLE001 - one list that doesn't answer never stops the others
             return None
 
@@ -3785,7 +3794,7 @@ def _manga_rows_build():
     old = {n: m for n, m in (_md["rows"] or [])}
     rows = [(n, m if m is not None else old.get(n) or []) for (n, _v), m in zip(MANGA_ROWS, got)]
     if not any(m for _n, m in rows):
-        raise BooksError(502, "Couldn't reach AniList for the manga lists. Try again in a minute.")
+        raise BooksError(502, "Couldn't reach MyAnimeList, AniList or Kitsu for the manga lists. Try again in a minute.")
     return rows
 
 
@@ -3853,20 +3862,71 @@ def manga_discover():
 def manga_genre(genre, page=1):
     if genre not in MANGA_GENRES:
         raise BooksError(404, "No such genre.")
-    return {"name": genre, "items": _manga_list({"sort": ["POPULARITY_DESC"], "genre": genre, "page": max(1, min(page, 20))})}
+    page = max(1, min(page, 20))
+    try:
+        items = _manga_list({"sort": ["POPULARITY_DESC"], "genre": genre, "page": page})
+    except Exception:  # noqa: BLE001 - Backups (F4): MyAnimeList's genre list, then Kitsu's
+        _note_source("anilist", False)
+        media = _mal_genre(genre, page) or _kitsu_list({"genre": genre, "page": page})
+        here, asks = _manga_here(), _asks_by_id()
+        items = [_manga_card(m, here, asks) for m in media if not m.get("isAdult")]
+    return {"name": genre, "items": items}
 
 
 def manga_search(q):
+    """Backups (Ben 2026-12-08, F4, MyAnimeList first): MyAnimeList's search (its order, covers and scores, looked up
+    on AniList so asking works the same), then AniList's own, then Kitsu's"""
     q = (q or "").strip()[:80]
     if len(q) < 2:
         return {"items": []}
-    return {"items": _manga_list({"sort": ["SEARCH_MATCH"], "q": q, "page": 1})}
+    here, asks = _manga_here(), _asks_by_id()
+    for name, look in (("mal", _mal_search), ("anilist", lambda t: (_anilist(_MR_LIST, {"sort": ["SEARCH_MATCH"], "q": t, "page": 1}).get("Page") or {}).get("media") or []), ("kitsu", lambda t: _kitsu_list({"q": t}))):
+        try:
+            media = look(q)
+        except Exception as e:  # noqa: BLE001 - this site is out of reach: the next one
+            _note_source(name, False)
+            log(f"Manga search on {name}: {e!r}")
+            continue
+        _note_source(name, True)
+        if media:
+            if _sources is not None:
+                _sources.served("Manga search", name, "mal")
+            return {"items": [_manga_card(m, here, asks) for m in media if not m.get("isAdult")]}
+    return {"items": []}
+
+
+def _manga_media(aid):
+    """One manga as AniList shapes it, whichever site it came from (MAL_OFF / KITSU_OFF numbers), or None"""
+    aid = int(aid)
+    if aid >= KITSU_OFF:
+        return _kitsu_one(aid - KITSU_OFF)
+    if aid >= MAL_OFF:
+        return _mal_one(aid - MAL_OFF)
+    try:
+        m = _anilist(_MR_ONE, {"id": aid}).get("Media")
+        _note_source("anilist", True)
+        return m
+    except Exception:  # noqa: BLE001 - Backups (F4): the same manga on MyAnimeList, by the number AniList gave before
+        _note_source("anilist", False)
+        mal = (_manga_kept().get(str(aid)) or {}).get("mal")
+        if mal:
+            m = _mal_one(int(mal))
+            if m:
+                m["id"] = aid  # still AniList's number, so asks and the shelf match
+                return m
+        raise
 
 
 def manga_title(aid, is_admin):
-    m = _anilist(_MR_ONE, {"id": int(aid)}).get("Media")
+    try:
+        m = _manga_media(aid)
+    except Exception:  # noqa: BLE001 - every site out of reach: the copy kept the last time it was opened
+        kept = (_manga_kept().get(str(int(aid))) or {}).get("page")
+        if kept:
+            return kept
+        raise BooksError(502, "Couldn't reach MyAnimeList, AniList or Kitsu for this manga. Try again in a minute.")
     if not m or m.get("isAdult"):
-        raise BooksError(404, "That manga isn't on AniList.")
+        raise BooksError(404, "That manga isn't on MyAnimeList, AniList or Kitsu.")
     here, asks = _manga_here(), _asks_by_id()
     out = _manga_card(m, here, asks)
     author = ""
@@ -3884,7 +3944,189 @@ def manga_title(aid, is_admin):
         "more": [_manga_card(r["mediaRecommendation"], here, asks) for r in ((m.get("recommendations") or {}).get("nodes") or [])
                  if r.get("mediaRecommendation") and not r["mediaRecommendation"].get("isAdult")][:12],
     })
+    _manga_keep(m["id"], m.get("idMal"), out)
     return out
+
+
+# ---------- Backups (Ben 2026-12-08, F4: "We should never have an area just stop working") ----------
+# Manga cards are keyed by AniList's number. A manga that only MyAnimeList (or Kitsu) could answer for gets
+# MAL_OFF (KITSU_OFF) + that site's number, so it still opens and can be asked for. Every manga page opened is kept
+# in manga-kept.json (its MyAnimeList number too), so it opens when all three sites are out.
+
+MAL_OFF = 500_000_000
+KITSU_OFF = 1_000_000_000
+KITSU = "https://kitsu.app/api/edge"
+MAL_STATUS = {"Finished": "FINISHED", "Publishing": "RELEASING", "On Hiatus": "HIATUS", "Discontinued": "CANCELLED", "Not yet published": "NOT_YET_RELEASED"}
+KITSU_STATUS = {"finished": "FINISHED", "current": "RELEASING", "tba": "NOT_YET_RELEASED", "unreleased": "NOT_YET_RELEASED", "upcoming": "NOT_YET_RELEASED"}
+ADULT_GENRES = ("Hentai", "Erotica")
+_mk = {"table": None, "saved": 0.0}
+
+
+def _mal_to_media(d):
+    """One Jikan manga, shaped like AniList's"""
+    if not d or not d.get("mal_id"):
+        return None
+    jpg = (d.get("images") or {}).get("jpg") or {}
+    genres = [g.get("name") for g in (d.get("genres") or []) + (d.get("themes") or []) if g.get("name")]
+    year = (((d.get("published") or {}).get("prop") or {}).get("from") or {}).get("year")
+    syn = list(d.get("title_synonyms") or [])
+    return {
+        "id": MAL_OFF + int(d["mal_id"]),
+        "idMal": int(d["mal_id"]),
+        "title": {"english": d.get("title_english"), "romaji": d.get("title"), "native": d.get("title_japanese")},
+        "synonyms": syn,
+        "description": d.get("synopsis") or "",
+        "genres": [g for g in genres if g not in ADULT_GENRES],
+        "averageScore": None,  # AniList's own score; MyAnimeList's is in _mal
+        "popularity": d.get("members"),
+        "volumes": d.get("volumes"),
+        "chapters": d.get("chapters"),
+        "status": MAL_STATUS.get(d.get("status") or "", ""),
+        "startDate": {"year": year},
+        "format": "MANGA",
+        "countryOfOrigin": {"Manhwa": "KR", "Manhua": "CN"}.get(d.get("type") or "", "JP"),
+        "isAdult": any(g in ADULT_GENRES for g in genres),
+        "coverImage": {"large": jpg.get("large_image_url") or jpg.get("image_url")},
+        "bannerImage": None,
+        "staff": {"edges": [{"role": "Story", "node": {"name": {"full": a.get("name")}}} for a in (d.get("authors") or [])[:2]]},
+        "_mal": {"cover": jpg.get("large_image_url") or jpg.get("image_url"), "score": d.get("score")},
+    }
+
+
+def _kitsu_to_media(d):
+    """One Kitsu manga, shaped like AniList's"""
+    at = (d or {}).get("attributes") or {}
+    if not d or not d.get("id"):
+        return None
+    titles = at.get("titles") or {}
+    rating = at.get("averageRating")
+    return {
+        "id": KITSU_OFF + int(d["id"]),
+        "idMal": None,
+        "title": {"english": titles.get("en") or titles.get("en_us"), "romaji": titles.get("en_jp") or at.get("canonicalTitle"), "native": titles.get("ja_jp")},
+        "synonyms": list(at.get("abbreviatedTitles") or []),
+        "description": at.get("synopsis") or "",
+        "genres": [],
+        "averageScore": round(float(rating)) if rating else None,
+        "popularity": at.get("userCount"),
+        "volumes": at.get("volumeCount"),
+        "chapters": at.get("chapterCount"),
+        "status": KITSU_STATUS.get(at.get("status") or "", ""),
+        "startDate": {"year": int(at["startDate"][:4]) if (at.get("startDate") or "")[:4].isdigit() else None},
+        "format": "MANGA",
+        "countryOfOrigin": "",
+        "isAdult": at.get("ageRating") == "R18" or bool(at.get("nsfw")),
+        "coverImage": {"large": (at.get("posterImage") or {}).get("large") or (at.get("posterImage") or {}).get("original")},
+        "bannerImage": (at.get("coverImage") or {}).get("large"),
+        "staff": {"edges": []},
+    }
+
+
+def _mal_search(text):
+    j = _json("https://api.jikan.moe/v4/manga?" + urllib.parse.urlencode({"q": text, "limit": "24", "sfw": "true", "order_by": "members", "sort": "desc"})) or {}
+    rows = [x for x in j.get("data") or [] if x.get("mal_id") and x.get("type") not in ("Novel", "Light Novel")]
+    if not rows:
+        return []
+    mal = [x["mal_id"] for x in rows]
+    extra = {x["mal_id"]: {"cover": ((x.get("images") or {}).get("jpg") or {}).get("large_image_url"), "score": x.get("score")} for x in rows}
+    try:
+        media = (_anilist(_MR_BY_MAL, {"ids": mal}).get("Page") or {}).get("media") or []
+    except Exception:  # noqa: BLE001 - AniList out of reach: MyAnimeList's own cards
+        _note_source("anilist", False)
+        media = []
+    by_mal = {m.get("idMal"): dict(m, _mal=extra.get(m.get("idMal")) or {}) for m in media}
+    return [by_mal.get(x["mal_id"]) or _mal_to_media(x) for x in rows]
+
+
+def _mal_genre(genre, page):
+    """MyAnimeList's most popular manga of one genre (its genre numbers looked up once a week)"""
+    try:
+        ids = _mal_genre_ids()
+        gid = ids.get(genre.lower()) or ids.get({"sci-fi": "sci-fi", "slice of life": "slice of life"}.get(genre.lower(), ""))
+        if not gid:
+            return []
+        j = _json("https://api.jikan.moe/v4/manga?" + urllib.parse.urlencode({"genres": gid, "limit": "24", "page": page, "sfw": "true", "order_by": "members", "sort": "desc"})) or {}
+        _note_source("mal", True)
+    except Exception:  # noqa: BLE001
+        _note_source("mal", False)
+        return []
+    return [m for m in (_mal_to_media(x) for x in j.get("data") or [] if x.get("type") not in ("Novel", "Light Novel")) if m]
+
+
+_mal_gids = {"at": 0, "ids": {}}
+
+
+def _mal_genre_ids():
+    if _mal_gids["ids"] and time.time() - _mal_gids["at"] < 7 * 86400:
+        return _mal_gids["ids"]
+    j = _json("https://api.jikan.moe/v4/genres/manga") or {}
+    _mal_gids.update(at=time.time(), ids={(g.get("name") or "").lower(): g.get("mal_id") for g in j.get("data") or [] if g.get("mal_id")})
+    return _mal_gids["ids"]
+
+
+def _mal_one(mal_id):
+    d = (_json(f"https://api.jikan.moe/v4/manga/{int(mal_id)}/full") or {}).get("data") or {}
+    m = _mal_to_media(d)
+    if not m:
+        return None
+    try:
+        recs = (_json(f"https://api.jikan.moe/v4/manga/{int(mal_id)}/recommendations") or {}).get("data") or []
+        m["recommendations"] = {"nodes": [{"mediaRecommendation": _mal_to_media(dict(r.get("entry") or {}))} for r in recs[:12] if (r.get("entry") or {}).get("mal_id")]}
+    except Exception as _qe:  # noqa: BLE001 - the page shows without More like this
+        _quiet.noted("books:_mal_one", _qe)
+    return m
+
+
+def _kitsu_list(v):
+    """A Kitsu manga list like one of AniList's (search, genre, status, sort); [] when Kitsu can't help"""
+    params = {"page[limit]": "20"}
+    if v.get("q"):
+        params["filter[text]"] = v["q"]
+    else:
+        params["sort"] = "-averageRating" if "SCORE_DESC" in (v.get("sort") or []) else "popularityRank"
+        if v.get("status") == "RELEASING":
+            params["filter[status]"] = "current"
+        elif v.get("status") == "FINISHED":
+            params["filter[status]"] = "finished"
+        if v.get("genre"):
+            params["filter[categories]"] = v["genre"].lower()
+        if int(v.get("page") or 1) > 1:
+            params["page[offset]"] = str((int(v["page"]) - 1) * 20)
+    try:
+        j = _json(KITSU + "/manga?" + urllib.parse.urlencode(params), headers={"Accept": "application/vnd.api+json"}) or {}
+        _note_source("kitsu", True)
+    except Exception:  # noqa: BLE001
+        _note_source("kitsu", False)
+        return []
+    return [m for m in (_kitsu_to_media(d) for d in j.get("data") or []) if m and m.get("format") == "MANGA"]
+
+
+def _kitsu_one(kid):
+    j = _json(f"{KITSU}/manga/{int(kid)}", headers={"Accept": "application/vnd.api+json"}) or {}
+    return _kitsu_to_media(j.get("data"))
+
+
+def _manga_kept():
+    if _mk["table"] is None:
+        _mk["table"] = (_read(os.path.join(_dir, "manga-kept.json"), {}) if _dir else {}) or {}
+    return _mk["table"]
+
+
+def _manga_keep(aid, mal, page):
+    with _lock:
+        t = _manga_kept()
+        t[str(int(aid))] = {"mal": mal, "page": page, "at": int(time.time())}
+        if len(t) > 400:
+            for k, _v in sorted(t.items(), key=lambda kv: kv[1].get("at") or 0)[: len(t) - 400]:
+                t.pop(k, None)
+        if not _dir or time.time() - _mk["saved"] < 120:
+            return
+        _mk["saved"] = time.time()
+        snapshot = dict(t)
+    try:
+        _write(os.path.join(_dir, "manga-kept.json"), snapshot)
+    except OSError as _qe:
+        _quiet.noted("books:_manga_keep", _qe)
 
 
 def _manga_ask_words(a):
@@ -3912,7 +4154,7 @@ def _write_harbor_asks():
         return
     path = os.path.join(dirs[0], ".harbor", "asks.json")
     with _lock:
-        sent = [{"id": a["id"] + (f"-{a['tries']}" if a.get("tries") else ""), "anilist": a["anilist"], "mal": a.get("mal") or 0, "title": a["name"], "titles": a.get("names") or [],
+        sent = [{"id": a["id"] + (f"-{a['tries']}" if a.get("tries") else ""), "anilist": a["anilist"] if 0 < a["anilist"] < MAL_OFF else 0, "mal": a.get("mal") or 0, "title": a["name"], "titles": a.get("names") or [],
                  "asked": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(a["at"]))}
                 for a in _state.setdefault("manga_asks", []) if a["state"] in ("sent", "getting", "cant", "ready")]
     try:
@@ -3928,9 +4170,15 @@ def manga_ask(user_id, user_name, is_admin, body):
     aid = int(body.get("id") or 0)
     if not aid:
         raise BooksError(400, "Which manga?")
-    m = _anilist(_MR_ONE, {"id": aid}).get("Media")
+    try:
+        m = _manga_media(aid)
+    except Exception:  # noqa: BLE001 - every site out of reach: the names kept when its page was opened
+        page = (_manga_kept().get(str(aid)) or {}).get("page")
+        if not page:
+            raise BooksError(502, "Couldn't reach MyAnimeList, AniList or Kitsu. Try again in a minute.")
+        m = {"id": aid, "idMal": (_manga_kept().get(str(aid)) or {}).get("mal"), "title": {"english": page.get("name")}, "synonyms": page.get("names") or [], "coverImage": {"large": page.get("cover")}}
     if not m or m.get("isAdult"):
-        raise BooksError(404, "That manga isn't on AniList.")
+        raise BooksError(404, "That manga isn't on MyAnimeList, AniList or Kitsu.")
     # MyAnimeList's names first (Ben's rule), AniList's after: Harbor searches the sites under all of them
     names = []
     for n in _mal_manga_names(m.get("idMal")) + _manga_names(m):
@@ -3946,7 +4194,7 @@ def manga_ask(user_id, user_name, is_admin, body):
             "mal": m.get("idMal") or 0,
             "name": names[0],
             "names": names,
-            "cover": (m.get("coverImage") or {}).get("large"),
+            "cover": (m.get("_mal") or {}).get("cover") or (m.get("coverImage") or {}).get("large"),
             "user": user_id,
             "who": user_name,
             "at": int(time.time()),
