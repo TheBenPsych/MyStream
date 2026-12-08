@@ -15,13 +15,17 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -397,8 +401,6 @@ fun InstallUpdatePage(
         lifecycleOwner.lifecycle.addObserver(observer)
         if (prepared) {
             scope.launch {
-                com.github.damontecres.wholphin.ui.components.BenflixNotices
-                    .pill("Getting the update ready...")
                 val handed =
                     com.github.damontecres.wholphin.services.SpeedUpInstall
                         .start(context, uri)
@@ -789,6 +791,46 @@ private fun UpdateActions(
                 fontSize = 14.sp,
                 modifier = Modifier.padding(top = 6.dp),
             )
+        }
+        // Glowfin (Ben 2026-12-08, "obvious to a non techy user"): say up front that Glowfin closes for a while
+        // during the update, and show a bar while Glowfin hands the update to Android
+        if (newer) {
+            val handOver by com.github.damontecres.wholphin.services.SpeedUpInstall.handOver
+                .collectAsState()
+            val part = handOver
+            if (part != null) {
+                Text(
+                    text = "Getting the update ready…",
+                    color = Glowfin.Text,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .padding(top = 4.dp)
+                            .width(320.dp)
+                            .height(6.dp)
+                            .background(Glowfin.Line, RoundedCornerShape(3.dp)),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(part.coerceIn(0.02f, 1f))
+                                .background(Glowfin.Aqua, RoundedCornerShape(3.dp)),
+                    )
+                }
+            } else {
+                Text(
+                    text =
+                        "Glowfin will close for a few minutes while it updates. " +
+                            "That's normal, it will be ready again soon.",
+                    color = Glowfin.Dim,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
         if (newer && installNote != null) {
             Text(
