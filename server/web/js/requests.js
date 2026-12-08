@@ -1360,7 +1360,7 @@ B.animeRequests = (nav, getLists, openList) => {
     // Ben 2026-12-07 (MAL first): the Top 10 is MyAnimeList's Top airing list; AniList trending only when MAL can't answer
     top: () => ({ key: "top", tower: "top", src: "MyAnimeList", malFirst: true, sort: ["TRENDING_DESC"], formats: SHOWS.concat("MOVIE"), pages: 1 }),
     trending: () => ({ key: "trending-anilist", tower: "trending-anilist", sort: ["TRENDING_DESC"], formats: SHOWS, pages: 2 }),
-    mal: () => ({ key: "trending-mal", mal: true }),
+    mal: () => ({ key: "trending-mal", tower: "trending-mal", src: "MyAnimeList", mal: true }),
     gems: () => ({ key: "gems", tower: "gems", sort: ["SCORE_DESC"], formats: SHOWS.concat("MOVIE"), scoreOver: 79, popUnder: 50000, popOver: 2000 }),
     dubbed: () => ({ key: "finished", tower: "finished", status: "FINISHED", formats: SHOWS, pages: 4 }),
     movies: () => ({ key: "movies", tower: "movies", src: "MyAnimeList", formats: ["MOVIE"] }),
@@ -1631,12 +1631,17 @@ B.animeRequests = (nav, getLists, openList) => {
   };
   let described = false;
   const draw = () => {
-    const ROWS = ["season", "top", "week", "tr-al", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
+    const ROWS = ["season", "top", "week", "tr-al", "tr-mal", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
     $("#rows").innerHTML = ROWS.map(rowBox).join("");
     $("#anr-tags").innerHTML = `<section class="rowx"><h3>Mix and match tags</h3><div class="row" style="padding:0 var(--gutter);gap:8px"><button class="chip on" data-an-tags>Every genre and tag ›</button></div></section>`;
     fillRow("season", asks.season(0), "This season", sLabel(SEASONS[0]) + " · airing now");
-    fillRow("top", asks.top(), "Top 10 this week", "MyAnimeList's top anime airing now", { ranked: true, onShown: (l) => { topIds = new Set(l.map((c) => c.id)); } })
-      .then(() => fillRow("tr-al", asks.trending(), "Trending on AniList", "Right after the Top 10", { keep: (c) => !topIds.has(c.id) }));
+    fillRow("top", asks.top(), "Top 10 this week", "MyAnimeList's top anime airing now", { ranked: true, onShown: (l) => { topIds = new Set(l.flatMap((c) => [c.id, c.idMal && -c.idMal])); } })
+      .then(() => {
+        const skipTop = (c) => !topIds.has(c.id) && !(c.idMal && topIds.has(-c.idMal));
+        fillRow("tr-al", asks.trending(), "Trending on AniList", "Right after the Top 10", { keep: skipTop });
+        // Ben 2026-12-07: "we should have that and one for MAL"
+        fillRow("tr-mal", asks.mal(), "Trending on MyAnimeList", "Right after the Top 10", { keep: skipTop });
+      });
     fillWeek();
     drawMoods();
     if (dub && dub.size) fillRow("dubbed", asks.dubbed(), "Finished and dubbed", "Every episode out, with English voices", { keep: (c) => c.idMal && dub.has(c.idMal) });

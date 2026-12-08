@@ -262,6 +262,18 @@ class AnimeDiscover
         val trendingAsk =
             Ask(key = "trending-anilist", sort = "TRENDING_DESC", formats = SHOW_FORMATS, pages = 2, tower = "trending-anilist")
 
+        /**
+         * Ben 2026-12-07 ("we should have that and one for MAL"): what's trending on MyAnimeList, its Top airing list
+         * read deeper than the Top 10 (the row leaves out what the Top 10 shows)
+         */
+        val malTrendingAsk =
+            Ask(
+                key = "trending-mal",
+                malOnly = true,
+                backup = "top/anime" to mapOf("filter" to "airing"),
+                tower = "trending-mal",
+            )
+
         /** Great scores (80 and up) that few people know (under 50,000 AniList members) */
         val gemsAsk =
             Ask(

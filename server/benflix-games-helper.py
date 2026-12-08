@@ -2824,6 +2824,11 @@ def _anime_list_recipes():
             ("mal", lambda: _mal_list("anime?status=complete&type=tv&order_by=members&sort=desc", 6, ANIME_SHOW_TYPES)),
             ("anilist", lambda: _al_list(4, sort=["POPULARITY_DESC"], status="FINISHED", formats=_AL_SHOWS)),
         ]),
+        # Ben 2026-12-07: "we should have that [Trending on AniList] and one for MAL": MyAnimeList's Top airing, deeper
+        # than the Top 10 (the rows leave out what the Top 10 shows)
+        "trending-mal": ("", [
+            ("mal", lambda: _mal_list("top/anime?filter=airing", 2, ANIME_SHOW_TYPES + ("Movie",), keep_later=True)),
+        ]),
         # Only AniList can make these: what's trending this week, and great scores few people know
         "trending-anilist": ("", [("anilist", lambda: _al_list(2, sort=["TRENDING_DESC"], formats=_AL_SHOWS))]),
         "gems": ("", [("anilist", lambda: _al_list(
@@ -2899,7 +2904,7 @@ def anime_lists_get(query):
     """GET /api/anime/requests?list=season-now -> {"at", "src": "mal"|"anilist", "label", "items": [cards]}. An old
     list is still given (and rebuilt behind the scenes); "items" is empty only before Tower has made it once"""
     name = (query.get("list") or [""])[0]
-    if name not in ("season-now", "season-last", "season-next", "top", "movies", "finished", "trending-anilist", "gems", "week"):
+    if name not in ("season-now", "season-last", "season-next", "top", "movies", "finished", "trending-anilist", "trending-mal", "gems", "week"):
         raise HelperError(404, "Tower doesn't keep that anime list.")
     with _anime_lists_lock:
         have = dict(_anime_lists.get(name) or {})
