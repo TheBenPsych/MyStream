@@ -71,7 +71,9 @@ def items():
 
 
 found = wait("library scan", items, 600)
-shelf = sorted(({"name": i["Name"], "id": i["Id"]} for i in found), key=lambda x: x["name"])
+clips = sorted(({"name": i["Name"], "id": i["Id"]} for i in found), key=lambda x: x["name"])
+# The server and user ids let the play link sign the robot straight in (no "Who's watching?" in between)
+shelf = {"server": call("GET", "/System/Info/Public")["Id"], "user": uid, "clips": clips}
 with open(OUT, "w") as f:
     json.dump(shelf, f, indent=1)
 print(json.dumps(shelf, indent=1))

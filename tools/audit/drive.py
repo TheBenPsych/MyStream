@@ -34,7 +34,7 @@ if os.path.exists(f"{OUT}/report.json"):
     os.rename(f"{OUT}/report.json", f"{OUT}/report-try{n}.json")
 REPORT = {"mode": MODE, "steps": [], "timings": {}, "unreachable": {}, "problems": []}
 shot_no = [0]
-DEADLINE = time.time() + (12 if SMOKE or SHELF else 36) * 60
+DEADLINE = time.time() + (20 if SHELF else 12 if SMOKE else 36) * 60
 
 
 def out_of_time():
@@ -595,7 +595,7 @@ def sign_in():
     while time.time() < end:
         step += 1
         root = dump()
-        if find(root, HOME_RE) is not None:
+        if find(root, HOME_RE) is not None or (SHELF and find(root, DOORS_RE) is not None):
             log("signed in")
             break
         if find(root, r"^Step 1 of \d+$") is not None:
@@ -851,7 +851,8 @@ DOORS_RE = HOME_GREETING_RE + r"|^Live TV$|^(Continue|Keep) watching$|^Recently 
 def shelf():
     """W3: play every clip on the tricky-video shelf straight from its id, and check each one really plays"""
     with open(SHELF) as f:
-        clips = json.load(f)
+        info = json.load(f)
+    clips = info["clips"]
     sh("pm grant %s android.permission.POST_NOTIFICATIONS" % PKG)
     adb("logcat", "-c")
     adb("logcat", "-b", "crash", "-c")
@@ -875,7 +876,7 @@ def shelf():
         log(f"playing {name}")
         sh(
             f"am start -W -a com.github.damontecres.wholphin.PLAYBACK -n {PKG}/com.github.damontecres.wholphin.MainActivity "
-            f"-e itemId {clip['id']}",
+            f"-e itemId {clip['id']} -e serverId {info['server']} -e userId {info['user']}",
             timeout=60,
         )
         # Tower converts what the TV can't play, which can take a few seconds to begin
