@@ -343,7 +343,18 @@ class AnimeGenrePageViewModel
         private val checkLimit = kotlinx.coroutines.sync.Semaphore(3)
 
         init {
-            viewModelScope.launch(WholphinDispatchers.IO) { _owned.value = ownedIndex.get() }
+            viewModelScope.launch(WholphinDispatchers.IO) {
+                val got = ownedIndex.get()
+                _owned.update { got.copy(mapped = (it?.mapped ?: emptyMap()) + got.mapped) }
+            }
+            // Ben 2026-12-08: each poster's TMDB title from Tower, so ones on Glowfin stay out even when names differ
+            viewModelScope.launch(WholphinDispatchers.IO) {
+                _items.collect { list ->
+                    if (list.isNullOrEmpty()) return@collect
+                    val known = ownedIndex.mapIds(list.map { it.id }, emptyList())
+                    _owned.update { it?.copy(mapped = it.mapped + known) }
+                }
+            }
             viewModelScope.launch(WholphinDispatchers.IO) {
                 combine(_owned, _items) { o, i -> o to i }
                     .collect { (o, i) -> if (o != null && i != null) checkOwned(o, i) }
