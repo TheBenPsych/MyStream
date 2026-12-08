@@ -336,6 +336,12 @@ def playback_check():
                 heard = heard or got
         time.sleep(2.5)
     moved = any(frames_differ(frames[i], frames[j]) for i in range(len(frames)) for j in range(i + 1, len(frames)))
+    if frames:
+        # how bright the samples were (0 = black), to tell a black screen from a frozen picture
+        log("playback frame brightness: " + ", ".join(str(sum(f) // max(1, len(f))) for f in frames))
+    if not moved:
+        sess = [l.strip() for l in sh("dumpsys media_session", timeout=30).splitlines() if PKG in l or "state=PlaybackState" in l]
+        log("media session: " + " / ".join(sess[:6])[:600])
     REPORT["playback"] = {"frames": len(frames), "picture moved": moved, "sound": heard if asked else "not reported"}
     log(f"playback check: {len(frames)} frames, picture moved {moved}, sound {heard if asked else 'not reported'}")
     if len(frames) >= 3 and not moved:
@@ -359,7 +365,7 @@ def find_video():
             login = json.load(r)
         token, uid = login["AccessToken"], login["User"]["Id"]
         for kind in ("Movie", "Episode"):
-            url = (f"{SERVER}/Users/{uid}/Items?IncludeItemTypes={kind}&Recursive=true&MediaTypes=Video"
+            url = (f"{SERVER}/Items?userId={uid}&IncludeItemTypes={kind}&Recursive=true&MediaTypes=Video"
                    "&Filters=IsNotFolder&Fields=MediaSources&SortBy=SortName&Limit=30")
             req = urllib.request.Request(url, headers={"X-Emby-Authorization": f'{auth}, Token="{token}"'})
             with urllib.request.urlopen(req, timeout=20) as r:
