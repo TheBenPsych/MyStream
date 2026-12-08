@@ -2423,12 +2423,18 @@ def _anime_mal_fill_once():
         table = _anime_scores_table()
         old = now - ANIME_SCORES_KEEP_S
         want = {str(v["mal"]) for v in table["jf"].values() if isinstance(v.get("mal"), int) and v["mal"] > 0}
-        want |= _mal_wanted
+        # Ben 2026-12-08 (no Adult tag yet on v810): what the Requests rows and devices asked about goes first, so
+        # their age ratings don't wait behind the whole library's
+        asked = set(_mal_wanted)
+        want |= asked
         _mal_wanted.clear()
         # Not known, older than 30 days, only a device's score (Tower adds the cover), or no age rating yet
         todo = sorted(
-            m for m in want
-            if table["mal"].get(m, {}).get("at", 0) <= old or not table["mal"][m].get("tw") or "r" not in table["mal"][m]
+            (
+                m for m in want
+                if table["mal"].get(m, {}).get("at", 0) <= old or not table["mal"][m].get("tw") or "r" not in table["mal"][m]
+            ),
+            key=lambda m: (m not in asked, int(m) if m.isdigit() else 0),
         )
     fails = 0
     since_save = 0
