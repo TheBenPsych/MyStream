@@ -100,7 +100,7 @@ PAGES.tvready = (el) => cardPage("tvready", el);
 PAGES.jellyfin = (el) => cardPage("jellyfin", el);
 // Server > Health (Ben's picks, 2026-11-22, benflix_health.py): Tower's parts, the black box, the crash notebook and
 // the changes diary, all as Tower cards on one page
-const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"], ["speed", "Speed"], ["apphealth", "Glowfin problems"]];
+const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"], ["speed", "Speed"], ["apphealth", "Glowfin problems"], ["sources", "Outside sites"]];
 PAGES.health = (el) => {
   el.innerHTML = `<p class="sub">How Tower's parts are doing, and what happened just before a crash.</p>` + HEALTH_CARDS.map(([n, t]) => `${t ? `<h3 class="section-title">${esc(t)}</h3>` : ""}<div id="hc-${n}"></div>`).join("");
   HEALTH_CARDS.forEach(([n]) => cardPage(n, el, el.querySelector(`#hc-${n}`)));
@@ -1287,7 +1287,7 @@ PAGES.versions = (el) => {
     try {
       const [devs, rel] = await Promise.all([
         jf("GET", "/Devices"),
-        fetch("https://api.github.com/repos/TheBenPsych/MyStream/releases/tags/latest-build").then((x) => x.json()).catch(() => null),
+        B.release().catch(() => null),
       ]);
       if (current !== "versions") return;
       const latest = verParts(rel && rel.name);

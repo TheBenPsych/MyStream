@@ -191,11 +191,11 @@ class BenflixMusic
         }
 
         /** Top 100 songs, new releases, top albums and artists, and the genres */
-        suspend fun discover(): MusicDiscover = discover(helper.getJson("/api/music/discover"))
+        suspend fun discover(): MusicDiscover = discover(helper.getJsonKept("/api/music/discover"))
 
         /** The same for one genre */
         suspend fun genre(id: Long): Pair<MusicGenre, MusicDiscover> {
-            val j = helper.getJson("/api/music/genre?id=$id")
+            val j = helper.getJsonKept("/api/music/genre?id=$id")
             return genre(j.optJSONObject("genre") ?: JSONObject()) to discover(j)
         }
 
@@ -238,7 +238,7 @@ class BenflixMusic
 
         /** An artist's best songs and their albums */
         suspend fun artist(id: Long): Pair<MusicArtist, MusicSearch> {
-            val j = helper.getJson("/api/music/artist?id=$id")
+            val j = helper.getJsonKept("/api/music/artist?id=$id")
             return artist(j.optJSONObject("artist") ?: JSONObject()) to
                 MusicSearch(
                     songs = j.optJSONArray("songs").objects().map(::song),
@@ -261,7 +261,7 @@ class BenflixMusic
 
         /** An album and its songs */
         suspend fun album(id: Long): Pair<MusicAlbum, List<MusicSong>> {
-            val j = helper.getJson("/api/music/album?id=$id")
+            val j = helper.getJsonKept("/api/music/album?id=$id")
             return album(j.optJSONObject("album") ?: JSONObject()) to j.optJSONArray("songs").objects().map(::song)
         }
 

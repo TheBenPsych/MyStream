@@ -54,6 +54,10 @@ import urllib.parse
 import urllib.request
 import uuid
 
+try:  # Server > Health's outside-sources card (Backups F11, Ben 2026-12-08)
+    import benflix_sources as _sources
+except ImportError:  # the hourly self-update hasn't copied it yet
+    _sources = None
 try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
     import benflix_quiet as _quiet
 except ImportError:  # the setup command hasn't copied it to Tower yet
@@ -154,6 +158,7 @@ def start(jellyfin_call):
     if not _dir:
         log("no folder to save music requests in, so music is off")
         return
+    _kept_load()
     saved = _read("music.json") or {}
     for k in ("requests", "playlists"):
         _state[k] = saved.get(k) or []
@@ -275,8 +280,12 @@ def deezer(path, **params):
     q = ("?" + urllib.parse.urlencode(params)) if params else ""
     try:
         answer = _http(DEEZER + path + q, timeout=20)
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        if _sources is not None:
+            _sources.note("deezer", False, repr(e))
         raise MusicError(502, "Couldn't reach the music catalogue. Check Tower has internet.")
+    if _sources is not None:
+        _sources.note("deezer", True)
     if isinstance(answer, dict) and answer.get("error"):
         err = answer["error"]
         if isinstance(err, dict) and err.get("code") == 800:
@@ -654,7 +663,14 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
 def search(text):
     if len(text) < 2:
         return {"songs": [], "albums": [], "artists": []}
-    songs = deezer("/search", q=text, limit=25).get("data") or []
+    try:
+        songs = deezer("/search", q=text, limit=25).get("data") or []
+    except MusicError as e:
+        if e.status != 502:
+            raise
+        out = _apple_search(text)
+        _mark_asked(out, _jellyfin_have(text))
+        return out
     albums = deezer("/search/album", q=text, limit=15).get("data") or []
     artists = deezer("/search/artist", q=text, limit=10).get("data") or []
     out = {
@@ -675,6 +691,8 @@ def preview(song_id):
     work for a while, so the app and web page ask for a fresh one each time Play is pressed."""
     if not str(song_id).isdigit():
         raise MusicError(400, "Which song?")
+    if _is_apple(song_id):
+        return _apple_preview(song_id)
     t = deezer(f"/track/{song_id}")
     title = t.get("title_short") or t.get("title") or ""
     artist = (t.get("artist") or {}).get("name") or ""
@@ -708,6 +726,10 @@ def _itunes_preview(artist, title):
 def artist_page(artist_id):
     if not str(artist_id).isdigit():
         raise MusicError(400, "Which artist?")
+    if _is_apple(artist_id):
+        out = _cached(f"apple-artist-{artist_id}", lambda: _apple_artist(int(artist_id)), keep=86400)
+        _mark_asked(out)
+        return out
     a = deezer(f"/artist/{artist_id}")
     top = deezer(f"/artist/{artist_id}/top", limit=15).get("data") or []
     albums = deezer(f"/artist/{artist_id}/albums", limit=60).get("data") or []
@@ -722,6 +744,10 @@ def artist_page(artist_id):
 def album_page(album_id):
     if not str(album_id).isdigit():
         raise MusicError(400, "Which album?")
+    if _is_apple(album_id):
+        out = _cached(f"apple-album-{album_id}", lambda: _apple_album(int(album_id)), keep=86400)
+        _mark_asked(out)
+        return out
     a = deezer(f"/album/{album_id}")
     songs = []
     for t in (a.get("tracks") or {}).get("data") or []:
@@ -730,6 +756,264 @@ def album_page(album_id):
     out = {"album": _album(a), "songs": songs}
     _mark_asked(out)
     return out
+
+
+# ---------- Backups (Ben 2026-12-08, F3: "We should never have an area just stop working") ----------
+# 1. The music lists made from the catalogue (the page itself already was, discover-pages.json) are kept on Tower's disk (music-kept.json), so after a
+#    restart they open straight away and an out-of-reach Deezer only means slightly older lists.
+# 2. When Deezer doesn't answer: search, artist pages, album pages, previews and the main charts come from Apple
+#    Music (its free search and charts, no account). Apple's numbers are shown as APPLE + its own number, so they can
+#    never be mistaken for Deezer's. Asking for one asks for the same song or album on Deezer; while Deezer is still
+#    out, the ask is kept ("catalogue_wait") and goes ahead by itself once Deezer answers.
+
+APPLE = 9_000_000_000_000_000
+ITUNES_LOOKUP = "https://itunes.apple.com/lookup"
+APPLE_RSS = "https://rss.applemarketingtools.com/api/v2/us/music"
+KEPT_FILE = "music-kept.json"
+KEPT_MAX = 400
+_kept_saved = [0.0]
+
+
+def _kept_load():
+    got = _read(KEPT_FILE) or {}
+    with _lock:
+        for k, v in (got.get("found") or {}).items():
+            if isinstance(v, list) and len(v) == 2:
+                _found_cache.setdefault(k, (float(v[0] or 0), v[1]))
+
+
+def _kept_save_soon():
+    """At most every 10 minutes, behind the scenes"""
+    if not _dir or time.time() - _kept_saved[0] < 600:
+        return
+    _kept_saved[0] = time.time()
+
+    def run():
+        try:
+            with _lock:
+                found = sorted(_found_cache.items(), key=lambda kv: -kv[1][0])[:KEPT_MAX]
+                found = {k: [t, copy.deepcopy(v)] for k, (t, v) in found}
+            _write(KEPT_FILE, {"found": found})
+        except (OSError, TypeError, ValueError) as _qe:
+            _quiet.noted("music:_kept_save_soon", _qe)
+
+    threading.Thread(target=run, name="music-kept", daemon=True).start()
+
+
+def _is_apple(i):
+    return str(i).isdigit() and int(i) >= APPLE
+
+
+def _apple_get(url, params):
+    try:
+        got = _http(url + "?" + urllib.parse.urlencode(params), timeout=15) or {}
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        if _sources is not None:
+            _sources.note("apple-music", False, repr(e))
+        raise MusicError(502, "Couldn't reach the music catalogue or its backup. Check Tower has internet.")
+    if _sources is not None:
+        _sources.note("apple-music", True)
+    return got
+
+
+def _art(url, size=250):
+    return re.sub(r"/\d+x\d+bb\.", f"/{size}x{size}bb.", url or "")
+
+
+def _it_song(r):
+    return {
+        "id": APPLE + int(r.get("trackId") or r.get("id") or 0),
+        "title": r.get("trackName") or r.get("name") or "",
+        "artist": r.get("artistName") or "",
+        "album": r.get("collectionName") or "",
+        "album_id": APPLE + int(r["collectionId"]) if r.get("collectionId") else None,
+        "cover": _art(r.get("artworkUrl100")),
+        "seconds": int((r.get("trackTimeMillis") or 0) // 1000),
+        "explicit": r.get("trackExplicitness") == "explicit" or r.get("contentAdvisoryRating") in ("Explicit", "Explict"),
+    }
+
+
+def _it_album(r):
+    title = r.get("collectionName") or r.get("name") or ""
+    return {
+        "id": APPLE + int(r.get("collectionId") or r.get("id") or 0),
+        "title": re.sub(r" - (Single|EP)$", "", title),
+        "artist": r.get("artistName") or "",
+        "cover": _art(r.get("artworkUrl100")),
+        "year": (r.get("releaseDate") or "")[:4],
+        "type": "single" if title.endswith(" - Single") else "ep" if title.endswith(" - EP") else "album",
+        "songs": r.get("trackCount") or 0,
+    }
+
+
+def _it_artist(r):
+    return {"id": APPLE + int(r.get("artistId") or 0), "name": r.get("artistName") or "", "picture": "", "fans": 0}
+
+
+def _apple_served():
+    if _sources is not None:
+        _sources.served("Music Requests", "apple-music", "deezer")
+
+
+def _apple_search(text):
+    def find(entity, limit):
+        return _apple_get(ITUNES, {"term": text, "media": "music", "entity": entity, "limit": limit, "country": "US"}).get("results") or []
+
+    songs = [r for r in find("song", 25) if r.get("trackId")]
+    albums = [r for r in find("album", 15) if r.get("collectionId")]
+    try:
+        artists = [r for r in find("musicArtist", 10) if r.get("artistId")]
+    except MusicError:
+        artists = []
+    _apple_served()
+    return {"songs": [_it_song(r) for r in songs], "albums": [_it_album(r) for r in albums], "artists": [_it_artist(r) for r in artists], "source": "Apple Music"}
+
+
+def _apple_artist(artist_id):
+    got = _apple_get(ITUNES_LOOKUP, {"id": artist_id - APPLE, "entity": "album", "limit": 60, "country": "US"}).get("results") or []
+    if not got:
+        raise MusicError(404, "That artist isn't in the music catalogue.")
+    me = next((r for r in got if r.get("wrapperType") == "artist"), got[0])
+    albums = [_it_album(r) for r in got if r.get("wrapperType") == "collection"]
+    albums.sort(key=lambda x: x.get("year") or "", reverse=True)
+    try:
+        songs = _apple_get(ITUNES_LOOKUP, {"id": artist_id - APPLE, "entity": "song", "limit": 15, "country": "US"}).get("results") or []
+    except MusicError:
+        songs = []
+    _apple_served()
+    return {"artist": _it_artist(me), "songs": [_it_song(r) for r in songs if r.get("wrapperType") == "track"], "albums": albums, "source": "Apple Music"}
+
+
+def _apple_album(album_id):
+    got = _apple_get(ITUNES_LOOKUP, {"id": album_id - APPLE, "entity": "song", "country": "US"}).get("results") or []
+    me = next((r for r in got if r.get("wrapperType") == "collection"), None)
+    if not me:
+        raise MusicError(404, "That album isn't in the music catalogue.")
+    _apple_served()
+    songs = [r for r in got if r.get("wrapperType") == "track"]
+    songs.sort(key=lambda r: (r.get("discNumber") or 1, r.get("trackNumber") or 0))
+    return {"album": _it_album(me), "songs": [_it_song(r) for r in songs], "source": "Apple Music"}
+
+
+def _apple_preview(song_id):
+    got = _apple_get(ITUNES_LOOKUP, {"id": int(song_id) - APPLE, "country": "US"}).get("results") or []
+    r = got[0] if got else {}
+    if not r.get("previewUrl"):
+        raise MusicError(404, "No preview for this song.")
+    return {"url": r["previewUrl"], "title": r.get("trackName") or "", "artist": r.get("artistName") or "", "from": "itunes", "seconds": 30}
+
+
+def _apple_chart():
+    """Apple Music's most played songs and albums in the US, shaped like Deezer's chart"""
+
+    def feed(kind, n):
+        url = f"{APPLE_RSS}/most-played/{n}/{kind}.json"
+        try:
+            got = _http(url, timeout=15) or {}
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            if _sources is not None:
+                _sources.note("apple-music", False, repr(e))
+            return []
+        return (got.get("feed") or {}).get("results") or []
+
+    songs = [_it_song(dict(r, trackName=r.get("name"), trackId=r.get("id"))) for r in feed("songs", 100) if str(r.get("id") or "").isdigit()]
+    albums = [_it_album(dict(r, collectionName=r.get("name"), collectionId=r.get("id"))) for r in feed("albums", 50) if str(r.get("id") or "").isdigit()]
+    if not songs and not albums:
+        raise MusicError(502, "Couldn't reach the music catalogue or its backup. Check Tower has internet.")
+    for x in songs:
+        x["album_id"] = None
+    _apple_served()
+    return {"songs": songs, "albums": albums, "artists": [], "new": [], "source": "Apple Music"}
+
+
+def _apple_info(kind, apple_id):
+    """Name, artist and album of an Apple song or album (None when Apple can't be reached either)"""
+    try:
+        got = _apple_get(ITUNES_LOOKUP, {"id": apple_id - APPLE, "country": "US"}).get("results") or []
+    except MusicError:
+        return None
+    return (_it_song if kind == "song" else _it_album)(got[0]) if got else {}
+
+
+def _deezer_twin(kind, apple_id):
+    """The Deezer number of the same song or album: 0 = Deezer has none, None = Deezer (or Apple) can't be reached"""
+    info = _apple_info(kind, apple_id)
+    if info is None:
+        return None
+    if not info:
+        return 0
+    try:
+        if kind == "song":
+            found = deezer("/search", q=f'artist:"{info["artist"]}" track:"{info["title"]}"', limit=10).get("data") or []
+            hit = next((t for t in found if same_song(t.get("title") or "", info["title"]) and same((t.get("artist") or {}).get("name") or "", info["artist"])), None)
+        else:
+            found = deezer("/search/album", q=f'artist:"{info["artist"]}" album:"{info["title"]}"', limit=10).get("data") or []
+            hit = next((a for a in found if same(a.get("title") or "", info["title"]) and same((a.get("artist") or {}).get("name") or "", info["artist"])), None)
+    except MusicError as e:
+        return None if e.status == 502 else 0
+    return int(hit["id"]) if hit else 0
+
+
+def _catalogue_wait(kind, apple_id, playlist, who, user, wait):
+    with _lock:
+        for r in _state["requests"]:
+            if r.get("apple") == apple_id and r["state"] == "catalogue_wait":
+                return _public(r)
+    info = _apple_info(kind, apple_id) or {}
+    if not info:
+        raise MusicError(502, "Couldn't reach the music catalogue. Try again in a minute.")
+    r = {
+        "id": uuid.uuid4().hex[:12],
+        "kind": kind,
+        "apple": apple_id,
+        "deezer": None,
+        "title": info.get("title") or "",
+        "artist": info.get("artist") or "",
+        "album": info.get("album") or info.get("title") or "",
+        "cover": info.get("cover") or "",
+        "state": "catalogue_wait",
+        "then": "waiting_ben" if who and wait else "adding",
+        "created": time.time(),
+        "tries": [],
+    }
+    if who:
+        r.update({"who": who, "user": user})
+    if playlist:
+        r["playlist"] = playlist
+    with _lock:
+        _state["requests"].insert(0, r)
+        _save()
+    log(f"asked for {kind} {r['artist']} - {r['title']} (goes ahead when Deezer answers)")
+    return _public(r)
+
+
+def _catalogue_back():
+    """Kept asks from Apple Music become normal asks once Deezer answers again"""
+    with _lock:
+        waiting = [r for r in _state["requests"] if r["state"] == "catalogue_wait"]
+    for r in waiting:
+        twin = _deezer_twin(r["kind"], int(r["apple"]))
+        if twin is None:
+            return  # still out: try again next round
+        with _lock:
+            if r not in _state["requests"]:
+                continue
+            _state["requests"].remove(r)
+            _save()
+        if not twin:
+            with _lock:
+                r.update({"state": "not_found", "note": "Not in the music catalogue"})
+                _state["requests"].insert(0, r)
+                _save()
+            continue
+        try:
+            got = ask(r["kind"], twin, playlist=r.get("playlist"), quiet=True, who=r.get("who"), user=r.get("user"), wait=r.get("then") == "waiting_ben")
+            log(f"Deezer is back: {r['artist']} - {r['title']} is asked for now ({got.get('state')})")
+        except MusicError as e:
+            with _lock:
+                r.update({"state": "problem", "note": e.message})
+                _state["requests"].insert(0, r)
+                _save()
 
 
 # ---------- Discover: what's popular right now (Deezer's charts, looked at every few hours) ----------
@@ -762,6 +1046,7 @@ def _refresh_later(key, load):
             if value is not None:
                 with _lock:
                     _found_cache[key] = (time.time(), value)
+                _kept_save_soon()
         except Exception as _qe:  # noqa: BLE001 - the catalogue was out of reach: the old copy stays
             _quiet.noted("music:run", _qe)
         finally:
@@ -789,6 +1074,7 @@ def _cached(key, load, keep=4 * 3600):
         value = load()
         with _lock:
             _found_cache[key] = (time.time(), value)
+        _kept_save_soon()
     return copy.deepcopy(value)
 
 
@@ -818,7 +1104,11 @@ def _chart(genre_id, songs=100):
         artists = part(f"/chart/{genre_id}/artists", limit=30) if genre_id == 0 else part(f"/genre/{genre_id}/artists", limit=30)
         new = part(f"/editorial/{genre_id}/releases", limit=30)
         if not tracks and not albums and not new:
+            if genre_id == 0:
+                return _apple_chart()  # Backups (F3): Apple Music's charts while Deezer is out
             raise MusicError(502, "Couldn't reach the music catalogue. Check Tower has internet.")
+        if _sources is not None:
+            _sources.served("Music Requests", "deezer")
         return {
             "songs": [_song(t) for t in tracks if t.get("id")],
             "albums": [_album(a) for a in albums if a.get("id")],
@@ -1408,6 +1698,9 @@ def approve(rid):
         if r["state"] == "waiting_ben":
             r.update({"state": "adding", "since": time.time(), "approved": time.time()})
             _save()
+        elif r["state"] == "catalogue_wait" and r.get("then") == "waiting_ben":
+            r.update({"then": "adding", "approved": time.time()})
+            _save()
     log(f"Ben said yes to {r.get('who') or 'someone'}'s {r['kind']} {r['artist']} - {r['title']}")
     _kick.set()
     return _public(r)
@@ -1419,6 +1712,16 @@ def ask(kind, deezer_id, playlist=None, quiet=False, who=None, user=None, wait=T
     (Ben asked for them with "Request for")."""
     if kind not in ("song", "album") or not str(deezer_id).isdigit():
         raise MusicError(400, "Pick a song or an album to ask for.")
+    if _is_apple(deezer_id):
+        # Backups (F3): found on Apple Music while Deezer was out. The same song or album on Deezer is asked for
+        # (everything after that works as always); if Deezer still doesn't answer, the ask is kept and goes ahead
+        # by itself once it does
+        found = _deezer_twin(kind, int(deezer_id))
+        if found is None:
+            return _catalogue_wait(kind, int(deezer_id), playlist, who, user, wait)
+        if not found:
+            raise MusicError(404, "Couldn't find that in the music catalogue.")
+        deezer_id = found
     deezer_id = int(deezer_id)
     with _lock:
         for r in _state["requests"]:
@@ -1535,8 +1838,10 @@ def remove(rid):
 def _words(r):
     """(words, how full the thin bar is from 0 to 1, red?) for a request"""
     s = r["state"]
-    if s == "waiting_ben":
+    if s == "waiting_ben" or s == "catalogue_wait" and r.get("then") == "waiting_ben":
         return "Asked · waiting for Ben", 0.05, False
+    if s == "catalogue_wait":
+        return "Asked · goes ahead when the music catalogue is back", 0.05, False
     if s == "ready":
         return "In your music", 1.0, False
     if s == "not_found":
@@ -1591,7 +1896,7 @@ def _public(r):
         "pill": _pill(r),
         "pct": int(r.get("pct") or 0),
         "who": r.get("who") or "",
-        "waiting": r["state"] == "waiting_ben",
+        "waiting": r["state"] == "waiting_ben" or r["state"] == "catalogue_wait" and r.get("then") == "waiting_ben",
         "days": int((time.time() - (r.get("approved") or r.get("created") or time.time())) // 86400),
         "created": int(r.get("created") or 0),
         "playlist": r.get("playlist"),
@@ -1884,8 +2189,9 @@ def _worker():
 
 
 def _tick():
+    _catalogue_back()
     with _lock:
-        todo = [r for r in _state["requests"] if r["state"] not in ("ready", "not_found", "problem", "waiting_ben")]
+        todo = [r for r in _state["requests"] if r["state"] not in ("ready", "not_found", "problem", "waiting_ben", "catalogue_wait")]
         recheck = [r for r in _state["requests"] if r["state"] == "ready" and r["kind"] == "song" and r.get("album_id") and not r.get("takes_checked")]
     if recheck and LIDARR_URL and _ensure_lidarr():
         for r in recheck:
@@ -6000,6 +6306,40 @@ def _cover_tick():
 
 LRCLIB = "https://lrclib.net/api/get"
 LYRICS_PER_NIGHT = 400
+LRCLIB_SEARCH = "https://lrclib.net/api/search"
+
+
+_NO_ANSWER = object()
+
+
+def _lrclib_find(args):
+    """One song's lyrics from LRCLIB: the exact match, then its search (same artist, length within 3 s).
+    None when LRCLIB has none, _NO_ANSWER when it couldn't be reached."""
+    ua = {"User-Agent": "Benflix (https://github.com/TheBenPsych/MyStream)"}
+    try:
+        return _http(LRCLIB + "?" + urllib.parse.urlencode(args), headers=ua, timeout=20)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            return _NO_ANSWER
+    except Exception:  # noqa: BLE001 - no answer at all: try again another night
+        return _NO_ANSWER
+    try:
+        q = {"track_name": args.get("track_name") or "", "artist_name": args.get("artist_name") or ""}
+        hits = _http(LRCLIB_SEARCH + "?" + urllib.parse.urlencode(q), headers=ua, timeout=20)
+    except Exception:  # noqa: BLE001 - the exact lookup answered, so this song counts as looked for
+        return None
+    want = args.get("duration")
+    for h in hits if isinstance(hits, list) else []:
+        if not isinstance(h, dict) or not (h.get("syncedLyrics") or h.get("plainLyrics")):
+            continue
+        if not same(h.get("artistName") or "", args.get("artist_name") or ""):
+            continue
+        if not same_song(h.get("trackName") or "", args.get("track_name") or ""):
+            continue
+        if want and h.get("duration") and abs(float(h["duration"]) - want) > 3:
+            continue
+        return h
+    return None
 
 
 def _lyrics_worker():
@@ -6026,7 +6366,7 @@ def _lyrics_tick():
     j = _jellyfin("GET", "/Items?IncludeItemTypes=Audio&Recursive=true&Fields=Path&EnableImages=false&Limit=20000")
     if not j:
         return
-    now, found, asked = time.time(), [], 0
+    now, found, asked, out_of_reach = time.time(), [], 0, 0
     for s in j.get("Items") or []:
         path = s.get("Path") or ""
         if not path.startswith(MEDIA) or not os.path.isfile(path):
@@ -6034,19 +6374,24 @@ def _lyrics_tick():
         lrc = os.path.splitext(path)[0] + ".lrc"
         if os.path.exists(lrc) or now - tried.get(path, 0) < 30 * 86400:
             continue
-        if asked >= LYRICS_PER_NIGHT:
+        if asked >= LYRICS_PER_NIGHT or out_of_reach >= 5:
             break
         asked += 1
-        tried[path] = now
         artist = (s.get("AlbumArtist") or ", ".join(s.get("Artists") or [])).strip()
         args = {"artist_name": artist, "track_name": s.get("Name") or "", "album_name": s.get("Album") or ""}
         ticks = s.get("RunTimeTicks") or 0
         if ticks:
             args["duration"] = int(round(ticks / 10_000_000))
-        try:
-            got = _http(LRCLIB + "?" + urllib.parse.urlencode(args), headers={"User-Agent": "Benflix (https://github.com/TheBenPsych/MyStream)"}, timeout=20)
-        except Exception:  # any network hiccup only skips this song
-            got = None
+        # Backups (Ben 2026-12-08, F7): a song is only remembered as "looked for" when LRCLIB really answered. When it
+        # doesn't answer, the song is asked again the next night (before, an outage marked 400 songs for 30 days), and
+        # five misses in a row end tonight's run. No exact match: LRCLIB's wider search, by name and length.
+        got = _lrclib_find(args)
+        if got is _NO_ANSWER:
+            out_of_reach += 1
+            time.sleep(1)
+            continue
+        out_of_reach = 0
+        tried[path] = now
         text = (got or {}).get("syncedLyrics") or (got or {}).get("plainLyrics") if isinstance(got, dict) else None
         if text and not (got or {}).get("instrumental"):
             try:

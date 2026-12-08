@@ -222,7 +222,7 @@ class WatchOrderViewModel
                 val id = itemId.toString().replace("-", "")
                 repeat(4) { attempt ->
                     try {
-                        val answer = helper.getJson("/api/watchorder?item=$id")
+                        val answer = helper.getJsonKept("/api/watchorder?item=$id")
                         if (answer.optBoolean("building")) {
                             delay(15_000L * (attempt + 1))
                             return@repeat

@@ -81,6 +81,7 @@ class UpdateChecker
     constructor(
         @param:ApplicationContext private val context: Context,
         @param:StandardOkHttpClient private val okHttpClient: OkHttpClient,
+        private val helper: GameLibraryClient,
     ) {
         companion object {
             const val ASSET_NAME = "Benflix"
@@ -226,55 +227,93 @@ class UpdateChecker
                 getRelease(request)
             }
 
-        private fun getRelease(request: Request): Release? {
-            return okHttpClient.newCall(request).execute().use {
-                if (it.isSuccessful) {
-                    val result = Json.parseToJsonElement(it.body.string())
-                    val name = result.jsonObject["name"]?.jsonPrimitive?.contentOrNull
-                    val version = Version.tryFromString(name)
-                    val publishedAt =
-                        result.jsonObject["published_at"]?.jsonPrimitive?.contentOrNull
-                    val body = result.jsonObject["body"]?.jsonPrimitive?.contentOrNull
-                    val downloadUrl =
-                        result.jsonObject["assets"]
-                            ?.jsonArray
-                            ?.let { assets -> getDownloadUrl(assets, BuildConfig.DEBUG) }
-                    Timber.v("version=$version, downloadUrl=$downloadUrl")
-                    if (version != null) {
-                        val notes =
-                            if (body.isNotNullOrBlank()) {
-                                NOTE_REGEX
-                                    .findAll(body)
-                                    .map { m ->
-                                        m.groupValues[1]
-                                    }.toList()
-                            } else {
-                                emptyList()
-                            }
-                        val changes = if (body.isNotNullOrBlank()) parseReleaseChanges(body) else emptyList()
-                        val putBackUrl =
-                            result.jsonObject["assets"]
-                                ?.jsonArray
-                                ?.let { assets -> getDownloadUrl(assets, BuildConfig.DEBUG, name = PUT_BACK_ASSET_NAME) }
-                        val putBackOf = body?.let { PUT_BACK_REGEX.find(it)?.groupValues?.get(1) }
-                        return@use Release(
-                            version,
-                            downloadUrl,
-                            publishedAt,
-                            body,
-                            notes,
-                            changes,
-                            putBackUrl = putBackUrl,
-                            putBackOf = putBackOf,
-                        )
-                    } else {
-                        Timber.w("Update version parsing failed. name=$name")
+        private suspend fun getRelease(request: Request): Release? {
+            val text =
+                try {
+                    okHttpClient.newCall(request).execute().use {
+                        if (it.isSuccessful) {
+                            it.body.string()
+                        } else {
+                            Timber.w("Update check failed ${it.code}: ${it.message}")
+                            null
+                        }
                     }
-                } else {
-                    Timber.w("Update check failed ${it.code}: ${it.message}")
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Update check couldn't reach GitHub")
+                    null
+                } ?: towerRelease() ?: return null
+            return parseRelease(text)
+        }
+
+        /**
+         * Backups (Ben 2026-12-08, F8): Tower's copy of the newest version (it asks GitHub every 15 minutes and keeps
+         * the TV and phone install files), for when GitHub can't answer or the home's 60-an-hour limit is used up.
+         * Each install file Tower keeps is downloaded from Tower.
+         */
+        private suspend fun towerRelease(): String? =
+            try {
+                val j = helper.getJson("/update/release.json")
+                val assets = j.optJSONArray("assets")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val a = assets.optJSONObject(i) ?: continue
+                        val path = a.optString("tower_path")
+                        if (path.isNotBlank()) a.put("browser_download_url", helper.address.trimEnd('/') + path)
+                    }
                 }
-                return@use null
+                j.toString()
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Tower has no copy of the newest version")
+                null
             }
+
+        private fun parseRelease(text: String): Release? {
+            val result = Json.parseToJsonElement(text)
+            val name = result.jsonObject["name"]?.jsonPrimitive?.contentOrNull
+            val version = Version.tryFromString(name)
+            val publishedAt =
+                result.jsonObject["published_at"]?.jsonPrimitive?.contentOrNull
+            val body = result.jsonObject["body"]?.jsonPrimitive?.contentOrNull
+            val downloadUrl =
+                result.jsonObject["assets"]
+                    ?.jsonArray
+                    ?.let { assets -> getDownloadUrl(assets, BuildConfig.DEBUG) }
+            Timber.v("version=$version, downloadUrl=$downloadUrl")
+            if (version != null) {
+                val notes =
+                    if (body.isNotNullOrBlank()) {
+                        NOTE_REGEX
+                            .findAll(body)
+                            .map { m ->
+                                m.groupValues[1]
+                            }.toList()
+                    } else {
+                        emptyList()
+                    }
+                val changes = if (body.isNotNullOrBlank()) parseReleaseChanges(body) else emptyList()
+                val putBackUrl =
+                    result.jsonObject["assets"]
+                        ?.jsonArray
+                        ?.let { assets -> getDownloadUrl(assets, BuildConfig.DEBUG, name = PUT_BACK_ASSET_NAME) }
+                val putBackOf = body?.let { PUT_BACK_REGEX.find(it)?.groupValues?.get(1) }
+                return Release(
+                    version,
+                    downloadUrl,
+                    publishedAt,
+                    body,
+                    notes,
+                    changes,
+                    putBackUrl = putBackUrl,
+                    putBackOf = putBackOf,
+                )
+            } else {
+                Timber.w("Update version parsing failed. name=$name")
+            }
+            return null
         }
 
         /**
@@ -597,19 +636,59 @@ class UpdateChecker
             cleanup()
         }
 
+        /**
+         * The install file from [url] (GitHub), else Tower's kept copy of the same file (Backups F8, Ben 2026-12-08).
+         * The answer is GitHub's when neither has it, so a build still being published is tried again as before.
+         */
+        private fun openUpdateFile(url: String): Response {
+            val first =
+                try {
+                    okHttpClient
+                        .newCall(
+                            Request
+                                .Builder()
+                                .url(url)
+                                .get()
+                                .build(),
+                        ).execute()
+                } catch (ex: IOException) {
+                    Timber.w(ex, "Couldn't reach %s", url)
+                    null
+                }
+            if (first != null && first.isSuccessful) return first
+            val name = url.substringAfterLast('/').substringBefore('?')
+            val tower = helper.address.trimEnd('/') + "/update/files/" + name
+            if (tower != url && name.endsWith(".apk")) {
+                try {
+                    val second =
+                        okHttpClient
+                            .newCall(
+                                Request
+                                    .Builder()
+                                    .url(tower)
+                                    .get()
+                                    .build(),
+                            ).execute()
+                    if (second.isSuccessful) {
+                        first?.close()
+                        Timber.i("Downloading the update from Tower's copy")
+                        return second
+                    }
+                    second.close()
+                } catch (ex: IOException) {
+                    Timber.w(ex, "Tower has no copy of %s", name)
+                }
+            }
+            return first ?: throw IOException("Couldn't reach GitHub or Tower for the update")
+        }
+
         private suspend fun downloadReleaseFile(
             release: Release,
             callback: DownloadCallback,
         ): Uri =
             run {
                 cleanup()
-                val request =
-                    Request
-                        .Builder()
-                        .url(release.downloadUrl!!)
-                        .get()
-                        .build()
-                okHttpClient.newCall(request).execute().use {
+                openUpdateFile(release.downloadUrl!!).use {
                     if (!it.isSuccessful) {
                         Timber.v("Request failed for ${release.downloadUrl}: ${it.code}")
                         // Usually a 404 while a new build is being published, so the caller tries again
