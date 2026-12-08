@@ -14,15 +14,20 @@ import urllib.request
 URL, WANT, OUT = sys.argv[1].rstrip("/"), int(sys.argv[2]), sys.argv[3]
 AUTH = 'MediaBrowser Client="Glowfin robot", Device="CI", DeviceId="glowfin-robot", Version="1.0"'
 USER = "demo"
+ADMIN_PW = "glowfin-robot"
 
 
 def call(method, path, body=None, token=None, timeout=30):
     head = {"Content-Type": "application/json", "Authorization": AUTH + (f', Token="{token}"' if token else "")}
     data = json.dumps(body).encode() if body is not None else (b"" if method == "POST" else None)
     req = urllib.request.Request(URL + path, data=data, method=method, headers=head)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        raw = r.read()
-        return json.loads(raw) if raw.strip() else None
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            return json.loads(raw) if raw.strip() else None
+    except urllib.error.HTTPError as e:
+        print(f"{method} {path}: {e.code} {e.read()[:300]!r}", flush=True)
+        raise
 
 
 def wait(what, fn, secs):
@@ -44,11 +49,15 @@ print("Jellyfin", info.get("Version"), flush=True)
 if not info.get("StartupWizardCompleted"):
     call("POST", "/Startup/Configuration", {"UICulture": "en-US", "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"})
     call("GET", "/Startup/User")  # makes the first user, so it can be named next
-    call("POST", "/Startup/User", {"Name": USER, "Password": ""})
+    # Jellyfin 10.11 wants a password for the first (admin) user; the robot signs in as a second user with none
+    call("POST", "/Startup/User", {"Name": "admin", "Password": ADMIN_PW})
     call("POST", "/Startup/RemoteAccess", {"EnableRemoteAccess": True, "EnableAutomaticPortMapping": False})
     call("POST", "/Startup/Complete")
-login = wait("sign in", lambda: call("POST", "/Users/AuthenticateByName", {"Username": USER, "Pw": ""}), 120)
-token, uid = login["AccessToken"], login["User"]["Id"]
+login = wait("sign in", lambda: call("POST", "/Users/AuthenticateByName", {"Username": "admin", "Pw": ADMIN_PW}), 120)
+token = login["AccessToken"]
+users = call("GET", "/Users", token=token)
+robot = next((u for u in users if u["Name"] == USER), None) or call("POST", "/Users/New", {"Name": USER}, token)
+uid = robot["Id"]
 q = urllib.parse.urlencode({"name": "Movies", "collectionType": "movies", "paths": "/media", "refreshLibrary": "true"})
 try:
     call("POST", f"/Library/VirtualFolders?{q}", {"LibraryOptions": {"EnableRealtimeMonitor": False}}, token, timeout=120)
