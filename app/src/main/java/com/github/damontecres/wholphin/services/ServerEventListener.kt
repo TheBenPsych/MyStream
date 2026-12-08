@@ -36,10 +36,12 @@ import org.jellyfin.sdk.api.sockets.SocketApiState
 import org.jellyfin.sdk.api.sockets.subscribe
 import org.jellyfin.sdk.model.api.GeneralCommandMessage
 import org.jellyfin.sdk.model.api.GeneralCommandType
+import org.jellyfin.sdk.model.api.LibraryChangedMessage
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.PlayCommand
 import org.jellyfin.sdk.model.api.PlayMessage
 import org.jellyfin.sdk.model.api.PlayRequest
+import org.jellyfin.sdk.model.api.UserDataChangedMessage
 import org.jellyfin.sdk.model.api.UserUpdatedMessage
 import timber.log.Timber
 import javax.inject.Inject
@@ -246,6 +248,30 @@ class ServerEventListener
                                 .onEach { message -> onPlayRequest(message.data) }
                                 .catch { ex ->
                                     Timber.e(ex, "Error in play websocket subscription")
+                                }.launchIn(this@coroutineScope)
+
+                            // Glowfin (S1): something was marked watched, played to the end or made a favourite, or
+                            // titles arrived or left: pages on screen load their rows again (see LiveChanges)
+                            api.webSocket
+                                .subscribe<UserDataChangedMessage>()
+                                .onEach { message ->
+                                    val info = message.data ?: return@onEach
+                                    if (info.userId == serverRepository.currentUser?.id) {
+                                        LiveChanges.changed(info.userDataList.map { it.itemId })
+                                    }
+                                }.catch { ex ->
+                                    Timber.e(ex, "Error in user data websocket subscription")
+                                }.launchIn(this@coroutineScope)
+                            api.webSocket
+                                .subscribe<LibraryChangedMessage>()
+                                .onEach { message ->
+                                    val info = message.data ?: return@onEach
+                                    LiveChanges.changed(
+                                        LiveChanges.ids(info.itemsAdded) + LiveChanges.ids(info.itemsRemoved) +
+                                            LiveChanges.ids(info.itemsUpdated),
+                                    )
+                                }.catch { ex ->
+                                    Timber.e(ex, "Error in library websocket subscription")
                                 }.launchIn(this@coroutineScope)
 
                             api.webSocket

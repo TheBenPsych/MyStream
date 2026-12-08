@@ -1,6 +1,7 @@
 {
   "about": "Things that went in without being tried on a real screen. Whoever ships something untested adds a line here (newest first) and it shows on Server > Overview as 'Try these on a real screen'. Remove a line once it is old news.",
   "items": [
+    {"id": "live-updates", "title": "Live updates: mark something watched (or a new download arrives) on one device and Home, title pages and the browser catch up by themselves within seconds", "where": "TV, phone and browser · watch on one, look at Home on another", "date": "Dec 8"},
     {"id": "put-back-version", "title": "Put back the last good version: on the newest version, Update shows a Put back 1.0.x button that installs the version before it (the next new version still arrives as usual)", "where": "TV or phone · side menu > Update, after the next two new versions are out", "date": "Dec 8"},
     {"id": "one-have-list", "title": "One \"do we have it?\" list on Tower: Requests rows, title pages and the browser all agree on what's already on Glowfin (anime by MyAnimeList number too)", "where": "TV, phone and browser · Requests > Anime and Movies, look for anything you already have", "date": "Dec 8"},
     {"id": "fifteen-second-rule", "title": "A video that loads too long says why after 5 seconds, and at 15 seconds switches to Tower's converted copy by itself (no more long spinners)", "where": "TV, phone or browser · play something big while Tower is busy", "date": "Dec 8"},

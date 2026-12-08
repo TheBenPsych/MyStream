@@ -36,7 +36,8 @@ fun GlowfinHome(
     val changes = PageRows.changes.intValue
     LifecycleStartEffect(changes) {
         viewModel.startHome()
-        onStopOrDispose { }
+        viewModel.onScreen(true)
+        onStopOrDispose { viewModel.onScreen(false) }
     }
     val state by viewModel.state.collectAsState()
     val isTv = rememberIsTv()
