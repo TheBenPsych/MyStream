@@ -22,6 +22,9 @@ MODE, PKG, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 # sound played (Ben 2026-12-07, after 1.0.790's black screen passed this check). Skips the slow button sweep
 # and the random stress test.
 SMOKE = os.environ.get("SMOKE") == "1"
+# SHELF=<file>: the tricky-video shelf (Ben 2026-12-08, W3). Signs in to the robot's own Jellyfin, then plays each
+# clip in the file (10-bit, AV1, HDR, styled subtitles, surround, TrueHD, two languages) and checks the picture moves.
+SHELF = os.environ.get("SHELF")
 SERVER = os.environ.get("AUDIT_SERVER", "https://demo.jellyfin.org/stable")
 USER = os.environ.get("AUDIT_USER", "demo")
 os.makedirs(OUT, exist_ok=True)
@@ -31,7 +34,7 @@ if os.path.exists(f"{OUT}/report.json"):
     os.rename(f"{OUT}/report.json", f"{OUT}/report-try{n}.json")
 REPORT = {"mode": MODE, "steps": [], "timings": {}, "unreachable": {}, "problems": []}
 shot_no = [0]
-DEADLINE = time.time() + (12 if SMOKE else 36) * 60
+DEADLINE = time.time() + (12 if SMOKE or SHELF else 36) * 60
 
 
 def out_of_time():
@@ -319,7 +322,7 @@ def sound_playing(uid):
     return any(f"u/pid:{uid}/" in line and "state:started" in line for line in out.splitlines())
 
 
-def playback_check():
+def playback_check(label=None):
     """The player is on screen: for about 20 seconds, check the picture changes and sound plays"""
     uid = app_uid()
     frames, heard, asked = [], False, False
@@ -335,12 +338,18 @@ def playback_check():
                 heard = heard or got
         time.sleep(2.5)
     moved = any(frames_differ(frames[i], frames[j]) for i in range(len(frames)) for j in range(i + 1, len(frames)))
-    REPORT["playback"] = {"frames": len(frames), "picture moved": moved, "sound": heard if asked else "not reported"}
-    log(f"playback check: {len(frames)} frames, picture moved {moved}, sound {heard if asked else 'not reported'}")
+    result = {"frames": len(frames), "picture moved": moved, "sound": heard if asked else "not reported"}
+    if label:
+        REPORT.setdefault("shelf", {})[label] = result
+    else:
+        REPORT["playback"] = result
+    who = f"{label}: " if label else ""
+    log(f"{who}playback check: {len(frames)} frames, picture moved {moved}, sound {heard if asked else 'not reported'}")
     if len(frames) >= 3 and not moved:
-        REPORT["problems"].append({"type": "playback", "what": "the picture never moved for 20 seconds after Play"})
+        REPORT["problems"].append({"type": "playback", "what": f"{who}the picture never moved for 20 seconds after Play"})
     if asked and not heard:
-        REPORT["problems"].append({"type": "playback", "what": "no sound played for 20 seconds after Play"})
+        REPORT["problems"].append({"type": "playback", "what": f"{who}no sound played for 20 seconds after Play"})
+    return moved
 
 
 def check_crash(where):
@@ -839,8 +848,54 @@ HOME_GREETING_RE = r"^Good (morning|afternoon|evening)|^Happy |^Merry |Día de"
 DOORS_RE = HOME_GREETING_RE + r"|^Live TV$|^(Continue|Keep) watching$|^Recently added$|^(Next up|Up next)$|^Home$"
 
 
+def shelf():
+    """W3: play every clip on the tricky-video shelf straight from its id, and check each one really plays"""
+    with open(SHELF) as f:
+        clips = json.load(f)
+    sh("pm grant %s android.permission.POST_NOTIFICATIONS" % PKG)
+    adb("logcat", "-c")
+    adb("logcat", "-b", "crash", "-c")
+    sh(f"am start -W -n {PKG}/com.github.damontecres.wholphin.MainActivity", timeout=90)
+    time.sleep(8)
+    sign_in()
+    welcome_setup()
+    for name in ["close", "later", "not now", "dismiss", "ok", "skip"]:
+        n = find(dump(), rf"^{name}$")
+        if n is not None:
+            tap(n)
+            time.sleep(1)
+    if wait_for(DOORS_RE, 60) is None:
+        log("never got signed in; stopping here")
+        REPORT["problems"].append({"type": "robot could not sign in"})
+        return
+    for clip in clips:
+        if out_of_time():
+            break
+        name = clip["name"]
+        log(f"playing {name}")
+        sh(
+            f"am start -W -a com.github.damontecres.wholphin.PLAYBACK -n {PKG}/com.github.damontecres.wholphin.MainActivity "
+            f"-e itemId {clip['id']}",
+            timeout=60,
+        )
+        # Tower converts what the TV can't play, which can take a few seconds to begin
+        time.sleep(10)
+        shot(f"shelf-{name}")
+        playback_check(name)
+        check_crash(name)
+        shot(f"shelf-{name}-after")
+        key("BACK", 2, wait=1.5)
+        back_to_home()
+        save_report()
+    with open(f"{OUT}/logcat.txt", "w") as f:
+        f.write(adb("logcat", "-d", "-v", "time", timeout=120))
+    check_crash("end")
+
+
 def main():
     global focus_sweep, monkey
+    if SHELF:
+        return shelf()
     if SMOKE:
         focus_sweep = lambda *_args, **_kw: None  # noqa: E731
         monkey = lambda *_args, **_kw: None  # noqa: E731
@@ -1157,14 +1212,22 @@ if __name__ == "__main__":
     finally:
         with open(f"{OUT}/report.json", "w") as f:
             json.dump(REPORT, f, indent=1)
+    if SHELF:
+        rows = REPORT.get("shelf", {})
+        lines = ["| Clip | Picture moved | Sound |", "|---|---|---|"]
+        lines += [f"| {k} | {'yes' if v['picture moved'] else 'NO'} | {v['sound']} |" for k, v in rows.items()]
+        print("\n".join(lines), flush=True)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                f.write(f"### Tricky-video shelf ({MODE})\n\n" + "\n".join(lines) + "\n")
     crashed = [p for p in REPORT["problems"] if p.get("type") == "crash"]
-    if SMOKE and crashed:
+    if (SMOKE or SHELF) and crashed:
         print(f"[{MODE}] Benflix CRASHED during the quick check:", flush=True)
         for p in crashed:
             print(f"--- near '{p.get('where')}' ---\n{p.get('trace', '')[:3000]}", flush=True)
         sys.exit(3)
     stuck = [p for p in REPORT["problems"] if p.get("type") == "playback"]
-    if SMOKE and stuck:
+    if (SMOKE or SHELF) and stuck:
         print(f"[{MODE}] The player opened but didn't really play:", flush=True)
         for p in stuck:
             print(f"--- {p.get('what')} ---", flush=True)
