@@ -2307,15 +2307,39 @@ def _anime_scores_save(table, now):
 _mal_wanted = set()
 _mal_fill_wake = threading.Event()
 MAL_FILL_GAP_S = 1.2
+# Ben 2026-12-07 (every anime row failed in the browser): Tower, the TVs, phones and browsers all reach MyAnimeList and
+# AniList from the same home internet address, and both sites count questions per address. Tower now leaves room for
+# the devices (a Jikan question at most every 1.6 s, AniList every 4 s) and, when a site says "slow down" (429), it
+# stops asking that site at all until the wait is over instead of trying again and again.
+_JIKAN_GAP_S = 1.6
 _jikan_gate = threading.Lock()
 _jikan_last = [0.0]
+_anime_rest = {"jikan": 0.0, "anilist": 0.0}
+
+
+class AnimeSiteResting(Exception):
+    """MyAnimeList (Jikan) or AniList asked Tower to slow down; nothing is asked until the wait is over"""
+
+
+def _anime_site_rest(site, e=None, default=90):
+    secs = default
+    try:
+        secs = int((e.headers.get("Retry-After") if e is not None and e.headers else None) or default)
+    except (TypeError, ValueError):
+        secs = default
+    _anime_rest[site] = time.time() + min(max(secs, 30), 600)
+
+
+def _anime_site_check(site):
+    if time.time() < _anime_rest[site]:
+        raise AnimeSiteResting(site)
 
 
 def _jikan_turn():
     """Every Jikan question Tower asks (scores, Top 10, Requests rows) takes its turn, a little over a second apart,
     so together they stay under MyAnimeList's limit"""
     with _jikan_gate:
-        wait = _jikan_last[0] + MAL_FILL_GAP_S - time.time()
+        wait = _jikan_last[0] + _JIKAN_GAP_S - time.time()
         if wait > 0:
             time.sleep(wait)
         _jikan_last[0] = time.time()
@@ -2328,6 +2352,7 @@ def _jikan_mal_score(mal_id, kind="anime"):
         f"https://api.jikan.moe/v4/{kind}/{int(mal_id)}",
         headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
     )
+    _anime_site_check("jikan")
     _jikan_turn()
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
@@ -2335,6 +2360,8 @@ def _jikan_mal_score(mal_id, kind="anime"):
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None, None
+        if e.code == 429:
+            _anime_site_rest("jikan", e)
         raise
     s = data.get("score")
     jpg = (data.get("images") or {}).get("jpg") or {}
@@ -2357,11 +2384,13 @@ def _anime_mal_fill_once():
     for m in todo[:600]:
         try:
             s, cover = _jikan_mal_score(m)
+        except AnimeSiteResting:
+            _mal_wanted.update(todo[todo.index(m):600])  # MyAnimeList said slow down: the rest wait for next round
+            break
         except urllib.error.HTTPError as e:
-            if e.code == 429:  # too many questions: slow down, try this one next time
-                time.sleep(5)
-                _mal_wanted.add(m)
-                continue
+            if e.code == 429:  # too many questions: stop for now, these come next round
+                _mal_wanted.update(todo[todo.index(m):600])
+                break
             fails += 1
         except Exception as e:  # noqa: BLE001
             fails += 1
@@ -2410,7 +2439,7 @@ def anime_mal_get(query):
 # on Glowfin. Order: Top airing (MAL's ranking of what's airing now), then this season's most watched, then MAL's
 # all-time top. AniList trending is the backup when MyAnimeList can't be reached.
 ANIME_TOP_FILE = os.path.join(SAVES, ".benflix", "anime-top.json")
-ANIME_TOP_KEEP_S = 6 * 3600
+ANIME_TOP_KEEP_S = 24 * 3600  # Ben 2026-12-07: once a day is plenty for a Top 10
 _anime_top = {"at": 0, "src": "", "items": []}
 _anime_top_lock = threading.Lock()
 _anime_top_wake = threading.Event()
@@ -2421,9 +2450,15 @@ def _jikan_list(path):
         "https://api.jikan.moe/v4/" + path,
         headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
     )
+    _anime_site_check("jikan")
     _jikan_turn()
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return (json.load(r) or {}).get("data") or []
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return (json.load(r) or {}).get("data") or []
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            _anime_site_rest("jikan", e)
+        raise
 
 
 def _anime_top_from_mal():
@@ -2573,7 +2608,7 @@ ANIME_SHOW_TYPES = ("TV", "ONA")
 _anime_lists = {}
 _anime_lists_lock = threading.Lock()
 _anime_lists_wake = threading.Event()
-_ANIME_AL_GAP_S = 2.1
+_ANIME_AL_GAP_S = 4.0
 _anime_al_last = [0.0]
 
 _JIKAN_STATUS = {"Currently Airing": "RELEASING", "Finished Airing": "FINISHED", "Not yet aired": "NOT_YET_RELEASED"}
@@ -2608,15 +2643,19 @@ def _jikan_pages(path, pages):
             "https://api.jikan.moe/v4/" + path + sep + f"sfw=true&limit=25&page={page}",
             headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
         )
-        for attempt in range(3):
+        for attempt in range(2):
+            _anime_site_check("jikan")
             _jikan_turn()
             try:
                 with urllib.request.urlopen(req, timeout=25) as r:
                     body = json.load(r) or {}
                 break
             except urllib.error.HTTPError as e:
-                if e.code in (429, 500, 502, 503, 504) and attempt < 2:
-                    time.sleep(4 * (attempt + 1))
+                if e.code == 429:
+                    _anime_site_rest("jikan", e)
+                    raise
+                if e.code in (500, 502, 503, 504) and attempt < 1:  # MyAnimeList was slow: once more
+                    time.sleep(5)
                     continue
                 raise
         out += [x for x in (body.get("data") or []) if isinstance(x, dict)]
@@ -2626,7 +2665,9 @@ def _jikan_pages(path, pages):
 
 
 def _anime_al(query, variables):
-    """One AniList question, at most one every two seconds (Tower shares AniList's limit with nobody)"""
+    """One AniList question, at most one every four seconds (the home's devices share AniList's limit with Tower);
+    when AniList says slow down, Tower stops asking it until the wait is over"""
+    _anime_site_check("anilist")
     wait = _anime_al_last[0] + _ANIME_AL_GAP_S - time.time()
     if wait > 0:
         time.sleep(wait)
@@ -2635,21 +2676,14 @@ def _anime_al(query, variables):
         data=json.dumps({"query": query, "variables": variables}).encode(),
         headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
     )
-    for attempt in range(3):
-        _anime_al_last[0] = time.time()
-        try:
-            with urllib.request.urlopen(req, timeout=25) as r:
-                return (json.load(r) or {}).get("data") or {}
-        except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 2:
-                try:
-                    secs = int(e.headers.get("Retry-After") or 60)
-                except ValueError:
-                    secs = 60
-                time.sleep(min(max(secs, 1), 90))
-                continue
-            raise
-    return {}
+    _anime_al_last[0] = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return (json.load(r) or {}).get("data") or {}
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            _anime_site_rest("anilist", e, 70)
+        raise
 
 
 _AL_CARD = (
@@ -2769,15 +2803,18 @@ def _mal_list(path, pages, types, keep_later=False, by_members=False):
 def _al_list(pages=2, **v):
     q = (
         "query ($page: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int, $status: MediaStatus, "
-        "$formats: [MediaFormat], $noGenres: [String], $scoreOver: Int, $popUnder: Int, $popOver: Int) { "
+        "$formats: [MediaFormat], $genres: [String], $tags: [String], $noGenres: [String], $noTags: [String], "
+        "$scoreOver: Int, $popUnder: Int, $popOver: Int) { "
         "Page(page: $page, perPage: 50) { pageInfo { hasNextPage } media(type: ANIME, isAdult: false, sort: $sort, "
-        "season: $season, seasonYear: $seasonYear, status: $status, format_in: $formats, genre_not_in: $noGenres, "
+        "season: $season, seasonYear: $seasonYear, status: $status, format_in: $formats, genre_in: $genres, "
+        "genre_not_in: $noGenres, tag_in: $tags, tag_not_in: $noTags, minimumTagRank: 50, "
         "averageScore_greater: $scoreOver, popularity_lesser: $popUnder, popularity_greater: $popOver) { " + _AL_CARD + " } } }"
     )
     keep_later = v.pop("keep_later", False)
+    no_genres = sorted(set(v.pop("noGenres", [])) | {"Hentai", "Ecchi"})
     out, seen = [], set()
     for page in range(1, pages + 1):
-        p = _anime_al(q, dict(v, page=page, noGenres=["Hentai", "Ecchi"])).get("Page") or {}
+        p = _anime_al(q, dict(v, page=page, noGenres=no_genres)).get("Page") or {}
         for m in p.get("media") or []:
             c = _al_card(m)
             if c and c["id"] not in seen and (keep_later or not c["later"]):
@@ -2804,6 +2841,23 @@ def _al_week():
         if not (p.get("pageInfo") or {}).get("hasNextPage"):
             break
     return out
+
+
+# The Moods row (same as the app's ANIME_FEELS and the browser's FEELS)
+ANIME_FEELS = {
+    "Action": {"genres": ["Action"]},
+    "Isekai": {"tags": ["Isekai"]},
+    "Cosy": {"genres": ["Slice of Life"], "tags": ["Iyashikei"], "noGenres": ["Horror"], "noTags": ["Gore"]},
+    "Romance": {"genres": ["Romance"]},
+    "Sports": {"genres": ["Sports"]},
+    "Mecha": {"genres": ["Mecha"]},
+    "Mystery": {"genres": ["Mystery"]},
+    "Horror": {"genres": ["Horror"]},
+    "Comedy": {"genres": ["Comedy"]},
+    "Fantasy": {"genres": ["Fantasy"]},
+}
+_anime_list_errors = {}
+_anime_lists_woke = [0.0]
 
 
 def _anime_list_recipes():
@@ -2846,6 +2900,11 @@ def _anime_list_recipes():
         "gems": ("", [("anilist", lambda: _al_list(
             2, sort=["SCORE_DESC"], formats=_AL_SHOWS + ["MOVIE"], scoreOver=79, popUnder=50000, popOver=2000))]),
         "week": ("", [("anilist", _al_week)]),
+        **{
+            "feel-" + name: ("", [("anilist", (lambda f=f: _al_list(
+                2, sort=["POPULARITY_DESC"], formats=_AL_SHOWS + ["MOVIE"], **f)))])
+            for name, f in ANIME_FEELS.items()
+        },
     }
 
 
@@ -2859,8 +2918,15 @@ def _anime_lists_save():
         _quiet.noted("helper:anime_lists_save", _qe)
 
 
+# How long each row is kept before Tower rebuilds it (Ben 2026-12-07: "only update the top 10 like maybe once a day
+# or week and it would be fine"): Top 10s, trending and seasons once a day, the calendar twice a day, the rest weekly
+_ANIME_DAILY = ("season-now", "season-last", "season-next", "top", "trending-mal", "trending-anilist")
+
+
 def _anime_list_keep(name):
-    return ANIME_WEEK_KEEP_S if name == "week" else ANIME_LISTS_KEEP_S
+    if name == "week":
+        return 12 * 3600
+    return 24 * 3600 if name in _ANIME_DAILY else 7 * 24 * 3600
 
 
 def _anime_lists_refresh(force=False):
@@ -2873,18 +2939,26 @@ def _anime_lists_refresh(force=False):
         if fresh and have.get("items") and not force:
             continue
         got = None
+        problems = []
         for src, make in tries:
             try:
                 items = make()
+            except AnimeSiteResting:
+                problems.append(f"{src}: resting")
+                continue
             except Exception as e:  # noqa: BLE001
+                problems.append(f"{src}: {e}"[:200])
                 _quiet.noted(f"helper:anime_lists_{name}_{src}", e)
                 continue
             if items:
                 got = {"at": time.time(), "src": src, "label": label, "items": items}
                 break
+            problems.append(f"{src}: empty")
         if got is None:
+            _anime_list_errors[name] = "; ".join(problems)
             all_ok = False
             continue
+        _anime_list_errors.pop(name, None)
         with _anime_lists_lock:
             _anime_lists[name] = got
             _anime_lists_save()
@@ -2905,24 +2979,49 @@ def anime_lists_loop():
     time.sleep(30)
     while True:
         try:
-            _anime_lists_refresh()
+            ok = _anime_lists_refresh()
         except Exception as e:  # noqa: BLE001
             _quiet.noted("helper:anime_lists", e)
-        _anime_lists_wake.wait(600)
+            ok = False
+        # Missing lists are tried again once the sites' waits are over (at least two minutes apart), else every 10 minutes
+        resting = max(_anime_rest.values()) - time.time()
+        wait = 600 if ok else min(600, max(120, resting + 5))
+        _anime_lists_wake.wait(wait)
         _anime_lists_wake.clear()
+        time.sleep(5)
 
 
 def anime_lists_get(query):
     """GET /api/anime/requests?list=season-now -> {"at", "src": "mal"|"anilist", "label", "items": [cards]}. An old
     list is still given (and rebuilt behind the scenes); "items" is empty only before Tower has made it once"""
     name = (query.get("list") or [""])[0]
-    if name not in ("season-now", "season-last", "season-next", "top", "movies", "finished", "trending-anilist", "trending-mal", "gems", "week"):
+    if name == "status":
+        # For checking from a browser: every list's age, source, size and last problem, and any site wait
+        with _anime_lists_lock:
+            lists = {k: {"at": v.get("at", 0), "src": v.get("src", ""), "count": len(v.get("items") or [])} for k, v in _anime_lists.items()}
+        for k, why in _anime_list_errors.items():
+            lists.setdefault(k, {})["problem"] = why
+        now = time.time()
+        return {"lists": lists, "resting": {k: max(0, int(v - now)) for k, v in _anime_rest.items()}}
+    if name not in _anime_list_recipes():
         raise HelperError(404, "Tower doesn't keep that anime list.")
     with _anime_lists_lock:
         have = dict(_anime_lists.get(name) or {})
-    if not have.get("items") or time.time() - have.get("at", 0) > _anime_list_keep(name):
+    items = have.get("items") or []
+    old = time.time() - have.get("at", 0) > _anime_list_keep(name)
+    # A page view wakes the builder for an old or missing list, at most once every two minutes
+    if (not items or old) and time.time() - _anime_lists_woke[0] > 120:
+        _anime_lists_woke[0] = time.time()
         _anime_lists_wake.set()
-    return {"at": have.get("at", 0), "src": have.get("src", ""), "label": have.get("label", ""), "items": have.get("items") or []}
+    note = ""
+    if not items:
+        if time.time() < max(_anime_rest.values()):
+            note = "MyAnimeList or AniList asked Glowfin to slow down. Tower gets these again in a few minutes."
+        elif name in _anime_list_errors:
+            note = "Tower couldn't get these from MyAnimeList or AniList just now. It tries again in a few minutes."
+        else:
+            note = "Tower is getting these ready. Try again in a minute."
+    return {"at": have.get("at", 0), "src": have.get("src", ""), "label": have.get("label", ""), "items": items, "note": note}
 
 
 def anime_tmdb(query):

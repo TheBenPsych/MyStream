@@ -1382,11 +1382,11 @@ B.animeRequests = (nav, getLists, openList) => {
     dubbed: () => ({ key: "finished", tower: "finished", status: "FINISHED", formats: SHOWS, pages: 4 }),
     movies: () => ({ key: "movies", tower: "movies", src: "MyAnimeList", formats: ["MOVIE"] }),
     next: () => { const n = step(NOW, 1); return { key: "next-" + n.join("-"), tower: "season-next", src: "MyAnimeList", season: n[0], seasonYear: n[1], formats: SHOWS.concat("MOVIE") }; },
-    feel: (f) => Object.assign({ key: "feel-" + f[0], formats: SHOWS.concat("MOVIE") }, f[3], { noGenres: (f[3].noGenres || []).concat("Ecchi") }),
+    feel: (f) => Object.assign({ key: "feel-" + f[0], tower: "feel-" + f[0], formats: SHOWS.concat("MOVIE") }, f[3], { noGenres: (f[3].noGenres || []).concat("Ecchi") }),
   };
   // Glowfin new look (Ben 2026-11-22): Trending on MyAnimeList too (Jikan's top anime airing now), matched to AniList cards
   const malTrending = () => B.cached("anime-req2-trending-mal", 6 * 3600000, async () => {
-    const r = await fetch("https://api.jikan.moe/v4/top/anime?filter=airing&limit=25");
+    const r = await fetch("https://api.jikan.moe/v4/top/anime?filter=airing&limit=25", { signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("MyAnimeList " + r.status);
     const mal = ((await r.json()).data || []).map((x) => x.mal_id).filter(Boolean);
     if (!mal.length) return [];
@@ -1397,7 +1397,8 @@ B.animeRequests = (nav, getLists, openList) => {
   // Ben 2026-12-05 (MAL first): every card gets MyAnimeList's cover and score from Tower (which looks up any it
   // doesn't have yet, so they show next time); AniList's cover stays when MyAnimeList has none
   const withMal = async (cards) => {
-    const ids = [...new Set(cards.map((c) => c.idMal).filter((x) => x > 0))];
+    // Cards from Tower's MyAnimeList rows already carry MyAnimeList's score and cover
+    const ids = [...new Set(cards.filter((c) => !c.malScore).map((c) => c.idMal).filter((x) => x > 0))];
     for (let i = 0; i < ids.length; i += 100) {
       const got = await B.call("GET", "api/anime/mal?ids=" + ids.slice(i, i + 100).join(",")).catch(() => null);
       if (!got) break;
@@ -1410,16 +1411,23 @@ B.animeRequests = (nav, getLists, openList) => {
     }
     return cards;
   };
-  // A row Tower keeps ready (cards use the app's names), [] when Tower has nothing yet
+  // A row Tower keeps ready (cards use the app's names): {items, note}, or null when Tower can't be reached.
+  // Ben 2026-12-07 evening (every row failed): Tower and every device share the home's MyAnimeList and AniList limits,
+  // so when Tower answers, the browser never asks those sites for a Tower row itself; it shows Tower's note instead.
   const fromTower = (name) => B.cached("anime-req-tower-" + name, 600000, async () => {
     const r = await B.call("GET", "api/anime/requests?list=" + name).catch(() => null);
-    return (r && Array.isArray(r.items)) ? r.items : [];
-  }).then((items) => { if (!items.length) delete B.cache["anime-req-tower-" + name]; return items; });
+    return r && Array.isArray(r.items) ? { items: r.items, note: r.note || "" } : null;
+  }).then((r) => { if (!r || !r.items.length) delete B.cache["anime-req-tower-" + name]; return r; });
+  const notReady = (note) => Object.assign(new Error(note || "Tower is getting these ready. Try again in a minute."), { tower: true });
   const towerCard = (c) => ({ id: c.id, idMal: c.idMal, titles: c.titles || [], format: c.format, year: c.year, score: c.score, malScore: c.malScore,
     episodes: c.episodes, next: c.nextEpisode, status: c.status, cover: c.cover, later: !!c.later, banner: c.banner || null, story: c.story || "" });
   const loadOwn = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a));
   const load = (a) => (a.tower
-    ? fromTower(a.tower).then((l) => (l.length ? l.map(towerCard).filter((c) => c.titles.length) : loadOwn(a)))
+    ? fromTower(a.tower).then((r) => {
+      if (!r) return loadOwn(a);
+      if (!r.items.length) throw notReady(r.note);
+      return r.items.map(towerCard).filter((c) => c.titles.length);
+    })
     : loadOwn(a)).then((l) => withMal(l.map((c) => Object.assign({}, c))));
   const loadAl = (a) => B.cached("anime-req2-" + a.key, 6 * 3600000, async () => {
     const out = [];
@@ -1437,7 +1445,8 @@ B.animeRequests = (nav, getLists, openList) => {
   const week = () => B.cached("anime-req-week", 3 * 3600000, async () => {
     // Tower keeps the calendar ready (Ben 2026-12-07: rows took long)
     const kept = await fromTower("week");
-    if (kept.length) return kept.filter((x) => x && x.card).map((x) => ({ card: towerCard(x.card), ep: x.episode, at: x.airingAt }));
+    if (kept && kept.items.length) return kept.items.filter((x) => x && x.card).map((x) => ({ card: towerCard(x.card), ep: x.episode, at: x.airingAt }));
+    if (kept) throw notReady(kept.note || "Tower is getting the calendar ready. Try again in a minute.");
     const now = Math.floor(Date.now() / 1000), out = [];
     for (let page = 1; page <= 8; page++) {
       const p = (await al(WEEK_Q, { page, from: now - 12 * 3600, to: now + 7 * 86400 })).Page;
@@ -1580,7 +1589,7 @@ B.animeRequests = (nav, getLists, openList) => {
     box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3>${B.spinner()}</section>`;
     let items;
     try { items = await load(a); } catch (e) {
-      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3><div class="wrap empty">These didn't load. ${a.src || "AniList"} may be busy. <button class="btn small" data-an-retry>Try again</button></div></section>`;
+      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3><div class="wrap empty">${esc(e && e.tower ? e.message : `These didn't load. ${a.src || "AniList"} may be busy.`)} <button class="btn small" data-an-retry>Try again</button></div></section>`;
       return;
     }
     if (!B.alive(nav) || !box.isConnected) return;
@@ -1607,7 +1616,7 @@ B.animeRequests = (nav, getLists, openList) => {
     box.innerHTML = `<section class="rowx"><h3>${title}</h3>${B.spinner()}</section>`;
     let all;
     try { all = await week(); } catch (e) {
-      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${title}</h3><div class="wrap empty">The calendar didn't load. AniList may be busy. <button class="btn small" data-an-retry>Try again</button></div></section>`;
+      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${title}</h3><div class="wrap empty">${esc(e && e.tower ? e.message : "The calendar didn't load. AniList may be busy.")} <button class="btn small" data-an-retry>Try again</button></div></section>`;
       return;
     }
     if (!B.alive(nav) || !box.isConnected) return;

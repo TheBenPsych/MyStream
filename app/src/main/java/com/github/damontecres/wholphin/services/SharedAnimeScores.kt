@@ -154,19 +154,25 @@ class SharedAnimeScores
                 null
             }
 
+        /** A Requests > Anime row as Tower has it: the JSON text of its cards, or Tower's plain note when it has none yet */
+        data class TowerAnimeList(
+            val items: String?,
+            val note: String?,
+        )
+
         /**
          * One Requests > Anime row Tower keeps ready (Ben 2026-12-07: rows took long, MyAnimeList first), as the JSON
-         * text of its cards (AnimeCard's names; the "week" list holds AnimeAiringCard). Null when Tower can't be
-         * reached quickly or hasn't made it yet.
+         * text of its cards (AnimeCard's names; the "week" list holds AnimeAiringCard). Null only when Tower can't be
+         * reached (or is too old to keep rows); when Tower answers without cards, [TowerAnimeList.note] says why.
          */
-        suspend fun requestList(name: String): String? =
+        suspend fun requestList(name: String): TowerAnimeList? =
             try {
                 withTimeoutOrNull(TOWER_LIST_WAIT_MS) {
-                    helper
-                        .getJson("/api/anime/requests?list=$name")
-                        .optJSONArray("items")
-                        ?.takeIf { it.length() > 0 }
-                        ?.toString()
+                    val answer = helper.getJson("/api/anime/requests?list=$name")
+                    TowerAnimeList(
+                        items = answer.optJSONArray("items")?.takeIf { it.length() > 0 }?.toString(),
+                        note = answer.optString("note").takeIf { it.isNotBlank() },
+                    )
                 }
             } catch (ex: CancellationException) {
                 throw ex
