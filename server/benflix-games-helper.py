@@ -2344,6 +2344,10 @@ def _anime_scores_save(table, now):
 _mal_wanted = set()
 _mal_fill_wake = threading.Event()
 MAL_FILL_GAP_S = 1.2
+# Ben 2026-12-08 (TV anime rows took a minute or more): while Tower builds the Requests > Anime rows, the background
+# score and age fill waits, so the rows get MyAnimeList's turns first (the age fill can be hundreds of questions)
+_anime_lists_building = threading.Event()
+LISTS_FIRST_MAX_S = 15 * 60
 # Ben 2026-12-07 (every anime row failed in the browser): Tower, the TVs, phones and browsers all reach MyAnimeList and
 # AniList from the same home internet address, and both sites count questions per address. Tower now leaves room for
 # the devices (a Jikan question at most every 1.6 s, AniList every 4 s) and, when a site says "slow down" (429), it
@@ -2433,6 +2437,10 @@ def _anime_mal_fill_once():
     fails = 0
     since_save = 0
     for m in todo[:600]:
+        waited = 0
+        while _anime_lists_building.is_set() and waited < LISTS_FIRST_MAX_S:
+            time.sleep(5)
+            waited += 5
         try:
             s, cover, age = _jikan_mal_score(m)
         except AnimeSiteResting:
@@ -3534,11 +3542,14 @@ def anime_lists_loop():
         pass
     time.sleep(30)
     while True:
+        _anime_lists_building.set()
         try:
             ok = _anime_lists_refresh()
         except Exception as e:  # noqa: BLE001
             _quiet.noted("helper:anime_lists", e)
             ok = False
+        finally:
+            _anime_lists_building.clear()
         # Missing lists are tried again once the sites' waits are over (at least two minutes apart), else every 10 minutes
         resting = max(_anime_rest.values()) - time.time()
         wait = 600 if ok else min(600, max(120, resting + 5))

@@ -171,11 +171,14 @@ class SharedAnimeScores
          * Ben 2026-12-08 ("can't reach Tower" on two rows): a hiccup (Tower restarting for its update) gets one
          * more try 3 seconds later before the row says Tower can't be reached.
          */
-        suspend fun requestList(name: String): TowerAnimeList? =
-            askList(name) ?: run {
-                delay(TOWER_RETRY_MS)
-                askList(name)
-            }
+        suspend fun requestList(name: String): TowerAnimeList? {
+            val started = System.currentTimeMillis()
+            askList(name)?.let { return it }
+            // A Tower that didn't answer at all in the wait gets no second wait (Ben 2026-12-08: rows took a minute)
+            if (System.currentTimeMillis() - started >= TOWER_LIST_WAIT_MS - 500) return null
+            delay(TOWER_RETRY_MS)
+            return askList(name)
+        }
 
         private suspend fun askList(name: String): TowerAnimeList? =
             try {
@@ -207,7 +210,7 @@ class SharedAnimeScores
             private const val PATH = "/api/anime/scores"
             private const val BATCH = 200
             private const val MAL_BATCH = 100
-            private const val TOWER_LIST_WAIT_MS = 8_000L
+            private const val TOWER_LIST_WAIT_MS = 6_000L
             private const val TOWER_RETRY_MS = 3_000L
         }
     }
