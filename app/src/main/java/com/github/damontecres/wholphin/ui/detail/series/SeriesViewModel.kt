@@ -25,6 +25,7 @@ import com.github.damontecres.wholphin.services.EpisodeFacts
 import com.github.damontecres.wholphin.services.ExtrasService
 import com.github.damontecres.wholphin.services.FavoriteWatchManager
 import com.github.damontecres.wholphin.services.FillerService
+import com.github.damontecres.wholphin.services.LiveChanges
 import com.github.damontecres.wholphin.services.MediaManagementService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.NextEpisode
@@ -177,6 +178,16 @@ class SeriesViewModel
                                 .takeIf { it >= 0 }
                                 ?.let { showSeasonEpisodes(it) }
                         }
+                    }
+                }
+                // Glowfin (S1): marked watched or played on another device (or this one): the page shows it at once
+                viewModelScope.launchIO {
+                    LiveChanges.changes.collect {
+                        loadProgress(series)
+                        refresh()
+                        state.value.inlineSeasonIndex
+                            .takeIf { it >= 0 }
+                            ?.let { showSeasonEpisodes(it) }
                     }
                 }
                 // Benflix: get the episode Play will start ready while the page is open

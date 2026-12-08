@@ -7,6 +7,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.AniListLibraries
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.LibraryKind
+import com.github.damontecres.wholphin.services.LiveChanges
 import com.github.damontecres.wholphin.services.NavDrawerService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.launchIO
@@ -160,6 +161,39 @@ class DoorViewModel
 
         /** Fresh copies of the shuffled rows, held back while last time's are on screen */
         private val freshShuffled = java.util.concurrent.ConcurrentHashMap<String, DoorRowData>()
+
+        /** Glowfin (S1): this page is on screen now (set by the page as it starts and stops) */
+        private var onScreen = false
+
+        /** Glowfin (S1): something changed on Jellyfin while this page wasn't on screen */
+        private var changedWhileAway = false
+
+        init {
+            // Glowfin (S1): watched marks, favourites and arrivals from any device update the rows on screen
+            viewModelScope.launch {
+                LiveChanges.changes.collect {
+                    if (loadedFor == null) return@collect
+                    if (onScreen) loadAgain() else changedWhileAway = true
+                }
+            }
+        }
+
+        /** Glowfin (S1): the page says when it comes on screen and goes away */
+        fun onScreen(shown: Boolean) {
+            onScreen = shown
+            if (shown && changedWhileAway) loadAgain()
+        }
+
+        /** Loads the rows again behind what's on screen (nothing jumps; new rows replace old ones as they come) */
+        private fun loadAgain() {
+            if (loadJob?.isActive == true) {
+                changedWhileAway = true
+                return
+            }
+            changedWhileAway = false
+            loadedAt = 0L
+            if (home) start(null) else door?.let { start(it) }
+        }
 
         /** Glowfin: starts (or refreshes) Home's rows: the same top area and rows as the doors */
         fun startHome() {

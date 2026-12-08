@@ -108,8 +108,99 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
+  # Glowfin (Ben 2026-12-08, U2 "Put back the last good version"): rebuilds the version before this one with a
+  # higher number (2N+1, new builds are 2N), so the Update page can offer "Put back 1.0.x" and Android installs it.
+  # If this fails, publishing still goes ahead without the Put back button.
+  putback:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-putback-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.prev.outputs.version }}
+    steps:
+      - name: Find the version before this one
+        id: prev
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          body=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/latest-build" --jq .body 2>/dev/null || true)
+          title=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/latest-build" --jq .name 2>/dev/null || true)
+          sha=$(echo "$body" | grep -oE '<!-- app-sha:[0-9a-f]+ -->' | head -1 | sed -E 's/.*app-sha:([0-9a-f]+).*/\1/' || true)
+          build=$(echo "$title" | grep -oE '^v1\.0\.[0-9]+$' | sed 's/^v1\.0\.//' || true)
+          if [ -z "$sha" ] || [ -z "$build" ] || [ "$sha" = "$GITHUB_SHA" ]; then
+            echo "No earlier version to put back"
+            exit 0
+          fi
+          echo "Putting back 1.0.$build (commit $sha)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "version=1.0.$build" >> "$GITHUB_OUTPUT"
+      - name: Checkout the version before
+        if: steps.prev.outputs.sha != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.prev.outputs.sha }}
+          fetch-depth: 0
+      - name: Setup
+        if: steps.prev.outputs.sha != ''
+        uses: ./.github/actions/setup
+      - name: Add spare memory
+        if: steps.prev.outputs.sha != ''
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile /swapfile || true
+          sudo fallocate -l 8G /mnt/swapfile || sudo fallocate -l 8G /swapfile
+          f=/mnt/swapfile; [ -f "$f" ] || f=/swapfile
+          sudo chmod 600 "$f" && sudo mkswap "$f" && sudo swapon "$f"
+      - name: Build the version before with a higher number
+        if: steps.prev.outputs.sha != ''
+        env:
+          BENFLIX_BUILD: ${{ steps.prev.outputs.build }}
+          RUN_NUMBER: ${{ github.run_number }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          EXTENSIONS_USERNAME: ${{ secrets.EXTENSIONS_USERNAME }}
+          EXTENSIONS_PASSWORD: ${{ secrets.EXTENSIONS_PASSWORD }}
+        run: |
+          export BENFLIX_CODE=$((RUN_NUMBER * 2 + 1))
+          # Versions made before Put back existed don't read BENFLIX_CODE yet, so teach them
+          if ! grep -q BENFLIX_CODE app/build.gradle.kts; then
+            sed -i 's/versionCode = benflixBuild ?:/versionCode = providers.environmentVariable("BENFLIX_CODE").orNull?.toIntOrNull() ?: benflixBuild ?:/' app/build.gradle.kts
+          fi
+          grep -n "versionCode" app/build.gradle.kts
+          if [ -n "$EXTENSIONS_USERNAME" ] && [ -n "$EXTENSIONS_PASSWORD" ]; then
+            export ORG_GRADLE_PROJECT_WholphinExtensionsUsername="$EXTENSIONS_USERNAME"
+            export ORG_GRADLE_PROJECT_WholphinExtensionsPassword="$EXTENSIONS_PASSWORD"
+          fi
+          ./gradlew clean assembleDefaultRelease --no-daemon
+          mkdir -p putback
+          find app/build/outputs/apk -name '*.apk' -print0 |
+            while IFS= read -r -d '' apk; do
+              abi="$(basename "$apk" .apk | grep -oE '(universal|armeabi-v7a|arm64-v8a|x86_64)$' || echo universal)"
+              if [ "$abi" = universal ]; then
+                cp "$apk" "putback/Putback-release.apk"
+              else
+                cp "$apk" "putback/Putback-release-$abi.apk"
+              fi
+            done
+          ls -l putback
+      - name: Upload the put-back APKs
+        if: steps.prev.outputs.sha != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Putback-apks
+          path: putback/*.apk
+
   publish:
-    needs: build
+    needs: [build, putback]
+    # Publishes even when the put-back build failed (just without Put back)
+    if: ${{ always() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     # Never cancel a publish halfway: a cancelled publish used to leave NO release behind
     # (the old one already deleted, the new one stuck as a hidden draft), so the
@@ -131,11 +222,22 @@ jobs:
           name: Benflix-apks
           path: out
 
+      - name: Get the put-back APKs
+        if: ${{ needs.putback.result == 'success' && needs.putback.outputs.version != '' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v5
+        with:
+          name: Putback-apks
+          path: out
+
       - name: Publish to the "latest-build" release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: 1.0.${{ github.run_number }}
+          PUTBACK_OF: ${{ needs.putback.outputs.version }}
         run: |
+          # Put back only when its files really came down
+          ls out/Putback-*.apk > /dev/null 2>&1 || PUTBACK_OF=""
           # Read the build history saved in the previous release, before it is replaced
           # (if only a hidden draft is left by an old cancelled run, its text still has the history)
           # (gh api prints the error text on a 404, so only keep its output when it worked)
@@ -182,6 +284,7 @@ jobs:
             echo
             echo "Install **Benflix.apk** on your TV or phone if you are not sure which one to pick."
             echo "<!-- app-sha:$GITHUB_SHA -->"
+            [ -n "$PUTBACK_OF" ] && echo "<!-- putback-of: $PUTBACK_OF -->"
             # Older app versions show these lines: just this build's own changes
             while IFS= read -r t; do echo "<!-- app-note:$t -->"; done < new-titles.txt
             # Newer app versions show every build newer than the one installed, each with its date
@@ -227,6 +330,11 @@ jobs:
             [ -n "$old_id" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old_id"
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$new_id" -f name="$name" > /dev/null
           done
+          # Old put-back files that this build didn't replace point at the wrong version, so remove them
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" --jq '.[] | .name + " " + (.id|tostring)' |
+            while read -r name id; do
+              case "$name" in Putback-*) [ -f "out/$name" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id" ;; esac
+            done
           # 3. point the tag at this build and update the version + "What's new" text last,
           #    so the app only sees the new version once its APK is in place
           git tag -f latest-build "$GITHUB_SHA"

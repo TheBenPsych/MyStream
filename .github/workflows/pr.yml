@@ -186,6 +186,118 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Glowfin tricky-video shelf (Ben 2026-12-08, W3): the robot's own Jellyfin, filled with short clips of the
+  # files that break players (10-bit, AV1, HDR, styled subtitles, 5.1, TrueHD, two languages). The pretend TV
+  # plays each one and checks the picture moves. Results show in the run's summary as a table.
+  # For now it only reports (never blocks a merge) while we learn what a pretend TV can play.
+  tricky-shelf:
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@v5
+        with:
+          name: robot-apk
+      - name: Make the tricky clips and start Jellyfin
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          bash tools/audit/tricky_clips.sh "$PWD/clips" 30
+          mkdir -p jf-config jf-cache
+          docker run -d --name jellyfin -p 8096:8096 \
+            -v "$PWD/jf-config:/config" -v "$PWD/jf-cache:/cache" -v "$PWD/clips:/media:ro" \
+            jellyfin/jellyfin:10.11.11
+          python3 tools/audit/tricky_server.py http://localhost:8096 "$(ls clips/*.mkv | wc -l)" shelf.json
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Set up the pretend TV
+        run: |
+          SDK=$ANDROID_HOME
+          export PATH=$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH
+          yes | sdkmanager --licenses >/dev/null || true
+          img="system-images;android-36;android-tv;x86_64"
+          ok=0
+          for attempt in 1 2 3; do
+            if sdkmanager "emulator" "platform-tools" "$img" >/dev/null; then ok=1; break; fi
+            echo "Emulator download failed (attempt $attempt), retrying"; sleep 10
+          done
+          if [ $ok != 1 ]; then
+            echo "::warning::GitHub couldn't download the pretend TV, so the tricky-video shelf was skipped (not an app problem)."
+            echo "ROBOT_SKIP=1" >> $GITHUB_ENV
+            exit 0
+          fi
+          mkdir -p "$HOME/avd"
+          echo "ANDROID_AVD_HOME=$HOME/avd" >> $GITHUB_ENV
+          export ANDROID_AVD_HOME="$HOME/avd"
+          echo no | avdmanager create avd -n robot -k "$img" -d tv_1080p -p "$HOME/avd/robot.avd" --force
+          printf 'hw.ramSize=4096\ndisk.dataPartition.size=4G\nhw.keyboard=yes\n' >> "$HOME/avd/robot.avd/config.ini"
+      - name: Play every clip on the shelf
+        if: env.ROBOT_SKIP != '1'
+        run: |
+          SDK=$ANDROID_HOME
+          export PATH=$SDK/emulator:$SDK/platform-tools:$PATH
+          adb kill-server || true
+          mkdir -p ~/.android
+          [ -f ~/.android/adbkey ] || adb keygen ~/.android/adbkey
+          export ADB_VENDOR_KEYS=~/.android/adbkey
+          adb start-server
+          booted=0
+          for attempt in 1 2 3; do
+            nohup emulator -avd robot -no-window -no-audio -no-boot-anim -gpu swangle_indirect -no-snapshot -wipe-data -camera-back none >> emulator.log 2>&1 &
+            timeout 240 adb wait-for-device || true
+            for i in $(seq 1 100); do
+              if [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then booted=1; break; fi
+              if timeout 5 adb devices | grep -q unauthorized; then adb kill-server; adb start-server; fi
+              sleep 3
+            done
+            [ $booted = 1 ] && break
+            echo "Emulator did not boot (attempt $attempt), retrying"
+            adb emu kill || true; pkill -f qemu-system || true; sleep 5
+          done
+          if [ $booted != 1 ]; then
+            echo "::warning::The pretend TV would not start, so the tricky-video shelf was skipped (not an app problem)."
+            exit 0
+          fi
+          sleep 45
+          adb shell settings put global window_animation_scale 0 || true
+          adb shell settings put global transition_animation_scale 0 || true
+          adb shell settings put global animator_duration_scale 0 || true
+          adb shell input keyevent 82 || true
+          timeout 300 adb install -r -g robot-app.apk
+          PKG=$(adb shell pm list packages | grep -o 'com.thebenpsych.benflix[a-z.]*' | head -1)
+          set +e
+          # 10.0.2.2 is the robot's own computer as the pretend TV sees it
+          SHELF=shelf.json AUDIT_SERVER=http://10.0.2.2:8096 AUDIT_USER=demo timeout 1500 python3 tools/audit/drive.py tv "$PKG" results/shelf
+          rc=$?
+          set -e
+          if [ $rc = 3 ]; then
+            echo "::error::Glowfin crashed playing a tricky video. The crash is printed above."
+            exit 1
+          fi
+          if [ $rc = 4 ]; then
+            echo "::error::A tricky video opened but didn't play. See the table in the run summary."
+            exit 1
+          fi
+          if [ $rc != 0 ]; then
+            echo "::warning::The shelf robot stopped early (code $rc) without seeing a crash."
+          fi
+      - name: Jellyfin's log
+        if: always()
+        run: docker logs jellyfin 2>&1 | grep -iE "error|ffmpeg|transcod" | tail -80 || true
+      - name: Save screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tricky-shelf
+          path: results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Android's own checker. It looks for code that would crash on older Android
   # versions (Android 9 TVs, Android 11 TVs) and other common mistakes.
   # It only reports for now, so old warnings don't block a build.

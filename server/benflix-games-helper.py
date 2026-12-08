@@ -1800,6 +1800,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/anime/requests":
                 # Requests > Anime rows Tower keeps ready (Ben 2026-12-07: rows took long, MyAnimeList first)
                 return self.send(200, anime_lists_get(query))
+            if method == "GET" and path == "/api/have":
+                # Glowfin (Ben 2026-12-08, S2): ONE "do we have it?" list for the app, the browser and Requests
+                return self.send(200, have_list(token, user_id))
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
                 return self.send(200, anime_tmdb(query))
@@ -3022,6 +3025,67 @@ def anime_lists_get(query):
         else:
             note = "Tower is getting these ready. Try again in a minute."
     return {"at": have.get("at", 0), "src": have.get("src", ""), "label": have.get("label", ""), "items": items, "note": note}
+
+
+# Glowfin (Ben 2026-12-08, S2 "one do-we-have-it list"): what's on Glowfin used to be worked out in five places
+# (anime rows, title pages, famous lists, music, the browser's Requests), each with its own ids, so one could say
+# "ask for it" while another said "Watch now" (Sword Art Online Ordinal Scale). Tower now answers it once per person
+# (their own Jellyfin view, so Kids and library limits count) by every id: TMDB, IMDb, TVDB, and MyAnimeList /
+# AniList for anime, plus anime movies moved into their show's Specials. Kept 2 minutes, then asked again.
+HAVE_KEEP_S = 120
+_have = {}
+_have_lock = threading.Lock()
+
+
+def have_list(token, user_id):
+    """GET /api/have -> {"at", "tmdb": {"movie:123": jellyfin id, "tv:456": ...}, "imdb": {"tt1": id}, "tvdb": {"81189": id},
+    "mal": {"5114": "tv:31910"}, "anilist": {...}} for the person asking"""
+    with _have_lock:
+        kept = _have.get(user_id)
+        if kept and time.time() - kept["at"] < HAVE_KEEP_S:
+            return kept
+    q = urllib.parse.urlencode({"Recursive": "true", "IncludeItemTypes": "Movie,Series", "Fields": "ProviderIds",
+                                "EnableImages": "false", "EnableUserData": "false", "EnableTotalRecordCount": "false"})
+    status, data, _ = jellyfin_call("GET", f"/Users/{user_id}/Items?{q}", token=token, device_id="benflix-helper")
+    if status != 200:
+        if kept:
+            return kept
+        raise HelperError(502, "Jellyfin didn't say what's on Glowfin just now. Try again in a moment.")
+    tmdb, imdb, tvdb = {}, {}, {}
+    for it in json.loads(data or b"{}").get("Items") or []:
+        ids = {str(k).lower(): str(v) for k, v in (it.get("ProviderIds") or {}).items() if v}
+        kind = "movie" if it.get("Type") == "Movie" else "tv"
+        if ids.get("tmdb", "").isdigit():
+            tmdb.setdefault(f"{kind}:{ids['tmdb']}", it.get("Id"))
+        if ids.get("imdb", "").startswith("tt"):
+            imdb.setdefault(ids["imdb"], it.get("Id"))
+        if kind == "tv" and ids.get("tvdb", "").isdigit():
+            tvdb.setdefault(ids["tvdb"], it.get("Id"))
+    # Anime movies Tower moved into their show's Specials are still here (as an episode now)
+    if specials is not None:
+        try:
+            _st, moved = specials.route("GET", "/api/specials/moved", {}, None, False, False)
+            for t, jid in ((moved or {}).get("items") or {}).items():
+                if str(t).isdigit():
+                    tmdb.setdefault(f"movie:{t}", jid)
+        except Exception as e:  # noqa: BLE001 - the rest of the list still counts
+            _quiet.noted("helper:have_list moved", e)
+    # MyAnimeList (first) and AniList numbers of every anime that's here, from the same table the Anime tab uses
+    mal, anilist = {}, {}
+    try:
+        table = _anime_ids_load()
+        for src, out in ((table.get("mal") or {}, mal), (table.get("al") or {}, anilist)):
+            for aid, key in src.items():
+                if key in tmdb:
+                    out[aid] = key
+    except Exception as e:  # noqa: BLE001 - names still work for anime without the table
+        _quiet.noted("helper:have_list anime", e)
+    answer = {"at": time.time(), "tmdb": tmdb, "imdb": imdb, "tvdb": tvdb, "mal": mal, "anilist": anilist}
+    with _have_lock:
+        _have[user_id] = answer
+        for old in [u for u, v in _have.items() if time.time() - v["at"] > 3600]:
+            _have.pop(old, None)
+    return answer
 
 
 def anime_tmdb(query):

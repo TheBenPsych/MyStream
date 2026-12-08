@@ -90,6 +90,10 @@ class UpdateChecker
 
             private val NOTE_REGEX = Regex("<!-- app-note:(.+) -->")
 
+            /** Glowfin (U2): the files of the version before, rebuilt to install over the newest ("Put back") */
+            const val PUT_BACK_ASSET_NAME = "Putback"
+            private val PUT_BACK_REGEX = Regex("<!-- putback-of: ([0-9.]+) -->")
+
             val ACTIVE = BuildConfig.UPDATING_ENABLED
 
             /** The version the "New update ready" tip last showed for, and when */
@@ -248,7 +252,21 @@ class UpdateChecker
                                 emptyList()
                             }
                         val changes = if (body.isNotNullOrBlank()) parseReleaseChanges(body) else emptyList()
-                        return@use Release(version, downloadUrl, publishedAt, body, notes, changes)
+                        val putBackUrl =
+                            result.jsonObject["assets"]
+                                ?.jsonArray
+                                ?.let { assets -> getDownloadUrl(assets, BuildConfig.DEBUG, name = PUT_BACK_ASSET_NAME) }
+                        val putBackOf = body?.let { PUT_BACK_REGEX.find(it)?.groupValues?.get(1) }
+                        return@use Release(
+                            version,
+                            downloadUrl,
+                            publishedAt,
+                            body,
+                            notes,
+                            changes,
+                            putBackUrl = putBackUrl,
+                            putBackOf = putBackOf,
+                        )
                     } else {
                         Timber.w("Update version parsing failed. name=$name")
                     }
@@ -530,6 +548,33 @@ class UpdateChecker
                 Timber.w(ex, "Couldn't clear the cache folder")
             }
         }
+
+        /**
+         * Glowfin (Ben 2026-12-08, U2 "Put back the last good version"): downloads the version before the newest,
+         * rebuilt with a higher number so Android installs it over the newest. Not kept as the ready update.
+         */
+        suspend fun downloadPutBack(
+            release: Release,
+            callback: DownloadCallback,
+        ): Uri =
+            withContext(WholphinDispatchers.IO) {
+                val url = release.putBackUrl ?: throw IOException("There's no earlier version to put back")
+                downloadLock.withLock {
+                    clearReady()
+                    downloading = true
+                    try {
+                        downloadReleaseFile(release.copy(downloadUrl = url), callback)
+                    } catch (ex: IOException) {
+                        if (isOutOfSpace(ex)) {
+                            cleanup()
+                            throw NotEnoughRoomException(freeBytes(), updateRoomNeeded(-1L), ex)
+                        }
+                        throw ex
+                    } finally {
+                        downloading = false
+                    }
+                }
+            }
 
         /** Throw away the downloaded update, so the next Install now downloads a fresh copy */
         fun discardDownload() {
@@ -819,6 +864,10 @@ data class Release(
     val notes: List<String>,
     /** Every recent build's changes (newest first), so the app can show just what's new since the installed version */
     val changes: List<ReleaseChange> = emptyList(),
+    /** Glowfin (U2): the version before this one, rebuilt so it installs over this one ("Put back"), when there is one */
+    val putBackUrl: String? = null,
+    /** Glowfin (U2): which version [putBackUrl] is, like "1.0.812" */
+    val putBackOf: String? = null,
 ) {
     /**
      * The changes newer than [installed], grouped by build, newest build first.
@@ -927,26 +976,27 @@ fun getDownloadUrl(
     assets: JsonArray,
     debug: Boolean,
     supportedABIs: List<String> = Build.SUPPORTED_ABIS.toList(),
+    name: String = ASSET_NAME,
 ): String? {
     val abiSuffix = supportedABIs.firstOrNull().let { if (it != null) "-$it" else "" }
     val releaseSuffix = if (debug) "-debug" else "-release"
     val preferredNames =
         buildList {
-            add("$ASSET_NAME${releaseSuffix}$abiSuffix.apk")
-            add("$ASSET_NAME$releaseSuffix.apk")
+            add("$name${releaseSuffix}$abiSuffix.apk")
+            add("$name$releaseSuffix.apk")
             if (!debug) {
                 if (abiSuffix.isNotNullOrBlank()) {
-                    add("$ASSET_NAME$abiSuffix.apk")
+                    add("$name$abiSuffix.apk")
                 }
-                add("$ASSET_NAME.apk")
+                add("$name.apk")
             }
         }
     var preferredAsset: JsonObject? = null
-    outer@ for (name in preferredNames) {
+    outer@ for (wanted in preferredNames) {
         for (asset in assets) {
             val assetName =
                 asset.jsonObject["name"]?.jsonPrimitive?.contentOrNull
-            if (name == assetName) {
+            if (wanted == assetName) {
                 preferredAsset = asset.jsonObject
                 break@outer
             }

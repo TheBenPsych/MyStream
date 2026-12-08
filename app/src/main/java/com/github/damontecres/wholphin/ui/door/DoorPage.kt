@@ -105,7 +105,8 @@ fun DoorPage(
     LaunchedEffect(Unit) { onClearBackdrop() }
     LifecycleStartEffect(door) {
         viewModel.start(door)
-        onStopOrDispose { }
+        viewModel.onScreen(true)
+        onStopOrDispose { viewModel.onScreen(false) }
     }
     val state by viewModel.state.collectAsState()
     // Opening from Home: the door colour waits for the top row (or the empty message), then fades onto the page
