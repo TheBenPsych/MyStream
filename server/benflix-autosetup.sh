@@ -33,6 +33,18 @@ note() {
 rm -rf "$TMP"
 mkdir -p "$TMP"
 
+# This check keeps itself current too (Ben 2026-12-08): a newer copy on GitHub replaces the one on the USB stick
+# and runs straight away, so a fix to the update rules never needs the setup command typed by hand.
+if [ -z "$BENFLIX_AUTOSETUP_FRESH" ] && curl -fsSL -m 60 "$RAW/benflix-autosetup.sh" -o "$TMP/autosetup-new.sh" &&
+  grep -q "keeps Tower's helper up to date" "$TMP/autosetup-new.sh" && bash -n "$TMP/autosetup-new.sh" &&
+  ! cmp -s "$TMP/autosetup-new.sh" "$0"; then
+  if cp "$TMP/autosetup-new.sh" "$0.new" && mv "$0.new" "$0"; then
+    note "The hourly update check updated itself"
+    exec 9>&-
+    BENFLIX_AUTOSETUP_FRESH=1 exec /bin/bash "$0"
+  fi
+fi
+
 # Recyclarr (Sonarr and Radarr scoring, Ben 2026-11-16): new settings on GitHub are synced straight away.
 # A sync only changes download scores, so it never bothers anyone watching and doesn't wait.
 RC=/mnt/user/appdata/recyclarr
@@ -105,17 +117,29 @@ else
     fi
   done
 fi
-[ -n "$why" ] || exit 0
+[ -n "$why" ] || { rm -f "$APP/update-waiting-since"; exit 0; }
 
-# Never while someone is watching or using Benflix: try again next hour
+# Never while someone is watching: try again next hour. But a TV, phone or browser left open keeps talking to
+# the helper all day, so "Glowfin was used" alone can't hold an update back for ever (Ben 2026-12-08: Tower
+# skipped every update for a whole day). After 3 hours of waiting the update goes in anyway, as long as nothing
+# is playing in Jellyfin; the helper restarts in a few seconds and the apps carry on.
+WAITED=$APP/update-waiting-since
+[ -f "$WAITED" ] || date +%s >"$WAITED"
+waited=$(($(date +%s) - $(cat "$WAITED" 2>/dev/null || date +%s)))
+long=""
+[ "$waited" -ge 10800 ] && long="yes"
 answer=$(curl -fs -m 20 http://127.0.0.1:8097/busy 2>/dev/null)
 if [ -n "$answer" ]; then
   if ! echo "$answer" | grep -q '"busy": false'; then
-    note "Update waiting: $(echo "$answer" | sed -n 's/.*"why": "\([^"]*\)".*/\1/p')"
-    exit 0
+    why_busy=$(echo "$answer" | sed -n 's/.*"why": "\([^"]*\)".*/\1/p')
+    if [ -z "$long" ] || echo "$why_busy" | grep -q "playing"; then
+      note "Update waiting: $why_busy"
+      exit 0
+    fi
+    note "Waited $((waited / 3600)) hours ($why_busy), but nothing is playing, so updating now"
   fi
   # Jellyfin couldn't be asked (Ben hasn't opened Benflix since Tower started): only in the middle of the night
-  if echo "$answer" | grep -q '"jellyfin": false'; then
+  if [ -z "$long" ] && echo "$answer" | grep -q '"jellyfin": false'; then
     hour=$(date +%-H)
     if [ "$hour" -lt 3 ] || [ "$hour" -ge 6 ]; then
       note "Update waiting for the night (can't see if anyone is watching)"
@@ -125,11 +149,12 @@ if [ -n "$answer" ]; then
 elif curl -fs -m 10 http://127.0.0.1:8097/health >/dev/null 2>&1; then
   # An older helper that can't say yet: only in the middle of the night
   hour=$(date +%-H)
-  if [ "$hour" -lt 3 ] || [ "$hour" -ge 6 ]; then
+  if [ -z "$long" ] && { [ "$hour" -lt 3 ] || [ "$hour" -ge 6 ]; }; then
     note "Update waiting for the night"
     exit 0
   fi
 fi
+rm -f "$WAITED"
 
 note "Updating Tower's helper ($why)"
 if bash "$TMP/setup.sh" </dev/null >"$APP/autosetup-last.txt" 2>&1; then
