@@ -2439,7 +2439,7 @@ def anime_mal_get(query):
 # on Glowfin. Order: Top airing (MAL's ranking of what's airing now), then this season's most watched, then MAL's
 # all-time top. AniList trending is the backup when MyAnimeList can't be reached.
 ANIME_TOP_FILE = os.path.join(SAVES, ".benflix", "anime-top.json")
-ANIME_TOP_KEEP_S = 6 * 3600
+ANIME_TOP_KEEP_S = 24 * 3600  # Ben 2026-12-07: once a day is plenty for a Top 10
 _anime_top = {"at": 0, "src": "", "items": []}
 _anime_top_lock = threading.Lock()
 _anime_top_wake = threading.Event()
@@ -2918,8 +2918,15 @@ def _anime_lists_save():
         _quiet.noted("helper:anime_lists_save", _qe)
 
 
+# How long each row is kept before Tower rebuilds it (Ben 2026-12-07: "only update the top 10 like maybe once a day
+# or week and it would be fine"): Top 10s, trending and seasons once a day, the calendar twice a day, the rest weekly
+_ANIME_DAILY = ("season-now", "season-last", "season-next", "top", "trending-mal", "trending-anilist")
+
+
 def _anime_list_keep(name):
-    return ANIME_WEEK_KEEP_S if name == "week" else ANIME_LISTS_KEEP_S
+    if name == "week":
+        return 12 * 3600
+    return 24 * 3600 if name in _ANIME_DAILY else 7 * 24 * 3600
 
 
 def _anime_lists_refresh(force=False):
