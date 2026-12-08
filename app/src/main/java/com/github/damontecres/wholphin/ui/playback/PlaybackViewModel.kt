@@ -40,6 +40,7 @@ import com.github.damontecres.wholphin.preferences.SkipSegmentBehavior
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.AniSkipMatch
 import com.github.damontecres.wholphin.services.AniSkipService
+import com.github.damontecres.wholphin.services.AutoProblems
 import com.github.damontecres.wholphin.services.BenflixBedtime
 import com.github.damontecres.wholphin.services.BenflixKidsLog
 import com.github.damontecres.wholphin.services.BenflixMobileData
@@ -309,6 +310,7 @@ class PlaybackViewModel
                 scope = viewModelScope,
                 player = { if (this::player.isInitialized) player as? ExoPlayer else null },
                 onNotice = { text ->
+                    AutoProblems.note(AutoProblems.FIXER, "Picture check: $text")
                     if (state.value.notice == null) showNotice(PlayerNotice(title = text, autoHideMs = 4_000L))
                 },
             )
@@ -327,6 +329,7 @@ class PlaybackViewModel
                 },
                 onConvertSound = { fullConvert -> convertSoundOnServer(fullConvert) },
                 onNotice = { text ->
+                    AutoProblems.note(AutoProblems.FIXER, "Sound check: $text")
                     if (state.value.notice == null) showNotice(PlayerNotice(title = text, autoHideMs = 5_000L))
                 },
                 fromServerStream = {
@@ -2302,6 +2305,13 @@ class PlaybackViewModel
         override fun onPlayerError(error: PlaybackException) {
             Timber.e(error, "Playback error")
             if (stuckGaveUp) return
+            // Glowfin (W2): listed on Server > Health > Glowfin problems
+            AutoProblems.note(
+                AutoProblems.FAIL,
+                "${error.errorCodeName} (${state.value.currentPlayback
+                    ?.playMethod
+                    ?.serialName ?: "not started"})",
+            )
             // Benflix "Pause live TV": paused longer than the channel keeps, so carry on from live
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                 viewModelScope.launch(WholphinDispatchers.Main + ExceptionHandler()) {

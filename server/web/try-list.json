@@ -1,6 +1,8 @@
 {
   "about": "Things that went in without being tried on a real screen. Whoever ships something untested adds a line here (newest first) and it shows on Server > Overview as 'Try these on a real screen'. Remove a line once it is old news.",
   "items": [
+    {"id": "fifteen-second-rule", "title": "A video that loads too long says why after 5 seconds, and at 15 seconds switches to Tower's converted copy by itself (no more long spinners)", "where": "TV, phone or browser · play something big while Tower is busy", "date": "Dec 8"},
+    {"id": "glowfin-problems-card", "title": "Crashes and playback problems arrive by themselves on Server > Health > Glowfin problems (no more crash pop-up)", "where": "TV, phone or browser · Server > Health > Glowfin problems", "date": "Dec 8"},
     {"id": "anime-list-mal-import", "title": "Anime list: one line in Settings > You with MyAnimeList first and AniList inside it; Bring in what I've watched marks episodes watched from your MyAnimeList list", "where": "TV or phone · Settings > You > Anime list (sign in to MyAnimeList on the phone first)", "date": "Dec 7"},
     {"id": "guess-the-movie-mixed", "title": "Guess the movie: ten rounds that take turns between a blurry picture, clues, a poster under flipping tiles and a real scene (Movie riddle, Poster puzzle and Scene by scene are gone)", "where": "TV, phone and browser · Games > Puzzles > Guess the movie", "date": "Dec 7"},
     {"id": "removed-dec-7", "title": "Removed: December year pop-up (Me page button stays), My birthday, Late-night look, Trailer shuffle, Record and the Recording schedule in Live TV, photo albums and slideshows, the 6 early arcade games", "where": "TV and phone · Settings > You and Look, Live TV guide, Games", "date": "Dec 7"},

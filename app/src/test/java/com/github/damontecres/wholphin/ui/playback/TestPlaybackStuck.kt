@@ -10,11 +10,13 @@ class TestPlaybackStuck {
         waitingOnDecoder: Boolean = false,
         started: Boolean = false,
         live: Boolean = false,
-    ) = decideStuck(loadingForMs, loadedAheadMs, waitingOnDecoder, started, live)
+        converted: Boolean = false,
+    ) = decideStuck(loadingForMs, loadedAheadMs, waitingOnDecoder, started, live, converted)
 
     @Test
     fun `A normal short load is fine`() {
         Assert.assertEquals(StuckReason.NONE, decide(loadingForMs = 6_000, loadedAheadMs = 20_000, waitingOnDecoder = true))
+        Assert.assertEquals(StuckReason.NONE, decide(loadingForMs = 14_000))
     }
 
     @Test
@@ -28,18 +30,38 @@ class TestPlaybackStuck {
     }
 
     @Test
-    fun `Slow loading with nothing loaded yet is left alone`() {
-        Assert.assertEquals(StuckReason.NONE, decide(loadingForMs = 45_000, loadedAheadMs = 500))
+    fun `15 seconds straight from the file switches to the converted copy`() {
+        Assert.assertEquals(StuckReason.SLOW, decide(loadingForMs = 15_000, loadedAheadMs = 500))
+        Assert.assertEquals(StuckReason.SLOW, decide(loadingForMs = 16_000, started = true))
     }
 
     @Test
-    fun `Never starting at all is called out in the end`() {
-        Assert.assertEquals(StuckReason.UNKNOWN, decide(loadingForMs = 95_000))
+    fun `An already converted video is not switched again`() {
+        Assert.assertEquals(StuckReason.NONE, decide(loadingForMs = 30_000, converted = true))
+        Assert.assertEquals(StuckReason.UNKNOWN, decide(loadingForMs = 46_000, converted = true))
+        Assert.assertEquals(StuckReason.NONE, decide(loadingForMs = 95_000, converted = true, started = true))
     }
 
     @Test
-    fun `Live channels and videos that already played are not called out for loading alone`() {
+    fun `Live channels are not called out for loading alone`() {
         Assert.assertEquals(StuckReason.NONE, decide(loadingForMs = 95_000, live = true))
-        Assert.assertEquals(StuckReason.NONE, decide(loadingForMs = 95_000, started = true))
+    }
+
+    @Test
+    fun `The player says what it waits on after 5 seconds`() {
+        Assert.assertNull(stuckWords(4_000, 0, false, live = false, converted = false))
+        Assert.assertEquals(
+            "Still waiting on Tower",
+            stuckWords(6_000, 0, false, live = false, converted = false)?.first,
+        )
+        Assert.assertEquals(
+            "Your TV's player isn't answering yet",
+            stuckWords(6_000, 0, true, live = false, converted = false)?.first,
+        )
+        Assert.assertEquals(
+            "Tower is still converting this",
+            stuckWords(6_000, 0, false, live = false, converted = true)?.first,
+        )
+        Assert.assertEquals("Waiting on the channel", stuckWords(6_000, 0, false, live = true, converted = false)?.first)
     }
 }

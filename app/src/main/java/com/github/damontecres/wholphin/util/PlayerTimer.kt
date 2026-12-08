@@ -41,8 +41,16 @@ object PlayerTimer {
         loadAt = 0L
         if (start > 0L) {
             add(context, START, now() - start)
+            val took = now() - start
             com.github.damontecres.wholphin.services.SpeedReport
-                .note(com.github.damontecres.wholphin.services.SpeedReport.PLAY, now() - start)
+                .note(com.github.damontecres.wholphin.services.SpeedReport.PLAY, took)
+            // Glowfin (W2): a start this slow is listed on Server > Health > Glowfin problems
+            if (took >= com.github.damontecres.wholphin.services.AutoProblems.SLOW_MS) {
+                com.github.damontecres.wholphin.services.AutoProblems.note(
+                    com.github.damontecres.wholphin.services.AutoProblems.SLOW,
+                    "Took ${took / 1000} s from Play to picture",
+                )
+            }
         }
     }
 

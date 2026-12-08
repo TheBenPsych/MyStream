@@ -11,7 +11,6 @@ import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
 import org.acra.ACRA
 import org.acra.ReportField
-import org.acra.config.dialog
 import org.acra.data.StringFormat
 import org.acra.ktx.initAcra
 import org.jellyfin.sdk.Jellyfin
@@ -128,16 +127,8 @@ class WholphinApplication :
                     ReportField.USER_COMMENT,
                     ReportField.USER_CRASH_DATE,
                 )
-            dialog {
-                text =
-                    "Glowfin has crashed! Would you like to " +
-                    "send a crash report to Tower?"
-                title = "Glowfin crash report"
-                positiveButtonText = "Send"
-                negativeButtonText = "Do not send"
-            }
-            reportSendFailureToast = "Crash report failed to send"
-            reportSendSuccessToast = "Sent crash report!"
+            // Glowfin (Ben 2026-12-08, W1): crash reports go to Tower by themselves. The "Glowfin has crashed! Send
+            // a crash report?" box was easy to skip on a remote (Tower never got one) and broke the no pop-ups rule.
         }
         ACRA.errorReporter.putCustomData("SDK_INT", Build.VERSION.SDK_INT.toString())
         // Benflix: an old copy left running after an update starts fresh instead of crashing

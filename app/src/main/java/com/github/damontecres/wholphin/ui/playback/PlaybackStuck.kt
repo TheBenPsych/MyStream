@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.github.damontecres.wholphin.services.AutoProblems
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.LoadingState
@@ -35,10 +36,17 @@ import java.util.UUID
  * This keeps an eye on the loading circle. When it has been going far too long it starts the video
  * again once with a brand new player, and if that loads for ever too it says so in plain words
  * (see [StuckPlayerException]) instead of leaving the circle spinning.
+ *
+ * Glowfin (Ben 2026-12-08, P1 "never more than 15 seconds without an answer"): after 5 seconds of loading the
+ * player says what it is waiting on, and at 15 seconds a video playing straight from the file switches to Tower's
+ * converted copy by itself (like Plex and Infuse do), instead of spinning for up to a minute and a half.
  */
 enum class StuckReason {
     /** Loading normally (or playing) */
     NONE,
+
+    /** Loading too long straight from the file: switch to Tower's converted copy */
+    SLOW,
 
     /** Video is loaded and waiting, or the player is waiting on the TV's decoder, and nothing comes out */
     DECODER,
@@ -60,6 +68,7 @@ class StuckPlayerException(
  * @param waitingOnDecoder the player has been found waiting inside the TV's decoder on every recent look
  * @param started this video has shown a picture before
  * @param live a live TV channel (these may take long to start, and never have much loaded ahead)
+ * @param converted Tower is already converting this video (there's no lighter copy to switch to)
  */
 fun decideStuck(
     loadingForMs: Long,
@@ -67,13 +76,48 @@ fun decideStuck(
     waitingOnDecoder: Boolean,
     started: Boolean,
     live: Boolean,
+    converted: Boolean = false,
 ): StuckReason =
     when {
         loadingForMs < STUCK_AFTER_MS -> StuckReason.NONE
         waitingOnDecoder -> StuckReason.DECODER
         loadedAheadMs >= STUCK_LOADED_AHEAD_MS -> StuckReason.DECODER
+        !live && !converted -> StuckReason.SLOW
         !started && !live && loadingForMs >= STUCK_NEVER_STARTED_MS -> StuckReason.UNKNOWN
         else -> StuckReason.NONE
+    }
+
+/**
+ * Pure decision, so it can be unit tested: the line the player shows once loading has gone on for
+ * [STUCK_SAY_WHY_MS], saying what it is waiting on. Null when it's too soon to say anything.
+ */
+fun stuckWords(
+    loadingForMs: Long,
+    loadedAheadMs: Long,
+    waitingOnDecoder: Boolean,
+    live: Boolean,
+    converted: Boolean,
+): Pair<String, String?>? =
+    when {
+        loadingForMs < STUCK_SAY_WHY_MS -> {
+            null
+        }
+
+        waitingOnDecoder || loadedAheadMs >= STUCK_LOADED_AHEAD_MS -> {
+            "Your TV's player isn't answering yet" to "If it doesn't start soon, Glowfin starts it again by itself."
+        }
+
+        live -> {
+            "Waiting on the channel" to null
+        }
+
+        converted -> {
+            "Tower is still converting this" to "It may take a moment to start."
+        }
+
+        else -> {
+            "Still waiting on Tower" to "If it isn't playing in a few seconds, Glowfin switches to Tower's converted copy."
+        }
     }
 
 /** Where the player's own worker is right now (it is the one that talks to the TV's decoder) */
@@ -94,6 +138,7 @@ internal fun PlaybackViewModel.watchForStuckPlayer(): Job =
         var loadingSince = 0L
         var watchedItem: UUID? = null
         var decoderLooks = 0
+        var saidWhyAt = -1L
         while (isActive) {
             delay(STUCK_LOOK_EVERY_MS)
             if (exo.isReleased || player !== exo || stuckGaveUp) return@launch
@@ -117,13 +162,29 @@ internal fun PlaybackViewModel.watchForStuckPlayer(): Job =
             if (lastSeekAt > loadingSince) loadingSince = lastSeekAt
             val stack = playbackThreadStack(exo)
             decoderLooks = if (inDecoder(stack)) decoderLooks + 1 else 0
+            val live = playback.item.type == BaseItemKind.TV_CHANNEL
+            val converted = playback.playMethod == PlayMethod.TRANSCODE
+            if (saidWhyAt != loadingSince && state.value.notice == null) {
+                stuckWords(
+                    loadingForMs = now - loadingSince,
+                    loadedAheadMs = exo.totalBufferedDuration,
+                    waitingOnDecoder = decoderLooks > 0,
+                    live = live,
+                    converted = converted,
+                )?.let { (title, message) ->
+                    saidWhyAt = loadingSince
+                    // "busy" notes go away by themselves as soon as the picture moves again
+                    showNotice(PlayerNotice(title = title, message = message, autoHideMs = 20_000L, busy = true))
+                }
+            }
             val reason =
                 decideStuck(
                     loadingForMs = now - loadingSince,
                     loadedAheadMs = exo.totalBufferedDuration,
                     waitingOnDecoder = decoderLooks >= DECODER_LOOKS,
                     started = firstReadyAt != 0L,
-                    live = playback.item.type == BaseItemKind.TV_CHANNEL,
+                    live = live,
+                    converted = converted,
                 )
             if (reason == StuckReason.NONE) continue
             Timber.w(
@@ -157,9 +218,29 @@ private fun PlaybackViewModel.onStuckPlayer(
         return
     }
     stuckRetryFor = itemNow
+    val toConverted = reason == StuckReason.SLOW
+    // Glowfin (W2): listed on Server > Health > Glowfin problems
+    AutoProblems.note(
+        if (toConverted) AutoProblems.FALLBACK else AutoProblems.STUCK,
+        if (toConverted) {
+            "Loaded too long (${playback.playMethod.serialName}), switched to Tower's converted copy"
+        } else {
+            "Player stuck ($reason, ${playback.playMethod.serialName}), started again"
+        },
+    )
     // Its own job: making the new player cancels the job this was called from
     viewModelScope.launch(WholphinDispatchers.Main + ExceptionHandler()) {
-        showToast(context, "Still loading, so Glowfin is starting it again", Toast.LENGTH_SHORT)
+        if (toConverted) {
+            showNotice(
+                PlayerNotice(
+                    title = "Switched to Tower's converted copy so it starts",
+                    autoHideMs = 6_000L,
+                    busy = true,
+                ),
+            )
+        } else {
+            showToast(context, "Still loading, so Glowfin is starting it again", Toast.LENGTH_SHORT)
+        }
         val positionMs = exo.currentPosition.coerceAtLeast(0L)
         val video = playback.mediaSourceInfo.mediaStreams?.firstOrNull { it.type == MediaStreamType.VIDEO }
         withContext(WholphinDispatchers.IO) {
@@ -182,22 +263,25 @@ private fun PlaybackViewModel.onStuckPlayer(
             audioIndex = playback.audioIndex,
             subtitleIndex = playback.subtitleIndex,
             positionMs = positionMs,
-            enableDirectPlay = playback.playMethod == PlayMethod.DIRECT_PLAY,
-            enableDirectStream = playback.playMethod != PlayMethod.TRANSCODE,
+            enableDirectPlay = !toConverted && playback.playMethod == PlayMethod.DIRECT_PLAY,
+            enableDirectStream = !toConverted && playback.playMethod != PlayMethod.TRANSCODE,
         )
         player.prepare()
         player.play()
     }
 }
 
-/** Loading this long without a break is never normal: a slow connection gives an error well before */
-internal const val STUCK_AFTER_MS = 20_000L
+/** Loading this long, the player says what it is waiting on (P1) */
+internal const val STUCK_SAY_WHY_MS = 5_000L
+
+/** Loading this long without a break gets an answer: Tower's converted copy, or a new player (P1, was 20 s) */
+internal const val STUCK_AFTER_MS = 15_000L
 
 /** This much video loaded and still nothing on screen means the TV isn't showing what it is given */
 internal const val STUCK_LOADED_AHEAD_MS = 8_000L
 
-/** Never started at all, and nothing above explains it */
-internal const val STUCK_NEVER_STARTED_MS = 90_000L
+/** Never started at all, even as Tower's converted copy, and nothing above explains it (P1, was 90 s) */
+internal const val STUCK_NEVER_STARTED_MS = 45_000L
 private const val STUCK_LOOK_EVERY_MS = 3_000L
 
 /** Looks in a row that must find the player waiting on the TV's decoder (it normally answers at once) */

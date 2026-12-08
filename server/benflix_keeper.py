@@ -1270,7 +1270,102 @@ def _speed_card():
     }
 
 
-CARDS = {"jobs": _jobs_card, "backup": _backup_card, "away": _away_card, "try": _try_card, "fixlist": _fix_card, "addons": _addons_card, "convert": _convert_card, "jellyfin": _jellyfin_card, "speed": _speed_card}
+# Glowfin (Ben 2026-12-08, W1 + W2): crashes and playback problems each TV, phone and browser sends by itself, kept
+# 30 days and shown on Server > Health > Glowfin problems, so a problem is seen before anyone has to report it.
+PROBLEM_KEEP_DAYS = 30
+PROBLEM_KINDS = {
+    "crash": "Glowfin crashed",
+    "fail": "A video hit an error",
+    "stuck": "The player got stuck",
+    "fallback": "Switched to Tower's converted copy",
+    "fixer": "A player check stepped in",
+    "slow": "Slow to start",
+}
+_problem_lock = threading.Lock()
+
+
+def _clean(value, limit):
+    return re.sub(r"[^\w .,:;()'/%+#&!?=-]", "", str(value or ""))[:limit]
+
+
+def note_problem(body, who=""):
+    kind = str(body.get("kind") or "")
+    if kind not in PROBLEM_KINDS:
+        return {"ok": False}
+    detail = str(body.get("detail") or "")
+    # A crash keeps its first lines (what went wrong and where); everything else is one short line
+    if kind == "crash":
+        detail = "\n".join(_clean(x, 200) for x in detail.splitlines()[:12])[:1500]
+    else:
+        detail = _clean(detail, 300)
+    row = {
+        "at": time.time(),
+        "kind": kind,
+        "what": _clean(body.get("what"), 80),
+        "detail": detail,
+        "device": _clean(body.get("device") or "A screen", 40) or "A screen",
+        "version": _clean(body.get("version"), 30),
+        "who": str(who)[:30],
+    }
+    now = row["at"]
+    with _problem_lock:
+        log_ = [x for x in _read("problems.json", []) if now - x.get("at", 0) < PROBLEM_KEEP_DAYS * 86400]
+        log_.append(row)
+        _write("problems.json", log_[-2000:])
+    return {"ok": True}
+
+
+def problems_list(days=7):
+    """Every problem of the last few days, newest first (for the card and for Claude's Fix list)"""
+    now = time.time()
+    return sorted(
+        (x for x in _read("problems.json", []) if now - x.get("at", 0) < days * 86400),
+        key=lambda x: -x.get("at", 0),
+    )
+
+
+def _apphealth_card():
+    week = problems_list(7)
+    now = time.time()
+    plays = [x for x in _read("speed.json", []) if x.get("kind") == "play" and now - x.get("at", 0) < 7 * 86400]
+    crashes = [x for x in week if x["kind"] == "crash"]
+    fails = [x for x in week if x["kind"] in ("fail", "stuck")]
+    rows = []
+    # Plays that started, against plays that hit trouble, per screen
+    for d in sorted({x.get("device") for x in plays} | {x.get("device") for x in week}):
+        ok = sum(1 for x in plays if x.get("device") == d)
+        bad = sum(1 for x in fails if x.get("device") == d)
+        crash = sum(1 for x in crashes if x.get("device") == d)
+        if not ok and not bad and not crash:
+            continue
+        share = f"{round(100 * ok / (ok + bad))}% of plays went smoothly" if ok + bad else "No plays this week"
+        extra = f", {crash} crash{'es' if crash != 1 else ''}" if crash else ""
+        light = "warn" if bad or crash else "ok"
+        rows.append({"light": light, "t": f"{d}: {share}{extra}", "s": f"{ok} started, {bad} hit trouble this week (most then played another way)", "acts": []})
+    for x in week[:15]:
+        when = time.strftime("%a %-I:%M %p", time.localtime(x["at"]))
+        what = f" · {x['what']}" if x.get("what") else ""
+        first = (x.get("detail") or "").splitlines()[:2]
+        rows.append({
+            "light": "warn" if x["kind"] in ("crash", "fail", "stuck") else "off",
+            "t": f"{PROBLEM_KINDS[x['kind']]}{what}",
+            "s": f"{when} on {x['device']} (Glowfin {x.get('version') or '?'}) · " + " / ".join(first),
+            "acts": [],
+        })
+    if not rows:
+        return {"title": "Glowfin problems", "intro": "Crashes and playback problems each screen sends by itself.", "level": "ok", "headline": "No problems this week", "reason": "Each TV, phone and browser sends one after its next update.", "rows": []}
+    bad_count = len(crashes) + len(fails)
+    return {
+        "title": "Glowfin problems",
+        "intro": "Crashes and playback problems each screen sends by itself, over the last week.",
+        "level": "warn" if bad_count else "ok",
+        "headline": (f"{len(crashes)} crash{'es' if len(crashes) != 1 else ''} and {len(fails)} play{'s' if len(fails) != 1 else ''} with trouble this week") if bad_count else "Every play started this week",
+        "reason": "Claude reads these too, so problems can be fixed before you mention them.",
+        "rows": rows,
+    }
+
+
+CARDS = {"jobs": _jobs_card, "backup": _backup_card, "away": _away_card, "try": _try_card, "fixlist": _fix_card, "addons": _addons_card, "convert": _convert_card, "jellyfin": _jellyfin_card, "speed": _speed_card, "apphealth": _apphealth_card}
 
 
 _EXTRA_DO = {}  # cards other modules add: name -> do(button id) -> message

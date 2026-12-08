@@ -289,7 +289,19 @@ const ringAdd = (kind, args) => {
   const orig = console[k].bind(console);
   console[k] = (...args) => { ringAdd(k === "warn" ? "W" : "E", args); orig(...args); };
 });
-window.addEventListener("error", (e) => ringAdd("E", [e.message, `${e.filename || ""}:${e.lineno || ""}`]));
+// Glowfin (Ben 2026-12-08, W1 + W2): crashes and playback problems go to Server > Health > Glowfin problems by
+// themselves. Only a short line: the kind, the title, a few words, "Browser" or "Phone browser". At most 5 a visit.
+let problemsSent = 0;
+B.problem = (kind, detail, what) => {
+  if (problemsSent >= 5 || !B.call) return;
+  problemsSent++;
+  B.call("POST", "api/problems/report", { kind, what: String(what || "").slice(0, 80), detail: String(detail || "").slice(0, 1500), device: /Mobi/.test(navigator.userAgent) ? "Phone browser" : "Browser", version: "browser" }).catch(() => {});
+};
+window.addEventListener("error", (e) => {
+  ringAdd("E", [e.message, `${e.filename || ""}:${e.lineno || ""}`]);
+  // Only Glowfin's own scripts (an add-on or extension's error isn't ours)
+  if (e.filename && /\/web\/js\//.test(e.filename)) B.problem("crash", `${e.message}\n${e.filename.split("/").pop()}:${e.lineno || ""}:${e.colno || ""}\n${(e.error && e.error.stack) || ""}`);
+});
 window.addEventListener("unhandledrejection", (e) => ringAdd("E", ["Unhandled", e.reason]));
 B.logNote = (...args) => ringAdd("I", args);
 B.lastMinuteLog = () => {
