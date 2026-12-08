@@ -242,6 +242,7 @@ class AniListService
     constructor(
         @param:StandardOkHttpClient private val http: OkHttpClient,
         private val diskCache: DiskCache,
+        private val helper: GameLibraryClient,
     ) {
         private val gate = Mutex()
 
@@ -281,7 +282,8 @@ class AniListService
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Could not look up %s on AniList", dto.name)
-                    return null
+                    // Backups (Ben 2026-12-08, F6): every site out of reach, so the copy saved last time, however old
+                    return diskCache.read(cacheName, AniListInfo.serializer(), Long.MAX_VALUE)?.also { remember(dto.id, it) }
                 } ?: run {
                     missed += dto.id
                     diskCache.write(missName, AniListIndexEntry.serializer(), AniListIndexEntry(0, checkedAt = System.currentTimeMillis()))
@@ -301,28 +303,39 @@ class AniListService
         }
 
         private suspend fun lookUp(dto: BaseItemDto): AniListInfo? {
-            val anilistId = providerId(dto, "AniList")
+            var anilistId = providerId(dto, "AniList")
             val malId = providerId(dto, "MyAnimeList") ?: providerId(dto, "Mal")
-            val variables =
-                when {
-                    anilistId != null -> {
-                        vars { put("id", anilistId) }
-                    }
-
-                    malId != null -> {
-                        vars { put("idMal", malId) }
-                    }
-
-                    else -> {
-                        // The library index may have missed it (a odd name); search by every name it has
-                        val id = matches[dto.id]?.id?.takeIf { it > 0 } ?: searchOne(dto) ?: return null
-                        if (id <= 0) return null
-                        vars { put("id", id) }
-                    }
-                }
+            if (anilistId == null && malId == null) {
+                // The library index may have missed it (a odd name); search by every name it has
+                val id = matches[dto.id]?.id?.takeIf { it > 0 } ?: searchOne(dto) ?: return null
+                if (id <= 0) return null
+                anilistId = id
+            }
+            // Backups (Ben 2026-12-08, F6, MyAnimeList first): Tower's kept copy first (cast and voices from
+            // MyAnimeList, kept for every device), AniList itself when Tower can't answer
+            fromTower(anilistId, malId)?.let { return parse(it) }
+            val variables = if (anilistId != null) vars { put("id", anilistId) } else vars { put("idMal", malId!!) }
             val media = query(MEDIA_QUERY, variables)?.obj("Media") ?: return null
             return parse(media)
         }
+
+        /** The anime's page extras as Tower keeps them (GET /api/anime/extras), or null */
+        private suspend fun fromTower(
+            anilistId: Int?,
+            malId: Int?,
+        ): JsonObject? =
+            try {
+                val path =
+                    "/api/anime/extras?" +
+                        listOfNotNull(anilistId?.let { "id=$it" }, malId?.let { "mal=$it" }).joinToString("&")
+                val answer = helper.getJson(path).optJSONObject("media")
+                answer?.let { json.parseToJsonElement(it.toString()) as? JsonObject }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.d(ex, "Tower had no anime extras")
+                null
+            }
 
         private fun providerId(
             dto: BaseItemDto,

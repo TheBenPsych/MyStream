@@ -178,15 +178,27 @@
     if (saved && Date.now() - saved.at < 3 * 86400000 && !(saved.m && saved.m.nextAiringEpisode && saved.m.nextAiringEpisode.airingAt * 1000 < Date.now())) return saved.m;
     const al = idOf(it, "AniList"), mal = idOf(it, "MyAnimeList") || idOf(it, "Mal");
     let m = null;
+    try {
     if (al || mal) {
-      const d = await aniAsk(`query ($id: Int, $idMal: Int) { Media(id: $id, idMal: $idMal, type: ANIME) { ${ANI_FIELDS} } }`, al ? { id: +al } : { idMal: +mal });
-      m = d && d.Media;
+      // Backups (Ben 2026-12-08, F6, MyAnimeList first): Tower's kept copy first (cast and voices from MyAnimeList),
+      // AniList itself when Tower can't answer
+      const tw = await B.call("GET", "api/anime/extras?" + [al ? "id=" + enc(al) : "", mal ? "mal=" + enc(mal) : ""].filter(Boolean).join("&")).catch(() => null);
+      if (tw && tw.media) m = tw.media;
+      else {
+        const d = await aniAsk(`query ($id: Int, $idMal: Int) { Media(id: $id, idMal: $idMal, type: ANIME) { ${ANI_FIELDS} } }`, al ? { id: +al } : { idMal: +mal });
+        m = d && d.Media;
+      }
     } else {
       const d = await aniAsk(`query ($q: String) { Page(perPage: 5) { media(search: $q, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { ${ANI_FIELDS} startDate { year } } } }`, { q: it.Name });
       const want = clean(it.Name), wantMovie = it.Type === "Movie";
       const list = (d && d.Page && d.Page.media) || [];
       m = list.find((x) => [x.title.english, x.title.romaji, ...(x.synonyms || [])].some((n) => clean(n) === want) && ((x.format === "MOVIE") === wantMovie)) ||
         list.find((x) => (x.format === "MOVIE") === wantMovie && (!it.ProductionYear || !x.startDate || !x.startDate.year || Math.abs(x.startDate.year - it.ProductionYear) <= 1)) || null;
+    }
+    } catch (e) {
+      // Every site out of reach: the copy saved last time, however old
+      if (saved && saved.m) return saved.m;
+      throw e;
     }
     try { localStorage.setItem("benflix.anilist." + it.Id, JSON.stringify({ at: Date.now(), m })); } catch (e) {}
     return m;

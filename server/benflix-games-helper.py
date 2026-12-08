@@ -43,6 +43,11 @@ except ImportError:  # the setup command hasn't copied it to Tower yet
     class _quiet:  # noqa: N801
         noted = staticmethod(lambda where, err=None: None)
 
+try:  # Server > Health's outside-sources card (Backups F11, Ben 2026-12-08)
+    import benflix_sources as _sources
+except ImportError:  # the hourly self-update hasn't copied it yet
+    _sources = None
+
 try:  # Free Live TV channels for Jellyfin, checked nightly (benflix_livetv.py next to this file)
     import benflix_livetv as livetv
 except ImportError:
@@ -1794,6 +1799,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/anime/mal":
                 # MyAnimeList scores and covers Tower looked up (Ben 2026-12-05: MAL first, then AniList)
                 return self.send(200, anime_mal_get(query))
+            if method == "GET" and path == "/api/anime/extras":
+                # An anime page's cast, voices, tags and next episode, kept on Tower (Ben 2026-12-08, F6: MAL first)
+                return self.send(200, anime_extras_get(query))
             if method == "GET" and path == "/api/anime/top":
                 # Top 10 anime: MyAnimeList's live lists in order, with TMDB numbers (Ben 2026-12-07)
                 return self.send(200, anime_top_get())
@@ -2435,6 +2443,191 @@ def anime_mal_get(query):
     if _mal_wanted:
         _mal_fill_wake.set()
     return out
+
+
+# Backups (Ben 2026-12-08, F6, MyAnimeList first): an anime's page extras (cast and voices, fan tags, next episode,
+# related seasons) kept on Tower for every device and the browser. Cast and voices come from MyAnimeList first,
+# AniList's answer fills in the tags, the next episode and the related seasons. When AniList is out the page is made
+# from MyAnimeList alone; when both are out the copy kept last time is used. Answer: {"media": <AniList's shape>, "from"}.
+ANIME_EXTRAS_FILE = os.path.join(SAVES, ".benflix", "anime-extras.json")
+ANIME_EXTRAS_KEEP_S = 2 * 86400
+ANIME_EXTRAS_MAX = 800
+_anime_extras = {"table": None, "saved": 0.0}
+_anime_extras_lock = threading.Lock()
+_ANIME_TITLE = "title { english romaji native } synonyms"
+ANIME_EXTRAS_QUERY = (
+    "query ($id: Int, $idMal: Int) { Media(id: $id, idMal: $idMal, type: ANIME) { id idMal format averageScore meanScore status genres "
+    + _ANIME_TITLE
+    + " startDate { year month } tags { name rank isMediaSpoiler isGeneralSpoiler isAdult } nextAiringEpisode { episode airingAt }"
+    " characters(sort: [ROLE, RELEVANCE, ID], perPage: 16) { edges { role node { name { full } image { medium } }"
+    " japanese: voiceActors(language: JAPANESE, sort: [RELEVANCE, ID]) { name { full } image { medium } }"
+    " english: voiceActors(language: ENGLISH, sort: [RELEVANCE, ID]) { name { full } image { medium } } } }"
+    " relations { edges { relationType node { id type format status " + _ANIME_TITLE + " startDate { year month } nextAiringEpisode { episode airingAt }"
+    " relations { edges { relationType node { id type format " + _ANIME_TITLE + " nextAiringEpisode { episode airingAt } } } } } } } } }"
+)
+
+
+def _anime_extras_table():
+    if _anime_extras["table"] is None:
+        try:
+            with open(ANIME_EXTRAS_FILE) as f:
+                _anime_extras["table"] = json.load(f)
+        except (OSError, ValueError):
+            _anime_extras["table"] = {}
+        if not isinstance(_anime_extras["table"], dict):
+            _anime_extras["table"] = {}
+    return _anime_extras["table"]
+
+
+def _anime_extras_save():
+    if time.time() - _anime_extras["saved"] < 120:
+        return
+    _anime_extras["saved"] = time.time()
+    t = _anime_extras_table()
+    if len(t) > ANIME_EXTRAS_MAX:
+        for k, _v in sorted(t.items(), key=lambda kv: kv[1].get("at") or 0)[: len(t) - ANIME_EXTRAS_MAX]:
+            t.pop(k, None)
+    try:
+        os.makedirs(os.path.dirname(ANIME_EXTRAS_FILE), exist_ok=True)
+        with open(ANIME_EXTRAS_FILE + ".tmp", "w") as f:
+            json.dump(t, f)
+        os.replace(ANIME_EXTRAS_FILE + ".tmp", ANIME_EXTRAS_FILE)
+    except OSError as e:
+        _quiet.noted("helper:anime_extras_save", e)
+
+
+def _anime_extras_anilist(anilist, mal):
+    variables = {"id": int(anilist)} if anilist else {"idMal": int(mal)}
+    req = urllib.request.Request(
+        "https://graphql.anilist.co",
+        data=json.dumps({"query": ANIME_EXTRAS_QUERY, "variables": variables}).encode(),
+        headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
+    )
+    _anime_site_check("anilist")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            media = (((json.load(r) or {}).get("data") or {}).get("Media")) or None
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        if e.code == 429:
+            _anime_site_rest("anilist", e)
+        raise
+    return media
+
+
+def _mal_person(n):
+    """MyAnimeList writes "Last, First": shown as "First Last" like AniList"""
+    n = (n or "").strip()
+    if ", " in n:
+        last, first = n.split(", ", 1)
+        return f"{first} {last}"
+    return n
+
+
+def _anime_extras_mal_cast(mal):
+    """MyAnimeList's characters and voices, as AniList's character edges"""
+    edges = []
+    rows = _jikan_list(f"anime/{int(mal)}/characters")
+    rows.sort(key=lambda c: (c.get("role") != "Main", -(c.get("favorites") or 0)))
+    for c in rows[:16]:
+        ch = c.get("character") or {}
+        voices = c.get("voice_actors") or []
+
+        def voice(lang):
+            return [{"name": {"full": _mal_person((v.get("person") or {}).get("name"))}, "image": {"medium": (((v.get("person") or {}).get("images") or {}).get("jpg") or {}).get("image_url")}}
+                    for v in voices if v.get("language") == lang][:1]
+
+        edges.append({
+            "role": "MAIN" if c.get("role") == "Main" else "SUPPORTING",
+            "node": {"name": {"full": _mal_person(ch.get("name"))}, "image": {"medium": ((ch.get("images") or {}).get("jpg") or {}).get("image_url")}},
+            "japanese": voice("Japanese"),
+            "english": voice("English"),
+        })
+    return edges
+
+
+def _anime_extras_mal_media(mal, anilist):
+    """The page from MyAnimeList alone (AniList out of reach)"""
+    rows = _jikan_list(f"anime/{int(mal)}/full")
+    d = rows if isinstance(rows, dict) else {}
+    if not d:
+        return None
+    aired = ((d.get("aired") or {}).get("prop") or {}).get("from") or {}
+    status = {"Finished Airing": "FINISHED", "Currently Airing": "RELEASING", "Not yet aired": "NOT_YET_RELEASED"}.get(d.get("status") or "", "")
+    themes = [g.get("name") for g in (d.get("themes") or []) + (d.get("demographics") or []) if g.get("name")]
+    return {
+        "id": int(anilist) if anilist else None,
+        "idMal": int(mal),
+        "format": {"TV": "TV", "Movie": "MOVIE", "OVA": "OVA", "ONA": "ONA", "Special": "SPECIAL", "Music": "MUSIC"}.get(d.get("type") or "", "TV"),
+        "averageScore": None,
+        "meanScore": None,
+        "status": status,
+        "genres": [g.get("name") for g in d.get("genres") or [] if g.get("name")],
+        "title": {"english": d.get("title_english"), "romaji": d.get("title"), "native": d.get("title_japanese")},
+        "synonyms": list(d.get("title_synonyms") or []),
+        "startDate": {"year": aired.get("year"), "month": aired.get("month")},
+        "tags": [{"name": t, "rank": 80, "isMediaSpoiler": False, "isGeneralSpoiler": False, "isAdult": False} for t in themes],
+        "nextAiringEpisode": None,
+        "characters": {"edges": []},
+        "relations": {"edges": []},
+    }
+
+
+def anime_extras_get(query):
+    """GET /api/anime/extras?id=<AniList>&mal=<MyAnimeList>"""
+    one = lambda k: (query.get(k) or [""])[0].strip()  # noqa: E731
+    anilist = int(one("id")) if one("id").isdigit() else 0
+    mal = int(one("mal")) if one("mal").isdigit() else 0
+    if not anilist and not mal:
+        raise HelperError(400, "Which anime?")
+    key = f"a{anilist}" if anilist else f"m{mal}"
+    with _anime_extras_lock:
+        kept = _anime_extras_table().get(key) or (_anime_extras_table().get(f"m{mal}") if mal else None)
+    if kept:
+        nxt = ((kept.get("media") or {}).get("nextAiringEpisode") or {}).get("airingAt")
+        fresh = time.time() - (kept.get("at") or 0) < ANIME_EXTRAS_KEEP_S and not (nxt and nxt < time.time())
+        if fresh:
+            return {"media": kept["media"], "from": kept.get("from") or "kept"}
+    media, source = None, ""
+    try:
+        media = _anime_extras_anilist(anilist, mal)
+        source = "anilist"
+        if _sources is not None:
+            _sources.note("anilist", True)
+    except Exception as e:  # noqa: BLE001 - AniList out of reach: MyAnimeList alone
+        _quiet.noted("helper:anime_extras_anilist", e)
+        if _sources is not None:
+            _sources.note("anilist", False, repr(e))
+    mal = mal or (media or {}).get("idMal") or 0
+    if mal:
+        try:
+            cast = _anime_extras_mal_cast(mal)
+            if media is None:
+                media = _anime_extras_mal_media(mal, anilist)
+            if media is not None and cast:
+                media["characters"] = {"edges": cast}
+            source = "mal" if media is not None else source
+            if _sources is not None:
+                _sources.note("mal", True)
+        except Exception as e:  # noqa: BLE001 - MyAnimeList out of reach: AniList's cast stays
+            _quiet.noted("helper:anime_extras_mal", e)
+            if _sources is not None:
+                _sources.note("mal", False, repr(e))
+    if media is None:
+        if kept:
+            return {"media": kept["media"], "from": "kept"}
+        raise HelperError(502, "Couldn't reach MyAnimeList or AniList for this anime. Try again in a minute.")
+    if _sources is not None:
+        _sources.served("Anime page extras", source, "mal")
+    with _anime_extras_lock:
+        entry = {"media": media, "from": source, "at": int(time.time())}
+        t = _anime_extras_table()
+        t[key] = entry
+        if mal:
+            t[f"m{mal}"] = entry
+        _anime_extras_save()
+    return {"media": media, "from": source}
 
 
 # Top 10 anime (Ben 2026-12-07: "Anime has been showing Pokemon for a while", MyAnimeList first): Tower keeps
