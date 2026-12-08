@@ -2276,7 +2276,8 @@ def anime_scores_add(body):
             had = table["mal"].get(str(int(k))) or {}
             if had.get("tw") and had.get("at", 0) > now - ANIME_SCORES_KEEP_S:
                 continue  # Tower's own lookup (with the cover) wins
-            table["mal"][str(int(k))] = {"s": _num(v.get("s"), 0, 10), "at": now}
+            age = v.get("r") if isinstance(v.get("r"), str) and v.get("r") in ("",) + tuple(_MAL_AGES.values()) else None
+            table["mal"][str(int(k))] = {"s": _num(v.get("s"), 0, 10), "at": now, **({"r": age} if age is not None else {})}
             added += 1
         # MyAnimeList numbers a device asked about (its own Jikan lookup failed): Tower looks them up itself
         wanted = body.get("want") if isinstance(body, dict) else None
@@ -2348,9 +2349,20 @@ def _jikan_turn():
         _jikan_last[0] = time.time()
 
 
+# Age ratings (Ben 2026-12-08: "Requests pages do not show age ratings?"): MyAnimeList's own rating, shortened.
+# "R+ - Mild Nudity" and "Rx - Hentai" are adult; the devices put an "Adult" label on those covers.
+_MAL_AGES = {"G": "G", "PG": "PG", "PG-13": "PG-13", "R": "R 17+", "R+": "R+", "RX": "Rx"}
+
+
+def _mal_age(text):
+    """ "R+ - Mild Nudity" -> "R+", "R - 17+ (violence & profanity)" -> "R 17+"; None when MAL has no rating """
+    head = str(text or "").split(" - ")[0].strip().upper()
+    return _MAL_AGES.get(head)
+
+
 def _jikan_mal_score(mal_id, kind="anime"):
-    """(score 0-10 or None, cover url or None) from Jikan; (None, None) when MyAnimeList doesn't have it; raises when
-    Jikan can't answer now"""
+    """(score 0-10 or None, cover url or None, age rating or None) from Jikan; (None, None, None) when MyAnimeList
+    doesn't have it; raises when Jikan can't answer now"""
     req = urllib.request.Request(
         f"https://api.jikan.moe/v4/{kind}/{int(mal_id)}",
         headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
@@ -2362,14 +2374,14 @@ def _jikan_mal_score(mal_id, kind="anime"):
             data = (json.load(r) or {}).get("data") or {}
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            return None, None
+            return None, None, None
         if e.code == 429:
             _anime_site_rest("jikan", e)
         raise
     s = data.get("score")
     jpg = (data.get("images") or {}).get("jpg") or {}
     cover = jpg.get("large_image_url") or jpg.get("image_url")
-    return (float(s) if isinstance(s, (int, float)) and not isinstance(s, bool) and s > 0 else None), cover
+    return (float(s) if isinstance(s, (int, float)) and not isinstance(s, bool) and s > 0 else None), cover, _mal_age(data.get("rating"))
 
 
 def _anime_mal_fill_once():
@@ -2380,13 +2392,16 @@ def _anime_mal_fill_once():
         want = {str(v["mal"]) for v in table["jf"].values() if isinstance(v.get("mal"), int) and v["mal"] > 0}
         want |= _mal_wanted
         _mal_wanted.clear()
-        # Not known, older than 30 days, or only a device's score (Tower adds the cover)
-        todo = sorted(m for m in want if table["mal"].get(m, {}).get("at", 0) <= old or not table["mal"][m].get("tw"))
+        # Not known, older than 30 days, only a device's score (Tower adds the cover), or no age rating yet
+        todo = sorted(
+            m for m in want
+            if table["mal"].get(m, {}).get("at", 0) <= old or not table["mal"][m].get("tw") or "r" not in table["mal"][m]
+        )
     fails = 0
     since_save = 0
     for m in todo[:600]:
         try:
-            s, cover = _jikan_mal_score(m)
+            s, cover, age = _jikan_mal_score(m)
         except AnimeSiteResting:
             _mal_wanted.update(todo[todo.index(m):600])  # MyAnimeList said slow down: the rest wait for next round
             break
@@ -2402,7 +2417,7 @@ def _anime_mal_fill_once():
         else:
             with _anime_scores_lock:
                 table = _anime_scores_table()
-                table["mal"][m] = {"s": s, "c": cover if isinstance(cover, str) else None, "tw": 1, "at": time.time()}
+                table["mal"][m] = {"s": s, "c": cover if isinstance(cover, str) else None, "r": age or "", "tw": 1, "at": time.time()}
                 since_save += 1
                 if since_save >= 20:
                     _anime_scores_save(table, time.time())
@@ -2416,8 +2431,9 @@ def _anime_mal_fill_once():
 
 
 def anime_mal_get(query):
-    """GET /api/anime/mal?ids=1,2 -> {"1": {"s": 8.6, "c": "https://cdn.myanimelist.net/..."}} for the ones Tower
-    knows; the rest are looked up in the background (ask again a minute later)"""
+    """GET /api/anime/mal?ids=1,2 -> {"1": {"s": 8.6, "c": "https://cdn.myanimelist.net/...", "r": "R+"}} for the ones
+    Tower knows ("r" = MyAnimeList's age rating, "" when it has none, left out when Tower hasn't looked yet); the rest
+    are looked up in the background (ask again a minute later)"""
     ids = [i for i in re.split(r"[,\s]+", ",".join(query.get("ids", []))) if i.isdigit() and int(i) > 0][:200]
     now = time.time()
     out = {}
@@ -2428,7 +2444,9 @@ def anime_mal_get(query):
             v = table["mal"].get(key)
             if v and v.get("at", 0) > now - ANIME_SCORES_KEEP_S:
                 out[key] = {"s": v.get("s"), "c": v.get("c")}
-                if not v.get("tw"):  # only a device's score so far: Tower adds the cover
+                if "r" in v:
+                    out[key]["r"] = v["r"]
+                if not v.get("tw") or "r" not in v:  # only a device's score so far, or no age yet: Tower adds them
                     _mal_wanted.add(key)
             else:
                 _mal_wanted.add(key)
@@ -2753,6 +2771,7 @@ def _mal_card(x):
         "episodes": x.get("episodes"), "nextEpisode": None, "status": _JIKAN_STATUS.get(x.get("status")),
         "cover": jpg.get("large_image_url") or jpg.get("image_url"), "genres": [g for g in genres if g],
         "later": bool(_SEASON_TAIL.search(" ".join(titles[:2]))), "banner": None, "story": story, "_type": kind,
+        "age": _mal_age(x.get("rating")),
     }
 
 
@@ -2935,6 +2954,7 @@ def _kitsu_cards(body, types):
             "status": _KITSU_STATUS.get(a.get("status")), "cover": poster.get("large") or poster.get("original") or poster.get("medium"),
             "genres": [], "later": bool(_SEASON_TAIL.search(" ".join(titles[:2]))), "banner": None,
             "story": (a.get("synopsis") or "").strip() or None,
+            "age": {"G": "G", "PG": "PG", "R": "R 17+"}.get(a.get("ageRating") or ""),
         })
     return out
 
@@ -3169,7 +3189,31 @@ def anime_lists_get(query):
             note = "Tower couldn't get these from any anime site just now. It tries again in a few minutes."
         else:
             note = "Tower is getting these ready. Try again in a minute."
-    return {"at": have.get("at", 0), "src": have.get("src", ""), "label": have.get("label", ""), "items": items, "note": note}
+    return {"at": have.get("at", 0), "src": have.get("src", ""), "label": have.get("label", ""), "items": _with_ages(items), "note": note}
+
+
+def _with_ages(items):
+    """Cards without an age rating (AniList's, or kept from before) get MyAnimeList's from Tower's table; the ones
+    Tower hasn't looked up yet are looked up in the background (Ben 2026-12-08: "Adult" label on covers)"""
+    out = []
+    wanted = False
+    with _anime_scores_lock:
+        table = _anime_scores_table()["mal"]
+        for it in items:
+            wrapped = isinstance(it, dict) and isinstance(it.get("card"), dict)
+            card = it["card"] if wrapped else it
+            if isinstance(card, dict) and not card.get("age") and isinstance(card.get("idMal"), int) and card["idMal"] > 0:
+                v = table.get(str(card["idMal"])) or {}
+                if v.get("r"):
+                    card = dict(card, age=v["r"])
+                    it = dict(it, card=card) if wrapped else card
+                elif "r" not in v:
+                    _mal_wanted.add(str(card["idMal"]))
+                    wanted = True
+            out.append(it)
+    if wanted:
+        _mal_fill_wake.set()
+    return out
 
 
 # Glowfin (Ben 2026-12-08, S2 "one do-we-have-it list"): what's on Glowfin used to be worked out in five places

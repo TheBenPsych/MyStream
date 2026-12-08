@@ -105,6 +105,8 @@ class SharedAnimeScores
         data class MalTower(
             val score: Double?,
             val cover: String?,
+            /** MyAnimeList's age rating ("R+"), null when it has none or Tower hasn't looked yet */
+            val age: String? = null,
         )
 
         /**
@@ -125,6 +127,7 @@ class SharedAnimeScores
                             MalTower(
                                 score = if (v.isNull("s")) null else v.optDouble("s").takeIf { !it.isNaN() && it > 0 },
                                 cover = if (v.isNull("c")) null else v.optString("c").takeIf { it.startsWith("http") },
+                                age = if (v.isNull("r")) null else v.optString("r").takeIf { it.isNotBlank() && it.length <= 8 },
                             )
                     }
                 }

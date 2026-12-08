@@ -301,12 +301,18 @@
     const steps = here || kids || status > 3 ? "" : `<div class="ask-steps"><h4>What happens next</h4><ol>${stepList.map((s, i) => `<li class="${at === i + 1 ? "now" : at > i + 1 ? "done" : ""}"><i>${i + 1}</i><div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div></li>`).join("")}</ol><div class="bar"><u style="width:${at === 1 ? 17 : at === 2 ? 50 : 0}%"></u></div></div>`;
     const genres = (d.genres || []).slice(0, 4).map((g) => `<span class="chip">${esc(g.name)}</span>`).join("");
     const cast = ((d.credits && d.credits.cast) || []).slice(0, 20);
+    const tmdbAge = B.ageOf ? B.ageOf(d, isMovie) : "";
+    const ageHtml = (age, adult) => (kids ? "" : `${age ? `<span class="rate">${esc(age)}</span>` : ""}${adult || (B.ageAdult && B.ageAdult(age)) ? '<span class="rate adult">Adult</span>' : ""}`);
+    if (B.ageKeep) B.ageKeep(type + ":" + id, tmdbAge, !!d.adult || (B.ageAdult && B.ageAdult(tmdbAge)));
+    const anime = (d.genres || []).some((g) => g.id === 16) && d.originalLanguage === "ja";
     const tp = B.titlePage({
       title: t,
       original: d.originalTitle || d.originalName,
       color: isMovie ? DOORS.movies.color : DOORS.shows.color,
       picture: d.backdropPath ? B.tmdbImg(d.backdropPath, "w1280") : "",
       info: [year, isMovie ? "Movie" : "Show", d.runtime ? B.len(d.runtime) : "", !isMovie && d.numberOfSeasons ? `${d.numberOfSeasons} season${d.numberOfSeasons === 1 ? "" : "s"}` : ""],
+      // Ben 2026-12-08: the age rating on the title line, with "Adult" for adults-only (MyAnimeList's first for anime)
+      infoExtra: `<span id="askAge">${ageHtml(tmdbAge, !!d.adult)}</span>`,
       buttons,
       status: pending.length && admin ? "Someone asked for this. Say yes or no in Overview." : "",
       story: d.overview || "",
@@ -332,6 +338,16 @@
     const imdbId = d.externalIds && d.externalIds.imdbId;
     if (imdbId) awardsOf(imdbId).then((a) => { if (a && B.alive(nav)) tp.setStoryExtra(factsHtml(d, isMovie, a)); });
     if (isMovie) filmSet(d, id, $("#askSetBox", tp.root), nav, kids).catch(() => {});
+    // Anime: MyAnimeList's age rating (R+, PG-13...) from Tower replaces TMDB's
+    if (anime && !kids) {
+      B.call("GET", `api/specials/age?tmdb=${encodeURIComponent(id)}&kind=${isMovie ? "movie" : "tv"}`).then((a) => {
+        const box = $("#askAge", tp.root);
+        if (!a || !a.age || !box || !B.alive(nav)) return;
+        const adult = !!d.adult || B.ageAdult(a.age) || B.ageAdult(tmdbAge);
+        box.innerHTML = ageHtml(a.age, adult);
+        B.ageKeep(type + ":" + id, a.age, adult);
+      }).catch(() => {});
+    }
     // Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
     if (B.watchOrder) B.watchOrder($("#tpWatch", tp.root), `tmdb=${encodeURIComponent(id)}&kind=${isMovie ? "movie" : "tv"}`, nav, false);
     if (admin && status === 3) holdUp(type, id, $("#askHoldBox", tp.root), nav).catch(() => {});

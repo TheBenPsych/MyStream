@@ -622,10 +622,19 @@ internal fun AnimeShelf(
                                     if (card.isMovie) "Anime movie" else "Anime",
                                     card.year?.toString(),
                                     card.episodes?.takeIf { it > 0 && !card.isMovie }?.let { "$it episodes" },
+                                    card.age,
                                     dubWord(card, dubs),
                                 ).joinToString(" · "),
                             tags =
                                 listOfNotNull(
+                                    if (
+                                        com.github.damontecres.wholphin.ui.detail.discover
+                                            .isAdultAge(card.age)
+                                    ) {
+                                        RqTag(RqTagKind.PROBLEM, "Adult")
+                                    } else {
+                                        null
+                                    },
                                     RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet"),
                                     card.airingLine?.let { RqTag(RqTagKind.ON_WAY, "Airing now · $it") },
                                 ),
@@ -985,10 +994,20 @@ private fun AnimeCardPoster(
                 // either, since everything in these rows can be asked for
                 val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
                 if (!calm) card.scoreText?.let { Badge(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
-                if (rank != null) {
-                    Badge("No. $rank", Modifier.align(Alignment.TopStart).padding(6.dp), light = true)
-                } else if (card.isMovie && !calm) {
-                    Badge("Movie", Modifier.align(Alignment.TopStart).padding(6.dp))
+                // Ben 2026-12-08: adults-only anime (MyAnimeList's R+) say "Adult" in the top-left spot, under any badge
+                val adult =
+                    com.github.damontecres.wholphin.ui.detail.discover
+                        .isAdultAge(card.age)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                ) {
+                    if (rank != null) {
+                        Badge("No. $rank", light = true)
+                    } else if (card.isMovie && !calm) {
+                        Badge("Movie")
+                    }
+                    if (adult) RqCoverLabel(RqLabels.adult)
                 }
                 dub?.let { Badge(it, Modifier.align(Alignment.BottomStart).padding(6.dp)) }
                 if (busy) {

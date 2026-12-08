@@ -369,11 +369,22 @@ fun RequestTitlePage(
                 )
             }
         }
+    // Ben 2026-12-08 ("Requests pages do not show age ratings?"): the age rating on the title line, and "Adult" for
+    // adults-only titles (MyAnimeList's rating for anime). Kids never see Requests.
+    val ageFacts = tmdbId?.let { hiltViewModel<SeerrExtrasViewModel>(key = "seerr-extras-$isMovie-$it") }
+    LaunchedEffect(isMovie, tmdbId) { tmdbId?.let { ageFacts?.load(isMovie, it) } }
+    val ageExtras = ageFacts?.extras?.collectAsState()?.value
+    val infoLine =
+        listOfNotNull(
+            info.takeIf { it.isNotBlank() },
+            ageExtras?.ageRating?.takeIf { it.isNotBlank() && !kids },
+            if (ageExtras?.adult == true && !kids) "Adult" else null,
+        ).joinToString(" · ")
     TitlePage(
         title = title,
         accent = if (isMovie) BenflixColors.Movies else BenflixColors.Shows,
         picture = TitlePicture.Wide(backdropUrl),
-        info = info,
+        info = infoLine,
         buttons = buttons,
         tabs = tabs,
         modifier = modifier,

@@ -1627,14 +1627,25 @@ def _mal_shape(d):
         "bannerImage": None,
         "score": d.get("score"),
         "relations": {"edges": edges},
+        # Ben 2026-12-08: MyAnimeList's age rating, shortened ("R+"), for Requests title pages
+        "age": _mal_age(d.get("rating")),
     }
 
 
-def _mal_entry(mal_id):
+_MAL_AGES = {"G": "G", "PG": "PG", "PG-13": "PG-13", "R": "R 17+", "R+": "R+", "RX": "Rx"}
+
+
+def _mal_age(text):
+    """ "R+ - Mild Nudity" -> "R+", "R - 17+ (violence & profanity)" -> "R 17+", "" when MyAnimeList has none """
+    return _MAL_AGES.get(str(text or "").split(" - ")[0].strip().upper(), "")
+
+
+def _mal_entry(mal_id, need_age=False):
     """One MAL anime, from Tower's saved copy when it's fresh enough, otherwise from Jikan (then saved)"""
     name = f"mal/anime-{int(mal_id)}.json"
     saved = _read(name)
-    if saved and saved.get("m"):
+    # need_age: a copy saved before age ratings were kept is looked up again (only for the title page's age)
+    if saved and saved.get("m") and (not need_age or "age" in saved["m"]):
         age = time.time() - (saved.get("at") or 0)
         if age < (DAY if saved["m"].get("status") == "RELEASING" else WEEK):
             return saved["m"]
@@ -1722,7 +1733,19 @@ def mal_info(mal_id):
         "cover": m["coverImage"].get("large") or "",
         "kind": FORMAT_WORDS.get(m["format"], "Special"),
         "year": m["startDate"].get("year"),
+        "age": m.get("age") or "",
     }
+
+
+def age_for(query):
+    """GET /api/specials/age?tmdb=123&kind=tv (or ?mal= / ?anilist=) -> {"mal": n, "age": "R+"} for a Requests title
+    page (Ben 2026-12-08: MyAnimeList's age rating first); {"age": ""} when it isn't an anime MyAnimeList knows"""
+    root = _root_for(query)
+    mal = (root or {}).get("mal")
+    if not mal:
+        return {"mal": None, "age": ""}
+    m = _mal_entry(mal, need_age=True)
+    return {"mal": int(mal), "age": (m or {}).get("age") or ""}
 
 
 def _edges(m):
@@ -2077,6 +2100,8 @@ def route(method, path, query, read_json, is_admin, is_kids):
                 for x in info["pieces"]:
                     x["ask"] = None
             return 200, info
+        if method == "GET" and path == "/api/specials/age":
+            return 200, age_for(query)
         if method == "GET" and path == "/api/specials/mal":
             mal = (query.get("id") or [""])[0]
             info = mal_info(int(mal)) if mal.isdigit() else None
