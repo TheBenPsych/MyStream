@@ -1642,6 +1642,12 @@ class Handler(BaseHTTPRequestHandler):
                         "setup": SETUP_VERSION,
                     },
                 )
+            if method == "GET" and path == "/anime-status":
+                # Ben 2026-12-08 (rows said "can't reach Tower", ?list=status asked for a sign-in): the Requests > Anime
+                # rows' state, which lists this helper knows, and Tower's last update notes; at home, no sign-in needed
+                if via_internet:
+                    raise HelperError(403, "This only works at home.")
+                return self.send(200, anime_status_page())
             if livetv is not None and method in ("GET", "HEAD") and path.startswith("/livetv/play/"):
                 # One live channel: the first of its copies that plays right now (works away from home too,
                 # since it only hands out the free services' own public streams)
@@ -3519,6 +3525,24 @@ def anime_lists_loop():
         _anime_lists_wake.wait(wait)
         _anime_lists_wake.clear()
         time.sleep(5)
+
+
+def anime_status_page():
+    """GET /anime-status (at home, no sign-in): what anime_lists_get(status) gives, plus the lists this helper knows
+    and Tower's last update notes, so a helper that didn't update (or was put back) shows at a glance"""
+    out = anime_lists_get({"list": ["status"]})
+    out["knows"] = sorted(_anime_list_recipes())
+    try:
+        with open("/app/autosetup.log", encoding="utf-8", errors="replace") as f:
+            out["updates"] = [line.rstrip() for line in f.readlines()[-8:]]
+    except OSError:
+        out["updates"] = []
+    # When Tower last turned down a new helper and kept (or went back to) the older one
+    try:
+        out["turned_down_new_helper_at"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime("/app/.rejected")))
+    except OSError:
+        out["turned_down_new_helper_at"] = None
+    return out
 
 
 def anime_lists_get(query):

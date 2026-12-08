@@ -1426,8 +1426,16 @@ B.animeRequests = (nav, getLists, openList) => {
   // A row Tower keeps ready (cards use the app's names): {items, note}, or null when Tower can't be reached.
   // Ben 2026-12-07 evening (every row failed): Tower and every device share the home's MyAnimeList and AniList limits,
   // so when Tower answers, the browser never asks those sites for a Tower row itself; it shows Tower's note instead.
+  // Ben 2026-12-08 ("can't reach Tower" on two rows): a hiccup (Tower restarting for its update) gets one more try
+  // 3 seconds later, and a helper too old to know the row says so instead of "can't reach".
+  const askTower = (name) => B.call("GET", "api/anime/requests?list=" + name);
   const fromTower = (name) => B.cached("anime-req-tower-" + name, 600000, async () => {
-    const r = await B.call("GET", "api/anime/requests?list=" + name).catch(() => null);
+    let r = null;
+    for (let i = 0; i < 2 && !r; i++) {
+      if (i) await new Promise((ok) => setTimeout(ok, 3000));
+      r = await askTower(name).catch((e) => (e && e.status === 404 ? { items: [], old: true } : null));
+    }
+    if (r && r.old) return { items: [], note: "Tower gets this row with its next update. It updates itself when nobody is using Glowfin.", old: true };
     return r && Array.isArray(r.items) ? { items: r.items, note: r.note || "" } : null;
   }).then((r) => { if (!r || !r.items.length) delete B.cache["anime-req-tower-" + name]; return r; });
   const notReady = (note) => Object.assign(new Error(note || "Tower is getting these ready. Try again in a minute."), { tower: true });
@@ -1436,7 +1444,7 @@ B.animeRequests = (nav, getLists, openList) => {
   const loadOwn = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a));
   const load = (a) => (a.tower
     ? fromTower(a.tower).then((r) => {
-      if (!r) { if (a.towerOnly) throw notReady("Glowfin can't reach Tower right now."); return loadOwn(a); }
+      if (!r || (r.old && !a.towerOnly)) { if (a.towerOnly) throw notReady("Glowfin can't reach Tower right now."); return loadOwn(a); }
       if (!r.items.length) throw notReady(r.note);
       return r.items.map(towerCard).filter((c) => c.titles.length);
     })
