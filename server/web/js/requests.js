@@ -91,6 +91,23 @@ B.rqStatus = (r) => {
   if (out) return { k: "out", w: "Out " + out, dot: false };
   return { k: "nyet", w: "Not on Glowfin yet", dot: false };
 };
+// Ben 2026-12-08 ("the dots are still confusing", approved words-not-dots page): a cover carries a short word
+// instead of a dot, and only when something is happening. No label = not on Glowfin yet, you can ask for it.
+B.rqLabel = (k, w) => {
+  w = String(w || "");
+  let word = "", c = k;
+  if (k === "wait") word = B.me && B.me.admin ? "Needs your OK" : "Asked";
+  else if (k === "way") word = "Coming";
+  else if (k === "out") word = w.split(" · ")[0];
+  else if (k === "bad") {
+    if (/^Ben said no/.test(w)) { word = "Turned down"; c = "out"; }
+    else if (/^Missing/.test(w)) { word = "Some here"; c = "some"; }
+    else if (/^Stuck/.test(w)) word = "Stuck";
+    else if (/^Partly/.test(w)) word = "";
+    else word = "Can't find";
+  }
+  return word ? `<span class="rqlabel l-${c}" title="${esc(w)}">${esc(word)}</span>` : "";
+};
 B.askCard = (r) => {
   const t = r.title || r.name || "";
   const year = (r.releaseDate || r.firstAirDate || "").slice(0, 4);
@@ -100,7 +117,7 @@ B.askCard = (r) => {
   // Glowfin new look (browser): a small Ask button on the cover your mouse is on, so you don't have to open it first
   const canAsk = !s.dot && (s.k === "nyet" || s.k === "out") && (r.mediaType === "movie" || r.mediaType === "tv");
   return `<button class="poster askcard" data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}" title="${esc(t)}">
-    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${(B.isCalm() ? s.k !== "here" : s.dot) ? `<span class="rqdot d-${s.k}" title="${esc(s.w)}"></span>` : ""}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
+    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${B.rqLabel(s.k, s.w)}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
     <div class="cap">${esc(t)}<small${r._part ? ' class="rqpart"' : ""}>${esc(r._part || year)}</small></div></button>`;
 };
 // Glowfin (Ben, 2026-11-21) "Finish your sets": movies missing from film series you already own part of.
@@ -690,13 +707,13 @@ B.yoursTab = async (nav) => {
     const md = r.media || {}, key = "ya:" + r.id, tag = famTag(r);
     B.items[key] = { title: md.title || md.name || "", facts: [r.type === "movie" ? "Movie" : "Show", md.year].filter(Boolean).join(" · "), tag, story: md.overview || "", cover: md.poster ? tmdbImg(md.poster, "w500") : "" };
     const img = md.poster ? tmdbImg(md.poster) : "";
-    return `<button class="poster askcard" data-ask="${esc(r.type)}:${esc(md.tmdbId)}" data-id="${key}" title="${esc(B.items[key].title)}"><div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(B.items[key].title)}</span></div>`}<span class="rqdot d-${tag.k}" title="${esc(tag.w)}"></span></div></button>`;
+    return `<button class="poster askcard" data-ask="${esc(r.type)}:${esc(md.tmdbId)}" data-id="${key}" title="${esc(B.items[key].title)}"><div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(B.items[key].title)}</span></div>`}${B.rqLabel(tag.k, tag.w)}</div></button>`;
   };
   const otherCard = (l, i) => {
     const key = "yo:" + i, k = { ready: "here", getting: "way", looking: "way", cant: "bad" }[l.pill.k] || "wait";
     B.items[key] = { title: l.title, facts: l.sub, tag: { k, w: l.pill.w }, story: l.why || "", cover: l.cover || "" };
     const open = l.book ? `href="#/book/${enc(l.book)}"` : "";
-    return `<a class="poster askcard" ${open} data-id="${key}" title="${esc(l.title)}"><div class="im" style="${l.square ? "aspect-ratio:1;" : ""}${l.cover ? `background-image:url('${esc(l.cover)}')` : ""}">${l.cover ? "" : `<div class="noart"><span class="nt">${esc(l.title)}</span></div>`}<span class="rqdot d-${k}" title="${esc(l.pill.w)}"></span></div></a>`;
+    return `<a class="poster askcard" ${open} data-id="${key}" title="${esc(l.title)}"><div class="im" style="${l.square ? "aspect-ratio:1;" : ""}${l.cover ? `background-image:url('${esc(l.cover)}')` : ""}">${l.cover ? "" : `<div class="noart"><span class="nt">${esc(l.title)}</span></div>`}${k === "here" ? "" : B.rqLabel(k, l.pill.k === "cant" ? "" : l.pill.w)}</div></a>`;
   };
   const famDescribe = (it) => `<h1>${esc(it.title)}</h1><p>${esc(it.facts)}</p><span class="mtop-kick rqfam-${esc(it.tag.k)}">${esc(it.tag.w)}</span>${it.story ? `<p class="ov">${esc(it.story)}</p>` : ""}`;
   const drawRows = (mine, others) => {
@@ -1527,7 +1544,7 @@ B.animeRequests = (nav, getLists, openList) => {
   const poster = (c, rank) => {
     B.animeCards[c.id] = c;
     return `<button class="poster ancard" data-an="${c.id}" title="${esc(c.titles[0] || "")}">
-      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? '<span class="newp miss">Missing episodes</span>' : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
+      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? B.rqLabel("bad", "Missing episodes") : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
       <div class="cap">${esc(c.titles[0] || "")}<small>${esc(airing(c) || c.year || "")}</small></div></button>`;
   };
   // Glowfin new look (Ben approved 2026-11-22): Anime lands straight on a row, like Movies and Shows. The top
