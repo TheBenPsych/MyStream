@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import com.github.damontecres.wholphin.services.ProblemReport
+import com.github.damontecres.wholphin.services.AutoProblems
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.LoadingState
@@ -220,8 +220,8 @@ private fun PlaybackViewModel.onStuckPlayer(
     stuckRetryFor = itemNow
     val toConverted = reason == StuckReason.SLOW
     // Glowfin (W2): listed on Server > Health > Glowfin problems
-    ProblemReport.note(
-        if (toConverted) ProblemReport.FALLBACK else ProblemReport.STUCK,
+    AutoProblems.note(
+        if (toConverted) AutoProblems.FALLBACK else AutoProblems.STUCK,
         if (toConverted) {
             "Loaded too long (${playback.playMethod.serialName}), switched to Tower's converted copy"
         } else {

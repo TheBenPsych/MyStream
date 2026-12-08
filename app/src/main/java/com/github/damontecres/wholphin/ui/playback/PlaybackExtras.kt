@@ -6,10 +6,10 @@ import androidx.media3.common.Player
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.PlaylistItem
 import com.github.damontecres.wholphin.preferences.SubtitleModePreference
+import com.github.damontecres.wholphin.services.AutoProblems
 import com.github.damontecres.wholphin.services.BenflixAfterCredits
 import com.github.damontecres.wholphin.services.FillerKind
 import com.github.damontecres.wholphin.services.FillerTags
-import com.github.damontecres.wholphin.services.ProblemReport
 import com.github.damontecres.wholphin.services.getPreferredLanguage
 import com.github.damontecres.wholphin.ui.ItemRowFields
 import com.github.damontecres.wholphin.ui.launchIO
@@ -183,7 +183,7 @@ internal fun PlaybackViewModel.benflixStartChecks(
     // Benflix (Ben, 2026-11-18): the picture checker only runs when "Picture stutters" is pressed
     pictureWatchdog.cancel()
     firstReadyAt = 0L
-    ProblemReport.nowPlaying = item.name ?: ""
+    AutoProblems.nowPlaying = item.name ?: ""
     startPositionMs = positionMs.coerceAtLeast(0L)
     bufferTimes.clear()
     val pending = BenflixPlayerPrefs.pendingNotice

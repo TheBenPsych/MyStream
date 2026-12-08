@@ -2,7 +2,7 @@ package com.github.damontecres.wholphin.util
 
 import android.content.Context
 import com.github.damontecres.wholphin.data.MostRecentServer
-import com.github.damontecres.wholphin.services.ProblemReport
+import com.github.damontecres.wholphin.services.AutoProblems
 import com.github.damontecres.wholphin.services.hilt.AppModule
 import com.github.damontecres.wholphin.services.hilt.DeviceModule
 import com.google.auto.service.AutoService
@@ -44,9 +44,9 @@ class CrashReportSender : ReportSender {
         Timber.v("Attempting to send crash report")
         // Glowfin (W1): a short note for Server > Health > Glowfin problems, sent on the app's next chance
         runCatching {
-            ProblemReport.saveCrash(
+            AutoProblems.saveCrash(
                 context,
-                ProblemReport.crashSummary(errorContent.getString(ReportField.STACK_TRACE)),
+                AutoProblems.crashSummary(errorContent.getString(ReportField.STACK_TRACE)),
             )
         }
         try {

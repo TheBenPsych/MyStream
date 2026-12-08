@@ -14,7 +14,7 @@ import java.io.File
  * Only a short line goes: what kind of problem, the title's name, a few words on what happened, this device's model
  * and Glowfin's version. Nothing is sent while videos play normally. It stays on Tower.
  */
-object ProblemReport {
+object AutoProblems {
     /** Set by [GameLibraryClient] once it exists; problems from before that wait here (only the latest few) */
     @Volatile var send: ((kind: String, what: String, detail: String) -> Unit)? = null
         set(value) {

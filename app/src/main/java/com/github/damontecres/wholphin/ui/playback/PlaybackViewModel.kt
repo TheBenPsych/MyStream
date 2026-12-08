@@ -40,6 +40,7 @@ import com.github.damontecres.wholphin.preferences.SkipSegmentBehavior
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.AniSkipMatch
 import com.github.damontecres.wholphin.services.AniSkipService
+import com.github.damontecres.wholphin.services.AutoProblems
 import com.github.damontecres.wholphin.services.BenflixBedtime
 import com.github.damontecres.wholphin.services.BenflixKidsLog
 import com.github.damontecres.wholphin.services.BenflixMobileData
@@ -60,7 +61,6 @@ import com.github.damontecres.wholphin.services.PlayerFactory
 import com.github.damontecres.wholphin.services.PlaylistCreationResult
 import com.github.damontecres.wholphin.services.PlaylistCreator
 import com.github.damontecres.wholphin.services.PreviewPlayers
-import com.github.damontecres.wholphin.services.ProblemReport
 import com.github.damontecres.wholphin.services.RefreshRateService
 import com.github.damontecres.wholphin.services.ScreensaverService
 import com.github.damontecres.wholphin.services.StreamChoiceService
@@ -310,7 +310,7 @@ class PlaybackViewModel
                 scope = viewModelScope,
                 player = { if (this::player.isInitialized) player as? ExoPlayer else null },
                 onNotice = { text ->
-                    ProblemReport.note(ProblemReport.FIXER, "Picture check: $text")
+                    AutoProblems.note(AutoProblems.FIXER, "Picture check: $text")
                     if (state.value.notice == null) showNotice(PlayerNotice(title = text, autoHideMs = 4_000L))
                 },
             )
@@ -329,7 +329,7 @@ class PlaybackViewModel
                 },
                 onConvertSound = { fullConvert -> convertSoundOnServer(fullConvert) },
                 onNotice = { text ->
-                    ProblemReport.note(ProblemReport.FIXER, "Sound check: $text")
+                    AutoProblems.note(AutoProblems.FIXER, "Sound check: $text")
                     if (state.value.notice == null) showNotice(PlayerNotice(title = text, autoHideMs = 5_000L))
                 },
                 fromServerStream = {
@@ -2306,8 +2306,8 @@ class PlaybackViewModel
             Timber.e(error, "Playback error")
             if (stuckGaveUp) return
             // Glowfin (W2): listed on Server > Health > Glowfin problems
-            ProblemReport.note(
-                ProblemReport.FAIL,
+            AutoProblems.note(
+                AutoProblems.FAIL,
                 "${error.errorCodeName} (${state.value.currentPlayback
                     ?.playMethod
                     ?.serialName ?: "not started"})",

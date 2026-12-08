@@ -45,9 +45,9 @@ object PlayerTimer {
             com.github.damontecres.wholphin.services.SpeedReport
                 .note(com.github.damontecres.wholphin.services.SpeedReport.PLAY, took)
             // Glowfin (W2): a start this slow is listed on Server > Health > Glowfin problems
-            if (took >= com.github.damontecres.wholphin.services.ProblemReport.SLOW_MS) {
-                com.github.damontecres.wholphin.services.ProblemReport.note(
-                    com.github.damontecres.wholphin.services.ProblemReport.SLOW,
+            if (took >= com.github.damontecres.wholphin.services.AutoProblems.SLOW_MS) {
+                com.github.damontecres.wholphin.services.AutoProblems.note(
+                    com.github.damontecres.wholphin.services.AutoProblems.SLOW,
                     "Took ${took / 1000} s from Play to picture",
                 )
             }

@@ -79,7 +79,7 @@ class GameLibraryClient
                 }
             }
             // Glowfin (W1 + W2): crashes and playback problems go to Server > Health > Glowfin problems
-            ProblemReport.send = { kind, what, detail ->
+            AutoProblems.send = { kind, what, detail ->
                 scope.launch {
                     try {
                         postJson("/api/problems/report", problemBody(kind, what, detail))
@@ -93,9 +93,9 @@ class GameLibraryClient
             // Crash notes kept from last time (a crash can't send them itself), once someone is signed in
             scope.launch {
                 kotlinx.coroutines.delay(CRASH_SEND_DELAY_MS)
-                ProblemReport.sendSavedCrashes(context) { detail ->
+                AutoProblems.sendSavedCrashes(context) { detail ->
                     try {
-                        postJson("/api/problems/report", problemBody(ProblemReport.CRASH, "", detail))
+                        postJson("/api/problems/report", problemBody(AutoProblems.CRASH, "", detail))
                             .optBoolean("ok", false)
                     } catch (ex: kotlinx.coroutines.CancellationException) {
                         throw ex
