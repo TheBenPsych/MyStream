@@ -319,6 +319,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         hls.attachMedia(v);
         hls.on(Hls.Events.ERROR, (e, d) => {
           if (!d.fatal) return;
+          B.problem("fail", `${d.type} ${d.details || ""} (${method})`, it.Name);
           if (d.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
           else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
           else msg("This one won't play in the browser. Try the TV or phone.");
@@ -532,9 +533,25 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     $("#pPlay").innerHTML = I("play") + "<em>Play</em>"; pl.classList.add("ui"); report("/Progress");
     clearTimeout(pausedTimer); pausedTimer = setTimeout(() => { if (v.paused) pl.classList.add("paused-long"); }, 5000);
   });
-  v.addEventListener("playing", () => msg(""));
-  v.addEventListener("waiting", () => msg("Loading…"));
+  // Glowfin (Ben 2026-12-08, P1): never more than 15 seconds of loading without an answer. After 5 s it says what
+  // it waits on; at 15 s a video playing straight from the file switches to Tower's converted copy (once a video).
+  let waitTimers = [], switchedOnce = false;
+  const stopWaitTimers = () => { waitTimers.forEach(clearTimeout); waitTimers = []; };
+  v.addEventListener("playing", () => { stopWaitTimers(); msg(""); });
+  v.addEventListener("waiting", () => {
+    msg("Loading…");
+    stopWaitTimers();
+    waitTimers.push(setTimeout(() => { if (!stopped && !v.paused) msg(method === "Transcode" ? "Tower is still converting this…" : "Still waiting on Tower…"); }, 5000));
+    waitTimers.push(setTimeout(() => {
+      if (stopped || v.paused || v.readyState >= 3 || method === "Transcode" || switchedOnce) return;
+      switchedOnce = true;
+      B.problem("fallback", `Loaded too long (${method}), switched to Tower's converted copy`, it.Name);
+      B.toast("Switched to Tower's converted copy so it starts");
+      audioIndex = audioIndex ?? 0; settings.quality = settings.quality || "auto"; forceTranscode();
+    }, 15000));
+  });
   v.addEventListener("error", () => {
+    B.problem("fail", `${(v.error && v.error.code) || "?"} ${(v.error && v.error.message) || ""} (${method})`, it.Name);
     // Straight from Jellyfin didn't work: go back through Tower's helper for the rest of the visit, same file, same spot
     if (method === "DirectPlay" && !stopped && jfDirect && String(v.currentSrc || v.src).startsWith(jfDirect)) { jfDirect = null; load(v.currentTime).catch((e) => msg(B.say(e))); return; }
     if (method === "DirectPlay" && !stopped) { audioIndex = audioIndex ?? 0; settings.quality = settings.quality || "auto"; forceTranscode(); } });

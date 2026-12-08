@@ -9,6 +9,7 @@ import com.github.damontecres.wholphin.preferences.SubtitleModePreference
 import com.github.damontecres.wholphin.services.BenflixAfterCredits
 import com.github.damontecres.wholphin.services.FillerKind
 import com.github.damontecres.wholphin.services.FillerTags
+import com.github.damontecres.wholphin.services.ProblemReport
 import com.github.damontecres.wholphin.services.getPreferredLanguage
 import com.github.damontecres.wholphin.ui.ItemRowFields
 import com.github.damontecres.wholphin.ui.launchIO
@@ -182,6 +183,7 @@ internal fun PlaybackViewModel.benflixStartChecks(
     // Benflix (Ben, 2026-11-18): the picture checker only runs when "Picture stutters" is pressed
     pictureWatchdog.cancel()
     firstReadyAt = 0L
+    ProblemReport.nowPlaying = item.name ?: ""
     startPositionMs = positionMs.coerceAtLeast(0L)
     bufferTimes.clear()
     val pending = BenflixPlayerPrefs.pendingNotice
@@ -443,8 +445,9 @@ internal fun PlaybackViewModel.trackBuffering(playbackState: Int) {
     if (playbackState == Player.STATE_READY && firstReadyAt == 0L) {
         firstReadyAt = now
         busyJob?.cancel()
-        if (state.value.notice?.busy == true) showNotice(null)
     }
+    // "Still waiting on Tower" and other busy notes go as soon as the picture moves (P1), not only the first time
+    if (playbackState == Player.STATE_READY && state.value.notice?.busy == true) showNotice(null)
     if (playbackState != Player.STATE_BUFFERING || firstReadyAt == 0L || now - lastSeekAt < SEEK_GRACE_MS) return
     bufferTimes.addLast(now)
     while (bufferTimes.isNotEmpty() && now - bufferTimes.first() > STUTTER_WINDOW_MS) bufferTimes.removeFirst()

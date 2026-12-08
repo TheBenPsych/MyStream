@@ -78,7 +78,46 @@ class GameLibraryClient
                     }
                 }
             }
+            // Glowfin (W1 + W2): crashes and playback problems go to Server > Health > Glowfin problems
+            ProblemReport.send = { kind, what, detail ->
+                scope.launch {
+                    try {
+                        postJson("/api/problems/report", problemBody(kind, what, detail))
+                    } catch (ex: kotlinx.coroutines.CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.v(ex, "Couldn't send a problem note")
+                    }
+                }
+            }
+            // Crash notes kept from last time (a crash can't send them itself), once someone is signed in
+            scope.launch {
+                kotlinx.coroutines.delay(CRASH_SEND_DELAY_MS)
+                ProblemReport.sendSavedCrashes(context) { detail ->
+                    try {
+                        postJson("/api/problems/report", problemBody(ProblemReport.CRASH, "", detail))
+                            .optBoolean("ok", false)
+                    } catch (ex: kotlinx.coroutines.CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.v(ex, "Couldn't send a crash note yet")
+                        false
+                    }
+                }
+            }
         }
+
+        private fun problemBody(
+            kind: String,
+            what: String,
+            detail: String,
+        ): JSONObject =
+            JSONObject()
+                .put("kind", kind)
+                .put("what", what)
+                .put("detail", detail)
+                .put("device", android.os.Build.MODEL ?: "A screen")
+                .put("version", com.github.damontecres.wholphin.BuildConfig.VERSION_NAME)
 
         private val http =
             OkHttpClient
@@ -455,6 +494,9 @@ class GameLibraryClient
 
         companion object {
             const val PORT = 8097
+
+            /** Crash notes wait this long after opening, so the person is signed in and Tower is found */
+            private const val CRASH_SEND_DELAY_MS = 20_000L
             private const val KEY_LAST_AWAY = "last_was_away"
 
             /** Path on Jellyfin's internet address that Tower's web proxy sends to the games helper */

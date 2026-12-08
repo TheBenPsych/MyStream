@@ -211,6 +211,16 @@ enum class ServerTool(
     // Speed batch 6 (F6): how fast each screen opens and starts videos (benflix_keeper.py)
     HEALTH_SPEED(ServerSection.HEALTH, null, "Speed", "How fast each screen opens and plays", BenflixIcon.STATS, card = "speed"),
 
+    // Glowfin (W1 + W2): crashes and playback problems every screen sends by itself (benflix_keeper.py)
+    HEALTH_APP(
+        ServerSection.HEALTH,
+        null,
+        "Glowfin problems",
+        "Crashes and failed plays on each screen",
+        BenflixIcon.WARNING,
+        card = "apphealth",
+    ),
+
     // Batch list 4 (M1): small problems that keep coming back (benflix_quiet.py)
     HEALTH_SMALL(
         ServerSection.HEALTH,

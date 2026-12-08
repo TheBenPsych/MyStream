@@ -1764,6 +1764,18 @@ class Handler(BaseHTTPRequestHandler):
                 if keeper is None or not hasattr(keeper, "note_speed"):
                     return self.send(200, {"ok": False})
                 return self.send(200, keeper.note_speed(self.read_json() or {}, _names.get(user_id, "")))
+            if path == "/api/problems/report" and method == "POST":
+                # Glowfin (W1 + W2): a TV, phone or browser sends a crash or playback problem by itself
+                if keeper is None or not hasattr(keeper, "note_problem"):
+                    return self.send(200, {"ok": False})
+                return self.send(200, keeper.note_problem(self.read_json() or {}, _names.get(user_id, "")))
+            if path == "/api/problems/list" and method == "GET":
+                # Glowfin (W1 + W2): the last week's problems, newest first (admins only: crash lines can name files)
+                if not is_admin:
+                    raise HelperError(403, "Only the admin can see this.")
+                if keeper is None or not hasattr(keeper, "problems_list"):
+                    return self.send(200, {"problems": []})
+                return self.send(200, {"problems": keeper.problems_list(7)})
             if path.startswith("/api/posters/"):
                 # A details page with no title logo asks Tower to find one (everyone signed in; only fills missing ones)
                 if posters is None:
