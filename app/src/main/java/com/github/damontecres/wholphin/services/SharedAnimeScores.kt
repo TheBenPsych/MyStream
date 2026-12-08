@@ -165,9 +165,9 @@ class SharedAnimeScores
          * One Requests > Anime row Tower keeps ready (Ben 2026-12-07: rows took long, MyAnimeList first), as the JSON
          * text of its cards (AnimeCard's names; the "week" list holds AnimeAiringCard). Null only when Tower can't be
          * reached (or is too old to keep rows); when Tower answers without cards, [TowerAnimeList.note] says why.
+         * Ben 2026-12-08 ("can't reach Tower" on two rows): a hiccup (Tower restarting for its update) gets one
+         * more try 3 seconds later before the row says Tower can't be reached.
          */
-        // Ben 2026-12-08 ("can't reach Tower" on two rows): a hiccup (Tower restarting for its update) gets one
-        // more try 3 seconds later before the row says Tower can't be reached
         suspend fun requestList(name: String): TowerAnimeList? =
             askList(name) ?: run {
                 delay(TOWER_RETRY_MS)
