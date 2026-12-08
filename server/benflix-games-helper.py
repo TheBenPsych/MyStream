@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import threading
 import time
 import urllib.error
@@ -1606,6 +1607,19 @@ class Handler(BaseHTTPRequestHandler):
                 if via_internet or self.client_address[0] not in ("127.0.0.1", "::1"):
                     raise HelperError(403, "Only Tower can ask this.")
                 return self.send(200, busy_now())
+            if method == "GET" and path == "/update/release.json":
+                return self.send(200, update_release_copy())
+            m = re.fullmatch(r"/update/files/((?:Benflix|Putback)-release-[\w-]+\.apk)", path)
+            if method == "GET" and m:
+                f = os.path.join(COPIES, "update", m.group(1))
+                if not os.path.isfile(f):
+                    raise HelperError(404, "Tower has no copy of that file.")
+                return self.send_file(f)
+            if method == "GET" and (path.startswith("/ejs/") or path.startswith("/cores/")):
+                kind, rel = path[1:].split("/", 1)
+                f = kept_file(kind, rel)
+                ctype = KEPT_TYPES.get(os.path.splitext(f)[1].lower(), "application/octet-stream")
+                return self.send_range(f, ctype)
             if path not in ("/health", "/api/addresses"):
                 _last_use["at"] = time.time()
             if method == "GET" and path == "/health":
@@ -1774,6 +1788,11 @@ class Handler(BaseHTTPRequestHandler):
                 if keeper is None or not hasattr(keeper, "note_problem"):
                     return self.send(200, {"ok": False})
                 return self.send(200, keeper.note_problem(self.read_json() or {}, _names.get(user_id, "")))
+            if path == "/api/sources" and method == "GET":
+                # Backups (Ben 2026-12-08, F11): Server > Health's card of outside sites and which backup each area uses
+                if not is_admin:
+                    raise HelperError(403, "Only the admin can see this.")
+                return self.send(200, _sources.status() if _sources is not None else {"sources": [], "areas": [], "out": 0, "onBackup": 0})
             if path == "/api/problems/list" and method == "GET":
                 # Glowfin (W1 + W2): the last week's problems, newest first (admins only: crash lines can name files)
                 if not is_admin:
@@ -2628,6 +2647,162 @@ def anime_extras_get(query):
             t[f"m{mal}"] = entry
         _anime_extras_save()
     return {"media": media, "from": source}
+
+
+# Backups (Ben 2026-12-08, F8 + F9): copies Tower keeps of outside files, so they still come when the site is out.
+# - Updates (F8): every 15 minutes Tower asks GitHub about the newest Glowfin (a "nothing new" answer doesn't count
+#   towards GitHub's 60-an-hour limit for the home) and keeps the answer plus the TV and phone install files. Devices
+#   and the browser ask GitHub first and Tower when GitHub can't answer (or the home's limit is used up).
+#   GET /update/release.json  and  GET /update/files/<name>.apk   (no sign-in: they're public on GitHub too)
+# - Game players (F9): the browser's game player (EmulatorJS) and the TV/phone emulators (libretro) are fetched
+#   through Tower the first time and kept, so later plays never need those sites.
+#   GET /ejs/<path>  and  GET /cores/<abi>/<file>.so.zip   (no sign-in: open-source files)
+COPIES = os.path.join(SAVES, ".benflix", "copies")
+UPDATE_API = "https://api.github.com/repos/TheBenPsych/MyStream/releases/tags/latest-build"
+UPDATE_KEEP = re.compile(r"^(Benflix|Putback)-release-(arm64-v8a|armeabi-v7a)\.apk$")
+EJS_BASE = "https://cdn.emulatorjs.org/"
+CORES_BASE = "https://buildbot.libretro.com/nightly/android/latest/"
+_copy_locks = {}
+_copy_locks_lock = threading.Lock()
+
+
+def _copy_lock(key):
+    with _copy_locks_lock:
+        if len(_copy_locks) > 500:
+            _copy_locks.clear()
+        return _copy_locks.setdefault(key, threading.Lock())
+
+
+def _fetch_to(url, dest, timeout=60):
+    """Downloads url to dest (through a .part file); raises when it can't"""
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    req = urllib.request.Request(url, headers={"User-Agent": "Glowfin-Tower/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r, open(dest + ".part", "wb") as f:
+        shutil.copyfileobj(r, f, 1024 * 1024)
+    os.replace(dest + ".part", dest)
+
+
+def update_copy_tick():
+    folder = os.path.join(COPIES, "update")
+    os.makedirs(folder, exist_ok=True)
+    info_path = os.path.join(folder, "release.json")
+    etag_path = os.path.join(folder, "etag.txt")
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "Glowfin-Tower/1.0"}
+    try:
+        with open(etag_path) as f:
+            if os.path.isfile(info_path):
+                headers["If-None-Match"] = f.read().strip()
+    except OSError:
+        pass
+    try:
+        with urllib.request.urlopen(urllib.request.Request(UPDATE_API, headers=headers), timeout=30) as r:
+            body = r.read()
+            release = json.loads(body)
+            etag = r.headers.get("ETag") or ""
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            release = None  # nothing new; the files are checked below anyway
+        else:
+            if _sources is not None:
+                _sources.note("github", False, f"GitHub answered {e.code}")
+            return
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        if _sources is not None:
+            _sources.note("github", False, repr(e))
+        return
+    if _sources is not None:
+        _sources.note("github", True)
+    if release is not None:
+        with open(info_path + ".tmp", "wb") as f:
+            f.write(body)
+        os.replace(info_path + ".tmp", info_path)
+        with open(etag_path, "w") as f:
+            f.write(etag)
+    try:
+        with open(info_path) as f:
+            release = json.load(f)
+    except (OSError, ValueError):
+        return
+    wanted = {}
+    for a in release.get("assets") or []:
+        if UPDATE_KEEP.match(a.get("name") or ""):
+            wanted[a["name"]] = a
+    for name, a in wanted.items():
+        dest = os.path.join(folder, name)
+        if os.path.isfile(dest) and os.path.getsize(dest) == a.get("size"):
+            continue
+        try:
+            _fetch_to(a.get("browser_download_url"), dest, timeout=600)
+            print(f"kept a copy of {name} for updates", flush=True)
+        except Exception as e:  # noqa: BLE001 - tried again in 15 minutes
+            _quiet.noted("helper:update_copy", e)
+    for n in os.listdir(folder):
+        if n.endswith(".apk") and n not in wanted:
+            try:
+                os.remove(os.path.join(folder, n))
+            except OSError:
+                pass
+
+
+def update_copy_loop():
+    time.sleep(90)
+    while True:
+        try:
+            update_copy_tick()
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:update_copy_loop", e)
+        time.sleep(15 * 60)
+
+
+def update_release_copy():
+    """The kept GitHub answer, with each kept install file's link pointing at Tower (relative /update/files/...)"""
+    folder = os.path.join(COPIES, "update")
+    try:
+        with open(os.path.join(folder, "release.json")) as f:
+            release = json.load(f)
+    except (OSError, ValueError):
+        raise HelperError(404, "Tower has no copy of the newest version yet.")
+    for a in release.get("assets") or []:
+        if os.path.isfile(os.path.join(folder, a.get("name") or "-")):
+            a["tower_path"] = "/update/files/" + a["name"]
+    release["from_tower"] = True
+    return release
+
+
+def kept_file(kind, rel):
+    """A game-player file, from Tower's copy, fetched once from the site when Tower doesn't have it yet"""
+    if not re.fullmatch(r"[\w.\-/]+", rel or "") or ".." in rel or rel.startswith("/"):
+        raise HelperError(400, "Which file?")
+    if kind == "ejs":
+        if not rel.startswith("4.2.3/data/"):
+            raise HelperError(404, "Not found")
+        url, source = EJS_BASE + rel, "emulatorjs"
+    else:
+        if not re.fullmatch(r"(arm64-v8a|armeabi-v7a|x86_64|x86)/\w+_libretro_android\.so\.zip", rel):
+            raise HelperError(404, "Not found")
+        url, source = CORES_BASE + rel, "libretro"
+    dest = os.path.join(COPIES, kind, rel)
+    if not os.path.isfile(dest):
+        with _copy_lock(dest):
+            if not os.path.isfile(dest):
+                try:
+                    _fetch_to(url, dest, timeout=300)
+                    if _sources is not None:
+                        _sources.note(source, True)
+                except urllib.error.HTTPError as e:
+                    if e.code == 404:
+                        raise HelperError(404, "Not found")
+                    if _sources is not None:
+                        _sources.note(source, False, f"answered {e.code}")
+                    raise HelperError(502, "Couldn't get the game player.")
+                except (urllib.error.URLError, OSError) as e:
+                    if _sources is not None:
+                        _sources.note(source, False, repr(e))
+                    raise HelperError(502, "Couldn't get the game player.")
+    return dest
+
+
+KEPT_TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".html": "text/html", ".svg": "image/svg+xml", ".png": "image/png"}
 
 
 # Top 10 anime (Ben 2026-12-07: "Anime has been showing Pokemon for a while", MyAnimeList first): Tower keeps
@@ -4235,6 +4410,7 @@ if __name__ == "__main__":
     threading.Thread(target=requests_follow_loop, name="requests-follow", daemon=True).start()
     threading.Thread(target=anime_mal_fill_loop, name="anime-mal-fill", daemon=True).start()
     threading.Thread(target=anime_top_loop, name="anime-top", daemon=True).start()
+    threading.Thread(target=update_copy_loop, name="update-copy", daemon=True).start()
     threading.Thread(target=anime_lists_loop, name="anime-lists", daemon=True).start()
     print(f"Benflix games helper on port {PORT} (RomM {ROMM_URL}, Jellyfin {JELLYFIN_URL})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
