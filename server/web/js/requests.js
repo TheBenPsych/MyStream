@@ -1435,11 +1435,36 @@ B.animeRequests = (nav, getLists, openList) => {
         if (p.MyAnimeList || p.Mal) o.mal.add(+(p.MyAnimeList || p.Mal));
       });
     }
+    // Ben 2026-12-08: everything on Glowfin, any library ("movie:123" / "tv:456"), incl. movies moved into Specials
+    o.lib = await B.libTmdb().catch(() => null);
     return o;
   });
+  // Ben 2026-12-08 (Sword Art Online Ordinal Scale had the yellow "not on Glowfin" dot, then opened on Watch now):
+  // Tower's anime id list gives each card the same TMDB title its Requests page opens, checked against Glowfin
+  B.animeIdMap = B.animeIdMap || new Map();
+  B.animeIdAsked = B.animeIdAsked || new Set();
+  const idMap = B.animeIdMap, idAsked = B.animeIdAsked;
+  const malOf = (c) => c.idMal || (c.id < 0 ? -c.id : null);
+  const mapIds = async (cards) => {
+    const al = [...new Set(cards.map((c) => c.id).filter((i) => i > 0 && !idAsked.has("al:" + i)))];
+    const mal = [...new Set(cards.map(malOf).filter((i) => i > 0 && !idAsked.has("mal:" + i)))];
+    al.forEach((i) => idAsked.add("al:" + i)); mal.forEach((i) => idAsked.add("mal:" + i));
+    for (let i = 0; i < Math.max(al.length, mal.length); i += 100) {
+      const a = al.slice(i, i + 100), m = mal.slice(i, i + 100);
+      const q = [a.length ? "anilist=" + a.join(",") : "", m.length ? "mal=" + m.join(",") : ""].filter(Boolean).join("&");
+      const r = await B.call("GET", "api/anime/tmdb?" + q).catch(() => null);
+      if (!r) { a.forEach((x) => idAsked.delete("al:" + x)); m.forEach((x) => idAsked.delete("mal:" + x)); continue; }
+      Object.entries(r.anilist || {}).forEach(([k, v]) => idMap.set("al:" + k, v));
+      Object.entries(r.mal || {}).forEach(([k, v]) => idMap.set("mal:" + k, v));
+    }
+  };
+  // Waits a few seconds at most for the id list, so a row draws once, without what's here
+  const mapSoon = (cards) => Promise.race([mapIds(cards).catch(() => null), new Promise((r) => setTimeout(r, 6000))]);
+  const onGlowfin = (o, c) => !!(o.lib && [c.id > 0 && "al:" + c.id, malOf(c) && "mal:" + malOf(c)].some((k) => k && idMap.has(k) && o.lib.has(idMap.get(k))));
   const has = (o, c) => {
     if (!o) return false;
     if (o.ids.has(c.id) || (c.idMal && o.mal.has(c.idMal))) return true;
+    if (onGlowfin(o, c)) return true;
     const names = c.titles.map(cleanName).filter(Boolean);
     if (names.some((n) => o.names.has(n))) return true;
     if (baseNames(c.titles).some((n) => o.names.has(n))) return true;
@@ -1526,6 +1551,8 @@ B.animeRequests = (nav, getLists, openList) => {
     }
     if (!B.alive(nav) || !box.isConnected) return;
     if (opts.keep) items = items.filter(opts.keep);
+    await mapSoon(items);
+    if (!B.alive(nav) || !box.isConnected) return;
     const shown = items.filter((c) => !has(own, c)), here = items.length - shown.length;
     const list = opts.ranked ? shown.slice(0, 10) : shown;
     if (opts.onShown) opts.onShown(list);
@@ -1549,6 +1576,8 @@ B.animeRequests = (nav, getLists, openList) => {
       if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${title}</h3><div class="wrap empty">The calendar didn't load. AniList may be busy. <button class="btn small" data-an-retry>Try again</button></div></section>`;
       return;
     }
+    if (!B.alive(nav) || !box.isConnected) return;
+    await mapSoon(all.map((a) => a.card));
     if (!B.alive(nav) || !box.isConnected) return;
     const now = Date.now() / 1000, today = new Date(); today.setHours(0, 0, 0, 0);
     const seen = new Set();
@@ -1595,6 +1624,8 @@ B.animeRequests = (nav, getLists, openList) => {
       box.innerHTML = B.spinner();
       let items;
       try { items = await load(a); } catch (e) { if (mine === at) box.innerHTML = `<div class="empty">That didn't load. AniList may be busy.</div>`; return; }
+      if (mine !== at || !box.isConnected) return;
+      await mapSoon(items);
       if (mine !== at || !box.isConnected) return;
       const shown = items.filter((c) => !has(own, c)), here = items.length - shown.length;
       box.innerHTML = `<p class="dim">${shown.length} to ask for${here ? ` · ${here} already on Glowfin` : ""}</p><div class="grid">${shown.map((c) => card(c, 0)).join("")}</div>`;

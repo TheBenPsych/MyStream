@@ -110,9 +110,26 @@ data class OwnedAnime(
     val names: Set<String>,
     /** Benflix (2026-11-18): each show here, by "al:<AniList id>", "mal:<id>" and "n:<clean name>" */
     val shows: Map<String, OwnedShow> = emptyMap(),
+    /** Ben 2026-12-08: everything on Glowfin, any library, by request key ("MOVIE-123" / "TV-456") */
+    val library: Set<String> = emptySet(),
+    /** Tower's anime id list: "al:<AniList id>" / "mal:<id>" -> its request key ("MOVIE-123" / "TV-456") */
+    val mapped: Map<String, String> = emptyMap(),
 ) {
+    /**
+     * Ben 2026-12-08 (Sword Art Online Ordinal Scale had the yellow "not on Glowfin" dot, then opened on Watch
+     * now): the same TMDB number the title page uses, checked against everything on Glowfin. Catches anime movies
+     * in the Movies library or moved into their show's Specials, and names that don't match.
+     */
+    fun onGlowfin(
+        aniListId: Int?,
+        malId: Int?,
+    ): Boolean =
+        listOfNotNull(aniListId?.takeIf { it > 0 }?.let { "al:$it" }, malId?.takeIf { it > 0 }?.let { "mal:$it" })
+            .any { k -> mapped[k]?.let { it in library } == true }
+
     fun has(card: AnimeCard): Boolean {
         if (card.id > 0 && card.id in ids) return true
+        if (onGlowfin(card.id, card.malId)) return true
         if (card.malId?.let { it in malIds } == true) return true
         val cleaned = card.titles.map { AniListService.clean(it) }.filter { it.isNotEmpty() }
         if (cleaned.any { it in names }) return true
@@ -124,6 +141,7 @@ data class OwnedAnime(
     /** The same check for a Mix and match tags poster (later seasons are already folded into their first) */
     fun has(item: AniListBrowseItem): Boolean {
         if (item.id > 0 && item.id in ids) return true
+        if (onGlowfin(item.id, null)) return true
         if (item.titles.map { AniListService.clean(it) }.any { it.isNotEmpty() && it in names }) return true
         // "Show Season 2" when "Show" is here (Ben 2026-11-18: Slime Season 2 showed up though Slime is here)
         return baseNames(item.titles).any { it in names }
@@ -165,17 +183,84 @@ class OwnedAnimeIndex
         private val serverRepository: ServerRepository,
         private val aniList: AniListService,
         private val aniListLibraries: AniListLibraries,
+        private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
+        private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
     ) {
         private val lock = Mutex()
         private var cached: Pair<Long, OwnedAnime>? = null
 
-        suspend fun get(): OwnedAnime =
+        suspend fun get(): OwnedAnime = getLibrary().copy(mapped = HashMap(idMap))
+
+        private suspend fun getLibrary(): OwnedAnime =
             lock.withLock {
                 cached?.takeIf { System.currentTimeMillis() - it.first < 10 * 60_000 }?.let { return@withLock it.second }
                 val found = load() ?: return@withLock cached?.second ?: OwnedAnime(emptySet(), emptySet(), emptySet())
-                cached = System.currentTimeMillis() to found
-                found
+                val library =
+                    try {
+                        libraryTmdb.keys().keys
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        emptySet()
+                    }
+                val withAll = found.copy(library = library)
+                cached = System.currentTimeMillis() to withAll
+                withAll
             }
+
+        /** "al:1" / "mal:5" -> "MOVIE-123" / "TV-456", from Tower's anime id list; kept while the app runs */
+        private val idMap = java.util.concurrent.ConcurrentHashMap<String, String>()
+        private val askedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+        /**
+         * Asks Tower which TMDB title each of these anime is (100 at a time, each id once), so a row can leave out
+         * what's on Glowfin even when its name doesn't match. Returns everything known so far.
+         */
+        suspend fun mapIds(
+            aniListIds: Collection<Int>,
+            malIds: Collection<Int>,
+        ): Map<String, String> {
+            val al = aniListIds.filter { it > 0 && askedIds.add("al:$it") }.distinct()
+            val mal = malIds.filter { it > 0 && askedIds.add("mal:$it") }.distinct()
+            val chunks = maxOf((al.size + 99) / 100, (mal.size + 99) / 100)
+            for (i in 0 until chunks) {
+                val a = al.drop(i * 100).take(100)
+                val m = mal.drop(i * 100).take(100)
+                val query =
+                    listOfNotNull(
+                        a.takeIf { it.isNotEmpty() }?.let { "anilist=" + it.joinToString(",") },
+                        m.takeIf { it.isNotEmpty() }?.let { "mal=" + it.joinToString(",") },
+                    ).joinToString("&")
+                try {
+                    val answer = helper.getJson("/api/anime/tmdb?$query")
+                    listOf("anilist" to "al", "mal" to "mal").forEach { (field, prefix) ->
+                        val found = answer.optJSONObject(field) ?: return@forEach
+                        found.keys().forEach { id ->
+                            requestKey(found.optString(id))?.let { idMap["$prefix:$id"] = it }
+                        }
+                    }
+                } catch (ex: CancellationException) {
+                    a.forEach { askedIds.remove("al:$it") }
+                    m.forEach { askedIds.remove("mal:$it") }
+                    throw ex
+                } catch (ex: Exception) {
+                    // Tower didn't answer: names still work, and these are asked again next time
+                    a.forEach { askedIds.remove("al:$it") }
+                    m.forEach { askedIds.remove("mal:$it") }
+                    Timber.w(ex, "Tower's anime id list didn't answer")
+                }
+            }
+            return HashMap(idMap)
+        }
+
+        private fun requestKey(tower: String): String? {
+            val tmdb = tower.substringAfter(':', "").toIntOrNull() ?: return null
+            return when (tower.substringBefore(':')) {
+                "movie" -> "MOVIE-$tmdb"
+                "tv" -> "TV-$tmdb"
+                else -> null
+            }
+        }
 
         private suspend fun load(): OwnedAnime? =
             try {
@@ -281,7 +366,18 @@ class AnimeRequestsViewModel
         }
 
         private suspend fun loadOwned() {
-            _owned.value = ownedIndex.get()
+            val got = ownedIndex.get()
+            _owned.update { got.copy(mapped = it.mapped + got.mapped) }
+        }
+
+        /** Ben 2026-12-08: learns each card's TMDB title (a few seconds at most) so ones on Glowfin stay out */
+        private suspend fun mapCards(cards: List<AnimeCard>) {
+            if (cards.isEmpty()) return
+            val known =
+                kotlinx.coroutines.withTimeoutOrNull(6_000) {
+                    ownedIndex.mapIds(cards.map { it.id }, cards.mapNotNull { it.malId })
+                } ?: return
+            _owned.update { it.copy(mapped = it.mapped + known) }
         }
 
         fun load(
@@ -295,7 +391,7 @@ class AnimeRequestsViewModel
             viewModelScope.launch(WholphinDispatchers.IO) {
                 val state =
                     try {
-                        AnimeListState(discover.list(ask))
+                        AnimeListState(discover.list(ask).also { mapCards(it) })
                     } catch (ex: CancellationException) {
                         throw ex
                     } catch (ex: Exception) {
@@ -312,7 +408,7 @@ class AnimeRequestsViewModel
             _weekFailed.value = false
             viewModelScope.launch(WholphinDispatchers.IO) {
                 try {
-                    _week.value = discover.thisWeek()
+                    _week.value = discover.thisWeek().also { w -> mapCards(w.map { it.card }) }
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
