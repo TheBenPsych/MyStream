@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.request
 import xml.etree.ElementTree as ET
 
 MODE, PKG, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -335,12 +336,89 @@ def playback_check():
                 heard = heard or got
         time.sleep(2.5)
     moved = any(frames_differ(frames[i], frames[j]) for i in range(len(frames)) for j in range(i + 1, len(frames)))
+    if frames:
+        # how bright the samples were (0 = black), to tell a black screen from a frozen picture
+        log("playback frame brightness: " + ", ".join(str(sum(f) // max(1, len(f))) for f in frames))
+    if not moved:
+        sess = [l.strip() for l in sh("dumpsys media_session", timeout=30).splitlines() if PKG in l or "state=PlaybackState" in l]
+        log("media session: " + " / ".join(sess[:6])[:600])
     REPORT["playback"] = {"frames": len(frames), "picture moved": moved, "sound": heard if asked else "not reported"}
     log(f"playback check: {len(frames)} frames, picture moved {moved}, sound {heard if asked else 'not reported'}")
     if len(frames) >= 3 and not moved:
         REPORT["problems"].append({"type": "playback", "what": "the picture never moved for 20 seconds after Play"})
     if asked and not heard:
         REPORT["problems"].append({"type": "playback", "what": "no sound played for 20 seconds after Play"})
+
+
+def find_video():
+    """Ask the demo server for a real movie (or else an episode) that has a video file, so the play check never
+    lands on an empty playlist or a music folder (Ben 2026-12-08: the TV robot kept opening "No songs in this
+    playlist yet" and failed every pull request). Returns (id, name), or None if the server didn't answer."""
+    auth = 'MediaBrowser Client="Glowfin robot", Device="robot", DeviceId="glowfin-robot", Version="1.0"'
+    try:
+        req = urllib.request.Request(
+            f"{SERVER}/Users/AuthenticateByName",
+            data=json.dumps({"Username": USER, "Pw": os.environ.get("AUDIT_PASSWORD", "")}).encode(),
+            headers={"Content-Type": "application/json", "Authorization": auth},
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            login = json.load(r)
+        token, uid = login["AccessToken"], login["User"]["Id"]
+        sid = login.get("ServerId") or login["User"].get("ServerId", "")
+        for kind in ("Movie", "Episode"):
+            url = (f"{SERVER}/Items?userId={uid}&IncludeItemTypes={kind}&Recursive=true&MediaTypes=Video"
+                   "&Filters=IsNotFolder&Fields=MediaSources&SortBy=SortName&Limit=30")
+            req = urllib.request.Request(url, headers={"Authorization": f'{auth}, Token="{token}"'})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                items = json.load(r).get("Items", [])
+            for it in items:
+                if it.get("MediaSources") and (it.get("RunTimeTicks") or 0) > 60 * 10**7:
+                    # serverId + userId: without them the app shows Who's watching instead of the movie
+                    return f"itemId={it['Id']}&serverId={sid}&userId={uid}", it.get("Name", "?")
+    except Exception as ex:  # the demo server is busy or changed: fall back to walking the screens
+        log(f"couldn't ask the server for a video ({ex})")
+    return None
+
+
+def open_video_details():
+    """Open a real movie's details page. First choice: a link straight to a video the server says has a file.
+    Fallback: the first poster in Continue watching / Keep watching on Home (always a movie or episode)."""
+    found = find_video()
+    if found:
+        query, name = found
+        log(f"opening '{name}' for the play check")
+        sh(f"am start -W -n {PKG}/com.github.damontecres.wholphin.MainActivity -d 'wholphin://view?{query}'", timeout=60)
+        time.sleep(4)
+        if wait_for(r"^Play$|^Resume$", 20) is not None:
+            return
+        log(f"the link didn't open '{name}', using Keep watching instead")
+        if find(dump(), r"Who's watching") is not None:
+            sign_in()
+    back_to_home()
+    time.sleep(3)
+    if MODE == "tv":
+        # Home lands on its first row (Keep watching), focused on the first poster
+        key("DPAD_CENTER", wait=1)
+    else:
+        # tap the first title under Keep watching (a playlist row further down is never picked)
+        all_nodes = nodes(dump())
+        heads = [i for i, n in enumerate(all_nodes) if re.search(r"^(Keep|Continue) watching$", n.get("text") or "", re.I)]
+        title = next((n for n in all_nodes[heads[0] + 1:] if (n.get("text") or "").strip()), None) if heads else None
+        if title is not None:
+            tap(title)
+        else:
+            log("no Keep watching row found on phone Home")
+
+
+def on_player():
+    """True once the player is showing, not a details page or a playlist page that still has its Play button"""
+    root = dump(dismiss=False)
+    if root is None:
+        return True
+    if find(root, r"^PLAYLIST$|No songs in this playlist") is not None:
+        return False
+    # words only: the player's own pause button can be described as "Play" for screen readers
+    return not any(re.search(r"^Play$|^Resume$|^More like this$", n.get("text") or "", re.I) for n in nodes(root))
 
 
 def check_crash(where):
@@ -921,21 +999,8 @@ def main():
         if MODE == "tv":
             focus_sweep(name)
 
-    # Open a movie's details (inside the Movies door), then play it for a bit
-    back_to_home()
-    press(r"^Movies$", timeout=8)
-    time.sleep(5)
-    if MODE == "tv":
-        key("DPAD_DOWN", 2)
-        key("DPAD_CENTER", wait=1)
-    else:
-        root = dump()
-        heading = find(root, r"picks$|^New on|^Because you|^Top 10|^My List")
-        if heading is not None:
-            a, b, c, d = bounds(heading)
-            sh(f"input tap {a + 120} {d + 200}")
-        else:
-            log("no poster row found on phone Home")
+    # Open a real movie's details page, then play it for a bit
+    open_video_details()
     t = wait_for(r"^Play$|Resume|Episodes|More like this", 30)
     REPORT["timings"]["details page (s)"] = t
     shot("details")
@@ -946,7 +1011,11 @@ def main():
     if press(r"^Play$|^Resume$", timeout=8):
         time.sleep(6)
         shot("playing-start")
-        playback_check()
+        if on_player():
+            playback_check()
+        else:
+            REPORT["problems"].append({"type": "playback", "what": "pressed Play on a movie but the player never opened"})
+            log("pressed Play but the player never opened")
         check_crash("player")
         shot("playing")
         key("DPAD_CENTER", wait=1)
