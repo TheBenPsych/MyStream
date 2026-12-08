@@ -54,6 +54,17 @@ private fun RequestEntry.familyTag(
     }
 }
 
+/** Ben 2026-12-08: the cover word for one of your asks (none once it's here) */
+private fun RequestEntry.familyLabel(cantFind: Boolean): RqLabel? =
+    when {
+        available -> null
+        status == RequestStatus.DECLINED -> RqLabels.turnedDown
+        cantFind -> RqLabels.cantFind
+        status == RequestStatus.PENDING -> RqLabels.asked
+        status == RequestStatus.FAILURE -> RqLabels.stuck
+        else -> RqLabels.coming
+    }
+
 private fun DiscoverItem.familyFacts(): String =
     listOfNotNull(
         when (type) {
@@ -77,9 +88,10 @@ internal fun FamilyAskRows(
 
     fun card(entry: RequestEntry): RqCoverCard? {
         val item = entry.item ?: return null
+        val notFound = if (entry.available) null else entry.cantFindKey()?.let { cantFind[it] }
         val tag =
             entry.familyTag(
-                cantFind = if (entry.available) null else entry.cantFindKey()?.let { cantFind[it] },
+                cantFind = notFound,
                 reason = entry.request.id?.let { reasons[DeclineWhy.key(it)] },
             )
         return RqCoverCard(
@@ -89,20 +101,13 @@ internal fun FamilyAskRows(
             line = null,
             words = CoverTopWords(title = item.title.orEmpty(), facts = item.familyFacts(), tag = tag.words, story = item.overview),
             onClick = { onOpen(item) },
-            dot = tag.kind.dot.takeUnless { tag.kind == RqTagKind.HERE && com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm },
+            label = entry.familyLabel(cantFind = notFound != null),
         )
     }
     val waiting = newest.filter { !it.available }.mapNotNull(::card)
     val here = newest.filter { it.available }.mapNotNull(::card)
     val songsAndBooks =
         others.map { line ->
-            val dot =
-                when (line.pill.state) {
-                    AskState.READY -> if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) null else RqTagKind.HERE.dot
-                    AskState.GETTING -> RqTagKind.ON_WAY.dot
-                    AskState.CANT -> RqTagKind.PROBLEM.dot
-                    else -> RqTagKind.WAITING.dot
-                }
             RqCoverCard(
                 key = "fam-${line.key}",
                 cover = line.cover,
@@ -116,7 +121,7 @@ internal fun FamilyAskRows(
                         extra = line.why.takeIf { it.isNotBlank() },
                     ),
                 onClick = { line.onOpen?.invoke() },
-                dot = dot,
+                label = pillLabel(line.pill.state),
             )
         }
     val rows =

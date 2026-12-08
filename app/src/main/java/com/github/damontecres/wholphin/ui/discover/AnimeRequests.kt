@@ -964,13 +964,10 @@ private fun AnimeCardPoster(
                         modifier = Modifier.align(Alignment.Center).padding(10.dp),
                     )
                 }
-                // Calm R1/R6: covers stay clean, just the yellow "not on Glowfin yet" dot (the score is in the top)
+                // Calm R1/R6: covers stay clean (the score is in the top). Ben 2026-12-08: no "not on Glowfin" dot
+                // either, since everything in these rows can be asked for
                 val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
-                if (calm) {
-                    RqCoverDot(RqTagKind.NOT_YET.dot, Modifier.align(Alignment.TopEnd).padding(6.dp))
-                } else {
-                    card.scoreText?.let { Badge(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
-                }
+                if (!calm) card.scoreText?.let { Badge(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
                 if (rank != null) {
                     Badge("No. $rank", Modifier.align(Alignment.TopStart).padding(6.dp), light = true)
                 } else if (card.isMovie && !calm) {

@@ -386,7 +386,7 @@ fun BooksShelf(
                 ),
             onClick = { shelvesViewModel.open(c) },
             onLongClick = { if (c.have == null && c.asked == null) shelvesViewModel.quickAsk(c) },
-            dot = askDot(c.asked, c.have != null, AskKind.READ),
+            label = askLabel(c.asked, c.have != null, AskKind.READ),
         )
     }
     val rows =

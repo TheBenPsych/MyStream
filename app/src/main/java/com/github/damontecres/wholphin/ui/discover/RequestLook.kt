@@ -195,38 +195,78 @@ private fun DiscoverItem.newSeasonOut(): Boolean =
         availability != SeerrAvailability.PROCESSING &&
         subtitle?.let { it.endsWith(" is out") || it.endsWith(" are out") } == true
 
-/** The coloured dot on a cover already asked for (none for covers nobody asked for) */
-fun DiscoverItem.rqDot(cantFind: Boolean): Color? = if (GlowfinTheme.calm) calmDot(cantFind) else loudDot(cantFind)
-
 /**
- * Calm R1/R2A (Ben 2026-12-02): one bigger dot with a black ring. Yellow = not on Glowfin yet (also new seasons), white =
- * asked, aqua = on its way, grey = out later, red-orange = couldn't find it, no mark once it's here.
+ * Ben 2026-12-08 ("the dots are still confusing", approved words-not-dots page): a cover in a Requests row carries
+ * a short word instead of a coloured dot, and only when something is already happening. No label = not on Glowfin
+ * yet, you can ask for it. Things already on Glowfin are left out of the rows.
  */
-private fun DiscoverItem.calmDot(cantFind: Boolean): Color? {
-    val out = releaseDate?.isAfter(LocalDate.now()) == true
+data class RqLabel(
+    val words: String,
+    val color: Color,
+)
+
+/** Who is looking: Ben (the admin) sees "Needs your OK" where everyone else sees "Asked" */
+object RqViewer {
+    @Volatile
+    var admin: Boolean = false
+}
+
+object RqLabels {
+    val asked: RqLabel get() = RqLabel(if (RqViewer.admin) "Needs your OK" else "Asked", Color.White)
+    val coming = RqLabel("Coming", Glowfin.Aqua)
+    val someHere = RqLabel("Some here", CALM_YELLOW)
+    val cantFind = RqLabel("Can't find", CALM_RED_ORANGE)
+    val stuck = RqLabel("Stuck", CALM_RED_ORANGE)
+    val turnedDown = RqLabel("Turned down", LABEL_GREY)
+
+    fun out(date: LocalDate) =
+        RqLabel(
+            "Out ${date.format(OUT_DATE)}" + if (date.year != LocalDate.now().year) " '${date.year % 100}" else "",
+            LABEL_GREY,
+        )
+}
+
+/** A light grey that still reads on a black label */
+internal val LABEL_GREY = Color(0xFFC3C9CD)
+
+/** The word on a Movies / Shows cover, or null for no label */
+fun DiscoverItem.rqLabel(cantFind: Boolean): RqLabel? {
+    val out = releaseDate?.takeIf { it.isAfter(LocalDate.now()) }
     return when {
-        cantFind && availability != SeerrAvailability.AVAILABLE -> RqTagKind.PROBLEM.dot
-        newSeasonOut() -> RqTagKind.NOT_YET.dot
+        cantFind && availability != SeerrAvailability.AVAILABLE -> RqLabels.cantFind
+        newSeasonOut() -> null
         availability == SeerrAvailability.AVAILABLE -> null
-        availability == SeerrAvailability.PARTIALLY_AVAILABLE -> if (type == SeerrItemType.TV) RqTagKind.NOT_YET.dot else null
-        availability == SeerrAvailability.PENDING -> RqTagKind.WAITING.dot
-        availability == SeerrAvailability.PROCESSING && out -> RqTagKind.OUT_LATER.dot
-        availability == SeerrAvailability.PROCESSING -> RqTagKind.ON_WAY.dot
-        out -> RqTagKind.OUT_LATER.dot
-        else -> RqTagKind.NOT_YET.dot
+        availability == SeerrAvailability.PARTIALLY_AVAILABLE -> if (type == SeerrItemType.TV) RqLabels.someHere else null
+        availability == SeerrAvailability.PENDING -> RqLabels.asked
+        availability == SeerrAvailability.PROCESSING && out != null -> RqLabels.out(out)
+        availability == SeerrAvailability.PROCESSING -> RqLabels.coming
+        out != null -> RqLabels.out(out)
+        else -> null
     }
 }
 
-private fun DiscoverItem.loudDot(cantFind: Boolean): Color? =
-    when {
-        newSeasonOut() -> null
-        cantFind && availability != SeerrAvailability.AVAILABLE -> RqTagKind.PROBLEM.dot
-        availability == SeerrAvailability.PENDING -> RqTagKind.WAITING.dot
-        availability == SeerrAvailability.PROCESSING -> RqTagKind.ON_WAY.dot
-        availability == SeerrAvailability.PARTIALLY_AVAILABLE -> RqTagKind.PROBLEM.dot
-        availability == SeerrAvailability.AVAILABLE -> RqTagKind.HERE.dot
-        else -> null
-    }
+/** The label at a cover's top left: a black tag with the word and a thin edge in its colour */
+@Composable
+fun RqCoverLabel(
+    label: RqLabel,
+    modifier: Modifier = Modifier,
+) {
+    val shape = BenflixShapes.Small
+    Text(
+        text = label.words,
+        color = label.color,
+        fontSize = BenflixType.tag,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            modifier
+                .background(Color.Black.copy(alpha = .86f), shape)
+                .border(1.dp, label.color.copy(alpha = .85f), shape)
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+    )
+}
 
 /** The status tag: a see-through pill in its colour, with a dot and the words */
 @Composable
@@ -243,10 +283,16 @@ fun RqStatusTag(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             modifier = modifier,
         ) {
-            if (tag.kind != RqTagKind.HERE) RqCoverDot(color, size = 11.dp)
+            // Ben 2026-12-08: words only, no dot; the word takes the label's colour (asked white, coming aqua...)
             Text(
                 text = tag.words,
-                color = BenflixColors.Soft,
+                color =
+                    when (tag.kind) {
+                        RqTagKind.NOT_YET, RqTagKind.HERE -> BenflixColors.Soft
+                        RqTagKind.OUT_LATER -> LABEL_GREY
+                        RqTagKind.PROBLEM -> if (tag.words.startsWith("Missing")) CALM_YELLOW else CALM_RED_ORANGE
+                        else -> color
+                    },
                 fontSize = BenflixType.tag,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,

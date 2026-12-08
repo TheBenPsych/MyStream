@@ -605,7 +605,7 @@ private fun MusicShelfContent(
                 ),
             onClick = { onSong(song) },
             onLongClick = { if (song.asked == null && !song.have) viewModel.ask("song", song.id, song.title) },
-            dot = askDot(song.asked, song.have, AskKind.PLAY),
+            label = askLabel(song.asked, song.have, AskKind.PLAY),
         )
     }
     val albumCard: (MusicAlbum) -> RqCoverCard = { a ->
@@ -644,7 +644,7 @@ private fun MusicShelfContent(
                 ),
             onClick = { viewModel.openAlbum(a) },
             onLongClick = { if (a.asked == null && !a.have) viewModel.ask("album", a.id, a.title) },
-            dot = askDot(a.asked, a.have, AskKind.PLAY),
+            label = askLabel(a.asked, a.have, AskKind.PLAY),
         )
     }
     val rows =

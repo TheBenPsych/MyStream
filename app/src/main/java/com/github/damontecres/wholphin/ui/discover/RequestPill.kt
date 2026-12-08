@@ -259,12 +259,12 @@ fun AskPillChip(
                     .spacedBy(7.dp),
             modifier = modifier.padding(vertical = if (big) 6.dp else 1.dp),
         ) {
-            if (dot != null) RqCoverDot(dot, size = if (big) 13.dp else 11.dp)
+            // Ben 2026-12-08: words only, in the state's colour (no dot)
             Text(
                 text = pill.words,
                 fontSize = if (big) BenflixType.body else BenflixType.small,
                 fontWeight = FontWeight.Medium,
-                color = if (pill.state == AskState.READY) Color.White else com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
+                color = dot ?: Color.White,
                 maxLines = 1,
                 softWrap = false,
             )
