@@ -44,16 +44,65 @@ class BenflixLibraryTmdb
         private val lock = Mutex()
         private var cached: Pair<Long, Map<String, UUID>>? = null
 
-        /** Looked up again after 10 minutes */
+        /** Looked up again after 2 minutes (Tower keeps the list ready, so asking is quick) */
         suspend fun keys(): Map<String, UUID> =
             lock.withLock {
-                cached?.takeIf { System.currentTimeMillis() - it.first < 10 * 60_000 }?.let { return@withLock it.second }
+                cached?.takeIf { System.currentTimeMillis() - it.first < 2 * 60_000 }?.let { return@withLock it.second }
                 val found = load() ?: return@withLock cached?.second ?: emptyMap()
                 cached = System.currentTimeMillis() to found
                 found
             }
 
-        private suspend fun load(): Map<String, UUID>? =
+        /**
+         * Glowfin (S2): MyAnimeList / AniList numbers of the anime that are here, from Tower's one list:
+         * "mal:5114" / "al:5114" -> "TV-31910"
+         */
+        @Volatile
+        var towerAnimeIds: Map<String, String> = emptyMap()
+            private set
+
+        private suspend fun load(): Map<String, UUID>? = fromTower() ?: fromJellyfin()
+
+        /**
+         * Glowfin (Ben 2026-12-08, S2): Tower keeps ONE "do we have it?" list (/api/have) that the app, the browser and
+         * Requests all use, so they can't disagree. Asking Jellyfin here is only for when Tower doesn't answer.
+         */
+        private suspend fun fromTower(): Map<String, UUID>? =
+            withContext(WholphinDispatchers.IO) {
+                try {
+                    val have = helper.getJson("/api/have")
+                    val tmdb = have.optJSONObject("tmdb") ?: return@withContext null
+                    val out = HashMap<String, UUID>()
+                    tmdb.keys().forEach { k ->
+                        val key = towerKey(k) ?: return@forEach
+                        runCatching { UUID.fromString(dashed(tmdb.optString(k))) }.getOrNull()?.let { out[key] = it }
+                    }
+                    val anime = HashMap<String, String>()
+                    listOf("mal" to "mal", "anilist" to "al").forEach { (field, prefix) ->
+                        val ids = have.optJSONObject(field) ?: return@forEach
+                        ids.keys().forEach { id -> towerKey(ids.optString(id))?.let { anime["$prefix:$id"] = it } }
+                    }
+                    towerAnimeIds = anime
+                    out
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Tower's what's-on-Glowfin list didn't answer, asking Jellyfin")
+                    null
+                }
+            }
+
+        /** "movie:123" -> "MOVIE-123", "tv:456" -> "TV-456" */
+        private fun towerKey(tower: String): String? {
+            val tmdb = tower.substringAfter(':', "").toIntOrNull() ?: return null
+            return when (tower.substringBefore(':')) {
+                "movie" -> "${SeerrItemType.MOVIE.name}-$tmdb"
+                "tv" -> "${SeerrItemType.TV.name}-$tmdb"
+                else -> null
+            }
+        }
+
+        private suspend fun fromJellyfin(): Map<String, UUID>? =
             withContext(WholphinDispatchers.IO) {
                 try {
                     val userId = serverRepository.currentUser?.id ?: return@withContext null

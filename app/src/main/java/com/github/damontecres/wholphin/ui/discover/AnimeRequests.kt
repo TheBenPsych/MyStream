@@ -189,7 +189,11 @@ class OwnedAnimeIndex
         private val lock = Mutex()
         private var cached: Pair<Long, OwnedAnime>? = null
 
-        suspend fun get(): OwnedAnime = getLibrary().copy(mapped = HashMap(idMap))
+        suspend fun get(): OwnedAnime {
+            val library = getLibrary()
+            // Glowfin (S2): Tower's one list already names the MyAnimeList / AniList number of every anime that's here
+            return library.copy(mapped = libraryTmdb.towerAnimeIds + idMap)
+        }
 
         private suspend fun getLibrary(): OwnedAnime =
             lock.withLock {

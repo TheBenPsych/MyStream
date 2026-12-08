@@ -22,7 +22,18 @@ B.seerrMe = () => B.cached("seerr-me", 600000, () => seerr("/user-status").catch
 // because Seerr's own "available" often runs behind. A show that's here but missing aired episodes gets
 // r._missing = true and shows again, tagged "Missing episodes".
 let libTmdb = new Map();
-B.libTmdb = () => B.cached("lib-tmdb", 600000, async () => {
+B.libTmdb = () => B.cached("lib-tmdb", 120000, async () => {
+  // Glowfin (Ben 2026-12-08, S2): Tower keeps ONE "do we have it?" list for the app, the browser and Requests, so
+  // they can't disagree. It also names the MyAnimeList / AniList number of every anime that's here.
+  const have = await B.call("GET", "api/have").catch(() => null);
+  if (have && have.tmdb) {
+    const m = new Map(Object.entries(have.tmdb));
+    B.animeIdMap = B.animeIdMap || new Map();
+    Object.entries(have.mal || {}).forEach(([k, v]) => B.animeIdMap.set("mal:" + k, v));
+    Object.entries(have.anilist || {}).forEach(([k, v]) => B.animeIdMap.set("al:" + k, v));
+    libTmdb = m;
+    return m;
+  }
   const r = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Movie,Series&Recursive=true&Fields=ProviderIds&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false`).catch(() => ({}));
   const m = new Map();
   (r.Items || []).forEach((x) => { const t = (x.ProviderIds || {}).Tmdb; if (t) m.set((x.Type === "Movie" ? "movie:" : "tv:") + t, x.Id); });
