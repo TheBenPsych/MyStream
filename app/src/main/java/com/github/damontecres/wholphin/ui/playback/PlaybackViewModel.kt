@@ -2673,7 +2673,10 @@ class PlaybackViewModel
             if (videoCodecError is androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException &&
                 videoCodecError.codecInfo?.softwareOnly == false
             ) {
-                videoChipFailedFor = state.value.currentPlayback?.item?.id
+                videoChipFailedFor =
+                    state.value.currentPlayback
+                        ?.item
+                        ?.id
             }
         }
 

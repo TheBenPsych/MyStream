@@ -15,7 +15,7 @@ import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.VideoRange
 import timber.log.Timber
 
-/**
+/*
  * Glowfin (Ben 2026-12-08, "lagging very bad"): the TV's video chip wouldn't open ("Unable to instantiate codec
  * OMX.realtek.video.decoder ... err 0xfffffff4", out of memory) after it had crashed earlier that evening. The
  * player then quietly used the TV's backup software decoder, which can't keep up with 1080p, so the picture
