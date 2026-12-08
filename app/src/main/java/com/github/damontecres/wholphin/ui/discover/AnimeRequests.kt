@@ -210,7 +210,9 @@ class OwnedAnimeIndex
 
         /** "al:1" / "mal:5" -> "MOVIE-123" / "TV-456", from Tower's anime id list; kept while the app runs */
         private val idMap = java.util.concurrent.ConcurrentHashMap<String, String>()
-        private val askedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        private val askedIds =
+            java.util.concurrent.ConcurrentHashMap
+                .newKeySet<String>()
 
         /**
          * Asks Tower which TMDB title each of these anime is (100 at a time, each id once), so a row can leave out
