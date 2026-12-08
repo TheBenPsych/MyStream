@@ -55,6 +55,10 @@ except ImportError:  # the setup command hasn't copied it to Tower yet
     class _quiet:  # noqa: N801
         noted = staticmethod(lambda where, err=None: None)
 
+try:  # Server > Health's outside-sources card (Backups F11, Ben 2026-12-08)
+    import benflix_sources as _sources
+except ImportError:  # the hourly self-update hasn't copied it yet
+    _sources = None
 try:  # Requests > Books rows (NYT, Hardcover, Open Library), in benflix_booklists.py next to this file
     import benflix_booklists as booklists
 except ImportError:
@@ -2452,36 +2456,109 @@ def kids_allow(body):
 
 
 def search(text, is_kids):
-    """Books to ask for (Open Library), marked when they're already on Benflix"""
+    """Books to ask for, marked when they're already on Benflix. Backups (Ben 2026-12-08, F5): Open Library first,
+    then Hardcover (when its key is saved), then Google Books, so book search never just stops"""
     text = (text or "").strip()
     if len(text) < 2:
         return {"books": []}
     have = {norm(t["name"]): t for t in _lib["titles"].values()}
+    found, source = [], ""
+    for name, look in (("Open Library", _search_ol), ("Hardcover", _search_hc), ("Google Books", _search_gb)):
+        try:
+            found = look(text)
+        except Exception as e:  # noqa: BLE001 - this source is out of reach: the next one
+            log(f"Book search on {name}: {e!r}")
+            _note_source("books-" + name.lower().replace(" ", ""), False)
+            found = []
+            continue
+        _note_source("books-" + name.lower().replace(" ", ""), True)
+        if found:
+            source = name
+            break
+    if source and _sources is not None:
+        _sources.served("Book search", "books-" + source.lower().replace(" ", ""), "books-openlibrary")
     books = []
-    try:
-        q = {"q": text, "limit": "20", "fields": "key,title,author_name,first_publish_year,cover_i,ratings_average,subject,edition_count"}
-        docs = (_json("https://openlibrary.org/search.json?" + urllib.parse.urlencode(q)) or {}).get("docs") or []
-        for d in docs:
-            name = d.get("title") or ""
-            subj = " ".join(d.get("subject") or []).lower()
-            if is_kids and not any(w in subj for w in KIDS_WORDS):
-                continue
-            here = have.get(norm(name))
-            books.append(
-                {
-                    "key": "ol:" + (d.get("key") or "").rsplit("/", 1)[-1],
-                    "name": name,
-                    "author": ", ".join((d.get("author_name") or [])[:2]),
-                    "year": d.get("first_publish_year"),
-                    "cover": f"https://covers.openlibrary.org/b/id/{d['cover_i']}-M.jpg" if d.get("cover_i") else None,
-                    "score": round(d["ratings_average"], 1) if d.get("ratings_average") else None,
-                    "have": here["id"] if here else None,
-                    "asked": _asked_words("ol:" + (d.get("key") or "").rsplit("/", 1)[-1]),
-                }
-            )
-    except Exception as e:
-        log(f"Book search: {e!r}")
-    return {"books": books}
+    for b in found:
+        if is_kids and not any(w in (b.pop("_subj", "") or "") for w in KIDS_WORDS):
+            continue
+        b.pop("_subj", None)
+        here = have.get(norm(b["name"]))
+        b["have"] = here["id"] if here else None
+        b["asked"] = _asked_words(b["key"])
+        books.append(b)
+    return {"books": books, "source": source}
+
+
+def _note_source(name, ok):
+    """Server > Health's outside-sources card (F11)"""
+    if _sources is not None:
+        _sources.note(name, ok)
+
+
+def _search_ol(text):
+    q = {"q": text, "limit": "20", "fields": "key,title,author_name,first_publish_year,cover_i,ratings_average,subject,edition_count"}
+    docs = (_json("https://openlibrary.org/search.json?" + urllib.parse.urlencode(q)) or {}).get("docs") or []
+    out = []
+    for d in docs:
+        key = "ol:" + (d.get("key") or "").rsplit("/", 1)[-1]
+        out.append(
+            {
+                "key": key,
+                "name": d.get("title") or "",
+                "author": ", ".join((d.get("author_name") or [])[:2]),
+                "year": d.get("first_publish_year"),
+                "cover": f"https://covers.openlibrary.org/b/id/{d['cover_i']}-M.jpg" if d.get("cover_i") else None,
+                "score": round(d["ratings_average"], 1) if d.get("ratings_average") else None,
+                "_subj": " ".join(d.get("subject") or []).lower(),
+            }
+        )
+    return out
+
+
+def _search_hc(text):
+    if booklists is None or not (booklists._keys.get("hardcover") or "").strip():
+        return []
+    out = []
+    for d in booklists.hc_search(text, per_page=20):
+        if not d.get("id") or not d.get("title"):
+            continue
+        img = d.get("image")
+        out.append(
+            {
+                "key": "hc:" + str(d["id"]),
+                "name": d["title"],
+                "author": ", ".join((d.get("author_names") or [])[:2]),
+                "year": d.get("release_year"),
+                "cover": (img or {}).get("url") if isinstance(img, dict) else None,
+                "score": round(float(d["rating"]), 1) if d.get("rating") else None,
+                "_subj": " ".join(d.get("genres") or []).lower(),
+            }
+        )
+    return out
+
+
+def _search_gb(text):
+    q = {"q": text, "maxResults": "20", "printType": "books", "langRestrict": "en"}
+    items = (_json("https://www.googleapis.com/books/v1/volumes?" + urllib.parse.urlencode(q)) or {}).get("items") or []
+    out = []
+    for it in items:
+        v = it.get("volumeInfo") or {}
+        if not it.get("id") or not v.get("title"):
+            continue
+        year = (v.get("publishedDate") or "")[:4]
+        img = ((v.get("imageLinks") or {}).get("thumbnail") or "").replace("http://", "https://")
+        out.append(
+            {
+                "key": "gb:" + it["id"],
+                "name": v["title"],
+                "author": ", ".join((v.get("authors") or [])[:2]),
+                "year": int(year) if year.isdigit() else None,
+                "cover": img or None,
+                "score": round(float(v["averageRating"]), 1) if v.get("averageRating") else None,
+                "_subj": " ".join(v.get("categories") or []).lower(),
+            }
+        )
+    return out
 
 
 def _asked_words(key):
