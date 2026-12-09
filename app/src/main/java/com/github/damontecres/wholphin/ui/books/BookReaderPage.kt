@@ -137,9 +137,24 @@ fun BookReaderPage(
             }
         }
     }
+    // Aa > "Volume buttons turn pages" (phones, on to start with): the reader says when it wants them
+    val volumePages = remember { booleanArrayOf(false) }
     AndroidView(
         factory = { ctx ->
-            WebView(ctx).apply {
+            object : WebView(ctx) {
+                override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+                    val code = event.keyCode
+                    val vol = code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || code == android.view.KeyEvent.KEYCODE_VOLUME_UP
+                    if (vol && volumePages[0] && !isTv) {
+                        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                            val js = if (code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) "readerNext" else "readerPrev"
+                            evaluateJavascript("window.$js && $js()", null)
+                        }
+                        return true
+                    }
+                    return super.dispatchKeyEvent(event)
+                }
+            }.apply {
                 setBackgroundColor(Color.parseColor("#121318"))
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
@@ -237,6 +252,18 @@ fun BookReaderPage(
                                     c.show(WindowInsetsCompat.Type.systemBars())
                                 }
                             }
+                        }
+
+                        /** Aa > "Volume buttons turn pages" */
+                        @JavascriptInterface
+                        fun volumeKeys(on: Boolean) {
+                            volumePages[0] = on
+                        }
+
+                        /** No page turn for a while: the phone's own screen timeout may turn the screen off */
+                        @JavascriptInterface
+                        fun letSleep() {
+                            main.post { viewModel.screensaver.keepScreenOn(false) }
                         }
 
                         /** The look picked in Aa, so PDFs in the page reader follow it */

@@ -2054,7 +2054,11 @@ def save_mark(user_id, tid, body):
         elif old:
             old["note"] = note
         else:
+            # Bookmarks (2026-12-09) are kept with the highlights, marked kind "bookmark" (named by the page's first words)
+            bookmark = body.get("kind") == "bookmark"
             text = " ".join(str(body.get("text") or "").split())[:600]
+            if bookmark and len(text) < 2:
+                text = "Page"
             if len(text) < 2:
                 raise BooksError(400, "There's nothing to highlight there.")
             if len(marks) >= MARKS_MAX:
@@ -2064,7 +2068,10 @@ def save_mark(user_id, tid, body):
                 cpos = max(0.0, min(1.0, float(body.get("cpos") or 0)))
             except (TypeError, ValueError):
                 chapter, cpos = 0, 0.0
-            marks.append({"id": uuid.uuid4().hex[:12], "chapter": chapter, "cpos": cpos, "text": text, "note": note, "at": int(time.time())})
+            mark = {"id": uuid.uuid4().hex[:12], "chapter": chapter, "cpos": cpos, "text": text, "note": note, "at": int(time.time())}
+            if bookmark:
+                mark["kind"] = "bookmark"
+            marks.append(mark)
         if not marks:
             u["marks"].pop(tid, None)
         out = sorted(u["marks"].get(tid) or [], key=lambda m: (m.get("chapter", 0), m.get("cpos", 0)))

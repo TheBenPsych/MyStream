@@ -36,6 +36,9 @@
     // The app's Back button asks here first (closes a panel or the bar)
     window.readerBack = function () { return reader.back(); };
     window.readerSave = function () { reader.save(); };
+    // Phone volume buttons (and page clickers the app hears): next and previous page
+    window.readerNext = function () { reader.next(); };
+    window.readerPrev = function () { reader.prev(); };
     // The app's Back with nothing open: save the place, then BenflixApp.close()
     window.readerClose = function () { reader.close(); };
     // Read aloud: the app's voice says when a piece is done, or that it can't go on

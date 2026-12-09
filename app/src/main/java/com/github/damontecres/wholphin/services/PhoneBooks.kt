@@ -254,6 +254,8 @@ class PhoneBooks
                     }
 
                     else -> {
+                        // Bookmarks are kept with the highlights, marked kind "bookmark"
+                        val bookmark = b.optString("kind") == "bookmark"
                         val text =
                             b
                                 .optString("text")
@@ -261,6 +263,7 @@ class PhoneBooks
                                 .joinToString(" ")
                                 .trim()
                                 .take(600)
+                                .ifBlank { if (bookmark) "Page" else "" }
                         if (text.length < 2) error("There's nothing to highlight there.")
                         list.put(
                             JSONObject()
@@ -275,7 +278,8 @@ class PhoneBooks
                                 .put("cpos", b.optDouble("cpos", 0.0).coerceIn(0.0, 1.0))
                                 .put("text", text)
                                 .put("note", b.optString("note").take(500))
-                                .put("at", System.currentTimeMillis() / 1000),
+                                .put("at", System.currentTimeMillis() / 1000)
+                                .apply { if (bookmark) put("kind", "bookmark") },
                         )
                     }
                 }
