@@ -877,6 +877,9 @@ B.langName = langName;
 
 // ---------- movie page (Redesign 2 title page: js/title.js) ----------
 B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
+  // Back from the player: wait for the saved spot (a few seconds at most), so Resume shows straight away
+  if (B.savingSpot) await B.savingSpot;
+  if (!B.alive(nav)) return;
   const it = await B.get(`/Users/${B.uid()}/Items/${m[1]}?Fields=${B.FIELDS},People,Studios,MediaSources,ProductionLocations,RemoteTrailers,LocalTrailerCount,Chapters`).catch(() => B.get(`/Items/${m[1]}?userId=${B.uid()}&Fields=${B.FIELDS},People,MediaSources,RemoteTrailers`));
   if (!B.alive(nav)) return;
   B.items[it.Id] = it;
@@ -1025,6 +1028,10 @@ const seasonSeen = (s) => {
 };
 B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const u = B.uid();
+  // Ben 2026-12-09 (browser didn't resume): coming straight back from the player, the saved spot is still on its way
+  // to Jellyfin, so the page waits for it (a few seconds at most) before working out Play / Resume
+  if (B.savingSpot) await B.savingSpot;
+  if (!B.alive(nav)) return;
   const [it, seasons, nextUp] = await Promise.all([
     B.get(`/Users/${u}/Items/${m[1]}?Fields=${B.FIELDS},People,Studios,RemoteTrailers,LocalTrailerCount`),
     B.get(`/Shows/${m[1]}/Seasons?userId=${u}&Fields=ChildCount`).then((r) => r.Items || []),
@@ -1039,11 +1046,18 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   // on the episode you first landed on.
   let landed = wantEp ? await B.get(`/Users/${u}/Items/${wantEp}?Fields=${B.FIELDS}`).catch(() => null) : null;
   if (landed && (landed.UserData || {}).Played) landed = null;
-  const target = nextUp || landed;
+  // Ben 2026-12-09: a Keep watching card opens its show on the episode you're part way through, so Play resumes that
+  // episode at your spot (like the TV and phone app's card), unless the show has a different part way episode you
+  // played more recently
+  const partWay = (e) => !!e && !(e.UserData || {}).Played && ((e.UserData || {}).PlaybackPositionTicks || 0) > 0;
+  const playedAt = (e) => String(((e && e.UserData) || {}).LastPlayedDate || "");
+  const target = partWay(landed) && !(partWay(nextUp) && nextUp.Id !== landed.Id && playedAt(nextUp) > playedAt(landed)) ? landed : nextUp || landed;
   const focus = landed || target;
   if (wantEp && !landed && B.alive(nav)) history.replaceState(null, "", `#/show/${m[1]}${wantSeason ? `?season=${wantSeason}` : ""}`);
   const seasonId = wantSeason || (focus && focus.SeasonId) || (seasons.find((s) => s.IndexNumber > 0) || seasons[0] || {}).Id;
-  const resumeLabel = target ? `${target.UserData && target.UserData.PlaybackPositionTicks && !target.UserData.Played ? "Resume" : "Play"} ${target.ParentIndexNumber === 0 ? String(target.Name || "the movie").slice(0, 28) : `S${target.ParentIndexNumber} E${target.IndexNumber}`}` : "Play";
+  const resuming = partWay(target);
+  const resumeLabel = target ? `${resuming ? "Resume" : "Play"} ${target.ParentIndexNumber === 0 ? String(target.Name || "the movie").slice(0, 28) : `S${target.ParentIndexNumber} E${target.IndexNumber}`}` : "Play";
+  const timeLeft = resuming && target.RunTimeTicks ? `${B.len(B.minutes(Math.max(0, target.RunTimeTicks - target.UserData.PlaybackPositionTicks)))} left` : "";
   const bits = [it.ProductionYear ? (it.Status === "Ended" && it.EndDate ? `${it.ProductionYear}–${new Date(it.EndDate).getFullYear()}` : it.ProductionYear) : "", seasons.filter((s) => s.IndexNumber > 0).length ? `${seasons.filter((s) => s.IndexNumber > 0).length} seasons` : "", it.OfficialRating ? `<span class="rate">${esc(it.OfficialRating)}</span>` : "", it.Status === "Ended" ? "Ended" : it.AirDays && it.AirDays.length ? `New episodes on ${it.AirDays[0]}s` : ""].filter(Boolean);
   const creators = (it.People || []).filter((p) => p.Type === "Creator").map((p) => p.Name).slice(0, 2);
   const maker = creators.length ? ["Created by", creators.join(", "), true] : it.Studios && it.Studios.length ? ["Network", it.Studios[0].Name, true] : null;
@@ -1062,7 +1076,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     rating: it.OfficialRating,
     info: [...plainBits.map(String), (it.Genres || [])[0]],
     buttons: [
-      target ? { label: resumeLabel, icon: "play", href: `#/play/${target.Id}?resume=1` } : { label: "Play", icon: "play", off: "No episodes on Glowfin yet" },
+      target ? { label: resumeLabel, icon: "play", href: `#/play/${target.Id}?resume=1`, note: timeLeft, left: timeLeft, pct: resuming ? target.UserData.PlayedPercentage || 0 : 0 } : { label: "Play", icon: "play", off: "No episodes on Glowfin yet" },
       { label: "Trailer", icon: "trailer", off: hasTrailer ? "" : "No trailer for this one yet", onClick: () => B.trailer(it) },
       { id: "bList", label: "My List", icon: ud.IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
       { label: "More", icon: "more", id: "bMore" },

@@ -1023,9 +1023,13 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const credits = len > 0 ? tidySegments(segments, len).find((s) => s.type === "Outro") : null;
     const inCredits = !!credits && v.currentTime >= credits.start && v.currentTime / len < 0.9;
     if (len > 0 && (inCredits || v.currentTime / len >= 0.9)) forgetKept();
-    report("/Stopped", { PositionTicks: pos })
-      .then(() => inCredits && B.me && B.jf("POST", `/UserPlayedItems/${it.Id}?userId=${B.uid()}`).catch(() => B.jf("POST", `/Users/${B.uid()}/PlayedItems/${it.Id}`)).catch(() => {}))
-      .then(() => copyToAlso(inCredits ? Math.round(len * B.TICKS) : pos, len));
+    const saving = report("/Stopped", { PositionTicks: pos })
+      .then(() => inCredits && B.me && B.jf("POST", `/UserPlayedItems/${it.Id}?userId=${B.uid()}`).catch(() => B.jf("POST", `/Users/${B.uid()}/PlayedItems/${it.Id}`)).catch(() => {}));
+    saving.then(() => copyToAlso(inCredits ? Math.round(len * B.TICKS) : pos, len));
+    // Ben 2026-12-09: the show page you go back to waits for the saved spot (at most 4 s), so it says Resume
+    const spot = Promise.race([saving, new Promise((ok) => setTimeout(ok, 4000))]).catch(() => {}).then(() => { if (B.savingSpot === spot) B.savingSpot = null; });
+    B.savingSpot = spot;
+    B.ahead = {};
     if (method !== "DirectPlay" && B.me) B.jf("DELETE", `/Videos/ActiveEncodings?deviceId=${enc("benflix-web-" + B.me.device)}&playSessionId=${enc(playSession || "")}`).catch(() => {});
     WT.send();
     if (hls) hls.destroy();
