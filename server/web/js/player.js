@@ -483,10 +483,19 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   $("#pBar").onmouseleave = () => { $("#pHover").classList.add("hidden"); $("#pPrev").classList.add("hidden"); };
 
   // ---------- controls ----------
+  const mouseHover = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const poke = (ms) => {
     pl.classList.add("ui");
     clearTimeout(uiTimer);
-    uiTimer = setTimeout(() => { if (!v.paused && !$("#pEps:not(.hidden)") && !$(".player .panel")) pl.classList.remove("ui"); }, typeof ms === "number" ? ms : 5000);
+    // Ben 2026-12-09: the controls go away after 1 second of no mouse moves or presses. They wait while paused,
+    // while a menu (Subtitles, Audio, Settings, Episodes) is open, or while the pointer rests on the buttons,
+    // and look again every second so they still go once that ends.
+    // (touch screens keep :hover stuck after a tap, so only a real mouse counts)
+    const tick = () => {
+      if (v.paused || $("#pEps:not(.hidden)") || $(".player .panel") || (mouseHover && pl.querySelector(".controls:hover"))) uiTimer = setTimeout(tick, 1000);
+      else pl.classList.remove("ui");
+    };
+    uiTimer = setTimeout(tick, typeof ms === "number" ? ms : 1000);
   };
   pl.addEventListener("mousemove", poke);
   // Hold for 2x (2026-11-21): hold the mouse (or a finger) on the picture, or hold Space, and it plays at double

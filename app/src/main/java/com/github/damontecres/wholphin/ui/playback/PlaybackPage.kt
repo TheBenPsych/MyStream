@@ -277,6 +277,11 @@ fun PlaybackPageContent(
         focusRequester.tryRequestFocus()
     }
     val controllerViewState = remember { viewModel.controllerViewState }
+    // Benflix (Ben, 2026-12-09): controls hide after 1 second, but never while one of their menus
+    // (Subtitles, Audio, Episodes, Settings...) is open; they wait until it closes.
+    LaunchedEffect(playbackDialog) {
+        if (playbackDialog != null) controllerViewState.pulseControls(Long.MAX_VALUE)
+    }
     // Benflix end of episode screen (Idea Box 31): while the next episode or movie is offered, the credits
     // shrink into a small window top right and the offer takes the screen. Watch credits or the controls
     // bring the video back to full size.
