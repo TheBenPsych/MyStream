@@ -311,8 +311,28 @@ def _copy_db(src, dest):
 SKIP_DIRS = {"cache", "transcodes", "transcoding-temp", "metadata", "log", "logs", "trickplay", "subtitles", "web", ".last-good", ".rejected", ".new", "backups", "mediacover", "__pycache__"}
 
 
-def _gather(src, dest, only=None):
-    """Copies the small things from src into dest. Returns bytes copied."""
+class _Exact:
+    """Hands tarfile exactly `size` bytes even when the file grows or shrinks while it's read, so the copy stays whole."""
+
+    def __init__(self, fh, size):
+        self.fh, self.left = fh, size
+
+    def read(self, n=-1):
+        if self.left <= 0:
+            return b""
+        n = self.left if n is None or n < 0 else min(n, self.left)
+        data = self.fh.read(n)
+        if len(data) < n:
+            data += b"\0" * (n - len(data))
+        self.left -= len(data)
+        return data
+
+
+def _gather(src, tar, arc, work, only=None):
+    """Puts the small things from src straight into the open safety copy under `arc`. Returns bytes added.
+    Files go straight into the packed copy (never unpacked onto the share first): thousands of loose little files
+    there made Unraid's mover log every one of them and fill Tower's 128 MB log space (2026-12-09).
+    Only a database is first snapshotted to one file in `work`, so it isn't caught half-written."""
     total = 0
     for root, dirs, files in os.walk(src):
         rel = os.path.relpath(root, src)
@@ -322,19 +342,29 @@ def _gather(src, dest, only=None):
             files = [f for f in files if f in only]
         for f in files:
             p = os.path.join(root, f)
+            name = os.path.normpath(os.path.join(arc, rel, f))
             try:
                 if os.path.islink(p) or not os.path.isfile(p):
                     continue
                 is_db = f.endswith((".db", ".sqlite", ".sqlite3"))
                 if f.endswith(("-wal", "-shm")) or (not is_db and os.path.getsize(p) > BIG):
                     continue
-                out = os.path.join(dest, rel, f)
-                os.makedirs(os.path.dirname(out), exist_ok=True)
                 if is_db:
-                    _copy_db(p, out)
-                else:
-                    shutil.copy2(p, out)
-                total += os.path.getsize(out)
+                    snap = os.path.join(work, "snapshot.db")
+                    for extra in ("", "-wal", "-shm"):
+                        if os.path.exists(snap + extra):
+                            os.remove(snap + extra)
+                    _copy_db(p, snap)
+                    tar.add(snap, arcname=name, recursive=False)
+                    total += os.path.getsize(snap)
+                    for extra in ("-wal", "-shm"):
+                        if os.path.exists(snap + extra):
+                            tar.add(snap + extra, arcname=name + extra, recursive=False)
+                    continue
+                info = tar.gettarinfo(p, arcname=name)
+                with open(p, "rb") as fh:
+                    tar.addfile(info, _Exact(fh, info.size))
+                total += info.size
             except (OSError, sqlite3.Error):
                 continue
     return total
@@ -372,13 +402,12 @@ def backup_now(why="night"):
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work, exist_ok=True)
     done = []
+    target = os.path.join(BACKUPS, f"glowfin-{day}.tar.gz")
     try:
-        for name, folder, src, only in _parts():
-            size = _gather(src, os.path.join(work, folder), only)
-            done.append({"name": name, "bytes": size})
-        target = os.path.join(BACKUPS, f"glowfin-{day}.tar.gz")
         with tarfile.open(target + ".tmp", "w:gz", compresslevel=3) as tar:
-            tar.add(work, arcname=f"glowfin-{day}")
+            for name, folder, src, only in _parts():
+                size = _gather(src, tar, f"glowfin-{day}/{folder}", work, only)
+                done.append({"name": name, "bytes": size})
         os.replace(target + ".tmp", target)
         total = os.path.getsize(target)
     finally:
