@@ -1423,7 +1423,7 @@ B.previewLevel = (a, now) => {
   if (!a) return;
   let v = now;
   if (v == null) { const saved = B.me ? B.webSettings().musicVolume : null; if (saved != null && isFinite(+saved)) v = +saved; }
-  if (v == null) { const m = B.music && B.music.audio; v = m ? (m.muted ? 0 : m.volume) : 1; }
+  if (v == null) { const m = B.music && B.music.audio; v = m ? (m.muted ? 0 : (m._level != null ? m._level : m.volume)) : 1; }
   a.volume = Math.max(0, Math.min(1, v));
 };
 const pvQuiet = () => { if (PV.audio) { PV.audio.pause(); PV.audio.src = ""; PV.audio = null; } };
@@ -1609,11 +1609,21 @@ B.wireVolume = (wrap, media, key) => {
   if (!wrap || !media || wrap.dataset.wired) return;
   wrap.dataset.wired = "1";
   const btn = wrap.querySelector(".vbtn"), r = wrap.querySelector("input"), num = wrap.querySelector(".vnum");
+  // A player that fades by itself (music's fade between songs) keeps your own level in media._level and its fade
+  // in media._fade, so the slider shows and saves your level, never the fade (it used to snap back to 100%).
+  const own = "_level" in media;
+  const level = () => (own ? media._level : media.volume);
+  const setLevel = (x) => {
+    x = Math.max(0, Math.min(1, x));
+    if (own) { media._level = x; media.volume = Math.max(0, Math.min(1, x * (media._fade == null ? 1 : media._fade))); }
+    else media.volume = x;
+  };
   const saved = B.me ? B.webSettings()[key] : null;
-  if (saved != null && isFinite(+saved)) media.volume = Math.max(0, Math.min(1, +saved));
+  if (saved != null && isFinite(+saved) && !(own && media._levelSet)) setLevel(+saved);
+  if (own) media._levelSet = true;
   let shown = "";
   const draw = () => {
-    const v = media.muted ? 0 : media.volume;
+    const v = media.muted ? 0 : level();
     r.value = Math.round(v * 100);
     r.style.setProperty("--v", r.value + "%");
     if (num) num.textContent = r.value + "%";
@@ -1624,11 +1634,11 @@ B.wireVolume = (wrap, media, key) => {
   let saveT;
   media.addEventListener("volumechange", () => {
     draw();
-    if (key === "musicVolume") B.previewLevel(null, media.muted ? 0 : media.volume);
+    if (key === "musicVolume") B.previewLevel(null, media.muted ? 0 : level());
     clearTimeout(saveT);
-    saveT = setTimeout(() => { if (B.me) B.setWebSetting(key, media.volume); }, 300);
+    saveT = setTimeout(() => { if (B.me) B.setWebSetting(key, level()); }, 300);
   });
-  r.addEventListener("input", () => { media.volume = r.value / 100; if (+r.value > 0) media.muted = false; });
+  r.addEventListener("input", () => { setLevel(r.value / 100); if (+r.value > 0) media.muted = false; });
   r.addEventListener("change", () => r.blur()); // so Space and the arrow keys go back to the player
   r.addEventListener("click", (e) => e.stopPropagation());
   const touch = () => window.matchMedia && matchMedia("(hover: none)").matches;
@@ -1642,13 +1652,13 @@ B.wireVolume = (wrap, media, key) => {
       document.addEventListener("pointerdown", outside, true);
       return;
     }
-    if (media.volume === 0) { media.volume = 0.5; media.muted = false; }
+    if (level() === 0) { setLevel(0.5); media.muted = false; }
     else media.muted = !media.muted;
   });
   wrap.addEventListener("wheel", (e) => {
     e.preventDefault();
     media.muted = false;
-    media.volume = Math.max(0, Math.min(1, media.volume + (e.deltaY < 0 ? 0.05 : -0.05)));
+    setLevel(level() + (e.deltaY < 0 ? 0.05 : -0.05));
   }, { passive: false });
   draw();
 };

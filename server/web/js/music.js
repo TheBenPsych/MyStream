@@ -79,6 +79,15 @@
   const audio = new Audio();
   audio.preload = "auto";
   M.audio = audio;
+  // Your own volume (the slider) lives in audio._level; the fade between songs only sets audio._fade and the
+  // real volume is the two multiplied, so a fade never throws your level away (it used to reset to 100%).
+  audio._level = 1;
+  audio._fade = 1;
+  const setFade = (f) => {
+    audio._fade = f;
+    const v = Math.max(0, Math.min(1, audio._level * f));
+    if (Math.abs(audio.volume - v) > 0.005) audio.volume = v;
+  };
   // Music starting pauses a video that is still playing in the pop-out window
   audio.addEventListener("play", () => { if (B.kept && B.kept.pause) B.kept.pause(); });
   let session = "";
@@ -151,13 +160,13 @@
     if (audio.paused) return;
     const len = songLen(), t = pos();
     if (len > 0 && len - t < 40) prefetch();
-    if (!B.webSettings().musicFadeOn) { if (audio.volume < 1) audio.volume = 1; fadeInto = false; return; }
+    if (!B.webSettings().musicFadeOn) { if (audio._fade !== 1) setFade(1); fadeInto = false; return; }
     let v = 1;
     const n = M.queue[M.index + 1];
     if (n && len > 30 && len - t < 4 && !flowsOn() && M.repeat !== 2) { v = Math.max(0, (len - t) / 4); fadeNext = n._key; }
     if (fadeInto && t < 2) v = Math.min(v, Math.max(0.05, t / 2));
     else if (fadeInto) fadeInto = false;
-    if (Math.abs(audio.volume - v) > 0.01) audio.volume = v;
+    if (Math.abs(audio._fade - v) > 0.01 || (v === 1 && audio._fade !== 1)) setFade(v);
   }, 100);
   const load = (i, play) => {
     if (!B.me) return;
@@ -168,6 +177,13 @@
     heard(s.Id);
     session = Math.random().toString(36).slice(2);
     offset = 0;
+    if (!audio._levelSet) {
+      // Your saved music volume is used from the first song, even before the music bar is on screen
+      const sv = B.webSettings().musicVolume;
+      if (sv != null && isFinite(+sv)) audio._level = Math.max(0, Math.min(1, +sv));
+      audio._levelSet = true;
+      setFade(audio._fade);
+    }
     audio.src = ready(s) || src(s);
     if (play !== false) audio.play().catch(() => {});
     fadeInto = fadeNext === s._key;
