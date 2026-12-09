@@ -114,6 +114,40 @@ drives_after_crash() {
   fi
 }
 
+# --------------------------------------------------------------------------- log space guard
+# Unraid keeps its logs (/var/log) in a small 128 MB RAM area. When one message repeats over and over it fills up,
+# and then Unraid and its apps start acting up (Ben's dashboard showed "Log filesystem 100%", 2026-12-09).
+# Once a minute: give the area more room (512 MB of RAM, back to normal on restart), and if it still gets very full,
+# empty the old rotated logs and trim the biggest file to its last part. Tells Ben once every 6 hours, naming the file.
+log_guard() {
+  local size pct big f mb
+  read -r size pct <<<"$(df -Pk /var/log 2>/dev/null | awk 'NR==2 {gsub("%","",$5); print $2, $5}')"
+  [ -n "$pct" ] || return
+  if [ "${size:-0}" -lt 500000 ] && [ "$pct" -ge 50 ]; then
+    mount -o remount,size=512m /var/log 2>/dev/null && note "log space was $pct% full, gave it 512 MB"
+    read -r size pct <<<"$(df -Pk /var/log 2>/dev/null | awk 'NR==2 {gsub("%","",$5); print $2, $5}')"
+  fi
+  echo "$pct $((size / 1024))" >"$TMPD/logspace"
+  [ "${pct:-0}" -ge 80 ] || return
+  big=$(find /var/log -xdev -type f -size +1M -printf '%s %p\n' 2>/dev/null | sort -rn | head -3 | awk '{printf "%s (%d MB) ", $2, $1/1048576}')
+  # Old rotated copies first (syslog.1, *.gz ...): nothing reads them
+  find /var/log -xdev -type f \( -name '*.[0-9]' -o -name '*.gz' -o -name '*.old' \) -delete 2>/dev/null
+  # Then the biggest file, keeping its last 2 MB so the newest lines stay readable (the USB stick has its own syslog copy)
+  read -r pct <<<"$(df -Pk /var/log 2>/dev/null | awk 'NR==2 {gsub("%","",$5); print $5}')"
+  if [ "${pct:-0}" -ge 80 ]; then
+    f=$(find /var/log -xdev -type f -size +20M -printf '%s %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+    if [ -n "$f" ]; then
+      mb=$(($(stat -c %s "$f") / 1048576))
+      tail -c 2097152 "$f" >"$TMPD/logtrim" 2>/dev/null && cat "$TMPD/logtrim" >"$f" && rm -f "$TMPD/logtrim"
+      note "log space $pct% full, trimmed $f ($mb MB)"
+    fi
+  fi
+  if [ -z "$(find "$TMPD/logfull" -mmin -360 2>/dev/null)" ]; then
+    touch "$TMPD/logfull"
+    tell warning "Tower's log space was nearly full" "Glowfin made room so Unraid keeps working. Biggest: ${big:-unknown}. Ask Claude to look at what keeps writing there."
+  fi
+}
+
 # --------------------------------------------------------------------------- freeze timer
 
 wd_running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
@@ -278,11 +312,12 @@ status() {
     "$(grep -c 'invoked oom-killer' "$log" 2>/dev/null)" \
     "$(grep -ciE 'I/O error|ata[0-9.]+: (exception|hard resetting)|nvme.*(timeout|resetting)' "$log" 2>/dev/null)")
   oom_apps=$(oom_apps "$log")
-  printf '{"t":%s,"tz":"%s","boot":%s,"array":%s,"bert":%s,"errors":{%s},"oom_apps":%s,"board":%s,"bios":%s,"cpu":%s,"dimms":%s,"link":%s,"link_cap":%s,"ups_model":%s,"wd":%s,"hc":%s,"crashed":%s,"drives_started":%s,"cpuw":%s,"settings":{"watchdog":%s,"autostart":%s,"crashnote":%s,"hotnote":%s,"cpulimit":%s}}\n' \
+  printf '{"t":%s,"tz":"%s","boot":%s,"array":%s,"bert":%s,"errors":{%s},"oom_apps":%s,"board":%s,"bios":%s,"cpu":%s,"dimms":%s,"link":%s,"link_cap":%s,"ups_model":%s,"wd":%s,"hc":%s,"crashed":%s,"drives_started":%s,"cpuw":%s,"logspace":%s,"settings":{"watchdog":%s,"autostart":%s,"crashnote":%s,"hotnote":%s,"cpulimit":%s}}\n' \
     "$(date +%s)" "$(date +%z)" "$(booted_at)" "$(jstr "$(var mdState)")" "$(dmesg 2>/dev/null | grep -q 'BERT: \[Hardware Error\]' && echo 1 || echo 0)" "$errors" "$(jstr "$oom_apps")" \
     "$(jstr "$board")" "$(jstr "$bios")" "$(jstr "$cpu")" "$(jstr "$dimms")" "$(jstr "$link")" "$(jstr "$cap")" "$(jstr "$ups_model")" \
     "$(jstr "$(cat "$TMPD/wd" 2>/dev/null)")" "$hc" "$([ -f "$TMPD/crashed" ] && echo 1 || echo 0)" "$(num "$(cat "$TMPD/drives-started" 2>/dev/null)")" \
     "$(jstr "$(cat "$TMPD/cpuw" 2>/dev/null)")" \
+    "$(jstr "$(cat "$TMPD/logspace" 2>/dev/null)")" \
     "$(jstr "$(setting watchdog on)")" "$(jstr "$(setting autostart on)")" "$(jstr "$(setting crashnote on)")" "$(jstr "$(setting hotnote on)")" "$(jstr "$(setting cpulimit on)")" >"$dir/status.tmp" \
     && mv "$dir/status.tmp" "$dir/status.json"
   # A copy of the crash list where the helper can read it (the USB stick's own copy is the real one)
@@ -553,6 +588,7 @@ run() {
   watchdog_check
   drives_after_crash
   power_check
+  log_guard
   while :; do
     sample $([ "$i" = 0 ] && echo 1 || echo 0)
     [ "$i" = 0 ] && status
