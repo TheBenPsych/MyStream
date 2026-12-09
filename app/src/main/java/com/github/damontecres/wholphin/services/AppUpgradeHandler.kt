@@ -218,6 +218,9 @@ class AppUpgradeHandler
             /** Set once TVs were moved to Refresh rate switching on */
             private const val REFRESH_RATE_ON_KEY = "benflix.playback.refreshRateOn"
 
+            /** Set once everyone was moved to player controls hiding after 1 second */
+            private const val CONTROLS_HIDE_1S_KEY = "benflix.playback.controlsHide1s"
+
             private const val SUBFONT_FILE = "subfont.ttf"
             private const val SUBFONT_FALLBACK = "font-roboto/Roboto-Regular.ttf"
 
@@ -619,6 +622,15 @@ class AppUpgradeHandler
                     }
                 }
                 shadowPrefs.edit { putBoolean(REFRESH_RATE_ON_KEY, true) }
+            }
+
+            // Benflix (Ben, 2026-12-09): player controls hide after 1 second of no presses or moves. Everyone moves
+            // to it once; a time picked in Settings after this is kept.
+            if (!shadowPrefs.getBoolean(CONTROLS_HIDE_1S_KEY, false)) {
+                appPreferences.updateData {
+                    it.updatePlaybackPreferences { controllerTimeoutMs = AppPreference.ControllerTimeout.defaultValue }
+                }
+                shadowPrefs.edit { putBoolean(CONTROLS_HIDE_1S_KEY, true) }
             }
 
             if (previous.isLessThan(Version.fromString("1.0.10-0-g0"))) {

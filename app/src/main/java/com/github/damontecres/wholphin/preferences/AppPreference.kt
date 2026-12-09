@@ -124,7 +124,7 @@ sealed interface AppPreference<Pref, T> {
         val ControllerTimeout =
             AppSliderPreference<AppPreferences>(
                 title = R.string.hide_controller_timeout,
-                defaultValue = 5000,
+                defaultValue = 1000,
                 min = 500,
                 max = 15.seconds.inWholeMilliseconds,
                 interval = 100,
