@@ -120,6 +120,18 @@
                     android:host="mal-signin"
                     android:scheme="benflix" />
             </intent-filter>
+            <!-- Glowfin Books (2026-12-09): EPUB and PDF files on the phone open in Glowfin's reader ("Open with Glowfin") -->
+            <intent-filter android:label="Read in Glowfin">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
             <!-- Benflix "Share a link to Benflix": links and names shared from other apps -->
             <intent-filter android:label="Find on Glowfin">
                 <action android:name="android.intent.action.SEND" />

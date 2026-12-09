@@ -21,12 +21,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import com.github.damontecres.wholphin.services.BenflixBooks
 import com.github.damontecres.wholphin.services.BooksOffline
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.services.PhoneBooks
 import com.github.damontecres.wholphin.services.ScreensaverService
+import com.github.damontecres.wholphin.ui.findActivity
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
@@ -42,6 +47,7 @@ class BookReaderViewModel
         val navigationManager: NavigationManager,
         val screensaver: ScreensaverService,
         val offline: BooksOffline,
+        val phoneBooks: PhoneBooks,
     ) : ViewModel()
 
 /**
@@ -61,7 +67,10 @@ fun BookReaderPage(
 ) {
     val closeReader = { if (onClose != null) onClose() else viewModel.navigationManager.goBack() }
     val isTv = rememberIsTv()
-    val url = remember(id, chapter) { viewModel.books.readerUrl(id, isTv, chapter) }
+    // A book on this phone opens from the app itself (no Tower); Tower books as before
+    val onPhone = PhoneBooks.isPhoneBook(id)
+    val url =
+        remember(id, chapter) { if (onPhone) viewModel.phoneBooks.readerUrl(id, isTv) else viewModel.books.readerUrl(id, isTv, chapter) }
     val holder = remember { arrayOfNulls<WebView>(1) }
     val main = remember { Handler(Looper.getMainLooper()) }
     // Read aloud (Ben 2026-11-21): the device's own voice. The reader only shows the button when there is one.
@@ -108,6 +117,13 @@ fun BookReaderPage(
             viewModel.screensaver.keepScreenOn(false)
         }
     }
+    // Full screen (Aa > "Hide the phone's top bar", on by default): the clock and battery bar hide while reading
+    val activity = remember(context) { context.findActivity() }
+    val showBars = {
+        activity?.window?.let { w -> WindowCompat.getInsetsController(w, w.decorView).show(WindowInsetsCompat.Type.systemBars()) }
+        Unit
+    }
+    DisposableEffect(activity) { onDispose { showBars() } }
     BackHandler {
         val web = holder[0]
         if (web == null) {
@@ -121,9 +137,24 @@ fun BookReaderPage(
             }
         }
     }
+    // Aa > "Volume buttons turn pages" (phones, on to start with): the reader says when it wants them
+    val volumePages = remember { booleanArrayOf(false) }
     AndroidView(
         factory = { ctx ->
-            WebView(ctx).apply {
+            object : WebView(ctx) {
+                override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+                    val code = event.keyCode
+                    val vol = code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || code == android.view.KeyEvent.KEYCODE_VOLUME_UP
+                    if (vol && volumePages[0] && !isTv) {
+                        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                            val js = if (code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) "readerNext" else "readerPrev"
+                            evaluateJavascript("window.$js && $js()", null)
+                        }
+                        return true
+                    }
+                    return super.dispatchKeyEvent(event)
+                }
+            }.apply {
                 setBackgroundColor(Color.parseColor("#121318"))
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
@@ -138,6 +169,7 @@ fun BookReaderPage(
                             request: WebResourceRequest?,
                         ): WebResourceResponse? {
                             val r = request ?: return null
+                            if (onPhone) return viewModel.phoneBooks.answer(r.url.toString())
                             return viewModel.offline.answer(id, r.url.toString(), r.method, r.requestHeaders.orEmpty())
                         }
                     }
@@ -189,7 +221,55 @@ fun BookReaderPage(
                             bookId: String,
                             json: String,
                         ) {
-                            viewModel.offline.savePlaceSoon(bookId, json)
+                            if (PhoneBooks.isPhoneBook(
+                                    bookId,
+                                )
+                            ) {
+                                viewModel.phoneBooks.savePlace(bookId, json)
+                            } else {
+                                viewModel.offline.savePlaceSoon(bookId, json)
+                            }
+                        }
+
+                        /** A book on this phone: the reader's questions, answered here (highlights, place, chapters) */
+                        @JavascriptInterface
+                        fun localApi(
+                            method: String,
+                            path: String,
+                            body: String,
+                        ): String = if (onPhone) viewModel.phoneBooks.localApi(method, path, body) else """{"error":"That needs Tower."}"""
+
+                        /** Aa > full screen: hides or shows the phone's top and bottom bars */
+                        @JavascriptInterface
+                        fun immersive(on: Boolean) {
+                            main.post {
+                                val w = activity?.window ?: return@post
+                                val c = WindowCompat.getInsetsController(w, w.decorView)
+                                if (on) {
+                                    c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                                    c.hide(WindowInsetsCompat.Type.systemBars())
+                                } else {
+                                    c.show(WindowInsetsCompat.Type.systemBars())
+                                }
+                            }
+                        }
+
+                        /** Aa > "Volume buttons turn pages" */
+                        @JavascriptInterface
+                        fun volumeKeys(on: Boolean) {
+                            volumePages[0] = on
+                        }
+
+                        /** No page turn for a while: the phone's own screen timeout may turn the screen off */
+                        @JavascriptInterface
+                        fun letSleep() {
+                            main.post { viewModel.screensaver.keepScreenOn(false) }
+                        }
+
+                        /** The look picked in Aa, so PDFs in the page reader follow it */
+                        @JavascriptInterface
+                        fun setLook(look: String) {
+                            ReaderLook.set(context, look)
                         }
 
                         @JavascriptInterface

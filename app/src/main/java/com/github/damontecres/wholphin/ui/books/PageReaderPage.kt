@@ -419,10 +419,14 @@ private fun PageImage(
         if (b == null) {
             Box(modifier.then(if (scroll) Modifier.aspectRatio(0.7f) else Modifier.fillMaxWidth()))
         } else {
+            // PDFs follow the ebook reader's look (Paper greys on warm paper, Night dim on black)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val look = remember { ReaderLook.pdfFilter(ReaderLook.get(context)) }
             Image(
                 bitmap = remember(b) { b.asImageBitmap() },
                 contentDescription = "Page ${n + 1}",
                 contentScale = scale,
+                colorFilter = look,
                 modifier =
                     if (scroll) {
                         modifier.aspectRatio(b.width.toFloat() / b.height)

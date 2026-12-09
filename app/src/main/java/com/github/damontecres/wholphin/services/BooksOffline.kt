@@ -503,6 +503,10 @@ class BooksOffline
                     "fonts/glowfin_lexend_regular.ttf",
                     "fonts/glowfin_lexend_semibold.ttf",
                     "fonts/opendyslexic_regular.woff2",
+                    "fonts/literata_regular.woff2",
+                    "fonts/literata_italic.woff2",
+                    "fonts/literata_bold.woff2",
+                    "fonts/literata_bolditalic.woff2",
                 )
         }
     }
