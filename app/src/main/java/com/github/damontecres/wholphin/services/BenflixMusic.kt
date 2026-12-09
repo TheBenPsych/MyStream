@@ -6,6 +6,32 @@ import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** A whole song on Trying this week: its Jellyfin id, and where its chorus starts (seconds, 0 = unknown) */
+data class TryingSong(
+    val id: java.util.UUID,
+    val title: String,
+    val artist: String,
+    val chorus: Int,
+    val played: Int,
+    /** The song's own cover from the music catalogue (all tried songs share one album on Tower) */
+    val cover: String = "",
+)
+
+/** Jellyfin ids come from Tower without dashes */
+private fun String.toUuidOrNull(): java.util.UUID? =
+    try {
+        val h = replace("-", "")
+        if (h.length != 32) {
+            null
+        } else {
+            java.util.UUID.fromString(
+                "${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}",
+            )
+        }
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
 /** One song from the music catalogue (Deezer), as the Benflix helper on Tower sends it */
 data class MusicSong(
     val id: Long,
@@ -179,6 +205,37 @@ class BenflixMusic
             songId: String,
         ) {
             helper.postJson("/api/music/mixes/hide", JSONObject().put("key", key).put("id", songId))
+        }
+
+        /** Trying this week (new music picks A1/A3): this profile's whole songs to try, with where each chorus starts */
+        suspend fun trying(): List<TryingSong> =
+            helper.getJson("/api/music/trying").optJSONArray("songs").objects().mapNotNull { j ->
+                val id = j.optString("id").toUuidOrNull() ?: return@mapNotNull null
+                TryingSong(
+                    id = id,
+                    title = j.optString("title"),
+                    artist = j.optString("artist"),
+                    chorus = j.optInt("chorus"),
+                    played = j.optInt("played"),
+                    cover = j.optString("cover"),
+                )
+            }
+
+        /** Keep a tried song (it moves into Music; a family profile's Keep waits for Ben). Returns Tower's words. */
+        suspend fun keepTrying(id: java.util.UUID): String =
+            helper.postJson("/api/music/trying/keep", JSONObject().put("id", id.toString().replace("-", ""))).optString("words", "Kept")
+
+        /** Pass on a tried song: it's deleted now and never suggested again */
+        suspend fun passTrying(id: java.util.UUID): String =
+            helper.postJson("/api/music/trying/pass", JSONObject().put("id", id.toString().replace("-", ""))).optString("words", "Gone")
+
+        /** Keep all I liked: every tried song played twice or more */
+        suspend fun keepPlayed(): String = helper.postJson("/api/music/trying/keepplayed").optString("words", "Kept")
+
+        /** Discovery radio (A2): song ids from your music with this week's tried songs mixed in (about 1 in 3) */
+        suspend fun discoveryRadio(id: java.util.UUID): List<java.util.UUID> {
+            val songs = helper.getJson("/api/music/trying/radio?id=" + id.toString().replace("-", "")).optJSONArray("songs")
+            return if (songs == null) emptyList() else (0 until songs.length()).mapNotNull { songs.optString(it).toUuidOrNull() }
         }
 
         suspend fun search(text: String): MusicSearch {

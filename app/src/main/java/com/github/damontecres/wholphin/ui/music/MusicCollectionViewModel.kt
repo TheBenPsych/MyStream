@@ -54,6 +54,8 @@ data class MusicCollectionState(
     val addsLoading: Boolean = false,
     /** Discover weekly and Release radar: only songs that aren't on Benflix yet (Play previews; pressing a song asks for it) */
     val catalogue: Boolean = false,
+    /** Trying this week (new music picks A1): whole songs to try, with Keep or pass and Keep all I played twice */
+    val trying: Boolean = false,
     /** Not Ben's profile: an ask waits for Ben to okay it */
     val askNeedsOk: Boolean = false,
     val liked: Set<UUID> = emptySet(),
@@ -450,6 +452,7 @@ class MusicCollectionViewModel
                     themed = mix.group.isNotBlank(),
                     addsLoading = mix.adds,
                     catalogue = mix.catalogue,
+                    trying = key == "trying",
                     askNeedsOk = serverRepository.currentUserDto?.policy?.isAdministrator != true,
                     loaded = true,
                 )
@@ -467,6 +470,21 @@ class MusicCollectionViewModel
                 _state.update { it.copy(adds = adds, addsLoading = false) }
             }
         }
+
+        /** Trying this week: keeps every tried song played twice or more, then shows the page again */
+        fun keepPlayed() =
+            viewModelScope.launchIO {
+                val words =
+                    try {
+                        benflixMusic.keepPlayed()
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Keep all I played twice")
+                        ex.message ?: "Couldn't reach Tower. Try again in a minute."
+                    }
+                com.github.damontecres.wholphin.ui.components.BenflixNotices
+                    .pill(words)
+                reload()
+            }
 
         /** Ben 2026-11-16: an album Benflix only has some songs of asks for the whole album (songs you have are kept) */
         fun askForRest() {
