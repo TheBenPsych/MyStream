@@ -45,6 +45,19 @@ object SpeedUpInstall {
     @Volatile
     internal var lastAnswer: String? = null
 
+    /**
+     * Glowfin (Ben 2026-12-08): an update handed over from here is still going in. Android keeps working on it in
+     * the background for a few minutes, and Glowfin closes by itself when it finishes.
+     */
+    fun stillInstalling(context: Context): Boolean {
+        val answer = lastAnswer
+        if (lastSession < 0 || answer == "installed" || answer == "cancelled" || answer == "failed") return false
+        return runCatching {
+            context.packageManager.packageInstaller
+                .getSessionInfo(lastSession) != null
+        }.getOrDefault(false)
+    }
+
     /** On, or switched off on this device after it didn't work once (shown on the hidden speed meter) */
     fun isOn(context: Context): Boolean = canUse(context)
 
