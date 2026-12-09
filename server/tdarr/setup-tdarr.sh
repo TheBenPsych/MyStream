@@ -140,9 +140,12 @@ find_arr() { # $1 = sonarr or radarr, $2 = usual port. Sets ${1}_url, ${1}_key, 
   c=$(docker ps --format '{{.Names}}' | grep -i "$1" | head -1)
   if [ -z "$c" ]; then echo "  note  No running $1 app, anime falls back to Japanese"; return 0; fi
   cfg=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Source}}{{end}}{{end}}' "$c")/config.xml
-  key=$(sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' "$cfg" 2>/dev/null | head -1)
-  port=$(sed -n 's:.*<Port>\(.*\)</Port>.*:\1:p' "$cfg" 2>/dev/null | head -1)
-  base=$(sed -n 's:.*<UrlBase>\(.*\)</UrlBase>.*:\1:p' "$cfg" 2>/dev/null | head -1)
+  # The settings file on Tower, or read from inside the app when its folder can't be found (binhex-radarr)
+  local xml
+  xml=$(cat "$cfg" 2>/dev/null || docker exec "$c" cat /config/config.xml 2>/dev/null)
+  key=$(printf '%s\n' "$xml" | sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' | head -1)
+  port=$(printf '%s\n' "$xml" | sed -n 's:.*<Port>\(.*\)</Port>.*:\1:p' | head -1)
+  base=$(printf '%s\n' "$xml" | sed -n 's:.*<UrlBase>\(.*\)</UrlBase>.*:\1:p' | head -1)
   [ -n "$port" ] || port=$2
   if [ -z "$key" ] || ! curl -fs -m 5 -H "X-Api-Key: $key" "http://$HOST_IP:$port$base/api/v3/system/status" >/dev/null; then
     echo "  note  Found $c but couldn't use it, anime falls back to Japanese"; return 0
@@ -366,11 +369,15 @@ else
   echo "  note  Tdarr's video tools can't do the picture check, so only the size checks run"
 fi
 
-# Download sizes (Ben 2026-11-22: "good-quality downloads, let the shrinker do the rest"). Only the
-# "preferred size" of the 720p/1080p qualities changes; minimum, maximum and Remux sizes stay as they are.
+# Download sizes (Ben 2026-11-22: "good-quality downloads, let the shrinker do the rest"). The "preferred size"
+# of the 720p/1080p qualities changes; minimum and Remux sizes stay as they are.
+# Maximum (Ben 2026-12-08, A Vigilante stuck on Missing): a maximum lower than these is raised to them, so
+# normal good copies are not turned away (Radarr's cap was 3.6 GB for a 92 minute movie, every 4-5 GB copy
+# was rejected). In MB a minute: 1080p 100 (about 9 GB for a 90 minute movie), 720p 70. "No limit" stays.
 say "Download sizes in Sonarr and Radarr"
 DL_DONE=""
 case "$DOWNLOAD_SIZES" in good) pref1080=60 pref720=40 ;; small) pref1080=16 pref720=12 ;; *) pref1080="" ;; esac
+max1080=100 max720=70
 if [ -z "$pref1080" ]; then
   echo "  ok  left as they are"
 else
@@ -378,7 +385,7 @@ else
     url_var="${kind}_url" key_var="${kind}_key"
     [ -n "${!url_var}" ] && [ -n "${!key_var}" ] || { echo "  note  $kind not found, skipped"; continue; }
     n=$(docker exec -i tdarr node -e '
-const [base,key,p1080,p720]=process.argv.slice(1);
+const [base,key,p1080,p720,m1080,m720]=process.argv.slice(1);
 const go=(method,path,body)=>new Promise((ok,no)=>{const u=new URL(base.replace(/\/+$/,"")+path);
   const lib=require(u.protocol==="https:"?"https":"http");
   const q=lib.request(u,{method,headers:{"X-Api-Key":key,"content-type":"application/json"},timeout:20000},s=>{let d="";
@@ -386,10 +393,11 @@ const go=(method,path,body)=>new Promise((ok,no)=>{const u=new URL(base.replace(
   q.on("timeout",()=>q.destroy(new Error("timed out")));q.on("error",no);q.end(body?JSON.stringify(body):undefined);});
 (async()=>{const defs=await go("GET","/api/v3/qualitydefinition");const changed=[];
   for(const d of defs){const q=d.quality||{};if(/remux/i.test(q.name||"")||![720,1080].includes(q.resolution))continue;
+    let edit=false;const most=Number(q.resolution===1080?m1080:m720);if(d.maxSize&&d.maxSize<most){d.maxSize=most;edit=true;}
     let want=Number(q.resolution===1080?p1080:p720);if(d.maxSize&&want>d.maxSize)want=d.maxSize;if(d.minSize&&want<d.minSize)want=d.minSize;
-    if(d.preferredSize!==want){d.preferredSize=want;changed.push(d);}}
+    if(d.preferredSize!==want){d.preferredSize=want;edit=true;}if(edit)changed.push(d);}
   if(changed.length)await go("PUT","/api/v3/qualitydefinition/update",changed);console.log(changed.length);
-})().catch(e=>{console.error(e.message);process.exit(1)});' "${!url_var}" "${!key_var}" "$pref1080" "$pref720" 2>&1)
+})().catch(e=>{console.error(e.message);process.exit(1)});' "${!url_var}" "${!key_var}" "$pref1080" "$pref720" "$max1080" "$max720" 2>&1)
     if [[ "$n" =~ ^[0-9]+$ ]]; then
       echo "  ok  $kind ($n sizes changed)"; DL_DONE="$DL_DONE $kind"
     else
