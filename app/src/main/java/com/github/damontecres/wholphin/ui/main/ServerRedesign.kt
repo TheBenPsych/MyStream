@@ -137,6 +137,15 @@ enum class ServerTool(
         BenflixIcon.WRENCH,
         card = "tvready",
     ),
+
+    // Ben 2026-12-09: one button that checks this TV (or phone, tablet) and makes a report for Claude (DeviceCheck.kt)
+    DEVICE_CHECK(
+        ServerSection.TOOLS,
+        ServerToolGroup.FIXES,
+        "Check this device",
+        "Find problems here, then a report for Claude",
+        BenflixIcon.CHECK,
+    ),
     SPEED(ServerSection.TOOLS, ServerToolGroup.FIXES, "Speed check-up", "How fast Tower can send video", BenflixIcon.SPEED),
     STARTUP(ServerSection.TOOLS, ServerToolGroup.FIXES, "Startup speed", "How long this device takes to open", BenflixIcon.HOME),
     GAMES(ServerSection.TOOLS, ServerToolGroup.FIXES, "Games that didn't start", "Games that failed to open", BenflixIcon.PAD),
@@ -219,6 +228,16 @@ enum class ServerTool(
         "Crashes and failed plays on each screen",
         BenflixIcon.WARNING,
         card = "apphealth",
+    ),
+
+    // Ben 2026-12-09: the newest Check this TV / phone / browser report from each device (benflix_devicecheck.py)
+    HEALTH_DEVICES(
+        ServerSection.HEALTH,
+        null,
+        "Device checks",
+        "Each TV, phone and browser's last check",
+        BenflixIcon.CHECK,
+        card = "devicechecks",
     ),
 
     // Batch list 4 (M1): small problems that keep coming back (benflix_quiet.py)
@@ -697,7 +716,7 @@ private fun ToolTile(
                 Spacer(Modifier.height(6.dp))
             }
             Text(
-                text = tool.title,
+                text = tool.shownTitle(),
                 fontSize = if (isTv) BenflixType.body else 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -787,7 +806,7 @@ private fun HealthCard(
         val onWhite = ink != Glowfin.Text
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
-                text = tool.title,
+                text = tool.shownTitle(),
                 fontSize = if (isTv) BenflixType.rowName else 17.sp,
                 fontFamily = GlowfinDisplayFont,
                 fontWeight = FontWeight.SemiBold,
@@ -848,7 +867,7 @@ internal fun ToolPageHeader(
         Column(Modifier.weight(1f)) {
             Text(text = where, fontSize = BenflixType.small, color = BenflixColors.Muted, maxLines = 1)
             Text(
-                text = tool.title,
+                text = tool.shownTitle(),
                 fontSize = if (isTv) BenflixType.pageTitle else 24.sp,
                 fontFamily = GlowfinDisplayFont,
                 fontWeight = FontWeight.SemiBold,
@@ -870,3 +889,12 @@ internal fun ToolPageHeader(
 }
 
 internal const val WIDE_DP = 720
+
+/** A tool's name on its tile and page: Check this device says which kind of device it is ("Check this TV") */
+@Composable
+internal fun ServerTool.shownTitle(): String =
+    if (this == ServerTool.DEVICE_CHECK) {
+        "Check this " + deviceWord(androidx.compose.ui.platform.LocalContext.current)
+    } else {
+        title
+    }

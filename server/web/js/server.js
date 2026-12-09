@@ -51,7 +51,7 @@ function sparkSvg(points) {
 function cardHtml(name, c, opts) {
   opts = opts || {};
   const rows = (c.rows || []).slice(0, opts.max || 999);
-  const list = rows.map((r) => `<div class="item"><span class="dot ${cardLight(r.light)}"></span><div class="grow"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s || "")}</div>${r.spark ? sparkSvg(r.spark) : ""}${r.pic && /^api\/report\/picture\/\d+\.jpg$/.test(r.pic) && B.me ? `<a target="_blank" rel="noopener" href="${esc(r.pic)}?api_key=${encodeURIComponent(B.me.token)}"><img class="report-pic" src="${esc(r.pic)}?api_key=${encodeURIComponent(B.me.token)}" alt="Picture of the screen" loading="lazy" style="display:block;max-width:320px;width:100%;border-radius:8px;margin-top:8px"></a>` : ""}</div><div class="acts">${cardActs(name, r.acts, true)}${r.link ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(jellyfinPage(c) + r.link)}">Open in Jellyfin</a>` : ""}</div></div>`).join("");
+  const list = rows.map((r) => `<div class="item"><span class="dot ${cardLight(r.light)}"></span><div class="grow"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s || "")}</div>${r.spark ? sparkSvg(r.spark) : ""}${r.pic && /^api\/report\/picture\/\d+\.jpg$/.test(r.pic) && B.me ? `<a target="_blank" rel="noopener" href="${esc(r.pic)}?api_key=${encodeURIComponent(B.me.token)}"><img class="report-pic" src="${esc(r.pic)}?api_key=${encodeURIComponent(B.me.token)}" alt="Picture of the screen" loading="lazy" style="display:block;max-width:320px;width:100%;border-radius:8px;margin-top:8px"></a>` : ""}</div><div class="acts">${cardActs(name, r.acts, true)}${r.copy ? `<button class="btn small" data-copy="${esc(r.copy)}">${esc(r.copy_label || "Copy for Claude")}</button>` : ""}${r.link ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(jellyfinPage(c) + r.link)}">Open in Jellyfin</a>` : ""}</div></div>`).join("");
   const copy = c.copy ? `<button class="btn small" data-copy="${esc(c.copy)}">${esc(c.copy_label || "Copy the list for Claude")}</button>` : ""
   // A card can carry one web address to open (the Fix list's "Send to Claude"), always in a new tab
   const open = c.url && /^https:\/\//.test(c.url) ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(c.url)}">${esc(c.url_label || "Open")}</a>` : "";
@@ -100,7 +100,7 @@ PAGES.tvready = (el) => cardPage("tvready", el);
 PAGES.jellyfin = (el) => cardPage("jellyfin", el);
 // Server > Health (Ben's picks, 2026-11-22, benflix_health.py): Tower's parts, the black box, the crash notebook and
 // the changes diary, all as Tower cards on one page
-const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"], ["speed", "Speed"], ["apphealth", "Glowfin problems"], ["sources", "Outside sites"]];
+const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"], ["speed", "Speed"], ["apphealth", "Glowfin problems"], ["devicechecks", "Device checks"], ["sources", "Outside sites"]];
 PAGES.health = (el) => {
   el.innerHTML = `<p class="sub">How Tower's parts are doing, and what happened just before a crash.</p>` + HEALTH_CARDS.map(([n, t]) => `${t ? `<h3 class="section-title">${esc(t)}</h3>` : ""}<div id="hc-${n}"></div>`).join("");
   HEALTH_CARDS.forEach(([n]) => cardPage(n, el, el.querySelector(`#hc-${n}`)));
@@ -111,7 +111,7 @@ const TOOL_GROUPS = [
   { id: "tlib", label: "Library", icon: "film", line: "The library checkup, posters and better copies", subs: [["tidy", "Checkup"], ["animemovies", "Anime movies"], ["onepace", "One Pace"], ["specialsbonus", "Specials & bonus"], ["groups", "Skipped groups"], ["posters", "Fix posters"], ["find", "Find copies"], ["playtest", "Play test"]] },
   { id: "tdl", label: "Downloads", icon: "dl", line: "What's downloading, and stuck ones", subs: [["downloads", "Downloads"]] },
   { id: "tppl", label: "People", icon: "user", line: "Messages, Glowfin versions, Kids ratings and Kids games", subs: [["messages", "Messages"], ["versions", "Versions"], ["kidsratings", "Kids ratings"], ["kidsgames", "Kids games"]] },
-  { id: "tfix", label: "Playback fixes", icon: "play", line: "Tidy track names, games that didn't start, converting", subs: [["tracks", "Track names"], ["gameproblems", "Games that didn't start"], ["convert", "Converting"], ["tvready", "TV sound and subtitles"]] },
+  { id: "tfix", label: "Playback fixes", icon: "play", line: "Tidy track names, games that didn't start, converting", subs: [["devicecheck", "Check this browser"], ["tracks", "Track names"], ["gameproblems", "Games that didn't start"], ["convert", "Converting"], ["tvready", "TV sound and subtitles"]] },
   { id: "ttower", label: "Tower", icon: "server", line: "Setup command, apps, drive health, jobs, safety copy, away check", subs: [["setup", "Setup command"], ["apps", "Apps"], ["drives", "Drive health"], ["drivemap", "What's on each drive"], ["updates", "Night updates"], ["unstick", "Stuck apps"], ["dockerspace", "App space"], ["chores", "Jobs and restart"], ["backup", "Safety copy"], ["away", "Away check"], ["addons", "Jellyfin add-ons"], ["livetv", "Live TV lists"], ["booklists", "Lists and keys"], ["webversion", "Web version"], ["jellyfin", "Rarely needed"]] },
 ];
 const SECTIONS = [
@@ -129,7 +129,7 @@ const TOOL_LINES = {
   drivemap: "If a drive dies, what was on it", updates: "Tower's apps update one at a time", unstick: "An app that stops answering gets a restart", dockerspace: "Old app versions and big logs, cleared at night",
   downloads: "What's downloading, and stuck ones",
   messages: "Send a note to someone's screen", versions: "Who needs to update", kidsratings: "Kids titles with no rating", kidsgames: "Which games Kids can play",
-  tracks: "Sound and subtitle names that read well", gameproblems: "Games that failed to open", convert: "How Tower converts for your TVs", tvready: "Files every TV plays, fixed at night",
+  devicecheck: "Find problems here, then a report for Claude", tracks: "Sound and subtitle names that read well", gameproblems: "Games that failed to open", convert: "How Tower converts for your TVs", tvready: "Files every TV plays, fixed at night",
   setup: "Tower's setup and updates", apps: "Sonarr, Radarr and the rest", drives: "Warning signs on Tower's drives", chores: "Jellyfin's chores, and restarting it",
   backup: "A copy of Glowfin's settings", away: "Can people reach Tower from outside", addons: "Add-ons and their updates", livetv: "The free Live TV lists",
   booklists: "Lists and keys for Books", webversion: "This browser Glowfin", jellyfin: "These stay in Jellyfin",
