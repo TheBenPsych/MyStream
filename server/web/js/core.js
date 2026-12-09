@@ -85,6 +85,10 @@ const DOORS = {
   shows: { key: "shows", name: "Shows", desc: "Series and episodes", color: "#7AA7FF", icon: "tv" },
   live: { key: "live", name: "Live TV", desc: "Channels playing now", color: "#7AA7FF", icon: "live" },
   games: { key: "games", name: "Games", desc: "Play in your browser", color: "#7AA7FF", icon: "pad" },
+  // Ben 2026-12-09 ("Music is gone"): Music and Books sit in the menu from the start. Their pages load just after
+  // the page is up (music.js, books.js), and a slow Tower used to keep them out of the menu until then.
+  music: { key: "music", name: "Music", desc: "Your songs and playlists", color: "#7AA7FF", icon: "note" },
+  books: { key: "books", name: "Books", desc: "Read and listen", color: "#7AA7FF", icon: "book" },
 };
 B.DOORS = DOORS;
 // Calm logo (Ben 2026-12-02, batch 3b G1/G2/G7): the crisp fin alone at small sizes, the fin on its three water
@@ -845,6 +849,8 @@ B.allLoaded = new Promise((done) => {
     });
   };
   const soon = () => setTimeout(go, 50);
+  // A file Tower is slow to send no longer holds every page that waits for these: after 20 seconds they go ahead
+  setTimeout(done, 20000);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", soon, { once: true }); else soon();
 });
 B.q = (k) => new URLSearchParams((location.hash.split("?")[1] || "")).get(k);
