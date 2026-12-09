@@ -48,6 +48,8 @@ data class MusicMix(
     val adds: Boolean = false,
     /** Discover weekly and Release radar: only songs that aren't on Benflix yet (previews and Ask) */
     val catalogue: Boolean = false,
+    /** Find new music (D1): a radio station's free live stream ("" when it has none) */
+    val live: String = "",
 )
 
 /** Tower's themed playlists (holidays in season, decades, genres, moods, throwbacks) and each row's name */
@@ -379,6 +381,7 @@ class MusicLibrary
                 group = j.optString("group"),
                 adds = j.optBoolean("adds"),
                 catalogue = j.optBoolean("catalogue"),
+                live = j.optString("live").takeIf { it.startsWith("http") }.orEmpty(),
             ).takeIf { it.songIds.isNotEmpty() || it.adds }
         }
     }

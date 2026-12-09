@@ -335,6 +335,33 @@ class BenflixMusic
                 ),
             )
 
+        /** Share to Glowfin (C1): the catalogue song a shared link or words point to (null when it isn't a song) */
+        suspend fun shared(
+            text: String,
+            subject: String = "",
+        ): MusicSong? {
+            val j = helper.getJson("/api/music/shared?text=" + Uri.encode(text) + "&subject=" + Uri.encode(subject))
+            return j.optJSONObject("song")?.let(::song)?.takeIf { it.id != 0L }
+        }
+
+        /** Share to Glowfin (C1): Try it, a week on this profile's Trying shelf. Returns Tower's words. */
+        suspend fun tryIt(id: Long): String =
+            helper.postJson("/api/music/trying/add", JSONObject().put("id", id)).optString("words", "Trying it this week")
+
+        /** ListenBrainz picks (B1): whether this profile is connected, and as whom ("" when not) */
+        suspend fun listenBrainz(): String {
+            val j = helper.getJson("/api/music/listenbrainz")
+            return if (j.optBoolean("connected")) j.optString("user") else ""
+        }
+
+        /** Connects this profile's ListenBrainz with its token. Returns the ListenBrainz user name. */
+        suspend fun listenBrainzConnect(token: String): String =
+            helper.postJson("/api/music/listenbrainz", JSONObject().put("token", token)).optString("user")
+
+        suspend fun listenBrainzOff() {
+            helper.postJson("/api/music/listenbrainz/off")
+        }
+
         /** Songs to add for one themed playlist (Ben's profile): catalogue songs that fit and aren't in Music yet */
         suspend fun themeAdds(key: String): List<MusicSong> =
             helper

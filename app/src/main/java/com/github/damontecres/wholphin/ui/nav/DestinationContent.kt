@@ -183,6 +183,14 @@ fun DestinationContent(
                     )
                 }
 
+                // Share to Glowfin (Ben's pick C1): a song shared from another app ([id] is what was shared)
+                "shared" -> {
+                    com.github.damontecres.wholphin.ui.music.MusicSharedSong(
+                        text = destination.id.orEmpty(),
+                        modifier = modifier,
+                    )
+                }
+
                 else -> {
                     com.github.damontecres.wholphin.ui.music
                         .MusicListPage(destination, modifier)

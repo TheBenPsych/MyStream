@@ -597,6 +597,22 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
             return 200, me_route(method, path, user_id, read_json)
         except MusicError as e:
             return e.status, {"error": e.message}
+    if path == "/api/music/shared":
+        # Share to Glowfin (Ben's pick C1): a link or words shared from another app, as one catalogue song. Never Kids.
+        if is_kids:
+            return 403, {"error": "No music on the Kids profile."}
+        try:
+            return 200, shared_song((query.get("text") or [""])[0], (query.get("subject") or [""])[0])
+        except MusicError as e:
+            return e.status, {"error": e.message}
+    if path.startswith("/api/music/listenbrainz"):
+        # ListenBrainz picks (Ben's pick B1): each profile connects its own account. Never Kids.
+        if is_kids:
+            return 403, {"error": "No music on the Kids profile."}
+        try:
+            return 200, lb_route(method, path, user_id, read_json)
+        except MusicError as e:
+            return e.status, {"error": e.message}
     if path.startswith("/api/music/trying"):
         # Trying this week, Keep or pass and Discovery radio (new music picks A1-A3, Ben 2026-12-09). Never Kids.
         if is_kids:
@@ -2224,6 +2240,10 @@ def _worker():
                 _trying_tick()
         except Exception as e:
             log(f"Trying this week problem: {e!r}")
+        try:
+            _lb_tick()
+        except Exception as e:
+            log(f"ListenBrainz problem: {e!r}")
         try:
             _doubles_daily()
         except Exception as e:
@@ -5531,6 +5551,7 @@ THEME_ROWS = {
     "mood": "Moods and moments",
     "lofi": "LoFi",
     "throwback": "Throwbacks",
+    "find": "Find new music",
 }
 
 _themes = {}  # user id -> (day, answer)
@@ -5981,6 +6002,9 @@ def themes_for(token, user_id, is_admin):
         s.pop("_genres", None)
     if warm:
         _theme_warm_start(warm)
+    # Find new music (Ben's picks B3, B4, D5, D1): lists of songs that aren't on Glowfin yet, previews and Ask for it
+    out += _find_themes(user_id)
+    _find_warm_start()
     answer = {"themes": out, "rows": THEME_ROWS}
     with _theme_lock:
         _themes[user_id] = (day, answer)
@@ -5993,6 +6017,9 @@ def theme_adds(token, user_id, key):
         return discover_weekly(token, user_id)
     if key == "release-radar":
         return release_radar(token, user_id)
+    found = find_adds(token, user_id, key)
+    if found is not None:
+        return found
     if not _theme_query(key):
         raise MusicError(404, "That theme isn't there any more.")
     dz = _theme_dz(key)
@@ -6080,7 +6107,17 @@ def discover_weekly(token, user_id):
                 per_artist[who] = per_artist.get(who, 0) + 1
                 found.append(dict(x))
         rnd.shuffle(found)
-        return {"songs": _not_owned(token, user_id, found, 20), "week": week}
+        # ListenBrainz picks (B1): up to 10 of this profile's Weekly Exploration songs lead, the rest as before
+        try:
+            lb = _not_owned(token, user_id, lb_songs_for(user_id), LB_IN_WEEKLY)
+        except Exception as _qe:  # noqa: BLE001 - ListenBrainz out of reach: Discover weekly as before
+            _quiet.noted("music:discover_weekly", _qe)
+            lb = []
+        ids = {x["id"] for x in lb}
+        rest = _not_owned(token, user_id, [x for x in found if x["id"] not in ids], 20 - len(lb))
+        mixed = lb + rest
+        rnd.shuffle(mixed)
+        return {"songs": mixed, "week": week}
 
     return _weekly_cached(user_id, "dw", week, load)
 
@@ -6920,4 +6957,638 @@ def trying_route(method, path, query, token, user_id, is_admin, read_json, user_
         with _lock:
             _save()
         return {"ok": True, "kept": n, "words": f"Kept {n} song{'s' if n != 1 else ''}" if n else "None played twice yet"}
+    if path == "/api/music/trying/add":
+        # Share to Glowfin (C1): Try it puts one catalogue song on this week's Trying shelf
+        did = str(body.get("id") or "")
+        if not did.isdigit():
+            raise MusicError(400, "Which song?")
+        try:
+            song = _song(deezer(f"/track/{did}"))
+        except MusicError:
+            raise MusicError(502, "Couldn't reach the music catalogue. Try again in a minute.") from None
+        added = _trying_add(user_id, user_name, [song], "share", _week_end(_week_from(0)), 1)
+        return {"ok": True, "words": "Trying it this week · it'll be in Trying this week soon" if added else "It's already on Glowfin or on its way"}
     raise MusicError(404, "Not here.")
+
+
+# ---------- Find new music (Ben's picks B3, B4, D5 and D1, 2026-12-09) ----------
+# Ben 2026-12-09: "the 30 second preview for these, instead of try". Each one is a catalogue list on the Music page
+# (a "Find new music" row): opening it shows the songs that aren't on Glowfin yet, with Play previews and Ask for it,
+# exactly like Discover weekly. Every list is kept on Tower, so it opens quickly after the first look.
+
+FIND_SOURCES = {
+    "rs500": "https://raw.githubusercontent.com/mminute/RollingStone500GreatestAlbums2020/master/rollingStone500GreatestAlbums2020.csv",
+    "hot100": "https://raw.githubusercontent.com/mhollingshead/billboard-hot-100/main/date/{date}.json",
+    "hot100_dates": "https://raw.githubusercontent.com/mhollingshead/billboard-hot-100/main/valid_dates.json",
+}
+# Grammy Album of the Year winners, newest first (the two comedy records of the early 60s left out)
+GRAMMY_AOTY = (
+    (2026, "Bad Bunny", "Debí Tirar Más Fotos"), (2025, "Beyoncé", "Cowboy Carter"), (2024, "Taylor Swift", "Midnights"),
+    (2023, "Harry Styles", "Harry's House"), (2022, "Jon Batiste", "We Are"), (2021, "Taylor Swift", "Folklore"),
+    (2020, "Billie Eilish", "When We All Fall Asleep, Where Do We Go?"), (2019, "Kacey Musgraves", "Golden Hour"),
+    (2018, "Bruno Mars", "24K Magic"), (2017, "Adele", "25"), (2016, "Taylor Swift", "1989"), (2015, "Beck", "Morning Phase"),
+    (2014, "Daft Punk", "Random Access Memories"), (2013, "Mumford & Sons", "Babel"), (2012, "Adele", "21"),
+    (2011, "Arcade Fire", "The Suburbs"), (2010, "Taylor Swift", "Fearless"), (2009, "Robert Plant", "Raising Sand"),
+    (2008, "Herbie Hancock", "River: The Joni Letters"), (2007, "The Chicks", "Taking the Long Way"),
+    (2006, "U2", "How to Dismantle an Atomic Bomb"), (2005, "Ray Charles", "Genius Loves Company"),
+    (2004, "OutKast", "Speakerboxxx/The Love Below"), (2003, "Norah Jones", "Come Away with Me"),
+    (2002, "Various Artists", "O Brother, Where Art Thou?"), (2001, "Steely Dan", "Two Against Nature"),
+    (2000, "Santana", "Supernatural"), (1999, "Lauryn Hill", "The Miseducation of Lauryn Hill"),
+    (1998, "Bob Dylan", "Time Out of Mind"), (1997, "Celine Dion", "Falling into You"),
+    (1996, "Alanis Morissette", "Jagged Little Pill"), (1995, "Tony Bennett", "MTV Unplugged"),
+    (1994, "Whitney Houston", "The Bodyguard"), (1993, "Eric Clapton", "Unplugged"),
+    (1992, "Natalie Cole", "Unforgettable... with Love"), (1991, "Quincy Jones", "Back on the Block"),
+    (1990, "Bonnie Raitt", "Nick of Time"), (1989, "George Michael", "Faith"), (1988, "U2", "The Joshua Tree"),
+    (1987, "Paul Simon", "Graceland"), (1986, "Phil Collins", "No Jacket Required"), (1985, "Lionel Richie", "Can't Slow Down"),
+    (1984, "Michael Jackson", "Thriller"), (1983, "Toto", "Toto IV"), (1982, "John Lennon", "Double Fantasy"),
+    (1981, "Christopher Cross", "Christopher Cross"), (1980, "Billy Joel", "52nd Street"),
+    (1979, "Bee Gees", "Saturday Night Fever"), (1978, "Fleetwood Mac", "Rumours"),
+    (1977, "Stevie Wonder", "Songs in the Key of Life"), (1976, "Paul Simon", "Still Crazy After All These Years"),
+    (1975, "Stevie Wonder", "Fulfillingness' First Finale"), (1974, "Stevie Wonder", "Innervisions"),
+    (1973, "George Harrison", "The Concert for Bangladesh"), (1972, "Carole King", "Tapestry"),
+    (1971, "Simon & Garfunkel", "Bridge over Troubled Water"), (1970, "Blood, Sweat & Tears", "Blood, Sweat & Tears"),
+    (1969, "Glen Campbell", "By the Time I Get to Phoenix"), (1968, "The Beatles", "Sgt. Pepper's Lonely Hearts Club Band"),
+    (1967, "Frank Sinatra", "A Man and His Music"), (1966, "Frank Sinatra", "September of My Years"),
+    (1965, "Stan Getz", "Getz/Gilberto"), (1964, "Barbra Streisand", "The Barbra Streisand Album"),
+    (1962, "Judy Garland", "Judy at Carnegie Hall"), (1960, "Frank Sinatra", "Come Dance with Me!"),
+    (1959, "Henry Mancini", "The Music from Peter Gunn"),
+)
+# Real radio stations where people pick the songs (D1). Each says what it just played; "live" is its free stream
+# (BBC 6 Music's stream only plays in the UK, so it has the Just played list only).
+RADIO = (
+    {"key": "kexp", "name": "KEXP", "line": "Seattle · indie, everything, picked by real DJs",
+     "list": "https://api.kexp.org/v2/plays/?limit=60&ordering=-airdate", "live": "https://kexp.streamguys1.com/kexp160.aac"},
+    {"key": "6music", "name": "BBC 6 Music", "line": "London · alternative, picked by real DJs",
+     "list": "https://rms.api.bbc.co.uk/v2/services/bbc_6music/segments/latest?experience=domestic&offset=0&limit=40", "live": ""},
+    {"key": "groovesalad", "name": "Groove Salad", "line": "SomaFM · chilled, picked by people",
+     "list": "https://somafm.com/songs/groovesalad.json", "live": "https://ice2.somafm.com/groovesalad-128-mp3"},
+    {"key": "indiepop", "name": "Indie Pop Rocks!", "line": "SomaFM · indie pop, picked by people",
+     "list": "https://somafm.com/songs/indiepop.json", "live": "https://ice2.somafm.com/indiepop-128-mp3"},
+)
+HOT100_BACK = (0, 10, 20, 30)  # this week, and this same week 10, 20 and 30 years ago
+
+
+def _find_text(url, timeout=25):
+    return _http(url, headers={"Accept": "*/*", "User-Agent": "Mozilla/5.0 (Glowfin music)"}, timeout=timeout, raw=True).decode("utf-8", "replace")
+
+
+def _find_song(artist, title):
+    """One song in the catalogue by its artist and name (kept for 30 days; None when it isn't there)"""
+    if not artist or not title:
+        return None
+
+    def load():
+        try:
+            t = _deezer_match(title, artist, "", 0)
+        except MusicError as e:
+            raise _Unreachable() from e
+        return _song(t) if t and t.get("id") else 0
+
+    try:
+        return _cached(f"find-song-{norm(artist)}-{norm(title)}", load, keep=30 * 24 * 3600) or None
+    except _Unreachable:
+        return None
+
+
+def _find_album_song(artist, album):
+    """An album's best-known song (its most played one in the catalogue), so an album list can be heard in previews"""
+    if not artist or not album:
+        return None
+
+    def load():
+        try:
+            found = deezer("/search/album", q=f'artist:"{artist}" album:"{album}"', limit=8).get("data") or []
+            if not found:
+                found = deezer("/search/album", q=f"{artist} {album}", limit=8).get("data") or []
+        except MusicError as e:
+            raise _Unreachable() from e
+        by = lambda x: (x.get("artist") or {}).get("name")  # noqa: E731
+        a = next((x for x in found if same(x.get("title"), album) and _same_artist(by(x), artist)), None)
+        a = a or next((x for x in found if _same_artist(by(x), artist) and norm(album) in norm(x.get("title"))), None)
+        a = a or (next((x for x in found if same(x.get("title"), album)), None) if artist == "Various Artists" else None)
+        if not a:
+            return 0
+        try:
+            tracks = deezer(f"/album/{a['id']}/tracks", limit=50).get("data") or []
+        except MusicError as e:
+            raise _Unreachable() from e
+        tracks = [t for t in tracks if t.get("id")]
+        if not tracks:
+            return 0
+        t = dict(max(tracks, key=lambda t: t.get("rank") or 0))
+        t["album"] = {"id": a.get("id"), "title": a.get("title"), "cover_medium": a.get("cover_medium")}
+        t.setdefault("artist", a.get("artist") or {"name": artist})
+        return _song(t)
+
+    try:
+        return _cached(f"find-album-{norm(artist)}-{norm(album)}", load, keep=30 * 24 * 3600) or None
+    except _Unreachable:
+        return None
+
+
+def _find_each(pairs, album=False, limit=100):
+    """Looks each (artist, name) up, in order, a few at a time; songs not found are left out"""
+    look = _find_album_song if album else _find_song
+    out, seen = [], set()
+    for i in range(0, len(pairs), 12):
+        for s in _each([(lambda p: look(*p), p) for p in pairs[i : i + 12]], wait=90):
+            if s and s.get("id") not in seen:
+                seen.add(s["id"])
+                out.append(s)
+        if len(out) >= limit:
+            break
+    return out[:limit]
+
+
+def _find_rs500():
+    def load():
+        import csv
+        import io
+
+        rows = list(csv.reader(io.StringIO(_find_text(FIND_SOURCES["rs500"])), skipinitialspace=True))
+        albums = []
+        for r in rows[1:]:
+            if len(r) >= 3 and r[0].strip().isdigit():
+                albums.append((int(r[0]), r[2].strip(), r[1].strip()))
+        albums.sort()
+        return _find_each([(a, t) for _n, a, t in albums[:120]], album=True)
+
+    return _cached("find-rs500", load, keep=60 * 24 * 3600)
+
+
+def _find_grammys():
+    return _cached("find-grammys", lambda: _find_each([(a, t) for _y, a, t in GRAMMY_AOTY], album=True), keep=30 * 24 * 3600)
+
+
+def _hot100_dates():
+    return _cached("find-hot100-dates", lambda: json.loads(_find_text(FIND_SOURCES["hot100_dates"])), keep=24 * 3600)
+
+
+def _hot100_week(years_back):
+    """The Billboard Hot 100 from this week (or this same week some years ago): the chart's date and its songs"""
+    import datetime
+
+    today = datetime.date.today()
+    try:
+        want = today.replace(year=today.year - years_back)
+    except ValueError:  # 29 February
+        want = today.replace(year=today.year - years_back, day=28)
+    # Billboard dates each chart a few days ahead (the issue date), so "this week" can be up to a week from today
+    last = (want + datetime.timedelta(days=7)).isoformat()
+    dates = [d for d in _hot100_dates() if isinstance(d, str) and d <= last]
+    if not dates:
+        return None, []
+    date = dates[-1]
+
+    def load():
+        chart = json.loads(_find_text(FIND_SOURCES["hot100"].format(date=date)))
+        pairs = [(x.get("artist") or "", x.get("song") or "") for x in sorted(chart.get("data") or [], key=lambda x: x.get("this_week") or 999)]
+        return _find_each(pairs, limit=100)
+
+    return date, _cached(f"find-hot100-{date}", load, keep=(7 if years_back == 0 else 365) * 24 * 3600)
+
+
+def _hot100_year(year):
+    """Billboard's biggest songs of a year, worked out from its weekly charts (a top spot counts 100, 100th counts 1)"""
+
+    def load():
+        weeks = [d for d in _hot100_dates() if isinstance(d, str) and d.startswith(str(year))]
+        points, names = {}, {}
+        for d in weeks:
+            try:
+                chart = json.loads(_find_text(FIND_SOURCES["hot100"].format(date=d)))
+            except (OSError, ValueError, urllib.error.URLError):
+                continue
+            for x in chart.get("data") or []:
+                k = (norm(x.get("artist")), norm(x.get("song")))
+                points[k] = points.get(k, 0) + 101 - int(x.get("this_week") or 100)
+                names[k] = (x.get("artist") or "", x.get("song") or "")
+        best = sorted(points, key=lambda k: -points[k])[:110]
+        return _find_each([names[k] for k in best], limit=100)
+
+    return _cached(f"find-yearend-{year}", load, keep=60 * 24 * 3600)
+
+
+def _find_critics(year):
+    """Critics' best albums of the year: the catalogue's best-known playlist of them (December onwards)"""
+
+    def load():
+        try:
+            found = deezer("/search/playlist", q=f"best albums of {year}", limit=25).get("data") or []
+        except MusicError as e:
+            raise _Unreachable() from e
+        fits = [p for p in found if str(year) in (p.get("title") or "") and "best" in norm(p.get("title")) and "album" in norm(p.get("title"))]
+        fits.sort(key=lambda p: -(p.get("nb_tracks") or 0))
+        for p in fits[:3]:
+            try:
+                tracks = deezer(f"/playlist/{p['id']}/tracks", limit=100).get("data") or []
+            except MusicError:
+                continue
+            songs = [_song(t) for t in tracks if t.get("id")]
+            if len(songs) >= 20:
+                return songs
+        return []
+
+    try:
+        return _cached(f"find-critics-{year}", load, keep=7 * 24 * 3600)
+    except _Unreachable:
+        return []
+
+
+def _radio_played(st):
+    """(artist, song) pairs a station just played, newest first"""
+    raw = json.loads(_find_text(st["list"], timeout=15))
+    out = []
+    if st["key"] == "kexp":
+        for x in raw.get("results") or []:
+            if x.get("play_type") == "trackplay" and x.get("artist") and x.get("song"):
+                out.append((x["artist"], x["song"]))
+    elif st["key"] == "6music":
+        for x in raw.get("data") or []:
+            t = x.get("titles") or {}
+            if x.get("segment_type", "music") == "music" and t.get("primary") and t.get("secondary"):
+                out.append((t["primary"], t["secondary"]))
+    else:
+        for x in raw.get("songs") or []:
+            if x.get("artist") and x.get("title"):
+                out.append((x["artist"], x["title"]))
+    seen, uniq = set(), []
+    for a, t in out:
+        k = (norm(a), norm(t))
+        if k not in seen:
+            seen.add(k)
+            uniq.append((a, t))
+    return uniq
+
+
+def _radio_list(st):
+    def load():
+        try:
+            return _find_each(_radio_played(st)[:40], limit=40)
+        except (OSError, ValueError, urllib.error.URLError) as e:
+            raise _Unreachable() from e
+
+    try:
+        return _cached(f"find-radio-{st['key']}", load, keep=10 * 60)
+    except _Unreachable:
+        return []
+
+
+def _missing_hits(token, user_id):
+    """D5: the best-known songs of the artists this profile plays most and follows that aren't on Glowfin yet"""
+    names = []
+    j = _as_user(token, f"/Users/{user_id}/Items?IncludeItemTypes=MusicArtist&Recursive=true&Filters=IsFavorite&Limit=30&EnableImages=false") or {}
+    names += [x.get("Name") for x in j.get("Items") or [] if x.get("Name")]
+    names = [a for a, _ in _seeds_for(token, user_id)] + names
+    seen, artists = set(), []
+    for n in names:
+        if norm(n) not in seen and norm(n) not in ("various artists", "unknown"):
+            seen.add(norm(n))
+            artists.append(n)
+    found = []
+    for name in artists[:18]:
+        aid = _artist_id(name)
+        if not aid:
+            continue
+        try:
+            top = _cached(f"find-top-{aid}", lambda: deezer(f"/artist/{aid}/top", limit=10).get("data") or [], keep=7 * 24 * 3600) or []
+        except MusicError:
+            continue
+        found.append([_song(t) for t in top if t.get("id")])
+    # Each artist's hits in turn, best first, so one artist doesn't fill the list
+    mixed = [lst[i] for i in range(10) for lst in found if i < len(lst)]
+    return mixed
+
+
+def _find_themes(user_id=None):
+    """The Find new music row: each list is a catalogue list (songs not on Glowfin, previews and Ask for it)"""
+    import datetime
+
+    today = datetime.date.today()
+    t = lambda key, name, line, **x: dict({"key": key, "group": "find", "name": name, "line": line, "songs": [], "covers": [], "adds": True, "catalogue": True}, **x)  # noqa: E731
+    out = [t("find-missing", "Missing hits from your artists", "The best-known songs of artists you love that you don't have yet")]
+    connected = bool(user_id and _lb_of(user_id))
+    out.append(t("find-listenbrainz", "ListenBrainz picks", "Your Weekly Exploration from ListenBrainz, new every Monday" if connected else "Connect ListenBrainz for new songs picked from what you play"))
+    out += [t(f"find-radio-{st['key']}", f"{st['name']} just played", st["line"], live=st["live"]) for st in RADIO]
+    for n in HOT100_BACK:
+        year = today.year - n
+        out.append(t(f"find-hot100-{n}", "Hot 100 this week" if n == 0 else f"Hot 100 this week in {year}", "Billboard's chart from this week" if n == 0 else f"Billboard's chart from this same week, {n} years ago"))
+    out.append(t("find-rs500", "500 greatest albums", "Rolling Stone's list, the best-known song from each of the top albums"))
+    critics = today.year if today.month == 12 else today.year - 1
+    out.append(t("find-critics", f"Critics' best albums of {critics}", "Songs from the albums critics loved most this year"))
+    out.append(t("find-yearend", f"Year-end Hot 100 · {today.year - 1}", f"Billboard's biggest songs of {today.year - 1}"))
+    out.append(t("find-grammys", "Album of the Year winners", "Grammys since 1959, the best-known song from each"))
+    return out
+
+
+def find_adds(token, user_id, key):
+    """The songs of one Find new music list that aren't on Glowfin yet (None when it isn't one of these lists)"""
+    import datetime
+
+    if not key.startswith("find-"):
+        return None
+    today = datetime.date.today()
+    songs, note = [], ""
+    if key == "find-missing":
+        songs, n = _missing_hits(token, user_id), 60
+    elif key.startswith("find-radio-"):
+        st = next((s for s in RADIO if "find-radio-" + s["key"] == key), None)
+        if not st:
+            raise MusicError(404, "That station isn't there any more.")
+        songs, n = _radio_list(st), 40
+    elif key.startswith("find-hot100-") and key[12:].isdigit():
+        try:
+            date, songs = _hot100_week(int(key[12:]))
+        except (OSError, ValueError, urllib.error.URLError):
+            raise MusicError(502, "Couldn't reach the Hot 100 charts. Try again in a minute.") from None
+        note, n = (f"Chart of {date}" if date else ""), 100
+    elif key == "find-rs500":
+        try:
+            songs = _find_rs500()
+        except (OSError, ValueError, urllib.error.URLError):
+            raise MusicError(502, "Couldn't reach the list. Try again in a minute.") from None
+        n = 100
+    elif key == "find-critics":
+        songs, n = _find_critics(today.year if today.month == 12 else today.year - 1), 80
+    elif key == "find-yearend":
+        try:
+            songs = _hot100_year(today.year - 1)
+        except (OSError, ValueError, urllib.error.URLError):
+            raise MusicError(502, "Couldn't reach the Hot 100 charts. Try again in a minute.") from None
+        n = 100
+    elif key == "find-grammys":
+        songs, n = _find_grammys(), 80
+    elif key == "find-listenbrainz":
+        me = _lb_of(user_id)
+        if not me:
+            return {"songs": [], "found": 0, "connect": lb_status(user_id)}
+        songs, n, note = lb_songs_for(user_id), 50, f"ListenBrainz: {me['user']}"
+    else:
+        raise MusicError(404, "That list isn't there any more.")
+    answer = {"songs": _not_owned(token, user_id, [dict(s) for s in songs or []], n), "found": len(songs or [])}
+    if note:
+        answer["note"] = note
+    return answer
+
+
+_find_warm = {"day": ""}
+
+
+def _find_warm_start():
+    """Once a day, the shared lists are made behind the scenes, so the first look doesn't wait on ~100 catalogue calls"""
+    day = time.strftime("%Y-%m-%d")
+    with _lock:
+        if _find_warm["day"] == day:
+            return
+        _find_warm["day"] = day
+
+    def run():
+        import datetime
+
+        today = datetime.date.today()
+        jobs = [_find_grammys, _find_rs500, lambda: _hot100_year(today.year - 1), lambda: _find_critics(today.year if today.month == 12 else today.year - 1)]
+        jobs += [(lambda n=n: _hot100_week(n)) for n in HOT100_BACK]
+        jobs += [(lambda st=st: _radio_list(st)) for st in RADIO]
+        for job in jobs:
+            try:
+                job()
+            except Exception as _qe:  # noqa: BLE001 - one list out of reach never stops the others
+                _quiet.noted("music:_find_warm", _qe)
+
+    threading.Thread(target=run, name="music-find-warm", daemon=True).start()
+
+
+# ---------- ListenBrainz picks (Ben's pick B1, 2026-12-09) ----------
+# ListenBrainz is a free, open site that keeps what you listen to and makes a "Weekly Exploration" playlist of new
+# songs for you every Monday. A profile connects once with its ListenBrainz token; then Tower sends what it plays
+# (every 10 minutes) and mixes up to 10 of the Weekly Exploration songs into that profile's Discover weekly. The
+# whole list is also in Find new music as "ListenBrainz picks" (previews and Ask for it). Never Kids.
+LB_API = "https://api.listenbrainz.org/1"
+LB_FILE = "listenbrainz.json"
+LB_IN_WEEKLY = 10
+_lb_at = [0]
+
+
+def _lb_all():
+    return (_read(LB_FILE) or {}) if _dir else {}
+
+
+def _lb_of(user_id):
+    return _lb_all().get(str(user_id)) or None
+
+
+def _lb_call(path, token=None, body=None):
+    h = {"Accept": "application/json", "User-Agent": "Glowfin/1.0"}
+    if token:
+        h["Authorization"] = f"Token {token}"
+    return _http(LB_API + path, method="POST" if body is not None else "GET", body=body, headers=h, timeout=20) or {}
+
+
+def lb_connect(user_id, token):
+    token = (token or "").strip()
+    if not re.fullmatch(r"[0-9a-fA-F-]{20,60}", token):
+        raise MusicError(400, "That doesn't look like a ListenBrainz token. Copy it from listenbrainz.org/settings.")
+    try:
+        ok = _lb_call("/validate-token", token)
+    except (OSError, ValueError, urllib.error.URLError):
+        raise MusicError(502, "Couldn't reach ListenBrainz. Try again in a minute.") from None
+    if not ok.get("valid") or not ok.get("user_name"):
+        raise MusicError(400, "ListenBrainz said that token isn't right. Copy it again from listenbrainz.org/settings.")
+    with _lock:
+        everyone = _lb_all()
+        everyone[str(user_id)] = {"user": ok["user_name"], "token": token, "sent": ""}
+        _write(LB_FILE, everyone, private=True)
+    _lb_at[0] = 0  # send what this profile played straight away
+    with _theme_lock:
+        _themes.pop(user_id, None)  # the ListenBrainz picks tile says it's connected
+    return lb_status(user_id)
+
+
+def lb_off(user_id):
+    with _lock:
+        everyone = _lb_all()
+        everyone.pop(str(user_id), None)
+        _write(LB_FILE, everyone, private=True)
+    with _theme_lock:
+        _themes.pop(user_id, None)
+    return lb_status(user_id)
+
+
+def lb_status(user_id):
+    me = _lb_of(user_id)
+    return {"connected": bool(me), "user": (me or {}).get("user", ""), "how": "Make a free account at listenbrainz.org, open listenbrainz.org/settings, copy your User token and paste it here."}
+
+
+def _lb_send(user_id, me):
+    """Sends the songs this profile played since last time (Jellyfin keeps each song's last play)"""
+    q = urllib.parse.urlencode({"IncludeItemTypes": "Audio", "Recursive": "true", "Filters": "IsPlayed", "SortBy": "DatePlayed", "SortOrder": "Descending",
+                                "Limit": 200 if not me.get("sent") else 100, "Fields": "Path", "EnableUserData": "true", "EnableImages": "false"})
+    items = (_jellyfin("GET", f"/Users/{user_id}/Items?{q}") or {}).get("Items") or []
+    listens, newest = [], me.get("sent") or ""
+    for x in items:
+        when = ((x.get("UserData") or {}).get("LastPlayedDate") or "")[:19]
+        if not when or when <= (me.get("sent") or ""):
+            continue
+        who = (x.get("Artists") or [None])[0] or x.get("AlbumArtist")
+        if not who or not x.get("Name"):
+            continue
+        try:
+            import calendar
+
+            stamp = calendar.timegm(time.strptime(when, "%Y-%m-%dT%H:%M:%S"))
+        except ValueError:
+            continue
+        meta = {"artist_name": who, "track_name": x["Name"], "additional_info": {"media_player": "Glowfin", "submission_client": "Glowfin"}}
+        if x.get("Album") and not (x.get("Album") or "").startswith(TRYING_NAME):
+            meta["release_name"] = x["Album"]
+        listens.append({"listened_at": stamp, "track_metadata": meta})
+        newest = max(newest, when)
+    if not listens:
+        return
+    for i in range(0, len(listens), 100):
+        _lb_call("/submit-listens", me["token"], {"listen_type": "import" if len(listens) > 1 else "single", "payload": listens[i : i + 100]})
+    with _lock:
+        everyone = _lb_all()
+        if str(user_id) in everyone:
+            everyone[str(user_id)]["sent"] = newest
+            _write(LB_FILE, everyone, private=True)
+
+
+def _lb_tick():
+    """Every 10 minutes: each connected profile's new plays go to ListenBrainz"""
+    if time.time() - _lb_at[0] < 600:
+        return
+    _lb_at[0] = time.time()
+    for user_id, me in list(_lb_all().items()):
+        try:
+            _lb_send(user_id, me)
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                log(f"ListenBrainz token for {me.get('user')} stopped working: connect again in Find new music")
+            else:
+                log(f"ListenBrainz problem: {e!r}")
+        except (OSError, ValueError, urllib.error.URLError, MusicError) as e:
+            log(f"ListenBrainz problem: {e!r}")
+
+
+def _lb_exploration(lb_user):
+    """This ListenBrainz user's newest Weekly Exploration playlist, as catalogue songs (kept for 12 hours)"""
+
+    def load():
+        try:
+            mine = _lb_call(f"/user/{urllib.parse.quote(lb_user)}/playlists/createdfor?count=25")
+        except (OSError, ValueError, urllib.error.URLError) as e:
+            raise _Unreachable() from e
+        lists = [p.get("playlist") or {} for p in mine.get("playlists") or []]
+        lists = [p for p in lists if "exploration" in (p.get("title") or "").lower()]
+        lists.sort(key=lambda p: p.get("date") or "", reverse=True)
+        if not lists:
+            return []
+        mbid = (lists[0].get("identifier") or "").rstrip("/").rsplit("/", 1)[-1]
+        try:
+            one = (_lb_call(f"/playlist/{mbid}").get("playlist") or {}).get("track") or []
+        except (OSError, ValueError, urllib.error.URLError) as e:
+            raise _Unreachable() from e
+        pairs = [(t.get("creator") or "", t.get("title") or "") for t in one if t.get("creator") and t.get("title")]
+        return _find_each(pairs, limit=50)
+
+    try:
+        return _cached(f"lb-explore-{norm(lb_user)}", load, keep=12 * 3600)
+    except _Unreachable:
+        return []
+
+
+def lb_songs_for(user_id):
+    """The Weekly Exploration songs of this profile's ListenBrainz (empty when not connected)"""
+    me = _lb_of(user_id)
+    return _lb_exploration(me["user"]) if me else []
+
+
+def lb_route(method, path, user_id, read_json):
+    if method == "GET" and path == "/api/music/listenbrainz":
+        return lb_status(user_id)
+    if method == "POST" and path == "/api/music/listenbrainz":
+        return lb_connect(user_id, (read_json() or {}).get("token"))
+    if method == "POST" and path == "/api/music/listenbrainz/off":
+        return lb_off(user_id)
+    raise MusicError(404, "Not found")
+
+
+# ---------- Share to Glowfin (Ben's pick C1, 2026-12-09) ----------
+# Hear a song in Shazam, YouTube, Spotify, Apple Music, TikTok or Instagram, press Share and pick Glowfin: the phone
+# sends the link or words here and gets back that exact song from the catalogue, with Get it (ask) and Try it
+# (a week on the Trying shelf). Not a song (a movie trailer, say)? "song" is null and the phone looks for a title.
+_URL = re.compile(r"https?://\S+")
+
+
+def _shared_pair(text, subject):
+    """(artist, song) from shared text, or ("", words) to search with; ("deezer", id) for a Deezer link"""
+    text = (text or "").strip()
+    found_url = _URL.search(text)
+    url = found_url.group(0) if found_url else None
+    m = re.search(r"deezer\.com/(?:\w+/)?track/(\d+)", text)
+    if m:
+        return "deezer", m.group(1)
+    # Shazam: "I used Shazam to discover Song by Artist. https://www.shazam.com/..."
+    m = re.search(r"discover (.+?) by (.+?)\.\s*(?:https?://|$)", text, flags=re.I)
+    if m:
+        return m.group(2).strip(), m.group(1).strip()
+    # TikTok and Instagram name the sound like "♬ Song - Artist"
+    m = re.search(r"♬\s*(.+?)\s+-\s+(.+?)(?:\s+https?://|$)", text)
+    if m:
+        return m.group(2).strip(), m.group(1).strip()
+    if url:
+        m = re.search(r"open\.spotify\.com/(?:intl-\w+/)?(?:embed/)?track/([A-Za-z0-9]+)", url)
+        if m:
+            try:
+                page = _http(f"https://open.spotify.com/embed/track/{m.group(1)}", headers={"User-Agent": UA, "Accept": "text/html"}, raw=True).decode("utf-8", "replace")
+                d = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', page, flags=re.S)
+                e = json.loads(d.group(1))["props"]["pageProps"]["state"]["data"]["entity"]
+                who = ((e.get("artists") or [{}])[0] or {}).get("name") or (e.get("subtitle") or "").split(",")[0]
+                if e.get("name") or e.get("title"):
+                    return who.strip(), (e.get("name") or e.get("title")).strip()
+            except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as _qe:
+                _quiet.noted("music:shared", _qe)
+        m = re.search(r"music\.apple\.com/.*[?&]i=(\d+)", url) or re.search(r"music\.apple\.com/\w+/song/[^/]+/(\d+)", url)
+        if m:
+            try:
+                r = (_http(f"https://itunes.apple.com/lookup?id={m.group(1)}") or {}).get("results") or []
+                if r and r[0].get("trackName"):
+                    return r[0].get("artistName") or "", r[0]["trackName"]
+            except (urllib.error.URLError, OSError, ValueError) as _qe:
+                _quiet.noted("music:shared", _qe)
+        if "youtube.com" in url or "youtu.be" in url:
+            try:
+                o = _http("https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(url, safe="")) or {}
+                if o.get("title"):
+                    return _clean_youtube_title(o["title"], o.get("author_name") or "")
+            except (urllib.error.URLError, OSError, ValueError) as _qe:
+                _quiet.noted("music:shared", _qe)
+    words = (subject or "").strip() or _URL.sub(" ", text).strip()
+    m = re.match(r"^(.+?)\s+[-–]\s+(.+)$", words)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return "", words
+
+
+def shared_song(text, subject=""):
+    a, t = _shared_pair(text, subject)
+    song = None
+    if a == "deezer":
+        try:
+            song = _song(deezer(f"/track/{t}"))
+        except MusicError:
+            song = None
+    elif a and t:
+        song = _find_song(a, t) or _find_song(t, a)  # some videos are "Song - Artist"
+    elif t and len(t) >= 3:
+        try:
+            found = deezer("/search/track", q=t[:120], limit=3).get("data") or []
+        except MusicError:
+            found = []
+        song = _song(found[0]) if found and found[0].get("id") else None
+    if not song or not song.get("id"):
+        return {"song": None, "looked_for": " - ".join(x for x in ("" if a == "deezer" else a, t) if x)}
+    out = {"songs": [song]}
+    _mark_asked(out)
+    return {"song": out["songs"][0]}

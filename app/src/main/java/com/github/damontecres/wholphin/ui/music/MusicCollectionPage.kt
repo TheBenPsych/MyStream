@@ -221,6 +221,7 @@ fun MusicCollectionPage(
     var style by androidx.compose.runtime.saveable
         .rememberSaveable(kind, id) { mutableStateOf("") }
     var finding by remember { mutableStateOf(false) }
+    var lbAsk by remember { mutableStateOf(false) }
     val styles = remember(songs, kind) { if (kind == CollectionKind.LIKED) likedStyles(songs) else emptyList() }
     val shownIdx =
         remember(songs, find, sortAt, style, editing) {
@@ -331,6 +332,59 @@ fun MusicCollectionPage(
                         ) {
                             MusicButton("Keep or pass", BenflixIcon.HEART, onClick = { keepOrPass = true })
                             MusicButton("Keep all I played twice", BenflixIcon.CHECK, onClick = viewModel::keepPlayed)
+                        }
+                    }
+                }
+                // ListenBrainz picks (B1): connect with a token (easiest on a phone), or see who is connected
+                if (state.findKey == "find-listenbrainz" && state.lbUser != null) {
+                    item(key = "listenbrainz") {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(start = side, end = side, top = 4.dp, bottom = 8.dp),
+                        ) {
+                            Text(
+                                if (state.lbUser.isNullOrBlank()) {
+                                    "ListenBrainz is a free site that learns from what you play and picks new " +
+                                        "songs for you every Monday. Make a free account at listenbrainz.org, open " +
+                                        "listenbrainz.org/settings, copy your User token and paste it here. " +
+                                        "It's easiest on your phone."
+                                } else {
+                                    "Connected as ${state.lbUser}. What you play goes to ListenBrainz, and up to " +
+                                        "10 of these songs join your Discover weekly."
+                                },
+                                color = BenflixColors.Soft,
+                                fontSize = BenflixType.small,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (state.lbUser.isNullOrBlank()) {
+                                    MusicButton("Connect ListenBrainz", BenflixIcon.PLUS, onClick = { lbAsk = true })
+                                } else {
+                                    MusicButton("Disconnect", BenflixIcon.CLOSE, onClick = viewModel::disconnectListenBrainz)
+                                }
+                            }
+                        }
+                    }
+                }
+                // Find new music (Ben's picks D1, D5): Listen live on a radio station, Ask for all on Missing hits
+                val askLeft = state.adds.count { it.asked == null && !it.have }
+                if (state.live.isNotBlank() || (state.findKey == "find-missing" && askLeft > 0)) {
+                    item(key = "find-tools") {
+                        val heard by viewModel.preview.state.collectAsState()
+                        val onAir = heard.songId == com.github.damontecres.wholphin.services.SongPreview.LIVE_ID
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(start = side, end = side, top = 4.dp, bottom = 8.dp),
+                        ) {
+                            if (state.live.isNotBlank()) {
+                                MusicButton(
+                                    if (onAir) "Stop the radio" else "Listen live",
+                                    if (onAir) BenflixIcon.STOP else BenflixIcon.HEADPHONES,
+                                    onClick = viewModel::listenLive,
+                                )
+                            }
+                            if (state.findKey == "find-missing" && askLeft > 0) {
+                                MusicButton("Ask for all $askLeft", BenflixIcon.PLUS, onClick = viewModel::askAll)
+                            }
                         }
                     }
                 }
@@ -460,7 +514,12 @@ fun MusicCollectionPage(
                             modifier = Modifier.padding(start = side, top = 28.dp, bottom = 8.dp),
                         ) {
                             Text(
-                                text = if (state.catalogue) "This week's songs" else "Songs to add",
+                                text =
+                                    when {
+                                        state.findKey.isNotEmpty() -> "Not on Glowfin yet"
+                                        state.catalogue -> "This week's songs"
+                                        else -> "Songs to add"
+                                    },
                                 color = BenflixColors.Text,
                                 fontSize = BenflixType.rowName,
                                 fontWeight = FontWeight.ExtraBold,
@@ -469,6 +528,8 @@ fun MusicCollectionPage(
                                 text =
                                     if (state.addsLoading) {
                                         "Looking for songs that fit..."
+                                    } else if (state.findKey.isNotEmpty()) {
+                                        "Press a song to ask for it. Play previews hears 30 seconds of each, one after another.$okNote"
                                     } else if (state.catalogue) {
                                         "Not on Glowfin yet. Press a song to ask for it. " +
                                             "Play previews hears 30 seconds of each, one after another.$okNote"
@@ -555,6 +616,22 @@ fun MusicCollectionPage(
                 )
             }
         }
+    }
+    if (lbAsk) {
+        StringInputDialog(
+            input =
+                StringInput(
+                    title = "Paste your ListenBrainz User token",
+                    value = "",
+                    keyboardOptions = KeyboardOptions.Default,
+                    onSubmit = {},
+                ),
+            onSave = {
+                viewModel.connectListenBrainz(it)
+                lbAsk = false
+            },
+            onDismissRequest = { lbAsk = false },
+        )
     }
     if (finding) {
         StringInputDialog(
@@ -705,11 +782,29 @@ private fun CollectionHero(
     val item = state.item
     val kicker =
         when (state.kind) {
-            CollectionKind.ALBUM -> if (item?.data?.childCount == 1 || state.songs.size == 1) "Single" else "Album"
-            CollectionKind.PLAYLIST -> "Playlist"
-            CollectionKind.MIX -> if (state.themed) "Playlist by theme · new every morning" else "Made for you · new every morning"
-            CollectionKind.LIKED -> "Your playlist"
-            CollectionKind.SONGS -> "Every song on Glowfin"
+            CollectionKind.ALBUM -> {
+                if (item?.data?.childCount == 1 || state.songs.size == 1) "Single" else "Album"
+            }
+
+            CollectionKind.PLAYLIST -> {
+                "Playlist"
+            }
+
+            CollectionKind.MIX -> {
+                when {
+                    state.findKey.isNotEmpty() -> "Find new music"
+                    state.themed -> "Playlist by theme · new every morning"
+                    else -> "Made for you · new every morning"
+                }
+            }
+
+            CollectionKind.LIKED -> {
+                "Your playlist"
+            }
+
+            CollectionKind.SONGS -> {
+                "Every song on Glowfin"
+            }
         }
     val line =
         listOfNotNull(

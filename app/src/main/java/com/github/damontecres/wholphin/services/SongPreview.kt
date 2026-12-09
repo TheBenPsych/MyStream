@@ -101,6 +101,16 @@ class SongPreview
                 }
         }
 
+        /** Find new music radio stations (D1): a station's live stream, until Stop or leaving the page */
+        fun listenLive(url: String) {
+            chain = emptyList()
+            stopPlayer()
+            job?.cancel()
+            job = null
+            _state.value = SongPreviewState(songId = LIVE_ID, loading = true)
+            start(LIVE_ID, url)
+        }
+
         /** Stops the preview (leaving the page does this too) and lets paused Benflix music carry on */
         fun stop() {
             chain = emptyList()
@@ -181,6 +191,11 @@ class SongPreview
                 }
             }
             player = null
+        }
+
+        companion object {
+            /** The "song" a live radio stream plays as */
+            const val LIVE_ID = -1L
         }
 
         private fun resumeMusic() {

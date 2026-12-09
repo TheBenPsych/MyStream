@@ -603,7 +603,11 @@ private fun rememberTileGlowUrl(tile: MusicTile): String? {
 private fun topKicker(tile: MusicTile): String =
     when (tile) {
         is MusicTile.Mix -> {
-            if (tile.mix.group.isNotEmpty()) "Playlist by theme · new every morning" else "Made for you · new every morning"
+            when (tile.mix.group) {
+                "find" -> "Find new music · songs not on Glowfin yet"
+                "" -> "Made for you · new every morning"
+                else -> "Playlist by theme · new every morning"
+            }
         }
 
         is MusicTile.Liked -> {
