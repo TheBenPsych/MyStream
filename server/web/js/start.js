@@ -226,6 +226,9 @@ B.route(/^\/home$/, async (m, nav) => {
 // Glowfin Home rows: Continue watching, Next up, then Recently added, Top 10 this week, Because you
 // watched, Trending not on Glowfin, Anime airing this season and Watch it again
 B.loadHomeRows = async (nav) => {
+  // Back from the player: Keep watching waits for the spot you stopped at (a few seconds at most)
+  if (B.savingSpot) await B.savingSpot;
+  if (!B.alive(nav)) return;
   const u = B.uid(), F = B.ROW_FIELDS;
   // Speed batch 1 (A3 + W3): slim rows, and Jellyfin isn't asked to count every match (no row shows a total)
   const get = (path) => B.get(path + (path.includes("?") ? "&" : "?") + "EnableTotalRecordCount=false").then((r) => B.keep(r.Items || [])).catch(() => []);
