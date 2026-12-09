@@ -12,22 +12,38 @@
    - Read aloud: the device's own voice reads the page and turns it for you. The button only shows when the
      device really has a voice.
    - Time left: counted from how fast you really read; for the chapter, the whole book, or off (in Aa).
+   - Looks (Ben 2026-12-09): Paper (E-ink, the default), Light, Sepia, Dark, Night (true black) and Your own
+     colours. Paper turns on Grey only (no colour), pictures in 16 greys with fine dots, and pages that change
+     instantly. Also: Literata font, margins, line spacing, justified text with word breaks, a page flash, a warmth
+     and a brightness layer (darker than the phone's lowest), "Page X of Y" at the bottom, and full screen.
+   - Books saved on an Android phone ("On this phone") open here too: the app answers every request itself.
 
    Each chapter loads in a frame from Tower (api/books/x/<book>/<file inside the book>), and the reader
    lays it out in columns and moves one page at a time. Only plain JavaScript. */
 (function () {
   "use strict";
+  // Each look: page, text, quiet text, lines, and the bar/panel colours (sheet, buttons, the picked button)
   const THEMES = {
-    dark: { bg: "#121318", ink: "#D9DBE1", dim: "#8D909B", line: "#2A2D35" },
-    sepia: { bg: "#F3E9D2", ink: "#4A3B2A", dim: "#8A7A63", line: "#DCCDAE" },
-    light: { bg: "#FAFAF7", ink: "#1C1C1E", dim: "#77787D", line: "#E2E2DD" },
+    paper: { name: "Paper", bg: "#EDEAE2", ink: "#1E1E1E", dim: "#5C5A55", line: "#C9C5BA", sheet: "#E2DED3", btn: "#D6D1C5", btnInk: "#1E1E1E", on: "#1E1E1E", onInk: "#EDEAE2", light: true },
+    light: { name: "Light", bg: "#FAFAF7", ink: "#1C1C1E", dim: "#6A6B70", line: "#E2E2DD", sheet: "#F0F0EB", btn: "#E2E2DC", btnInk: "#1C1C1E", on: "#1C1C1E", onInk: "#FAFAF7", light: true },
+    sepia: { name: "Sepia", bg: "#F3E9D2", ink: "#4A3B2A", dim: "#7A6A53", line: "#DCCDAE", sheet: "#EADFC4", btn: "#DDD0B2", btnInk: "#4A3B2A", on: "#4A3B2A", onInk: "#F3E9D2", light: true },
+    dark: { name: "Dark", bg: "#121318", ink: "#D9DBE1", dim: "#8D909B", line: "#2A2D35", sheet: "#16181E", btn: "#262932", btnInk: "#F1F2F5", on: "#3FE0E8", onInk: "#05222A" },
+    night: { name: "Night", bg: "#000000", ink: "#8C8C8C", dim: "#5E5E5E", line: "#262626", sheet: "#0C0C0C", btn: "#1C1C1C", btnInk: "#A0A0A0", on: "#8C8C8C", onInk: "#000000" },
+    custom: { name: "Your own" },
   };
+  // Your own colours: the swatches offered for the text and for the page
+  const INKS = ["#1E1E1E", "#3B2F23", "#22303D", "#D9DBE1", "#E8C27A", "#8C8C8C"];
+  const PAPERS = ["#EDEAE2", "#E6EFE3", "#E3E8F0", "#F3E9D2", "#26282E", "#000000"];
+  const MARGINS = { narrow: [0.035, 12], normal: [0.07, 22], wide: [0.11, 34] };
+  const SPACING = { tight: 1.38, normal: 1.55, roomy: 1.78 };
+  const FLASH = { off: 0, every: 1, five: 5, ten: 10 };
   // The reader page has no Glowfin core script, so B.say may be missing (always, with no internet)
   const say = (e) => (window.B && window.B.say ? window.B.say(e) : (e && e.message) || "Couldn't reach Tower.");
   const FONTS = {
+    literata: { name: "Literata", css: "'Glowfin Literata', Georgia, serif" },
     book: { name: "Book's own", css: "" },
     serif: { name: "Serif", css: "Georgia, 'Noto Serif', 'Droid Serif', serif" },
-    sans: { name: "Sans", css: "'Glowfin Lexend', 'Roboto', 'Noto Sans', sans-serif" },
+    sans: { name: "Lexend", css: "'Glowfin Lexend', 'Roboto', 'Noto Sans', sans-serif" },
     easy: { name: "Easy to read", css: "OpenDyslexic, Verdana, sans-serif" },
   };
   const SIZES = [0.8, 0.9, 1, 1.12, 1.25, 1.4, 1.6, 1.85];
@@ -41,7 +57,16 @@
     const id = opts.id;
     const tv = !!opts.tv;
     const app = window.BenflixApp || null;
-    const settings = Object.assign({ theme: "dark", size: 2, font: "book", left: "chapter" }, load("benflix.reader", {}));
+    // Someone who already picked a look, font or time left keeps it; everything new starts at the Paper defaults
+    const saved = load("benflix.reader", {});
+    const fresh = !saved.theme;
+    const settings = Object.assign({
+      theme: "paper", size: 2, font: "literata", left: "chapter", foot: saved.left === "off" || fresh ? "page" : "time",
+      margin: fresh ? "wide" : "normal", spacing: "normal", justify: true, hyphens: true,
+      grey: fresh, dither: fresh, flash: "off", warmth: 0, bright: 100, full: true,
+      ink: INKS[0], paper: PAPERS[0],
+    }, saved);
+    let turns = 0;
     let book = null, chapter = 0, page = 0, pages = 1, words = 0, sizes = [], total = 1;
     let saveTimer = null, readSince = Date.now(), lastTurn = Date.now(), idleTimer = null, ended = false;
     let pendingFrag = null, pendingCpos = null, gone = false;
@@ -56,23 +81,34 @@
       <div class="rd-head"><span class="rd-name"></span></div>
       <div class="rd-stage"><iframe class="rd-frame" title="Book page" tabindex="-1"></iframe>
         <div class="rd-tap rd-l"></div><div class="rd-tap rd-m"></div><div class="rd-tap rd-r"></div></div>
-      <div class="rd-foot"><div class="rd-line"><i></i></div><span class="rd-left"></span></div>
+      <div class="rd-foot"><span class="rd-fpct"></span><span class="rd-left"></span><span class="rd-fpage"></span></div>
       <div class="rd-bar hidden">
         <button data-a="close">‹ Back</button>
         <button data-a="toc">Contents</button>
         <button data-a="aa">Aa</button>
         <button data-a="marks">Highlights</button>
         <button data-a="aloud" class="hidden">Read aloud</button>
-        ${tv ? '<button data-a="send">Send to my phone</button>' : ""}
+        ${tv && !opts.local ? '<button data-a="send">Send to my phone</button>' : ""}
+        ${!app && document.fullscreenEnabled ? '<button data-a="full">Full screen</button>' : ""}
         <span class="rd-pct"></span>
       </div>
       <div class="rd-panel hidden"></div>
-      <div class="rd-msg hidden"></div>`;
+      <div class="rd-msg hidden"></div>
+      <div class="rd-flash hidden"></div><div class="rd-warm"></div><div class="rd-dim"></div>`;
     const $ = (s) => host.querySelector(s);
     const frame = $(".rd-frame");
     const bar = $(".rd-bar"), panel = $(".rd-panel");
 
     function api(method, path, body) {
+      // A book on this phone: the app answers (no Tower involved)
+      if (opts.local && app && app.localApi) {
+        return new Promise((ok, bad) => {
+          try {
+            const j = JSON.parse(app.localApi(method, path, body ? JSON.stringify(body) : "") || "{}");
+            if (j.error) bad(new Error(j.error)); else ok(j);
+          } catch (e) { bad(e); }
+        });
+      }
       return fetch(base + path, {
         method,
         headers: Object.assign({ "X-Benflix-Token": opts.token, Accept: "application/json" }, body ? { "Content-Type": "application/json" } : {}),
@@ -84,15 +120,40 @@
       });
     }
 
+    /** Your own colours: the panel follows the page, light or dark */
+    function customLook() {
+      const hex = settings.paper || PAPERS[0];
+      const n = parseInt(hex.slice(1), 16);
+      const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+      const base = lum > 0.5 ? THEMES.paper : THEMES.dark;
+      return Object.assign({}, base, { bg: hex, ink: settings.ink || INKS[0], light: lum > 0.5, sheet: base.sheet });
+    }
+
+    function look() { return settings.theme === "custom" ? customLook() : THEMES[settings.theme] || THEMES.paper; }
+
     function theme() {
-      const t = THEMES[settings.theme] || THEMES.dark;
-      host.style.setProperty("--rd-bg", t.bg);
-      host.style.setProperty("--rd-ink", t.ink);
-      host.style.setProperty("--rd-dim", t.dim);
-      host.style.setProperty("--rd-line", t.line);
-      host.style.setProperty("--rd-lime", LIME);
+      const t = look();
+      const set = (k, v) => host.style.setProperty(k, v);
+      set("--rd-bg", t.bg); set("--rd-ink", t.ink); set("--rd-dim", t.dim); set("--rd-line", t.line); set("--rd-lime", LIME);
+      set("--rd-sheet", t.sheet); set("--rd-btn", t.btn); set("--rd-btn-ink", t.btnInk); set("--rd-on", t.on); set("--rd-on-ink", t.onInk);
+      const m = MARGINS[settings.margin] || MARGINS.normal;
+      set("--rd-mx", host.clientWidth < 640 ? m[1] + "px" : (m[0] * 100).toFixed(1) + "%");
+      // Grey only: pictures, links, highlights and the reader's own buttons in greys, like an E-ink screen. The
+      // page keeps its paper tone (a filter on everything would turn the paper cold grey and hide the warmth layer).
+      host.classList.toggle("rd-grey", !!settings.grey);
+      host.classList.toggle("rd-still", stillPages());
+      // Warmth: an amber layer; brightness: a dark layer that can go below the phone's lowest setting
+      const w = Math.max(0, Math.min(100, +settings.warmth || 0));
+      const warm = $(".rd-warm"), dim = $(".rd-dim");
+      if (warm) { warm.style.background = `rgb(255, ${Math.round(255 - w * 0.9)}, ${Math.round(255 - w * 2.2)})`; warm.style.display = w > 0 ? "" : "none"; }
+      if (dim) { const b = Math.max(0, Math.min(100, +settings.bright || 0)); dim.style.opacity = ((100 - b) / 100 * 0.78).toFixed(3); dim.style.display = b < 100 ? "" : "none"; }
+      if (app && app.immersive) try { app.immersive(!!settings.full); } catch (e) {}
+      if (app && app.setLook) try { app.setLook(settings.theme === "custom" ? (t.light ? "light" : "dark") : settings.theme); } catch (e) {}
       return t;
     }
+
+    /** Paper: pages change instantly (no fade), like a real E-ink screen */
+    function stillPages() { return settings.theme === "paper" || settings.grey; }
 
     function cols() { return tv || host.clientWidth >= 1000 ? 2 : 1; }
 
@@ -125,19 +186,28 @@
       }
       const easy = settings.font === "easy" ? `@font-face { font-family: OpenDyslexic; src: url("${new URL(base + "web/fonts/opendyslexic_regular.woff2", location.href).href}") format("woff2"); }` : "";
       const inter = `@font-face { font-family: "Glowfin Lexend"; src: url("${new URL(base + "web/fonts/glowfin_lexend_regular.ttf", location.href).href}"); }`;
-      s.textContent = `${easy}${inter}
+      const lit = (file, w, st) => `@font-face { font-family: "Glowfin Literata"; font-weight: ${w}; font-style: ${st}; src: url("${new URL(base + "web/fonts/" + file, location.href).href}") format("woff2"); }`;
+      const literata = settings.font === "literata" ? lit("literata_regular.woff2", 400, "normal") + lit("literata_italic.woff2", 400, "italic") + lit("literata_bold.woff2", 700, "normal") + lit("literata_bolditalic.woff2", 700, "italic") : "";
+      const lh = SPACING[settings.spacing] || SPACING.normal;
+      const align = settings.justify ? "text-align: justify !important;" : "";
+      const hy = settings.hyphens ? "-webkit-hyphens: auto !important; hyphens: auto !important;" : "-webkit-hyphens: manual !important; hyphens: manual !important;";
+      // Word breaks need the book's language; most books say it, the rest are read as English
+      if (!doc.documentElement.getAttribute("lang") && !doc.documentElement.getAttribute("xml:lang")) doc.documentElement.setAttribute("lang", "en");
+      s.textContent = `${easy}${inter}${literata}
         html { margin: 0 !important; padding: 0 !important; height: ${g.h}px !important; overflow: hidden !important; background: ${t.bg} !important; font-size: ${basePx}px !important; }
         body { margin: 0 !important; padding: 0 !important; height: ${g.h}px !important; width: ${g.w}px !important; max-width: none !important;
           column-width: ${colW}px !important; column-gap: ${g.gap}px !important; column-fill: auto !important; column-count: auto !important;
-          background: ${t.bg} !important; color: ${t.ink} !important; font-size: 1rem !important; line-height: 1.55 !important;
+          background: ${t.bg} !important; color: ${t.ink} !important; font-size: 1rem !important; line-height: ${lh} !important;
           ${font.css ? `font-family: ${font.css} !important;` : ""} -webkit-text-size-adjust: 100%; overflow-wrap: break-word; }
         body * { color: inherit !important; background-color: transparent !important; max-width: 100% !important; ${font.css ? `font-family: ${font.css} !important;` : ""} }
         p, li, blockquote, div { font-size: 1rem; }
+        p, li, blockquote { ${align} ${hy} }
         h1, h2, h3 { line-height: 1.25 !important; break-after: avoid; }
         img, svg, video { max-width: 100% !important; max-height: ${g.h - 8}px !important; height: auto; object-fit: contain; break-inside: avoid; }
-        a { color: ${LIME} !important; text-decoration: none; }
+        a { color: ${settings.grey ? t.ink : LIME} !important; text-decoration: ${settings.grey ? "underline" : "none"}; }
+        ${settings.grey ? "img, svg, video, picture, image { filter: grayscale(1) !important; }" : ""}
         table { break-inside: avoid; }
-        ::highlight(bf-mark) { background-color: ${settings.theme === "dark" ? "rgba(255, 214, 80, .32)" : "rgba(255, 196, 0, .45)"}; }`;
+        ::highlight(bf-mark) { background-color: ${settings.grey ? (t.light ? "rgba(0, 0, 0, .14)" : "rgba(255, 255, 255, .18)") : t.light ? "rgba(255, 196, 0, .45)" : "rgba(255, 214, 80, .32)"}; }`;
     }
 
     function measure() {
@@ -161,9 +231,22 @@
       foot();
     }
 
+    /** Page X of Y in the whole book: this chapter's real pages, the others guessed from their size */
+    function bookPages() {
+      const here = sizes[chapter] || 1;
+      const per = Math.max(1, pages) / here;
+      const before = sizes.slice(0, chapter).reduce((a, b) => a + b, 0);
+      const all = Math.max(1, Math.round(total * per));
+      const at = Math.min(all, Math.round(before * per) + page + 1);
+      return { at, all };
+    }
+
     function foot() {
       const pct = progress();
-      $(".rd-line i").style.width = (pct * 100).toFixed(2) + "%";
+      const show = settings.foot || "page";
+      const bp = bookPages();
+      $(".rd-fpct").textContent = show === "off" ? "" : Math.round(pct * 100) + "%";
+      $(".rd-fpage").textContent = show === "off" ? "" : `Page ${bp.at} of ${bp.all}`;
       // Time left, from how fast you really read (measured on page turns); for the chapter, the book, or off
       const inBook = settings.left === "book" && book;
       let wordsLeft = words * (1 - (page + 1) / pages);
@@ -174,7 +257,7 @@
       const left = Math.max(0, Math.round(wordsLeft / wpm));
       const what = inBook ? "book" : "chapter";
       const time = left >= 60 ? `${Math.floor(left / 60)} h ${left % 60} min` : `${left} min`;
-      $(".rd-left").textContent = settings.left === "off" || (pages <= 1 && !words) ? "" : left < 1 ? `Less than a minute left in ${what}` : `${time} left in ${what}`;
+      $(".rd-left").textContent = show !== "time" || settings.left === "off" || (pages <= 1 && !words) ? "" : left < 1 ? `Less than a minute left in ${what}` : `${time} left in ${what}`;
       $(".rd-pct").textContent = Math.round(pct * 100) + "%";
       const ch = chapterName();
       $(".rd-name").textContent = book ? book.name + (ch ? " · " + ch : "") : "";
@@ -204,6 +287,7 @@
             // Let the pictures and fonts settle before counting pages
             const finish = () => {
               if (gone) return;
+              if (settings.dither) dither(doc);
               measure();
               let p = 0;
               if (where === "end") p = pages - 1;
@@ -257,11 +341,62 @@
       swipes(doc);
     }
 
+    // ---------- the E-ink look ----------
+    /** Page flash: the quick blink a real E-ink screen does, every page or every few pages */
+    function flash() {
+      const every = FLASH[settings.flash] || 0;
+      if (!every) return;
+      turns++;
+      if (turns % every) return;
+      const f = $(".rd-flash");
+      f.style.background = look().ink;
+      f.classList.remove("hidden");
+      setTimeout(() => f.classList.add("hidden"), 80);
+    }
+
+    /** Pictures in 16 greys with fine dots (Floyd-Steinberg), like a real E-ink panel. Each picture once. */
+    function dither(doc) {
+      for (const im of Array.from(doc.images || [])) {
+        if (im.dataset.bfDots || !im.naturalWidth || /\.svg(\?|$)/i.test(im.currentSrc || im.src)) continue;
+        im.dataset.bfDots = "1";
+        try {
+          const scale = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight));
+          const w = Math.max(1, Math.round(im.naturalWidth * scale)), h = Math.max(1, Math.round(im.naturalHeight * scale));
+          const c = doc.createElement("canvas");
+          c.width = w; c.height = h;
+          const g = c.getContext("2d");
+          g.drawImage(im, 0, 0, w, h);
+          const data = g.getImageData(0, 0, w, h), px = data.data;
+          const grey = new Float32Array(w * h);
+          for (let i = 0; i < w * h; i++) grey[i] = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const i = y * w + x, old = grey[i];
+              const q = Math.max(0, Math.min(255, Math.round(old / 17) * 17));
+              const err = old - q;
+              grey[i] = q;
+              if (x + 1 < w) grey[i + 1] += err * 7 / 16;
+              if (y + 1 < h) {
+                if (x > 0) grey[i + w - 1] += err * 3 / 16;
+                grey[i + w] += err * 5 / 16;
+                if (x + 1 < w) grey[i + w + 1] += err / 16;
+              }
+            }
+          }
+          for (let i = 0; i < w * h; i++) { px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = grey[i]; }
+          g.putImageData(data, 0, 0);
+          if (!im.getAttribute("width") && !im.style.width) im.style.width = im.naturalWidth + "px";
+          im.src = c.toDataURL("image/png");
+        } catch (e) { /* a picture from somewhere else can't be read: left as it is */ }
+      }
+    }
+
     // ---------- turning pages ----------
     let busy = false;
     async function turnTo(ch, where) {
       if (busy) return;
       busy = true;
+      flash();
       try { await loadChapter(ch, where); } finally { busy = false; }
       turned();
     }
@@ -293,6 +428,8 @@
     }
 
     function fade(fn) {
+      flash();
+      if (stillPages()) { fn(); return; }
       frame.style.transition = "none";
       frame.style.opacity = "0.25";
       fn();
@@ -361,20 +498,53 @@
       if (on) { on.focus(); on.scrollIntoView({ block: "center" }); }
     }
 
-    function aa() {
-      panel.className = "rd-panel";
-      const chips = (group, items, cur) => items.map(([k, label]) => `<button data-${group}="${k}" class="${k === cur ? "on" : ""}">${esc(label)}</button>`).join("");
+    function aa(keep) {
+      const was = keep && document.activeElement && panel.contains(document.activeElement) ? panelKey(document.activeElement) : null;
+      const top = panel.scrollTop;
+      panel.className = "rd-panel rd-aa";
+      const chips = (group, items, cur) => items.map(([k, label]) => `<button data-${group}="${k}" class="${String(k) === String(cur) ? "on" : ""}">${esc(label)}</button>`).join("");
+      const looks = Object.entries(THEMES).map(([k, t]) => `<button data-theme="${k}" class="rd-look${k === settings.theme ? " on" : ""}" style="${k === "custom" ? "" : `background:${t.bg};color:${t.ink}`}">${esc(t.name)}</button>`).join("");
+      const swatch = (group, list, cur) => list.map((c) => `<button data-${group}="${c}" class="rd-sw${c === cur ? " on" : ""}" style="background:${c}" aria-label="${c}"></button>`).join("");
+      const tog = (k, label) => `<div class="rd-row rd-tog"><em>${esc(label)}</em><button data-tog="${k}" class="${settings[k] ? "on" : ""}">${settings[k] ? "On" : "Off"}</button></div>`;
+      // Sliders: a real slider on touch screens and computers; on TV, Left/Right steps so the remote can move them
+      const slider = (k, label, ends) => tv
+        ? `<div class="rd-row"><span>${esc(label)}</span><button data-step="${k}" data-by="-10" aria-label="Less">−</button><b>${settings[k]}</b><button data-step="${k}" data-by="10" aria-label="More">+</button></div>`
+        : `<label class="rd-row rd-slide"><span>${esc(label)}</span><input type="range" min="0" max="100" step="1" data-range="${k}" value="${settings[k]}"><small>${ends[0]}</small><small>${ends[1]}</small></label>`;
       panel.innerHTML = `<h3>Aa</h3>
+        <div class="rd-row"><span>Look</span>${looks}</div>
+        ${settings.theme === "custom" ? `<div class="rd-row rd-own"><span>Text colour</span>${swatch("ink", INKS, settings.ink)}<span>Page colour</span>${swatch("paper", PAPERS, settings.paper)}</div>` : ""}
+        <div class="rd-row"><span>Font</span>${Object.entries(FONTS).map(([k, f]) => `<button data-font="${k}" class="${k === settings.font ? "on" : ""}" style="${f.css ? `font-family:${f.css}` : ""}">${esc(f.name)}</button>`).join("")}</div>
         <div class="rd-row"><span>Text size</span><button data-size="-1" aria-label="Smaller">A−</button><b>${Math.round(SIZES[settings.size] * 100)}%</b><button data-size="1" aria-label="Bigger">A+</button></div>
-        <div class="rd-row"><span>Colour</span>${chips("theme", [["dark", "Dark"], ["sepia", "Sepia"], ["light", "Light"]], settings.theme)}</div>
-        <div class="rd-row"><span>Font</span>${chips("font", Object.entries(FONTS).map(([k, f]) => [k, f.name]), settings.font)}</div>
-        <div class="rd-row"><span>Time left (counted from how fast you read)</span>${chips("left", [["chapter", "In this chapter"], ["book", "In the book"], ["off", "Off"]], settings.left)}</div>`;
-      const f = panel.querySelector("button.on") || panel.querySelector("button");
-      if (f) f.focus();
+        <div class="rd-row"><span>Margins</span>${chips("margin", [["narrow", "Narrow"], ["normal", "Normal"], ["wide", "Wide"]], settings.margin)}</div>
+        <div class="rd-row"><span>Line spacing</span>${chips("spacing", [["tight", "Tight"], ["normal", "Normal"], ["roomy", "Roomy"]], settings.spacing)}</div>
+        ${tog("justify", "Justified text")}
+        ${tog("hyphens", "Break long words")}
+        ${tog("grey", "Grey only (no colour)")}
+        ${tog("dither", "Pictures in 16 greys, E-ink dots")}
+        ${app && app.immersive ? tog("full", tv ? "Full screen" : "Hide the phone's top bar") : ""}
+        <div class="rd-row"><span>Page flash (like a Kindle blink)</span>${chips("flash", [["off", "Off"], ["every", "Every page"], ["five", "Every 5"], ["ten", "Every 10"]], settings.flash)}</div>
+        ${slider("warmth", "Warmth", ["Cool", "Amber"])}
+        ${slider("bright", "Brightness", [tv ? "Darker" : "Darker than the screen goes", "Normal"])}
+        <div class="rd-row"><span>Bottom line</span>${chips("foot", [["page", "% and Page X of Y"], ["time", "+ Time left"], ["off", "Nothing"]], settings.foot)}</div>
+        ${settings.foot === "time" ? `<div class="rd-row"><span>Time left (counted from how fast you read)</span>${chips("left", [["chapter", "In this chapter"], ["book", "In the book"]], settings.left === "off" ? "chapter" : settings.left)}</div>` : ""}`;
+      panel.scrollTop = top;
+      const f = (was && panel.querySelector(was)) || panel.querySelector("button.on") || panel.querySelector("button");
+      if (f) f.focus({ preventScroll: !!was });
     }
 
-    function relayout(keepAt) {
+    /** The same button after the panel is drawn again (so the remote stays where it was) */
+    function panelKey(el) {
+      for (const k of ["theme", "ink", "paper", "font", "size", "margin", "spacing", "tog", "flash", "step", "foot", "left", "range"]) {
+        const v = el.dataset && el.dataset[k];
+        if (v != null) return `[data-${k}="${v}"]` + (el.dataset.by ? `[data-by="${el.dataset.by}"]` : "");
+      }
+      return null;
+    }
+
+    function relayout(keepAt, reload) {
       const at = keepAt == null ? (pages > 1 ? page / (pages - 1) : 0) : keepAt;
+      // Dotted pictures on or off: the chapter is opened again so each picture starts from the book's own file
+      if (reload && book) { loadChapter(chapter, at); return; }
       style();
       setTimeout(() => { measure(); show(Math.round(at * Math.max(0, pages - 1))); try { paint(); } catch (e) {} }, 60);
     }
@@ -594,7 +764,11 @@
         const body = b.dataset.mdel ? { id: b.dataset.mdel, remove: true } : { id: b.dataset.msave, note: (panel.querySelector(".rd-note") || {}).value || "" };
         return api("POST", "api/books/marks/" + id, body).then((j) => { marks = j.marks || []; try { paint(); } catch (e) {} marksPanel(); }).catch((err) => toast(say(err)));
       }
-      if (b.dataset.left) { settings.left = b.dataset.left; store("benflix.reader", settings); foot(); return aa(); }
+      if (b.dataset.left) { settings.left = b.dataset.left; store("benflix.reader", settings); foot(); return aa(true); }
+      if (a === "full") {
+        try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {}
+        return;
+      }
       if (a === "send") return api("POST", "api/books/send/" + id).then((j) => toast(j.words || "Sent.")).catch((err) => toast(say(err)));
       if (b.dataset.go != null) {
         panel.classList.add("hidden");
@@ -602,14 +776,54 @@
         pendingFrag = b.dataset.frag || null;
         return turnTo(+b.dataset.go, 0);
       }
-      if (b.dataset.size) { setting("size", Math.max(0, Math.min(SIZES.length - 1, settings.size + +b.dataset.size))); return aa(); }
-      if (b.dataset.theme) { setting("theme", b.dataset.theme); return aa(); }
-      if (b.dataset.font) { setting("font", b.dataset.font); return aa(); }
+      if (b.dataset.size) { setting("size", Math.max(0, Math.min(SIZES.length - 1, settings.size + +b.dataset.size))); return aa(true); }
+      if (b.dataset.theme) {
+        // Paper is the E-ink look: grey only and dotted pictures come on with it, and go off with the colour looks
+        const k = b.dataset.theme;
+        if (k === "paper") { settings.grey = true; settings.dither = true; }
+        else if (settings.theme === "paper") { settings.grey = false; settings.dither = false; }
+        setting("theme", k);
+        if (settings.dither) relayout(null, true);
+        return aa(true);
+      }
+      if (b.dataset.font) { setting("font", b.dataset.font); return aa(true); }
+      if (b.dataset.ink) { setting("ink", b.dataset.ink); return aa(true); }
+      if (b.dataset.paper) { setting("paper", b.dataset.paper); return aa(true); }
+      if (b.dataset.margin) { setting("margin", b.dataset.margin); return aa(true); }
+      if (b.dataset.spacing) { setting("spacing", b.dataset.spacing); return aa(true); }
+      if (b.dataset.flash) { settings.flash = b.dataset.flash; turns = 0; store("benflix.reader", settings); return aa(true); }
+      if (b.dataset.foot) { settings.foot = b.dataset.foot; if (settings.foot === "time" && settings.left === "off") settings.left = "chapter"; store("benflix.reader", settings); foot(); return aa(true); }
+      if (b.dataset.tog) {
+        const k = b.dataset.tog;
+        settings[k] = !settings[k];
+        store("benflix.reader", settings);
+        theme();
+        if (k === "justify" || k === "hyphens") relayout();
+        if (k === "dither") relayout(null, true);
+        return aa(true);
+      }
+      if (b.dataset.step) {
+        const k = b.dataset.step;
+        settings[k] = Math.max(0, Math.min(100, (+settings[k] || 0) + +b.dataset.by));
+        store("benflix.reader", settings);
+        theme();
+        return aa(true);
+      }
       if (b.dataset.pick) {
         save();
         if (opts.onPick) return opts.onPick(b.dataset.pick);
         if (app && app.openTitle) return app.openTitle(b.dataset.pick);
       }
+    });
+    // Warmth and brightness sliders change the layers as you drag
+    host.addEventListener("input", (e) => {
+      const k = e.target && e.target.dataset && e.target.dataset.range;
+      if (!k) return;
+      settings[k] = Math.max(0, Math.min(100, +e.target.value || 0));
+      theme();
+    });
+    host.addEventListener("change", (e) => {
+      if (e.target && e.target.dataset && e.target.dataset.range) store("benflix.reader", settings);
     });
     // A press and hold on the page highlights the sentence there; a quick tap turns the page as before
     let holdT = null, held = false, hx = 0, hy = 0;
@@ -645,6 +859,7 @@
       const inPanel = !panel.classList.contains("hidden");
       const barOn = !bar.classList.contains("hidden");
       if (e.target && e.target.tagName === "TEXTAREA" && k !== "Escape" && k !== "GoBack" && k !== "BrowserBack") return;
+      if (e.target && e.target.type === "range" && (k === "ArrowLeft" || k === "ArrowRight")) return;
       if (k === "Escape" || k === "GoBack" || k === "BrowserBack") { e.preventDefault(); back() || close(); return; }
       if (inPanel || barOn) {
         if (k === "ArrowDown" && barOn && !inPanel) { e.preventDefault(); showBar(false); return; }

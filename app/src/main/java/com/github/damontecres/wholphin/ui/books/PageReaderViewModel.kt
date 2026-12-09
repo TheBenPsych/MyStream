@@ -88,6 +88,7 @@ class PageReaderViewModel
         val navigationManager: NavigationManager,
         val screensaver: ScreensaverService,
         private val offline: MangaOffline,
+        private val phoneBooks: com.github.damontecres.wholphin.services.PhoneBooks,
     ) : ViewModel() {
         private val _state = MutableStateFlow(PageReaderState())
         val state: StateFlow<PageReaderState> = _state
@@ -110,7 +111,21 @@ class PageReaderViewModel
             this.book = book
             viewModelScope.launchIO {
                 try {
-                    if (book) {
+                    if (com.github.damontecres.wholphin.services.PhoneBooks
+                            .isPhoneBook(id)
+                    ) {
+                        // A PDF on this phone (opened from Files, Downloads, an email...): no Tower needed
+                        val entry = phoneBooks.get(id) ?: throw IllegalStateException("That book isn't on this phone any more.")
+                        val n = openPdf(id)
+                        _state.value =
+                            PageReaderState(
+                                loaded = true,
+                                name = entry.name,
+                                pages = n,
+                                pdf = true,
+                                startPage = phoneBooks.pdfStartPage(id).coerceIn(0, (n - 1).coerceAtLeast(0)),
+                            )
+                    } else if (book) {
                         val page = books.title(id)
                         val n = openPdf(id)
                         _state.value =
@@ -197,8 +212,9 @@ class PageReaderViewModel
         private suspend fun openPdf(id: String): Int =
             withContext(Dispatchers.IO) {
                 val dir = File(context.cacheDir, "books").apply { mkdirs() }
-                val file = File(dir, id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".pdf")
-                if (!file.exists() || file.length() == 0L) {
+                val local = phoneBooks.file(id)
+                val file = local ?: File(dir, id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".pdf")
+                if (local == null && (!file.exists() || file.length() == 0L)) {
                     val tmp = File(dir, file.name + ".part")
                     val http = OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).build()
                     http.newCall(Request.Builder().url(books.fileUrl(id)).build()).execute().use { r ->
@@ -296,6 +312,12 @@ class PageReaderViewModel
             val st = _state.value
             if (st.pages <= 0 || (page == lastSaved && !finished)) return
             lastSaved = page
+            if (com.github.damontecres.wholphin.services.PhoneBooks
+                    .isPhoneBook(id)
+            ) {
+                phoneBooks.savePdfPlace(id, page, st.pages)
+                return
+            }
             if (!book) offline.setPage(id, page)
             val secs = ((System.currentTimeMillis() - readSince) / 1000).toInt()
             readSince = System.currentTimeMillis()

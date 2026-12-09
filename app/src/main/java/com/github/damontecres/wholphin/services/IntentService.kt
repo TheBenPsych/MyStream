@@ -31,12 +31,17 @@ class IntentService
         @Inject
         lateinit var shareLookup: ShareLookup
 
+        /** Glowfin Books: EPUB and PDF files opened from the phone (set by Hilt) */
+        @Inject
+        lateinit var phoneBooks: PhoneBooks
+
         suspend fun parseIntent(intent: Intent): IntentResult {
             Timber.v("Parsing intent %s", intent)
             Timber.v("Intent extras: %s", intent.extras)
             Timber.v("Intent data: %s", intent.data)
             val action = intent.action ?: intent.data?.host
             if (action == Intent.ACTION_SEND) return parseShare(intent)
+            if (action == Intent.ACTION_VIEW && isBookFile(intent)) return parseBook(intent)
             if (
                 intent.getStringParam(INTENT_ITEM_TYPE) == null &&
                 (action == Intent.ACTION_MAIN || action.isNullOrBlank())
@@ -143,6 +148,29 @@ class IntentService
                     else -> return IntentResult.Error("Unknown game $id")
                 }
             return IntentResult.Target(listOf(destination), addHomeToBackStack = true)
+        }
+
+        private fun isBookFile(intent: Intent): Boolean {
+            val uri = intent.data ?: return false
+            if (uri.scheme != "content" && uri.scheme != "file") return false
+            val type = intent.type.orEmpty()
+            val path = uri.path.orEmpty().lowercase()
+            return type == "application/epub+zip" || type == "application/pdf" || path.endsWith(".epub") || path.endsWith(".pdf")
+        }
+
+        /** An EPUB or PDF from Files, Downloads or an email: kept on the phone and opened in the reader */
+        private suspend fun parseBook(intent: Intent): IntentResult {
+            // The file is kept first (Android's permission to read it doesn't last), so even when signing in needs a
+            // person, the book waits in Books > On this phone
+            val uri = intent.data ?: return IntentResult.Error("Glowfin couldn't open that file.")
+            val book =
+                phoneBooks.import(uri) ?: return IntentResult.Error("Glowfin can open EPUB and PDF books. That file isn't one it can read.")
+            if (serverRepository.currentUser == null) {
+                prepare(intent)?.let { return IntentResult.Error("Your book is saved in Books > On this phone. Pick who's reading first.") }
+            }
+            val reader =
+                if (book.isPdf) Destination.PageReader(book.id, book = true) else Destination.BookReader(book.id)
+            return IntentResult.Target(listOf(Destination.BooksDoor, reader), addHomeToBackStack = true)
         }
 
         /** A link or name shared from another app: open the title, or Search for it */

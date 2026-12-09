@@ -29,6 +29,8 @@
       token: p.get("token"),
       tv: p.get("tv") === "1",
       chapter: p.get("chapter") ? +p.get("chapter") : undefined,
+      // A book on this phone: the app answers everything (no Tower)
+      local: p.get("local") === "1",
       base: base,
     });
     // The app's Back button asks here first (closes a panel or the bar)

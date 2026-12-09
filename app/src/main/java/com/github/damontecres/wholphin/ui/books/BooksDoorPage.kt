@@ -161,6 +161,8 @@ fun BooksDoorPage(
                 primary = true,
                 modifier = Modifier.focusRequester(retryFocus),
             )
+            // Books on this phone don't need Tower
+            if (!isTv) PhoneOpenButton(viewModel)
         }
         return
     }
@@ -365,6 +367,10 @@ private fun BooksForYou(
                             }
                         }
                     }
+                }
+                // Phones and tablets: books opened from the phone itself, and the button to open one
+                if (!isTv) {
+                    item(key = "phone") { PhoneBooksSection(viewModel, edge, w) }
                 }
                 if (canAsk) {
                     item(key = "ask") {

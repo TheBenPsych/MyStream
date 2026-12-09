@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -80,6 +81,7 @@ class BooksViewModel
         private val serverRepository: com.github.damontecres.wholphin.data.ServerRepository,
         val navigationManager: NavigationManager,
         private val diskCache: com.github.damontecres.wholphin.services.DiskCache,
+        val phoneBooks: com.github.damontecres.wholphin.services.PhoneBooks,
     ) : ViewModel() {
         private val _state = MutableStateFlow(BooksState())
         val state: StateFlow<BooksState> = _state
@@ -222,6 +224,32 @@ class BooksViewModel
 
                 BookSort.READ -> {
                     chipped.sortedByDescending { it.lastAt }
+                }
+            }
+        }
+
+        /** Books on this phone: EPUBs in the reader, PDFs in the page reader */
+        fun openPhoneBook(b: com.github.damontecres.wholphin.services.PhoneBook) {
+            navigationManager.navigateTo(
+                if (b.isPdf) {
+                    com.github.damontecres.wholphin.ui.nav.Destination
+                        .PageReader(b.id, book = true)
+                } else {
+                    com.github.damontecres.wholphin.ui.nav.Destination
+                        .BookReader(b.id)
+                },
+            )
+        }
+
+        /** A file picked with "Open a book from this phone": kept on the phone, then opened */
+        fun importAndOpen(uri: android.net.Uri) {
+            viewModelScope.launch {
+                val b = phoneBooks.import(uri)
+                if (b == null) {
+                    com.github.damontecres.wholphin.ui.components.BenflixNotices
+                        .pill("Glowfin can open EPUB and PDF books. That file isn't one it can read.")
+                } else {
+                    openPhoneBook(b)
                 }
             }
         }

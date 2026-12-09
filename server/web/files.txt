@@ -118,3 +118,8 @@ img/games/table_rummy.png
 img/games/table_go_fish.png
 img/games/table_holdem.png
 img/games/table_blackjack.png
+fonts/literata_regular.woff2
+fonts/literata_italic.woff2
+fonts/literata_bold.woff2
+fonts/literata_bolditalic.woff2
+fonts/literata.LICENSE.txt

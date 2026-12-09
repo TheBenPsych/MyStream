@@ -221,6 +221,8 @@ configure<ApplicationExtension> {
     sourceSets {
         getByName("main") {
             kotlin.directories += "$buildDir/generated/seerr_api/src/main/kotlin"
+            // Books on the phone (2026-12-09): the ebook reader page travels inside the app (copied from server/web)
+            assets.directories += "$buildDir/generated/reader_assets"
         }
     }
 
@@ -310,8 +312,18 @@ openApiGenerate {
     }
 }
 
+// The ebook reader page and its fonts, copied from the browser version so books on the phone read the same way
+val copyReaderAssets by tasks.registering(Sync::class) {
+    from(rootProject.file("server/web")) {
+        include("reader.html", "css/reader.css", "js/reader.js", "fonts/glowfin_lexend_regular.ttf", "fonts/glowfin_lexend_semibold.ttf")
+        include("fonts/opendyslexic_regular.woff2", "fonts/literata_*.woff2")
+    }
+    into(layout.buildDirectory.dir("generated/reader_assets/reader"))
+}
+
 tasks.named("preBuild") {
     dependsOn.add(tasks.named("openApiGenerate"))
+    dependsOn.add(copyReaderAssets)
 }
 
 dependencies {
