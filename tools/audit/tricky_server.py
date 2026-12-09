@@ -44,7 +44,8 @@ def wait(what, fn, secs):
     sys.exit(f"Jellyfin never got ready ({what}): {last}")
 
 
-info = wait("start", lambda: call("GET", "/System/Info/Public"), 300)
+# While Jellyfin is still starting it answers with a "Jellyfin Startup" page and 503s, so wait for a real version
+info = wait("start", lambda: (lambda i: i if isinstance(i, dict) and i.get("Version") else None)(call("GET", "/System/Info/Public")), 300)
 print("Jellyfin", info.get("Version"), flush=True)
 if not info.get("StartupWizardCompleted"):
     call("POST", "/Startup/Configuration", {"UICulture": "en-US", "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"})

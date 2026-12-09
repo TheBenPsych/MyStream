@@ -1007,6 +1007,10 @@ fun ServerStatusPage(
                 trackTidyItems(tracks, tracksProblem, towerViewModel)
             }
 
+            ServerTool.DEVICE_CHECK -> {
+                item(key = "device-check") { DeviceCheckPanel() }
+            }
+
             ServerTool.SPEED -> {
                 speedCheckItems(speedState, speedCheck)
             }

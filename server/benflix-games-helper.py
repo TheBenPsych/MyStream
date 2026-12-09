@@ -158,6 +158,11 @@ try:  # Batch list 2 (I1): Report a problem keeps a picture of the screen and th
 except ImportError:
     reports = None
 
+try:  # Check this TV / phone / browser (Ben 2026-12-09): test clips, line speed, drive wake and the saved reports
+    import benflix_devicecheck as devicecheck
+except ImportError:
+    devicecheck = None
+
 try:  # Batch list 2 (H1): unused app versions cleared at night, app logs kept small, warning when docker.img fills
     import benflix_dockerspace as dockerspace
 except ImportError:
@@ -1738,6 +1743,7 @@ class Handler(BaseHTTPRequestHandler):
                 or path.startswith("/api/web/stream/")
                 or re.fullmatch(r"/api/scenes/[0-9a-fA-F-]+/(?:\d|s\d{1,3}-\d)\.jpg", path)
                 or re.fullmatch(r"/api/report/picture/\d{10,14}\.jpg", path)
+                or (path.startswith("/api/devicecheck/clip/") or path.startswith("/api/devicecheck/moviefile/"))
                 or re.fullmatch(r"/api/(?:cover/\d+|rom/\d+/(?:file|zip)|bios/file)", path)
                 or re.fullmatch(r"/api/books/(?:cover/\w+|vol/\w+/p/\d+|file/\w+(?:/\d+)?|x/\w+/.+)", path)
             ):
@@ -1773,6 +1779,14 @@ class Handler(BaseHTTPRequestHandler):
                 if kind:
                     return self.send(status, answer, kind)
                 return self.send(status, answer)
+            if path.startswith("/api/devicecheck/"):
+                # Check this TV / phone / browser (Ben 2026-12-09): anyone signed in runs it, only Ben reads the list
+                if devicecheck is None:
+                    raise HelperError(503, "The device check isn't on Tower yet. It arrives with Tower's next hourly update.")
+                answer = devicecheck.route(method, path, query, self, user_id, is_admin, _names.get(user_id, ""))
+                if answer is None:
+                    return None
+                return self.send(*answer)
             if path.startswith("/api/scenes/"):
                 # Scene by scene pictures taken from the movie itself (anyone signed in who can see the title)
                 if scenes is None:
@@ -4480,6 +4494,8 @@ if __name__ == "__main__":
         unstick.start(tools, keeper)
     if reports is not None:
         reports.start()
+    if devicecheck is not None:
+        devicecheck.start(keeper)
     if dockerspace is not None and tools is not None:
         dockerspace.start(tools, keeper)
     if nightwatch is not None:

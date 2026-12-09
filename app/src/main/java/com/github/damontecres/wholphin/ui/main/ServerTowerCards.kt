@@ -50,6 +50,9 @@ data class TowerCardRow(
     val link: String? = null,
     /** Server > Health's "Last 24 hours": readings oldest first, null where there's none, drawn as a small line */
     val spark: List<Float?>? = null,
+    /** Ben 2026-12-09: a row's own text to copy for Claude (a device check's report), phones only */
+    val copy: String? = null,
+    val copyLabel: String? = null,
 )
 
 /**
@@ -101,6 +104,8 @@ private fun cardOf(j: JSONObject): TowerCard =
                         it.optJSONArray("spark")?.let { a ->
                             (0 until a.length()).map { i -> if (a.isNull(i)) null else a.optDouble(i).toFloat() }
                         },
+                        it.optString("copy").takeIf { c -> c.isNotBlank() },
+                        it.optString("copy_label").takeIf { c -> c.isNotBlank() },
                     )
                 },
         copy = j.optString("copy").takeIf { it.isNotBlank() },
@@ -259,6 +264,13 @@ private fun TowerCardRows(
                             r.actions.map { a -> a.label to { viewModel.press(name, a) } } +
                                 // Jellyfin's dashboard needs a mouse or a finger, so TVs only get the words
                                 listOfNotNull(
+                                    r.copy?.takeIf { !isTv }?.let { text ->
+                                        (r.copyLabel ?: "Copy for Claude") to {
+                                            val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("Glowfin report", text))
+                                            Toast.makeText(context, "Copied. Paste it to Claude.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                     r.link?.takeIf { !isTv }?.let(viewModel::jellyfinPage)?.let { url ->
                                         "Open in Jellyfin" to {
                                             try {
