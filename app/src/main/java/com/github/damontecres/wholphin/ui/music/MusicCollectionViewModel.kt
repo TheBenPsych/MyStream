@@ -56,6 +56,12 @@ data class MusicCollectionState(
     val catalogue: Boolean = false,
     /** Trying this week (new music picks A1): whole songs to try, with Keep or pass and Keep all I played twice */
     val trying: Boolean = false,
+    /** Find new music (Ben's picks B3, B4, D5, D1): the list's key ("find-..."), or "" for any other page */
+    val findKey: String = "",
+    /** Find new music radio stations (D1): the station's live stream ("" when it has none) */
+    val live: String = "",
+    /** ListenBrainz picks (B1): the connected ListenBrainz user ("" when not connected, null while checking) */
+    val lbUser: String? = null,
     /** Not Ben's profile: an ask waits for Ben to okay it */
     val askNeedsOk: Boolean = false,
     val liked: Set<UUID> = emptySet(),
@@ -453,9 +459,23 @@ class MusicCollectionViewModel
                     addsLoading = mix.adds,
                     catalogue = mix.catalogue,
                     trying = key == "trying",
+                    findKey = if (key.startsWith("find-")) key else "",
+                    live = mix.live,
                     askNeedsOk = serverRepository.currentUserDto?.policy?.isAdministrator != true,
                     loaded = true,
                 )
+            }
+            if (key == "find-listenbrainz") {
+                val who =
+                    try {
+                        benflixMusic.listenBrainz()
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Couldn't check ListenBrainz")
+                        ""
+                    }
+                _state.update { it.copy(lbUser = who) }
             }
             if (mix.adds) {
                 val adds =
@@ -584,6 +604,91 @@ class MusicCollectionViewModel
                 return
             }
             preview.playAll(ids)
+        }
+
+        /** Find new music radio stations (D1): the station's live stream, or stops it when it's playing */
+        fun listenLive() {
+            val url = _state.value.live
+            if (url.isBlank()) return
+            if (preview.state.value.songId == com.github.damontecres.wholphin.services.SongPreview.LIVE_ID) {
+                preview.stop()
+            } else {
+                preview.listenLive(url)
+            }
+        }
+
+        /** ListenBrainz picks (B1): connects this profile with its ListenBrainz token, then shows its picks */
+        fun connectListenBrainz(token: String) {
+            if (token.isBlank()) return
+            viewModelScope.launchIO {
+                try {
+                    val who = benflixMusic.listenBrainzConnect(token.trim())
+                    _state.update { it.copy(lbUser = who, addsLoading = true) }
+                    com.github.damontecres.wholphin.ui.components.BenflixNotices
+                        .pill("Connected to ListenBrainz as $who. Your plays go there from now on.")
+                    val adds = benflixMusic.themeAdds("find-listenbrainz")
+                    _state.update { it.copy(adds = adds, addsLoading = false) }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Couldn't connect ListenBrainz")
+                    _state.update { it.copy(addsLoading = false) }
+                    com.github.damontecres.wholphin.ui.components.BenflixNotices
+                        .pill(ex.message?.takeIf { it.length < 140 } ?: "Couldn't connect ListenBrainz. Check the token and try again.")
+                }
+            }
+        }
+
+        fun disconnectListenBrainz() {
+            viewModelScope.launchIO {
+                try {
+                    benflixMusic.listenBrainzOff()
+                    _state.update { it.copy(lbUser = "", adds = emptyList()) }
+                    com.github.damontecres.wholphin.ui.components.BenflixNotices
+                        .pill("ListenBrainz disconnected")
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Couldn't disconnect ListenBrainz")
+                }
+            }
+        }
+
+        /** Missing hits from your artists (D5): Ask for all, every song on the list not asked for yet */
+        fun askAll() {
+            val left = _state.value.adds.filter { it.asked == null && !it.have }
+            if (left.isEmpty()) {
+                com.github.damontecres.wholphin.ui.components.BenflixNotices
+                    .pill("You've asked for all of these already.")
+                return
+            }
+            preview.stop()
+            _state.update { st -> st.copy(adds = st.adds.map { if (it.asked == null && !it.have) it.copy(asked = "Asking...") else it }) }
+            viewModelScope.launchIO {
+                var done = 0
+                left.forEach { song ->
+                    val words =
+                        try {
+                            benflixMusic.ask("song", song.id).words.ifBlank { "Asked for" }
+                        } catch (ex: CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            Timber.w(ex, "Couldn't ask for %s", song.title)
+                            null
+                        }
+                    if (words != null) done++
+                    _state.update { st -> st.copy(adds = st.adds.map { if (it.id == song.id) it.copy(asked = words) else it }) }
+                }
+                com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                    if (done ==
+                        left.size
+                    ) {
+                        "Asked for all $done songs"
+                    } else {
+                        "Asked for $done of ${left.size} songs. Try the rest again in a minute."
+                    },
+                )
+            }
         }
 
         /** Songs to add: asks for the song; once it's downloaded it joins this themed playlist by itself */

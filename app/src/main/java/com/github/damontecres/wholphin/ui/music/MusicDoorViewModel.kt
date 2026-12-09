@@ -262,6 +262,8 @@ class MusicDoorViewModel
                         return MusicRow("theme-$group", found.rowTitles[group] ?: THEME_TITLES[group] ?: "Playlists", tiles)
                     }
                     earlyThemes?.let { found -> themeRow(found, "season")?.let { rows += it } }
+                    // Find new music (Ben's picks B3, B4, D5, D1): lists of songs not on Glowfin yet, with previews
+                    earlyThemes?.let { found -> themeRow(found, "find")?.let { rows += it } }
                     publish()
 
                     val playlistTiles =
@@ -322,9 +324,9 @@ class MusicDoorViewModel
                             }
                         }
                     if (earlyThemes == null) {
-                        themeRow(lateThemes, "season")?.let { season ->
+                        listOfNotNull(themeRow(lateThemes, "season"), themeRow(lateThemes, "find")).forEach { row ->
                             val at = rows.indexOfFirst { it.key == "playlists" }.takeIf { it >= 0 } ?: 0
-                            rows.add(at, season)
+                            rows.add(at, row)
                         }
                     }
                     publish()
@@ -498,6 +500,7 @@ class MusicDoorViewModel
                     "mood" to "Moods and moments",
                     "lofi" to "LoFi",
                     "throwback" to "Throwbacks",
+                    "find" to "Find new music",
                 )
 
             /** Each profile's Music page in memory for this run of the app, with when it was saved */

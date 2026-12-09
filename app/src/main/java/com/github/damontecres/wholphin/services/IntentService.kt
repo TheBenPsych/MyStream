@@ -31,6 +31,10 @@ class IntentService
         @Inject
         lateinit var shareLookup: ShareLookup
 
+        /** Share to Glowfin (Ben's pick C1): songs shared from Shazam, Spotify, YouTube and the like (set by Hilt) */
+        @Inject
+        lateinit var benflixMusic: BenflixMusic
+
         /** Glowfin Books: EPUB and PDF files opened from the phone (set by Hilt) */
         @Inject
         lateinit var phoneBooks: PhoneBooks
@@ -181,6 +185,21 @@ class IntentService
             }
             val text = intent.getStringExtra(Intent.EXTRA_TEXT)
             val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
+            // Share to Glowfin (Ben's pick C1): a song link or a Shazam find opens that song, with Get it and Try it
+            if (text != null && MUSIC_SHARE.containsMatchIn(text)) {
+                val song =
+                    try {
+                        kotlinx.coroutines.withTimeoutOrNull(12_000) { benflixMusic.shared(text, subject.orEmpty()) }
+                    } catch (ex: kotlinx.coroutines.CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Couldn't look up the shared song")
+                        null
+                    }
+                if (song != null) {
+                    return IntentResult.Target(listOf(Destination.MusicList("shared", text, song.title)))
+                }
+            }
             val destination =
                 shareLookup.destinationFor(text, subject)
                     ?: return IntentResult.Target(listOf(Destination.Search("")))
@@ -262,6 +281,13 @@ class IntentService
             }
 
         companion object {
+            /** Links and words that are songs, not movies or shows (Share to Glowfin, C1) */
+            private val MUSIC_SHARE =
+                Regex(
+                    "open\\.spotify\\.com/(intl-\\w+/)?track/|music\\.apple\\.com/|deezer\\.(com|page\\.link)|shazam|music\\.youtube\\.com|soundcloud\\.com|♬|youtube\\.com/watch|youtu\\.be/",
+                    RegexOption.IGNORE_CASE,
+                )
+
             const val INTENT_ITEM_ID = "itemId"
             const val INTENT_ITEM_TYPE = "itemType"
             const val INTENT_SERIES_ID = "seriesId"

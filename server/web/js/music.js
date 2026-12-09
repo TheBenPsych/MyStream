@@ -966,7 +966,7 @@
   B.musicMixes = () => B.cached("music-mixes-" + B.me.id + new Date().toDateString(), 3600000, async () => ((await B.call("GET", "api/music/mixes")) || {}).mixes || []);
   // Themed playlists (Ben 2026-11-16): holidays in season, decades, genres, moods, throwbacks
   B.musicThemes = () => B.cached("music-themes-" + B.me.id + new Date().toDateString(), 3600000, async () => (await B.call("GET", "api/music/themes")) || { themes: [] });
-  const THEME_ROWS = { season: "In season", decade: "Decades", genre: "Genres", mood: "Moods and moments", lofi: "LoFi", throwback: "Throwbacks" };
+  const THEME_ROWS = { season: "In season", decade: "Decades", genre: "Genres", mood: "Moods and moments", lofi: "LoFi", throwback: "Throwbacks", find: "Find new music" };
   const themeRow = (th, group) => {
     const list = (th.themes || []).filter((t) => t.group === group);
     return list.length ? B.row((th.rows || {})[group] || THEME_ROWS[group], list.map(mixCard)) : "";
@@ -1379,6 +1379,8 @@
     rows.push(B.row("Your playlists", [likedCard(liked)].concat(pls.map(playlistCard), [askTile()], B.me.admin ? [importTile()] : [])));
     if (jump.length >= 2) rows.push(B.row("Jump back in", jump));
     rows.push(themeRow(themes, "season"));
+    // Find new music (Ben's picks B3, B4, D5, D1): lists of songs not on Glowfin yet, with previews and Ask for it
+    rows.push(themeRow(themes, "find"));
     rows.push(B.row("Recently added", recent.map(albumCard), { more: "#/mgrid/recent" }));
     if (played.length) rows.push(B.row("Most played albums", played.map(albumCard)));
     // Decades, Genres, Moods and Throwbacks are tiles in one Browse row at the bottom
@@ -1979,8 +1981,11 @@
   // Music redesign 3 (part 4): Discover weekly and Release radar are songs that aren't on Benflix yet. Play plays
   // their 30 second previews one after another; the heart asks for a song.
   const catalogueMix = async (nav, mix) => {
-    B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage" id="mpg"><div class="mhero"><div class="mhero-words"><div class="mkick">MADE FOR YOU</div><h1>${esc(mix.name)}</h1><div class="dim">${esc(mix.line)}</div>
-      <div class="mhero-btns"><button class="btn white" data-h="pv">${I("play")} Play previews</button><button class="btn" data-h="stop">${I("x")} Stop</button></div></div></div>
+    // Find new music (Ben's picks B3, B4, D5, D1): the same page, plus Listen live on radio stations and Ask for all on Missing hits
+    const find = mix.group === "find";
+    const missing = mix.key === "find-missing";
+    B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage" id="mpg"><div class="mhero"><div class="mhero-words"><div class="mkick">${find ? "FIND NEW MUSIC" : "MADE FOR YOU"}</div><h1>${esc(mix.name)}</h1><div class="dim">${esc(mix.line)}</div>
+      <div class="mhero-btns"><button class="btn white" data-h="pv">${I("play")} Play previews</button><button class="btn" data-h="stop">${I("x")} Stop</button>${mix.live ? `<button class="btn" data-h="live">${I("play")} Listen live</button>` : ""}${missing ? `<button class="btn" data-h="all">${I("plus")} Ask for all</button>` : ""}</div></div></div>
       <p class="dim">Not on Glowfin yet. Hear 30 seconds of each, one after another, and press Ask for it on the ones you like.${B.me.admin ? "" : " Ben okays asks first."}</p>
       <div class="msongs" id="mcat">${B.spinner("list")}</div></div>`;
     B.wireTop();
@@ -1989,6 +1994,37 @@
     if (!B.alive(nav)) return;
     const list = (got && got.songs) || [];
     const box = $("#mcat");
+    if (got && got.note) { const d = $(".mhero-words .dim"); if (d) d.textContent = `${mix.line} · ${got.note}`; }
+    // ListenBrainz picks (B1): connect this profile with its token, or see who is connected
+    if (mix.key === "find-listenbrainz") {
+      const st = await B.call("GET", "api/music/listenbrainz").catch(() => null);
+      if (!B.alive(nav)) return;
+      const lbBox = document.createElement("div");
+      lbBox.className = "wrap";
+      lbBox.style.padding = "0 0 12px";
+      lbBox.innerHTML = st && st.connected
+        ? `<p class="dim">Connected as <b>${esc(st.user)}</b>. What you play goes to ListenBrainz, and up to 10 of these songs join your Discover weekly.</p><button class="btn" data-lb="off">${I("x")} Disconnect</button>`
+        : `<p class="dim">ListenBrainz is a free site that learns from what you play and picks new songs for you every Monday. Make a free account at <a href="https://listenbrainz.org" target="_blank" rel="noopener">listenbrainz.org</a>, open <a href="https://listenbrainz.org/settings/" target="_blank" rel="noopener">listenbrainz.org/settings</a>, copy your User token and paste it here.</p>
+          <div class="acts" style="justify-content:flex-start;gap:10px"><input id="lbtok" class="field" placeholder="Your ListenBrainz User token" style="min-width:320px" autocomplete="off"><button class="btn white" data-lb="on">${I("plus")} Connect</button></div>`;
+      box.parentNode.insertBefore(lbBox, box);
+      lbBox.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-lb]"); if (!b) return;
+        b.disabled = true;
+        try {
+          if (b.dataset.lb === "on") {
+            const r = await B.call("POST", "api/music/listenbrainz", { token: ($("#lbtok").value || "").trim() });
+            B.toast(`Connected to ListenBrainz as ${r.user}. Your plays go there from now on.`);
+          } else {
+            await B.call("POST", "api/music/listenbrainz/off", {});
+            B.toast("ListenBrainz disconnected");
+          }
+          Object.keys(B.cache).filter((k) => k.startsWith("music-themes-")).forEach((k) => delete B.cache[k]);
+          B.render();
+        } catch (err) { b.disabled = false; B.toast(B.say(err)); }
+      });
+      if (!(st && st.connected)) { box.innerHTML = ""; return; }
+    }
+    if (!list.length && find) { box.innerHTML = `<p class="dim">${got ? "You have every song on this list already, or it isn't out yet. Look again another day." : "Couldn't load this list right now. Try again in a minute."}</p>`; return; }
     if (!list.length) { box.innerHTML = `<p class="dim">${mix.key === "release-radar" ? "No new songs from the artists you play this week. Follow a few artists to get more here." : "Play some more music and new picks show up here next Monday."}</p>`; return; }
     // Ben 2026-11-17: a clear Ask for it button (the heart that used to ask read like a Like)
     const askBtn = (x) => x.asked ? `<span class="sl">${esc(x.asked)}</span>` : `<button class="btn small white" data-mixask="${esc(String(x.id))}">${I("plus")} Ask for it</button>`;
@@ -1997,9 +2033,48 @@
     const waiting = () => list.filter((x) => !x.asked).map((x) => x.id);
     $(".mhero-btns").addEventListener("click", (e) => {
       const b = e.target.closest("[data-h]"); if (!b) return;
-      if (b.dataset.h === "pv") { if (!waiting().length) return B.toast("You've asked for all of these already."); B.previewAll(waiting()); }
-      if (b.dataset.h === "stop") B.previewStop();
+      if (b.dataset.h === "pv") { stopLive(); if (!waiting().length) return B.toast("You've asked for all of these already."); B.previewAll(waiting()); }
+      if (b.dataset.h === "stop") { stopLive(); B.previewStop(); }
+      if (b.dataset.h === "live") {
+        if (live) { stopLive(); return; }
+        B.previewStop();
+        const m = B.music && B.music.audio;
+        if (m && !m.paused) m.pause();
+        live = new Audio(mix.live);
+        B.previewLevel(live);
+        live.play().catch(() => { stopLive(); B.toast("The station isn't answering right now. Try again in a minute."); });
+        b.innerHTML = `${I("x")} Stop the radio`;
+      }
+      if (b.dataset.h === "all") askAll(b);
     });
+    // D1: a station's live stream plays until Stop, Stop the radio or leaving the page
+    let live = null;
+    const stopLive = () => {
+      if (!live) return;
+      live.pause(); live.src = ""; live = null;
+      const lb = $('[data-h="live"]'); if (lb) lb.innerHTML = `${I("play")} Listen live`;
+    };
+    B.onLeave(stopLive);
+    // D5: Ask for all, every song on the list not asked for yet, one after another
+    const askAll = async (btn) => {
+      const left = list.filter((x) => !x.asked);
+      if (!left.length) return B.toast("You've asked for all of these already.");
+      btn.disabled = true;
+      B.previewStop();
+      let done = 0;
+      for (const x of left) {
+        try {
+          const r = await B.call("POST", "api/music/request", { kind: "song", id: x.id });
+          x.asked = (r && r.words) || "Asked for";
+          done++;
+          const slot = $(`[data-mixask="${CSS.escape(String(x.id))}"]`);
+          if (slot) slot.parentNode.innerHTML = `<span class="sl">${esc(x.asked)}</span>`;
+        } catch (err) { /* the rest still go ahead */ }
+        if (!B.alive(nav)) return;
+      }
+      btn.disabled = false;
+      B.toast(done === left.length ? `Asked for all ${done} songs` : `Asked for ${done} of ${left.length} songs. Try the rest again in a minute.`);
+    };
     box.addEventListener("click", async (e) => {
       const n = e.target.closest("[data-nope]");
       if (n) {
