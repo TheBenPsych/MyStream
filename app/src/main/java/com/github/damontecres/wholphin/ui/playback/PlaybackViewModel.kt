@@ -2656,6 +2656,28 @@ class PlaybackViewModel
             Timber.v("onVideoDecoderInitialized: decoder=$decoderName")
             pictureWatchdog.decoderName = decoderName
             updateDecoder(decoderName, MediaType.VIDEO)
+            // Glowfin: the TV's video chip wouldn't open, so this is the slow backup decoder (StuckVideoChip)
+            onBackupVideoDecoder(decoderName)
+        }
+
+        /** Glowfin: the TV's video chip failed to open for this video (see StuckVideoChip) */
+        @Volatile internal var videoChipFailedFor: UUID? = null
+
+        /** Glowfin: the video chip was already freed once since the player page opened (see StuckVideoChip) */
+        @Volatile internal var videoChipRetried = false
+
+        override fun onVideoCodecError(
+            eventTime: AnalyticsListener.EventTime,
+            videoCodecError: Exception,
+        ) {
+            if (videoCodecError is androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException &&
+                videoCodecError.codecInfo?.softwareOnly == false
+            ) {
+                videoChipFailedFor =
+                    state.value.currentPlayback
+                        ?.item
+                        ?.id
+            }
         }
 
         override fun onVideoDisabled(
