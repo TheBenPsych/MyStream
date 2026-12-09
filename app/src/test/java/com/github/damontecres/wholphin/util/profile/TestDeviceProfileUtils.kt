@@ -36,6 +36,7 @@ class TestDeviceProfileUtils {
         decodeAv1: Boolean = false,
         forceEnabledHdr: Set<String> = emptySet(),
         forceDisabledHdr: Set<String> = emptySet(),
+        convertToH264: Boolean = false,
     ): DeviceProfile =
         createDeviceProfile(
             mediaTest = mediaTest,
@@ -50,6 +51,7 @@ class TestDeviceProfileUtils {
             forceEnabledHdr = forceEnabledHdr,
             forceDisabledHdr = forceDisabledHdr,
             maxResolution = 0,
+            convertToH264 = convertToH264,
         )
 
     @Test
@@ -148,5 +150,32 @@ class TestDeviceProfileUtils {
         val codecs = video.audioCodec.split(",")
         // AC3/EAC3 passthrough went silent after a skip restarted the server's conversion (TCL TVs)
         Assert.assertEquals(listOf(Codec.Audio.AAC), codecs)
+    }
+
+    @Test
+    fun `Everyday videos are converted to H264 first, HEVC still allowed`() {
+        val mediaTest = mockk<MediaCodecCapabilitiesTest>(relaxed = true)
+        every { mediaTest.supportsHevc() } returns true
+        val video =
+            buildProfile(mediaTest, convertToH264 = true).transcodingProfiles.first { it.type == DlnaProfileType.VIDEO }
+        // TCL (Realtek) video chip stopped 5 minutes into an HEVC converted copy (2026-12-08)
+        Assert.assertEquals(listOf(Codec.Video.H264, Codec.Video.HEVC), video.videoCodec.split(","))
+    }
+
+    @Test
+    fun `HDR and 4K videos keep HEVC first`() {
+        val mediaTest = mockk<MediaCodecCapabilitiesTest>(relaxed = true)
+        every { mediaTest.supportsHevc() } returns true
+        val video = buildProfile(mediaTest).transcodingProfiles.first { it.type == DlnaProfileType.VIDEO }
+        Assert.assertEquals(Codec.Video.HEVC, video.videoCodec.split(",").first())
+    }
+
+    @Test
+    fun `Which videos are converted to H264`() {
+        Assert.assertTrue(convertToH264(height = 1080, width = 1920, hdr = false))
+        Assert.assertTrue(convertToH264(height = 720, width = 1280, hdr = false))
+        Assert.assertFalse(convertToH264(height = 1080, width = 1920, hdr = true))
+        Assert.assertFalse(convertToH264(height = 2160, width = 3840, hdr = false))
+        Assert.assertFalse(convertToH264(height = null, width = null, hdr = false))
     }
 }

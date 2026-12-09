@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -370,9 +371,12 @@ class AnimeDiscover
                 throw TowerNotReadyException(fromTower.note ?: "Tower is getting these ready. Try again in a minute.")
             }
             if (ask.towerOnly) throw IllegalStateException("Tower can't be reached")
+            // Ben 2026-12-08 (TV rows took a minute or more): the sites themselves get a fixed time, then the
+            // copy kept last time (or Try again) shows instead of a row that spins on
             val found =
                 try {
-                    fromSources(ask)
+                    withTimeoutOrNull(SOURCES_WAIT_MS) { fromSources(ask) }
+                        ?: throw IllegalStateException("The anime sites took too long")
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -663,6 +667,7 @@ class AnimeDiscover
             val SHOW_FORMATS = listOf("TV", "TV_SHORT", "ONA")
             private const val DAY_MS = 24L * 60 * 60 * 1000
             private const val LIST_CACHE_MS = 6L * 60 * 60 * 1000
+            private const val SOURCES_WAIT_MS = 20_000L
             private const val WEEK_CACHE_MS = 3L * 60 * 60 * 1000
             private const val MAX_WEEK_PAGES = 8
             private const val DUB_CACHE = "anime-dub-list"

@@ -500,6 +500,26 @@ class BenflixRequestsViewModel
                             .orEmpty()
                     }
 
+                    // Ben 2026-12-08: one trending page holds movies, shows and people mixed, so after leaving out
+                    // what's on Glowfin the Top 10 ran short; three pages give it plenty
+                    suspend fun trendingPages(): List<DiscoverItem> =
+                        coroutineScope {
+                            val first = async { seerrService.trending(1) }
+                            val more =
+                                (2..TRENDING_PAGES).map { p ->
+                                    async {
+                                        try {
+                                            seerrService.trending(p)
+                                        } catch (ex: CancellationException) {
+                                            throw ex
+                                        } catch (ex: Exception) {
+                                            emptyList()
+                                        }
+                                    }
+                                }
+                            first.await() + more.flatMap { it.await() }
+                        }
+
                     val rows =
                         coroutineScope {
                             when (section) {
@@ -509,7 +529,7 @@ class BenflixRequestsViewModel
                                             FindRow(
                                                 "Trending now",
                                                 if (genre == null) {
-                                                    safe { seerrService.trending().filter { it.type == SeerrItemType.MOVIE } }
+                                                    safe { trendingPages().filter { it.type == SeerrItemType.MOVIE } }
                                                 } else {
                                                     movies("popularity.desc", from = LocalDate.now().minusMonths(4).toString())
                                                 },
@@ -536,7 +556,7 @@ class BenflixRequestsViewModel
                                             FindRow(
                                                 "Trending now",
                                                 if (genre == null) {
-                                                    safe { seerrService.trending().filter { it.type == SeerrItemType.TV } }
+                                                    safe { trendingPages().filter { it.type == SeerrItemType.TV } }
                                                 } else {
                                                     shows("popularity.desc", from = LocalDate.now().minusMonths(4).toString())
                                                 },
@@ -2303,7 +2323,12 @@ private fun FindShelf(
                                 section == FindSection.ANIME -> "Top 10 anime"
                                 else -> "Top 10 to ask for this week"
                             }
-                        val top = visibleWith(row.items, false).take(10)
+                        // Ben 2026-12-08 (TV: Movies Top 10 showed 7, Shows 3): what's on Glowfin or asked for
+                        // leaves gaps, so Popular tops it up to a full 10
+                        val top =
+                            visibleWith((row.items + if (section == FindSection.ANIME) emptyList() else popular), false)
+                                .distinctBy { it.requestKey() }
+                                .take(10)
                         add(topName, top, ranked = true)
                         val more = if (section == FindSection.ANIME) emptyList() else popular
                         val rest = (row.items + more).filter { r -> top.none { it.requestKey() == r.requestKey() } }
@@ -2501,6 +2526,7 @@ internal const val NEW_SEASONS_ROW = "New seasons for shows you watch"
 
 /** How many of the shows you watched last are checked for a newer season */
 private const val NEW_SEASON_SHOWS = 20
+private const val TRENDING_PAGES = 3
 
 /** The TV top area's share of the screen, like Home and Movies (Glowfin new look) */
 private const val TOP_SHARE = 0.52f

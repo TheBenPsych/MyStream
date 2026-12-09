@@ -22,6 +22,8 @@ class UpdateInstalledReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // Glowfin (Ben 2026-12-08): the update is in, so open Glowfin or say "Glowfin is updated, tap to open"
+        UpdateProgressNotice.showDone(context)
         val pending = goAsync()
         thread(name = "update-cleanup") {
             try {

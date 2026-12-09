@@ -45,6 +45,8 @@ class DeviceProfileService
             serverVersion: ServerVersion?,
             // Benflix: the quality picked in the player for this video (else the saved one)
             maxBitrateNow: Long? = null,
+            // Glowfin: Tower's converted copy is plain H.264 for this video (see convertToH264)
+            convertToH264: Boolean = false,
         ): DeviceProfile =
             withContext(WholphinDispatchers.Default) {
                 val prefs = appPrefs.playbackPreferences
@@ -56,6 +58,7 @@ class DeviceProfileService
                             experimental = appPrefs.experimentalPreferences,
                             jellyfinTenEleven =
                                 serverVersion != null && serverVersion >= ServerVersion(10, 11, 0),
+                            convertToH264 = convertToH264,
                         )
                     if (deviceProfile == null || this@DeviceProfileService.configuration != newConfig) {
                         this@DeviceProfileService.configuration = newConfig
@@ -85,6 +88,7 @@ class DeviceProfileService
                                     appPrefs.getHdrRangeTypesFor(HdrOverrideMode.HDR_OVERRIDE_DISABLE, newConfig.jellyfinTenEleven),
                                 jellyfinTenEleven = newConfig.jellyfinTenEleven,
                                 maxResolution = newConfig.overrides.maxResolution,
+                                convertToH264 = newConfig.convertToH264,
                             )
                     }
                     this@DeviceProfileService.deviceProfile!!
@@ -100,4 +104,5 @@ data class DeviceProfileConfiguration(
     val overrides: PlaybackOverrides,
     val experimental: ExperimentalPreferences,
     val jellyfinTenEleven: Boolean,
+    val convertToH264: Boolean = false,
 )

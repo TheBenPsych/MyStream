@@ -1277,11 +1277,13 @@ def busy_now():
     Benflix right now? Busy when Jellyfin is playing anything for anyone (paused counts too), or the helper
     was used in the last 15 minutes (web videos, games, the Lobby, Home lists). "jellyfin" says whether
     Jellyfin could be asked (it needs Ben to have opened Benflix once since Tower started)."""
-    quiet_for = time.time() - _last_use["at"]
-    if quiet_for < QUIET_FOR_S:
-        return {"busy": True, "why": "Glowfin was used in the last 15 minutes", "jellyfin": None}
+    # Jellyfin first, so "playing" is always named when something plays (the hourly check holds an update back
+    # for ever only for that; "used in the last 15 minutes" alone gives way after 3 hours)
+    used = time.time() - _last_use["at"] < QUIET_FOR_S
     token = (getattr(skips, "_admin", None) or {}).get("token") if skips is not None else None
     if not token:
+        if used:
+            return {"busy": True, "why": "Glowfin was used in the last 15 minutes", "jellyfin": False}
         return {"busy": False, "why": "", "jellyfin": False}
     try:
         status, data, _ = jellyfin_call("GET", "/Sessions?ActiveWithinSeconds=900", token=token)
@@ -1289,10 +1291,14 @@ def busy_now():
         # Jellyfin not answering: play it safe
         return {"busy": True, "why": "Jellyfin didn't answer", "jellyfin": False}
     if status != 200:
+        if used:
+            return {"busy": True, "why": "Glowfin was used in the last 15 minutes", "jellyfin": False}
         return {"busy": False, "why": "", "jellyfin": False}
     playing = [x for x in json.loads(data) if x.get("NowPlayingItem")]
     if playing:
         return {"busy": True, "why": f"{len(playing)} playing in Jellyfin", "jellyfin": True}
+    if used:
+        return {"busy": True, "why": "Glowfin was used in the last 15 minutes", "jellyfin": True}
     return {"busy": False, "why": "", "jellyfin": True}
 
 
@@ -2344,6 +2350,10 @@ def _anime_scores_save(table, now):
 _mal_wanted = set()
 _mal_fill_wake = threading.Event()
 MAL_FILL_GAP_S = 1.2
+# Ben 2026-12-08 (TV anime rows took a minute or more): while Tower builds the Requests > Anime rows, the background
+# score and age fill waits, so the rows get MyAnimeList's turns first (the age fill can be hundreds of questions)
+_anime_lists_building = threading.Event()
+LISTS_FIRST_MAX_S = 15 * 60
 # Ben 2026-12-07 (every anime row failed in the browser): Tower, the TVs, phones and browsers all reach MyAnimeList and
 # AniList from the same home internet address, and both sites count questions per address. Tower now leaves room for
 # the devices (a Jikan question at most every 1.6 s, AniList every 4 s) and, when a site says "slow down" (429), it
@@ -2439,6 +2449,10 @@ def _anime_mal_fill_once():
     fails = 0
     since_save = 0
     for m in todo[:600]:
+        waited = 0
+        while _anime_lists_building.is_set() and waited < LISTS_FIRST_MAX_S:
+            time.sleep(5)
+            waited += 5
         try:
             s, cover, age = _jikan_mal_score(m)
         except AnimeSiteResting:
@@ -3540,11 +3554,14 @@ def anime_lists_loop():
         pass
     time.sleep(30)
     while True:
+        _anime_lists_building.set()
         try:
             ok = _anime_lists_refresh()
         except Exception as e:  # noqa: BLE001
             _quiet.noted("helper:anime_lists", e)
             ok = False
+        finally:
+            _anime_lists_building.clear()
         # Missing lists are tried again once the sites' waits are over (at least two minutes apart), else every 10 minutes
         resting = max(_anime_rest.values()) - time.time()
         wait = 600 if ok else min(600, max(120, resting + 5))

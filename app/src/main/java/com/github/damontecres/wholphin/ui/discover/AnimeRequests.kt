@@ -572,6 +572,11 @@ internal fun AnimeShelf(
             )
         }
     val feelRow = feel?.let { f -> viewModel.feelAsk(f)?.let { AnimeRowSpec("feel-${f.name}", "Mood: ${f.name}", f.recipe, it) } }
+    // Ben 2026-12-08 (TV: only the first rows showed, the rest took a minute or more): every row starts loading as the
+    // page opens, all at once, instead of one by one as you scroll to it (a row still spinning can't be moved past)
+    LaunchedEffect(firstRows, trendRows, laterRows) {
+        (firstRows + trendRows + laterRows).forEach { viewModel.load(it.ask) }
+    }
 
     // The anime the top describes: follows focus once you've stopped on a cover for a moment
     var focused by remember { mutableStateOf<AnimeCard?>(null) }

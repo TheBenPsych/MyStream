@@ -288,6 +288,13 @@ class MainActivity : AppCompatActivity() {
             savedInstanceState == null &&
                 com.github.damontecres.wholphin.ui.UpdateFinish
                     .firstOpenAfterUpdate(this)
+        // Glowfin (Ben 2026-12-08): Glowfin is open again, so the "Updating" / "Glowfin is updated" notice goes away
+        if (finishingUpdate) {
+            com.github.damontecres.wholphin.services.UpdateProgressNotice
+                .setPending(this, false)
+            com.github.damontecres.wholphin.services.UpdateProgressNotice
+                .clear(this)
+        }
         if (aniListSync.isSignInReturn(intent)) aniListSync.finishSignIn(intent)
         if (malSync.isSignInReturn(intent)) malSync.finishSignIn(intent)
         viewModel.appStart(intent, resume = if (checkResume) null else false)
@@ -393,7 +400,14 @@ class MainActivity : AppCompatActivity() {
                             com.github.damontecres.wholphin.ui.touch
                                 .TapCover()
                             com.github.damontecres.wholphin.ui
-                                .FinishingUpdateScreen(onDone = { finishing = false })
+                                .FinishingUpdateScreen(onDone = {
+                                    finishing = false
+                                    // Glowfin (Ben 2026-12-08): a small note that the update worked
+                                    com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                                        "Updated to version ${com.github.damontecres.wholphin.BuildConfig.VERSION_NAME}",
+                                        6_000L,
+                                    )
+                                })
                         } else if (showIntro) {
                             com.github.damontecres.wholphin.ui.touch
                                 .TapCover()

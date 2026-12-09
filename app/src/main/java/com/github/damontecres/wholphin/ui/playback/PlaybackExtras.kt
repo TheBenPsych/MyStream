@@ -186,7 +186,24 @@ internal fun PlaybackViewModel.benflixStartChecks(
     AutoProblems.nowPlaying = item.name ?: ""
     startPositionMs = positionMs.coerceAtLeast(0L)
     bufferTimes.clear()
-    val pending = BenflixPlayerPrefs.pendingNotice
+    // Glowfin (Ben 2026-12-08): an update was still going in behind the video. Android readies the new code on
+    // the TV's main chip for a few minutes, so the video kept stopping to load, then Glowfin closed by itself when
+    // the update finished (looked like a crash). Say so up front
+    val pending =
+        BenflixPlayerPrefs.pendingNotice
+            ?: if (com.github.damontecres.wholphin.services.SpeedUpInstall
+                    .stillInstalling(context)
+            ) {
+                PlayerNotice(
+                    title = "Glowfin is still finishing its update",
+                    message =
+                        "The video may pause to load, and Glowfin closes and reopens by itself when it's done. " +
+                            "Waiting a few minutes before watching avoids this.",
+                    autoHideMs = 20_000L,
+                )
+            } else {
+                null
+            }
     BenflixPlayerPrefs.pendingNotice = null
     mutableState.update {
         it.copy(
