@@ -1274,31 +1274,33 @@ class DeviceCheckViewModel
         }
 
         private fun displayHdr(): Boolean =
-            try {
-                @Suppress("DEPRECATION")
-                ContextCompat
-                    .getDisplayOrDefault(context)
-                    .hdrCapabilities
-                    ?.supportedHdrTypes
-                    ?.isNotEmpty() == true
-            } catch (_: Exception) {
-                false
-            }
-
-        private fun dolbyVisionLine(): CheckLine {
-            val codecs = deviceProfileService.mediaCodecCapabilitiesTest
-            val decoder = codecs.supportsHevcDolbyVision()
-            val screen =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
                 try {
                     @Suppress("DEPRECATION")
                     ContextCompat
                         .getDisplayOrDefault(context)
                         .hdrCapabilities
                         ?.supportedHdrTypes
-                        ?.contains(Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION) == true
+                        ?.isNotEmpty() == true
                 } catch (_: Exception) {
                     false
                 }
+
+        private fun dolbyVisionLine(): CheckLine {
+            val codecs = deviceProfileService.mediaCodecCapabilitiesTest
+            val decoder = codecs.supportsHevcDolbyVision()
+            val screen =
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                    try {
+                        @Suppress("DEPRECATION")
+                        ContextCompat
+                            .getDisplayOrDefault(context)
+                            .hdrCapabilities
+                            ?.supportedHdrTypes
+                            ?.contains(Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION) == true
+                    } catch (_: Exception) {
+                        false
+                    }
             val both = decoder && screen
             return CheckLine(
                 "Dolby Vision",
