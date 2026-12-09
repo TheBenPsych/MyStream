@@ -50,6 +50,14 @@ jobs:
           fetch-depth: 0 # Need the tags to build
       - name: Setup
         uses: ./.github/actions/setup
+      # The screen tests download big Android files from Maven Central; keep them between runs so a
+      # busy Maven Central (HTTP 429 "too many requests") can't fail the build
+      - name: Keep the test robot's Android files between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
       - name: Build app
         id: buildapp
         run: |
