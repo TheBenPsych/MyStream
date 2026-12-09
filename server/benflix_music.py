@@ -68,6 +68,9 @@ except ImportError:  # the setup command hasn't copied it to Tower yet
 MEDIA = "/media"
 MUSIC = os.path.join(MEDIA, "Music")
 DROP = os.path.join(MEDIA, "Music Drop")
+# Trying this week (new music picks A1, Ben 2026-12-09): whole songs to try for a week, in their own folder in Music
+TRYING_NAME = "Trying this week"
+TRYING_DIR = os.path.join(MUSIC, TRYING_NAME)
 LEFT = os.path.join(MEDIA, "Music Leftovers")
 DATA_DIRS = ("/musicdata", "/skips/music")
 LIDARR_URL = os.environ.get("LIDARR_URL", "").rstrip("/")
@@ -546,7 +549,8 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
         if is_kids:
             return 403, {"error": "No music on the Kids profile."}
         try:
-            return 200, _drop_disliked(user_id, mixes_for(token, user_id), "mixes")
+            answer = _drop_disliked(user_id, mixes_for(token, user_id), "mixes")
+            return 200, _with_trying(answer, token, user_id, user_name)
         except Exception as e:
             log(f"Made for you problem: {e!r}")
             return 200, {"mixes": []}
@@ -591,6 +595,14 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
             return 403, {"error": "No music on the Kids profile."}
         try:
             return 200, me_route(method, path, user_id, read_json)
+        except MusicError as e:
+            return e.status, {"error": e.message}
+    if path.startswith("/api/music/trying"):
+        # Trying this week, Keep or pass and Discovery radio (new music picks A1-A3, Ben 2026-12-09). Never Kids.
+        if is_kids:
+            return 403, {"error": "No music on the Kids profile."}
+        try:
+            return 200, trying_route(method, path, query, token, user_id, is_admin, read_json, user_name)
         except MusicError as e:
             return e.status, {"error": e.message}
     if is_kids:
@@ -1137,7 +1149,7 @@ def _your_artists():
     if os.path.isdir(MUSIC):
         for n in os.listdir(MUSIC):
             p = os.path.join(MUSIC, n)
-            if n.startswith(".") or not os.path.isdir(p) or n.lower() in ("various artists", "unknown", "singles"):
+            if n.startswith(".") or n == TRYING_NAME or not os.path.isdir(p) or n.lower() in ("various artists", "unknown", "singles"):
                 continue
             counts[n] = sum(1 for _b, _d, files in os.walk(p) for f in files if os.path.splitext(f)[1].lower() in AUDIO)
     return [n for n, c in sorted(counts.items(), key=lambda x: -x[1]) if c]
@@ -1567,7 +1579,7 @@ def _have_songs():
     found, albums, named = set(), set(), []
     if os.path.isdir(MUSIC):
         for base, dirs, files in os.walk(MUSIC):
-            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            dirs[:] = [d for d in dirs if not d.startswith(".") and not (base == MUSIC and d == TRYING_NAME)]
             rel = os.path.relpath(base, MUSIC)
             if rel == ".":
                 continue
@@ -1624,7 +1636,10 @@ def _mark_asked(out, extra_have=None):
     for kind, key in (("song", "songs"), ("album", "albums"), ("album", "new"), ("album", "picks")):
         for x in out.get(key) or []:
             r = by.get((kind, x.get("id")))
-            if r:
+            if r and r.get("trying"):
+                # Trying this week: the whole song is (or will soon be) on Glowfin for a week; Ask/Get keeps it
+                x["trying"] = "ready" if r["state"] == "ready" else "getting"
+            elif r:
                 x["asked"] = _words(r)[0]
     try:
         have = set(_have_songs())
@@ -1695,7 +1710,12 @@ def approve(rid):
     """Ben said yes to a family profile's music ask: now it really gets looked for"""
     with _lock:
         r = _find(rid)
-        if r["state"] == "waiting_ben":
+        if (r.get("trying") or {}).get("keep_wait"):
+            # A family profile kept a song from Trying this week: it's already here, so it just moves into Music
+            _trying_keep(r)
+            r["approved"] = time.time()
+            _save()
+        elif r["state"] == "waiting_ben":
             r.update({"state": "adding", "since": time.time(), "approved": time.time()})
             _save()
         elif r["state"] == "catalogue_wait" and r.get("then") == "waiting_ben":
@@ -1726,6 +1746,20 @@ def ask(kind, deezer_id, playlist=None, quiet=False, who=None, user=None, wait=T
     with _lock:
         for r in _state["requests"]:
             if r["kind"] == kind and r.get("deezer") == deezer_id and not r.get("parent"):
+                if r.get("trying"):
+                    # Asked for a song that's on Trying this week: that's keeping it
+                    if r["state"] == "ready":
+                        _trying_keep(r)
+                    else:
+                        r.pop("trying", None)
+                        r.pop("slsk_only", None)  # a real ask: Lidarr may look too
+                        if who:
+                            r.update({"who": who, "user": user})
+                        if r["state"] in ("not_found", "problem"):
+                            _retry(r)
+                            _kick.set()
+                    _save()
+                    return _public(r)
                 if who and not wait and not r.get("user"):
                     # Ben asked for someone who wanted it too: now it's on their list as well
                     r.update({"who": who, "user": user})
@@ -1816,6 +1850,11 @@ def retry(rid):
 def remove(rid):
     with _lock:
         r = _find(rid)
+        if r.get("trying"):
+            # Ben said no to a song kept from Trying this week: the tried copy goes
+            _trying_drop(r)
+            _save()
+            return _public(r)
         _state["requests"].remove(r)
         for k in _kids(r):
             if k["state"] != "ready":
@@ -1838,6 +1877,8 @@ def remove(rid):
 def _words(r):
     """(words, how full the thin bar is from 0 to 1, red?) for a request"""
     s = r["state"]
+    if (r.get("trying") or {}).get("keep_wait"):
+        return "Kept from Trying this week · waiting for Ben", 0.05, False
     if s == "waiting_ben" or s == "catalogue_wait" and r.get("then") == "waiting_ben":
         return "Asked · waiting for Ben", 0.05, False
     if s == "catalogue_wait":
@@ -1896,7 +1937,7 @@ def _public(r):
         "pill": _pill(r),
         "pct": int(r.get("pct") or 0),
         "who": r.get("who") or "",
-        "waiting": r["state"] == "waiting_ben" or r["state"] == "catalogue_wait" and r.get("then") == "waiting_ben",
+        "waiting": r["state"] == "waiting_ben" or r["state"] == "catalogue_wait" and r.get("then") == "waiting_ben" or bool((r.get("trying") or {}).get("keep_wait")),
         "days": int((time.time() - (r.get("approved") or r.get("created") or time.time())) // 86400),
         "created": int(r.get("created") or 0),
         "playlist": r.get("playlist"),
@@ -1931,7 +1972,7 @@ def status():
     if not _state["admin"].get("token"):
         problems.append("Open Glowfin as Ben once so Tower can add new songs to Jellyfin.")
     with _lock:
-        reqs = [_public(r) for r in _state["requests"] if not r.get("parent")]
+        reqs = [_public(r) for r in _state["requests"] if not r.get("parent") and (not r.get("trying") or r["trying"].get("keep_wait"))]
         pls = [_playlist_public(p) for p in _state["playlists"]]
         drop = list(_drop["lines"][-12:])
     return {
@@ -2177,6 +2218,12 @@ def _worker():
             slsk_check()
         except Exception as e:
             log(f"slskd key check problem: {e!r}")
+        try:
+            if time.time() - _trying_at[0] > 300:
+                _trying_at[0] = time.time()
+                _trying_tick()
+        except Exception as e:
+            log(f"Trying this week problem: {e!r}")
         try:
             _doubles_daily()
         except Exception as e:
@@ -3354,6 +3401,9 @@ def _slsk_gave_up(r):
     r["slsk_tried"] = True
     r["slsk_at"] = time.time()
     r.pop("slsk", None)
+    if r.get("trying"):
+        r.update({"state": "not_found", "note": "Soulseek had no good copy to try"})
+        return
     back = r.pop("lidarr_state", None)
     if LIDARR_URL and r.get("album_id") and back == "searching" and not r.get("slsk_only"):
         r["state"] = "searching"
@@ -3566,6 +3616,9 @@ def _slsk_finish(r, c):
             _slsk_problem[0] = "A Soulseek download finished but Glowfin can't see slskd's download folder. Run the Glowfin setup command again."
         return
     r["state"] = "tidying"
+    if r.get("trying"):
+        _trying_arrived(r, c, path)
+        return
     tags = {"artist": r["artist"], "album_artist": r["artist"], "album": r.get("album") or "Singles", "title": r["title"]}
     if r.get("number"):
         tags["track"] = str(r["number"])
@@ -3986,7 +4039,7 @@ def _plan_one(path, root, look_up=True):
 def _audio_files(folder):
     out = []
     for base, dirs, files in os.walk(folder):
-        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        dirs[:] = [d for d in dirs if not d.startswith(".") and not (base == MUSIC and d == TRYING_NAME)]
         for f in files:
             if os.path.splitext(f)[1].lower() in AUDIO and (not f.startswith(".") or f.startswith("..")):
                 out.append(os.path.join(base, f))
@@ -4085,6 +4138,7 @@ def _clear_loose(undo, say):
     folder that now has album folders: all go to Music Leftovers/Old extras (nothing is deleted)"""
     count = 0
     for base, dirs, files in os.walk(MUSIC):
+        dirs[:] = [d for d in dirs if not (base == MUSIC and d == TRYING_NAME)]
         audio = {os.path.splitext(f)[0].lower() for f in files if os.path.splitext(f)[1].lower() in AUDIO}
         top = os.path.dirname(base) == MUSIC
         for f in files:
@@ -4128,7 +4182,7 @@ def _remove_empty(folder, keep_top=True):
     """Folders the music has gone from (only pictures, lists or nothing left) are taken away"""
     junk_ends = (".jpg", ".jpeg", ".png", ".nfo", ".m3u", ".m3u8", ".txt", ".log", ".cue", ".sfv", ".db", ".ini")
     for base, dirs, files in os.walk(folder, topdown=False):
-        if keep_top and base == folder:
+        if keep_top and base == folder or base == TRYING_DIR or base.startswith(TRYING_DIR + os.sep):
             continue
         try:
             left = os.listdir(base)
@@ -4210,7 +4264,7 @@ def _artist_doubles(mode, say, undo):
     count, gone = 0, []
     for artist in sorted(os.listdir(MUSIC)):
         top = os.path.join(MUSIC, artist)
-        if artist.startswith(".") or not os.path.isdir(top) or artist.lower() in ("various artists", "va", "soundtrack", "soundtracks"):
+        if artist.startswith(".") or artist == TRYING_NAME or not os.path.isdir(top) or artist.lower() in ("various artists", "va", "soundtrack", "soundtracks"):
             continue
         groups = {}
         for f in _audio_files(top):
@@ -6408,3 +6462,462 @@ def _lyrics_tick():
         _jellyfin("POST", f"/Items/{item}/Refresh?MetadataRefreshMode=Default&ReplaceAllMetadata=false")
     if asked:
         log(f"lyrics: looked for {asked} songs, saved {len(found)} new lyrics")
+
+
+# ---------- Trying this week, Keep or pass, Discovery radio (new music picks A1-A3, Ben 2026-12-09) ----------
+# Ben: "the small clip player for new music isn't a fun experience". Each profile's Discover weekly and Release radar
+# songs come in WHOLE, through Soulseek, into Music/Trying this week/<profile>/ (one album there per profile, called
+# "Trying this week · <name>"), so they play in the normal player, mixes and radios. A heart (or Keep) moves a song
+# into Music for good, a thumbs-down (or Pass) deletes it at once, and the rest are deleted when the week is over.
+# Family profiles' Keeps wait for Ben's yes like their asks do (the song stays until he answers).
+
+TRYING_WEEKLY = 20  # Discover weekly songs tried each week
+TRYING_RADAR = 10  # Release radar songs tried each week
+TRYING_RADIO = 6  # songs a Discovery radio fetches to try, each time one starts
+TRYING_MAX = 45  # never more than this many tries at once per profile
+TRYING_GRACE = 2 * 86400  # a song that came in late still gets at least 2 days
+_trying_lock = threading.Lock()
+_trying_at = [0]
+_trying_busy = set()
+
+
+def _trying_on():
+    return bool(_dir) and _slsk_on() and os.path.isdir(MUSIC)
+
+
+def _trying_album(name):
+    return f"{TRYING_NAME} · {name or 'You'}"
+
+
+def _trying_of(user_id):
+    with _lock:
+        return [r for r in _state["requests"] if (r.get("trying") or {}).get("user") == user_id]
+
+
+def _week_end(week):
+    """When a week that started on [week] (YYYY-MM-DD, a Monday) is over"""
+    try:
+        return time.mktime(time.strptime(week, "%Y-%m-%d")) + 7 * 86400
+    except (ValueError, TypeError):
+        return time.time() + 7 * 86400
+
+
+def _trying_add(user_id, name, songs, source, until, limit):
+    """Queues whole songs to try (catalogue songs from Discover weekly, Release radar or a radio)"""
+    added = 0
+    with _lock:
+        mine = [r for r in _state["requests"] if (r.get("trying") or {}).get("user") == user_id]
+        room = max(0, TRYING_MAX - len(mine))
+        known = {r.get("deezer") for r in _state["requests"] if r["kind"] == "song" and not r.get("parent")}
+        for x in songs:
+            if added >= min(limit, room):
+                break
+            did = x.get("id")
+            if not str(did).isdigit() or _is_apple(did) or int(did) in known or x.get("have"):
+                continue
+            r = {
+                "id": uuid.uuid4().hex[:12], "kind": "song", "deezer": int(did), "title": x.get("title") or "", "full_title": x.get("title") or "",
+                "artist": x.get("artist") or "", "album": x.get("album") or "", "album_deezer": x.get("album_id"), "cover": x.get("cover") or "",
+                "cover_big": (x.get("cover") or "").replace("250x250", "1000x1000"), "seconds": x.get("seconds") or 0,
+                "state": "slsk_search", "slsk_only": True, "created": time.time(), "tries": [],
+                "trying": {"user": user_id, "name": name, "until": until, "from": source},
+            }
+            _state["requests"].append(r)
+            known.add(int(did))
+            added += 1
+        if added:
+            _save()
+    if added:
+        log(f"Trying this week: getting {added} whole songs for {name or user_id} ({source})")
+        _kick.set()
+    return added
+
+
+def _trying_fill(token, user_id, name):
+    """Once a week per profile: this week's Discover weekly and Release radar songs, whole, to try"""
+    week = _week_from(0)
+    seen = _read("trying.json") or {}
+    if seen.get(user_id) == week:
+        return
+    until = _week_end(week)
+    try:
+        dw = discover_weekly(token, user_id).get("songs") or []
+        rr = release_radar(token, user_id).get("songs") or []
+    except MusicError as e:
+        log(f"Trying this week: couldn't make this week's list for {name}: {e.message}")
+        return
+    if not dw and not rr:
+        return  # nothing to go on yet (no plays): looked at again next time
+    _trying_add(user_id, name, dw, "dw", until, TRYING_WEEKLY)
+    _trying_add(user_id, name, rr, "rr", until, TRYING_RADAR)
+    seen = _read("trying.json") or {}
+    seen[user_id] = week
+    _write("trying.json", seen)
+
+
+def _trying_fill_soon(token, user_id, name):
+    if not _trying_on() or not user_id:
+        return
+    with _trying_lock:
+        if user_id in _trying_busy:
+            return
+        _trying_busy.add(user_id)
+
+    def run():
+        try:
+            _trying_fill(token, user_id, name)
+        except Exception as e:  # noqa: BLE001 - never stops Music from opening
+            log(f"Trying this week problem: {e!r}")
+        finally:
+            with _trying_lock:
+                _trying_busy.discard(user_id)
+
+    threading.Thread(target=run, name="music-trying", daemon=True).start()
+
+
+def _trying_arrived(r, c, path):
+    """A song to try came in from Soulseek: into Music/Trying this week/<profile>/, tagged as that profile's album"""
+    t = r["trying"]
+    tags = {"artist": r["artist"], "album_artist": TRYING_NAME, "album": _trying_album(t.get("name")), "title": r["title"]}
+    folder = os.path.dirname(path)
+    made = _make_mp3(path, delete_original=True, tags=tags)
+    if made:
+        path = made
+    else:
+        _retag(path, tags)
+    dest = os.path.join(TRYING_DIR, safe(t.get("name") or "You"), safe(f"{r['artist']} - {r['title']}") + os.path.splitext(path)[1].lower())
+    if os.path.exists(dest):
+        _quiet_remove(path)
+    else:
+        _move(path, dest)
+    if os.path.abspath(folder) != os.path.abspath(SLSKD_DIR):
+        try:
+            os.rmdir(folder)
+        except OSError as _qe:
+            _quiet.noted("music:_trying_arrived", _qe)
+    if not os.path.isfile(os.path.join(os.path.dirname(dest), "cover.jpg")):
+        _cover(os.path.dirname(dest), r.get("cover_big") or r.get("cover"))
+    t["chorus"] = _chorus(dest)
+    t["until"] = max(t.get("until") or 0, time.time() + TRYING_GRACE)
+    r["path"] = dest
+    _tell_jellyfin([dest])
+    _slsk_cancel(c)
+    r.update({"state": "ready", "ready_at": time.time(), "note": None, "source": "soulseek"})
+    r.pop("slsk", None)
+    log(f"Trying this week: {r['artist']} - {r['title']} is in for {t.get('name')}")
+
+
+def _chorus(path):
+    """Where the chorus probably starts (seconds): the start of the loudest 15 seconds, after the first 15% of the
+    song (intros) and before the last 20%. 0 when ffmpeg can't tell."""
+    if not _has_ffmpeg():
+        return 0
+    try:
+        p = subprocess.run(["ffmpeg", "-nostdin", "-nostats", "-i", path, "-filter_complex", "ebur128", "-f", "null", "-"], capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    loud = {}
+    for line in p.stderr.decode("utf-8", "replace").splitlines():
+        m = re.search(r"t:\s*([\d.]+).*?S:\s*(-?[\d.]+|-inf)", line)
+        if m and m.group(2) != "-inf":
+            loud[int(float(m.group(1)))] = float(m.group(2))
+    if len(loud) < 40:
+        return 0
+    end = max(loud)
+    best, at = None, 0
+    for start in range(int(end * 0.15), int(end * 0.8)):
+        win = [loud.get(start + i) for i in range(15)]
+        win = [v for v in win if v is not None]
+        if len(win) < 10:
+            continue
+        avg = sum(win) / len(win)
+        if best is None or avg > best + 0.3:  # the first loud part wins over a tiny bit louder later one
+            best, at = avg, start
+    return at
+
+
+def _trying_keep(r):
+    """Keep: the tried song moves into Music for good (its own artist and album), and stays liked"""
+    t = r.get("trying") or {}
+    path = r.get("path")
+    if not path or not os.path.isfile(path):
+        r.pop("trying", None)
+        r.update({"state": "adding", "since": time.time()})
+        r.pop("slsk_only", None)
+        _kick.set()
+        return
+    tags = {"artist": r["artist"], "album_artist": r["artist"], "album": r.get("album") or "Singles", "title": r["title"]}
+    _retag(path, tags)
+    dest = os.path.join(MUSIC, safe(r["artist"]), safe(r.get("album") or "Singles"), safe(r["title"]) + os.path.splitext(path)[1].lower())
+    if os.path.exists(dest):
+        _quiet_remove(path)
+    else:
+        _move(path, dest)
+    _cover(os.path.dirname(dest), r.get("cover_big") or r.get("cover"))
+    _tell_jellyfin([path], "Deleted")
+    _tell_jellyfin([dest])
+    _have_reset()
+    r.pop("trying", None)
+    r.pop("slsk_only", None)
+    r.update({"path": dest, "state": "ready", "kept": time.time(), "who": r.get("who") or t.get("name"), "user": r.get("user") or t.get("user")})
+    # The move gives Jellyfin a new song: the heart is put back on it once Jellyfin has it
+    if t.get("user"):
+        r["refav"] = {"user": t["user"], "path": dest, "until": time.time() + 3600}
+    log(f"Trying this week: kept {r['artist']} - {r['title']} ({t.get('name')})")
+
+
+def _trying_drop(r, not_for_me=False):
+    """Pass, or the week is over: the tried copy is deleted (and with Pass, never suggested again)"""
+    t = r.get("trying") or {}
+    path = r.get("path")
+    if r["state"] == "slsk_downloading" and (r.get("slsk") or {}).get("cands"):
+        try:
+            _slsk_cancel(r["slsk"]["cands"][r["slsk"]["i"]])
+        except (IndexError, MusicError) as _qe:
+            _quiet.noted("music:_trying_drop", _qe)
+    if path and os.path.isfile(path):
+        _quiet_remove(path)
+        _tell_jellyfin([path], "Deleted")
+    with _lock:
+        if r in _state["requests"]:
+            _state["requests"].remove(r)
+    if not_for_me and t.get("user"):
+        with _lock:
+            everyone = _me_all()
+            mine = everyone.setdefault(t["user"], {})
+            nope = mine.get("notforme") or []
+            nope.insert(0, {"artist": r.get("artist") or "", "title": r.get("title") or "", "at": time.time()})
+            mine["notforme"] = nope[:3000]
+            _write("music-me.json", everyone)
+
+
+def _jf_trying_songs(user_id, name):
+    """This profile's tried songs as Jellyfin has them (with their likes and plays)"""
+    album = _trying_album(name)
+    q = urllib.parse.urlencode({"IncludeItemTypes": "Audio", "Recursive": "true", "Albums": album, "Fields": "Path,Genres,DateCreated", "EnableUserData": "true", "EnableImages": "false", "Limit": 200})
+    j = _jellyfin("GET", f"/Users/{user_id}/Items?{q}") or {}
+    items = [x for x in j.get("Items") or [] if x.get("Id") and (x.get("Album") or "") == album]
+    if items:
+        return items
+    # Older Jellyfin without the Albums filter: by its folder
+    q = urllib.parse.urlencode({"IncludeItemTypes": "Audio", "Recursive": "true", "SearchTerm": TRYING_NAME, "Fields": "Path", "EnableUserData": "true", "EnableImages": "false", "Limit": 200})
+    j = _jellyfin("GET", f"/Users/{user_id}/Items?{q}") or {}
+    return [x for x in j.get("Items") or [] if x.get("Id") and (x.get("Album") or "") == album]
+
+
+def _trying_check(user_id, name):
+    """Hearts keep, thumbs-downs pass: looks at this profile's tried songs in Jellyfin. Returns {path: item}."""
+    items = _jf_trying_songs(user_id, name)
+    by_path = {x.get("Path"): x for x in items if x.get("Path")}
+    gone = _disliked(user_id)
+    family = not _is_ben(user_id)
+    changed = False
+    for r in _trying_of(user_id):
+        if r["state"] != "ready" or (r.get("trying") or {}).get("keep_wait"):
+            continue
+        it = by_path.get(r.get("path"))
+        if not it:
+            continue
+        if it["Id"] in gone:
+            _trying_drop(r, not_for_me=True)
+            changed = True
+        elif (it.get("UserData") or {}).get("IsFavorite"):
+            _trying_keep_as(r, family)
+            changed = True
+    if changed:
+        with _lock:
+            _save()
+    return by_path
+
+
+def _is_ben(user_id):
+    return bool(user_id) and user_id == _state["admin"].get("user")
+
+
+def _trying_keep_as(r, family):
+    if family:
+        r["trying"]["keep_wait"] = True
+        r["who"] = r["trying"].get("name")
+        r["user"] = r["trying"].get("user")
+        log(f"Trying this week: {r['who']} kept {r['artist']} - {r['title']}, waiting for Ben")
+    else:
+        _trying_keep(r)
+
+
+def _trying_tick():
+    """Every few minutes: weeks that ended, and hearts to put back on kept songs"""
+    now = time.time()
+    with _lock:
+        tried = [r for r in _state["requests"] if r.get("trying")]
+        refav = [r for r in _state["requests"] if r.get("refav")]
+    done = set()
+    for r in tried:
+        t = r["trying"]
+        if t.get("keep_wait") or (t.get("until") or now + 1) > now:
+            continue
+        uid = t.get("user")
+        if r["state"] == "ready" and uid not in done:
+            # A heart pressed in the last minutes still counts before the week ends
+            done.add(uid)
+            try:
+                _trying_check(uid, t.get("name"))
+            except Exception as _qe:  # noqa: BLE001
+                _quiet.noted("music:_trying_tick", _qe)
+            if not r.get("trying"):
+                continue
+        if r.get("trying") and r in _state["requests"]:
+            _trying_drop(r)
+    for r in refav:
+        f = r["refav"]
+        if now > (f.get("until") or 0):
+            r.pop("refav", None)
+            continue
+        q = urllib.parse.urlencode({"IncludeItemTypes": "Audio", "Recursive": "true", "SearchTerm": r.get("title") or "", "Fields": "Path", "Limit": 50, "userId": _state["admin"].get("user") or ""})
+        j = _jellyfin("GET", f"/Items?{q}") or {}
+        hit = next((x for x in j.get("Items") or [] if x.get("Path") == f.get("path")), None)
+        if hit:
+            _jellyfin("POST", f"/Users/{f['user']}/FavoriteItems/{hit['Id']}")
+            r.pop("refav", None)
+    with _lock:
+        _save()
+
+
+def _with_trying(answer, token, user_id, user_name):
+    """Made for you gets Trying this week on top (made fresh each time, as songs come in) and the week's songs are
+    fetched behind the scenes the first time Music opens that week"""
+    if not _trying_on():
+        return answer
+    _trying_fill_soon(token, user_id, user_name)
+    try:
+        by_path = _trying_check(user_id, user_name)
+    except Exception as e:  # noqa: BLE001
+        log(f"Trying this week check problem: {e!r}")
+        return answer
+    mine = [r for r in _trying_of(user_id) if r["state"] == "ready" and r.get("path") in by_path and not r["trying"].get("keep_wait")]
+    getting = len([r for r in _trying_of(user_id) if r["state"] not in ("ready", "not_found", "problem")])
+    if not mine and not getting:
+        return answer
+    ids = [by_path[r["path"]]["Id"] for r in mine]
+    covers = [by_path[r["path"]].get("AlbumId") for r in mine[:1] if by_path[r["path"]].get("AlbumId")]
+    line = f"{len(ids)} whole songs to try. Heart the ones you like; the rest leave on Monday."
+    if getting:
+        line = f"{len(ids)} whole songs to try, {getting} more coming in. Heart the ones you like; the rest leave on Monday."
+    mix = {"key": "trying", "name": TRYING_NAME, "line": line, "songs": ids, "covers": covers, "trying": True}
+    out = dict(answer)
+    out["mixes"] = [mix] + [m for m in answer.get("mixes") or [] if m.get("key") != "trying"]
+    return out
+
+
+def trying_list(user_id, user_name):
+    """Trying this week for Keep or pass: each song with its Jellyfin id and where its chorus starts"""
+    by_path = _trying_check(user_id, user_name) if _trying_on() else {}
+    songs = []
+    for r in _trying_of(user_id):
+        it = by_path.get(r.get("path")) if r["state"] == "ready" else None
+        if not it or r["trying"].get("keep_wait"):
+            continue
+        played = (it.get("UserData") or {}).get("PlayCount") or 0
+        songs.append({"id": it["Id"], "title": r["title"], "artist": r["artist"], "album": r.get("album") or "", "cover": r.get("cover") or "", "chorus": int(r["trying"].get("chorus") or 0), "played": played, "until": int(r["trying"].get("until") or 0), "from": r["trying"].get("from") or ""})
+    getting = len([r for r in _trying_of(user_id) if r["state"] not in ("ready", "not_found", "problem")])
+    return {"on": _trying_on(), "songs": songs, "getting": getting}
+
+
+def _trying_by_item(user_id, user_name, item_id):
+    by_path = _trying_check(user_id, user_name)
+    for r in _trying_of(user_id):
+        it = by_path.get(r.get("path"))
+        if it and it["Id"] == item_id:
+            return r
+    raise MusicError(404, "That song isn't on Trying this week any more.")
+
+
+def discovery_radio(token, user_id, user_name, item_id):
+    """Discovery radio (A2): songs like this one from your music, with this week's tried songs mixed in (about 1 in
+    3, the ones by artists like this one first). It also fetches a few more whole songs like it to try."""
+    import random
+
+    j = _as_user(token, f"/Items/{item_id}/InstantMix?UserId={user_id}&Limit=60&{SONG_FIELDS}") or {}
+    seed = next(iter(j.get("Items") or []), None)
+    gone = _disliked(user_id) | _skipped(user_id)
+    trying_ids = set()
+    by_path = _trying_check(user_id, user_name) if _trying_on() else {}
+    tried = []
+    for r in _trying_of(user_id):
+        it = by_path.get(r.get("path")) if r["state"] == "ready" else None
+        if it and not r["trying"].get("keep_wait"):
+            tried.append((r, it))
+            trying_ids.add(it["Id"])
+    own = [x for x in j.get("Items") or [] if x.get("Id") and x["Id"] not in gone and x["Id"] not in trying_ids]
+    rnd = random.Random()
+    near = set()
+    artist = ""
+    if seed:
+        artist = (seed.get("AlbumArtist") if seed.get("AlbumArtist") != TRYING_NAME else None) or next(iter(seed.get("Artists") or []), "")
+        try:
+            row = _seed_row((artist, seed.get("Name") or "")) or {}
+            like = list(row.get("songs") or [])
+            near = {norm(x.get("artist")) for x in like}
+            if _trying_on() and like:
+                not_owned = _not_owned(token, user_id, like, 20)
+                rnd.shuffle(not_owned)
+                week = _week_from(0)
+                _trying_add(user_id, user_name, not_owned, "radio", _week_end(week), TRYING_RADIO)
+        except MusicError as e:
+            log(f"Discovery radio: couldn't find songs like {artist}: {e.message}")
+    tried.sort(key=lambda p: (0 if norm(p[0].get("artist")) in near else 1, rnd.random()))
+    new = [it["Id"] for _, it in tried if it["Id"] not in gone]
+    out, own_i, new_i = [], 0, 0
+    if own and own[0]["Id"] == item_id:
+        out.append(own[0]["Id"])
+        own_i = 1
+    while own_i < len(own) or new_i < len(new):
+        # two of yours, then one to try
+        for _ in range(2):
+            if own_i < len(own):
+                out.append(own[own_i]["Id"])
+                own_i += 1
+        if new_i < len(new):
+            out.append(new[new_i])
+            new_i += 1
+    if item_id not in out:
+        out.insert(0, item_id)
+    getting = len([r for r in _trying_of(user_id) if r["state"] not in ("ready", "not_found", "problem")])
+    return {"songs": out[:80], "new": new, "getting": getting, "on": _trying_on()}
+
+
+def trying_route(method, path, query, token, user_id, is_admin, read_json, user_name):
+    q = lambda k: (query.get(k) or [""])[0].strip()  # noqa: E731
+    if method == "GET" and path == "/api/music/trying":
+        return trying_list(user_id, user_name)
+    if method == "GET" and path == "/api/music/trying/radio":
+        return discovery_radio(token, user_id, user_name, q("id"))
+    if method != "POST" or not _trying_on():
+        raise MusicError(404 if method != "POST" else 503, "Trying this week needs Soulseek (slskd) set up on Tower.")
+    body = read_json() or {}
+    family = not is_admin
+    if path == "/api/music/trying/keep":
+        r = _trying_by_item(user_id, user_name, str(body.get("id") or ""))
+        with _lock:
+            _trying_keep_as(r, family)
+            _save()
+        return {"ok": True, "words": "Kept · waiting for Ben" if family else "Kept · it's in your music now"}
+    if path == "/api/music/trying/pass":
+        r = _trying_by_item(user_id, user_name, str(body.get("id") or ""))
+        _trying_drop(r, not_for_me=True)
+        with _lock:
+            _save()
+        return {"ok": True, "words": "Gone · it won't be suggested again"}
+    if path == "/api/music/trying/keepplayed":
+        # Keep all I liked: every song played twice or more
+        by_path = _trying_check(user_id, user_name)
+        n = 0
+        for r in _trying_of(user_id):
+            it = by_path.get(r.get("path")) if r["state"] == "ready" else None
+            if it and not r["trying"].get("keep_wait") and ((it.get("UserData") or {}).get("PlayCount") or 0) >= 2:
+                with _lock:
+                    _trying_keep_as(r, family)
+                n += 1
+        with _lock:
+            _save()
+        return {"ok": True, "kept": n, "words": f"Kept {n} song{'s' if n != 1 else ''}" if n else "None played twice yet"}
+    raise MusicError(404, "Not here.")

@@ -31,7 +31,9 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.jellyfin.sdk.api.client.extensions.instantMixApi
+import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -178,6 +180,43 @@ class MusicActionsViewModel
         fun startRadio(song: BaseItem) =
             viewModelScope.launchIO {
                 musicService.startInstantMix(song.id)
+                onMain { navigationManager.navigateTo(Destination.NowPlaying) }
+            }
+
+        /**
+         * Discovery radio (new music picks A2, Ben 2026-12-09): songs like this from your music, with whole new
+         * songs from Trying this week mixed in (about 1 in 3). A normal radio when Tower can't make one.
+         */
+        fun startDiscoveryRadio(song: BaseItem) =
+            viewModelScope.launchIO {
+                val items =
+                    try {
+                        val ids = benflixMusic.discoveryRadio(song.id)
+                        if (ids.isEmpty()) {
+                            emptyList()
+                        } else {
+                            val got =
+                                api.itemsApi
+                                    .getItems(
+                                        GetItemsRequest(
+                                            userId = serverRepository.currentUser?.id,
+                                            ids = ids,
+                                            fields = com.github.damontecres.wholphin.ui.SongListFields,
+                                        ),
+                                    ).content.items
+                                    .associateBy { it.id }
+                            ids.mapNotNull { got[it] }.map { BaseItem(it, false) }
+                        }
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Discovery radio")
+                        emptyList()
+                    }
+                if (items.size < 2) {
+                    showToast(context, "No new songs to try yet, so this is a normal radio for now.")
+                    musicService.startInstantMix(song.id)
+                } else {
+                    musicService.setQueue(items, false)
+                }
                 onMain { navigationManager.navigateTo(Destination.NowPlaying) }
             }
 
@@ -423,6 +462,12 @@ fun SongMenu(
             add(
                 DialogItem(headlineContent = { Text("Start a radio") }, onClick = {
                     actions.startRadio(song)
+                    onDismiss()
+                }),
+            )
+            add(
+                DialogItem(headlineContent = { Text("Start a discovery radio") }, onClick = {
+                    actions.startDiscoveryRadio(song)
                     onDismiss()
                 }),
             )

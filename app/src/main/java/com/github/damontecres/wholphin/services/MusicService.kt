@@ -784,6 +784,20 @@ class MusicService
             }
         }
 
+        /** Keep or pass (new music picks A3, Ben 2026-12-09): plays just [item], from [startMs] (where its chorus starts) */
+        suspend fun playOneFrom(
+            item: BaseItem,
+            startMs: Long,
+        ) {
+            val media = convert(item, preferAc3Surround())
+            withContext(WholphinDispatchers.Main) {
+                player.shuffleModeEnabled = false
+                player.setMediaItems(listOf(media), 0, startMs.coerceAtLeast(0L))
+                updateQueueSize()
+                start()
+            }
+        }
+
         private fun songArtist(item: BaseItem): String? = item.data.albumArtist ?: item.data.artists?.firstOrNull()
 
         /**

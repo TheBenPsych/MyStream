@@ -174,6 +174,15 @@ fun MusicCollectionPage(
         refocus = null
     }
     var pageMenu by remember { mutableStateOf(false) }
+    // Trying this week (new music picks A3): Keep or pass takes the whole page while it's open
+    var keepOrPass by remember { mutableStateOf(false) }
+    if (keepOrPass) {
+        KeepOrPass(onClose = {
+            keepOrPass = false
+            viewModel.reload()
+        }, modifier = modifier)
+        return
+    }
     var editing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     val currentId = music.currentAudio?.id
@@ -313,6 +322,17 @@ fun MusicCollectionPage(
                                 null
                             },
                     )
+                }
+                if (state.trying && songs.isNotEmpty()) {
+                    item(key = "trying-tools") {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(start = side, end = side, top = 4.dp, bottom = 8.dp),
+                        ) {
+                            MusicButton("Keep or pass", BenflixIcon.HEART, onClick = { keepOrPass = true })
+                            MusicButton("Keep all I played twice", BenflixIcon.CHECK, onClick = viewModel::keepPlayed)
+                        }
+                    }
                 }
                 if (tools && !editing) {
                     item(key = "tools") {

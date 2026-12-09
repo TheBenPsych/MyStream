@@ -996,6 +996,7 @@
       if (who) opts.push({ label: ((me || {}).noartists || []).some((n) => n.toLowerCase() === who.toLowerCase()) ? `Play ${who} in my mixes again` : "Don't play this artist", value: "noartist" });
     }
     opts.push({ label: "Start a radio", value: "radio" });
+    if (!B.me.kids) opts.push({ label: "Start a discovery radio", value: "dradio" });
     if (s.AlbumArtists && s.AlbumArtists[0]) opts.push({ label: "Go to artist", value: "artist" });
     if (s.AlbumId) opts.push({ label: "Go to album", value: "album" });
     (extra || []).forEach((o) => opts.push(o));
@@ -1022,6 +1023,7 @@
       else if (v === "redo") redoSong(s);
       else if (v === "delete") deleteSong(s);
       else if (v === "radio") startRadio(s);
+      else if (v === "dradio") startDiscoveryRadio(s);
       else (extra || []).forEach((o) => { if (o.value === v && o.run) o.run(); });
     });
   };
@@ -1032,6 +1034,84 @@
       const list = [s].concat(((j && j.Items) || []).filter((x) => x.Id !== s.Id && x.Type === "Audio" && !isDisliked(x.Id)));
       M.playList(list, 0, false, `${s.Name} radio`, null, true); M.sourceId = null; openNow();
     } catch (e) { B.toast("Couldn't start a radio from that song. Try again in a minute."); }
+  };
+  // Discovery radio (new music picks A2, Ben 2026-12-09): songs like this from your music, with whole new songs from
+  // Trying this week mixed in (about 1 in 3). A normal radio when Tower has none to mix in yet.
+  const startDiscoveryRadio = async (s) => {
+    try {
+      const j = await B.call("GET", `api/music/trying/radio?id=${enc(s.Id)}`);
+      const ids = (j && j.songs) || [];
+      if (ids.length < 2) { B.toast("No new songs to try yet, so this is a normal radio for now."); return startRadio(s); }
+      const got = await items(`Ids=${enc(ids.join(","))}&${SONG_FIELDS}`);
+      const byId = {}; got.forEach((x) => { byId[x.Id] = x; });
+      const list = ids.map((id) => byId[id]).filter((x) => x && !isDisliked(x.Id));
+      M.playList(list, 0, false, `${s.Name} discovery radio`, null, true); M.sourceId = null; openNow();
+    } catch (e) { startRadio(s); }
+  };
+  // Keep or pass (new music picks A3): the week's tried songs one big cover at a time, playing from the chorus.
+  // Keep moves the song into Music for good, Pass deletes it (never suggested again). Arrow keys or a swipe work too.
+  const keepOrPass = async (done) => {
+    const got = await B.call("GET", "api/music/trying").catch(() => null);
+    const list = (got && got.songs) || [];
+    const items0 = list.length ? await items(`Ids=${enc(list.map((x) => x.id).join(","))}&${SONG_FIELDS}`) : [];
+    const byId = {}; items0.forEach((x) => { byId[x.Id] = x; });
+    const songs = list.filter((x) => byId[x.id]);
+    let at = 0, busy = false, said = "";
+    const box = document.createElement("div");
+    box.className = "kop";
+    box.style.cssText = "position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px";
+    document.body.appendChild(box);
+    const close = () => { document.removeEventListener("keydown", key); box.remove(); if (done) done(); };
+    const play = (fromChorus) => {
+      const t = songs[at]; if (!t) return;
+      M.playList([byId[t.id]], 0, false, "Keep or pass", null, true);
+      if (fromChorus && t.chorus) setTimeout(() => M.seek(t.chorus), 700);
+    };
+    const draw = () => {
+      const t = songs[at];
+      const words = said ? `<p class="dim" style="margin-top:14px">${esc(said)}</p>` : "";
+      if (!t) {
+        box.innerHTML = `<div><h2 style="margin:0 0 10px">Keep or pass</h2><p class="dim">${songs.length ? "That's all of them for this week." : "No whole songs to try right now. New ones come in each week when you open Music."}</p>${words}<button class="btn white" data-k="close">${I("check")} Done</button></div>`;
+        return;
+      }
+      box.innerHTML = `<div style="max-width:420px">
+        <h2 style="margin:0 0 6px">Keep or pass</h2><p class="dim" style="margin:0 0 14px">${at + 1} of ${songs.length} · Trying this week</p>
+        <img data-card src="${esc(t.cover || B.img(byId[t.id].AlbumId, "Primary", { h: 600 }))}" alt="" style="width:min(300px,70vw);aspect-ratio:1;object-fit:cover;border-radius:12px;touch-action:pan-y;transition:transform .15s">
+        <h3 style="margin:14px 0 2px">${esc(t.title)}</h3><p class="dim" style="margin:0">${esc(t.artist)}</p>
+        <p style="margin:6px 0 16px;color:var(--accent,#3FE0D0);font-size:14px">${t.chorus ? "Playing the chorus" : "Playing from the start"}</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" data-k="pass">${I("x")} Pass</button><button class="btn" data-k="start">From the start</button><button class="btn white" data-k="keep">${I("heart")} Keep</button></div>
+        <p class="dim" style="font-size:13px;margin-top:12px">Left arrow or swipe left to pass, right to keep. Esc to close.</p>${words}
+        <button class="btn small" data-k="close" style="margin-top:10px">Close</button></div>`;
+      const card = box.querySelector("[data-card]");
+      let x0 = null, dx = 0;
+      card.addEventListener("pointerdown", (e) => { x0 = e.clientX; dx = 0; card.setPointerCapture(e.pointerId); });
+      card.addEventListener("pointermove", (e) => { if (x0 === null) return; dx = e.clientX - x0; card.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; });
+      card.addEventListener("pointerup", () => { if (x0 === null) return; x0 = null; card.style.transform = ""; if (dx > 120) decide(true); else if (dx < -120) decide(false); });
+    };
+    const decide = async (keep) => {
+      const t = songs[at]; if (!t || busy) return;
+      busy = true;
+      try {
+        const r = await B.call("POST", `api/music/trying/${keep ? "keep" : "pass"}`, { id: t.id });
+        said = `${t.title}: ${(r && r.words) || (keep ? "Kept" : "Gone")}`;
+      } catch (e) { said = B.say(e) || "Couldn't reach Tower. Try again in a minute."; }
+      busy = false; at++;
+      Object.keys(B.cache).filter((k) => k.startsWith("music-mixes-")).forEach((k) => delete B.cache[k]);
+      draw();
+      if (songs[at]) play(true); else if (M.stop) M.stop();
+    };
+    const key = (e) => {
+      if (e.key === "Escape") close();
+      else if (e.key === "ArrowLeft") decide(false);
+      else if (e.key === "ArrowRight") decide(true);
+    };
+    document.addEventListener("keydown", key);
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-k]"); if (!b) return;
+      const k = b.dataset.k;
+      if (k === "close") close(); else if (k === "pass") decide(false); else if (k === "keep") decide(true); else if (k === "start") play(false);
+    });
+    draw(); play(true);
   };
   const redoSong = async (s) => {
     const yes = await B.ask("Delete and find again?", `This deletes "${s.Name}" from Tower and finds a new copy. The bad copy won't be picked again. It shows up again in a few minutes (Requests > Music shows how it's going).`, "Delete", "Cancel");
@@ -1880,6 +1960,20 @@
     } }];
     await collection(nav, { kick: mix.group ? "PLAYLIST BY THEME" : "MADE FOR YOU", title: mix.name, line: mix.note ? `${mix.line} · ${mix.note}` : mix.line, art, collage: covers, songs, sourceId: null, extra: notHere, place: { kind: "mix", id: mix.key, name: mix.name } });
     if (mix.adds) themeAdds(nav, mix);
+    // Trying this week (new music picks A1/A3): Keep or pass, and Keep all I played twice
+    if (mix.trying && songs.length) {
+      const box = $("#mbelow");
+      if (box) {
+        box.innerHTML = `<div class="acts" style="justify-content:flex-start;margin:8px 0 14px"><button class="btn white" data-try="kop">${I("heart")} Keep or pass</button><button class="btn" data-try="played">${I("check")} Keep all I played twice</button></div><p class="dim">Press the heart on a song to keep it for good. A thumbs-down takes it away now. The rest leave when the week is over.</p>`;
+        box.addEventListener("click", async (e) => {
+          const b = e.target.closest("[data-try]"); if (!b) return;
+          const again = () => { Object.keys(B.cache).filter((k) => k.startsWith("music-mixes-")).forEach((k) => delete B.cache[k]); B.render(); };
+          if (b.dataset.try === "kop") return keepOrPass(again);
+          b.disabled = true;
+          try { const r = await B.call("POST", "api/music/trying/keepplayed", {}); B.toast((r && r.words) || "Kept"); again(); } catch (err) { B.toast(B.say(err)); b.disabled = false; }
+        });
+      }
+    }
   });
 
   // Music redesign 3 (part 4): Discover weekly and Release radar are songs that aren't on Benflix yet. Play plays
