@@ -137,6 +137,33 @@ class NextEpisodeTest {
     }
 
     @Test
+    fun episodeStoppedPartWayMostRecentlyIsResumedEvenWhenLaterOnesAreWatched() {
+        // Ben's Overlord (2026-12-09): S2 E4 marked watched, but S2 E3 was the last one played and stopped half way
+        val eps =
+            (1..8).map { n ->
+                when {
+                    n == 3 -> ep(2, n, ticks = 9_000_000_000L, lastPlayed = today)
+                    n <= 4 -> ep(2, n, played = true, lastPlayed = today.minusMinutes(5))
+                    else -> ep(2, n)
+                }
+            }
+        assertEquals("S2E3", NextEpisode.choose(eps)?.name)
+    }
+
+    @Test
+    fun watchedEpisodeWithASpotPlayedMostRecentlyIsResumed() {
+        val eps =
+            (1..6).map { n ->
+                when {
+                    n == 5 -> ep(2, n, played = true, ticks = 9_000_000_000L, lastPlayed = today)
+                    n < 5 -> ep(2, n, played = true, lastPlayed = lastWeek)
+                    else -> ep(2, n)
+                }
+            }
+        assertEquals("S2E5", NextEpisode.choose(eps)?.name)
+    }
+
+    @Test
     fun rewatchReachingTheFurthestEpisodeCarriesOn() {
         val eps =
             (1..6).map { n ->

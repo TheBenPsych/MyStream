@@ -1045,11 +1045,12 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   // still unwatched. Play always follows where you really are in the show, so coming back or refreshing never sticks
   // on the episode you first landed on.
   let landed = wantEp ? await B.get(`/Users/${u}/Items/${wantEp}?Fields=${B.FIELDS}`).catch(() => null) : null;
-  if (landed && (landed.UserData || {}).Played) landed = null;
+  // A watched episode only counts while it still has a saved spot (one you went back to and stopped part way)
+  if (landed && (landed.UserData || {}).Played && !((landed.UserData || {}).PlaybackPositionTicks > 0)) landed = null;
   // Ben 2026-12-09: a Keep watching card opens its show on the episode you're part way through, so Play resumes that
   // episode at your spot (like the TV and phone app's card), unless the show has a different part way episode you
   // played more recently
-  const partWay = (e) => !!e && !(e.UserData || {}).Played && ((e.UserData || {}).PlaybackPositionTicks || 0) > 0;
+  const partWay = (e) => !!e && ((e.UserData || {}).PlaybackPositionTicks || 0) > 0;
   const playedAt = (e) => String(((e && e.UserData) || {}).LastPlayedDate || "");
   const target = partWay(landed) && !(partWay(nextUp) && nextUp.Id !== landed.Id && playedAt(nextUp) > playedAt(landed)) ? landed : nextUp || landed;
   const focus = landed || target;

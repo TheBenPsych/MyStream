@@ -439,6 +439,11 @@ B.rewatchIndex = (list, last) => {
 };
 B.pickNextEpisode = (eps) => {
   const list = B.storyOrder((eps || []).filter((e) => e.LocationType !== "Virtual" && (e.ParentIndexNumber !== 0 || B.isMovieSpecial(e))));
+  // Ben 2026-12-09 (browser didn't resume): the episode you played most recently, stopped part way, is where you are,
+  // whatever is marked watched around it (an episode you went back to stays "watched" in Jellyfin while it has a spot)
+  const when = (e) => String((e.UserData || {}).LastPlayedDate || "");
+  const latest = list.reduce((b, e) => (when(e) && (!b || when(e) >= when(b)) ? e : b), null);
+  if (latest && ((latest.UserData || {}).PlaybackPositionTicks || 0) > 0) return latest;
   let last = -1;
   list.forEach((e, i) => { if ((e.UserData || {}).Played) last = i; });
   const re = B.rewatchIndex(list, last);

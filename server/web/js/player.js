@@ -109,7 +109,8 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   B.lastPlayed = { id: it.Id, title: it.Type === "Episode" ? `${it.SeriesName} S${it.ParentIndexNumber} E${it.IndexNumber}` : it.Name };
   const settings = B.webSettings();
   const ud = it.UserData || {};
-  let startTicks = B.q("resume") === "1" && ud.PlaybackPositionTicks && !ud.Played ? ud.PlaybackPositionTicks : 0;
+  // A saved spot is always used, also on an episode marked watched that you went back to (Ben 2026-12-09)
+  let startTicks = B.q("resume") === "1" && ud.PlaybackPositionTicks > 0 ? ud.PlaybackPositionTicks : 0;
   if (B.q("t")) startTicks = +B.q("t");
   let audioIndex = B.q("audio") != null ? +B.q("audio") : null;
   let subIndex = B.q("sub") != null ? +B.q("sub") : null;
