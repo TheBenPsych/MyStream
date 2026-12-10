@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -73,14 +72,7 @@ import com.github.damontecres.wholphin.ui.detail.CardGrid
 import com.github.damontecres.wholphin.ui.detail.CardGridItem
 import com.github.damontecres.wholphin.ui.detail.GridItemDetails
 import com.github.damontecres.wholphin.ui.detail.livetv.ProgramDialog
-import com.github.damontecres.wholphin.ui.detail.title.LocalTitleExtras
-import com.github.damontecres.wholphin.ui.detail.title.TitleBox
-import com.github.damontecres.wholphin.ui.detail.title.TitleExtras
-import com.github.damontecres.wholphin.ui.door.DoorArt
-import com.github.damontecres.wholphin.ui.door.DoorArtUrl
-import com.github.damontecres.wholphin.ui.door.DoorInfo
 import com.github.damontecres.wholphin.ui.door.DoorTab
-import com.github.damontecres.wholphin.ui.door.DoorTag
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.RemoteShortcuts
@@ -533,52 +525,19 @@ fun SearchPage(
             BackHandler(tucked) { untuck() }
             val resultsEntry = remember { FocusRequester() }
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val overlap = LocalTopBarOverlap.current
-                // + 26dp for the score icons under the year and time (Ben 2026-11-24)
-                // Calm Q3 (Ben 2026-12-02, the fixed next-row-peek rule): the top has one fixed size worked out from
-                // the row under it, so long names or stories never push the rows and the next row always peeks in
-                val fixedTop = !KidsLook.on
-                val topHeight =
-                    if (fixedTop) {
-                        (maxHeight - SEARCH_ROW_BLOCK - SEARCH_ROW_PEEK).coerceIn(overlap + 170.dp, overlap + 230.dp)
-                    } else {
-                        (maxHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp) + 26.dp
-                    }
-                val topWords =
-                    if (fixedTop) {
-                        Modifier.height(topHeight - overlap - 10.dp).clipToBounds()
-                    } else {
-                        Modifier
-                    }
                 val linesTop = BOX_TOP + PILL_HEIGHT + 10.dp
-                val resultsTop = if (tucked) topHeight else linesTop + KEY_HEIGHT + 8.dp + LINE_HEIGHT + 14.dp
-                var brightArt by remember { mutableStateOf(false) }
+                val resultsTop = if (tucked) linesTop + INFO_LINE + 4.dp else linesTop + KEY_HEIGHT + 8.dp + LINE_HEIGHT + 14.dp
                 val top = shown
                 if (tucked && top != null) {
-                    // The result you're on fills the screen, like Home
-                    if (top.item != null) {
-                        DoorArt(item = top.item, pageHeight = maxHeight, onBright = { brightArt = it })
-                        DoorInfo(
-                            item = top.item,
-                            easy = false,
-                            brightArt = brightArt,
-                            modifier =
-                                Modifier
-                                    .padding(start = BenflixSpace.tvEdge, end = BenflixSpace.tvEdge, top = overlap + 2.dp)
-                                    .widthIn(max = 560.dp)
-                                    .then(topWords),
-                        )
-                    } else {
-                        DoorArtUrl(url = top.artUrl, onBright = { brightArt = it })
-                        SearchTopWords(
-                            focus = top,
-                            modifier =
-                                Modifier
-                                    .padding(start = BenflixSpace.tvEdge, end = BenflixSpace.tvEdge, top = overlap + 2.dp)
-                                    .widthIn(max = 560.dp)
-                                    .then(topWords),
-                        )
-                    }
+                    // Steady Search (Ben 2026-12-09): one quiet line says what you're on, so two whole rows fit under
+                    // it (the big picture top left room for one, and the rows jumped when it came and went)
+                    SearchInfoLine(
+                        focus = top,
+                        modifier =
+                            Modifier
+                                .padding(start = BenflixSpace.tvEdge, end = BenflixSpace.tvEdge, top = linesTop)
+                                .height(INFO_LINE),
+                    )
                 }
                 // The box (and, in the results, the kind pills beside it) in the header's own row
                 Row(
@@ -653,8 +612,10 @@ fun SearchPage(
                             FinishedNamesLine(
                                 query = query,
                                 names = suggestions.take(MAX_NAMES),
+                                // Steady Search (Ben 2026-12-09: "once I scroll down it changes and removed tons of
+                                // what it was showing"): landing on a name no longer swaps the results to that
+                                // name. Results only change when the words in the box change; OK puts a name there.
                                 onPick = pickSuggestion,
-                                onTry = { trying = it },
                                 modifier = Modifier.height(LINE_HEIGHT),
                             )
                         }
@@ -783,61 +744,37 @@ fun SearchPage(
     }
 }
 
-/** TV: what the top says about a result that isn't a library title (something to ask for, a game, a book) */
+/** TV, in the results: one line with the name of the result you're on and its facts ("Movie · 2001") */
 @Composable
-private fun SearchTopWords(
+private fun SearchInfoLine(
     focus: SearchFocus,
     modifier: Modifier = Modifier,
 ) {
-    // Ben 2026-11-23 (logo plan): browsing tops show the name in white text, never the logo
-    val extras = remember { TitleExtras() }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
-        CompositionLocalProvider(LocalTitleExtras provides extras) {
-            TitleBox(title = focus.name, wide = true, height = 60.dp, width = 300.dp)
-        }
-        if (focus.facts.isNotBlank()) {
-            Text(
-                text = focus.facts,
-                // Calm Q3: plain grey facts, like Home's top
-                color = if (GlowfinTheme.calm) BenflixColors.Soft else BenflixColors.Text,
-                fontSize = BenflixType.body,
-                fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (focus.ask && GlowfinTheme.calm) {
-            // Calm Q5 (Ben 2026-12-02): one small yellow dot beside "Not on Glowfin yet" (white once asked for)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .background(if (focus.asked) BenflixColors.Text else SEARCH_ASK_YELLOW, RoundedCornerShape(50)),
-                )
-                Text(
-                    text = if (focus.asked) "Asked for, on its way" else "Not on Glowfin yet · OK to ask for it",
-                    color = BenflixColors.Soft,
-                    fontSize = BenflixType.small,
-                    maxLines = 1,
-                )
-            }
-        } else if (focus.ask) {
-            DoorTag(
-                text = if (focus.asked) "Asked for, on its way" else "Not on Glowfin yet · OK to ask for it",
-                yellow = !focus.asked,
-            )
-        }
-        val story = focus.story
-        if (!story.isNullOrBlank()) {
-            Text(
-                text = story,
-                color = BenflixColors.Text.copy(alpha = .92f),
-                fontSize = BenflixType.small,
-                lineHeight = BenflixType.small * 1.35f,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 440.dp),
-            )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier,
+    ) {
+        Text(
+            text = focus.name,
+            color = BenflixColors.Text,
+            fontSize = BenflixType.lead,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        val words =
+            listOfNotNull(
+                focus.facts.takeIf { it.isNotBlank() },
+                when {
+                    !focus.ask -> null
+                    focus.asked -> "Asked for, on its way"
+                    else -> "Not on Glowfin yet · OK to ask for it"
+                },
+            ).joinToString(" · ")
+        if (words.isNotBlank()) {
+            Text(text = words, color = BenflixColors.Soft, fontSize = BenflixType.small, maxLines = 1)
         }
     }
 }
@@ -1079,6 +1016,9 @@ fun SearchResultPlaceholder(
 
 /** Glowfin new look (Search, TV), at the TCL's 960 by 540 */
 private val BOX_TOP = 22.dp
+
+/** Steady Search: the height of the one line that names the result you're on */
+private val INFO_LINE = 26.dp
 private val BIG_BOX = 500.dp
 private val SMALL_BOX = 190.dp
 

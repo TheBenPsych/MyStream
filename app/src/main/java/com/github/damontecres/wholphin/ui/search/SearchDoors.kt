@@ -77,6 +77,8 @@ private enum class SearchDoor(
     /** The name in the small "Nothing in ..." line (null: never named there) */
     val emptyName: String? = title,
 ) {
+    // Steady Search (Ben 2026-12-09): the closest movies and shows together, a film series in the order it came out
+    BEST("Best matches", BenflixColors.Soft, emptyName = null),
     MOVIES("Movies", BenflixColors.Movies),
     SHOWS("Shows", BenflixColors.Shows),
     ANIME("Anime", BenflixColors.Shows, emptyName = null),
@@ -228,10 +230,29 @@ fun SearchDoorResults(
     val isTv = rememberIsTv()
     val kids = KidsMode.isActive
     val library =
-        remember(items) {
-            val movies = items.filter { it.type == BaseItemKind.MOVIE || it.type == BaseItemKind.BOX_SET }
-            val shows = items.filter { it.type == BaseItemKind.SERIES || it.type == BaseItemKind.EPISODE }
+        remember(items, query) {
+            // Steady Search (Ben 2026-12-09, "Harry Potter" missed the first film): closest names first, and names
+            // that are just as close in the order they came out, so a film series reads first to last
+            val inOrder =
+                compareBy<BaseItem>({ closeness(it.title.orEmpty(), query) }, { it.data.productionYear ?: Int.MAX_VALUE })
+            val movies =
+                items.filter { it.type == BaseItemKind.MOVIE || it.type == BaseItemKind.BOX_SET }.sortedWith(
+                    compareBy<BaseItem> { if (it.type == BaseItemKind.BOX_SET) 1 else 0 }.then(inOrder),
+                )
+            val shows =
+                items.filter { it.type == BaseItemKind.SERIES || it.type == BaseItemKind.EPISODE }.sortedWith(
+                    compareBy<BaseItem> { if (it.type == BaseItemKind.EPISODE) 1 else 0 }.then(inOrder),
+                )
+            val best =
+                items
+                    .filter {
+                        (it.type == BaseItemKind.MOVIE || it.type == BaseItemKind.SERIES || it.type == BaseItemKind.BOX_SET) &&
+                            closeness(it.title.orEmpty(), query) < 2
+                    }.sortedWith(compareBy<BaseItem> { if (it.type == BaseItemKind.BOX_SET) 1 else 0 }.then(inOrder))
+                    .take(BEST_MAX)
             mapOf(
+                // Only worth its own row when it mixes kinds or there are several (one match is already first in its row)
+                SearchDoor.BEST to if (best.size >= 2) best else emptyList(),
                 SearchDoor.MOVIES to movies.filterNot { it.isAnimeTitle() },
                 SearchDoor.SHOWS to shows.filterNot { it.isAnimeTitle() },
                 // Glowfin: anime shows and movies get their own row, like the Anime page
@@ -308,6 +329,7 @@ fun SearchDoorResults(
     val kinds =
         remember(ordered, lines) {
             ordered
+                .filter { it != SearchDoor.BEST }
                 .groupBy { it.kindKey() }
                 .map { (key, doors) -> SearchKind(key, doors.first().kindName(), doors.sumOf { lines[it].orEmpty().size }) }
         }
@@ -375,7 +397,22 @@ fun SearchDoorResults(
     }
 
     val firstDoor = shown.firstOrNull()
+    // Steady Search: Back from a title scrolls to its row first, so the card is there to land on (rows further down
+    // weren't drawn yet, so the remote used to end up back on the letters)
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val restoreRow = if (restoreKey == null) -1 else shown.indexOfFirst { d -> lines[d].orEmpty().any { it.key == restoreKey } }
+    val headers =
+        listOf(
+            didYouMean != null,
+            plainWords != null,
+            askOnly && kind == null,
+            !askOnly && kind == null && empty.isNotEmpty() && shown.isNotEmpty(),
+        ).count { it }
+    androidx.compose.runtime.LaunchedEffect(restoreRow) {
+        if (restoreRow > 0) listState.scrollToItem(headers + restoreRow)
+    }
     LazyColumn(
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 16.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
         modifier = modifier.fillMaxSize(),
@@ -518,11 +555,15 @@ private fun SearchRow(
     onRestored: () -> Unit = {},
 ) {
     val few = remember(lines) { lines.take(ROW_MAX) }
+    val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Back from a title: land on the same card again (it waits a moment for the row to be drawn)
     val restore = remember { FocusRequester() }
     val restoreHere = restoreKey != null && few.any { it.key == restoreKey }
     androidx.compose.runtime.LaunchedEffect(restoreHere) {
         if (!restoreHere) return@LaunchedEffect
+        // Steady Search: a card further along the row is scrolled to first, so it's there to land on
+        val at = few.indexOfFirst { it.key == restoreKey }
+        if (at > 0) rowState.scrollToItem(at)
         repeat(RESTORE_TRIES) {
             kotlinx.coroutines.delay(RESTORE_WAIT_MS)
             if (restore.tryRequestFocus()) {
@@ -568,6 +609,7 @@ private fun SearchRow(
             }
         }
         LazyRow(
+            state = rowState,
             horizontalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp),
             contentPadding = PaddingValues(start = edge(isTv), end = 16.dp, top = 4.dp, bottom = 4.dp),
         ) {
@@ -596,8 +638,14 @@ private fun SearchRow(
     }
 }
 
-/** Most cards in one row; the rest are in See all */
-private const val ROW_MAX = 10
+/**
+ * Steady Search (Ben 2026-12-09): a row shows everything it found and scrolls to the end. It used to stop at 10 with
+ * the rest behind a See all card, which hid titles (and Back from one of those couldn't find its card again).
+ */
+private const val ROW_MAX = Int.MAX_VALUE
+
+/** Most titles in the Best matches row */
+private const val BEST_MAX = 20
 private const val RESTORE_TRIES = 25
 private const val RESTORE_WAIT_MS = 80L
 
@@ -605,7 +653,7 @@ private const val RESTORE_WAIT_MS = 80L
 private fun focusOf(line: ResultLine): SearchFocus =
     when (line) {
         is ResultLine.Item -> {
-            SearchFocus(key = line.key, item = line.item, name = line.item.name.orEmpty())
+            SearchFocus(key = line.key, item = line.item, name = line.item.name.orEmpty(), facts = subLine(line))
         }
 
         is ResultLine.Game -> {
