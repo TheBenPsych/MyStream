@@ -43,6 +43,13 @@
       const o = tabs.shift();
       tabs.splice(1, 0, o);
     }
+    // Ben 2026-12-10: Watch order is always the second tab
+    const wo = tabs.findIndex((t) => t.id === "tpWatch");
+    if (wo >= 0) {
+      const [w] = tabs.splice(wo, 1);
+      const first = tabs.findIndex((t) => !(calm && t.under));
+      tabs.splice(first + 1, 0, w);
+    }
     const btn = (b, i) => {
       const cls = `btn big ${i === 0 ? "white" : ""} ${b.off ? "off" : ""}`;
       const attrs = `${b.id ? `id="${b.id}"` : ""} data-tpb="${i}" ${b.off ? `aria-disabled="true"` : ""} ${kids && i > 0 ? "hidden" : ""}`;

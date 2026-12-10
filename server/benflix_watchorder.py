@@ -516,6 +516,23 @@ def _from_anime(info, lib, token, user):
     return {"name": info.get("name") or "", "source": info.get("source") or "MyAnimeList", "pieces": pieces}
 
 
+def _request_page(p):
+    """Where a piece that isn't on Glowfin opens: its Requests page ({"kind": "movie" or "tv", "tmdb": N}), or None"""
+    ask = p.get("ask") or {}
+    tmdb = p.get("tmdb") if isinstance(p.get("tmdb"), int) else None
+    if tmdb is None and isinstance(ask.get("tmdb"), int) and ask.get("kind") in ("movie", "tv"):
+        return {"kind": ask["kind"], "tmdb": ask["tmdb"]}
+    if tmdb is None:
+        return None
+    if p.get("format"):
+        kind = "movie" if p["format"] == "MOVIE" else "tv"
+    elif "show" in p:
+        kind = "tv" if p["show"] else "movie"
+    else:
+        kind = ask.get("kind") if ask.get("kind") in ("movie", "tv") else "movie"
+    return {"kind": kind, "tmdb": tmdb}
+
+
 def _track(order, this_ids, token, user):
     """Adds watched / watching / up next, the summary line and where the list opens"""
     pieces = order["pieces"]
@@ -553,6 +570,7 @@ def _track(order, this_ids, token, user):
     out = []
     for i, p in enumerate(pieces):
         mine = p.pop("mine", None) or {}
+        p["page"] = None if mine.get("id") else _request_page(p)
         p.pop("show", None)
         p["item"] = mine.get("series") or mine.get("id")
         p["item_type"] = mine.get("type") or ""
