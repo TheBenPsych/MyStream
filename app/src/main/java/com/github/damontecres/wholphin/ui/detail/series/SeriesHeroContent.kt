@@ -221,13 +221,6 @@ fun SeriesHeroContent(
                     },
                 )
             }
-            if (franchise != null) {
-                add(
-                    TitleTab("Watch order", scrolls = false) { scope ->
-                        WatchOrderSection(scope, watchOrder)
-                    },
-                )
-            }
             // Glowfin Specials & bonus (Ben 2026-11-27): deleted scenes, behind the scenes, interviews...
             val bonus = (state.seriesExtras + state.extras).distinctBy { "${it.type}|${it.title}" }
             if (bonus.isNotEmpty() && actions.openExtra != null) {
@@ -283,6 +276,15 @@ fun SeriesHeroContent(
                     }
                 },
             )
+            // Ben 2026-12-10: Watch order is always the second tab
+            if (franchise != null) {
+                add(
+                    minOf(1, size),
+                    TitleTab("Watch order", scrolls = false) { scope ->
+                        WatchOrderSection(scope, watchOrder)
+                    },
+                )
+            }
         }
     TitlePage(
         title = series.title.orEmpty(),

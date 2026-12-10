@@ -204,18 +204,10 @@ fun MovieHeroContent(
     val reviews =
         com.github.damontecres.wholphin.ui.detail.title
             .rememberTitleReviews(movie, "movie")
-    // Calm T3 (Ben 2026-12-02): Watch order, More like this, About. Cast and crew sit inside About as round faces;
+    // Calm T3 (Ben 2026-12-02): More like this, Watch order (second, Ben 2026-12-10), About. Cast and crew sit inside About as round faces;
     // the other rows (Ask for similar, the collection, the director's other films) sit inside More like this.
     val tabs =
         buildList {
-            if (franchise != null) {
-                add(
-                    TitleTab("Watch order", scrolls = false) { scope ->
-                        com.github.damontecres.wholphin.ui.detail.series
-                            .WatchOrderSection(scope, watchOrder)
-                    },
-                )
-            }
             val askSimilar = !easy && (state.discovered.isNotEmpty() || state.discoveredMore.isNotEmpty())
             val finish = franchise == null && collection != null && collection.items.size > 1
             val director = !easy && state.fromDirector.isNotEmpty()
@@ -279,6 +271,16 @@ fun MovieHeroContent(
                     }
                 },
             )
+            // Ben 2026-12-10: Watch order is always the second tab
+            if (franchise != null) {
+                add(
+                    minOf(1, size),
+                    TitleTab("Watch order", scrolls = false) { scope ->
+                        com.github.damontecres.wholphin.ui.detail.series
+                            .WatchOrderSection(scope, watchOrder)
+                    },
+                )
+            }
         }
     TitlePage(
         title = movie.title.orEmpty(),

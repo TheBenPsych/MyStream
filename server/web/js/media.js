@@ -1470,7 +1470,14 @@ B.watchOrderCalm = async (pane, itemId, oldQuery, nav, tries = 0) => {
     return info.pieces.filter((p) => p.tag === "story" && p.state !== "soon" && canAsk(p) && !asked.has(key(p)) && !seen.has(key(p)) && seen.add(key(p)));
   };
   const askOne = (p) => B.askWatchOrderPiece(p);
-  const href = (p) => (p.item ? (p.item_type === "Series" ? `#/show/${p.item}` : `#/movie/${p.item}`) : "");
+  // Ben 2026-12-10: every line opens its title: on Glowfin its page, otherwise its Requests page (not for Kids).
+  // Older Towers send no "page", so a line with an Ask for a movie or show opens that.
+  const askPage = (p) => p.page || (p.ask && (p.ask.kind === "movie" || p.ask.kind === "tv") && p.ask.tmdb ? { kind: p.ask.kind, tmdb: p.ask.tmdb } : null);
+  const href = (p) => {
+    if (p.item) return p.item_type === "Series" ? `#/show/${p.item}` : `#/movie/${p.item}`;
+    const pg = !kids && askPage(p);
+    return pg && /^\d+$/.test(String(pg.tmdb)) ? `#/ask/${pg.kind === "tv" ? "tv" : "movie"}/${pg.tmdb}` : "";
+  };
   const draw = () => {
     const hidden = info.pieces.filter((p) => p.tag === "skip").length;
     const shown = everything ? info.pieces : info.pieces.filter((p) => p.tag !== "skip");
@@ -1485,7 +1492,7 @@ B.watchOrderCalm = async (pane, itemId, oldQuery, nav, tries = 0) => {
       const facts = [p.kind, p.year, p.size, TAG[p.tag] || "", p.after ? `after ${p.after}` : ""].filter(Boolean).join(" · ");
       const link = href(p);
       const name = link ? `<a href="${link}">${esc(p.title)}</a>` : `<span>${esc(p.title)}</span>`;
-      return `${sub}<li class="wo2-row${n === info.open ? " open" : ""}${p.this ? " this" : ""}${p.tag === "nice" || p.tag === "skip" ? " quiet" : ""}" data-won="${n}">
+      return `${sub}<li class="wo2-row${link ? " go" : ""}${n === info.open ? " open" : ""}${p.this ? " this" : ""}${p.tag === "nice" || p.tag === "skip" ? " quiet" : ""}" data-won="${n}"${link ? ` data-wohref="${link}"` : ""}>
         <span class="wo2-n">${i + 1}</span><span class="wo2-t">${name}<small>${esc(facts)}${p.this ? " · this page" : ""}</small></span>${status(p)}</li>`;
     }).join("");
     pane.innerHTML = `<section class="wo2">
@@ -1514,6 +1521,9 @@ B.watchOrderCalm = async (pane, itemId, oldQuery, nav, tries = 0) => {
     if (one) return ask([info.pieces[+one.dataset.woask]]);
     if (e.target.closest("[data-woall]")) return ask(storyToAsk());
     if (e.target.closest("[data-woevery]")) { everything = !everything; return draw(); }
+    // A click or tap anywhere on a line opens its title (the name itself is a link too, for the remote and keyboard)
+    const row = e.target.closest("[data-wohref]");
+    if (row && !e.target.closest("a, button")) B.go(row.dataset.wohref);
   });
   draw();
 };

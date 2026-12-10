@@ -41,6 +41,9 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.api.seerr.model.RequestPostRequest
+import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.data.model.SeerrAvailability
+import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -105,6 +108,9 @@ data class FranchisePiece(
     /** On Glowfin: the movie or show to open */
     val itemId: UUID?,
     val itemType: String,
+    /** Not on Glowfin: the Requests page to open ("movie" or "tv" + its TMDB number) */
+    val pageKind: String? = null,
+    val pageTmdb: Int? = null,
 ) {
     val canAsk get() = askKind != null && (state == "missing" || state == "some" || state == "soon")
     val askKey get() = "$askKind-$askTmdb-$askSeason-$askEpisode-$title"
@@ -125,6 +131,8 @@ data class FranchiseInfo(
 /** One line of a watch order, as Tower sends it (also used by the player's Up next, Batch list 2 F2) */
 internal fun parseFranchisePiece(o: JSONObject): FranchisePiece {
     val ask = o.optJSONObject("ask")
+    // Older Towers send no "page": fall back to what the Ask button would ask for
+    val page = o.optJSONObject("page") ?: ask?.takeIf { it.optString("kind") in setOf("movie", "tv") && it.has("tmdb") }
     return FranchisePiece(
         title = o.optString("title"),
         kind = o.optString("kind"),
@@ -142,6 +150,8 @@ internal fun parseFranchisePiece(o: JSONObject): FranchisePiece {
         after = o.optString("after"),
         itemId = o.optString("item").takeIf { it.length >= 32 }?.let { runCatching { parseJellyfinId(it) }.getOrNull() },
         itemType = o.optString("item_type"),
+        pageKind = page?.optString("kind")?.takeIf { it == "movie" || it == "tv" },
+        pageTmdb = page?.takeIf { it.has("tmdb") && !it.isNull("tmdb") }?.optInt("tmdb")?.takeIf { it > 0 },
     )
 }
 
@@ -275,6 +285,30 @@ class WatchOrderViewModel
             navigationManager.navigateTo(Destination.MediaItem(itemId = id, type = type))
         }
 
+        /** A piece that isn't on Glowfin opens its Requests page (Ask for it is there); false when it has none */
+        fun openRequest(p: FranchisePiece): Boolean {
+            val tmdb = p.pageTmdb ?: return false
+            val type = if (p.pageKind == "tv") SeerrItemType.TV else SeerrItemType.MOVIE
+            navigationManager.navigateTo(
+                Destination.DiscoveredItem(
+                    DiscoverItem(
+                        id = tmdb,
+                        type = type,
+                        title = p.title,
+                        subtitle = null,
+                        overview = null,
+                        availability = SeerrAvailability.UNKNOWN,
+                        releaseDate = null,
+                        posterUrl = null,
+                        backDropUrl = null,
+                        logoUrl = null,
+                        jellyfinItemId = null,
+                    ),
+                ),
+            )
+            return true
+        }
+
         private suspend fun askOne(p: FranchisePiece) = askWatchOrderPiece(seerrService, helper, p)
 
         fun ask(p: FranchisePiece) {
@@ -388,9 +422,11 @@ fun WatchOrderSection(
     val shown = remember(all, everything) { if (everything) all.pieces else all.pieces.filter { it.tag != "skip" } }
     val openAt = remember(all, shown) { shown.indexOf(all.pieces.getOrNull(all.open)).coerceAtLeast(0) }
     val toAsk = viewModel.storyToAsk(all)
+    // Ben 2026-12-10: a line opens its title; one not on Glowfin opens its Requests page (Kids' missing lines stay put)
     val onPress: (FranchisePiece) -> Unit = { p ->
         when {
             p.itemId != null -> viewModel.open(p)
+            all.canGet && viewModel.openRequest(p) -> Unit
             all.canGet && p.canAsk -> viewModel.ask(p)
         }
     }

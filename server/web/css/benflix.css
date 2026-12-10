@@ -3772,6 +3772,7 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
 .wo2-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 64vh; overflow-y: auto; scrollbar-width: thin; }
 .wo2-row { display: flex; align-items: center; gap: 16px; padding: 11px 14px; border-radius: 8px; }
 .wo2-row.open { background: var(--raise, var(--pg3)); }
+.wo2-row.go { cursor: pointer; }
 .wo2-n { width: 28px; flex: none; text-align: right; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .wo2-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .wo2-t > a, .wo2-t > span { color: var(--ink); font-size: 16px; font-weight: 500; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
