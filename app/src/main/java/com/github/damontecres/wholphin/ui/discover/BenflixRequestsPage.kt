@@ -1698,13 +1698,15 @@ fun BenflixRequestsPage(
                 }
             RequestsJump.music = false
             RequestsJump.books = false
-            val start = (jump ?: RequestsLastTab.get(context, viewModel.userKey))?.coerceIn(0, tabs.lastIndex)
-            if (start != null && start != tabState) {
+            // Ben 2026-12-09 ("Requests always opens on manage for me"): the last tab (Manage, or Your asks) is never
+            // the one it remembers, so Requests always opens on a browsing tab. With nothing remembered: Movies.
+            val start = jump ?: RequestsLastTab.get(context, viewModel.userKey)?.takeIf { it in 0 until tabs.lastIndex } ?: 0
+            if (start != tabState) {
                 tabViewModel.updateSelectedTabIndex(start)
                 return@LaunchedEffect
             }
         }
-        if (tabState in tabs.indices) RequestsLastTab.set(context, viewModel.userKey, tabState)
+        if (tabState in 0 until tabs.lastIndex) RequestsLastTab.set(context, viewModel.userKey, tabState)
     }
     // Glowfin new look (Ben approved 2026-11-22): the tabs are see-through pills, then the round Search and
     // Filters pills and Ben's yellow Waiting pill. TV: in the header's own row, with the page (and its art)
