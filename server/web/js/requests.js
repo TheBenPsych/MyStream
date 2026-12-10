@@ -438,9 +438,11 @@ B.route(/^\/requests/, async (m, nav) => {
   if (B.me.kids) return B.go("#/home");
   // Requests opens on the tab you used last (the tab order stays Movies, Shows, Anime, Music, Books)
   let tab = B.q("tab");
-  if (!tab) { try { tab = localStorage.getItem("bf-rq-tab"); } catch (e) { tab = null; } }
+  // Ben 2026-12-09 ("Requests always opens on manage for me"): Manage / Your asks is never the tab it remembers,
+  // so Requests always opens on a browsing tab. A link straight to that tab (the waiting pill) still works.
+  if (!tab) { try { tab = localStorage.getItem("bf-rq-tab"); } catch (e) { tab = null; } if (tab === "yours") tab = "movies"; }
   if (!RQ_TABS.some(([k]) => k === tab) || ((tab === "books" || tab === "manga") && !B.booksTab)) tab = "movies";
-  try { localStorage.setItem("bf-rq-tab", tab); } catch (e) { /* private window */ }
+  if (tab !== "yours") { try { localStorage.setItem("bf-rq-tab", tab); } catch (e) { /* private window */ } }
   // Glowfin new look (Ben approved 2026-11-22): the tabs are see-through pills, then the search box, a round Filters
   // button (Movies and Shows) and Ben's yellow Waiting pill. Movies and Shows land straight on a row; the top
   // describes the cover you point at, with its art behind the page. For: Me lives on the Ask for it panel now.
