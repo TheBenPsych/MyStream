@@ -474,8 +474,8 @@ def analyze(eps):
             if m:
                 base = ep["prints"]["tail_start"]
                 s, e = base + m[0] * PT + START_PAD, base + m[1] * PT + END_PAD
-                if ep["len"] - e < 15:
-                    e = ep["len"]  # The credits run to the end
+                if ep["len"] - e < 3:
+                    e = ep["len"]  # The credits run to the end (any longer bit after them is a scene, Ben 2026-12-10)
                 if CREDITS_MIN <= e - s <= CREDITS_MAX:
                     credits.append((s, e))
         c = _cluster(intros)
@@ -747,8 +747,24 @@ def pick(cands, length, kind="Intro"):
         # seconds of credits; too early cuts off the end of the story.
         later = max((c for c in cands if PRIORITY[c[2]] < 90), key=lambda c: c[0])
         if later[0] - s > AGREE:
-            s, e, source, sure = later[0], max(e, later[1]), later[2], False
+            s, e, source, sure = later[0], later[1], later[2], False
+        # Ben 2026-12-10 (Overlord S2 E9): lots of shows have a scene after the credits. Some finders just run
+        # the credits to the end of the file, so the earliest end any finder heard wins: skipping too little
+        # only shows a few seconds of credits, skipping too much cuts off the scene.
+        ends = [c[1] for c in cands if PRIORITY[c[2]] < 90 and c[1] >= s + CREDITS_MIN]
+        if ends:
+            e = min(e, min(ends))
     return {"start": round(s, 2), "end": round(min(e, length) if length else e, 2), "source": source, "sure": sure}
+
+
+def chapter_cut(item, s, e):
+    """The credits stop where the video's own next chapter starts (like "Epilogue" or "Preview"), unless that
+    chapter is more credits. Same as the TV, phone and browser players (Ben 2026-12-10)."""
+    for ch in sorted(item.get("Chapters") or [], key=lambda c: c.get("StartPositionTicks") or 0):
+        at = (ch.get("StartPositionTicks") or 0) / TICKS
+        if s + 10 <= at < e - 2 and not CREDITS_NAMES.search(str(ch.get("Name") or "")):
+            return at
+    return e
 
 
 CREDITS_FROM = 0.75  # "Skip credits" only in the last quarter of the episode or movie
@@ -860,6 +876,8 @@ def answer(item_id, token, user_id, is_admin):
         chosen = pick(cands[kind], length, kind)
         if chosen and kind == "Outro" and _credits_too_early(chosen["start"], length):
             chosen = None  # Even a fix can't put the credits near the start (that skips the whole episode)
+        if chosen and kind == "Outro" and not (chosen["source"] == "you" and "credits_end" in fix):
+            chosen["end"] = round(chapter_cut(item, chosen["start"], chosen["end"]), 2)
         if chosen:
             segments.append({"type": kind, **chosen})
     return {"ready": ready, "segments": segments, "none": none, "item": eid}

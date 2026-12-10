@@ -600,8 +600,21 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       if (s.start <= T * 0.35 && len >= 12 && len <= 300 && !hasIntro) out.push({ ...s, type: "Intro", sure: false });
     });
     const rank = (s) => (s.type === "Intro" || s.type === "Recap" ? 0 : s.type === "Outro" ? 2 : 1);
-    return out.sort((a, b) => rank(a) - rank(b));
+    return out.map(creditsToChapter).sort((a, b) => rank(a) - rank(b));
   };
+  // Ben 2026-12-10 (Overlord S2 E9): lots of shows have a scene after the end credits. The credits stop where
+  // the video's own next chapter starts (like "Epilogue" or "Preview"), unless that chapter is more credits.
+  // Same as the TV and phone (CreditsEnd.kt) and Tower (benflix_skips.py).
+  const CREDITS_NAMES = /\b(credits|ending|ed|end titles|outro|closing)\b/i;
+  const creditsToChapter = (s) => {
+    if (s.type !== "Outro" || chapters.length < 2) return s;
+    const cut = chapters.map((c) => ({ at: c.StartPositionTicks / B.TICKS, name: c.Name || "" }))
+      .filter((c) => c.at >= s.start + 10 && c.at < s.end - 2 && !CREDITS_NAMES.test(c.name))
+      .reduce((m, c) => Math.min(m, c.at), Infinity);
+    return cut < Infinity ? { ...s, end: cut } : s;
+  };
+  // Real video still to come after the credits (more than 15 s), so they aren't the end of the episode
+  const sceneAfter = (outro, T) => !!outro && T > 0 && outro.end < T - 15;
   let towerTries = 0;
   const fromTower = () => B.call("GET", `api/skips/${plain(it.Id)}`).then((r) => {
     useTower(r);
@@ -729,9 +742,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     if (!$("#pNext").classList.contains("hidden")) sk.classList.add("hidden");
     const outro = tidySegments(segments, total()).find((s) => s.type === "Outro");
     const T = total();
-    if (!nextShown && T > 60 && ((outro && t >= outro.start) || (!outro && T - t < (isEp ? 25 : 60)))) showUpNext();
+    // Ben 2026-12-10: with a scene after the credits, Up next waits for the end of the video (the end of the
+    // video then plays the next one, like the TV and phone) instead of counting down over that scene
+    if (!nextShown && T > 60 && ((outro && t >= outro.start && !sceneAfter(outro, T)) || (!outro && T - t < (isEp ? 25 : 60)))) showUpNext();
   });
-  v.addEventListener("ended", async () => { if (away()) return B.dropKept(); const n = await findNext(); if (n && autoNext) goNext(n); else leave(); });
+  // A scene after the credits kept Up next back, so with autoplay off it shows now instead of leaving
+  v.addEventListener("ended", async () => { if (away()) return B.dropKept(); const n = await findNext(); if (n && autoNext) goNext(n); else if (n && !nextShown) showUpNext(); else leave(); });
   const progress = () => { if (!v.paused) report("/Progress"); };
   B.every(10000, progress);
 
