@@ -105,8 +105,36 @@ internal const val RESULTS_START = SEERR_ROW + 1
 private val TYPING_WAIT_TV = 350.milliseconds
 private val TYPING_WAIT_PHONE = 250.milliseconds
 
+/** Steady Search: what the Requests search adds to the page (off everywhere else) */
+internal data class RequestsSearchLook(
+    val on: Boolean = false,
+    val read: List<SearchReadAsk> = emptyList(),
+    val open: (SearchReadAsk) -> Unit = {},
+)
+
+internal val LocalRequestsSearch = androidx.compose.runtime.compositionLocalOf { RequestsSearchLook() }
+
 @Composable
 fun SearchPage(
+    initialQuery: String,
+    userPreferences: UserPreferences,
+    modifier: Modifier = Modifier,
+    /** Opened from Requests: what you can ask for comes first, books and manga are searched too */
+    requests: Boolean = false,
+    viewModel: SearchViewModel = hiltViewModel(),
+) {
+    // Kids can't use Requests, so the Requests search is never on there
+    val asking = requests && !com.github.damontecres.wholphin.services.KidsMode.isActive
+    viewModel.requestsMode = asking
+    val read by viewModel.readAsk.collectAsState()
+    val look = remember(asking, read) { RequestsSearchLook(asking, read, viewModel::openReadAsk) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalRequestsSearch provides look) {
+        SearchPageBody(initialQuery, userPreferences, modifier, viewModel)
+    }
+}
+
+@Composable
+private fun SearchPageBody(
     initialQuery: String,
     userPreferences: UserPreferences,
     modifier: Modifier = Modifier,
@@ -764,12 +792,16 @@ private fun SearchInfoLine(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
+        val fromRequests = LocalRequestsSearch.current.on
         val words =
             listOfNotNull(
                 focus.facts.takeIf { it.isNotBlank() },
                 when {
-                    !focus.ask -> null
+                    // The Requests search says when a title is already here
+                    !focus.ask -> if (fromRequests && focus.item != null) "On Glowfin · OK to open it" else null
+
                     focus.asked -> "Asked for, on its way"
+
                     else -> "Not on Glowfin yet · OK to ask for it"
                 },
             ).joinToString(" · ")
@@ -1030,8 +1062,6 @@ private const val TOP_SHARE = 0.52f
 private val SEARCH_ROW_BLOCK = 226.dp
 private val SEARCH_ROW_PEEK = 54.dp
 
-/** "Not on Glowfin yet" (the same yellow as the dot on Ask for it cards) */
-private val SEARCH_ASK_YELLOW = Color(0xFFF2B33D)
 private const val MAX_NAMES = 6
 private const val PREVIEW_DELAY_MS = 250L
 private const val FIRST_FOCUS_MS = 60L

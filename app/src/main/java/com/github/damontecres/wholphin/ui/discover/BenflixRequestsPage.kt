@@ -1659,6 +1659,10 @@ fun BenflixRequestsPage(
         NotConnected(viewModel, modifier)
         return
     }
+    // Steady Search (Ben 2026-12-09: "the search area gets behind top tabs"): Search on any Requests tab opens the
+    // one search page, full screen with no tabs over it. It finds movies, shows, anime, music, books and manga
+    // together, and Back comes home to the tab you were on.
+    OnRequestsSearch { viewModel.navigationManager.navigateTo(Destination.Search(requests = true)) }
     val admin = viewModel.isAdmin
     // Ben 2026-12-08: Ben's covers say "Needs your OK" where others see "Asked"
     RqViewer.admin = admin
@@ -2104,8 +2108,6 @@ private fun FindShelf(
     val searchResults by viewModel.searchResults.collectAsState()
     val searchAnime by viewModel.searchAnime.collectAsState()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
-    // Glowfin R1: Search on the top line opens this tab's search
-    OnRequestsSearch { searchOpen = true }
     // Glowfin new look: the round Filters pill opens the right-hand Filters panel
     OnRequestsFilters { showFilters = true }
     val baseRows = allRows[key]
@@ -2913,7 +2915,7 @@ private fun RequestList(
             if (showSearch) {
                 item {
                     if (isTv) {
-                        RequestSearchButton(onClick = { searchOpen = true })
+                        RequestSearchButton(onClick = RequestsSearch::ask)
                     } else {
                         RequestsSearchBox(query = query, onQuery = { viewModel.searchQuery.value = it })
                     }

@@ -54,6 +54,11 @@ sealed class Destination(
     @Serializable
     data class Search(
         val query: String = "",
+        /**
+         * Steady Search (Ben 2026-12-09): opened from Requests. The same page, with what you can ask for first
+         * (movies, shows, anime, music, books and manga in one search) and what's already on Glowfin marked so.
+         */
+        val requests: Boolean = false,
     ) : Destination()
 
     data object UserAppPreferences : Destination(true)

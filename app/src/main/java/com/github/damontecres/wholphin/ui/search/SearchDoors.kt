@@ -88,6 +88,10 @@ private enum class SearchDoor(
     BOOKS("Books", BenflixColors.Books, forKids = false),
     ASK("Ask for it: movies and shows", ASK_YELLOW, forKids = false, emptyName = "Ask for it"),
     ASK_MUSIC("Ask for it: music", ASK_YELLOW, forKids = false, emptyName = null),
+
+    // Steady Search (Requests search only): books and manga from Tower's catalogues
+    ASK_BOOKS("Ask for it: books", ASK_YELLOW, forKids = false, emptyName = null),
+    ASK_MANGA("Ask for it: manga", ASK_YELLOW, forKids = false, emptyName = null),
     PEOPLE("People", BenflixColors.Soft, forKids = false),
 }
 
@@ -104,14 +108,21 @@ private val SearchDoor.rowName: String
         when {
             !GlowfinTheme.calm -> title
             this == SearchDoor.ASK -> "Ask for it"
-            this == SearchDoor.ASK_MUSIC -> "Ask for it: music"
             else -> title
         }
 
 /** Which kind pill a row belongs to (both Ask for it rows share one pill) */
-private fun SearchDoor.kindKey(): String = if (this == SearchDoor.ASK_MUSIC) SearchDoor.ASK.name else name
+private fun SearchDoor.kindKey(): String = if (isAsk) SearchDoor.ASK.name else name
 
-private fun SearchDoor.kindName(): String = if (this == SearchDoor.ASK || this == SearchDoor.ASK_MUSIC) "Ask for it" else title
+private fun SearchDoor.kindName(): String = if (isAsk) "Ask for it" else title
+
+/** A row of things that aren't on Glowfin yet */
+private val SearchDoor.isAsk: Boolean
+    get() = this == SearchDoor.ASK || this == SearchDoor.ASK_MUSIC || this == SearchDoor.ASK_BOOKS || this == SearchDoor.ASK_MANGA
+
+/** A row of things already on Glowfin (the Requests search says so in the row's name) */
+private val SearchDoor.isOwned: Boolean
+    get() = !isAsk && this != SearchDoor.PEOPLE && this != SearchDoor.LIVE_TV && this != SearchDoor.GAMES
 
 /** One kind pill beside the search box: "Movies 6" */
 data class SearchKind(
@@ -153,6 +164,14 @@ private sealed interface AskEntry {
         val item: SearchMusicAsk,
     ) : AskEntry {
         override val key get() = "m-${item.key}"
+        override val title get() = item.title
+    }
+
+    /** A book or manga (Requests search only) */
+    data class Read(
+        val item: SearchReadAsk,
+    ) : AskEntry {
+        override val key get() = "r-${item.key}"
         override val title get() = item.title
     }
 }
@@ -229,6 +248,7 @@ fun SearchDoorResults(
 ) {
     val isTv = rememberIsTv()
     val kids = KidsMode.isActive
+    val requestsLook = LocalRequestsSearch.current
     val library =
         remember(items, query) {
             // Steady Search (Ben 2026-12-09, "Harry Potter" missed the first film): closest names first, and names
@@ -297,8 +317,15 @@ fun SearchDoorResults(
         }
     val askTitles = remember(ask) { ask.filterIsInstance<AskEntry.Title>() }
     val askMusic = remember(ask) { ask.filterIsInstance<AskEntry.Music>() }
+    val readAsk =
+        remember(requestsLook.read, query) {
+            requestsLook.read
+                .withIndex()
+                .sortedBy { (i, e) -> closeness(e.title, query) * 10_000 + i }
+                .map { it.value }
+        }
     val lines =
-        remember(library, askTitles, askMusic, games, books) {
+        remember(library, askTitles, askMusic, games, books, readAsk) {
             SearchDoor.entries.associateWith { door ->
                 when (door) {
                     SearchDoor.GAMES -> games.map { ResultLine.Game(it) }
@@ -310,21 +337,26 @@ fun SearchDoorResults(
 
                     SearchDoor.ASK_MUSIC -> askMusic.map { ResultLine.Ask(it) }
 
+                    SearchDoor.ASK_BOOKS -> readAsk.filter { !it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+
+                    SearchDoor.ASK_MANGA -> readAsk.filter { it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+
                     else -> library[door].orEmpty().map { ResultLine.Item(it) }
                 }
             }
         }
     val found = SearchDoor.entries.filter { lines[it].orEmpty().isNotEmpty() }
     // Glowfin new look: with nothing on Glowfin (people aside), the Ask for it rows come first
-    val askOnly =
-        found.any { it == SearchDoor.ASK || it == SearchDoor.ASK_MUSIC } &&
-            found.none { it != SearchDoor.ASK && it != SearchDoor.ASK_MUSIC && it != SearchDoor.PEOPLE }
-    val sorted = if (askOnly) found.sortedBy { if (it == SearchDoor.ASK || it == SearchDoor.ASK_MUSIC) 0 else 1 } else found
+    val askOnly = found.any { it.isAsk } && found.none { !it.isAsk && it != SearchDoor.PEOPLE }
+    // Steady Search: in the Requests search what you can ask for always comes first, what's on Glowfin after it
+    val askFirst = askOnly || requestsLook.on
+    val sorted = if (askFirst) found.sortedBy { if (it.isAsk) 0 else 1 } else found
     // Calm Q9 (Ben 2026-12-02): rows that come back later (music, books, games, Ask for it) join at the end, so the row
     // you're looking at never jumps. The order is kept for one search and starts again when the words change.
     val arrival = remember(query) { mutableListOf<SearchDoor>() }
     sorted.filterNot { it in arrival }.forEach { arrival.add(it) }
-    val ordered = arrival.filter { it in sorted }
+    // In the Requests search the order is fixed (asks, then Glowfin's own), so a late row can't land in between
+    val ordered = if (requestsLook.on) sorted else arrival.filter { it in sorted }
     // The kind pills beside the box: one per kind found, in the rows' order
     val kinds =
         remember(ordered, lines) {
@@ -374,6 +406,7 @@ fun SearchDoorResults(
                 when (val e = line.entry) {
                     is AskEntry.Title -> onClickAsk(e.item)
                     is AskEntry.Music -> asking = e.item
+                    is AskEntry.Read -> requestsLook.open(e.item)
                 }
             }
         }
@@ -399,7 +432,9 @@ fun SearchDoorResults(
     val firstDoor = shown.firstOrNull()
     // Steady Search: Back from a title scrolls to its row first, so the card is there to land on (rows further down
     // weren't drawn yet, so the remote used to end up back on the letters)
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState =
+        androidx.compose.foundation.lazy
+            .rememberLazyListState()
     val restoreRow = if (restoreKey == null) -1 else shown.indexOfFirst { d -> lines[d].orEmpty().any { it.key == restoreKey } }
     val headers =
         listOf(
@@ -555,7 +590,9 @@ private fun SearchRow(
     onRestored: () -> Unit = {},
 ) {
     val few = remember(lines) { lines.take(ROW_MAX) }
-    val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val rowState =
+        androidx.compose.foundation.lazy
+            .rememberLazyListState()
     // Back from a title: land on the same card again (it waits a moment for the row to be drawn)
     val restore = remember { FocusRequester() }
     val restoreHere = restoreKey != null && few.any { it.key == restoreKey }
@@ -589,7 +626,8 @@ private fun SearchRow(
                 )
             }
             Text(
-                text = door.rowName,
+                // Steady Search: the Requests search says which rows are already on Glowfin
+                text = if (LocalRequestsSearch.current.on && door.isOwned) "On Glowfin: ${door.rowName}" else door.rowName,
                 color = if (door.color == ASK_YELLOW && !calm) ASK_YELLOW_TEXT else BenflixColors.Text,
                 fontSize = if (calm && isTv) BenflixType.lead else BenflixType.body,
                 fontWeight = if (calm) FontWeight.Medium else FontWeight.ExtraBold,
@@ -685,9 +723,68 @@ private fun focusOf(line: ResultLine): SearchFocus =
                 is AskEntry.Music -> {
                     SearchFocus(key = line.key, name = e.item.title, facts = subLine(line), ask = true, asked = e.item.asked != null)
                 }
+
+                is AskEntry.Read -> {
+                    SearchFocus(
+                        key = line.key,
+                        name = e.item.title,
+                        facts = subLine(line),
+                        ask = e.item.have == null,
+                        asked = e.item.asked != null,
+                    )
+                }
             }
         }
     }
+
+/**
+ * Steady Search: the word on a cover in the Requests search ("On Glowfin", "Ask", "Asked"); null everywhere else,
+ * and for people, channels and games
+ */
+@Composable
+private fun requestsWordFor(line: ResultLine): String? {
+    if (!LocalRequestsSearch.current.on) return null
+    return when (line) {
+        is ResultLine.Item -> {
+            val t = line.item.type
+            val owned =
+                t != BaseItemKind.PERSON && t != BaseItemKind.TV_CHANNEL && t != BaseItemKind.LIVE_TV_PROGRAM &&
+                    t != BaseItemKind.TV_PROGRAM
+            if (owned) "On Glowfin" else null
+        }
+
+        is ResultLine.Book -> {
+            "On Glowfin"
+        }
+
+        is ResultLine.Game -> {
+            null
+        }
+
+        is ResultLine.Ask -> {
+            when (val e = line.entry) {
+                is AskEntry.Title -> {
+                    val a = e.item.availability
+                    val asked =
+                        a == SeerrAvailability.PENDING || a == SeerrAvailability.PROCESSING || a == SeerrAvailability.PARTIALLY_AVAILABLE
+                    if (asked) "Asked" else "Ask"
+                }
+
+                is AskEntry.Music -> {
+                    if (e.item.asked != null) "Asked" else "Ask"
+                }
+
+                is AskEntry.Read -> {
+                    when {
+                        e.item.have != null -> "On Glowfin"
+                        e.item.asked != null -> "Asked"
+                        else -> "Ask"
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** The shape a card's picture takes */
 private enum class CardShape { POSTER, SQUARE, ROUND }
@@ -779,6 +876,10 @@ private fun rememberCardLook(
                     is AskEntry.Music -> {
                         CardLook(e.item.title, e.item.cover, e.item.asked != null)
                     }
+
+                    is AskEntry.Read -> {
+                        CardLook(e.item.title, e.item.cover, e.item.asked != null)
+                    }
                 }
             }
         }
@@ -838,7 +939,22 @@ private fun ResultPosterCard(
                 }
                 // Calm Q5 (Ben 2026-12-02): one small yellow dot on the corner means "not on Glowfin yet" (white once
                 // asked for), with a thin black ring so it reads on any poster
-                if (line is ResultLine.Ask && GlowfinTheme.calm) {
+                val requestsWord = requestsWordFor(line)
+                if (requestsWord != null) {
+                    // Requests covers use words, never dots (Ben 2026-12-08)
+                    Text(
+                        text = requestsWord,
+                        color = BenflixColors.Tray,
+                        fontSize = BenflixType.tag,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(5.dp)
+                                .background(if (requestsWord == "Ask") ASK_YELLOW else BenflixColors.Text, BenflixShapes.Pill)
+                                .padding(horizontal = 7.dp, vertical = 1.dp),
+                    )
+                } else if (line is ResultLine.Ask && GlowfinTheme.calm) {
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)
@@ -1018,6 +1134,15 @@ private fun subLine(line: ResultLine): String =
                 is AskEntry.Music -> {
                     (if (e.item.kind == "album") "Album" else "Song") + " · " + e.item.artist
                 }
+
+                is AskEntry.Read -> {
+                    listOfNotNull(
+                        if (e.item.manga) "Manga" else "Book",
+                        e.item.author.takeIf { it.isNotBlank() },
+                        e.item.year?.toString(),
+                        "On Glowfin".takeIf { _ -> e.item.have != null },
+                    ).joinToString(" · ")
+                }
             }
         }
     }
@@ -1080,6 +1205,12 @@ private fun ResultLineCard(
                 }
 
                 is AskEntry.Music -> {
+                    name = e.item.title
+                    url = e.item.cover
+                    asked = e.item.asked != null
+                }
+
+                is AskEntry.Read -> {
                     name = e.item.title
                     url = e.item.cover
                     asked = e.item.asked != null

@@ -289,7 +289,12 @@ internal fun SearchPill(
             BenflixIconImage(BenflixIcon.SEARCH, if (calm && ink == Glowfin.Text) Glowfin.Dim else ink, 16.dp)
             if (query.isEmpty()) {
                 Text(
-                    text = "Search movies, shows, music, books and people",
+                    text =
+                        if (LocalRequestsSearch.current.on) {
+                            "Search Requests: movies, shows, anime, music, books and manga"
+                        } else {
+                            "Search movies, shows, music, books and people"
+                        },
                     color = if (calm) Glowfin.Dim else ink.copy(alpha = .62f),
                     fontSize = BenflixType.body,
                     fontWeight = FontWeight.Medium,
