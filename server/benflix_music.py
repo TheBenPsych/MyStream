@@ -3080,6 +3080,10 @@ def slskd(method, path, body=None, _again=True):
     try:
         answer = _http(SLSKD_URL + "/api/v0" + path, method, body, {"X-API-Key": SLSKD_KEY}, timeout=30)
     except urllib.error.HTTPError as e:
+        if e.code == 403 and _slsk_can_write():
+            # The key may download, so this one call needs more than that (slskd keeps /server for its admin):
+            # not a key problem, and nothing to warn Ben about
+            raise MusicError(502, f"slskd (Soulseek) keeps {path} for its admin ({e.code}).")
         if e.code in (401, 403):
             # 403: the key lost its download rights (its role in slskd.yml). Tower gives them back itself, right now,
             # and tries again. 401: the key changed in slskd, so Tower looks up slskd's current key.
@@ -3447,8 +3451,10 @@ def _slsk_gave_up(r):
 
 def _slsk_online():
     """slskd is signed in to the Soulseek network (a search while it's offline finds nothing, which isn't a real answer)"""
+    # slskd's own state (any key may read it). Its /server page is for slskd's admin only since slskd 0.26, and
+    # asking it every few minutes is what kept the "can only look" warning up (Ben 2026-12-10).
     try:
-        st = slskd("GET", "/server") or {}
+        st = (slskd("GET", "/application") or {}).get("server") or {}
     except MusicError:
         return False
     if "isLoggedIn" in st or "isConnected" in st:
