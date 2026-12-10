@@ -1,8 +1,13 @@
 package com.github.damontecres.wholphin.ui.detail.discover
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,19 +24,23 @@ import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.cards.DiscoverItemCard
 import com.github.damontecres.wholphin.ui.cards.DiscoverPersonRow
 import com.github.damontecres.wholphin.ui.cards.ItemRow
+import com.github.damontecres.wholphin.ui.cards.PersonCard
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleOverview
 import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
+import com.github.damontecres.wholphin.ui.detail.title.TitleRowName
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
 import com.github.damontecres.wholphin.ui.detail.title.TitleTextLink
+import com.github.damontecres.wholphin.ui.discover.RequestPoster
 import com.github.damontecres.wholphin.ui.discover.WishList
 import com.github.damontecres.wholphin.ui.discover.WishListViewModel
 import com.github.damontecres.wholphin.ui.discover.rememberCanRequestFor
 import com.github.damontecres.wholphin.ui.discover.rememberRequestFor
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlin.math.roundToInt
 
 /**
@@ -330,11 +339,39 @@ fun RequestTitlePage(
             if (similar.isNotEmpty() || recommended.isNotEmpty()) {
                 add(
                     TitleTab("More to ask for") { scope ->
-                        val seen = mutableSetOf<String>()
-                        val alike = similar.filter { seen.add("${it.type}-${it.id}") }
-                        val second = recommended.filter { seen.add("${it.type}-${it.id}") }
+                        val (alike, second) =
+                            remember(similar, recommended) {
+                                val seen = mutableSetOf<String>()
+                                similar.filter { seen.add("${it.type}-${it.id}") } to recommended.filter { seen.add("${it.type}-${it.id}") }
+                            }
+                        val both = alike.isNotEmpty() && second.isNotEmpty()
                         listOf("More like this" to alike, "Recommended" to second).forEach { (name, list) ->
-                            if (list.isNotEmpty()) {
+                            if (list.isEmpty()) return@forEach
+                            if (scope.wide) {
+                                // Ben 2026-12-09 ("the rows were cut off"): the big Requests cards were taller than the
+                                // room a tab has on TV. The same small posters as every other title page fit whole, and
+                                // each row scrolls into view as one block (its name included).
+                                Column(Modifier.fillMaxWidth().scrollAsOneBlock().padding(top = 2.dp, bottom = 14.dp)) {
+                                    if (both) TitleRowName(name, scope)
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = scope.side),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        items(list, key = { "${it.type}-${it.id}" }) { item ->
+                                            RequestPoster(
+                                                item = item,
+                                                width = 96.dp,
+                                                showName = false,
+                                                subtitle = null,
+                                                cornerNote = null,
+                                                onClick = { onClickItem(item) },
+                                                onLongClick = {},
+                                                onFocus = {},
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
                                 ItemRow(
                                     title = name,
                                     items = list,
@@ -360,11 +397,32 @@ fun RequestTitlePage(
             if (people.isNotEmpty()) {
                 add(
                     TitleTab("Cast") { scope ->
-                        DiscoverPersonRow(
-                            people = people,
-                            onClick = onClickPerson,
-                            modifier = Modifier.padding(start = scope.side),
-                        )
+                        if (scope.wide) {
+                            // The same fix for Cast: one row of faces that fits the tab's room (no second "People" name)
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = scope.side, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.fillMaxWidth().scrollAsOneBlock(),
+                            ) {
+                                items(people, key = { "${it.type}-${it.id}" }) { person ->
+                                    PersonCard(
+                                        name = person.title,
+                                        role = person.subtitle,
+                                        imageUrl = person.posterUrl,
+                                        favorite = false,
+                                        onClick = { onClickPerson(person) },
+                                        onLongClick = {},
+                                        modifier = Modifier.width(100.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            DiscoverPersonRow(
+                                people = people,
+                                onClick = onClickPerson,
+                                modifier = Modifier.padding(start = scope.side),
+                            )
+                        }
                     },
                 )
             }
