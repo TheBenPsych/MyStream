@@ -40,7 +40,8 @@ object ClickedEpisode {
                 ).joinToString(" · ")
             }
         if (where.isBlank()) return null
-        return (if (isPartWay(episode)) "Resume " else "Play ") + where
+        // A saved spot means Resume, also on an episode marked watched that you went back to (Ben 2026-12-09)
+        return (if ((episode.userData?.playbackPositionTicks ?: 0L) > 0L) "Resume " else "Play ") + where
     }
 
     internal fun clear() = synchronized(clicked) { clicked.clear() }

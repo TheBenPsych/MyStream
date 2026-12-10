@@ -142,6 +142,13 @@ object NextEpisode {
                 },
             )
         if (eps.isEmpty()) return null
+        // Ben 2026-12-09 (didn't resume): the episode played most recently, stopped part way, is where you are,
+        // whatever is marked watched around it (one you went back to stays "watched" while it has a saved spot)
+        val latest =
+            eps
+                .filter { it.userData?.lastPlayedDate != null }
+                .maxWithOrNull(compareBy { it.userData?.lastPlayedDate })
+        if (latest != null && (latest.userData?.playbackPositionTicks ?: 0L) > 0L) return latest
         val lastWatched = eps.indexOfLast { it.userData?.played == true }
         rewatchIndex(eps, lastWatched)?.let { at ->
             val current = eps[at]
