@@ -627,6 +627,7 @@ fun DestinationContent(
             SearchPage(
                 initialQuery = destination.query,
                 userPreferences = preferences,
+                requests = destination.requests,
                 modifier = modifier,
             )
         }

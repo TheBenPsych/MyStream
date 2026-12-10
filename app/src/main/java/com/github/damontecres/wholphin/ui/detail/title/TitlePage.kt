@@ -83,6 +83,7 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.ImageType
 
 /*
@@ -519,10 +520,18 @@ private fun WideTitlePage(
                     if (section != null && !section.scrolls) {
                         Box(Modifier.fillMaxSize()) { section.content(TitleTabScope(side = side, wide = true)) }
                     } else {
+                        // Ben 2026-12-09 ("I couldn't scroll back up to see the details description"): going down a
+                        // tab scrolled its words away, and Up only went back as far as the first thing you can press,
+                        // so the story above it stayed hidden. Leaving the tab's content (Up to the tab line) now
+                        // puts it back at its top.
+                        val bodyScroll = rememberScrollState()
+                        val bodyScope = androidx.compose.runtime.rememberCoroutineScope()
                         Column(
                             Modifier
                                 .fillMaxSize()
-                                .verticalScroll(rememberScrollState()),
+                                .onFocusChanged {
+                                    if (!it.hasFocus && bodyScroll.value > 0) bodyScope.launch { bodyScroll.animateScrollTo(0) }
+                                }.verticalScroll(bodyScroll),
                         ) {
                             section?.content?.invoke(TitleTabScope(side = side, wide = true))
                         }

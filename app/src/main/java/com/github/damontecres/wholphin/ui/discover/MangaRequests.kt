@@ -267,7 +267,6 @@ fun MangaShelf(
             }
         }
     }
-    OnRequestsSearch { searchOpen = true }
     if (isTv && searchOpen) {
         BackHandler { searchOpen = false }
         searchList(Modifier.fillMaxSize().padding(top = top))
@@ -427,7 +426,7 @@ fun MangaShelf(
                                         RequestsChip("Waiting for you", false, { picked = PICK_WAITING }, count = r.waiting.size)
                                     }
                                 }
-                                if (isTv) item(key = "m-search") { RequestsChip("Search any manga", false, { searchOpen = true }) }
+                                if (isTv) item(key = "m-search") { RequestsChip("Search any manga", false, RequestsSearch::ask) }
                             }
                         }
                     }

@@ -517,7 +517,6 @@ private fun MusicShelfContent(
             )
         }
     val waitingLines = waiting.map { r -> r.toAskLine(showWho = true, onAnswer = { yes -> viewModel.answer(r, yes) }) }
-    OnRequestsSearch { searchOpen = true }
     if (mode != null) {
         BackHandler { mode = null }
         Column(Modifier.fillMaxSize().padding(top = top)) {

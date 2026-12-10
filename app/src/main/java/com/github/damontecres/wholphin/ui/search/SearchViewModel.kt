@@ -194,6 +194,74 @@ class SearchViewModel
             return list
         }
 
+        /** Steady Search: opened from Requests, so books and manga to ask for are searched too */
+        var requestsMode = false
+
+        private val _readAsk = MutableStateFlow<List<SearchReadAsk>>(emptyList())
+
+        /** Books and manga found in Tower's catalogues (Requests search only) */
+        val readAsk: StateFlow<List<SearchReadAsk>> = _readAsk
+
+        private fun searchReadAsk(query: String?) {
+            val q = query?.trim().orEmpty()
+            if (!requestsMode || q.length < 2 || KidsMode.isActive) {
+                _readAsk.value = emptyList()
+                return
+            }
+            // Each catalogue answers by itself, so a slow or missing one never holds the other back
+            searchJobs +=
+                viewModelScope.launchIO {
+                    val found =
+                        try {
+                            bookShelf.search(q).take(READ_ASK_MAX).map {
+                                SearchReadAsk(false, it.key, it.name, it.author, it.year, it.cover, it.asked, it.have)
+                            }
+                        } catch (ex: CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            if (!ex.isCancellation()) Timber.w(ex, "Search: book catalogue")
+                            emptyList()
+                        }
+                    if (currentQuery?.trim() == q) _readAsk.update { old -> old.filter { it.manga } + found }
+                }
+            searchJobs +=
+                viewModelScope.launchIO {
+                    val found =
+                        try {
+                            bookShelf.mangaSearch(q).take(READ_ASK_MAX).map {
+                                SearchReadAsk(true, it.key, it.name, it.author, it.year, it.cover, it.asked, it.have)
+                            }
+                        } catch (ex: CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            if (!ex.isCancellation()) Timber.w(ex, "Search: manga catalogue")
+                            emptyList()
+                        }
+                    if (currentQuery?.trim() == q) _readAsk.update { old -> old.filter { !it.manga } + found }
+                }
+        }
+
+        /** A book or manga from the Requests search: its page on Glowfin when it's here, its Requests page when not */
+        fun openReadAsk(item: SearchReadAsk) {
+            val have = item.have
+            when {
+                have != null -> {
+                    navigationManager.navigateTo(Destination.BookTitle(have))
+                }
+
+                item.manga -> {
+                    item.id
+                        .removePrefix("al:")
+                        .toIntOrNull()
+                        ?.let { navigationManager.navigateTo(Destination.MangaAbout(it, item.title)) }
+                }
+
+                else -> {
+                    navigationManager.navigateTo(Destination.BookAbout(item.id, item.title, item.author))
+                }
+            }
+        }
+
         private val _musicAsk = MutableStateFlow<List<SearchMusicAsk>>(emptyList())
 
         /** Benflix: songs and albums that aren't on Benflix yet, for the Ask for it door (every profile but Kids) */
@@ -479,8 +547,11 @@ class SearchViewModel
                 }
                 searchSeerr(query, keepShowing)
                 searchMusicAsk(query)
+                if (!keepShowing) _readAsk.value = emptyList()
+                searchReadAsk(query)
             } else {
                 _musicAsk.value = emptyList()
+                _readAsk.value = emptyList()
                 _state.update {
                     it.copy(
                         results =
@@ -1177,6 +1248,23 @@ private fun suggestionRank(
         name.startsWith(q) -> 1
         else -> 2
     }
+
+/** A book or manga in the Requests search ([have]: its id on Glowfin when it's already here) */
+data class SearchReadAsk(
+    val manga: Boolean,
+    val id: String,
+    val title: String,
+    val author: String,
+    val year: Int?,
+    val cover: String?,
+    val asked: String?,
+    val have: String?,
+) {
+    val key get() = (if (manga) "manga-" else "book-") + id
+}
+
+/** Most books, and most manga, in the Requests search */
+private const val READ_ASK_MAX = 30
 
 /** A song or album from the music catalogue that can be asked for from search */
 data class SearchMusicAsk(

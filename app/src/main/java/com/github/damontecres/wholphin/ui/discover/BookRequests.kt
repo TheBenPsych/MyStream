@@ -291,7 +291,6 @@ fun BooksShelf(
         r.waiting.map { b ->
             b.toAskLine(showWho = true, onOpen = null, onAnswer = { yes -> viewModel.answer(b, yes) })
         }
-    OnRequestsSearch { searchOpen = true }
     val notes: @Composable () -> Unit = {
         (note ?: shelvesNote)?.let {
             Text(

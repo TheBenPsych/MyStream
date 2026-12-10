@@ -258,65 +258,37 @@ fun ActiveFilterChip(
 /**
  * Search box on the Requests page.
  *
- * Phones type as soon as you tap it. On TV it can be passed over with the remote without the keyboard
- * popping up: press OK on it to start typing, Back to put the keyboard away.
+ * Steady Search (Ben 2026-12-09): it's a button now. Tapping it opens the one search page (full screen, no tabs over
+ * it), which finds movies, shows, anime, music, books and manga together. Every tab's own little search is gone.
  */
 @Composable
 fun RequestsSearchBox(
-    query: String,
-    onQuery: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") query: String,
+    @Suppress("UNUSED_PARAMETER") onQuery: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search any movie or show to ask for",
+    @Suppress("UNUSED_PARAMETER") placeholder: String = "",
 ) {
-    val isTv = rememberIsTv()
-    val keyboardController = LocalSoftwareKeyboardController.current
-    var typing by remember { mutableStateOf(false) }
-    var focused by remember { mutableStateOf(false) }
-    BackHandler(isTv && focused && typing) {
-        typing = false
-        keyboardController?.hide()
-    }
-    OutlinedTextField(
-        value = query,
-        onValueChange = {
-            typing = true
-            onQuery(it)
-        },
-        singleLine = true,
-        readOnly = isTv && !typing,
-        placeholder = { androidx.compose.material3.Text(placeholder) },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = Color.White,
-                unfocusedBorderColor = Color(0xFF3F3F46),
-                focusedContainerColor = PANEL,
-                unfocusedContainerColor = PANEL,
-                cursorColor = RED,
-            ),
-        shape = BenflixShapes.Card,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .onFocusChanged {
-                    focused = it.isFocused
-                    if (!it.isFocused) typing = false
-                }.onPreviewKeyEvent { event ->
-                    val ok = event.key == Key.DirectionCenter || event.key == Key.Enter
-                    if (isTv && ok && !typing && event.type == KeyEventType.KeyUp) {
-                        typing = true
-                        keyboardController?.show()
-                        true
-                    } else {
-                        false
-                    }
-                },
-    )
+                .height(48.dp)
+                .clip(BenflixShapes.Card)
+                .background(PANEL)
+                .clickable(onClick = RequestsSearch::ask)
+                .padding(horizontal = 16.dp),
+    ) {
+        Text(
+            text = "Search everything you can ask for",
+            color = BenflixColors.Muted,
+            fontSize = BenflixType.body,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** Hold OK (or long-press) on a card: Ask for it, More info, Hide this */

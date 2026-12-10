@@ -137,7 +137,10 @@ B.route(/^\/search/, async (m, nav) => {
     const gl = (games || []).filter((g) => g.name.toLowerCase().includes(t.toLowerCase()));
     // Closest name first
     const score = (n) => { n = (n || "").toLowerCase(); const s = t.toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : n.includes(" " + s) ? 2 : 3; };
-    [movies, shows].forEach((l) => l.sort((a, b) => score(a.Name) - score(b.Name)));
+    // Steady Search (Ben 2026-12-09): names just as close go in the order they came out, so a film series reads
+    // first to last
+    const inOrder = (a, b) => score(a.Name) - score(b.Name) || (a.ProductionYear || 9999) - (b.ProductionYear || 9999);
+    [movies, shows].forEach((l) => l.sort(inOrder));
     const best = [...movies, ...shows].sort((a, b) => score(a.Name) - score(b.Name))[0];
     // Nothing has what was typed in its name: the matches are close spellings, so offer the closest one
     const low = t.toLowerCase();
@@ -208,7 +211,10 @@ B.route(/^\/search/, async (m, nav) => {
     const anime = (x) => /anime/i.test(x.Path || "") || (x.Genres || []).some((g) => /^anime$/i.test(g));
     const mv = withWords(movies, "Movie"), sh = withWords(shows, "Series");
     // Ben 2026-11-18: one row per kind, always in this order. Movies and shows to ask for sit above music to ask for
+    // Steady Search: the closest movies and shows together, first (only when there are several)
+    const bestList = [...movies, ...shows].filter((x) => score(x.Name) < 3).sort(inOrder).slice(0, 20);
     const rows = [
+      [{ name: "Best matches", color: "#9AA0AE", quiet: true, best: true }, bestList.length >= 2 ? bestList.map(itemLine) : []],
       [DOORS.movies, mv.filter((x) => !anime(x)).map(itemLine)],
       [DOORS.shows, sh.filter((x) => !anime(x)).map(itemLine)],
       [{ name: "Anime", color: DOORS.shows.color, quiet: true }, [...sh, ...mv].filter(anime).map(itemLine)],
@@ -237,10 +243,12 @@ B.route(/^\/search/, async (m, nav) => {
     // The kind pills beside the box (both Ask for it rows share one)
     const pillOf = (d) => (isAsk(d) ? "Ask for it" : d[0].name);
     const kinds = [];
-    full.forEach((d) => { const k = kinds.find((x) => x.k === pillOf(d)); if (k) k.n += d[1].length; else kinds.push({ k: pillOf(d), n: d[1].length }); });
+    full.filter((d) => !d[0].best).forEach((d) => { const k = kinds.find((x) => x.k === pillOf(d)); if (k) k.n += d[1].length; else kinds.push({ k: pillOf(d), n: d[1].length }); });
     if (kind && !kinds.some((x) => x.k === kind)) kind = null;
     $("#skinds").innerHTML = kinds.length > 1 ? [`<a href="#" data-kind="" class="${kind ? "" : "on"}">Everything</a>`, ...kinds.map((x) => `<a href="#" data-kind="${esc(x.k)}" class="${kind === x.k ? "on" : ""}">${esc(x.k)} ${x.n}</a>`)].join("") : "";
-    const MAX = 10;
+    // Steady Search (Ben 2026-12-09): a row shows everything it found (it used to stop at 10 with the rest behind
+    // See all, which hid titles)
+    const MAX = Infinity;
     const row = ([door, list]) => `<section class="rowx srow${/^Ask for it/.test(door.name) ? " sx-askrow" : ""}" data-n="${esc(door.name)}" data-k="${esc(/^Ask for it/.test(door.name) ? "Ask for it" : door.name)}" style="--c:${/^Ask for it/.test(door.name) ? "#F2B33D" : door.color}"${kind && kind !== (/^Ask for it/.test(door.name) ? "Ask for it" : door.name) ? " hidden" : ""}><h3><i class="bar"></i>${esc(door.name)} <small class="dim">${list.length}</small>${list.length > MAX ? `<button class="more" data-seeall="${esc(door.name)}">See all ›</button>` : ""}</h3>
       <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>
       <div class="strip">${list.slice(0, MAX).map((x) => x.c).join("")}${list.length > MAX ? `<button class="poster see" data-seeall="${esc(door.name)}">See all<small class="sx-n">${list.length}</small></button>` : ""}</div>
@@ -316,7 +324,7 @@ B.route(/^\/search/, async (m, nav) => {
     if (e.target.closest("[data-browse]")) { browse(); return; }
     if (e.target.closest("[data-unbrowse]")) { before(); return; }
     const r = e.target.closest("[data-recent]");
-    if (r) { box.value = r.dataset.recent; run(box.value); return; }
+    if (r) { box.value = r.dataset.recent; history.replaceState(null, "", "#/search?q=" + enc(box.value)); run(box.value); return; }
     const un = e.target.closest("[data-unrecent]");
     if (un) { store(recentKey(), JSON.stringify(loadJson(recentKey(), []).filter((x) => x !== un.dataset.unrecent))); before(); return; }
     if (e.target.closest("[data-clearrecent]")) { store(recentKey(), JSON.stringify([])); before(); return; }

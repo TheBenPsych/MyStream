@@ -473,12 +473,16 @@ B.route(/^\/requests/, async (m, nav) => {
     $("#rows").innerHTML = `<div class="wrap"><div class="note">Requests aren't set up for ${esc(B.me.name)} yet. ${B.me.admin ? "Check the Jellyfin Enhanced plugin's Seerr settings in Jellyfin's Dashboard." : "Ask Ben to turn them on for you."}</div></div>`;
     return;
   }
+  // Steady Search (Ben 2026-12-09): titles already on Glowfin show too, with their "On Glowfin" label (before, a
+  // title you own just said "Nothing found. Check the spelling"). Only the newest words' answer is ever drawn.
+  let searchSeq = 0;
   const search = async (text) => {
+    const my = ++searchSeq;
     if (!text.trim()) return drawRows();
     $("#rows").innerHTML = B.spinner("rows");
     const [r] = await Promise.all([B.seerrSearch(text).catch(() => ({ results: [] })), B.libTmdb().catch(() => null)]);
-    if (!B.alive(nav)) return;
-    const res = (r.results || []).filter((x) => (x.mediaType === "movie" || x.mediaType === "tv") && !onBenflix(x));
+    if (!B.alive(nav) || my !== searchSeq) return;
+    const res = (r.results || []).filter((x) => x.mediaType === "movie" || x.mediaType === "tv");
     const mv = res.filter((x) => x.mediaType === "movie" && !isAnime(x)), tv = res.filter((x) => x.mediaType === "tv" && !isAnime(x)), an = res.filter(isAnime);
     const people = (r.results || []).filter((x) => x.mediaType === "person");
     $("#rows").innerHTML = [B.row("Movies", mv.map(B.askCard)), B.row("Shows", tv.map(B.askCard)), B.row("Anime", an.map(B.askCard)),
