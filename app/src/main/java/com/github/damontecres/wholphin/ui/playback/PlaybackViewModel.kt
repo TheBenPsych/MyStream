@@ -46,6 +46,7 @@ import com.github.damontecres.wholphin.services.BenflixKidsLog
 import com.github.damontecres.wholphin.services.BenflixMobileData
 import com.github.damontecres.wholphin.services.BenflixScreenTime
 import com.github.damontecres.wholphin.services.BenflixSkipsService
+import com.github.damontecres.wholphin.services.CreditsEnd
 import com.github.damontecres.wholphin.services.DatePlayedService
 import com.github.damontecres.wholphin.services.DeviceProfileService
 import com.github.damontecres.wholphin.services.DisplayPreferencesService
@@ -1957,12 +1958,22 @@ class PlaybackViewModel
                                     player.currentPosition.milliseconds.inWholeTicks to
                                         (if (d > 0) d.milliseconds.inWholeTicks else 0L)
                                 }
+                            // Glowfin (Ben 2026-12-10): the credits stop where the video's own next chapter
+                            // starts, so a scene after them is never skipped (see CreditsEnd)
+                            val fileChapters =
+                                CreditsEnd.fileChapters(
+                                    state.value.currentMediaInfo.chapters
+                                        .sortedBy { it.position }
+                                        .map { it.position.inWholeTicks to it.name },
+                                    SEGMENT_CHAPTER_NAMES,
+                                )
+                            val tidied = CreditsEnd.clampToChapters(BenflixSkipsService.tidy(segments, lengthTicks), fileChapters)
                             if (!towerPending && !segmentChaptersDone && lengthTicks > 0) {
                                 segmentChaptersDone = true
                                 val made =
                                     SegmentChapters.from(
                                         itemId,
-                                        BenflixSkipsService.tidy(segments, lengthTicks),
+                                        tidied,
                                         lengthTicks,
                                     )
                                 if (made.size >= 2) {
@@ -1980,8 +1991,7 @@ class PlaybackViewModel
                             // Benflix (A1): tell the activity listener where the end credits start, so
                             // stopping during them counts as watched (tidy keeps credits in the last quarter)
                             if (!towerPending && lengthTicks > 0) {
-                                BenflixSkipsService
-                                    .tidy(segments, lengthTicks)
+                                tidied
                                     .filter { it.type == MediaSegmentType.OUTRO && it.itemId == itemId }
                                     .minOfOrNull { it.startTicks }
                                     ?.let { startTicks ->
@@ -1991,8 +2001,7 @@ class PlaybackViewModel
                             }
                             // Benflix: an intro is never "Skip credits" (credits only near the end)
                             val currentSegment =
-                                BenflixSkipsService
-                                    .tidy(segments, lengthTicks)
+                                tidied
                                     .firstOrNull {
                                         it.type != MediaSegmentType.UNKNOWN && currentTicks >= it.startTicks && currentTicks < it.endTicks
                                     }
@@ -2012,13 +2021,19 @@ class PlaybackViewModel
                                     )
                                 }
                                 val state = state.value
-                                if (currentSegment.type == MediaSegmentType.OUTRO) outroReached = true
+                                // Glowfin (Ben 2026-12-10): credits with a scene after them aren't the end of
+                                // the episode, so nothing offers the next one while they roll
+                                val sceneAfter =
+                                    currentSegment.type == MediaSegmentType.OUTRO &&
+                                        CreditsEnd.hasContentAfter(currentSegment, lengthTicks)
+                                if (currentSegment.type == MediaSegmentType.OUTRO && !sceneAfter) outroReached = true
 
                                 if (currentSegment.type == MediaSegmentType.OUTRO && hasAfterCreditsScene) {
                                     // Benflix: there's a scene after the credits, so let the credits play
                                     creditsReached = true
                                     mutableState.update { it.copy(currentSegment = null) }
                                 } else if (currentSegment.type == MediaSegmentType.OUTRO &&
+                                    !sceneAfter &&
                                     !alwaysSkipsOutro() &&
                                     prefs.showNextUpWhen == ShowNextUpWhen.DURING_CREDITS &&
                                     state.hasNext &&
