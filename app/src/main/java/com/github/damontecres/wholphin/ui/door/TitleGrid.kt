@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +43,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -528,13 +532,21 @@ private fun ToolWord(
     }
 }
 
-/** Calm M3: Search is a word with the search icon, not a box; it opens the same keyboard */
+/**
+ * Calm M3: Search is a word with the search icon, not a box; it opens the same keyboard.
+ * Ben 2026-12-10: scrolling onto Search with the remote must never pop the keyboard up. Until OK is pressed (or it is
+ * tapped on a phone) Search is a plain button; only then does the typing box take its place and ask for the keyboard.
+ * When the remote moves away from the box it turns back into the button.
+ */
 @Composable
 private fun SearchWord(
     value: String,
     onValueChange: (String) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val boxFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val shape = BenflixShapes.Pill
     val ink =
         if (focused) {
@@ -544,39 +556,88 @@ private fun SearchWord(
         } else {
             BenflixColors.Soft
         }
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = TextStyle(fontFamily = BenflixFont, color = ink, fontSize = BenflixType.small, fontWeight = FontWeight.Medium),
-        cursorBrush = SolidColor(ink),
-        modifier =
-            Modifier
-                .width(if (focused || value.isNotEmpty()) 190.dp else 110.dp)
-                .onFocusChanged { focused = it.isFocused }
-                .background(if (focused) BenflixColors.FocusFill else Color.Transparent, shape),
-        decorationBox = { inner ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                GlowfinIconImage(GlowfinIcon.SEARCH, color = ink, size = 15.dp)
-                Box {
-                    if (value.isEmpty()) {
-                        Text(
-                            "Search",
-                            color = ink,
-                            fontSize = BenflixType.small,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    inner()
+    val width = if (focused || value.isNotEmpty()) 190.dp else 110.dp
+    val words: @Composable (inner: @Composable () -> Unit) -> Unit = { inner ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            GlowfinIconImage(GlowfinIcon.SEARCH, color = ink, size = 15.dp)
+            Box {
+                if (value.isEmpty()) {
+                    Text(
+                        "Search",
+                        color = ink,
+                        fontSize = BenflixType.small,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                inner()
+            }
+        }
+    }
+    if (!editing) {
+        Surface(
+            onClick = { editing = true },
+            shape = ClickableSurfaceDefaults.shape(shape),
+            colors =
+                ClickableSurfaceDefaults.colors(
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = BenflixColors.FocusFill,
+                    pressedContainerColor = BenflixColors.FocusFill,
+                ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            modifier =
+                Modifier
+                    .width(width)
+                    .onFocusChanged { focused = it.isFocused },
+        ) {
+            words {
+                if (value.isNotEmpty()) {
+                    Text(
+                        value,
+                        color = ink,
+                        fontFamily = BenflixFont,
+                        fontSize = BenflixType.small,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-        },
-    )
+        }
+    } else {
+        var hadFocus by remember { mutableStateOf(false) }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(fontFamily = BenflixFont, color = ink, fontSize = BenflixType.small, fontWeight = FontWeight.Medium),
+            cursorBrush = SolidColor(ink),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+            modifier =
+                Modifier
+                    .width(width)
+                    .focusRequester(boxFocus)
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        if (it.isFocused) {
+                            hadFocus = true
+                        } else if (hadFocus) {
+                            // the remote (or a tap elsewhere) left the box: back to the quiet button
+                            editing = false
+                        }
+                    }.background(if (focused) BenflixColors.FocusFill else Color.Transparent, shape),
+            decorationBox = { inner -> words(inner) },
+        )
+        LaunchedEffect(Unit) {
+            boxFocus.tryRequestFocus()
+            keyboard?.show()
+        }
+    }
 }
 
 /** Calm M3: one letter down the right edge; the remote turns it white */
