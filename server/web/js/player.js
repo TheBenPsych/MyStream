@@ -550,7 +550,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   v.addEventListener("waiting", () => {
     msg("Loading…");
     stopWaitTimers();
-    waitTimers.push(setTimeout(() => { if (!stopped && !v.paused) msg(method === "Transcode" ? "Tower is still converting this…" : "Still waiting on Tower…"); }, 5000));
+    waitTimers.push(setTimeout(() => { if (!stopped && !v.paused && v.readyState < 3) msg(method === "Transcode" ? "Tower is still converting this…" : "Still waiting on Tower…"); }, 5000));
     waitTimers.push(setTimeout(() => {
       if (stopped || v.paused || v.readyState >= 3 || method === "Transcode" || switchedOnce) return;
       switchedOnce = true;

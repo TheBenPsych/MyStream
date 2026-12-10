@@ -64,4 +64,27 @@ class TestPlaybackStuck {
         )
         Assert.assertEquals("Waiting on the channel", stuckWords(6_000, 0, false, live = true, converted = false)?.first)
     }
+
+    @Test
+    fun `A new load after the picture moved starts the clock over`() {
+        // Seen loading at 3 s, played from 4 s, loading again from 8.5 s: the look at 9 s is a half second wait
+        Assert.assertEquals(8_500L, loadingStartedAt(previous = 3_000, bufferingSince = 8_500, lastSeekAt = 0, now = 9_000))
+    }
+
+    @Test
+    fun `The same load keeps its start`() {
+        Assert.assertEquals(3_000L, loadingStartedAt(previous = 3_000, bufferingSince = 2_000, lastSeekAt = 0, now = 9_000))
+        Assert.assertEquals(3_000L, loadingStartedAt(previous = 3_000, bufferingSince = 3_000, lastSeekAt = 0, now = 9_000))
+    }
+
+    @Test
+    fun `The first look counts from the real start, or now when the player didn't say`() {
+        Assert.assertEquals(1_000L, loadingStartedAt(previous = 0, bufferingSince = 1_000, lastSeekAt = 0, now = 3_000))
+        Assert.assertEquals(3_000L, loadingStartedAt(previous = 0, bufferingSince = 0, lastSeekAt = 0, now = 3_000))
+    }
+
+    @Test
+    fun `Skipping starts the wait again`() {
+        Assert.assertEquals(7_000L, loadingStartedAt(previous = 3_000, bufferingSince = 3_000, lastSeekAt = 7_000, now = 9_000))
+    }
 }

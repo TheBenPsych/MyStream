@@ -120,6 +120,28 @@ fun stuckWords(
         }
     }
 
+/**
+ * Pure decision, so it can be unit tested: when the load the player is in right now began.
+ *
+ * @param previous what the last look decided (0 when the last look wasn't loading, or it's a new video)
+ * @param bufferingSince when the player last started loading, from its own report (0 when it didn't say)
+ * @param lastSeekAt when the person last skipped (skipping around starts the wait again)
+ * @param now the time of this look
+ */
+fun loadingStartedAt(
+    previous: Long,
+    bufferingSince: Long,
+    lastSeekAt: Long,
+    now: Long,
+): Long {
+    var since = if (previous == 0L) now else previous
+    // The player started loading again after the last look: a new wait, so the clock starts over. When this
+    // look is the first to see the load, it counts from when the load really began
+    if (bufferingSince in 1..now && (previous == 0L || bufferingSince > previous)) since = bufferingSince
+    if (lastSeekAt in (since + 1)..now) since = lastSeekAt
+    return since
+}
+
 /** Where the player's own worker is right now (it is the one that talks to the TV's decoder) */
 @OptIn(UnstableApi::class)
 private fun playbackThreadStack(player: ExoPlayer): Array<StackTraceElement> =
@@ -157,9 +179,11 @@ internal fun PlaybackViewModel.watchForStuckPlayer(): Job =
                 loadingSince = 0L
                 decoderLooks = 0
             }
-            if (loadingSince == 0L) loadingSince = now
-            // Skipping around starts the wait again
-            if (lastSeekAt > loadingSince) loadingSince = lastSeekAt
+            // Glowfin (Ben 2026-12-10): the wait is timed from when this load really began (the player says so the
+            // moment it starts loading), not from an earlier look. Before, a short load, then a second or two of
+            // picture, then another short load between two looks counted as one long wait, so "Still waiting on
+            // Tower" popped up as the video started, and the 15 second switch could fire after a few seconds
+            loadingSince = loadingStartedAt(loadingSince, bufferingSince, lastSeekAt, now)
             val stack = playbackThreadStack(exo)
             decoderLooks = if (inDecoder(stack)) decoderLooks + 1 else 0
             val live = playback.item.type == BaseItemKind.TV_CHANNEL
