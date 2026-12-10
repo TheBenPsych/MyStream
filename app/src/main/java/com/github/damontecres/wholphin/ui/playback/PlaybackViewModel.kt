@@ -412,6 +412,8 @@ class PlaybackViewModel
         }
 
         internal fun configurePlayer() {
+            // A new player starts with a fresh loading clock (an old player's wait isn't this one's)
+            bufferingSince = 0L
             player.addListener(this)
             (player as? ExoPlayer)?.addAnalyticsListener(this)
             subscribeToWebSocket()
@@ -1625,6 +1627,9 @@ class PlaybackViewModel
         @Volatile internal var startPositionMs = 0L
 
         @Volatile internal var lastSeekAt = 0L
+
+        /** Glowfin: when the player last started loading (0 while it isn't), so waits are timed from their real start */
+        @Volatile internal var bufferingSince = 0L
         internal val bufferTimes by lazy { ArrayDeque<Long>() }
 
         @Volatile internal var stutterOffered = false

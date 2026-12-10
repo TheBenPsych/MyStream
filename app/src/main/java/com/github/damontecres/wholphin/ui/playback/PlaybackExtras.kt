@@ -183,6 +183,7 @@ internal fun PlaybackViewModel.benflixStartChecks(
     // Benflix (Ben, 2026-11-18): the picture checker only runs when "Picture stutters" is pressed
     pictureWatchdog.cancel()
     firstReadyAt = 0L
+    bufferingSince = 0L
     AutoProblems.nowPlaying = item.name ?: ""
     startPositionMs = positionMs.coerceAtLeast(0L)
     bufferTimes.clear()
@@ -459,6 +460,12 @@ internal fun PlaybackViewModel.trackBuffering(playbackState: Int) {
         ready = playbackState == Player.STATE_READY,
         loading = playbackState == Player.STATE_BUFFERING,
     )
+    // Glowfin (Ben 2026-12-10): the stuck watcher times "Still waiting on Tower" from here
+    if (playbackState == Player.STATE_BUFFERING) {
+        if (bufferingSince == 0L) bufferingSince = now
+    } else {
+        bufferingSince = 0L
+    }
     if (playbackState == Player.STATE_READY && firstReadyAt == 0L) {
         firstReadyAt = now
         busyJob?.cancel()
