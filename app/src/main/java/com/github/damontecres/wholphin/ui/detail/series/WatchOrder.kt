@@ -422,10 +422,10 @@ fun WatchOrderSection(
     val shown = remember(all, everything) { if (everything) all.pieces else all.pieces.filter { it.tag != "skip" } }
     val openAt = remember(all, shown) { shown.indexOf(all.pieces.getOrNull(all.open)).coerceAtLeast(0) }
     val toAsk = viewModel.storyToAsk(all)
+    // Ben 2026-12-10: a line opens its title; one not on Glowfin opens its Requests page (Kids' missing lines stay put)
     val onPress: (FranchisePiece) -> Unit = { p ->
         when {
             p.itemId != null -> viewModel.open(p)
-            // Kids can't use Requests, so their missing lines stay put
             all.canGet && viewModel.openRequest(p) -> Unit
             all.canGet && p.canAsk -> viewModel.ask(p)
         }
