@@ -2420,7 +2420,11 @@ class PlaybackViewModel
                     // (a trailer letting go of it), and trying again plays it straight. Going to the server
                     // instead meant Tower converted it, and the converted copy can skip a frame every few
                     // seconds for the whole episode (Ben, BBT S7E3, 2026-11-18).
-                    if (it.playMethod == PlayMethod.DIRECT_PLAY && directRetryFor != itemNow) {
+                    // Glowfin (2026-12-10, One Pace S18 E16): not when the file itself is damaged there. Reading it
+                    // again the same way only fails at the same spot again (it did, 6 seconds later)
+                    if (it.playMethod == PlayMethod.DIRECT_PLAY && directRetryFor != itemNow &&
+                        error.errorCode != PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                    ) {
                         directRetryFor = itemNow
                         Timber.w(error, "Direct play failed, trying direct play once more")
                         PreviewPlayers.freeAll()

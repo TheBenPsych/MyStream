@@ -97,9 +97,12 @@ fun stuckWords(
     waitingOnDecoder: Boolean,
     live: Boolean,
     converted: Boolean,
+    started: Boolean = true,
 ): Pair<String, String?>? =
     when {
-        loadingForMs < STUCK_SAY_WHY_MS -> {
+        // Glowfin (Ben 2026-12-10, "Still waiting on Tower" pretty quick after pressing play): the very first load of
+        // a video includes Tower opening the file (and finding the resume spot), so it gets a little longer
+        loadingForMs < (if (started) STUCK_SAY_WHY_MS else STUCK_SAY_WHY_START_MS) -> {
             null
         }
 
@@ -195,6 +198,7 @@ internal fun PlaybackViewModel.watchForStuckPlayer(): Job =
                     waitingOnDecoder = decoderLooks > 0,
                     live = live,
                     converted = converted,
+                    started = firstReadyAt != 0L,
                 )?.let { (title, message) ->
                     saidWhyAt = loadingSince
                     // "busy" notes go away by themselves as soon as the picture moves again
@@ -297,6 +301,9 @@ private fun PlaybackViewModel.onStuckPlayer(
 
 /** Loading this long, the player says what it is waiting on (P1) */
 internal const val STUCK_SAY_WHY_MS = 5_000L
+
+/** The same for a video's very first load, before any picture (Tower is still opening the file) */
+internal const val STUCK_SAY_WHY_START_MS = 8_000L
 
 /** Loading this long without a break gets an answer: Tower's converted copy, or a new player (P1, was 20 s) */
 internal const val STUCK_AFTER_MS = 15_000L
