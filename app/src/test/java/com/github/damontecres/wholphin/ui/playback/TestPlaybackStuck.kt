@@ -66,6 +66,15 @@ class TestPlaybackStuck {
     }
 
     @Test
+    fun `A video's first load gets 8 seconds before anything is said`() {
+        Assert.assertNull(stuckWords(6_000, 0, false, live = false, converted = false, started = false))
+        Assert.assertEquals(
+            "Still waiting on Tower",
+            stuckWords(9_000, 0, false, live = false, converted = false, started = false)?.first,
+        )
+    }
+
+    @Test
     fun `A new load after the picture moved starts the clock over`() {
         // Seen loading at 3 s, played from 4 s, loading again from 8.5 s: the look at 9 s is a half second wait
         Assert.assertEquals(8_500L, loadingStartedAt(previous = 3_000, bufferingSince = 8_500, lastSeekAt = 0, now = 9_000))

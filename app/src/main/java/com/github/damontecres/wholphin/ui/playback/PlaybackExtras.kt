@@ -34,6 +34,7 @@ import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.RemoteSubtitleInfo
 import org.jellyfin.sdk.model.api.SubtitlePlaybackMode
 import org.jellyfin.sdk.model.api.request.GetEpisodesRequest
@@ -487,10 +488,18 @@ internal fun PlaybackViewModel.trackBuffering(playbackState: Int) {
         )
     if (actual <= 1_000_000L) return
     stutterOffered = true
+    // Glowfin (2026-12-10, One Pace S18 E16): when Tower is converting the video, it's Tower that can't keep up,
+    // not the Wi-Fi, so say that (a lower quality is lighter for Tower to make)
+    val converting = state.value.currentPlayback?.playMethod == PlayMethod.TRANSCODE
     showNotice(
         PlayerNotice(
-            title = "The video keeps stopping to load",
-            message = "Try a lower quality for today? It goes back to normal tomorrow.",
+            title = if (converting) "Tower can't convert this video fast enough" else "The video keeps stopping to load",
+            message =
+                if (converting) {
+                    "A lower quality is lighter for Tower. Try it for today? It goes back to normal tomorrow."
+                } else {
+                    "Try a lower quality for today? It goes back to normal tomorrow."
+                },
             actions = listOf("Lower quality" to NoticeAction.LOWER_QUALITY, "Not now" to NoticeAction.DISMISS),
             autoHideMs = 15_000L,
         ),

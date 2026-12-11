@@ -44,6 +44,7 @@ import com.github.damontecres.wholphin.util.DolbyVisionProfile7Conversion
 import com.github.damontecres.wholphin.util.DolbyVisionProfile7ExtractorsFactory
 import com.github.damontecres.wholphin.util.DolbyVisionProfile7Filter
 import com.github.damontecres.wholphin.util.Hdr10PlusMaskingFilter
+import com.github.damontecres.wholphin.util.SkipDamagedMkvExtractorsFactory
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -138,10 +139,13 @@ class PlayerFactory
                             )
                         val extractorsFactory = createExtractorsFactory()
 
-                        // Applied outermost so that a profile 7 track is advertised as 8.1 whichever
-                        // extractor, media3's own or libass's Matroska replacement, produced it
-                        fun ExtractorsFactory.forDolbyVision(): ExtractorsFactory =
-                            if (convertDolbyVisionProfile7) DolbyVisionProfile7ExtractorsFactory(this) else this
+                        // Applied outermost so that a profile 7 track is advertised as 8.1, and a damaged spot in an
+                        // MKV is stepped over, whichever extractor, media3's own or libass's Matroska replacement, reads it
+                        fun ExtractorsFactory.outerLayers(): ExtractorsFactory =
+                            SkipDamagedMkvExtractorsFactory(
+                                if (convertDolbyVisionProfile7) DolbyVisionProfile7ExtractorsFactory(this) else this,
+                                onHop = ::noteDamagedSpotHopped,
+                            )
                         var renderersFactory: RenderersFactory =
                             WholphinRenderersFactory(
                                 context,
@@ -168,12 +172,12 @@ class PlayerFactory
                                         .withAssMkvSupport(
                                             assSubtitleParserFactory,
                                             assHandler,
-                                        ).forDolbyVision(),
+                                        ).outerLayers(),
                                 ).setSubtitleParserFactory(assSubtitleParserFactory)
                             } else {
                                 DefaultMediaSourceFactory(
                                     dataSourceFactory,
-                                    extractorsFactory.forDolbyVision(),
+                                    extractorsFactory.outerLayers(),
                                 )
                             }
                         val disableAudioOffload =
@@ -263,6 +267,24 @@ class PlayerFactory
                         true,
                     )
                 }
+        }
+
+        @Volatile private var lastHopNotedAt = 0L
+
+        /**
+         * Glowfin: the MKV reader stepped over a damaged spot in the file (called on the loading thread). Server >
+         * Health > Glowfin problems lists it, at most once a minute, so a badly damaged file doesn't flood it
+         */
+        private fun noteDamagedSpotHopped() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastHopNotedAt != 0L && now - lastHopNotedAt < 60_000L) return
+            lastHopNotedAt = now
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                AutoProblems.note(
+                    AutoProblems.FIXER,
+                    "Skipped a damaged spot in the video file and kept playing it straight (file may need a new copy)",
+                )
+            }
         }
 
         private fun createExtractorsFactory() =
