@@ -20,12 +20,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * One Pace S18 E16 (2026-12-10): a block in the middle of an MKV whose track number byte was 0 stopped the whole
  * video ("No valid varint length mask found"). The test file is 4 seconds of tone plus ASS subtitles, a cluster
  * every half second; a block in the third cluster gets the same damage.
  */
+// Robolectric: media3's byte reader checks Android's build info on first use
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [30])
 class SkipDamagedMkvExtractorTest {
     private val file: ByteArray =
         javaClass.classLoader!!.getResource("mkv/tone-and-ass.mkv")!!.readBytes()
