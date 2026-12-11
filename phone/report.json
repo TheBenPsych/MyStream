@@ -1,0 +1,43 @@
+{
+ "mode": "phone",
+ "steps": [
+  "screen start-0: Looking for your server\u2026 | Checking your home Wi-Fi",
+  "screen start-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen start-2: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen start-3: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen start-4: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen start-5: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | Next",
+  "screen login-4: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 15 seconds | Watch my downloads | Try now",
+  "screen login-7: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 14 seconds | Watch my downloads | Try now",
+  "screen login-10: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 14 seconds | Watch my downloads | Try now",
+  "screen login-13: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 15 seconds | Watch my downloads | Try now",
+  "screen login-16: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 15 seconds | Watch my downloads | Try now",
+  "screen login-19: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 1 second | Watch my downloads | Try now",
+  "screen login-22: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 1 second | Watch my downloads | Try now",
+  "screen login-25: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 2 seconds | Watch my downloads | Try now",
+  "screen login-28: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 2 seconds | Watch my downloads | Try now",
+  "screen login-31: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 3 seconds | Watch my downloads | Try now",
+  "screen login-34: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 3 seconds | Watch my downloads | Try now",
+  "screen login-37: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 4 seconds | Watch my downloads | Try now",
+  "screen login-40: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 4 seconds | Watch my downloads | Try now",
+  "screen login-43: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 5 seconds | Watch my downloads | Try now",
+  "screen login-46: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 5 seconds | Watch my downloads | Try now",
+  "screen after-login: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 1 second | Watch my downloads | Try now",
+  "welcome setup: didn't open (this account already did it)",
+  "screen home: Glowfin | Glow | fin | The server is taking a nap, or being worked on | Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up. | Checking again in 5 seconds | Watch my downloads | Try now",
+  "never got signed in; stopping here"
+ ],
+ "timings": {
+  "cold start (ms, first frame)": 2020,
+  "home doors visible (s)": null
+ },
+ "unreachable": {},
+ "problems": [
+  {
+   "type": "robot could not sign in"
+  }
+ ],
+ "welcome": "not shown"
+}

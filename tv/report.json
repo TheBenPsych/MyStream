@@ -1,0 +1,78 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen start-0: Looking for your server\u2026 | Checking your home Wi-Fi",
+  "screen start-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-2: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-3: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-4: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-5: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t |",
+  "sign-in screen: Pioneer One | 2011 \u00b7 40m | NR | 6.2 | S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 31 min left | When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimat",
+  "signed in",
+  "screen after-login: Pioneer One | 2011 \u00b7 40m | NR | 6.2 | S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 31 min left | When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimat",
+  "welcome setup: didn't open (this account already did it)",
+  "screen home: Pioneer One | 2011 \u00b7 40m | NR | 6.2 | S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 31 min left | When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimat",
+  "monkey test",
+  "screen after-monkey: ",
+  "screen login-1: Glowfin | Glow | fin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone",
+  "signed in",
+  "focus sweep 'home': 7 buttons, 5 never focused",
+  "screen home-after-sweep: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "could not find '^Games$'",
+  "could not find 'My (?:Benflix|Glowfin)'",
+  "Ember Road: no Games page found",
+  "could not find '^Movies$'",
+  "could not find '^Shows$'",
+  "could not find '^Live TV$'",
+  "could not find '^Games$'",
+  "could not find '^Search$'",
+  "opening 'The Boy in the Plastic Bubble' for the play check",
+  "screen details: The Boy in the Plastic Bubble | 1976 \u00b7 1h 33m \u00b7 TV Movie \u00b7 Drama | PG | 5.7 | SD | Stereo | Play | About | Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria ",
+  "focus sweep 'details': 4 buttons, 2 never focused",
+  "screen details-trailer: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "could not find '^Play$|^Resume$'",
+  "could not find '^Settings$'",
+  "screen settings: Pioneer One | 2010 \u00b7 1 season \u00b7 Sci-Fi & Fantasy \u00b7 Ended | NR | 6.2 | Resume S1 \u00b7 E5 | 2 episodes left \u00b7 1 h 14 m | Episodes | About | Season 1 | The Man From Mars | E2 \u00b7 The Man From Mars | Alone in the Night | E3 \u00b7 Alone in the Night | Triangular Diplomacy | E4 \u00b7 Triangular Diplomacy | Sea Change "
+ ],
+ "timings": {
+  "cold start (ms, first frame)": 810,
+  "home doors visible (s)": 2.0,
+  "details page (s)": 2.0
+ },
+ "unreachable": {
+  "home": [
+   "Binaerpilot",
+   "Favorites",
+   "My Test Playlist",
+   "Night of the Living Dead",
+   "demo"
+  ],
+  "details": [
+   "More",
+   "demo"
+  ]
+ },
+ "problems": [],
+ "welcome": "not shown",
+ "home_texts": [
+  "Pioneer One",
+  "2011 \u00b7 40m",
+  "NR",
+  "6.2",
+  "S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 30 min left",
+  "When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimate episode of the first season.",
+  "Keep watching",
+  "Pioneer One",
+  "King Lear",
+  "Recently added",
+  "Favorites",
+  "My Test Playlist",
+  "Binaerpilot",
+  "Night of the Living Dead",
+  "5:42",
+  "AM",
+  "demo"
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen login-1: Looking for your server\u2026 | Checking your home Wi-Fi",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t |",
+  "screen login-4: Glowfin | Glow | fin | Sign in with your phone | On your phone, open Glowfin, then My Glowfin \u203a Quick Connect, and type this code: | 3 | 7 | 0 | 9 | 4 | 6 | Waiting for your phone\u2026 | No Glowfin on your phone? Scan this with its camera, sign in, and type the code there. | Or type it in | Name | demo ",
+  "sign-in screen: Pioneer One | 2011 \u00b7 40m | NR | 6.2 | S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 31 min left | When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimat",
+  "signed in",
+  "screen benflix-first: Pioneer One | 2011 \u00b7 40m | NR | 6.2 | S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 31 min left | When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimat",
+  "screen login-1: Glowfin | Glow | fin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone",
+  "signed in",
+  "screen benflix-start0: Pioneer One | 2011 \u00b7 40m | NR | 6.2 | S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 31 min left | When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimat",
+  "screen login-1: Glowfin | Glow | fin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone",
+  "signed in",
+  "screen benflix-start1: Pioneer One | 2011 \u00b7 40m | NR | 6.2 | S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 31 min left | When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimat",
+  "screen login-1: Glowfin | Glow | fin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone",
+  "signed in",
+  "screen benflix-start2: Pioneer One | 2011 \u00b7 40m | NR | 6.2 | S1 \u00b7 E5 \u201cSea Change\u201d \u00b7 30 min left | When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimat",
+  "screen benflix-after-scroll: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-opened: Search movies, shows, music, books and people | Talk | B | C | D | E | F | G | H | I | J | K | L | M | N | O | P | Q | R | S | T | U | V | W | X | Y | Z | Space | Delete | 123 | A | Browse genres and moods | Results show here as you type | Type on your phone | 5:39 | AM | demo",
+  "screen benflix-page-Home: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-Movies: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-Shows: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-LiveTV: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-Music: Liked songs | Liked songs | 1 song | Your playlist | Recently added | Nemesis | Promo | You Can't Stop Da Funk | Albums | Artists | Playlists | Songs | For you | 5:42 | AM | demo",
+  "screen benflix-page-Games: Quote it | Movie puzzle \u00b7 Plays with remote or phone | A famous line from a movie or show. Where's it from? | Movie puzzles | Timeline | Who's that actor? | Quote it | Who played them? | 60-second blitz | Which season? | Guess the movie | Ember Road | Movie games | Consoles | Party | Table | Scores ",
+  "screen benflix-page-Books: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-Requests: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": []
+}

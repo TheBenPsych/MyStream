@@ -1,0 +1,25 @@
+  [164,72][491,228] The Boy in the Plastic Bubble
+  [164,250][722,290] 1976 · 1h 33m · TV Movie · Drama
+  [176,305][219,340] PG
+  [301,302][349,342] 5.7
+  [389,305][431,340] SD
+  [467,305][565,340] Stereo
+* [164,362][354,458] 
+  [244,390][318,430] Play
+  [164,536][263,576] About
+  [164,620][915,885] Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria and virus, his food is specially prepared, and his only human contact comes in the form of gloved hands. The movie follows his life into a teenager.
+  [164,911][245,949] More
+  [164,975][542,1013] Director Randal Kleiser
+  [995,620][1116,660] Details
+  [995,668][1187,706] Studio
+  [1187,668][1620,746] Spelling-Goldberg Productions
+  [995,754][1187,792] Released
+  [1187,754][1477,792] November 12, 1976
+  [995,800][1187,838] Genres
+  [1187,800][1451,838] TV Movie, Drama
+  [995,846][1187,884] Country
+  [1187,846][1577,884] United States of America
+  [164,1045][401,1080] Cast and crew
+  [1666,49][1773,112] 5:47
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo

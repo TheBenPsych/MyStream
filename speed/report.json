@@ -1,0 +1,23 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen login-1: Select Server | Server placeholder | Add Server | Add Server",
+  "screen login-4: Enter Server IP or URL | Submit",
+  "screen typed-server: Enter Server IP or URL | https://demo.jellyfin.org/stable | Submit",
+  "screen login-7: Enter username/password to login to Stable Demo | Username | demo | Password | Login",
+  "screen typed-user: Enter username/password to login to Stable Demo | Username | demo | Password | Login",
+  "signed in",
+  "screen wholphin-first: demo | demo | Search | Home | \uf004 | Favorites | \uf001 | Music | \uf008 | Movies | \uf0ca | Playlists | \uf26c | Shows | Settings | Pioneer One | Sea Change | S1 E5  \u2022  Oct 5, 2011  \u2022  40m  \u2022  29m left |   \u2022  5.0\ufffd |   \u2022  Ends at 6:15 AM | When an unannounced visitor breaks in to the Calgary base with just days left in th",
+  "signed in",
+  "screen wholphin-start0: demo | demo | Search | Home | \uf004 | Favorites | \uf001 | Music | \uf008 | Movies | \uf0ca | Playlists | \uf26c | Shows | Settings | Pioneer One | Sea Change | S1 E5  \u2022  Oct 5, 2011  \u2022  40m  \u2022  29m left |   \u2022  5.0\ufffd |   \u2022  Ends at 6:16 AM | When an unannounced visitor breaks in to the Calgary base with just days left in th",
+  "screen login-1: demo | demo | Search | Home | \uf004 | Favorites | \uf001 | Music | \uf008 | Movies | \uf0ca | Playlists | \uf26c | Shows | Settings | Pioneer One | Sea Change | S1 E5  \u2022  Oct 5, 2011  \u2022  40m  \u2022  29m left |   \u2022  5.0\ufffd |   \u2022  Ends at 6:16 AM | When an unannounced visitor breaks in to the Calgary base with just days left in th",
+  "signed in",
+  "screen wholphin-start1: demo | demo | Search | Home | \uf004 | Favorites | \uf001 | Music | \uf008 | Movies | \uf0ca | Playlists | \uf26c | Shows | Settings | Pioneer One | Sea Change | S1 E5  \u2022  Oct 5, 2011  \u2022  40m  \u2022  29m left |   \u2022  5.0\ufffd |   \u2022  Ends at 6:16 AM | When an unannounced visitor breaks in to the Calgary base with just days left in th",
+  "signed in",
+  "screen wholphin-start2: demo | demo | Search | Home | \uf004 | Favorites | \uf001 | Music | \uf008 | Movies | \uf0ca | Playlists | \uf26c | Shows | Settings | Pioneer One | Sea Change | S1 E5  \u2022  Oct 5, 2011  \u2022  40m  \u2022  29m left |   \u2022  5.0\ufffd |   \u2022  Ends at 6:17 AM | When an unannounced visitor breaks in to the Calgary base with just days left in th",
+  "screen wholphin-after-scroll: Search | Home | \uf004 | Favorites | \uf001 | Music | \uf008 | Movies | \uf0ca | Playlists | \uf26c | Shows | Settings | demo | demo | Stable Demo | Pioneer One | 2010 - 2011  \u2022  35m |   \u2022  NR |   \u2022  6.2\ufffd |   \u2022  Ends at 6:23 AM | Pioneer One is a 2010 American web series produced by Josh Bernhard and Bracey Smith. It has be"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": []
+}
