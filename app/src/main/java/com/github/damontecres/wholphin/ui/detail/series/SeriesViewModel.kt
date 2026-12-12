@@ -419,9 +419,9 @@ class SeriesViewModel
                 // first showing: the page is already looking it up, and the episode from the card you pressed
                 // (Continue watching) must not be wiped (Ben 2026-12-07: the button said plain "Play")
                 if (returning) {
+                    nextUpReady = null
                     // Back from a video: the shared episode list (Z2) is out of date, so it is asked for once more
                     ShowEpisodes.forget(seriesId)
-                    nextUpReady = null
                     // Coming back from the player, which may still be reporting "stopped"
                     nextUpJob = lookUpNextUp(item.data, RESUME_REFRESH_DELAY_MS)
                 }
