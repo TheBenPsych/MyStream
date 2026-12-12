@@ -171,9 +171,17 @@ class DoorViewModel
         init {
             // Glowfin (S1): watched marks, favourites and arrivals from any device update the rows on screen
             viewModelScope.launch {
-                LiveChanges.changes.collect {
+                LiveChanges.changes.collect { change ->
                     if (loadedFor == null) return@collect
-                    if (onScreen) loadAgain() else changedWhileAway = true
+                    // Performance check 2026-12-12 (Z1): this used to load every row again on any change at all.
+                    if (change.library) {
+                        libraryChanged()
+                    } else if (onScreen) {
+                        // A watched mark or a finished episode: only Keep watching and Up next can change
+                        refreshWatching()
+                    } else {
+                        watchingChangedWhileAway = true
+                    }
                 }
             }
         }
@@ -181,7 +189,100 @@ class DoorViewModel
         /** Glowfin (S1): the page says when it comes on screen and goes away */
         fun onScreen(shown: Boolean) {
             onScreen = shown
-            if (shown && changedWhileAway) loadAgain()
+            if (!shown) return
+            if (changedWhileAway) {
+                loadAgain()
+            } else if (watchingChangedWhileAway) {
+                refreshWatching()
+            }
+        }
+
+        /** Z1: a watched mark changed while this page wasn't on screen (only Keep watching and Up next need a look) */
+        private var watchingChangedWhileAway = false
+        private var watchingJob: Job? = null
+        private var libraryJob: Job? = null
+        private var lastLibraryLoad = 0L
+
+        /**
+         * Z1: titles arrived, left or were updated on Tower. A scan or a batch of downloads sends these for many
+         * minutes, and each one used to reload every row (every 3 to 15 seconds for as long as the scan ran). Now
+         * the page reloads at once for the first, then at most once every [LiveChanges.LIBRARY_GAP_MS].
+         */
+        private fun libraryChanged() {
+            if (!onScreen) {
+                changedWhileAway = true
+                return
+            }
+            val wait = LiveChanges.LIBRARY_GAP_MS - (System.currentTimeMillis() - lastLibraryLoad)
+            if (wait <= 0) {
+                lastLibraryLoad = System.currentTimeMillis()
+                loadAgain()
+            } else if (libraryJob?.isActive != true) {
+                libraryJob =
+                    viewModelScope.launch {
+                        kotlinx.coroutines.delay(wait)
+                        lastLibraryLoad = System.currentTimeMillis()
+                        if (onScreen) loadAgain() else changedWhileAway = true
+                    }
+            }
+        }
+
+        /**
+         * Z1: loads only Keep watching and Up next again, the two rows a watched mark or a finished episode can
+         * change. The other rows stay exactly as they are (they refresh the usual way, next time the page does).
+         */
+        private fun refreshWatching() {
+            val userId = serverRepository.currentUser?.id ?: return
+            watchingChangedWhileAway = false
+            // A full load is on its way (or the page has nothing yet): it brings these rows itself
+            if (loadJob?.isActive == true || _state.value.rows.isEmpty()) return
+            val door = door
+            watchingJob?.cancel()
+            watchingJob =
+                viewModelScope.launchIO {
+                    val order = _state.value.order
+                    val libs = libraries()
+                    when (door) {
+                        null -> {
+                            if (!home) return@launchIO
+                            val keep =
+                                (data.resumeMovies(userId) + data.continueEpisodes(userId))
+                                    .sortedByDescending { it.data.userData?.lastPlayedDate }
+                                    .take(DoorDataService.ROW)
+                            putOrRemove(order, DoorRowData(KEEP, "Keep watching", keep))
+                            putOrRemove(order, DoorRowData(NEXT_UP, "Up next", data.nextUp(userId)))
+                        }
+
+                        BenflixDoor.MOVIES -> {
+                            val skip = data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE)
+                            putOrRemove(order, DoorRowData(KEEP, "Keep watching", data.resumeMovies(userId).filter { it.id !in skip }))
+                        }
+
+                        BenflixDoor.SHOWS -> {
+                            val skip = data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_SHOWS), BaseItemKind.SERIES)
+
+                            fun notAnime(list: List<BaseItem>) = list.filter { (it.data.seriesId ?: it.id) !in skip }
+                            putOrRemove(order, DoorRowData(KEEP, "Keep watching", notAnime(data.continueEpisodes(userId))))
+                            putOrRemove(order, DoorRowData(NEXT_UP, "Up next", notAnime(data.nextUp(userId))))
+                        }
+
+                        BenflixDoor.ANIME -> {
+                            val series = data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_SHOWS), BaseItemKind.SERIES)
+                            val films = data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE)
+                            val episodes = data.continueEpisodes(userId) + data.nextUp(userId)
+                            val keep =
+                                (
+                                    data.resumeMovies(userId).filter { it.id in films } +
+                                        episodes.filter { (it.data.seriesId ?: it.id) in series }
+                                ).distinctBy { it.data.seriesId ?: it.id }
+                            putOrRemove(order, DoorRowData(KEEP, "Keep watching", keep))
+                        }
+
+                        else -> {
+                            Unit
+                        }
+                    }
+                }
         }
 
         /** Loads the rows again behind what's on screen (nothing jumps; new rows replace old ones as they come) */

@@ -20,20 +20,46 @@ import java.util.UUID
  * Messages that come in a burst (a library scan adds a whole season) are gathered for [SETTLE_MS] and sent as one.
  */
 object LiveChanges {
-    private val _changes = MutableSharedFlow<Set<UUID>>(extraBufferCapacity = 4)
+    /**
+     * What changed, once things settle. [ids] may be empty when Jellyfin didn't say which. [library] is true when
+     * titles arrived, left or were updated on Tower (a scan, a download coming in); false when it was only this
+     * person's own marks (watched, favourite, played to the end).
+     *
+     * Performance check 2026-12-12 (Z1): pages used to load everything again on any change at all. Now they look
+     * at what changed: marks only refresh Keep watching and Up next, a show page only reloads for its own show,
+     * and library changes reload a page at most once every few minutes (a scan sends changes for many minutes).
+     */
+    data class Change(
+        val ids: Set<UUID>,
+        val library: Boolean,
+    ) {
+        /** Whether this change is (or may be) about any of [mine]; a change with no ids could be about anything */
+        fun touches(mine: Collection<UUID>): Boolean = ids.isEmpty() || mine.any { it in ids }
+    }
 
-    /** The ids of what changed (may be empty when Jellyfin didn't say which), once things settle */
-    val changes: SharedFlow<Set<UUID>> = _changes
+    private val _changes = MutableSharedFlow<Change>(extraBufferCapacity = 4)
+
+    val changes: SharedFlow<Change> = _changes
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val pending = mutableSetOf<UUID>()
+    private var pendingLibrary = false
+    private var pendingMarks = false
+
+    /** A change came without ids, so the gathered change must not name any either ("could be anything") */
+    private var pendingUnknown = false
     private var firstPendingAt = 0L
     private var job: Job? = null
 
-    fun changed(ids: Collection<UUID>) {
+    fun changed(
+        ids: Collection<UUID>,
+        library: Boolean = false,
+    ) {
         synchronized(pending) {
             if (firstPendingAt == 0L) firstPendingAt = System.currentTimeMillis()
-            pending.addAll(ids.take(MAX_IDS))
+            if (ids.isEmpty()) pendingUnknown = true
+            if (library) pendingLibrary = true else pendingMarks = true
+            if (pending.size < MAX_IDS) pending.addAll(ids.take(MAX_IDS - pending.size)) else pendingUnknown = true
             job?.cancel()
             // A long scan keeps sending: never hold changes back longer than MAX_WAIT_MS
             val waited = System.currentTimeMillis() - firstPendingAt
@@ -44,9 +70,18 @@ object LiveChanges {
                     val ready =
                         synchronized(pending) {
                             firstPendingAt = 0L
-                            pending.toSet().also { pending.clear() }
+                            val ids = if (pendingUnknown) emptySet() else pending.toSet()
+                            val out = mutableListOf<Change>()
+                            // Marks and library changes go out separately, so a scan never hides a watched mark
+                            if (pendingMarks) out += Change(ids, library = false)
+                            if (pendingLibrary) out += Change(ids, library = true)
+                            pending.clear()
+                            pendingLibrary = false
+                            pendingMarks = false
+                            pendingUnknown = false
+                            out
                         }
-                    _changes.emit(ready)
+                    ready.forEach { _changes.emit(it) }
                 }
         }
     }
@@ -69,6 +104,9 @@ object LiveChanges {
 
     /** ...but never longer than this, even while a scan keeps sending */
     const val MAX_WAIT_MS = 15_000L
+
+    /** Pages reload for library changes (scans, downloads coming in) at most this often */
+    const val LIBRARY_GAP_MS = 3 * 60_000L
 
     private const val MAX_IDS = 500
 }

@@ -268,7 +268,9 @@ class ServerEventListener
                                     val info = message.data ?: return@onEach
                                     LiveChanges.changed(
                                         LiveChanges.ids(info.itemsAdded) + LiveChanges.ids(info.itemsRemoved) +
-                                            LiveChanges.ids(info.itemsUpdated),
+                                            LiveChanges.ids(info.itemsUpdated) + LiveChanges.ids(info.foldersAddedTo) +
+                                            LiveChanges.ids(info.foldersRemovedFrom),
+                                        library = true,
                                     )
                                 }.catch { ex ->
                                     Timber.e(ex, "Error in library websocket subscription")

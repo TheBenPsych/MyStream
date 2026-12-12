@@ -169,22 +169,31 @@ object NextEpisode {
         seriesId: UUID,
         userId: UUID? = null,
         fields: List<ItemFields>? = null,
+        /**
+         * Performance check 2026-12-12 (Z2): the show page passes true to use its one shared episode list
+         * ([ShowEpisodes]) instead of downloading the show's episodes again. Players and rows leave it false.
+         */
+        shared: Boolean = false,
     ): BaseItemDto? =
         try {
-            choose(
-                api.tvShowsApi
-                    .getEpisodes(
-                        GetEpisodesRequest(
-                            seriesId = seriesId,
-                            userId = userId,
-                            fields = (fields.orEmpty() + ItemFields.SPECIAL_EPISODE_NUMBERS).distinct(),
-                            isMissing = false,
-                            enableImages = fields != null,
-                            imageTypeLimit = if (fields != null) 1 else null,
-                            enableUserData = true,
-                        ),
-                    ).content.items,
-            )
+            if (shared && fields == null) {
+                choose(ShowEpisodes.onTower(api, seriesId, userId))
+            } else {
+                choose(
+                    api.tvShowsApi
+                        .getEpisodes(
+                            GetEpisodesRequest(
+                                seriesId = seriesId,
+                                userId = userId,
+                                fields = (fields.orEmpty() + ItemFields.SPECIAL_EPISODE_NUMBERS).distinct(),
+                                isMissing = false,
+                                enableImages = fields != null,
+                                imageTypeLimit = if (fields != null) 1 else null,
+                                enableUserData = true,
+                            ),
+                        ).content.items,
+                )
+            }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
