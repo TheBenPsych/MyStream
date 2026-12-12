@@ -31,6 +31,20 @@ object CreditsEnd {
         segmentNames: Set<String>,
     ): List<Pair<Long, String?>> = if (chapters.size < 2 || chapters.all { it.second in segmentNames }) emptyList() else chapters
 
+    /** Names a video gets by itself that say nothing about what's in it: "Chapter 12", "Chapter 03", "12", "00:05:00" */
+    private val PLAIN_NAMES =
+        Regex(
+            """^\s*(chapter|chapitre|kapitel|cap[ií]tulo|scene|part)?\s*#?\d+\s*$|^\s*[\d:.]+\s*$""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /**
+     * Bug check B3 (Ben 2026-12-12): only a chapter with a real name ("Epilogue", "Preview", "Next time") can end
+     * the credits. Lots of files only have plain marks ("Chapter 12", or one every 5 minutes); one of those inside
+     * the credits made Skip credits stop part way and hid Up next until the very end of the file.
+     */
+    fun namedChapter(name: String?): Boolean = !name.isNullOrBlank() && !PLAIN_NAMES.matches(name)
+
     /** Credits end no later than the next chapter of the video that isn't more credits */
     fun clampToChapters(
         segments: List<MediaSegmentDto>,
@@ -44,7 +58,8 @@ object CreditsEnd {
                     .filter { (start, name) ->
                         start >= seg.startTicks + CHAPTER_INTO_TICKS &&
                             start < seg.endTicks - 20_000_000L &&
-                            !(name != null && CREDITS_NAMES.containsMatchIn(name))
+                            namedChapter(name) &&
+                            !CREDITS_NAMES.containsMatchIn(name.orEmpty())
                     }.minOfOrNull { it.first }
             if (cut != null) seg.copy(endTicks = cut) else seg
         }

@@ -45,4 +45,15 @@ class CreditsEndTest {
         assertTrue(CreditsEnd.hasContentAfter(seg(MediaSegmentType.OUTRO, 1290, 1380), length))
         assertFalse(CreditsEnd.hasContentAfter(seg(MediaSegmentType.OUTRO, 1290, 1415), length))
     }
+
+    @Test
+    fun `a plain numbered chapter inside the credits doesn't end them`() {
+        val credits = seg(MediaSegmentType.OUTRO, 1290, 1420)
+        listOf("Chapter 12", "12", "00:22:00", "", null).forEach { name ->
+            val chapters = listOf(0L to "Chapter 1", 1290 * sec to "Chapter 11", 1350 * sec to name)
+            assertEquals(credits, CreditsEnd.clampToChapters(listOf(credits), chapters).single())
+        }
+        assertTrue(CreditsEnd.namedChapter("Epilogue"))
+        assertFalse(CreditsEnd.namedChapter("Chapter 03"))
+    }
 }

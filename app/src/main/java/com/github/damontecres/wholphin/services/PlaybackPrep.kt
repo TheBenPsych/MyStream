@@ -79,6 +79,19 @@ class PlaybackPrep
         /** The item kept by [hold] or [prepare], if it's less than a minute old (used once) */
         fun take(itemId: UUID): BaseItemDto? = fresh(itemId)?.also { ready.remove(itemId) }
 
+        /** Bug check B2: wake-up reads still waiting on Tower (how many per video, and when the last began) */
+        private val waking = ConcurrentHashMap<UUID, Int>()
+        private val wakingSince = ConcurrentHashMap<UUID, Long>()
+
+        /**
+         * True while a wake-up read for this video hasn't come back yet: its drive is most likely still spinning up,
+         * so the player waits for it instead of switching to Tower's converted copy (see PlaybackStuck)
+         */
+        fun isWaking(itemId: UUID): Boolean {
+            val since = wakingSince[itemId] ?: return false
+            return waking.containsKey(itemId) && SystemClock.elapsedRealtime() - since < WAKING_MAX_MS
+        }
+
         /**
          * Read a little of the video where it will start playing, so a sleeping hard drive spins up now, not after
          * the player asks for that part. [startMs] is where playback will begin (0 = the start).
@@ -106,6 +119,8 @@ class PlaybackPrep
                     return
                 }
             spots.forEach { offset ->
+                waking.merge(item.id, 1, Int::plus)
+                wakingSince[item.id] = now
                 scope.launch {
                     try {
                         val request =
@@ -125,6 +140,8 @@ class PlaybackPrep
                         throw ex
                     } catch (ex: Exception) {
                         Timber.v(ex, "Could not wake the disk for %s", item.id)
+                    } finally {
+                        waking.computeIfPresent(item.id) { _, n -> if (n <= 1) null else n - 1 }
                     }
                 }
             }
@@ -173,6 +190,9 @@ class PlaybackPrep
 
             /** Past what Jellyfin and Tdarr read of every file's start, so this part is rarely held in memory */
             internal const val FURTHER_BYTES = 24L * 1024 * 1024
+
+            /** A wake-up read that hasn't answered after this long no longer counts as "the drive is waking" */
+            const val WAKING_MAX_MS = 60_000L
 
             /** Where the details page's Play will start: the resume point, or the start */
             fun resumeMs(item: BaseItemDto): Long = (item.userData?.playbackPositionTicks ?: 0L) / 10_000L

@@ -492,6 +492,14 @@ def analyze(eps):
 
 INTRO_NAMES = re.compile(r"\b(intro|opening|op|title sequence|main titles?|theme song)\b", re.I)
 CREDITS_NAMES = re.compile(r"\b(credits|ending|ed|end titles|outro|closing)\b", re.I)
+# Bug check B3 (Ben 2026-12-12): names a video gets by itself that say nothing ("Chapter 12", "12", "00:05:00").
+# Only a chapter with a real name ("Epilogue", "Preview") can end the credits (see chapter_cut)
+PLAIN_NAMES = re.compile(r"^\s*(chapter|chapitre|kapitel|cap[ií]tulo|scene|part)?\s*#?\d+\s*$|^\s*[\d:.]+\s*$", re.I)
+
+
+def named_chapter(name):
+    name = str(name or "")
+    return bool(name.strip()) and not PLAIN_NAMES.match(name)
 
 
 def chapter_times(item, length):
@@ -762,7 +770,7 @@ def chapter_cut(item, s, e):
     chapter is more credits. Same as the TV, phone and browser players (Ben 2026-12-10)."""
     for ch in sorted(item.get("Chapters") or [], key=lambda c: c.get("StartPositionTicks") or 0):
         at = (ch.get("StartPositionTicks") or 0) / TICKS
-        if s + 10 <= at < e - 2 and not CREDITS_NAMES.search(str(ch.get("Name") or "")):
+        if s + 10 <= at < e - 2 and named_chapter(ch.get("Name")) and not CREDITS_NAMES.search(str(ch.get("Name") or "")):
             return at
     return e
 

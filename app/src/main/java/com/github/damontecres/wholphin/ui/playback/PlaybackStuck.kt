@@ -69,6 +69,9 @@ class StuckPlayerException(
  * @param started this video has shown a picture before
  * @param live a live TV channel (these may take long to start, and never have much loaded ahead)
  * @param converted Tower is already converting this video (there's no lighter copy to switch to)
+ * @param driveWaking Tower's drive for this video was asleep and its wake-up read hasn't answered yet (bug check B2,
+ * Ben 2026-12-12): the file is fine, so it gets [STUCK_DRIVE_WAKE_MS] before the switch to the converted copy.
+ * Before, a drive that needed 15 seconds to spin up pushed the whole video onto the converted copy
  */
 fun decideStuck(
     loadingForMs: Long,
@@ -77,11 +80,13 @@ fun decideStuck(
     started: Boolean,
     live: Boolean,
     converted: Boolean = false,
+    driveWaking: Boolean = false,
 ): StuckReason =
     when {
         loadingForMs < STUCK_AFTER_MS -> StuckReason.NONE
         waitingOnDecoder -> StuckReason.DECODER
         loadedAheadMs >= STUCK_LOADED_AHEAD_MS -> StuckReason.DECODER
+        !live && !converted && driveWaking && loadingForMs < STUCK_DRIVE_WAKE_MS -> StuckReason.NONE
         !live && !converted -> StuckReason.SLOW
         !started && !live && loadingForMs >= STUCK_NEVER_STARTED_MS -> StuckReason.UNKNOWN
         else -> StuckReason.NONE
@@ -98,6 +103,7 @@ fun stuckWords(
     live: Boolean,
     converted: Boolean,
     started: Boolean = true,
+    driveWaking: Boolean = false,
 ): Pair<String, String?>? =
     when {
         // Glowfin (Ben 2026-12-10, "Still waiting on Tower" pretty quick after pressing play): the very first load of
@@ -116,6 +122,10 @@ fun stuckWords(
 
         converted -> {
             "Tower is still converting this" to "It may take a moment to start."
+        }
+
+        driveWaking -> {
+            "Waking a sleeping drive" to "Tower's drive was asleep. It starts as soon as the drive is ready."
         }
 
         else -> {
@@ -191,6 +201,7 @@ internal fun PlaybackViewModel.watchForStuckPlayer(): Job =
             decoderLooks = if (inDecoder(stack)) decoderLooks + 1 else 0
             val live = playback.item.type == BaseItemKind.TV_CHANNEL
             val converted = playback.playMethod == PlayMethod.TRANSCODE
+            val driveWaking = playbackPrep?.isWaking(playback.item.id) == true
             if (saidWhyAt != loadingSince && state.value.notice == null) {
                 stuckWords(
                     loadingForMs = now - loadingSince,
@@ -199,6 +210,7 @@ internal fun PlaybackViewModel.watchForStuckPlayer(): Job =
                     live = live,
                     converted = converted,
                     started = firstReadyAt != 0L,
+                    driveWaking = driveWaking,
                 )?.let { (title, message) ->
                     saidWhyAt = loadingSince
                     // "busy" notes go away by themselves as soon as the picture moves again
@@ -213,6 +225,7 @@ internal fun PlaybackViewModel.watchForStuckPlayer(): Job =
                     started = firstReadyAt != 0L,
                     live = live,
                     converted = converted,
+                    driveWaking = driveWaking,
                 )
             if (reason == StuckReason.NONE) continue
             Timber.w(
@@ -304,6 +317,9 @@ internal const val STUCK_SAY_WHY_MS = 5_000L
 
 /** The same for a video's very first load, before any picture (Tower is still opening the file) */
 internal const val STUCK_SAY_WHY_START_MS = 8_000L
+
+/** A video whose drive is still waking gets this long before the switch to Tower's converted copy */
+internal const val STUCK_DRIVE_WAKE_MS = 40_000L
 
 /** Loading this long without a break gets an answer: Tower's converted copy, or a new player (P1, was 20 s) */
 internal const val STUCK_AFTER_MS = 15_000L

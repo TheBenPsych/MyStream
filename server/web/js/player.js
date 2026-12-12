@@ -545,20 +545,39 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   });
   // Glowfin (Ben 2026-12-08, P1): never more than 15 seconds of loading without an answer. After 5 s it says what
   // it waits on; at 15 s a video playing straight from the file switches to Tower's converted copy (once a video).
+  // Bug check B2 (Ben 2026-12-12): a drive that was asleep needs 10 to 20 seconds to spin up. The file is fine, so the
+  // switch to Tower's converted copy waits for it (up to 40 s) instead of firing at 15 s for the whole video. A small
+  // read of the file near where it starts playing tells us: while it hasn't come back, the drive is still waking.
+  let driveWaking = false;
+  (() => {
+    const src = (it.MediaSources || [])[0];
+    if (!src || !B.me || it.Type === "TvChannel") return;
+    const size = +src.Size || 0, run = +(it.RunTimeTicks || src.RunTimeTicks) || 0;
+    const at = size > 1048576 && run > 0 && startTicks > 0 ? Math.min(size - 262144, Math.floor(size * Math.min(1, startTicks / run))) : 0;
+    driveWaking = true;
+    const done = () => { driveWaking = false; };
+    setTimeout(done, 60000);
+    fetch(streamUrl(`/Videos/${it.Id}/stream?static=true&mediaSourceId=${encodeURIComponent(src.Id)}&api_key=${encodeURIComponent(B.me.token)}`), { headers: { Range: `bytes=${at}-${at + 65535}` } })
+      .then((r) => r.arrayBuffer()).then(done, done);
+  })();
   let waitTimers = [], switchedOnce = false;
   const stopWaitTimers = () => { waitTimers.forEach(clearTimeout); waitTimers = []; };
   v.addEventListener("playing", () => { stopWaitTimers(); msg(""); });
   v.addEventListener("waiting", () => {
     msg("Loading…");
     stopWaitTimers();
-    waitTimers.push(setTimeout(() => { if (!stopped && !v.paused && v.readyState < 3) msg(method === "Transcode" ? "Tower is still converting this…" : "Still waiting on Tower…"); }, 5000));
-    waitTimers.push(setTimeout(() => {
+    waitTimers.push(setTimeout(() => { if (!stopped && !v.paused && v.readyState < 3) msg(method === "Transcode" ? "Tower is still converting this…" : driveWaking ? "Waking a sleeping drive…" : "Still waiting on Tower…"); }, 5000));
+    const began = Date.now();
+    const tooLong = () => {
       if (stopped || v.paused || v.readyState >= 3 || method === "Transcode" || switchedOnce) return;
+      // The drive is still waking: look again every 2 seconds, up to 40 seconds in all
+      if (driveWaking && Date.now() - began < 40000) { waitTimers.push(setTimeout(tooLong, 2000)); return; }
       switchedOnce = true;
       B.problem("fallback", `Loaded too long (${method}), switched to Tower's converted copy`, it.Name);
       B.toast("Switched to Tower's converted copy so it starts");
       audioIndex = audioIndex ?? 0; settings.quality = settings.quality || "auto"; forceTranscode();
-    }, 15000));
+    };
+    waitTimers.push(setTimeout(tooLong, 15000));
   });
   v.addEventListener("error", () => {
     B.problem("fail", `${(v.error && v.error.code) || "?"} ${(v.error && v.error.message) || ""} (${method})`, it.Name);
@@ -606,10 +625,14 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   // the video's own next chapter starts (like "Epilogue" or "Preview"), unless that chapter is more credits.
   // Same as the TV and phone (CreditsEnd.kt) and Tower (benflix_skips.py).
   const CREDITS_NAMES = /\b(credits|ending|ed|end titles|outro|closing)\b/i;
+  // Bug check B3 (Ben 2026-12-12): only a chapter with a real name ("Epilogue", "Preview") ends the credits. Plain
+  // marks ("Chapter 12", "12", "00:05:00") say nothing; one inside the credits made Skip credits stop part way
+  const PLAIN_NAMES = /^\s*(chapter|chapitre|kapitel|cap[ií]tulo|scene|part)?\s*#?\d+\s*$|^\s*[\d:.]+\s*$/i;
+  const namedChapter = (name) => !!String(name || "").trim() && !PLAIN_NAMES.test(name);
   const creditsToChapter = (s) => {
     if (s.type !== "Outro" || chapters.length < 2) return s;
     const cut = chapters.map((c) => ({ at: c.StartPositionTicks / B.TICKS, name: c.Name || "" }))
-      .filter((c) => c.at >= s.start + 10 && c.at < s.end - 2 && !CREDITS_NAMES.test(c.name))
+      .filter((c) => c.at >= s.start + 10 && c.at < s.end - 2 && namedChapter(c.name) && !CREDITS_NAMES.test(c.name))
       .reduce((m, c) => Math.min(m, c.at), Infinity);
     return cut < Infinity ? { ...s, end: cut } : s;
   };
