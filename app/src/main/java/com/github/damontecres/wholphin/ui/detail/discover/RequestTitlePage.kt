@@ -86,6 +86,10 @@ fun RequestTitlePage(
     openSeasons: List<Pair<String, String?>> = emptyList(),
 ) {
     val kids by KidsMode.active.collectAsState()
+    // Ben 2026-12-12 (bug check B1): cast and crew come as one list, and a person with two jobs (the director who also
+    // wrote it) is in it twice. Two cards for the same person crashed the TV's Cast row, so each person shows once,
+    // with their jobs joined on the one card
+    val everyone = remember(people) { onePerPerson(people) }
     // My List for a title that isn't here yet: Tower keeps it and moves it to the real My List when it arrives
     val wishes by WishList.keys.collectAsState()
     LaunchedEffect(Unit) { wishViewModel.load() }
@@ -394,7 +398,7 @@ fun RequestTitlePage(
                     },
                 )
             }
-            if (people.isNotEmpty()) {
+            if (everyone.isNotEmpty()) {
                 add(
                     TitleTab("Cast") { scope ->
                         if (scope.wide) {
@@ -404,7 +408,7 @@ fun RequestTitlePage(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier.fillMaxWidth().scrollAsOneBlock(),
                             ) {
-                                items(people, key = { "${it.type}-${it.id}" }) { person ->
+                                items(everyone, key = { "${it.type}-${it.id}" }) { person ->
                                     PersonCard(
                                         name = person.title,
                                         role = person.subtitle,
@@ -418,7 +422,7 @@ fun RequestTitlePage(
                             }
                         } else {
                             DiscoverPersonRow(
-                                people = people,
+                                people = everyone,
                                 onClick = onClickPerson,
                                 modifier = Modifier.padding(start = scope.side),
                             )
@@ -448,3 +452,13 @@ fun RequestTitlePage(
         modifier = modifier,
     )
 }
+
+/** Each person once, in the order they first appear, with all their roles and jobs on one line ("Director, Writer") */
+internal fun onePerPerson(people: List<DiscoverItem>): List<DiscoverItem> =
+    people
+        .groupBy { "${it.type}-${it.id}" }
+        .values
+        .map { same ->
+            val jobs = same.mapNotNull { it.subtitle?.takeIf { s -> s.isNotBlank() } }.distinct()
+            if (same.size == 1) same.first() else same.first().copy(subtitle = jobs.joinToString(", ").ifBlank { null })
+        }

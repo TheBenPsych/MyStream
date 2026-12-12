@@ -96,4 +96,24 @@ class TestPlaybackStuck {
     fun `Skipping starts the wait again`() {
         Assert.assertEquals(7_000L, loadingStartedAt(previous = 3_000, bufferingSince = 3_000, lastSeekAt = 7_000, now = 9_000))
     }
+
+    @Test
+    fun `A waking drive gets 40 seconds before the switch to the converted copy`() {
+        Assert.assertEquals(
+            StuckReason.NONE,
+            decideStuck(20_000, 0, false, started = false, live = false, converted = false, driveWaking = true),
+        )
+        Assert.assertEquals(
+            StuckReason.SLOW,
+            decideStuck(41_000, 0, false, started = false, live = false, converted = false, driveWaking = true),
+        )
+        Assert.assertEquals(
+            StuckReason.SLOW,
+            decideStuck(20_000, 0, false, started = false, live = false, converted = false),
+        )
+        Assert.assertEquals(
+            "Waking a sleeping drive",
+            stuckWords(9_000, 0, false, live = false, converted = false, started = false, driveWaking = true)?.first,
+        )
+    }
 }

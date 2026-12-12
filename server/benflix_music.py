@@ -6522,6 +6522,7 @@ TRYING_GRACE = 2 * 86400  # a song that came in late still gets at least 2 days
 _trying_lock = threading.Lock()
 _trying_at = [0]
 _trying_busy = set()
+_trying_said = [0]  # when "Jellyfin didn't answer" was last logged
 
 
 def _trying_on():
@@ -6794,11 +6795,23 @@ def _trying_tick():
         tried = [r for r in _state["requests"] if r.get("trying")]
         refav = [r for r in _state["requests"] if r.get("refav")]
     done = set()
+    # Bug check B4 (Ben 2026-12-12): hearts are read from Jellyfin. When Jellyfin can't be asked (it's restarting, or
+    # the saved sign-in went stale), "no answer" used to read as "no hearts" and the week's songs were deleted,
+    # hearted ones too. Now nothing that's in is deleted until Jellyfin answers; the next look tries again.
+    jellyfin_up = None
     for r in tried:
         t = r["trying"]
         if t.get("keep_wait") or (t.get("until") or now + 1) > now:
             continue
         uid = t.get("user")
+        if r["state"] == "ready":
+            if jellyfin_up is None:
+                jellyfin_up = _jellyfin("GET", "/System/Info") is not None
+                if not jellyfin_up and now - _trying_said[0] > 6 * 3600:
+                    _trying_said[0] = now
+                    log("Trying this week: Jellyfin didn't answer, so the week's songs stay until it does")
+            if not jellyfin_up:
+                continue
         if r["state"] == "ready" and uid not in done:
             # A heart pressed in the last minutes still counts before the week ends
             done.add(uid)
@@ -6806,6 +6819,8 @@ def _trying_tick():
                 _trying_check(uid, t.get("name"))
             except Exception as _qe:  # noqa: BLE001
                 _quiet.noted("music:_trying_tick", _qe)
+                done.discard(uid)
+                continue  # couldn't read the hearts: nothing is deleted this time
             if not r.get("trying"):
                 continue
         if r.get("trying") and r in _state["requests"]:

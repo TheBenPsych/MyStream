@@ -1462,7 +1462,15 @@ fun PlaybackPageContent(
                 properties = DialogProperties(usePlatformDefaultWidth = false),
             ) {
                 Box(contentAlignment = Alignment.BottomCenter, modifier = Modifier.fillMaxSize()) {
-                    EpisodesPanel(current = current, onDismiss = { playbackDialog = null })
+                    EpisodesPanel(
+                        current = current,
+                        onDismiss = {
+                            playbackDialog = null
+                            // Bug check B5: picking the episode that's already playing closes the list, and the
+                            // 1 second hide timer starts again (it was left waiting for ever)
+                            if (controllerViewState.controlsVisible) controllerViewState.pulseControls()
+                        },
+                    )
                 }
             }
         }
