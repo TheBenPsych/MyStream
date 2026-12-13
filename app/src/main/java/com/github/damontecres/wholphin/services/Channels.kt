@@ -179,12 +179,13 @@ object ChannelSession {
         userId: UUID?,
         kids: Boolean,
         onProgress: (List<ChannelSchedule>) -> Unit = {},
+        diskCache: DiskCache? = null,
     ): List<ChannelSchedule> {
         if (kids) {
             schedules = emptyList()
             return emptyList()
         }
-        val all = LiveChannels.load(api, userId, onProgress)
+        val all = LiveChannels.load(api, userId, onProgress, diskCache)
         schedules = all
         return all
     }

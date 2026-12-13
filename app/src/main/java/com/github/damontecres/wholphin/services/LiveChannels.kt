@@ -2,6 +2,10 @@ package com.github.damontecres.wholphin.services
 
 import com.github.damontecres.wholphin.data.model.BaseItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.Serializable
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -23,14 +27,30 @@ object LiveChannels {
     private var cachedAt = 0L
     private var cachedFor: UUID? = null
 
-    /** [onProgress] gets the channels as soon as the list is in, then again as each part of the guide arrives */
+    /**
+     * [onProgress] gets the channels as soon as the list is in, then again as each part of the guide arrives.
+     *
+     * Speed batch 15 (15A): the guide used to be asked for 100 channels at a time, one part after another, and was
+     * kept in memory only, so every app start (and every 15 minutes) began again with every channel saying "Live".
+     * Now the last guide is shown first (this run's, else the copy kept on the device via [diskCache]) with shows
+     * that have ended left out, and the fresh guide is asked for three parts at a time.
+     */
     suspend fun load(
         api: ApiClient,
         userId: UUID?,
         onProgress: (List<ChannelSchedule>) -> Unit = {},
+        diskCache: DiskCache? = null,
     ): List<ChannelSchedule> {
         val now = System.currentTimeMillis()
         if (userId == cachedFor && now - cachedAt < FRESH_MS) return cached
+        val kept: List<ChannelSchedule> =
+            if (userId == cachedFor && cached.isNotEmpty()) {
+                cached.map { stillOn(it, now) }
+            } else {
+                readKept(diskCache, userId, now)
+            }
+        if (kept.isNotEmpty()) onProgress(kept)
+        val keptPrograms = kept.associate { it.live.id to it.programs }
         val dtos =
             try {
                 api.liveTvApi
@@ -61,43 +81,125 @@ object LiveChannels {
                     val item = BaseItem(dto, useSeriesForPrimary = false)
                     ChannelSchedule(
                         number = dto.channelNumber?.toIntOrNull() ?: (NO_NUMBER + i),
-                        programs = listOf(noGuide(item, now)),
+                        // Until the fresh guide is in, the kept guide's shows for this channel (if any)
+                        programs = keptPrograms[dto.id] ?: listOf(noGuide(item, now)),
                         live = LiveChannel(dto.id, dto.channelName ?: dto.name.orEmpty(), item),
                     )
                 }.sortedBy { it.number }
                 .toMutableList()
         onProgress(rows.toList())
-        // The guide for the next few hours, a batch of channels at a time
+        // The guide for the next few hours, a batch of channels at a time, three batches side by side
         val from = LocalDateTime.now()
-        rows.indices.chunked(GUIDE_BATCH).forEach { batch ->
-            try {
-                val programs =
-                    api.liveTvApi
-                        .getPrograms(
-                            GetProgramsDto(
-                                minEndDate = from,
-                                maxStartDate = from.plusHours(GUIDE_HOURS),
-                                channelIds = batch.map { rows[it].live.id },
-                                sortBy = listOf(ItemSortBy.START_DATE),
-                                userId = userId,
-                                fields = listOf(ItemFields.OVERVIEW),
-                            ),
-                        ).content.items
-                        .groupBy { it.channelId }
+        val allPrograms = mutableListOf<BaseItemDto>()
+        rows.indices.chunked(GUIDE_BATCH).chunked(GUIDE_AT_ONCE).forEach { group ->
+            val answers =
+                coroutineScope {
+                    group
+                        .map { batch ->
+                            async {
+                                try {
+                                    api.liveTvApi
+                                        .getPrograms(
+                                            GetProgramsDto(
+                                                minEndDate = from,
+                                                maxStartDate = from.plusHours(GUIDE_HOURS),
+                                                channelIds = batch.map { rows[it].live.id },
+                                                sortBy = listOf(ItemSortBy.START_DATE),
+                                                userId = userId,
+                                                fields = listOf(ItemFields.OVERVIEW),
+                                            ),
+                                        ).content.items
+                                } catch (ex: CancellationException) {
+                                    throw ex
+                                } catch (ex: Exception) {
+                                    Timber.w(ex, "Live TV guide failed for a batch")
+                                    null
+                                }
+                            }
+                        }.awaitAll()
+                }
+            group.forEachIndexed { g, batch ->
+                val items = answers[g] ?: return@forEachIndexed
+                allPrograms += items
+                val programs = items.groupBy { it.channelId }
                 batch.forEach { i ->
                     val row = rows[i]
                     val list = programs[row.live.id].orEmpty().mapNotNull { it.toProgram() }
-                    if (list.isNotEmpty()) rows[i] = row.copy(programs = list)
+                    // A channel the fresh guide has nothing for goes back to "Live" (not the kept guide's shows)
+                    rows[i] = row.copy(programs = list.ifEmpty { listOf(noGuide(row.live.item, now)) })
                 }
-                onProgress(rows.toList())
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "Live TV guide failed for a batch")
             }
+            onProgress(rows.toList())
         }
         remember(userId, rows)
+        writeKept(diskCache, userId, dtos, allPrograms)
         return rows
+    }
+
+    /** [schedule] without the shows that have ended; a channel with none left says "Live" */
+    private fun stillOn(
+        schedule: ChannelSchedule,
+        now: Long,
+    ): ChannelSchedule {
+        if (schedule.programs.all { it.noGuide || it.endMs > now }) return schedule
+        val left = schedule.programs.filter { it.noGuide || it.endMs > now }
+        return schedule.copy(programs = left.ifEmpty { listOf(noGuide(schedule.live.item, now)) })
+    }
+
+    private fun keptName(userId: UUID?) = "live-guide-$userId"
+
+    private fun readKept(
+        diskCache: DiskCache?,
+        userId: UUID?,
+        now: Long,
+    ): List<ChannelSchedule> {
+        if (diskCache == null || userId == null) return emptyList()
+        return try {
+            val saved = diskCache.read(keptName(userId), SavedGuide.serializer(), KEPT_MAX_AGE_MS) ?: return emptyList()
+            val programs = saved.programs.groupBy { it.channelId }
+            saved.channels
+                .mapIndexed { i, dto ->
+                    val item = BaseItem(dto, useSeriesForPrimary = false)
+                    val list =
+                        programs[dto.id]
+                            .orEmpty()
+                            .mapNotNull { it.toProgram() }
+                            .filter { it.endMs > now }
+                    ChannelSchedule(
+                        number = dto.channelNumber?.toIntOrNull() ?: (NO_NUMBER + i),
+                        programs = list.ifEmpty { listOf(noGuide(item, now)) },
+                        live = LiveChannel(dto.id, dto.channelName ?: dto.name.orEmpty(), item),
+                    )
+                }.sortedBy { it.number }
+        } catch (ex: Exception) {
+            Timber.w(ex, "Kept Live TV guide not used")
+            emptyList()
+        }
+    }
+
+    private fun writeKept(
+        diskCache: DiskCache?,
+        userId: UUID?,
+        channels: List<BaseItemDto>,
+        programs: List<BaseItemDto>,
+    ) {
+        if (diskCache == null || userId == null || programs.isEmpty()) return
+        try {
+            // Long descriptions are cut short in the kept copy so it stays quick to read on a slow TV
+            val slim =
+                programs.map { p ->
+                    if ((p.overview?.length ?: 0) >
+                        KEPT_STORY
+                    ) {
+                        p.copy(overview = p.overview?.take(KEPT_STORY))
+                    } else {
+                        p
+                    }
+                }
+            diskCache.write(keptName(userId), SavedGuide.serializer(), SavedGuide(channels, slim))
+        } catch (ex: Exception) {
+            Timber.w(ex, "Live TV guide not kept")
+        }
     }
 
     private fun remember(
@@ -130,5 +232,15 @@ object LiveChannels {
     private const val HOUR_MS = 3_600_000L
     private const val GUIDE_HOURS = 4L
     private const val GUIDE_BATCH = 100
+    private const val GUIDE_AT_ONCE = 3
+    private const val KEPT_MAX_AGE_MS = 24L * HOUR_MS
+    private const val KEPT_STORY = 300
     private const val NO_NUMBER = 5000
 }
+
+/** The channels and the guide as Jellyfin sent them, kept on the device between app starts (15A) */
+@Serializable
+internal data class SavedGuide(
+    val channels: List<BaseItemDto>,
+    val programs: List<BaseItemDto>,
+)

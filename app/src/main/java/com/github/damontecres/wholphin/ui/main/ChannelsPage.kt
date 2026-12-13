@@ -74,6 +74,7 @@ import com.github.damontecres.wholphin.services.ChannelProgram
 import com.github.damontecres.wholphin.services.ChannelReminder
 import com.github.damontecres.wholphin.services.ChannelSchedule
 import com.github.damontecres.wholphin.services.ChannelSession
+import com.github.damontecres.wholphin.services.DiskCache
 import com.github.damontecres.wholphin.services.FAVOURITES_GROUP
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -129,6 +130,7 @@ class ChannelsViewModel
         private val api: ApiClient,
         private val serverRepository: ServerRepository,
         val navigationManager: NavigationManager,
+        private val diskCache: DiskCache,
     ) : ViewModel() {
         /** null while loading */
         private val _channels = MutableStateFlow<List<ChannelSchedule>?>(null)
@@ -149,6 +151,7 @@ class ChannelsViewModel
                             KidsMode.isActive,
                             // The guide shows up as soon as the first channels are ready
                             onProgress = { if (it.isNotEmpty()) _channels.value = it },
+                            diskCache = diskCache,
                         )
                     } catch (ex: CancellationException) {
                         throw ex
