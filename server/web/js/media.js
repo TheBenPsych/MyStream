@@ -291,10 +291,9 @@ B.animeTop = async () => {
 B.animeIds = async (type) => B.cached("animeIds-" + type, 600000, async () => {
   const libs = (await B.libs(type === "Movie" ? "movies" : "shows")).filter(B.isAnimeLib);
   const set = new Set();
-  for (const l of libs) {
-    const r = await B.get(`/Items?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=${type}&Recursive=true&EnableImages=false&EnableUserData=false`);
-    (r.Items || []).forEach((x) => set.add(x.Id));
-  }
+  // Speed batch 14 (14B): every anime library asked at once (they were asked one after another)
+  const answers = await Promise.all(libs.map((l) => B.get(`/Items?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=${type}&Recursive=true&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false`)));
+  answers.forEach((r) => (r.Items || []).forEach((x) => set.add(x.Id)));
   return set;
 });
 const q = (path) => B.get(path).then((r) => B.keep((r && r.Items) || r || []));
@@ -688,17 +687,17 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   // Everything in the door, once, with which items are anime
   const all = await B.cached(`grid-${doorKey}-${type}-${st.mine}-${st.studio}-${st.tag}`, 300000, async () => {
     const libs = await B.libs(doorKey);
-    const F = "Genres,ProductionYear,DateCreated,DateLastContentAdded,CommunityRating,CriticRating,RunTimeTicks,OfficialRating,Overview,ChildCount,Status,EndDate,SortName";
+    // Speed batch 14 (14A): no descriptions (the wall never shows one, and they were most of the download), and
+    // every library asked at once instead of one after another
+    const F = "Genres,ProductionYear,DateCreated,DateLastContentAdded,CommunityRating,CriticRating,RunTimeTicks,OfficialRating,ChildCount,Status,EndDate,SortName";
     const extra = (st.mine ? "&Filters=IsFavorite" : "") + (st.studio ? `&Studios=${enc(st.studio)}` : "") + (st.tag ? `&Tags=${enc(st.tag)}` : "");
     const out = [];
     if (type === "BoxSet") {
       const r = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=BoxSet&Recursive=true&Fields=${F}${extra}`);
       return B.keep(r.Items || []);
     }
-    for (const l of libs) {
-      const r = await B.get(`/Items?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=${type}&Recursive=true&Fields=${F}${extra}`);
-      (r.Items || []).forEach((it) => { it._anime = B.isAnimeLib(l); out.push(it); });
-    }
+    const answers = await Promise.all(libs.map((l) => B.get(`/Items?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=${type}&Recursive=true&EnableTotalRecordCount=false&Fields=${F}${extra}`)));
+    answers.forEach((r, i) => (r.Items || []).forEach((it) => { it._anime = B.isAnimeLib(libs[i]); out.push(it); }));
     return B.keep(out);
   });
   if (!B.alive(nav)) return;
