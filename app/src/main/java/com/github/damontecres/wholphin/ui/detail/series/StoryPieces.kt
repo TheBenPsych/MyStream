@@ -45,10 +45,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.request.GetEpisodesRequest
 import org.json.JSONObject
 import timber.log.Timber
 import java.util.UUID
@@ -225,18 +222,10 @@ class StoryViewModel
         /** Every episode and special of the show, in story order (kept while the page is open) */
         suspend fun storyOrder(seriesId: UUID): List<BaseItemDto> {
             episodes?.takeIf { it.first == seriesId }?.let { return NextEpisode.storyOrder(it.second) }
+            // Performance check 2026-12-12 (Z2): the show page's one shared episode list
             val list =
-                api.tvShowsApi
-                    .getEpisodes(
-                        GetEpisodesRequest(
-                            seriesId = seriesId,
-                            userId = serverRepository.currentUser?.id,
-                            isMissing = false,
-                            fields = listOf(ItemFields.SPECIAL_EPISODE_NUMBERS),
-                            enableImages = false,
-                            enableUserData = true,
-                        ),
-                    ).content.items
+                com.github.damontecres.wholphin.services.ShowEpisodes
+                    .onTower(api, seriesId, serverRepository.currentUser?.id)
             episodes = seriesId to list
             return NextEpisode.storyOrder(list)
         }

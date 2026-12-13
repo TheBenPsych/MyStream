@@ -33,6 +33,7 @@ import com.github.damontecres.wholphin.services.PeopleFavorites
 import com.github.damontecres.wholphin.services.PlaybackPrep
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.services.ServerReportService
+import com.github.damontecres.wholphin.services.ShowEpisodes
 import com.github.damontecres.wholphin.services.ShowProgress
 import com.github.damontecres.wholphin.services.StreamChoiceService
 import com.github.damontecres.wholphin.services.TrailerService
@@ -182,7 +183,18 @@ class SeriesViewModel
                 }
                 // Glowfin (S1): marked watched or played on another device (or this one): the page shows it at once
                 viewModelScope.launchIO {
-                    LiveChanges.changes.collect {
+                    LiveChanges.changes.collect { change ->
+                        // Performance check 2026-12-12 (Z1): only when the change is about THIS show. Every open
+                        // show page (the ones behind the page on screen too) used to reload on any change at all.
+                        val mine = ShowEpisodes.knownIds(seriesId, serverRepository.currentUser?.id) + seriesId
+                        if (!change.touches(mine)) return@collect
+                        if (change.library) {
+                            // A scan or download keeps sending changes: reload at most once every few minutes
+                            val now = System.currentTimeMillis()
+                            if (now - lastLibraryReload < LiveChanges.LIBRARY_GAP_MS) return@collect
+                            lastLibraryReload = now
+                        }
+                        ShowEpisodes.forget(seriesId)
                         loadProgress(series)
                         refresh()
                         state.value.inlineSeasonIndex
@@ -377,6 +389,10 @@ class SeriesViewModel
             }
         }
 
+        /** When this page last reloaded because of a library change (see [LiveChanges.LIBRARY_GAP_MS]) */
+        @Volatile
+        private var lastLibraryReload = 0L
+
         private suspend fun loadProgress(series: BaseItem) {
             val progress = loadShowProgress(api, series.data, serverRepository.currentUser?.id)
             _state.update { it.copy(progress = progress) }
@@ -404,6 +420,8 @@ class SeriesViewModel
                 // (Continue watching) must not be wiped (Ben 2026-12-07: the button said plain "Play")
                 if (returning) {
                     nextUpReady = null
+                    // Back from a video: the shared episode list (Z2) is out of date, so it is asked for once more
+                    ShowEpisodes.forget(seriesId)
                     // Coming back from the player, which may still be reporting "stopped"
                     nextUpJob = lookUpNextUp(item.data, RESUME_REFRESH_DELAY_MS)
                 }
@@ -524,7 +542,10 @@ class SeriesViewModel
                 episodeId,
                 episodeNumber,
             )
-            val pager = ApiRequestPager(api, request, GetEpisodesRequestHandler, viewModelScope)
+            // Performance check 2026-12-12 (Z4): these episodes come with their full file details (every video,
+            // sound and subtitle track), which the page needs for the episode in focus. 100 at a time made a
+            // season several times heavier than what's on screen; now 25 at a time, more as you move along.
+            val pager = ApiRequestPager(api, request, GetEpisodesRequestHandler, viewModelScope, pageSize = EPISODE_PAGE)
             pager.init(episodeNumber ?: 0)
             val initialIndex =
                 if (episodeId != null || episodeNumber != null) {
@@ -776,7 +797,7 @@ class SeriesViewModel
 
         private suspend fun findNextUp(): BaseItemDto? {
             // Benflix: go by episode order (in progress, else the next unwatched after the last watched)
-            NextEpisode.find(api, seriesId)?.let { return it }
+            NextEpisode.find(api, seriesId, serverRepository.currentUser?.id, shared = true)?.let { return it }
             val result by api.tvShowsApi.getNextUp(seriesId = seriesId)
             return result.items.firstOrNull() ?: api.tvShowsApi
                 .getEpisodes(
@@ -987,6 +1008,9 @@ class SeriesViewModel
 
 /** Benflix: wait for the player to finish reporting before re-reading progress */
 private const val RESUME_REFRESH_DELAY_MS = 1_000L
+
+/** Episodes fetched at a time on the season page (they carry full file details, see Z4) */
+private const val EPISODE_PAGE = 25
 
 sealed interface EpisodeList {
     data object Loading : EpisodeList

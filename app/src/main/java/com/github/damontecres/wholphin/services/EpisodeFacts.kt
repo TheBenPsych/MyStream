@@ -127,15 +127,10 @@ suspend fun loadShowProgress(
     userId: UUID?,
 ): ShowProgress? =
     try {
+        // Performance check 2026-12-12 (Z2): the show page's one shared episode list
         val episodes =
-            api.tvShowsApi
-                .getEpisodes(
-                    GetEpisodesRequest(
-                        seriesId = series.id,
-                        userId = userId,
-                        enableUserData = true,
-                    ),
-                ).content.items
+            ShowEpisodes
+                .all(api, series.id, userId)
                 .filter { (it.parentIndexNumber ?: 0) > 0 }
         val seasons = episodes.groupBy { it.parentIndexNumber ?: 0 }
         val lastSeason = seasons.keys.maxOrNull()

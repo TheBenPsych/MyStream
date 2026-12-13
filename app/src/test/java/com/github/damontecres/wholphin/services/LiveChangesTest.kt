@@ -14,4 +14,14 @@ class LiveChangesTest {
         )
         Assert.assertEquals(emptyList<UUID>(), LiveChanges.ids(null))
     }
+
+    @Test
+    fun aChangeOnlyTouchesWhatItNames() {
+        val mine = UUID.randomUUID()
+        val other = UUID.randomUUID()
+        Assert.assertTrue(LiveChanges.Change(setOf(mine), library = false).touches(listOf(mine)))
+        Assert.assertFalse(LiveChanges.Change(setOf(other), library = false).touches(listOf(mine)))
+        // Jellyfin didn't say what changed: it could be anything, so every page takes it
+        Assert.assertTrue(LiveChanges.Change(emptySet(), library = true).touches(listOf(mine)))
+    }
 }
