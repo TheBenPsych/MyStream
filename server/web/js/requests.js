@@ -724,14 +724,60 @@ const outOf = (d, r) => {
   }
   return { notOut: !known || (!!on && on > today), on };
 };
+// Speed batch 12 (12C, Ben 2026-12-12): Your asks and Manage waited on one lookup per request (up to 100, all fired
+// at once) before showing anything, and the answers were forgotten on reload. The few facts each line needs are now
+// kept in this browser for a month and used at once; ones older than a day are refreshed behind the page for next
+// time, and lookups go 6 at a time.
+const NAMES_KEY = "glowfin.rqnames", NAMES_FRESH = 86400000, NAMES_KEEP = 30 * 86400000, NAMES_MAX = 400;
+let rqNames = null;
+const namesLoad = () => {
+  if (rqNames) return rqNames;
+  try { rqNames = JSON.parse(localStorage.getItem(NAMES_KEY) || "{}") || {}; } catch (e) { rqNames = {}; }
+  if (typeof rqNames !== "object" || Array.isArray(rqNames)) rqNames = {};
+  return rqNames;
+};
+const namesSave = () => {
+  try {
+    const ks = Object.keys(rqNames);
+    if (ks.length > NAMES_MAX) ks.sort((a, b) => (rqNames[a].at || 0) - (rqNames[b].at || 0)).slice(0, ks.length - NAMES_MAX).forEach((k) => delete rqNames[k]);
+    localStorage.setItem(NAMES_KEY, JSON.stringify(rqNames));
+  } catch (e) { /* private window or full: the page still works, just without the kept copy */ }
+};
+// Only what detailsAnime, outOf and the request lines read
+const namesSlim = (d) => ({
+  title: d.title, name: d.name, genres: (d.genres || []).map((g) => ({ id: g.id })), genreIds: d.genreIds, originalLanguage: d.originalLanguage,
+  posterPath: d.posterPath, backdropPath: d.backdropPath, overview: d.overview, releaseDate: d.releaseDate, firstAirDate: d.firstAirDate,
+  lastAirDate: d.lastAirDate, status: d.status,
+  releases: { results: (((d.releases || {}).results) || []).map((x) => ({ release_dates: (x.release_dates || []).filter((y) => [4, 5, 6].includes(+y.type)).map((y) => ({ type: y.type, release_date: y.release_date })) })).filter((x) => x.release_dates.length) },
+  lastEpisodeToAir: d.lastEpisodeToAir ? { airDate: d.lastEpisodeToAir.airDate, seasonNumber: d.lastEpisodeToAir.seasonNumber } : null,
+  nextEpisodeToAir: d.nextEpisodeToAir ? { airDate: d.nextEpisodeToAir.airDate } : null,
+  seasons: (d.seasons || []).map((x) => ({ seasonNumber: x.seasonNumber, airDate: x.airDate })),
+});
+// Runs the jobs a few at a time (never 100 lookups at once)
+const fewAtATime = async (jobs, n) => {
+  let i = 0;
+  const next = async () => { while (i < jobs.length) { const job = jobs[i++]; await job(); } };
+  await Promise.all(Array.from({ length: Math.min(n, jobs.length) }, next));
+};
 B.seerrNamed = async (l, tab) => {
   const items = ((l && l.results) || []).filter((r) => (tab === "movies" ? r.type === "movie" : tab ? r.type === "tv" : true));
-  await Promise.all(items.map(async (r) => {
+  const kept = namesLoad(), now = Date.now();
+  const fill = (r, d) => { const md = r.media; md.title = d.title || d.name || md.title; md.anime = detailsAnime(d); md.poster = d.posterPath; md.backdrop = d.backdropPath; md.overview = d.overview; md.year = (d.releaseDate || d.firstAirDate || "").slice(0, 4); md.out = outOf(d, r); };
+  const look = (r) => B.cached(`seerr-${r.type}-${r.media.tmdbId}`, 3600000, () => seerr(`/${r.type}/${r.media.tmdbId}`)).catch(() => null);
+  const wait = [], behind = new Map();
+  items.forEach((r) => {
     const md = r.media || (r.media = {});
     if (!md.tmdbId) return;
-    const d = await B.cached(`seerr-${r.type}-${md.tmdbId}`, 3600000, () => seerr(`/${r.type}/${md.tmdbId}`)).catch(() => null);
-    if (d) { md.title = d.title || d.name || md.title; md.anime = detailsAnime(d); md.poster = d.posterPath; md.backdrop = d.backdropPath; md.overview = d.overview; md.year = (d.releaseDate || d.firstAirDate || "").slice(0, 4); md.out = outOf(d, r); }
-  }));
+    const key = `${r.type}-${md.tmdbId}`, have = kept[key];
+    if (have && have.d && now - (have.at || 0) < NAMES_KEEP) {
+      fill(r, have.d);
+      if (now - have.at > NAMES_FRESH && !behind.has(key)) behind.set(key, async () => { const d = await look(r); if (d) kept[key] = { at: Date.now(), d: namesSlim(d) }; });
+    } else {
+      wait.push(async () => { const d = await look(r); if (d) { fill(r, d); kept[key] = { at: Date.now(), d: namesSlim(d) }; } });
+    }
+  });
+  if (wait.length) { await fewAtATime(wait, 6); namesSave(); }
+  if (behind.size) fewAtATime([...behind.values()], 3).then(namesSave);
   if (!tab) return items;
   return items.filter((r) => (tab === "movies" ? !r.media.anime : tab === "shows" ? !r.media.anime : r.media.anime));
 };

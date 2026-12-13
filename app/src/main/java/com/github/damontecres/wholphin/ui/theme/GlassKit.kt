@@ -107,6 +107,17 @@ fun GlassBackdrop(modifier: Modifier = Modifier) {
     // D3: very bright pictures make a quieter colour so white words stay clear
     val light = rememberImageLight(url)
     val strength = if (light != null && light > BRIGHT_WASH) WASH_BRIGHT_ALPHA else WASH_ALPHA
+    var lightWaited by remember(url) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(url) {
+        kotlinx.coroutines.delay(LIGHT_WAIT_MS)
+        lightWaited = true
+    }
+    // 12D: ArtLight fetches this same tiny picture to measure it. The colour keeps showing the last picture until that
+    // copy is in (a moment at most), then fades to the new one out of the picture cache, so Tower is asked once.
+    var shown by remember { mutableStateOf(url) }
+    androidx.compose.runtime.LaunchedEffect(url, light, lightWaited) {
+        if (url == null || light != null || lightWaited) shown = url
+    }
     Box(
         modifier
             .fillMaxSize()
@@ -124,7 +135,7 @@ fun GlassBackdrop(modifier: Modifier = Modifier) {
                 }
             },
     ) {
-        Crossfade(targetState = url, animationSpec = tween(WASH_FADE_MS), label = "glassWash") { picture ->
+        Crossfade(targetState = shown, animationSpec = tween(WASH_FADE_MS), label = "glassWash") { picture ->
             if (picture == null) {
                 Image(
                     painter = painterResource(R.drawable.glass_deep_sea),
@@ -293,6 +304,9 @@ private val SHADOW_DROP: Dp = 6.dp
 private const val GRAIN_ALPHA = .55f
 private const val TINY_SIZE = 48
 private const val WASH_FADE_MS = 200
+
+/** 12D: how long the colour waits for the brightness check's copy of the picture before fetching its own */
+private const val LIGHT_WAIT_MS = 1_500L
 private const val WASH_ALPHA = .62f
 private const val WASH_BRIGHT_ALPHA = .4f
 private const val DEEP_SEA_ALPHA = .9f

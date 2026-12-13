@@ -560,7 +560,9 @@ def prewarm(limit=PREWARM_NEW):
         }
     )
     items = (_get("/Items?" + q) or {}).get("Items") or []
-    done = set(_read("prewarmed.json", []) or [])
+    # 12D: kept in the order they were made, so trimming drops the oldest (a set dropped a random lot)
+    order = list(_read("prewarmed.json", []) or [])
+    done = set(order)
     made = 0
     for it in items:
         pics = []  # (item id, kind, tag)
@@ -580,9 +582,10 @@ def prewarm(limit=PREWARM_NEW):
                     continue
                 _picture(item_id, kind, tag, sq)
                 done.add(key)
+                order.append(key)
                 made += 1
                 time.sleep(0.05)
-    _write("prewarmed.json", list(done)[-20000:])
+    _write("prewarmed.json", order[-20000:])
     return made
 
 
