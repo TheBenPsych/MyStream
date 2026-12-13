@@ -70,6 +70,8 @@ import com.github.damontecres.wholphin.services.Release
 import com.github.damontecres.wholphin.services.ResumeTimer
 import com.github.damontecres.wholphin.services.UpdateChecker
 import com.github.damontecres.wholphin.services.UserPreferencesService
+import com.github.damontecres.wholphin.services.isPutBackCopy
+import com.github.damontecres.wholphin.services.isUpdateFor
 import com.github.damontecres.wholphin.ui.OneTimeLaunchedEffect
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.components.BasicDialog
@@ -522,7 +524,7 @@ fun InstallUpdatePage(
                     ) {
                         viewModel.updater.installWhenOpened = false
                         com.github.damontecres.wholphin.services.UpdateAfterShow.startWhenOpened = false
-                        if (release.version.isGreaterThan(viewModel.currentVersion)) startUpdate(release)
+                        if (release.version.isUpdateFor(viewModel.currentVersion)) startUpdate(release)
                     }
                 }
                 val alreadyDownloaded =
@@ -588,7 +590,7 @@ fun InstallUpdatePageContent(
     onPutBack: () -> Unit = {},
 ) {
     // Only offer the download when it's really newer than what's installed
-    val newer = release.version.isGreaterThan(currentVersion)
+    val newer = release.version.isUpdateFor(currentVersion)
     if (!rememberIsTv()) {
         // Phones: version and buttons on top, What's new below, all scrolling together
         Column(
@@ -781,6 +783,17 @@ private fun UpdateActions(
                     )
                 }
             }
+        }
+        // Bug batch 2 (P1): on a put-back copy, say why the version just left isn't offered again
+        if (!newer && isPutBackCopy() && release.version.isGreaterThan(currentVersion)) {
+            Text(
+                text =
+                    "You put back version $currentVersion. Version ${release.version} is the one you left, " +
+                        "so it isn't offered again. The next new version will show here.",
+                color = Glowfin.Dim,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
         if (canPutBack) {
             Text(

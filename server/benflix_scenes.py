@@ -307,6 +307,7 @@ def _intro_make(item_id, token, user_id, out):
     # Episode 1 often has no opening song (it plays at the end, or not at all), so try episodes 2 to 5 first
     eps.sort(key=lambda e: (e.get("ParentIndexNumber") or 0, e.get("IndexNumber") or 0))
     order = eps[1:5] + eps[:1] + eps[5:8]
+    failed = 0
     for ep in order:
         length = _length(ep.get("RunTimeTicks"))
         for start, end in _intro_spans(ep.get("Id"), token, user_id):
@@ -318,16 +319,28 @@ def _intro_make(item_id, token, user_id, out):
             at = start + min(2.0, (end - start) / 8)  # just past any silence at the very start
             with _slots, tempfile.TemporaryDirectory(prefix="benflix-intro-") as d:
                 tmp = os.path.join(d, "i.m4a")
-                subprocess.run(
-                    ["nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-ss", f"{at:.2f}", "-i", local,
-                     "-t", str(CLIP_SECONDS), "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "44100",
-                     "-af", f"afade=t=in:d=0.3,afade=t=out:st={CLIP_SECONDS - 0.6}:d=0.6",
-                     "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-f", "mp4", "-y", tmp],
-                    check=True, capture_output=True, timeout=60,
-                )
+                try:
+                    subprocess.run(
+                        ["nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-ss", f"{at:.2f}", "-i", local,
+                         "-t", str(CLIP_SECONDS), "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "44100",
+                         "-af", f"afade=t=in:d=0.3,afade=t=out:st={CLIP_SECONDS - 0.6}:d=0.6",
+                         "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-f", "mp4", "-y", tmp],
+                        check=True, capture_output=True, timeout=60,
+                    )
+                except (subprocess.SubprocessError, OSError) as e:
+                    # Bug batch 2 (P4): one episode that won't cut (a sleeping drive, an odd file) used to end the
+                    # whole show. Now the next episode gets its turn.
+                    failed += 1
+                    _quiet.noted("scenes:intro_cut", e)
+                    break
                 if os.path.isfile(tmp) and os.path.getsize(tmp) > 8000:
                     shutil.move(tmp, out)
                     return
+        if failed >= 3:
+            break  # three episodes wouldn't cut: stop holding the game up
+    if failed:
+        # Not "no opening song": the files couldn't be read just now, so don't mark the show as having none
+        raise RuntimeError("Couldn't cut the opening song just now")
     raise LookupError("No opening song found for this show")
 
 

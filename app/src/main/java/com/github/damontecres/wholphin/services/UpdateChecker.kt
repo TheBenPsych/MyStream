@@ -149,7 +149,7 @@ class UpdateChecker
             Timber.v("Last successful update check was $timeSince ago")
             val installedVersion = getInstalledVersion()
             val latestRelease = getLatestRelease(updateUrl)
-            if (latestRelease != null && latestRelease.version.isGreaterThan(installedVersion)) {
+            if (latestRelease != null && latestRelease.version.isUpdateFor(installedVersion)) {
                 Timber.v("Update available $installedVersion => ${latestRelease.version}")
                 pref.edit {
                     putLong(context.getString(R.string.pref_key_update_last_check), now.time)
@@ -363,7 +363,7 @@ class UpdateChecker
             if (readyDownload(release.version) != null) return
             val readyVersion = prefs.getString(KEY_READY_VERSION, null)?.let { Version.tryFromString(it) }
             val readyAgo = (System.currentTimeMillis() - prefs.getLong(KEY_READY_AT, 0)).milliseconds
-            if (readyVersion != null && readyVersion.isGreaterThan(getInstalledVersion()) &&
+            if (readyVersion != null && readyVersion.isUpdateFor(getInstalledVersion()) &&
                 readyAgo < READY_REFRESH && readyDownload(readyVersion) != null
             ) {
                 return
@@ -631,7 +631,7 @@ class UpdateChecker
             if (downloading) return
             // Keep an update that was downloaded ahead of time and isn't installed yet
             val ready = prefs.getString(KEY_READY_VERSION, null)?.let { Version.tryFromString(it) }
-            if (ready != null && ready.isGreaterThan(getInstalledVersion())) return
+            if (ready != null && ready.isUpdateFor(getInstalledVersion())) return
             clearReady()
             cleanup()
         }
@@ -905,6 +905,22 @@ data class VersionChanges(
 }
 
 private val CHANGE_REGEX = Regex("<!-- app-change:(.+?) -->")
+
+/**
+ * Bug batch 2 (P1): is this version an update Android will really install over what's here?
+ * Build N carries the hidden number 2N, and "Put back" installs the version before it under 2N+1 so Android
+ * takes it over the newer one. A put-back copy (odd number) therefore can't install build N again, only N+1 and
+ * up. Before, only the names were compared, so right after a Put back Glowfin offered and quietly downloaded
+ * the very version that was just backed out of, and Android refused to install it.
+ */
+fun Version.isUpdateFor(
+    installed: Version,
+    installedCode: Int = com.github.damontecres.wholphin.BuildConfig.VERSION_CODE,
+): Boolean = isGreaterThan(installed) && (installedCode % 2 == 0 || installedCode < 3 || patch > installedCode / 2)
+
+/** True on a copy installed by "Put back" (see [isUpdateFor]) */
+fun isPutBackCopy(installedCode: Int = com.github.damontecres.wholphin.BuildConfig.VERSION_CODE): Boolean =
+    installedCode % 2 == 1 && installedCode >= 3
 
 /**
  * Reads the build history the GitHub build writes into the release notes, one line per change:
