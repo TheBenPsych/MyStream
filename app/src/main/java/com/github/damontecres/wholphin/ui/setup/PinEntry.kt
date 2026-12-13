@@ -518,7 +518,7 @@ private fun CalmPinScreen(
     onStayInKids: () -> Unit,
 ) {
     var asking by remember { mutableStateOf(leavingKids) }
-    androidx.compose.ui.window.Dialog(
+    com.github.damontecres.wholphin.ui.touch.Dialog(
         onDismissRequest = onDismissRequest,
         properties =
             androidx.compose.ui.window.DialogProperties(
