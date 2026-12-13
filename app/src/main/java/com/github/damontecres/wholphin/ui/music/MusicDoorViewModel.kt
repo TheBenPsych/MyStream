@@ -155,7 +155,7 @@ class MusicDoorViewModel
                 memory[key]?.let { (at, rows) ->
                     _state.value = _state.value.copy(rows = rows, loaded = true, quick = fallbackQuick(rows))
                     fromSnapshot = true
-                    if (System.currentTimeMillis() - at < RELOAD_MS) loadedAt = at
+                    if (musicQuiet(at)) loadedAt = at
                 }
             }
             // The mixes change each morning, the rest whenever something is added; a few minutes is fresh enough
@@ -167,7 +167,7 @@ class MusicDoorViewModel
                             .greetingFor(name),
                 )
             }
-            if (_state.value.loaded && System.currentTimeMillis() - loadedAt < RELOAD_MS) {
+            if (_state.value.loaded && musicQuiet(loadedAt)) {
                 // The Liked songs count changes as soon as you press a heart, so it is always fresh; what you
                 // just played moves to the front of the quick picks and Jump back in
                 viewModelScope.launchIO {
@@ -192,6 +192,18 @@ class MusicDoorViewModel
             // Leaving Music closes Ask for music, so the tabs show next time
             MusicPlaceNav.ask = null
             super.onCleared()
+        }
+
+        /** Y1: the rows stay while nothing new arrived on Tower (the live link says so); mixes still change each morning */
+        private fun musicQuiet(at: Long): Boolean {
+            val today =
+                java.time.Instant
+                    .ofEpochMilli(at)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .toLocalDate() == java.time.LocalDate.now()
+            return today &&
+                com.github.damontecres.wholphin.services.LiveChanges
+                    .quiet(at, RELOAD_MS, heardNothing = true, libraryOnly = true)
         }
 
         fun retry() {

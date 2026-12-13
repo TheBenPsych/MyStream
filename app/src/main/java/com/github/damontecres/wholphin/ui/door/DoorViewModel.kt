@@ -308,7 +308,9 @@ class DoorViewModel
             if (door == null && !home) return
             // Each profile (and Kids) keeps its own rows; picking rows in Settings loads again
             val key = userId to "${KidsMode.level}-${PageRows.changes.intValue}"
-            val fresh = System.currentTimeMillis() - loadedAt < REFRESH_MS
+            // Y1: while Jellyfin's live link is up, this page hears of every change itself (see init), so coming
+            // back after more than a minute no longer loads every row again for nothing
+            val fresh = LiveChanges.quiet(loadedAt, REFRESH_MS)
             if (this.door == door && loadedFor == key && (fresh || loadJob?.isActive == true)) return
             // The first start keeps a spot recalled from DoorMemory; another profile starts at the top
             if (loadedFor != null && loadedFor != key) {
@@ -324,7 +326,7 @@ class DoorViewModel
             // answers while the door colour held the screen. Last time's rows now show at once instead.
             if (_state.value.rows.isEmpty()) {
                 val saved = memory[snapKey]
-                if (saved != null && System.currentTimeMillis() - saved.savedAt < REFRESH_MS) {
+                if (saved != null && LiveChanges.quiet(saved.savedAt, REFRESH_MS, heardNothing = true)) {
                     // Just looked at (Home and back): nothing to ask the server again
                     show(saved)
                     loadedAt = saved.savedAt

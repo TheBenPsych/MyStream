@@ -31,8 +31,6 @@ val ffmpegModuleExists =
     providers.provider { project.file("libs/lib-decoder-ffmpeg-release.aar").exists() }
 val av1ModuleExists =
     providers.provider { project.file("libs/lib-decoder-av1-release.aar").exists() }
-val mpvModuleExists =
-    providers.provider { project.file("libs/wholphin-mpv-release.aar").exists() }
 val extensionsRepoActive =
     providers.provider { project.hasProperty("WholphinExtensionsUsername") }
 
@@ -429,16 +427,11 @@ dependencies {
     } else {
         logger.warn("Media3 av1 decoder was NOT found")
     }
-    if (mpvModuleExists.get()) {
-        logger.info("Using local libMPV build")
-        implementation(files("libs/wholphin-mpv-release.aar"))
-    } else if (extensionsRepoActive.get()) {
-        logger.info("Using prebuilt libMPV")
-        implementation(libs.wholphin.extensions.mpv)
-    } else {
-        logger.warn("libMPV was NOT found, using stub library")
-        implementation(project(":wholphin-mpv-stub"))
-    }
+    // Deeper performance check 2026-12-12 (Y3, Ben said yes): the second video player (MPV) and the files only it
+    // uses were 26 MB of the 45 MB TV download, and it only ran when someone picked it in Settings. Glowfin plays
+    // everything with its main player, so the app is always built with the small stand-in and updates are less
+    // than half the size. Styled anime subtitles in the main player use their own piece (libass), which stays.
+    implementation(project(":wholphin-mpv-stub"))
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)

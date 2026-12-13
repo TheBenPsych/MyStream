@@ -1402,7 +1402,6 @@ val basicPreferences =
                 listOf(
                     AppPreference.SubtitleStyle,
                     AppPreference.UserProfileSettings,
-                    AppPreference.AutoMpvStyledSubs,
                     AppPreference.EnglishSubtitlesOnly,
                     AppPreference.MusicBarsPref,
                     AppPreference.MusicFadePref,
@@ -1555,25 +1554,8 @@ val advancedPreferences =
         add(
             PreferenceGroup(
                 title = R.string.player_backend,
-                preferences = listOf(AppPreference.PlayerBackendPref),
-                conditionalPreferences =
-                    listOf(
-                        ConditionalPreferences(
-                            { it.playbackPreferences.playerBackend == PlayerBackend.EXO_PLAYER },
-                            ExoPlayerSettings,
-                        ),
-                        ConditionalPreferences(
-                            { it.playbackPreferences.playerBackend == PlayerBackend.MPV },
-                            MpvSettings,
-                        ),
-                        ConditionalPreferences(
-                            { it.playbackPreferences.playerBackend == PlayerBackend.PREFER_MPV },
-                            listOf(
-                                AppPreference.ExoPlayerSettings,
-                                AppPreference.MpvSettings,
-                            ),
-                        ),
-                    ),
+                // Y3 (Ben 2026-12-12): the MPV player left the app, so there is no player to choose any more
+                preferences = ExoPlayerSettings,
             ),
         )
         if (UpdateChecker.ACTIVE) {

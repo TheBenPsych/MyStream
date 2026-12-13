@@ -3706,6 +3706,8 @@ def _with_ages(items):
 # (their own Jellyfin view, so Kids and library limits count) by every id: TMDB, IMDb, TVDB, and MyAnimeList /
 # AniList for anime, plus anime movies moved into their show's Specials. Kept 2 minutes, then asked again.
 HAVE_KEEP_S = 120
+HAVE_STALE_OK_S = 3600
+_have_busy = set()
 _have = {}
 _have_lock = threading.Lock()
 
@@ -3717,6 +3719,28 @@ def have_list(token, user_id):
         kept = _have.get(user_id)
         if kept and time.time() - kept["at"] < HAVE_KEEP_S:
             return kept
+        # Deeper performance check 2026-12-12 (Y7): past 2 minutes the next page that needed the list used to wait
+        # while Jellyfin was asked for every movie and show again. Now the kept list (up to an hour old) is handed
+        # over at once and a fresh one is fetched behind it, one fetch per person at a time.
+        if kept and time.time() - kept["at"] < HAVE_STALE_OK_S:
+            if user_id not in _have_busy:
+                _have_busy.add(user_id)
+                threading.Thread(target=_have_refresh, args=(token, user_id), name="have-refresh", daemon=True).start()
+            return kept
+    return _have_build(token, user_id, kept)
+
+
+def _have_refresh(token, user_id):
+    try:
+        _have_build(token, user_id, None)
+    except Exception as e:  # noqa: BLE001 - the kept list stays in use
+        _quiet.noted("helper:have_refresh", e)
+    finally:
+        with _have_lock:
+            _have_busy.discard(user_id)
+
+
+def _have_build(token, user_id, kept):
     q = urllib.parse.urlencode({"Recursive": "true", "IncludeItemTypes": "Movie,Series", "Fields": "ProviderIds",
                                 "EnableImages": "false", "EnableUserData": "false", "EnableTotalRecordCount": "false"})
     status, data, _ = jellyfin_call("GET", f"/Users/{user_id}/Items?{q}", token=token, device_id="benflix-helper")

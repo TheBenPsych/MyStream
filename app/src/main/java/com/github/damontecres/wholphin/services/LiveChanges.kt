@@ -51,10 +51,59 @@ object LiveChanges {
     private var firstPendingAt = 0L
     private var job: Job? = null
 
+    /**
+     * Deeper performance check 2026-12-12 (Y1): pages used to load every row again whenever you came back to them
+     * more than a minute later, because nothing told them whether anything had changed. Now Jellyfin's live link
+     * does, so while that link is up a page that has heard of no change keeps its rows for [LINKED_QUIET_MS].
+     * When the link is down (or dropped since the page loaded) the old short rule applies.
+     */
+    @Volatile
+    private var linkedSince = 0L
+
+    @Volatile
+    private var lastChangeAt = 0L
+
+    @Volatile
+    private var lastLibraryAt = 0L
+
+    /** [ServerEventListener] says when the live link to Jellyfin comes up and goes down */
+    fun linked(on: Boolean) {
+        if (!on) {
+            linkedSince = 0L
+        } else if (linkedSince == 0L) {
+            linkedSince = System.currentTimeMillis()
+        }
+    }
+
+    /**
+     * True when rows loaded at [loadedAt] can stay as they are: either they are younger than [plainMs] (the old
+     * rule), or the live link has been up since they loaded and they are younger than [LINKED_QUIET_MS].
+     * [heardNothing]: also ask that no change at all arrived since (for pages that don't follow changes themselves).
+     * [libraryOnly]: with [heardNothing], only titles arriving or leaving count, not watched marks.
+     */
+    fun quiet(
+        loadedAt: Long,
+        plainMs: Long,
+        heardNothing: Boolean = false,
+        libraryOnly: Boolean = false,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val age = now - loadedAt
+        if (age < 0) return false
+        if (age < plainMs) return true
+        val since = linkedSince
+        if (since == 0L || loadedAt < since || age >= LINKED_QUIET_MS) return false
+        if (!heardNothing) return true
+        return loadedAt > (if (libraryOnly) lastLibraryAt else lastChangeAt)
+    }
+
     fun changed(
         ids: Collection<UUID>,
         library: Boolean = false,
     ) {
+        val at = System.currentTimeMillis()
+        lastChangeAt = at
+        if (library) lastLibraryAt = at
         synchronized(pending) {
             if (firstPendingAt == 0L) firstPendingAt = System.currentTimeMillis()
             if (ids.isEmpty()) pendingUnknown = true
@@ -107,6 +156,9 @@ object LiveChanges {
 
     /** Pages reload for library changes (scans, downloads coming in) at most this often */
     const val LIBRARY_GAP_MS = 3 * 60_000L
+
+    /** Y1: how long a page that heard of no change keeps its rows while the live link is up */
+    const val LINKED_QUIET_MS = 30 * 60_000L
 
     private const val MAX_IDS = 500
 }

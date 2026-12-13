@@ -803,16 +803,27 @@ B.fail = (e) => {
   B.wireTop();
 };
 window.addEventListener("hashchange", B.render);
-// Glowfin (Ben 2026-12-08, S1): watched marks, favourites and new arrivals from any device show here too. Every 30 s
-// while the tab is in view, two tiny questions ask Jellyfin how many titles changed for you (or arrived) since this
-// tab opened; when the number moves, saved answers are dropped, and Home, the movie/show/anime pages and title pages
-// load again once you've left the page alone for a few seconds (your place on the page is kept).
+// Glowfin (Ben 2026-12-08, S1): watched marks, favourites and new arrivals from any device show here too. Once a
+// minute while the tab is in view, two tiny questions ask Jellyfin how many titles changed for you (or arrived) since
+// this tab opened; when a number moves, Home, the movie/show/anime pages and title pages load again once you've left
+// the page alone for a few seconds (your place on the page is kept).
+// Speed check 2026-12-13 (Y5): a watched mark or a favourite only drops the saved answers that hold marks (the rest,
+// like Top 10, the list of what's owned and which titles are anime, stay), and new arrivals drop everything at most
+// once every 3 minutes, so a library scan no longer reloads the page over and over.
 (() => {
   const LIVE = /^#\/(home|movies|shows|anime|movie\/|show\/)/;
+  const MARKS = /^(series:|grid-|finish-sets|new-seasons|holiday:)/;
+  const LIBRARY_GAP_MS = 180000;
   const from = new Date(Date.now() - 60000).toISOString();
-  let seen = null, busy = false, waiting = false, lastTouch = Date.now(), forUser = null;
+  let seenMine = null, seenAdded = null, busy = false, waiting = false, lastTouch = Date.now(), forUser = null;
+  let libraryDue = false, libraryAt = 0;
   ["keydown", "pointerdown", "wheel", "touchstart"].forEach((k) => addEventListener(k, () => { lastTouch = Date.now(); }, { passive: true }));
   const showNow = () => {
+    if (libraryDue && Date.now() - libraryAt >= LIBRARY_GAP_MS) {
+      libraryDue = false; libraryAt = Date.now();
+      B.cache = {}; B.ahead = {};
+      waiting = true;
+    }
     if (!waiting || document.hidden || !LIVE.test(location.hash) || Date.now() - lastTouch < 8000) return;
     if (document.querySelector("#pl, .sheet.open, .modal.open")) return;
     waiting = false;
@@ -820,21 +831,25 @@ window.addEventListener("hashchange", B.render);
   };
   const check = async () => {
     if (busy || document.hidden || !B.me || !B.me.id) return;
-    if (forUser !== B.me.id) { forUser = B.me.id; seen = null; }
+    if (forUser !== B.me.id) { forUser = B.me.id; seenMine = seenAdded = null; libraryDue = false; }
     busy = true;
     try {
       const ask = (k) => B.jf("GET", `/Users/${B.uid()}/Items?Recursive=true&${k}=${encodeURIComponent(from)}&IncludeItemTypes=Movie,Episode,Series,Season&Limit=1&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=true`);
       const [mine, added] = await Promise.all([ask("MinDateLastSavedForUser"), ask("MinDateLastSaved")]);
-      const now = `${(mine && mine.TotalRecordCount) || 0}/${(added && added.TotalRecordCount) || 0}`;
-      if (seen !== null && now !== seen && forUser === B.me.id) {
-        B.cache = {}; B.ahead = {};
-        waiting = true;
+      const nowMine = (mine && mine.TotalRecordCount) || 0, nowAdded = (added && added.TotalRecordCount) || 0;
+      if (seenMine !== null && forUser === B.me.id) {
+        if (nowAdded !== seenAdded) libraryDue = true;
+        else if (nowMine !== seenMine) {
+          Object.keys(B.cache).forEach((k) => { if (MARKS.test(k)) delete B.cache[k]; });
+          B.ahead = {};
+          waiting = true;
+        }
         showNow();
       }
-      seen = now;
+      seenMine = nowMine; seenAdded = nowAdded;
     } catch (e) { /* Tower away for a moment: try again next time */ } finally { busy = false; }
   };
-  setInterval(check, 30000);
+  setInterval(check, 60000);
   setInterval(showNow, 3000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 })();

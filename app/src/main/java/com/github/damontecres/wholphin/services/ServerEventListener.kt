@@ -125,17 +125,21 @@ class ServerEventListener
                                 api.webSocket.state.collect { state ->
                                     when (state) {
                                         is SocketApiState.Connected -> {
+                                            LiveChanges.linked(true)
                                             benflixMessages.setLiveBlocked(false)
                                         }
 
                                         is SocketApiState.Disconnected -> {
+                                            LiveChanges.linked(false)
                                             if (state.error != null) {
                                                 Timber.w(state.error, "Live connection to the server failed")
                                                 benflixMessages.setLiveBlocked(true)
                                             }
                                         }
 
-                                        else -> {}
+                                        else -> {
+                                            LiveChanges.linked(false)
+                                        }
                                     }
                                 }
                             }
