@@ -264,7 +264,10 @@ B.finishSets = () => B.cached("finish-sets", 1800000, async () => {
 });
 
 // The "Ask for it" side panel (shows always let you pick seasons)
-B.askPanel = async (type, id) => {
+// Find it or ask for it (Ben 2026-12-12): a cover that isn't on Glowfin opens this panel in place (opts.info adds
+// More info, which opens its full page), so asking never takes you away from the row you were on
+B.askPanel = async (type, id, opts) => {
+  opts = opts || {};
   const p = B.side(B.spinner());
   try {
     const d = await seerr(`/${type}/${id}`);
@@ -298,7 +301,8 @@ B.askPanel = async (type, id) => {
         : (status === 5 || wholeHere) && jfId && !someOpen ? `<a class="btn white" href="#/${type === "tv" ? "show" : "movie"}/${jfId}">${I("play")} It's on Glowfin</a>`
         : `<h4 style="margin:16px 0 8px">Ask for ${esc(t)}</h4>${seasons.length > 1 ? `<div class="acts" style="justify-content:flex-start;margin-bottom:8px"><button class="chip on" data-sall>All seasons</button><button class="chip" data-severy title="All of them now, and each new season when it comes out">Every new season from now on</button><button class="chip" data-slast>${esc((seasons.filter((s) => !have.has(s.seasonNumber)).slice(-1)[0] || {}).name || "Newest season")} only</button></div>` : ""}${seasons.length ? `<h4 class="dim" style="margin:8px 0 8px">Or pick seasons</h4>${seasons.map((s) => `<button class="opt ${have.has(s.seasonNumber) ? "" : "on"}" data-season="${s.seasonNumber}" ${have.has(s.seasonNumber) ? "disabled" : ""}>${esc(s.name || "Season " + s.seasonNumber)}<small>${have.has(s.seasonNumber) ? "Asked or on Glowfin" : (s.episodeCount || "") + " episodes"}</small></button>`).join("")}${spHtml}` : ""}
         ${status === 2 || status === 3 ? `<p>${B.rqPillHtml(status === 3 ? { k: "looking", w: "Still looking" } : { k: "asked", w: "Asked · waiting for Ben" })}</p>` : ""}
-        <div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for it</button>${B.reqForHtml()}</div>`}`;
+        <div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for it</button>${B.reqForHtml()}</div>`}
+      ${opts.info ? `<div class="acts" style="margin-top:12px;justify-content:flex-start"><a class="btn" data-moreinfo href="#/ask/${esc(type)}/${esc(id)}">More info</a></div>` : ""}`;
     B.reqForFill(p);
     // Tower's labels when the show is already on Tower: "7 part of the story · 21 more"
     if (spOpen) B.call("GET", `api/extras/show?tmdb=${+id}`).then((x) => { const el = $("[data-spinfo]", p); if (x && x.known && el) el.textContent = `${x.story} part of the story · ${x.nice + x.skip} more`; }).catch(() => {});
@@ -319,11 +323,19 @@ B.askPanel = async (type, id) => {
       if (every) await B.call("POST", "api/follow-show", { tmdb: +id, name: t }).catch(() => B.toast("Asked, but Tower couldn't remember to get new seasons."));
       B.closeAll();
       B.cache["seerr-mine"] = null;
+      // The cover you asked from says so straight away (Asked, or Coming when you're Ben), without a reload
+      const it = B.items["s" + type + id];
+      if (it) it.mediaInfo = Object.assign({}, it.mediaInfo, { status: B.me.admin ? 3 : 2 });
+      document.querySelectorAll(`.poster[data-ask="${type}:${+id}"] .im`).forEach((im) => {
+        im.querySelectorAll(".rqqask, .rqlabel:not(.l-adult)").forEach((x) => x.remove());
+        im.insertAdjacentHTML("afterbegin", B.me.admin ? B.rqLabel("way", "On its way") : B.rqLabel("wait", "Waiting for Ben"));
+      });
       // Ben 2026-11-22: an anime show? Offer its canon and mixed movies too (they go into the show's Specials)
       if (type === "tv" && B.story) setTimeout(() => B.story.offerMovies(id, t), 400);
       return forWho ? `Asked for ${t} for ${forWho.name}. It's on their list, and they're told when it's ready.` : `Asked for ${t}. It shows in Your requests as Asked.`;
     });
     p.addEventListener("click", (e) => {
+      if (e.target.closest("[data-moreinfo]")) { B.closeAll(); return; }
       const b = e.target.closest("[data-season]");
       if (b && !b.disabled) b.classList.toggle("on");
       if (e.target.closest("[data-spall]")) e.target.closest("[data-spall]").classList.toggle("on");
@@ -347,9 +359,12 @@ document.addEventListener("click", (e) => {
   const [type, id] = c.dataset.ask.split(":");
   if (!/^(movie|tv)$/.test(type) || !id) return; // only movie:123 / tv:123 (never a song button)
   if (e.target.closest("[data-qask]")) return B.askPanel(type, id); // the hover Ask button: ask right away
-  // Movies and shows open their full title page (js/ask.js); "Ask for it" there opens this panel
-  if ((type === "movie" || type === "tv") && /^\d+$/.test(id || "")) return B.go(`#/ask/${type}/${id}`);
-  B.askPanel(type, id);
+  // Find it or ask for it: a cover that isn't on Glowfin opens the Ask for it panel in place, with More info for
+  // its full page (js/ask.js). Covers already on Glowfin, and Open buttons in lists, go to the full page.
+  const known = B.items["s" + type + id];
+  const here = known && known.mediaType ? B.rqStatus(known).k === "here" : !c.classList.contains("poster");
+  if (here && /^\d+$/.test(id || "")) return B.go(`#/ask/${type}/${id}`);
+  B.askPanel(type, id, { info: true });
 });
 
 // ---------- Redesign 2 (Ben 2026-11-10): one status helper, five pills, on every tab ----------
@@ -454,6 +469,12 @@ B.route(/^\/requests/, async (m, nav) => {
     </nav>${canFilter || tab === "anime" || tab === "manga" ? B.doorTop() : tab === "music" || tab === "books" || (tab === "yours" && !B.me.admin) ? B.rqCoverTop(tab !== "music") : ""}
     <div class="rows" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
+  // Find it or ask for it: typing in the box on any tab opens the one Requests search (movies, shows, anime, music,
+  // books and manga together), instead of a different search on each tab
+  $("#rq").addEventListener("input", (e) => {
+    e.stopImmediatePropagation();
+    if (e.target.value.trim()) B.go(`#/search?q=${enc(e.target.value)}&rq=1`);
+  });
   if (B.me.admin && tab !== "yours") B.rqWaitingCount().then((n) => { const el = $("#rqwaitn"); if (el && B.alive(nav)) { el.textContent = n; $("#rqwait").hidden = !(n > 0); } });
   // One tab that can't load keeps the Requests tabs on screen (so another tab is one click away), says so in
   // plain words with its own Try again, and Requests opens on Movies next time instead of the same broken tab.
@@ -521,7 +542,7 @@ B.route(/^\/requests/, async (m, nav) => {
       if (!y && !n) return;
       const id = (y || n).dataset.yes || (y || n).dataset.no;
       B.busy(y || n, async () => {
-        await B.jf("POST", `/JellyfinEnhanced/arr/requests/${id}/${y ? "approve" : "decline"}`).catch(() => {});
+        await B.jf("POST", `/JellyfinEnhanced/arr/requests/${id}/${y ? "approve" : "decline"}`);
         if (!y) await B.whyNo("seerr:" + id);
         await loadLists();
         if (B.alive(nav)) { if (animeUi) animeUi.drawSide(); B.closeAll(); openList(which); }
@@ -613,7 +634,9 @@ B.route(/^\/requests/, async (m, nav) => {
       walls = [wallOf("top", "Top 10 anime", notOwned.slice(0, 10), true), wallOf("popular", "Popular", top.filter((x) => !notOwned.slice(0, 10).includes(x)).concat(all(2, "tv"))),
         wallOf("movies", "Anime movies", all(1, "movie"))];
     } else if (genre) {
-      walls = [wallOf("top", "Top 10 in " + genre[0], all(0), true)];
+      // (it used to stop at the Top 10: the rest of the genre goes in a second row)
+      const inGenre = all(0), gTop = inGenre.filter((x) => !onBenflix(x)).slice(0, 10);
+      walls = [wallOf("top", "Top 10 in " + genre[0], gTop, true), wallOf("more", "More " + genre[0], inGenre.filter((x) => !gTop.includes(x)))];
     } else {
       const trend = all(0);
       const top = trend.filter((x) => !onBenflix(x)).slice(0, 10);
@@ -782,7 +805,7 @@ B.yoursTab = async (nav) => {
   if (B.me.admin) return B.manageTab(nav);
   // Glowfin new look (Ben approved 2026-11-22): family members see Your asks as rows of covers, each with its dot,
   // and the top says where it stands (waiting for Ben, on its way, here, or Ben said no with his reason)
-  let described = null;
+  let described = null, lastHtml = null;
   const famTag = (r) => {
     const md = r.media || {};
     if (md.status === 5) return { k: "here", w: "Here now on Glowfin" };
@@ -809,6 +832,9 @@ B.yoursTab = async (nav) => {
     const newest = mine.slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     const here = newest.filter((r) => (r.media || {}).status === 5), asks = newest.filter((r) => (r.media || {}).status !== 5);
     const html = B.row("Your asks", asks.map(famCard)) + B.row("Here now from your asks", here.map(famCard)) + B.row("Songs and books you asked for", others.map(otherCard));
+    // (the list is looked at again every 15 seconds: the page is only redrawn when something changed)
+    if (html === lastHtml) return;
+    lastHtml = html;
     rows.innerHTML = html || `<div class="wrap empty">Nothing asked for yet. Pick a poster on any tab and ask for it.</div>`;
     if (!described) described = B.wireRqCoverTop(famDescribe, (it) => it.cover);
     const first = $("#rows [data-id]");
@@ -849,7 +875,7 @@ B.yoursTab = async (nav) => {
     if (!b) return;
     const d = b.dataset;
     B.busy(b, async () => {
-      if (d.yes || d.no) await B.jf("POST", `/JellyfinEnhanced/arr/requests/${d.yes || d.no}/${d.yes ? "approve" : "decline"}`).catch(() => {});
+      if (d.yes || d.no) await B.jf("POST", `/JellyfinEnhanced/arr/requests/${d.yes || d.no}/${d.yes ? "approve" : "decline"}`);
       if (d.no) await B.whyNo("seerr:" + d.no);
       if (d.myes || d.mno) await B.call("POST", `api/music/request/${d.myes || d.mno}/${d.myes ? "approve" : "decline"}`);
       if (d.byes || d.bno) await B.call("POST", "api/books/answer", { id: d.byes || d.bno, yes: !!d.byes });
@@ -1022,7 +1048,7 @@ B.manageTab = async (nav) => {
     });
   };
   const answer = async (r, yes) => {
-    if (r.src === "seerr") await B.jf("POST", `/JellyfinEnhanced/arr/requests/${r.id}/${yes ? "approve" : "decline"}`).catch(() => {});
+    if (r.src === "seerr") await B.jf("POST", `/JellyfinEnhanced/arr/requests/${r.id}/${yes ? "approve" : "decline"}`);
     else if (r.src === "music") await B.call("POST", `api/music/request/${r.id}/${yes ? "approve" : "decline"}`);
     else await B.call("POST", "api/books/answer", { id: r.id, yes });
   };

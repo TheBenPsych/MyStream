@@ -469,6 +469,22 @@ private fun SearchPageBody(
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            // Find it or ask for it (Ben 2026-12-12): when Requests can't be reached, say so (it used to look the
+            // same as there being nothing to ask for)
+            if (state.askFailed && !com.github.damontecres.wholphin.services.KidsMode.isActive) {
+                Text(
+                    text = "Couldn't reach Requests just now, so things to ask for aren't showing. Search again in a moment.",
+                    color = BenflixColors.Muted,
+                    fontSize = BenflixType.small,
+                    maxLines = 2,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                            .background(Glowfin.Deep, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
         }
     }
     val kindPills: @Composable (Modifier) -> Unit = { pillsModifier ->
@@ -649,13 +665,24 @@ private fun SearchPageBody(
                         }
                     }
                     if (query.isBlank()) {
-                        Text(
-                            text = "Results show here as you type",
-                            color = if (GlowfinTheme.calm) Glowfin.Dim else BenflixColors.Text.copy(alpha = .55f),
-                            fontSize = BenflixType.lead,
-                            fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = BenflixSpace.tvEdge, top = resultsTop + 40.dp),
-                        )
+                        // Find it or ask for it (Ben 2026-12-12): one Popular on Glowfin row instead of an empty page
+                        LaunchedEffect(Unit) { viewModel.loadPopular() }
+                        val popular by viewModel.popular.collectAsState()
+                        if (popular.isNotEmpty()) {
+                            SearchPopularRow(
+                                titles = popular,
+                                onClick = { onClickItem(0, it) },
+                                modifier = Modifier.fillMaxWidth().padding(top = resultsTop),
+                            )
+                        } else {
+                            Text(
+                                text = "Results show here as you type",
+                                color = if (GlowfinTheme.calm) Glowfin.Dim else BenflixColors.Text.copy(alpha = .55f),
+                                fontSize = BenflixType.lead,
+                                fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
+                                modifier = Modifier.padding(start = BenflixSpace.tvEdge, top = resultsTop + 40.dp),
+                            )
+                        }
                         PhoneTypeHint(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp))
                     }
                 }

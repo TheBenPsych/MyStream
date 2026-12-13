@@ -57,8 +57,10 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
+import com.github.damontecres.wholphin.services.BenflixCantFind
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.detail.title.ScoreIcons
@@ -617,10 +619,12 @@ internal fun RequestsPillBar(
     modifier: Modifier = Modifier,
     /** Where Down goes from the bar's last line: the tab's page (the tab bar rule, see [tabLineDown]) */
     down: FocusRequester? = null,
+    /** Find it or ask for it (Ben 2026-12-12): "Your asks: 1 coming · 1 ready", for everyone; pressing it opens the last tab */
+    yourAsks: String? = null,
 ) {
     val picked = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
     if (GlowfinTheme.calm) {
-        CalmRequestsBar(tabs, selected, onTab, showSearch, showFilters, waitingCount, onWaiting, wide, picked, modifier, down)
+        CalmRequestsBar(tabs, selected, onTab, showSearch, showFilters, waitingCount, onWaiting, wide, picked, modifier, down, yourAsks)
         return
     }
     LazyRow(
@@ -652,6 +656,9 @@ internal fun RequestsPillBar(
         if (waitingCount != null && waitingCount > 0) {
             item(key = "waiting") { WaitingPill(waitingCount, wide, onWaiting) }
         }
+        if (yourAsks != null) {
+            item(key = "yours") { QuietWord(yourAsks, null, wide, onWaiting) }
+        }
     }
 }
 
@@ -672,10 +679,11 @@ private fun CalmRequestsBar(
     picked: List<FocusRequester>,
     modifier: Modifier,
     down: FocusRequester?,
+    yourAsks: String?,
 ) {
     val edge = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
     val waiting = waitingCount?.takeIf { it > 0 }
-    val hasTools = showSearch || showFilters || waiting != null
+    val hasTools = showSearch || showFilters || waiting != null || yourAsks != null
     // The tab bar rule: Down from the tabs goes to the quiet Search / Filters line, and Down from that line goes
     // into the tab's page (Ben 2026-12-04: Down from Search used to get stuck)
     val tools = remember { FocusRequester() }
@@ -714,10 +722,41 @@ private fun CalmRequestsBar(
                 if (showSearch) QuietWord("Search", null, wide, RequestsSearch::ask)
                 if (showFilters) QuietWord("Filters", null, wide, RequestsFilters::ask)
                 if (waiting != null) QuietWord("$waiting waiting for you", CALM_YELLOW, wide, onWaiting)
+                // Find it or ask for it (Ben 2026-12-12): where your asks are, for everyone
+                if (yourAsks != null) QuietWord(yourAsks, null, wide, onWaiting)
             }
         }
     }
 }
+
+/**
+ * Find it or ask for it (Ben 2026-12-12): the words for the Requests top line that say where the asks are, like
+ * "Your asks: 1 asked · 2 coming · 1 ready" (Ben, who sees everyone's, gets "Asks: ..."). Null with nothing to say.
+ * Ready counts what arrived in the last [READY_DAYS] days. Waiting asks are left out for Ben, who has "N waiting".
+ */
+internal fun yourAsksLine(
+    entries: List<RequestEntry>?,
+    admin: Boolean,
+): String? {
+    if (entries == null) return null
+    val asked = if (admin) 0 else entries.count { !it.available && it.status == RequestStatus.PENDING }
+    val coming = entries.count { !it.available && it.status == RequestStatus.APPROVED }
+    val ready =
+        entries.count {
+            it.available &&
+                (BenflixCantFind.daysSince(it.request.updatedAt ?: it.request.createdAt) ?: Long.MAX_VALUE) <= READY_DAYS
+        }
+    val parts =
+        listOfNotNull(
+            "$asked asked".takeIf { asked > 0 },
+            "$coming coming".takeIf { coming > 0 },
+            "$ready ready".takeIf { ready > 0 },
+        )
+    if (parts.isEmpty()) return null
+    return (if (admin) "Asks: " else "Your asks: ") + parts.joinToString(" · ")
+}
+
+private const val READY_DAYS = 7L
 
 /** One quiet word on the calm tools line: grey, white pill with dark words when the remote is on it */
 @Composable

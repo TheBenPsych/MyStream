@@ -298,13 +298,17 @@ fun QuickMenuDialog(
     onDismiss: () -> Unit,
     onAsk: () -> Unit,
     onInfo: () -> Unit,
-    onHide: () -> Unit,
+    /** Null where there's no list to hide it from (Search) */
+    onHide: (() -> Unit)?,
 ) {
-    val canAsk = item.availability == SeerrAvailability.UNKNOWN || item.availability == SeerrAvailability.DELETED
-    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm &&
-        !com.github.damontecres.wholphin.ui.touch
-            .rememberIsTv()
-    ) {
+    val canAsk = item.canAskFor()
+    val isTv = rememberIsTv()
+    // Find it or ask for it (Ben 2026-12-12): a TV gets the panel on the right, in every theme
+    if (isTv) {
+        AskSidePanel(item, canAsk, onDismiss, onAsk, onInfo, onHide)
+        return
+    }
+    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm || onHide == null) {
         CalmAskSheet(item, canAsk, onDismiss, onAsk, onInfo, onHide)
         return
     }
@@ -341,7 +345,9 @@ fun QuickMenuDialog(
                     Button(onClick = onAsk, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Ask for it") }
                 }
                 Button(onClick = onInfo, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("More info") }
-                Button(onClick = onHide, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Hide this") }
+                onHide?.let { hide ->
+                    Button(onClick = hide, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Hide this") }
+                }
             }
         }
     }
@@ -358,7 +364,7 @@ private fun CalmAskSheet(
     onDismiss: () -> Unit,
     onAsk: () -> Unit,
     onInfo: () -> Unit,
-    onHide: () -> Unit,
+    onHide: (() -> Unit)?,
 ) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
@@ -451,8 +457,10 @@ private fun CalmAskSheet(
                     Button(onClick = onInfo, scale = ButtonDefaults.scale(focusedScale = 1f), modifier = Modifier.weight(1f)) {
                         Text("More info")
                     }
-                    Button(onClick = onHide, scale = ButtonDefaults.scale(focusedScale = 1f), modifier = Modifier.weight(1f)) {
-                        Text("Hide this")
+                    onHide?.let { hide ->
+                        Button(onClick = hide, scale = ButtonDefaults.scale(focusedScale = 1f), modifier = Modifier.weight(1f)) {
+                            Text("Hide this")
+                        }
                     }
                 }
             }

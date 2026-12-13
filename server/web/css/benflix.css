@@ -3092,6 +3092,16 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 /* Ben 2026-12-08: a short word on the cover instead of a dot (Asked, Coming, Out Mar 14, Some here, Can't find) */
 .poster .rqlabel { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(0, 0, 0, .86); border: 1px solid currentColor; border-radius: 7px; padding: 2px 8px; font-size: 13px; font-weight: 600; line-height: 1.3; color: #fff; pointer-events: none; }
 .poster .rqlabel.l-way { color: var(--aqua); }
+.poster .rqlabel.l-ask { color: #F2B33D; }
+/* Find it or ask for it (Ben 2026-12-12): Search's top is one quiet line about the result you point at */
+.srch.sx-quiet .door-top { height: auto !important; min-height: 0 !important; padding-top: 10px; padding-bottom: 2px; }
+.srch.sx-quiet #doorTop .art { display: none; }
+.srch.sx-quiet .door-top .info > :not(.sx-info) { display: none; }
+.srch .sx-info { display: flex; gap: 10px; align-items: baseline; min-height: 22px; font-size: 15px; color: var(--ink2, #C3C9CD); white-space: nowrap; overflow: hidden; }
+.srch .sx-info b { color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.srch .sx-info span::before { content: "·"; margin-right: 10px; opacity: .6; }
+.srch .sx-failed { display: flex; gap: 12px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
+@media (hover: none) { .srch.sx-quiet .door-top { display: none; } }
 .poster .rqlabel.l-out { color: #C3C9CD; }
 .poster .rqlabel.l-some { color: #F2B33D; }
 .poster .rqlabel.l-bad { color: #FF7A45; }

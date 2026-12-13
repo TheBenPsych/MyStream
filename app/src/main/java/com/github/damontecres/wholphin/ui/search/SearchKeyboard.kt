@@ -163,7 +163,15 @@ internal fun LetterLine(
                 onLongClick = if (key.id == "del") ({ onQueryChange("") }) else null,
                 modifier =
                     Modifier
-                        .focusRequester(state.keys[index])
+                        // Find it or ask for it (Ben 2026-12-12): Right from the last key goes round to the first, so
+                        // the far end is one press from the start (Left from the first key still opens the side menu)
+                        .then(
+                            if (index == keys.lastIndex) {
+                                Modifier.focusProperties { right = state.keys[0] }
+                            } else {
+                                Modifier
+                            },
+                        ).focusRequester(state.keys[index])
                         .onFocusChanged {
                             if (it.isFocused) {
                                 // The focus was handed to the page (opening Search from the side menu lands on the

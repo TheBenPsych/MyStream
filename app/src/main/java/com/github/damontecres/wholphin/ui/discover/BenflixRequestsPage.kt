@@ -336,6 +336,9 @@ class BenflixRequestsViewModel
         /** Titles someone asked for that aren't here yet, as "MOVIE-123" / "TV-456" */
         private val requestedIds = MutableStateFlow<Set<String>>(emptySet())
 
+        /** Everything asked for so far, as request keys ("MOVIE-123"), for the ask panel outside Requests */
+        val askedKeys: StateFlow<Set<String>> = requestedIds
+
         /**
          * Benflix: the shelves, with anything already asked for marked as requested. Seerr doesn't always say so
          * itself (a pending show can still read as "unknown"), and the shelves are kept from before you asked.
@@ -1120,40 +1123,53 @@ class BenflixRequestsViewModel
                         .map { item ->
                             async {
                                 semaphore.withPermit {
-                                    val rating =
-                                        try {
-                                            val movie = item.type == SeerrItemType.MOVIE
-                                            val raw = seerrService.api.getRaw(if (movie) "/movie/${item.id}" else "/tv/${item.id}")
-                                            val o = raw?.let { Json.parseToJsonElement(it).jsonObject }
-                                            if (o == null) {
-                                                ItemRating(null, false)
-                                            } else {
-                                                val key = item.requestKey()
-                                                val inJellyfin = library.await()[key]
-                                                val here =
-                                                    if (movie) {
-                                                        val media = o["mediaInfo"] as? JsonObject
-                                                        val status = (media?.get("status") as? JsonPrimitive)?.intOrNull
-                                                        val seerrHas = status == SeerrAvailability.AVAILABLE.status
-                                                        if (inJellyfin != null || seerrHas) true else null
-                                                    } else {
-                                                        showArrival.wholeShowHere(o, inJellyfin)
-                                                    }
-                                                if (here != null) synchronized(newRatings) { newHere[key] = here }
-                                                val age = if (movie) movieAgeRating(o) else tvAgeRating(o)
-                                                val adult = isAdultContent(o, age)
-                                                if (adult) AdultContentFlags.mark(item.requestKey())
-                                                ItemRating(
-                                                    age = age,
-                                                    adultTags = o["adult"].str() == "true" || tags(o).any(::isGrownUpTag),
-                                                ).also { KeptRatings.put(who, key, it, here, adult) }
+                                    // A lookup that fails is tried once more, and after that it's left unknown so the
+                                    // next visit asks again (it used to count as "not family friendly" for good,
+                                    // which hid the title from the family rows until the app restarted)
+                                    var rating: ItemRating? = null
+                                    for (attempt in 0..1) {
+                                        if (attempt > 0) kotlinx.coroutines.delay(RATING_RETRY_MS)
+                                        rating =
+                                            try {
+                                                val movie = item.type == SeerrItemType.MOVIE
+                                                val raw = seerrService.api.getRaw(if (movie) "/movie/${item.id}" else "/tv/${item.id}")
+                                                val o = raw?.let { Json.parseToJsonElement(it).jsonObject }
+                                                if (o == null) {
+                                                    null
+                                                } else {
+                                                    val key = item.requestKey()
+                                                    val inJellyfin = library.await()[key]
+                                                    val here =
+                                                        if (movie) {
+                                                            val media = o["mediaInfo"] as? JsonObject
+                                                            val status = (media?.get("status") as? JsonPrimitive)?.intOrNull
+                                                            val seerrHas = status == SeerrAvailability.AVAILABLE.status
+                                                            if (inJellyfin != null || seerrHas) true else null
+                                                        } else {
+                                                            showArrival.wholeShowHere(o, inJellyfin)
+                                                        }
+                                                    if (here != null) synchronized(newRatings) { newHere[key] = here }
+                                                    val age = if (movie) movieAgeRating(o) else tvAgeRating(o)
+                                                    val adult = isAdultContent(o, age)
+                                                    if (adult) AdultContentFlags.mark(item.requestKey())
+                                                    ItemRating(
+                                                        age = age,
+                                                        adultTags = o["adult"].str() == "true" || tags(o).any(::isGrownUpTag),
+                                                    ).also { KeptRatings.put(who, key, it, here, adult) }
+                                                }
+                                            } catch (ex: CancellationException) {
+                                                throw ex
+                                            } catch (ex: Exception) {
+                                                null
                                             }
-                                        } catch (ex: CancellationException) {
-                                            throw ex
-                                        } catch (ex: Exception) {
-                                            ItemRating(null, false)
-                                        }
-                                    synchronized(newRatings) { newRatings[item.requestKey()] = rating }
+                                        if (rating != null) break
+                                    }
+                                    val found = rating
+                                    if (found != null) {
+                                        synchronized(newRatings) { newRatings[item.requestKey()] = found }
+                                    } else {
+                                        synchronized(ratingsAsked) { ratingsAsked.remove(item.requestKey()) }
+                                    }
                                 }
                             }
                         }.awaitAll()
@@ -1758,6 +1774,12 @@ fun BenflixRequestsPage(
     val showFilters = selected == 0 || selected == 1
     val waiting = if (admin) waitingCount else null
     val onWaiting = { tabViewModel.updateSelectedTabIndex(tabs.lastIndex) }
+    // Find it or ask for it (Ben 2026-12-12): the top line says where the asks are, on every tab but the last
+    // (which is the list itself)
+    LaunchedEffect(Unit) { if (viewModel.requests.value == null) viewModel.loadRequests(mineOnly = !admin) }
+    val allAsks by viewModel.requests.collectAsState()
+    LaunchedEffect(allAsks) { AnimeAsks.labels.value = AnimeAsks.from(allAsks) }
+    val yourAsks = remember(allAsks, admin) { yourAsksLine(allAsks, admin) }.takeIf { selected in 0 until tabs.lastIndex }
     // The tab bar rule (Ben 2026-12-04): Down from the tabs' last line always goes into the tab's page
     val page = remember { FocusRequester() }
     if (isTv) {
@@ -1771,6 +1793,7 @@ fun BenflixRequestsPage(
             onWaiting = onWaiting,
             page = page,
             modifier = modifier,
+            yourAsks = yourAsks,
         ) { top ->
             if (selected in tabs.indices) {
                 RequestTab(selected, viewModel, admin, top = top)
@@ -1792,8 +1815,15 @@ fun BenflixRequestsPage(
                 modifier =
                     Modifier
                         .padding(vertical = 8.dp)
-                        .height(if (GlowfinTheme.calm && (showFilters || (waiting ?: 0) > 0)) 40.dp + CALM_TOOLS_LINE else 40.dp),
+                        .height(
+                            if (GlowfinTheme.calm && (showFilters || (waiting ?: 0) > 0 || yourAsks != null)) {
+                                40.dp + CALM_TOOLS_LINE
+                            } else {
+                                40.dp
+                            },
+                        ),
                 down = page,
+                yourAsks = yourAsks,
             )
             Box(Modifier.weight(1f).fillMaxWidth().focusRequester(page)) {
                 if (selected in tabs.indices) {
@@ -1822,6 +1852,8 @@ internal fun RequestsTvLayout(
     onWaiting: () -> Unit,
     page: FocusRequester,
     modifier: Modifier = Modifier,
+    /** "Your asks: 1 coming · 1 ready" on the tools line (null: nothing to say) */
+    yourAsks: String? = null,
     /** The tab's page; [top] is how far down the tabs (and the calm tools line) reach */
     content: @Composable (top: Dp) -> Unit,
 ) {
@@ -1850,6 +1882,7 @@ internal fun RequestsTvLayout(
             onWaiting = onWaiting,
             wide = true,
             down = page,
+            yourAsks = yourAsks,
             modifier =
                 Modifier
                     .align(Alignment.TopStart)
@@ -2502,8 +2535,12 @@ private fun FindShelf(
                                         isTv = isTv,
                                         // Calm R14 (Ben 2026-12-02): on a phone a tap opens a sheet from the bottom with
                                         // Ask for it right away
+                                        // Find it or ask for it (Ben 2026-12-12): on a TV, OK on something that isn't
+                                        // on Glowfin opens the ask panel on the right instead of loading its page
                                         onClick = { item ->
-                                            if (!isTv && GlowfinTheme.calm && item.type != SeerrItemType.PERSON) {
+                                            val person = item.type == SeerrItemType.PERSON
+                                            val here = item.availability == SeerrAvailability.AVAILABLE || item.jellyfinItemId != null
+                                            if (!person && ((isTv && !here) || (!isTv && GlowfinTheme.calm))) {
                                                 menuItem = item
                                             } else {
                                                 openItem(item)
@@ -3721,6 +3758,7 @@ internal fun AskLine.manageShown(lane: ManageLane): ManageShown {
 
 /** How often the answers of [BenflixRequestsViewModel.loadRatings] are put on the page while they come in */
 private const val RATINGS_BATCH_MS = 300L
+private const val RATING_RETRY_MS = 1_500L
 
 /** Age ratings and "already here" answers from Seerr, kept for a quarter of an hour so Requests opens fast again */
 private object KeptRatings {

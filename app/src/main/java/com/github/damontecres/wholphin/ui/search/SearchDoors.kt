@@ -53,6 +53,12 @@ import com.github.damontecres.wholphin.services.BookTile
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
+import com.github.damontecres.wholphin.ui.discover.AskInPlace
+import com.github.damontecres.wholphin.ui.discover.RqCoverLabel
+import com.github.damontecres.wholphin.ui.discover.RqLabel
+import com.github.damontecres.wholphin.ui.discover.RqLabels
+import com.github.damontecres.wholphin.ui.discover.requestKey
+import com.github.damontecres.wholphin.ui.discover.rqLabel
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.door.yearText
 import com.github.damontecres.wholphin.ui.music.CoverImage
@@ -122,7 +128,7 @@ private val SearchDoor.isAsk: Boolean
 
 /** A row of things already on Glowfin (the Requests search says so in the row's name) */
 private val SearchDoor.isOwned: Boolean
-    get() = !isAsk && this != SearchDoor.PEOPLE && this != SearchDoor.LIVE_TV && this != SearchDoor.GAMES
+    get() = !isAsk && this != SearchDoor.BEST && this != SearchDoor.PEOPLE && this != SearchDoor.LIVE_TV && this != SearchDoor.GAMES
 
 /** One kind pill beside the search box: "Movies 6" */
 data class SearchKind(
@@ -271,8 +277,8 @@ fun SearchDoorResults(
                     }.sortedWith(compareBy<BaseItem> { if (it.type == BaseItemKind.BOX_SET) 1 else 0 }.then(inOrder))
                     .take(BEST_MAX)
             mapOf(
-                // Only worth its own row when it mixes kinds or there are several (one match is already first in its row)
-                SearchDoor.BEST to if (best.size >= 2) best else emptyList(),
+                // Whether it's worth its own row is decided once what you can ask for is mixed in (see the rows below)
+                SearchDoor.BEST to best,
                 SearchDoor.MOVIES to movies.filterNot { it.isAnimeTitle() },
                 SearchDoor.SHOWS to shows.filterNot { it.isAnimeTitle() },
                 // Glowfin: anime shows and movies get their own row, like the Anime page
@@ -295,15 +301,26 @@ fun SearchDoorResults(
         }
     // Only things not already on the server can be asked for. Songs and albums are checked against the
     // music found here too, so a song you already have never shows up to ask for.
+    // Find it or ask for it (Ben 2026-12-12): a title asked for from the panel says Asked straight away
+    var askedHere by remember { mutableStateOf(emptySet<String>()) }
+    var askItem by remember { mutableStateOf<DiscoverItem?>(null) }
+    // The panel's helper is only made the first time something is opened to ask for
+    var askUsed by remember { mutableStateOf(false) }
     val ask =
-        remember(askFor, musicAsk, library, query) {
+        remember(askFor, musicAsk, library, query, askedHere) {
             if (kids) return@remember emptyList<AskEntry>()
             val have =
                 library[SearchDoor.MUSIC]
                     .orEmpty()
                     .map { plain(it.title) + "|" + plain(it.data.albumArtist ?: it.data.artists?.firstOrNull()) }
                     .toSet()
-            val titles = askFor.filter { it.availability != SeerrAvailability.AVAILABLE }.map { AskEntry.Title(it) }
+            val titles =
+                askFor
+                    .filter { it.availability != SeerrAvailability.AVAILABLE }
+                    .map {
+                        val justAsked = it.availability == SeerrAvailability.UNKNOWN && it.requestKey() in askedHere
+                        AskEntry.Title(if (justAsked) it.copy(availability = SeerrAvailability.PENDING) else it)
+                    }
             val music =
                 musicAsk
                     .filter { (plain(it.title) + "|" + plain(it.artist)) !in have }
@@ -325,23 +342,54 @@ fun SearchDoorResults(
                 .map { it.value }
         }
     val lines =
-        remember(library, askTitles, askMusic, games, books, readAsk) {
+        remember(library, askTitles, askMusic, games, books, readAsk, query) {
             SearchDoor.entries.associateWith { door ->
                 when (door) {
-                    SearchDoor.GAMES -> games.map { ResultLine.Game(it) }
+                    // Find it or ask for it (Ben 2026-12-12): what's on Glowfin and what you can ask for side by
+                    // side, in the order they came out, so a film series shows whole. With nothing owned the Ask
+                    // for it row is already first, so there's no Best matches row then.
+                    SearchDoor.BEST -> {
+                        val owned: List<ResultLine> = library[SearchDoor.BEST].orEmpty().map { ResultLine.Item(it) }
+                        val close =
+                            askTitles
+                                .filter { it.item.type != SeerrItemType.PERSON && closeness(it.title, query) < 2 }
+                                .map { ResultLine.Ask(it) }
+                        val mixed =
+                            (owned + close)
+                                .sortedWith(compareBy<ResultLine>({ bestRank(it, query) }, { bestYear(it) }))
+                                .take(BEST_MAX)
+                        // Only worth its own row when there are several (one match is already first in its row)
+                        if (owned.isEmpty() || mixed.size < 2) emptyList() else mixed
+                    }
 
-                    SearchDoor.BOOKS -> if (kids) emptyList() else books.map { ResultLine.Book(it) }
+                    SearchDoor.GAMES -> {
+                        games.map { ResultLine.Game(it) }
+                    }
+
+                    SearchDoor.BOOKS -> {
+                        if (kids) emptyList() else books.map { ResultLine.Book(it) }
+                    }
 
                     // Ben 2026-11-18: movies and shows to ask for get their own row, above songs and albums
-                    SearchDoor.ASK -> askTitles.map { ResultLine.Ask(it) }
+                    SearchDoor.ASK -> {
+                        askTitles.map { ResultLine.Ask(it) }
+                    }
 
-                    SearchDoor.ASK_MUSIC -> askMusic.map { ResultLine.Ask(it) }
+                    SearchDoor.ASK_MUSIC -> {
+                        askMusic.map { ResultLine.Ask(it) }
+                    }
 
-                    SearchDoor.ASK_BOOKS -> readAsk.filter { !it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+                    SearchDoor.ASK_BOOKS -> {
+                        readAsk.filter { !it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+                    }
 
-                    SearchDoor.ASK_MANGA -> readAsk.filter { it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+                    SearchDoor.ASK_MANGA -> {
+                        readAsk.filter { it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+                    }
 
-                    else -> library[door].orEmpty().map { ResultLine.Item(it) }
+                    else -> {
+                        library[door].orEmpty().map { ResultLine.Item(it) }
+                    }
                 }
             }
         }
@@ -388,7 +436,8 @@ fun SearchDoorResults(
         )
     }
     val open: (ResultLine) -> Unit = { line ->
-        onOpened(line.key)
+        // The ask panel opens over the results, so there's no page to come Back from
+        if (!(line is ResultLine.Ask && line.entry is AskEntry.Title)) onOpened(line.key)
         when (line) {
             is ResultLine.Item -> {
                 onClickItem(line.item)
@@ -404,12 +453,33 @@ fun SearchDoorResults(
 
             is ResultLine.Ask -> {
                 when (val e = line.entry) {
-                    is AskEntry.Title -> onClickAsk(e.item)
-                    is AskEntry.Music -> asking = e.item
-                    is AskEntry.Read -> requestsLook.open(e.item)
+                    is AskEntry.Title -> {
+                        askUsed = true
+                        askItem = e.item
+                    }
+
+                    is AskEntry.Music -> {
+                        asking = e.item
+                    }
+
+                    is AskEntry.Read -> {
+                        requestsLook.open(e.item)
+                    }
                 }
             }
         }
+    }
+    if (askUsed) {
+        AskInPlace(
+            item = askItem,
+            onDismiss = { askItem = null },
+            // More info: the full page, with Back landing on this cover again
+            onInfo = {
+                onOpened("a-${it.id}")
+                onClickAsk(it)
+            },
+            onAsked = { askedHere = it },
+        )
     }
     asking?.let { a ->
         MusicAskDialog(
@@ -562,6 +632,41 @@ fun SearchDoorResults(
                 restoreKey = restoreKey,
                 onRestored = onRestored,
             )
+        }
+    }
+}
+
+/**
+ * Find it or ask for it (Ben 2026-12-12): the TV's Search before you type shows one row of what's popular on Glowfin,
+ * so there's something to pick without typing. Covers only, like every other row.
+ */
+@Composable
+internal fun SearchPopularRow(
+    titles: List<BaseItem>,
+    onClick: (BaseItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        Text(
+            text = "Popular on Glowfin",
+            color = BenflixColors.Text,
+            fontSize = BenflixType.lead,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            modifier = Modifier.padding(start = edge(true), end = 16.dp),
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = edge(true), end = 16.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            items(titles, key = { "p-${it.id}" }) { title ->
+                ResultPosterCard(
+                    line = ResultLine.Item(title),
+                    isTv = true,
+                    onClick = { onClick(title) },
+                    modifier = Modifier.playButtonPlays(title),
+                )
+            }
         }
     }
 }
@@ -786,6 +891,51 @@ private fun requestsWordFor(line: ResultLine): String? {
     }
 }
 
+/** The word for "you can ask for this" */
+private val ASK_LABEL = RqLabel("Ask", ASK_YELLOW)
+
+/** The label on a cover that isn't on Glowfin: Ask, or where its ask has got to (null for everything else) */
+private fun askLabelFor(line: ResultLine): RqLabel? {
+    if (line !is ResultLine.Ask) return null
+    return when (val e = line.entry) {
+        is AskEntry.Title -> {
+            e.item.rqLabel(cantFind = false)
+                ?: if (e.item.availability == SeerrAvailability.PARTIALLY_AVAILABLE) RqLabels.someHere else ASK_LABEL
+        }
+
+        is AskEntry.Music -> {
+            if (e.item.asked != null) RqLabels.asked else ASK_LABEL
+        }
+
+        is AskEntry.Read -> {
+            when {
+                e.item.have != null -> RqLabel("On Glowfin", Color.White)
+                e.item.asked != null -> RqLabels.asked
+                else -> ASK_LABEL
+            }
+        }
+    }
+}
+
+/** Best matches: box sets after single titles, then the closest names */
+private fun bestRank(
+    line: ResultLine,
+    query: String,
+): Int =
+    when (line) {
+        is ResultLine.Item -> (if (line.item.type == BaseItemKind.BOX_SET) 10 else 0) + closeness(line.item.title.orEmpty(), query)
+        is ResultLine.Ask -> closeness(line.entry.title, query)
+        else -> 0
+    }
+
+/** Best matches: the year a title came out (unknown years go last) */
+private fun bestYear(line: ResultLine): Int =
+    when (line) {
+        is ResultLine.Item -> line.item.data.productionYear ?: Int.MAX_VALUE
+        is ResultLine.Ask -> ((line.entry as? AskEntry.Title)?.item?.releaseDate?.year) ?: Int.MAX_VALUE
+        else -> Int.MAX_VALUE
+    }
+
 /** The shape a card's picture takes */
 private enum class CardShape { POSTER, SQUARE, ROUND }
 
@@ -937,10 +1087,13 @@ private fun ResultPosterCard(
                         modifier = Modifier.padding(8.dp),
                     )
                 }
-                // Calm Q5 (Ben 2026-12-02): one small yellow dot on the corner means "not on Glowfin yet" (white once
-                // asked for), with a thin black ring so it reads on any poster
-                val requestsWord = requestsWordFor(line)
-                if (requestsWord != null) {
+                // Find it or ask for it (Ben 2026-12-12): anything that isn't on Glowfin carries the same word labels as
+                // Requests (Ask, Asked, Coming, Out Dec 18), top left, in Search too
+                val askLabel = askLabelFor(line)
+                val requestsWord = if (askLabel == null) requestsWordFor(line) else null
+                if (askLabel != null) {
+                    RqCoverLabel(askLabel, Modifier.align(Alignment.TopStart).padding(5.dp))
+                } else if (requestsWord != null) {
                     // Requests covers use words, never dots (Ben 2026-12-08)
                     Text(
                         text = requestsWord,
@@ -952,30 +1105,6 @@ private fun ResultPosterCard(
                                 .align(Alignment.TopEnd)
                                 .padding(5.dp)
                                 .background(if (requestsWord == "Ask") ASK_YELLOW else BenflixColors.Text, BenflixShapes.Pill)
-                                .padding(horizontal = 7.dp, vertical = 1.dp),
-                    )
-                } else if (line is ResultLine.Ask && GlowfinTheme.calm) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(7.dp)
-                            .size(13.dp)
-                            .background(Color.Black, BenflixShapes.Pill)
-                            .padding(2.dp)
-                            .background(if (look.asked) BenflixColors.Text else ASK_YELLOW, BenflixShapes.Pill),
-                    )
-                } else if (line is ResultLine.Ask) {
-                    // Not on Glowfin yet: a small white "Ask" (or "Asked") mark in the corner
-                    Text(
-                        text = if (look.asked) "Asked" else "Ask",
-                        color = BenflixColors.Tray,
-                        fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(5.dp)
-                                .background(if (look.asked) BenflixColors.Text else ASK_YELLOW, BenflixShapes.Pill)
                                 .padding(horizontal = 7.dp, vertical = 1.dp),
                     )
                 }
