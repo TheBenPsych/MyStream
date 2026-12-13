@@ -2887,8 +2887,11 @@ internal const val NEXT_PREP_MS = 3 * 60_000L
 internal const val READY_INFO_MS = 6 * 60_000L
 internal const val AFTER_CREDITS_SHOW_MS = 10_000L
 
-/** Benflix: with no credits marker, offer "Watch next" this close to the end of a movie */
-internal const val MOVIE_NEXT_NOTICE_MS = 4 * 60_000L
+/** Benflix: when the credits haven't offered it, offer "Watch next" this close to the end of a movie */
+internal const val MOVIE_NEXT_NOTICE_MS = 60_000L
+
+/** The same for an episode (a season's last one, when the watch order says what comes next) */
+internal const val EPISODE_NEXT_NOTICE_MS = 30_000L
 
 /** Batch list 2 (F2): how long into an episode Tower is asked what the watch order says comes next */
 internal const val ORDER_ASK_AFTER_MS = 20_000L

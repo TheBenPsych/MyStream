@@ -168,7 +168,7 @@ internal fun PlaybackViewModel.watchForMovieNext(item: BaseItem) {
 internal suspend fun PlaybackViewModel.offerMovieNext(pick: BaseItem) {
     while (currentCoroutineContext().isActive) {
         val (position, duration) = onMain { player.currentPosition to player.duration }
-        if (duration > 0 && (outroReached || duration - position <= MOVIE_NEXT_NOTICE_MS)) {
+        if (duration > 0 && (outroReached || duration - position <= watchNextNoticeMs())) {
             mutableState.update { it.copy(nextUp = null, movieNext = pick) }
             val shownAt = position
             while (currentCoroutineContext().isActive) {
@@ -186,6 +186,13 @@ internal suspend fun PlaybackViewModel.offerMovieNext(pick: BaseItem) {
         delay(3_000L)
     }
 }
+
+/**
+ * Bug batch 5 (W1): how close to the end Watch next (and the watch order's "Ask for it") may show when the credits
+ * haven't started it. It was 4 minutes for everything, so on a season's last episode, or a movie with short
+ * credits, the card's countdown started the next title minutes before the ending. Now it's the browser's timing.
+ */
+internal fun PlaybackViewModel.watchNextNoticeMs(): Long = if (currentSeriesId() != null) EPISODE_NEXT_NOTICE_MS else MOVIE_NEXT_NOTICE_MS
 
 /** How far back from where the Watch next card showed counts as "went back to the movie" */
 private const val MOVIE_NEXT_REWIND_MS = 5_000L
@@ -705,7 +712,7 @@ internal fun PlaybackViewModel.watchForOrderNext(item: BaseItem) {
             } else {
                 while (isActive) {
                     val (position, duration) = onMain { player.currentPosition to player.duration }
-                    if (duration > 0 && (outroReached || duration - position <= MOVIE_NEXT_NOTICE_MS)) break
+                    if (duration > 0 && (outroReached || duration - position <= watchNextNoticeMs())) break
                     delay(3_000L)
                 }
                 showNotice(
