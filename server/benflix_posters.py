@@ -28,6 +28,7 @@ except ImportError:  # the setup command hasn't copied it to Tower yet
         noted = staticmethod(lambda where, err=None: None)
 
 _jf = None  # The helper's jellyfin_call(method, path, token=None, body=None) -> (status, bytes, type)
+_tools = None  # benflix_server_tools (Sonarr, Radarr), or None
 _admin_from_helper = None  # () -> (token, user id) of the admin, known once they've signed in
 _dir = None
 _lock = threading.RLock()
@@ -73,16 +74,18 @@ def _pick_dir():
     return None
 
 
-def start(jellyfin_call, admin):
+def start(jellyfin_call, admin, tools=None):
     """Called once by the helper when it starts. admin() gives (token, user id) of the admin."""
-    global _jf, _admin_from_helper, _dir
-    _jf, _admin_from_helper = jellyfin_call, admin
+    global _jf, _admin_from_helper, _dir, _tools
+    _jf, _admin_from_helper, _tools = jellyfin_call, admin, tools
     _dir = _pick_dir()
     if not _dir:
         log("no folder to save notes in, so the night-time poster fill is off")
         return
     threading.Thread(target=_nightly, name="posters-nightly", daemon=True).start()
     threading.Thread(target=_prewarm_loop, name="posters-prewarm", daemon=True).start()
+    if _tools is not None:
+        threading.Thread(target=_arr_match_loop, name="posters-arr-match", daemon=True).start()
     log(f"ready (saving in {_dir})")
 
 
@@ -279,6 +282,7 @@ def fill_missing(limit=FILL_PER_NIGHT, why="night"):
     _filling.set()
     filled, tried, names = 0, 0, []
     # Wrong matches first: once re-matched, Jellyfin brings the right poster with it
+    names += [f"{n} (wrong match fixed)" for n in fix_arr_matches(recent_days=None)]
     names += [f"{n} (wrong match fixed)" for n in fix_wrong_matches()]
     filled += len(names)
     # Titles with nothing good online used to be tried again first every night and used up all the turns,
@@ -442,6 +446,147 @@ def fix_wrong_matches(limit=MATCH_PER_RUN):
 # ---------- One title's logo, right away ----------
 
 _logo_asked = {}  # item id -> when the helper last looked online for it
+
+
+# ---------- Wrong matches (Jellyfin picked a different title than Sonarr / Radarr) ----------
+# Ben 2026-12-13: the anime "Fool Night" (2026), kept in Anime Shows/Fool Night (2026), showed on the Anime tab as
+# Guy Fieri's "Flavortown Food Fight" (2026): Jellyfin guessed from the folder name and picked the wrong show.
+# Sonarr and Radarr already know exactly which title each folder is (the one Ben added), so each show and movie
+# folder Jellyfin has is checked against them: when none of Jellyfin's online numbers (TheTVDB, TheMovieDb, IMDb)
+# agree with Sonarr's or Radarr's, Jellyfin is switched to Sonarr's or Radarr's title, the same as using
+# Identify in Jellyfin by hand. New titles are checked every 20 minutes, everything once a night. Titles Ben
+# pressed "Leave it" on in Fix posters are never touched, and each title is switched at most once a week.
+
+ARR_MATCH_PER_RUN = 15
+ARR_MATCH_EVERY_S = 20 * 60
+ARR_MATCH_RECENT_DAYS = 3
+
+
+def _folder_key(path):
+    """The title's own folder name, lowercased ("fool night (2026)"), from a show folder or a movie file"""
+    parts = [p for p in str(path or "").replace("\\", "/").split("/") if p]
+    if not parts:
+        return ""
+    last = parts[-1]
+    # A movie's Path is its video file: use the folder it sits in
+    if "." in last and len(parts) > 1 and last.rsplit(".", 1)[-1].lower() in ("mkv", "mp4", "avi", "m4v", "ts", "mov", "wmv", "iso", "webm", "strm"):
+        last = parts[-2]
+    return last.strip().lower()
+
+
+def arr_ids(entry):
+    """Jellyfin-style online numbers of a Sonarr series or Radarr movie"""
+    out = {}
+    for key, name in (("tvdbId", "Tvdb"), ("tmdbId", "Tmdb"), ("imdbId", "Imdb")):
+        v = entry.get(key)
+        if v not in (None, "", 0, "0"):
+            out[name] = str(v)
+    return out
+
+
+def arr_mismatch(jf_ids, arr_numbers):
+    """True when Sonarr/Radarr knows the title and none of Jellyfin's numbers point at the same title"""
+    if not arr_numbers:
+        return False
+    jf = {k.lower(): str(v) for k, v in (jf_ids or {}).items() if v and k.lower() in ("tvdb", "tmdb", "imdb")}
+    if not jf:
+        return True  # Jellyfin found nothing online for it, Sonarr/Radarr did
+    return not _same_entry(jf, arr_numbers)
+
+
+def _arr_by_folder():
+    """{"series" or "movie": {folder name: Sonarr/Radarr entry}}; a folder name used twice is left out"""
+    out = {}
+    for app, kind, path in (("sonarr", "Series", "/api/v3/series"), ("radarr", "Movie", "/api/v3/movie")):
+        try:
+            if not _tools.arr_ready(app):
+                continue
+            rows = _tools._arr(app, "GET", path, timeout=60) or []
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("posters:_arr_by_folder", e)
+            continue
+        seen, dup = {}, set()
+        for r in rows:
+            k = _folder_key(r.get("path"))
+            if not k:
+                continue
+            if k in seen:
+                dup.add(k)
+            seen[k] = r
+        out[kind] = {k: v for k, v in seen.items() if k not in dup}
+    return out
+
+
+def fix_arr_matches(recent_days=ARR_MATCH_RECENT_DAYS, limit=ARR_MATCH_PER_RUN):
+    """Switches shows and movies Jellyfin matched to a different title than Sonarr/Radarr. Returns their new names."""
+    if _tools is None or not _admin()[0]:
+        return []
+    fixed = []
+    try:
+        arrs = _arr_by_folder()
+        if not arrs:
+            return []
+        _, user = _admin()
+        params = {
+            "IncludeItemTypes": "Movie,Series",
+            "Recursive": "true",
+            "Fields": "Path,ProviderIds,DateCreated",
+            "EnableImages": "false",
+            "EnableUserData": "false",
+            "userId": user or "",
+        }
+        if recent_days:
+            params.update({"SortBy": "DateCreated", "SortOrder": "Descending", "Limit": "200"})
+        items = (_get("/Items?" + urllib.parse.urlencode(params)) or {}).get("Items") or []
+        if recent_days:
+            since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - recent_days * 86400))
+            items = [it for it in items if str(it.get("DateCreated") or "") >= since]
+        skip = _left_alone()
+        looked = _read("looked.json", {}) or {}
+        now = time.time()
+        for it in items:
+            if len(fixed) >= limit:
+                break
+            iid, kind_of = it.get("Id"), it.get("Type")
+            entry = (arrs.get(kind_of) or {}).get(_folder_key(it.get("Path")))
+            if not entry or iid in skip:
+                continue
+            numbers = arr_ids(entry)
+            if not arr_mismatch(it.get("ProviderIds"), numbers):
+                continue
+            key = f"{iid}:arrmatch"
+            if now - (looked.get(key) or 0) < TRY_AGAIN_DAYS * 86400:
+                continue
+            looked[key] = now
+            pick = {
+                "Name": entry.get("title"),
+                "ProductionYear": entry.get("year") or None,
+                "ProviderIds": numbers,
+                "SearchProviderName": "TheTVDB" if kind_of == "Series" and "Tvdb" in numbers else "TheMovieDb",
+            }
+            try:
+                _jf_json("POST", f"/Items/RemoteSearch/Apply/{iid}?replaceAllImages=true", pick)
+            except PosterError as e:
+                log(f"couldn't switch {it.get('Name')} to {entry.get('title')}: {e.message}")
+                continue
+            fixed.append(entry.get("title") or "?")
+            log(f"{it.get('Name')} was the wrong match for {it.get('Path')}: switched to {entry.get('title')} {numbers}")
+        _write("looked.json", looked)
+    except Exception as e:  # noqa: BLE001
+        log(f"couldn't check matches against Sonarr/Radarr: {e}")
+    return fixed
+
+
+def _arr_match_loop():
+    time.sleep(300)
+    while True:
+        try:
+            names = fix_arr_matches()
+            if names:
+                log(f"fixed {len(names)} wrong matches: {', '.join(names[:10])}")
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("posters:_arr_match_loop", e)
+        time.sleep(ARR_MATCH_EVERY_S)
 
 
 def _logo_tag(item_id):
