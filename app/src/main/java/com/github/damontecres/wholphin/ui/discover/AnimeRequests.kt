@@ -48,6 +48,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.services.ANIME_FEELS
 import com.github.damontecres.wholphin.services.AniListBrowseItem
 import com.github.damontecres.wholphin.services.AniListLibraries
@@ -484,6 +485,21 @@ class AnimeRequestsViewModel
                 }
             }
         }
+
+        /**
+         * Find it or ask for it (Ben 2026-12-12): OK on a TV. Something that isn't on Glowfin goes to [menu] (the ask
+         * panel on the right) instead of loading its page; something already here still opens.
+         */
+        fun openOrAsk(
+            card: AnimeCard,
+            menu: (DiscoverItem) -> Unit,
+        ) = open(card) { found ->
+            if (found.availability == SeerrAvailability.AVAILABLE || found.jellyfinItemId != null) {
+                navigationManager.navigateTo(found.destination)
+            } else {
+                menu(found)
+            }
+        }
     }
 
 /** One row on the Anime tab */
@@ -679,7 +695,7 @@ internal fun AnimeShelf(
                     rows(firstRows)
                     item(key = "anrow-week") {
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                            AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus)
+                            AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus, onMenu)
                         }
                     }
                     val skipTop: (AnimeCard) -> Boolean = { c ->
@@ -786,7 +802,7 @@ private fun AnimeRow(
                                 rank = null,
                                 dub = dubWord(card, dubs),
                                 busy = opening == card.id,
-                                onClick = { viewModel.open(card) },
+                                onClick = { if (isTv) viewModel.openOrAsk(card, onMenu) else viewModel.open(card) },
                                 onLongClick = { viewModel.open(card, onMenu) },
                                 onFocus = { onFocus(card) },
                             )
@@ -840,6 +856,7 @@ private fun AnimeWeekRow(
     viewModel: AnimeRequestsViewModel,
     onAsk: (DiscoverItem) -> Unit,
     onFocus: (AnimeCard) -> Unit,
+    onMenu: (DiscoverItem) -> Unit,
 ) {
     val failed by viewModel.weekFailed.collectAsState()
     val weekNote by viewModel.weekNote.collectAsState()
@@ -906,7 +923,7 @@ private fun AnimeWeekRow(
                                 rank = null,
                                 dub = dubWord(a.card, dubs),
                                 busy = opening == a.card.id,
-                                onClick = { viewModel.open(a.card) },
+                                onClick = { if (isTv) viewModel.openOrAsk(a.card, onMenu) else viewModel.open(a.card) },
                                 onLongClick = { viewModel.open(a.card, onAsk) },
                                 onFocus = { onFocus(a.card) },
                                 caption = whenOf(a),

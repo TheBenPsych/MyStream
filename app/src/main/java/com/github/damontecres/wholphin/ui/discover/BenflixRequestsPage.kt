@@ -336,6 +336,9 @@ class BenflixRequestsViewModel
         /** Titles someone asked for that aren't here yet, as "MOVIE-123" / "TV-456" */
         private val requestedIds = MutableStateFlow<Set<String>>(emptySet())
 
+        /** Everything asked for so far, as request keys ("MOVIE-123"), for the ask panel outside Requests */
+        val askedKeys: StateFlow<Set<String>> = requestedIds
+
         /**
          * Benflix: the shelves, with anything already asked for marked as requested. Seerr doesn't always say so
          * itself (a pending show can still read as "unknown"), and the shelves are kept from before you asked.
@@ -1758,6 +1761,11 @@ fun BenflixRequestsPage(
     val showFilters = selected == 0 || selected == 1
     val waiting = if (admin) waitingCount else null
     val onWaiting = { tabViewModel.updateSelectedTabIndex(tabs.lastIndex) }
+    // Find it or ask for it (Ben 2026-12-12): the top line says where the asks are, on every tab but the last
+    // (which is the list itself)
+    LaunchedEffect(Unit) { if (viewModel.requests.value == null) viewModel.loadRequests(mineOnly = !admin) }
+    val allAsks by viewModel.requests.collectAsState()
+    val yourAsks = remember(allAsks, admin) { yourAsksLine(allAsks, admin) }.takeIf { selected in 0 until tabs.lastIndex }
     // The tab bar rule (Ben 2026-12-04): Down from the tabs' last line always goes into the tab's page
     val page = remember { FocusRequester() }
     if (isTv) {
@@ -1771,6 +1779,7 @@ fun BenflixRequestsPage(
             onWaiting = onWaiting,
             page = page,
             modifier = modifier,
+            yourAsks = yourAsks,
         ) { top ->
             if (selected in tabs.indices) {
                 RequestTab(selected, viewModel, admin, top = top)
@@ -1792,8 +1801,15 @@ fun BenflixRequestsPage(
                 modifier =
                     Modifier
                         .padding(vertical = 8.dp)
-                        .height(if (GlowfinTheme.calm && (showFilters || (waiting ?: 0) > 0)) 40.dp + CALM_TOOLS_LINE else 40.dp),
+                        .height(
+                            if (GlowfinTheme.calm && (showFilters || (waiting ?: 0) > 0 || yourAsks != null)) {
+                                40.dp + CALM_TOOLS_LINE
+                            } else {
+                                40.dp
+                            },
+                        ),
                 down = page,
+                yourAsks = yourAsks,
             )
             Box(Modifier.weight(1f).fillMaxWidth().focusRequester(page)) {
                 if (selected in tabs.indices) {
@@ -1822,6 +1838,8 @@ internal fun RequestsTvLayout(
     onWaiting: () -> Unit,
     page: FocusRequester,
     modifier: Modifier = Modifier,
+    /** "Your asks: 1 coming · 1 ready" on the tools line (null: nothing to say) */
+    yourAsks: String? = null,
     /** The tab's page; [top] is how far down the tabs (and the calm tools line) reach */
     content: @Composable (top: Dp) -> Unit,
 ) {
@@ -1850,6 +1868,7 @@ internal fun RequestsTvLayout(
             onWaiting = onWaiting,
             wide = true,
             down = page,
+            yourAsks = yourAsks,
             modifier =
                 Modifier
                     .align(Alignment.TopStart)
@@ -2502,8 +2521,12 @@ private fun FindShelf(
                                         isTv = isTv,
                                         // Calm R14 (Ben 2026-12-02): on a phone a tap opens a sheet from the bottom with
                                         // Ask for it right away
+                                        // Find it or ask for it (Ben 2026-12-12): on a TV, OK on something that isn't
+                                        // on Glowfin opens the ask panel on the right instead of loading its page
                                         onClick = { item ->
-                                            if (!isTv && GlowfinTheme.calm && item.type != SeerrItemType.PERSON) {
+                                            val person = item.type == SeerrItemType.PERSON
+                                            val here = item.availability == SeerrAvailability.AVAILABLE || item.jellyfinItemId != null
+                                            if (!person && ((isTv && !here) || (!isTv && GlowfinTheme.calm))) {
                                                 menuItem = item
                                             } else {
                                                 openItem(item)

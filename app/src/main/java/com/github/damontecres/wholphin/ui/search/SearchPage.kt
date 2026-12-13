@@ -649,13 +649,24 @@ private fun SearchPageBody(
                         }
                     }
                     if (query.isBlank()) {
-                        Text(
-                            text = "Results show here as you type",
-                            color = if (GlowfinTheme.calm) Glowfin.Dim else BenflixColors.Text.copy(alpha = .55f),
-                            fontSize = BenflixType.lead,
-                            fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = BenflixSpace.tvEdge, top = resultsTop + 40.dp),
-                        )
+                        // Find it or ask for it (Ben 2026-12-12): one Popular on Glowfin row instead of an empty page
+                        LaunchedEffect(Unit) { viewModel.loadPopular() }
+                        val popular by viewModel.popular.collectAsState()
+                        if (popular.isNotEmpty()) {
+                            SearchPopularRow(
+                                titles = popular,
+                                onClick = { onClickItem(0, it) },
+                                modifier = Modifier.fillMaxWidth().padding(top = resultsTop),
+                            )
+                        } else {
+                            Text(
+                                text = "Results show here as you type",
+                                color = if (GlowfinTheme.calm) Glowfin.Dim else BenflixColors.Text.copy(alpha = .55f),
+                                fontSize = BenflixType.lead,
+                                fontWeight = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold,
+                                modifier = Modifier.padding(start = BenflixSpace.tvEdge, top = resultsTop + 40.dp),
+                            )
+                        }
                         PhoneTypeHint(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp))
                     }
                 }

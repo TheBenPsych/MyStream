@@ -105,6 +105,39 @@ class SearchViewModel
 
         /** Before you type: the Top 10 movies and shows, mixed (approved Popular row) */
         val popular: StateFlow<List<BaseItem>> = _popular
+        private var popularAsked = false
+
+        /**
+         * Find it or ask for it (Ben 2026-12-12): the TV's Search opens with one Popular on Glowfin row under the
+         * letters (it used to open nearly empty). Asked for once, and kept for a while so it's there at once next time.
+         */
+        fun loadPopular() {
+            if (popularAsked || KidsMode.isActive) return
+            popularAsked = true
+            val userId = serverRepository.currentUser?.id ?: return
+            doorData.keptList(POPULAR_KEY)?.let {
+                _popular.value = it.items
+                return
+            }
+            viewModelScope.launch(WholphinDispatchers.IO) {
+                try {
+                    val movies = doorData.top10(userId, BaseItemKind.MOVIE, emptySet(), anime = false)
+                    val shows = doorData.top10(userId, BaseItemKind.SERIES, emptySet(), anime = false)
+                    // Movies and shows take turns, so both are in the row
+                    val items =
+                        (0 until maxOf(movies.size, shows.size))
+                            .flatMap { listOfNotNull(movies.getOrNull(it), shows.getOrNull(it)) }
+                            .distinctBy { it.id }
+                            .take(POPULAR_MAX)
+                    doorData.keepList(POPULAR_KEY, items)
+                    _popular.value = items
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.i("Search: no Popular row (%s)", ex.message)
+                }
+            }
+        }
 
         private val _books = MutableStateFlow<List<com.github.damontecres.wholphin.services.BookTile>>(emptyList())
 
@@ -1312,3 +1345,7 @@ internal fun Throwable.isCancellation(): Boolean {
     }
     return false
 }
+
+/** The Popular on Glowfin row on the TV's Search start */
+private const val POPULAR_KEY = "search-popular"
+private const val POPULAR_MAX = 14
