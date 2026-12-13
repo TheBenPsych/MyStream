@@ -4587,6 +4587,7 @@ if __name__ == "__main__":
         posters.start(
             jellyfin_call,
             lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
+            tools,
         )
     if arrivals is not None:
         arrivals.start(
