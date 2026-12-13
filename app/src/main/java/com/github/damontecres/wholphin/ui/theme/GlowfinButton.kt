@@ -88,7 +88,7 @@ fun glowfinButtonColors(): ButtonColors =
 fun glowfinButtonBorder(shape: Shape = CircleShape): ButtonBorder =
     ButtonDefaults.border(
         // Glass: a thin light rim round a resting button
-        border = if (GlowfinTheme.glass) Border(border = BorderStroke(1.dp, GlassPieces.Rim), shape = shape) else Border.None,
+        border = if (GlowfinTheme.glass) Border(border = BorderStroke(1.dp, GlassPieces.RimBrush), shape = shape) else Border.None,
         focusedBorder = Border(border = BorderStroke(FocusRingWidth, BenflixColors.Focus), shape = shape),
         pressedBorder = Border(border = BorderStroke(FocusRingWidth, BenflixColors.Focus), shape = shape),
     )

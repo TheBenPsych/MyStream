@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.door
 
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -142,8 +143,9 @@ internal fun DoorTab(
                         BorderStroke(
                             1.dp,
                             when {
-                                glass -> if (selected) GlassPieces.LensRim else GlassPieces.Rim
-                                else -> Color.White.copy(alpha = if (selected) 0f else .14f)
+                                // Glass upgrade (G2): the rim is bright along the top, like light catching thick glass
+                                glass -> if (selected) GlassPieces.LensRimBrush else GlassPieces.RimBrush
+                                else -> SolidColor(Color.White.copy(alpha = if (selected) 0f else .14f))
                             },
                         ),
                         shape = shape,

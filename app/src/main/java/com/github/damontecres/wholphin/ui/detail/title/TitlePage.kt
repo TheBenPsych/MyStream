@@ -1,5 +1,8 @@
 package com.github.damontecres.wholphin.ui.detail.title
 
+import androidx.compose.ui.draw.drawBehind
+import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
+import com.github.damontecres.wholphin.ui.theme.GlassWashFrom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -804,26 +807,32 @@ internal fun BoxScope.TitlePictureView(
         if (bright) Box(Modifier.fillMaxSize().background(BenflixColors.Tray.copy(alpha = .2f)))
         if (calm) {
             val ink = BenflixColors.Tray
+            // Glass theme (Ben 2026-12-12): the colour behind the page follows this picture, and the picture's edges
+            // are rubbed out (the page under it draws in its own layer) so it melts into that colour, not into black
+            val erase = rememberGlassWashOn()
+            if (GlowfinTheme.glass && wide) GlassWashFrom(lightUrl)
             if (wide) {
                 Box(
-                    Modifier.fillMaxSize().background(
+                    Modifier.fillMaxSize().shadeOrErase(
                         androidx.compose.ui.graphics.Brush.horizontalGradient(
                             0f to ink,
                             .3f to ink.copy(alpha = .88f),
                             .56f to ink.copy(alpha = .44f),
                             .78f to Color.Transparent,
                         ),
+                        erase,
                     ),
                 )
             }
             Box(
-                Modifier.fillMaxSize().background(
+                Modifier.fillMaxSize().shadeOrErase(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         0f to Color.Transparent,
                         (if (wide) .26f else .45f) to ink.copy(alpha = .25f),
                         (if (wide) .48f else .8f) to ink.copy(alpha = .88f),
                         (if (wide) .56f else 1f) to ink,
                     ),
+                    erase,
                 ),
             )
             return
@@ -1705,3 +1714,17 @@ fun TitleEmpty(
 ) {
     Text(text, color = BenflixColors.Muted, fontSize = BenflixType.body, modifier = Modifier.padding(horizontal = scope.side))
 }
+
+/**
+ * A shade over the title picture, or on the Glass theme the same shape rubbed out of the picture so the colour behind
+ * the page shows through. Rubbing out needs the page under it in its own layer ([TitleRowsPage] does that).
+ */
+private fun Modifier.shadeOrErase(
+    brush: androidx.compose.ui.graphics.Brush,
+    erase: Boolean,
+): Modifier =
+    if (erase) {
+        drawBehind { drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstOut) }
+    } else {
+        background(brush)
+    }

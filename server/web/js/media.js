@@ -160,7 +160,7 @@ B.wireDescribe = (first, opts) => {
         if (fallback && url !== fallback && img.naturalWidth < 1280) { url = fallback; img.src = fallback; return; }
         // (calm: the page already waited until you stopped, so the new picture simply fades in)
         const wait = hadPicture && !B.isCalm() ? Math.max(0, 500 - (Date.now() - startedAt)) : 0;
-        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.add("on"); } }, wait);
+        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.add("on"); if (B.glassWash) B.glassWash(url); } }, wait);
       };
       img.src = src;
     }

@@ -1,5 +1,7 @@
 package com.github.damontecres.wholphin.ui.setup
 
+import com.github.damontecres.wholphin.ui.theme.frostedSheet
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -394,9 +396,9 @@ fun AvatarPickerDialog(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
-                    .background(
-                        if (calm) Color.Black else com.github.damontecres.wholphin.ui.theme.Glowfin.Deep,
+                    .frostedSheet(
                         BenflixShapes.Panel,
+                        if (calm) Color.Black else com.github.damontecres.wholphin.ui.theme.Glowfin.Deep,
                     ).padding(if (calm) 32.dp else 24.dp),
         ) {
             Column(
@@ -704,7 +706,14 @@ private fun pickRing(
  */
 @Composable
 private fun profileBorder(): androidx.tv.material3.ClickableSurfaceBorder =
-    if (GlowfinTheme.calm) {
+    if (GlowfinTheme.glass) {
+        // Glass theme upgrade (Ben 2026-12-12, D4): each profile sits in a glass rim, bright along the top; the lit
+        // one keeps the calm white ring. Round pictures stay round.
+        ClickableSurfaceDefaults.border(
+            border = Border(border = BorderStroke(1.5.dp, GlassPieces.LensRimBrush), shape = ProfileTileShape),
+            focusedBorder = Border(border = BorderStroke(3.dp, Color.White), inset = (-6).dp, shape = ProfileTileShape),
+        )
+    } else if (GlowfinTheme.calm) {
         ClickableSurfaceDefaults.border(
             focusedBorder = Border(border = BorderStroke(3.dp, Color.White), inset = (-6).dp, shape = ProfileTileShape),
         )

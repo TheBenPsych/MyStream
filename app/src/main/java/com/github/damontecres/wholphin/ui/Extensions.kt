@@ -390,14 +390,22 @@ fun logTab(
 
 suspend fun <T> onMain(block: suspend CoroutineScope.() -> T) = withContext(WholphinDispatchers.Main, block)
 
-/** Dims (and, except in Lite mode, blurs) whatever is behind a pop-up. Blur is hard work for slow TV graphics chips. */
+/**
+ * Dims (and on phones, except in Lite mode, blurs) whatever is behind a pop-up. Blur is hard work for slow TV graphics
+ * chips, so TVs only dim (Ben 2026-12-12, P5: like every other pop-up on the TV).
+ */
 @Composable
 fun Modifier.dimAndBlur(enabled: Boolean): Modifier {
     val context = LocalContext.current
-    val lite = remember { LiteMode.isOn(context) }
+    val plain =
+        remember {
+            LiteMode.isOn(context) ||
+                com.github.damontecres.wholphin.ui.touch
+                    .isTvDevice(context)
+        }
     return this.ifElse(
         enabled,
-        if (lite) Modifier.alpha(.4f) else Modifier.alpha(.5f).blur(16.dp),
+        if (plain) Modifier.alpha(.4f) else Modifier.alpha(.5f).blur(16.dp),
     )
 }
 

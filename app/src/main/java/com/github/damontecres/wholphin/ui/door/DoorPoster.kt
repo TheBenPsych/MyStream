@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.door
 
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -225,6 +226,24 @@ fun DoorPoster(
                         },
                     modifier = Modifier.fillMaxSize(),
                 )
+                // Glass theme (Ben 2026-12-12): the lit poster gets the glass shine across its top corner, like every
+                // other card on Glass. Painted only on the lit poster; the rest skip it.
+                if (GlowfinTheme.glass) {
+                    Box(
+                        Modifier.fillMaxSize().drawWithCache {
+                            val shine =
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    0f to com.github.damontecres.wholphin.ui.theme.GlassPieces.Shine,
+                                    com.github.damontecres.wholphin.ui.theme.GlassPieces.SHINE_END to Color.Transparent,
+                                    start = androidx.compose.ui.geometry.Offset.Zero,
+                                    end =
+                                        androidx.compose.ui.geometry
+                                            .Offset(size.width, size.height),
+                                )
+                            onDrawBehind { if (focused) drawRect(shine) }
+                        },
+                    )
+                }
                 // DT4: the dot, ticks, chips and progress line arrive together with the poster, never on an empty tile
                 if (ready) {
                     // Calm A2 (Ben 2026-12-03): one dot at most in the corner; a watched tick wins over the NEW dot

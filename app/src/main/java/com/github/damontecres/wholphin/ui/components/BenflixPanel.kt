@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.components
 
+import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -118,7 +119,7 @@ fun BenflixPanelDialog(
                             modifier
                                 .fillMaxHeight()
                                 .widthIn(min = 420.dp, max = maxWidth * .5f)
-                                .background(BenflixColors.Panel, TvPanelShape)
+                                .frostedSheet(TvPanelShape, BenflixColors.Panel)
                                 .padding(horizontal = 32.dp, vertical = 36.dp),
                     ) {
                         content()
@@ -197,7 +198,7 @@ private fun CalmHoldPanel(
                 Box(
                     Modifier
                         .width(CALM_MENU_WIDTH)
-                        .background(CALM_MENU, CalmMenuShape)
+                        .frostedSheet(CalmMenuShape, CALM_MENU)
                         .padding(horizontal = 10.dp, vertical = 12.dp),
                 ) { content() }
             },

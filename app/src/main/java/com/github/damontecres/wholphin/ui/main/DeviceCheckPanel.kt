@@ -1,5 +1,22 @@
 package com.github.damontecres.wholphin.ui.main
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithCache
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
+import com.github.damontecres.wholphin.ui.theme.glassSurface
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import android.view.KeyEvent
 import android.view.SurfaceView
 import android.widget.Toast
@@ -205,6 +222,13 @@ private fun RunningPart(
     viewModel: DeviceCheckViewModel,
     state: DeviceCheckState,
 ) {
+    // Menu smoothness check (P6): the moving test scene fills the panel while frames are counted
+    val lookTest = state.lookTest
+    if (lookTest != null) {
+        Heading("Menu smoothness", state.now)
+        LookScrollTest(glass = lookTest == "glass", modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        return
+    }
     val list: @Composable (Modifier) -> Unit = { m ->
         Column(modifier = m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Heading(
@@ -499,3 +523,109 @@ private fun ReportText(
         }
     }
 }
+
+/**
+ * Menu smoothness check (Ben 2026-12-12, P6): a row of posters sliding past like a Home row, with the side menu and
+ * tabs, drawn in the Calm look (plain black) or the Glass look (the deep-sea colour, glass menu, tabs and the lit
+ * poster's shine). The tester counts late frames while it moves. Plain colour tiles, so no pictures need loading.
+ */
+@Composable
+private fun LookScrollTest(
+    glass: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val rowState = rememberLazyListState()
+    LaunchedEffect(glass) {
+        rowState.scrollToItem(0)
+        while (true) {
+            rowState.animateScrollBy(420f, tween(700, easing = LinearEasing))
+            if (!rowState.canScrollForward) rowState.scrollToItem(0)
+        }
+    }
+    val tile = RoundedCornerShape(10.dp)
+    Box(modifier = modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
+        if (glass) {
+            Image(
+                painter = painterResource(com.github.damontecres.wholphin.R.drawable.glass_deep_sea),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                alpha = .9f,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        .3f to Color.Transparent,
+                        .62f to Color.Black.copy(alpha = .5f),
+                        1f to Color.Black.copy(alpha = .84f),
+                    ),
+                ),
+            )
+        }
+        Row(Modifier.fillMaxSize().padding(8.dp)) {
+            Box(
+                Modifier
+                    .width(36.dp)
+                    .fillMaxHeight()
+                    .then(
+                        if (glass) {
+                            Modifier.glassSurface(RoundedCornerShape(18.dp), shadow = true)
+                        } else {
+                            Modifier.background(Color(0xFF121314), RoundedCornerShape(18.dp))
+                        },
+                    ),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(4) { i ->
+                        Box(
+                            Modifier
+                                .width(64.dp)
+                                .height(22.dp)
+                                .then(
+                                    if (glass) {
+                                        Modifier.glassSurface(CircleShape, lens = i == 0)
+                                    } else {
+                                        Modifier.background(if (i == 0) Color.White else Color(0xFF1C1D1F), CircleShape)
+                                    },
+                                ),
+                        )
+                    }
+                }
+                LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(8.dp), userScrollEnabled = false) {
+                    items(TEST_TILES) { i ->
+                        val lit = i % 7 == 3
+                        Box(
+                            Modifier
+                                .width(60.dp)
+                                .height(90.dp)
+                                .background(TEST_COLOURS[i % TEST_COLOURS.size], tile)
+                                .then(
+                                    if (glass && lit) {
+                                        Modifier.drawWithCache {
+                                            val shine =
+                                                Brush.linearGradient(
+                                                    0f to GlassPieces.Shine,
+                                                    GlassPieces.SHINE_END to Color.Transparent,
+                                                    start = Offset.Zero,
+                                                    end = Offset(size.width, size.height),
+                                                )
+                                            onDrawBehind { drawRect(shine) }
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val TEST_TILES = 60
+private val TEST_COLOURS =
+    listOf(Color(0xFF2B4A6F), Color(0xFF6F3B2B), Color(0xFF2F5D3A), Color(0xFF5B2F6B), Color(0xFF7A6326), Color(0xFF29595E))

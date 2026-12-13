@@ -144,10 +144,14 @@ fun SwitchUserContent(
             // Calm redesign batch 3 (L1, L2): plain black, no night sea; phones get two big circles per row
             val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
             val phoneGrid = calm && !isTvLayout
+            // Glass theme (Ben 2026-12-12, D4): the deep-sea glass colour shows behind the profiles
+            val glassWash =
+                com.github.damontecres.wholphin.ui.theme
+                    .rememberGlassWashOn()
             Box(
                 modifier =
                     modifier
-                        .background(BenflixColors.Tray)
+                        .then(if (glassWash) Modifier else Modifier.background(BenflixColors.Tray))
                         .dimAndBlur(showAddUser || switchUserWithPin != null),
             ) {
                 // Ben 2026-11-18: the still "night sea" sits behind the profiles (drawn, nothing to load)

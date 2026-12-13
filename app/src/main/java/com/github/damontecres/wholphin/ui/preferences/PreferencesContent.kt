@@ -1116,8 +1116,12 @@ fun PreferencesPage(
     preferenceScreenOption: PreferenceScreenOption,
     modifier: Modifier = Modifier,
 ) {
+    // Glass theme (Ben 2026-12-12): no solid page, so the glass colour shows behind Settings
+    val glassWash =
+        com.github.damontecres.wholphin.ui.theme
+            .rememberGlassWashOn()
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.background),
+        modifier = if (glassWash) modifier else modifier.background(MaterialTheme.colorScheme.background),
     ) {
         when (preferenceScreenOption) {
             // Benflix: the main Settings page has its own layout (menu on the left on TV)

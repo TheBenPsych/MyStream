@@ -1,5 +1,7 @@
 package com.github.damontecres.wholphin.ui.detail.title
 
+import androidx.compose.ui.graphics.graphicsLayer
+import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -146,14 +148,23 @@ internal fun WideRowsTitlePage(
             if (!ReturnSpot.settle()) firstButton.tryRequestFocus()
         }
     }
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(BenflixColors.Tray)) {
+    // Glass theme (Ben 2026-12-12): no solid background, so the glass colour behind the page shows; the picture draws in
+    // its own layer so its edges can be rubbed out into that colour
+    val glassWash = rememberGlassWashOn()
+    BoxWithConstraints(modifier = modifier.fillMaxSize().then(if (glassWash) Modifier else Modifier.background(BenflixColors.Tray))) {
         val w = maxWidth
         // (under the side menu too, Ben 2026-11-23: no hard line where the menu ends)
         Box(
             Modifier
                 .fillMaxSize()
                 .underRail()
-                .background(BenflixColors.Tray),
+                .then(
+                    if (glassWash) {
+                        Modifier.graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                    } else {
+                        Modifier.background(BenflixColors.Tray)
+                    },
+                ),
         ) {
             TitlePictureView(picture, wide = true, soft = true, calm = true, onBright = { brightArt = it })
         }

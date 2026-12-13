@@ -538,6 +538,22 @@ fun BenflixRail(
         if (GlowfinTheme.glass) {
             // Glass (Ben 2026-12-07): the menu floats in a glass pill. Painted (see-through fill, light rim and a soft
             // shine at the top), never a live blur, so it costs the TCL almost nothing.
+            // Glass upgrade (Ben 2026-12-12, G2 G3): thicker glass (curved fill, rim bright along the top) with fine
+            // grain inside it, and a lighter tint when the glass colour is behind the page so that colour shows through.
+            val railContext = androidx.compose.ui.platform.LocalContext.current
+            val railGrain =
+                remember {
+                    if (com.github.damontecres.wholphin.services.LiteMode
+                            .isOn(railContext)
+                    ) {
+                        null
+                    } else {
+                        com.github.damontecres.wholphin.ui.theme.GlassGrain
+                            .brush(railContext)
+                    }
+                }
+            val railPanel =
+                if (com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn()) GlassPieces.PanelOverColour else GlassPieces.Panel
             Box(
                 Modifier
                     .fillMaxHeight()
@@ -549,19 +565,10 @@ fun BenflixRail(
                         val pill = Size(right - left, size.height - top * 2)
                         val corner = CornerRadius(minOf(pill.width / 2f, GLASS_CORNER.toPx() * scale))
                         val at = Offset(left, top)
-                        drawRoundRect(GlassPieces.Panel, at, pill, corner)
-                        drawRoundRect(
-                            Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = .10f),
-                                .3f to Color.Transparent,
-                                startY = top,
-                                endY = top + pill.height,
-                            ),
-                            at,
-                            pill,
-                            corner,
-                        )
-                        drawRoundRect(GlassPieces.Rim, at, pill, corner, style = Stroke(1.dp.toPx()))
+                        drawRoundRect(railPanel, at, pill, corner)
+                        drawRoundRect(GlassPieces.FillBrush, at, pill, corner)
+                        if (railGrain != null) drawRoundRect(railGrain, at, pill, corner, alpha = .55f)
+                        drawRoundRect(GlassPieces.RimBrush, at, pill, corner, style = Stroke(1.dp.toPx()))
                     },
             )
         }

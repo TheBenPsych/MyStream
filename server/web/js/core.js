@@ -637,6 +637,45 @@ B.poster = (it, h) => {
   if (it.AlbumPrimaryImageTag) return B.img(it.AlbumId, "Primary", { h: h || 400 });
   return "";
 };
+// Glass theme upgrade (Ben 2026-12-12, G5): the soft colour behind the page follows the top picture. A tiny copy
+// (48 wide) is asked for, so it costs next to nothing; CSS stretches and softens it. Pages with no title show the
+// fixed deep-sea colour (the #glassWash element's own background). Settings > Look > Glass colour picks
+// picture / deep sea / off (saved in this browser).
+B.glassWash = (url) => {
+  let box = document.getElementById("glassWash");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "glassWash";
+    box.setAttribute("aria-hidden", "true");
+    box.innerHTML = '<div class="pic"></div><div class="pic"></div>';
+    document.body.prepend(box);
+  }
+  const top = document.getElementById("doorTop");
+  if (top) top.classList.toggle("washed", !!url);
+  if (!url) return;
+  const tiny = url.replace(/fillWidth=\d+/, "fillWidth=48").replace(/fillHeight=\d+/, "fillHeight=48").replace(/quality=\d+/, "quality=60");
+  const pics = box.querySelectorAll(".pic");
+  const on = box.querySelector(".pic.on");
+  if (on && on.dataset.src === tiny) return;
+  const next = on === pics[0] ? pics[1] : pics[0];
+  const img = new Image();
+  img.onload = () => {
+    next.dataset.src = tiny;
+    next.style.backgroundImage = `url('${tiny}')`;
+    next.classList.add("on");
+    if (on) on.classList.remove("on");
+  };
+  img.src = tiny;
+};
+B.glassColour = () => { try { return localStorage.getItem("glowfin.glassColour") || "picture"; } catch (e) { return "picture"; } };
+B.setGlassColour = (v) => {
+  try { localStorage.setItem("glowfin.glassColour", v); } catch (e) {}
+  document.documentElement.classList.toggle("gw-sea", v === "sea");
+  document.documentElement.classList.toggle("gw-off", v === "off");
+};
+B.setGlassColour(B.glassColour());
+if (document.body) B.glassWash(null);
+else document.addEventListener("DOMContentLoaded", () => B.glassWash(null));
 B.backdrop = (it, w) => {
   if (it.BackdropImageTags && it.BackdropImageTags.length) return B.img(it.Id, "Backdrop", { w: w || 1600, tag: it.BackdropImageTags[0], index: 0 });
   if (it.ParentBackdropImageTags && it.ParentBackdropImageTags.length) return B.img(it.ParentBackdropItemId, "Backdrop", { w: w || 1600, tag: it.ParentBackdropImageTags[0], index: 0 });

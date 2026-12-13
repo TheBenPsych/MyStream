@@ -237,11 +237,16 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   }
   if (g.id === "look") {
     const size = ws.textSize || 100;
+    // Glass theme upgrade (Ben 2026-12-12, D5): what shows behind the glass (only on the Glass theme)
+    const glassRow = B.theme() === "glass" ? setRow("Glass colour", "What shows behind the glass in this browser.", valBtn("glasscolour", (B.GLASS_COLOURS.find((t) => t.value === B.glassColour()) || B.GLASS_COLOURS[0]).label)) : "";
     sp.innerHTML = setRow("Theme", "The colours of Glowfin. It follows you to your TVs and phones.", valBtn("theme", (B.THEMES.find((t) => t.value === B.theme()) || B.THEMES[0]).label))
+      + glassRow
       + setRow("Text size", "Makes everything in Glowfin bigger or smaller in this browser.", `<div class="stepper"><button data-step="-10"${size <= 80 ? " disabled" : ""}>−</button><span>${size}%</span><button data-step="10"${size >= 150 ? " disabled" : ""}>+</button></div>`);
     sp.onclick = (e) => {
       const t = e.target.closest('[data-pick="theme"]');
       if (t) return pickFrom(t, B.THEMES, B.theme(), (v) => { B.setTheme(v); B.render(); });
+      const gc = e.target.closest('[data-pick="glasscolour"]');
+      if (gc) return pickFrom(gc, B.GLASS_COLOURS, B.glassColour(), (v) => { B.setGlassColour(v); B.render(); });
       const b = e.target.closest("[data-step]"); if (!b) return; const v = Math.max(80, Math.min(150, size + +b.dataset.step)); B.setWebSetting("textSize", v); B.applyLook(); B.render();
     };
   }
@@ -276,6 +281,7 @@ B.applyLook = () => { const w = B.me ? B.webSettings() : {}; const s = w.textSiz
 // person's account under "glowfin.theme" so a pick made here shows up there and the other way round.
 // Calm redesign (Ben 2026-12-02): calm black is Glowfin's own look now; the earlier night blue stays as "Night blue"
 // Calm D2 (Ben 2026-12-02): Dark is retired (calm Glowfin is black now); anyone on Dark shows as Glowfin
+B.GLASS_COLOURS = [{ value: "picture", label: "From the picture" }, { value: "sea", label: "Deep sea always" }, { value: "off", label: "Off (plain black)" }];
 B.THEMES = [{ value: "glowfin", label: "Glowfin" }, { value: "nightblue", label: "Night blue" }, { value: "sunset", label: "Sunset" }, { value: "ocean", label: "Ocean" }, { value: "berry", label: "Berry" }, { value: "slate", label: "Slate" }, { value: "classic", label: "Classic" }, { value: "marquee", label: "Marquee" }, { value: "neon", label: "Neon" }, { value: "glass", label: "Glass" }];
 B.theme = () => { const t = B.me ? B.webSettings().theme : null; return B.THEMES.some((x) => x.value === t) ? t : "glowfin"; };
 B.themeLook = () => {

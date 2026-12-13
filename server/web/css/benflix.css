@@ -4028,3 +4028,29 @@ html.th-glass.calm:not(.kids) .bt.on i { background: var(--glass-lens); color: #
 /* DT7: the row-end See all card is a thin grey outline with black inside, not a solid block (calm) */
 html.calm:not(.kids) .strip > .poster.see { background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); color: var(--ink2); }
 html.calm:not(.kids) .strip > .poster.see:hover, html.calm:not(.kids) .strip > .poster.see:focus-visible { box-shadow: 0 0 0 3px #fff; color: var(--ink); }
+
+/* ---------- Glass theme upgrade (Ben 2026-12-12, G5) ----------
+   The same idea as the TV: glass only looks like glass with colour behind it. A soft colour taken from the title
+   you're on sits behind the whole page (a tiny copy of its picture, stretched and softened), with one fixed deep-sea
+   colour on pages with no title. The picture melts into that colour instead of into black, and the glass pieces get
+   the thicker look (curved fill, rim bright along the top). Computers handle a soft blur fine, so the browser uses
+   one on the colour layer. Wide screens only; phones keep today's glass bar. */
+#glassWash { display: none; }
+@media (min-width: 901px), (orientation: landscape) {
+  html.th-glass.calm:not(.kids) body { background: transparent; }
+  html.th-glass.calm:not(.kids):not(.gw-off) #glassWash { display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+    background: radial-gradient(ellipse 45% 70% at 12% 85%, rgba(20,150,170,.55), rgba(20,150,170,0) 70%), radial-gradient(ellipse 50% 70% at 85% 12%, rgba(70,60,190,.55), rgba(70,60,190,0) 70%), radial-gradient(ellipse 40% 55% at 52% 55%, rgba(10,60,120,.5), rgba(10,60,120,0) 70%), #060e22; }
+  #glassWash .pic { position: absolute; inset: -6%; background: center/100% 100% no-repeat; filter: blur(28px) saturate(1.3); opacity: 0; transition: opacity .2s linear; }
+  html.th-glass.calm:not(.kids):not(.gw-sea) body:has(#doorTop.washed) #glassWash .pic.on { opacity: .62; }
+  #glassWash::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.5) 62%, rgba(0,0,0,.84) 100%); }
+  /* the picture melts into the colour: its edges are faded out, not shaded black */
+  html.th-glass.calm:not(.kids) #doorTop .art, html.th-glass.calm:not(.kids) .ghome #doorTop .art {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.45) 18%, #000 42%), linear-gradient(180deg, #000 62%, rgba(0,0,0,.15) 90%, transparent 100%);
+    -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.45) 18%, #000 42%), linear-gradient(180deg, #000 62%, rgba(0,0,0,.15) 90%, transparent 100%); mask-composite: intersect; }
+  html.th-glass.calm:not(.kids) #doorTop .art::after, html.th-glass.calm:not(.kids) .ghome #doorTop .art::after {
+    background: linear-gradient(rgba(0,0,0,.12), rgba(0,0,0,.12)), radial-gradient(circle at 100% 0, rgba(0,0,0,.4), rgba(0,0,0,0) 45%); }
+  /* thicker glass (G2): curved fill and a rim that is bright along the top */
+  html.th-glass.calm:not(.kids) { --glass-thick: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.06) 50%, rgba(255,255,255,.10)); }
+  html.th-glass.calm:not(.kids) .ptabs a:not(.on):not(:focus-visible), html.th-glass.calm:not(.kids) .btn:not(.white):not(.red):not(.ghost):not(:hover):not(:focus-visible), html.th-glass.calm:not(.kids) .circle:not(.white):not(:hover):not(:focus-visible) {
+    background: var(--glass-thick); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.25); }
+}
