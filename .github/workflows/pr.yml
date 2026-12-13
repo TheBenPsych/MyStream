@@ -51,13 +51,18 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
       # The screen tests download big Android files from Maven Central; keep them between runs so a
-      # busy Maven Central (HTTP 429 "too many requests") can't fail the build
-      - name: Keep the test robot's Android files between runs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # busy Maven Central (HTTP 429 "too many requests") can't fail the build.
+      # 2026-12-13: the kept copy used to be saved only by a run that passed. Once it was gone, every run
+      # failed on the 429 and so none could save it again. Now whatever was downloaded is saved even when
+      # the run fails (under a name that changes only when the files do), so each run gets further.
+      - name: Bring back the test robot's Android files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: robolectric-
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-restore
+          restore-keys: |
+            robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-
+            robolectric-
       - name: Build app
         id: buildapp
         run: |
@@ -65,6 +70,21 @@ jobs:
           apks=$(find app/build/outputs \( -name '*.apk' -or -name '*.aab' \) -print0 | tr '\0' ',' | sed 's/,$//')
           echo "apks=$apks" >> "$GITHUB_OUTPUT"
           cp "$(find app/build/outputs/apk -name '*x86_64*.apk' | head -1)" robot-app.apk
+      - name: Name the test robot's Android files
+        id: robofiles
+        if: always()
+        run: |
+          # Half-downloaded files (.tmp, .part) are left out, so a cut-off download is never kept
+          find ~/.m2/repository/org/robolectric -type f \( -name '*.tmp' -o -name '*.part' -o -name '*.lock' \) -delete 2>/dev/null || true
+          echo "sum=$(find ~/.m2/repository/org/robolectric -type f -name '*.jar' 2>/dev/null | sort | sha1sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "count=$(find ~/.m2/repository/org/robolectric -type f -name '*.jar' 2>/dev/null | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Keep the test robot's Android files between runs
+        if: always() && steps.robofiles.outputs.count != '0'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-${{ steps.robofiles.outputs.sum }}
       - name: Keep the app for the test robot
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
