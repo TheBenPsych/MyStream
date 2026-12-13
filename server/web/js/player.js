@@ -775,7 +775,17 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     else if (upNextBack && T > 60 && (outro ? t < outro.start - 2 : T - t > (isEp ? 25 : 60) + 2)) upNextBack();
   });
   // A scene after the credits kept Up next back, so with autoplay off it shows now instead of leaving
-  v.addEventListener("ended", async () => { if (away()) return B.dropKept(); const n = await findNext(); if (n && autoNext) goNext(n); else if (n && !nextShown) showUpNext(); else leave(); });
+  v.addEventListener("ended", async () => {
+    if (away()) return B.dropKept();
+    const n = await findNext();
+    if (n && autoNext) return goNext(n);
+    // Bug batch 4 (V2): with "Play the next episode by itself" off (or after 3 movies in a row), the end of the
+    // video used to close the player even while Up next was on screen. Now Up next stays until it's answered,
+    // and shows again if Watch credits had put it away.
+    if (n && !nextShown) return showUpNext();
+    if (n && $("#nPlay")) { $("#pNext").classList.remove("hidden"); $("#pl").classList.add("endscr"); $("#nPlay").focus(); return; }
+    leave();
+  });
   const progress = () => { if (!v.paused) report("/Progress"); };
   B.every(10000, progress);
 
