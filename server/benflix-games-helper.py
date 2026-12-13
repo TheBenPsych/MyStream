@@ -3706,22 +3706,59 @@ def _with_ages(items):
 # (their own Jellyfin view, so Kids and library limits count) by every id: TMDB, IMDb, TVDB, and MyAnimeList /
 # AniList for anime, plus anime movies moved into their show's Specials. Kept 2 minutes, then asked again.
 HAVE_KEEP_S = 120
-HAVE_STALE_OK_S = 3600
+# Speed batch 13 (13C): the list lived in memory only, so each time this helper updated itself (about hourly) the next
+# page that needed it waited for a whole-library read again. It is now also saved on Tower's disk (only when it
+# changed) and a kept list up to a day old is handed over at once while a fresh one is fetched behind it.
+HAVE_STALE_OK_S = 86400
+HAVE_FORGET_S = 14 * 86400
+HAVE_FILE = os.path.join(SAVES, ".benflix", "have-kept.json")
 _have_busy = set()
 _have = {}
 _have_lock = threading.Lock()
+_have_loaded = [False]
+
+
+def _have_load():
+    """Once after a start: the lists saved before the restart (caller holds _have_lock)"""
+    if _have_loaded[0]:
+        return
+    _have_loaded[0] = True
+    try:
+        with open(HAVE_FILE) as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(saved, dict):
+        return
+    for user, v in saved.items():
+        if isinstance(v, dict) and isinstance(v.get("at"), (int, float)) and isinstance(v.get("tmdb"), dict) and time.time() - v["at"] < HAVE_FORGET_S:
+            _have.setdefault(user, v)
+
+
+def _have_save():
+    with _have_lock:
+        keep = dict(_have)
+    try:
+        os.makedirs(os.path.dirname(HAVE_FILE), exist_ok=True)
+        tmp = HAVE_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(keep, f)
+        os.replace(tmp, HAVE_FILE)
+    except (OSError, TypeError, ValueError) as e:
+        _quiet.noted("helper:have_save", e)
 
 
 def have_list(token, user_id):
     """GET /api/have -> {"at", "tmdb": {"movie:123": jellyfin id, "tv:456": ...}, "imdb": {"tt1": id}, "tvdb": {"81189": id},
     "mal": {"5114": "tv:31910"}, "anilist": {...}} for the person asking"""
     with _have_lock:
+        _have_load()
         kept = _have.get(user_id)
         if kept and time.time() - kept["at"] < HAVE_KEEP_S:
             return kept
         # Deeper performance check 2026-12-12 (Y7): past 2 minutes the next page that needed the list used to wait
-        # while Jellyfin was asked for every movie and show again. Now the kept list (up to an hour old) is handed
-        # over at once and a fresh one is fetched behind it, one fetch per person at a time.
+        # while Jellyfin was asked for every movie and show again. Now the kept list is handed
+        # over at once and a fresh one is fetched behind it, one fetch per person at a time (up to a day old since 13C).
         if kept and time.time() - kept["at"] < HAVE_STALE_OK_S:
             if user_id not in _have_busy:
                 _have_busy.add(user_id)
@@ -3779,10 +3816,19 @@ def _have_build(token, user_id, kept):
         _quiet.noted("helper:have_list anime", e)
     answer = {"at": time.time(), "tmdb": tmdb, "imdb": imdb, "tvdb": tvdb, "mal": mal, "anilist": anilist}
     with _have_lock:
+        was = _have.get(user_id)
         _have[user_id] = answer
-        for old in [u for u, v in _have.items() if time.time() - v["at"] > 3600]:
+        for old in [u for u, v in _have.items() if time.time() - v["at"] > HAVE_FORGET_S]:
             _have.pop(old, None)
+    # Saved only when something was added or removed (or the saved copy is over 6 hours old), so Tower's disk rests
+    same = was and all(was.get(k) == answer[k] for k in ("tmdb", "imdb", "tvdb", "mal", "anilist"))
+    if not same or answer["at"] - _have_saved_at[0] > 6 * 3600:
+        _have_saved_at[0] = answer["at"]
+        _have_save()
     return answer
+
+
+_have_saved_at = [0.0]
 
 
 # Performance check 2026-12-12 (Z3): every TV and phone used to download every episode of an anime with every sound

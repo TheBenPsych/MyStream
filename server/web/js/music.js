@@ -1347,6 +1347,8 @@
     top.onclick = () => { if (B.phoneTop() && top.dataset.href) B.go(top.dataset.href); };
     B.wireCoverGlow();
     show($("#mrows .mcard"));
+    // After the rows are drawn again (13A): the top follows the card that's lit now
+    return () => { shown = null; const a = document.activeElement; show((a && a.closest && a.closest("#mrows .mcard")) || $("#mrows .mcard")); };
   };
   const askTile = () => `<a class="mcard" href="#/requests?tab=music"><div class="im ask">${I("plus")}<i>Ask for music</i></div><div class="cap"><span class="nm">Ask for music</span><small>Songs, albums, playlists</small></div></a>`;
   const importTile = () => `<a class="mcard" href="#/requests?tab=music&mlist=playlist"><div class="im ask">${I("dl")}<i>Import</i></div><div class="cap"><span class="nm">Import</span><small>A playlist from a link</small></div></a>`;
@@ -1354,41 +1356,83 @@
     if (B.me.kids) return B.go("#/home");
     B.page().innerHTML = B.top("Music", MUSIC) + B.coverGlowHtml() + `<div class="mpage mhome"><section class="mtop" id="mTop"><div class="art"></div><div class="info"></div></section><div id="mrows">${B.spinner("rows")}</div></div>`;
     B.wireTop();
+    // Speed batch 13 (13A): this page used to wait behind one spinner for seven answers, two of them (Made for you
+    // and the themed playlists) worked out by Tower from thousands of songs, and kept nothing, so every visit waited
+    // again. Now the page as it was last time is drawn at once from this browser's own storage and quietly swapped
+    // when the fresh one differs. With nothing kept yet, the rows Jellyfin answers fast are drawn first and Tower's
+    // rows slot into a place held for them.
+    const keepKey = `glowfin.musichome.${B.me.id}.${B.isCalm() ? "c" : "n"}`;
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(keepKey) || "null"); } catch (e) { /* private window */ }
+    let drawn = "", retop = null;
+    const rowName = (x) => { const h = $("h3", x); return h && h.firstChild ? h.firstChild.textContent : ""; };
+    const draw = (html) => {
+      if (html === drawn || !$("#mrows")) return;
+      const first = !drawn;
+      const lit = document.activeElement && document.activeElement.closest && document.activeElement.closest("#mrows .mcard");
+      const href = lit && lit.getAttribute("href");
+      // Rows scrolled sideways stay where they were
+      const at = {};
+      $$("#mrows .rowx").forEach((x) => { const st = $(".strip", x); if (st && st.scrollLeft) at[rowName(x)] = st.scrollLeft; });
+      $("#mrows").innerHTML = html;
+      drawn = html;
+      $$("#mrows .rowx").forEach((x) => { const st = $(".strip", x), was = at[rowName(x)]; if (st && was) st.scrollLeft = was; });
+      if (first || lit) {
+        const f = (href && $$("#mrows .mcard").find((c) => c.getAttribute("href") === href)) || $("#mrows .mcard");
+        if (f) f.focus({ preventScroll: true });
+      }
+      if (retop) retop(); else retop = wireMusicTop();
+    };
+    if (kept && typeof kept.html === "string" && kept.html && Date.now() - (kept.at || 0) < 14 * 86400000) draw(kept.html);
     const ls = await libs().catch(() => []);
     if (!B.alive(nav)) return;
-    if (!ls.length) { $("#mrows").innerHTML = `<p class="dim">There's no music library on Glowfin yet.</p>`; return; }
-    const [mixes, pls, liked, recent, played, themes, mine] = await Promise.all([
-      B.musicMixes().catch(() => []),
+    if (!ls.length) {
+      $("#mrows").innerHTML = `<p class="dim">There's no music library on Glowfin yet.</p>`;
+      try { localStorage.setItem(keepKey, "null"); } catch (e) { /* private window */ }
+      return;
+    }
+    const build = (mixes, pls, liked, recent, played, themes, mine, r) => {
+      const recents = mine.recents || [];
+      const waiting = !mixes;
+      mixes = mixes || []; themes = themes || { themes: [] };
+      pls.forEach((p) => { r.byId[p.Id] = p; });
+      const season = (themes.themes || []).filter((t) => t.group === "season");
+      season.concat(mixes).forEach((x) => { r.byKey[x.key] = x; });
+      const jump = recents.map((p) => placeCard(p, r, liked)).filter(Boolean).slice(0, 20);
+      const rows = [];
+      if (mixes.length) rows.push(B.row("Made for you", mixes.map(mixCard)));
+      else if (waiting) rows.push(`<div class="sk" aria-busy="true" aria-label="Loading"><div class="sk-row"><i class="sk-h"></i><div class="sk-line">${"<i class=\"sk-p\"></i>".repeat(12)}</div></div></div>`);
+      rows.push(B.row("Your playlists", [likedCard(liked)].concat(pls.map(playlistCard), [askTile()], B.me.admin ? [importTile()] : [])));
+      if (jump.length >= 2) rows.push(B.row("Jump back in", jump));
+      rows.push(themeRow(themes, "season"));
+      // Find new music (Ben's picks B3, B4, D5, D1): lists of songs not on Glowfin yet, with previews and Ask for it
+      rows.push(themeRow(themes, "find"));
+      rows.push(B.row("Recently added", recent.map(albumCard), { more: "#/mgrid/recent" }));
+      if (played.length) rows.push(B.row("Most played albums", played.map(albumCard)));
+      // Decades, Genres, Moods and Throwbacks are tiles in one Browse row at the bottom
+      const groups = ["lofi", "decade", "genre", "mood", "throwback"].map((g) => [g, (themes.themes || []).filter((t) => t.group === g)]).filter(([, l]) => l.length);
+      if (groups.length) rows.push(B.row("Browse", groups.map(([g, l]) => browseCard(g, (themes.rows || {})[g] || THEME_ROWS[g], l))));
+      return rows.join("");
+    };
+    // Tower's two answers (slow the first time each part of the day) and Jellyfin's quick ones, side by side
+    let whole = false;
+    const slow = Promise.all([B.musicMixes().catch(() => []), B.musicThemes().catch(() => ({ themes: [] }))]).then((x) => { whole = true; return x; });
+    const quick = Promise.all([
       items(`IncludeItemTypes=Playlist&MediaTypes=Audio&SortBy=DateCreated&SortOrder=Descending&Fields=ChildCount&Limit=30`).catch(() => []),
       B.get(`/Users/${B.uid()}/Items?Recursive=true&IncludeItemTypes=Audio&Filters=IsFavorite&Limit=0`).then((j) => j.TotalRecordCount || 0).catch(() => 0),
       items(`IncludeItemTypes=MusicAlbum&SortBy=DateCreated&SortOrder=Descending&Limit=30&Fields=DateCreated`).catch(() => []),
       items(`IncludeItemTypes=MusicAlbum&SortBy=PlayCount,DatePlayed&SortOrder=Descending&Filters=IsPlayed&Limit=30`).catch(() => []),
-      B.musicThemes().catch(() => ({ themes: [] })),
-      B.musicMe(true),
+      B.musicMe(true).then(async (mine) => [mine, await resolve((mine.recents || []).slice(0, 40)).catch(() => ({ byId: {}, byKey: {} }))]),
     ]);
+    const [pls, liked, recent, played, [mine, r]] = await quick;
     if (!B.alive(nav)) return;
-    const recents = mine.recents || [];
-    const r = await resolve(recents.slice(0, 40)).catch(() => ({ byId: {}, byKey: {} }));
+    // Nothing kept and Tower still working: the quick rows now, with a place held for Made for you
+    if (!drawn && !whole) draw(build(null, pls, liked, recent, played, null, mine, r));
+    const [mixes, themes] = await slow;
     if (!B.alive(nav)) return;
-    pls.forEach((p) => { r.byId[p.Id] = p; });
-    const season = (themes.themes || []).filter((t) => t.group === "season");
-    season.concat(mixes).forEach((x) => { r.byKey[x.key] = x; });
-    const jump = recents.map((p) => placeCard(p, r, liked)).filter(Boolean).slice(0, 20);
-    const rows = [];
-    if (mixes.length) rows.push(B.row("Made for you", mixes.map(mixCard)));
-    rows.push(B.row("Your playlists", [likedCard(liked)].concat(pls.map(playlistCard), [askTile()], B.me.admin ? [importTile()] : [])));
-    if (jump.length >= 2) rows.push(B.row("Jump back in", jump));
-    rows.push(themeRow(themes, "season"));
-    // Find new music (Ben's picks B3, B4, D5, D1): lists of songs not on Glowfin yet, with previews and Ask for it
-    rows.push(themeRow(themes, "find"));
-    rows.push(B.row("Recently added", recent.map(albumCard), { more: "#/mgrid/recent" }));
-    if (played.length) rows.push(B.row("Most played albums", played.map(albumCard)));
-    // Decades, Genres, Moods and Throwbacks are tiles in one Browse row at the bottom
-    const groups = ["lofi", "decade", "genre", "mood", "throwback"].map((g) => [g, (themes.themes || []).filter((t) => t.group === g)]).filter(([, l]) => l.length);
-    if (groups.length) rows.push(B.row("Browse", groups.map(([g, l]) => browseCard(g, (themes.rows || {})[g] || THEME_ROWS[g], l))));
-    $("#mrows").innerHTML = rows.join("");
-    wireMusicTop();
-    const f = $("#mrows .mcard"); if (f) f.focus({ preventScroll: true });
+    const html = build(mixes, pls, liked, recent, played, themes, mine, r);
+    draw(html);
+    try { localStorage.setItem(keepKey, JSON.stringify({ at: Date.now(), html })); } catch (e) { /* full or private window: asked again next time */ }
   });
 
   // Browse > Decades, Genres, Moods or Throwbacks: that group's themed playlists

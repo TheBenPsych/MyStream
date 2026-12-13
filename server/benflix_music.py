@@ -205,6 +205,12 @@ def start(jellyfin_call):
         # Kept pages count as old, so the first look shows them at once and makes fresh ones behind the scenes
         _pages.update({k: [0, v[1]] for k, v in saved_pages.items() if isinstance(v, list) and len(v) == 2 and isinstance(v[1], dict)})
     threading.Thread(target=_page_warm, name="music-page-warm", daemon=True).start()
+    with _mix_lock:
+        _mixes.load()
+    with _theme_lock:
+        _themes.load()
+    _listeners.update(_read("listeners.json") or {})
+    threading.Thread(target=_ahead_worker, name="music-ahead", daemon=True).start()
     log(f"ready (Lidarr {'set up' if LIDARR_URL else 'NOT set up yet'}, ffmpeg {'found' if _has_ffmpeg() else 'missing'})")
 
 
@@ -538,6 +544,72 @@ def _artist(a):
     return {"id": a.get("id"), "name": a.get("name") or "", "picture": a.get("picture_medium") or "", "fans": a.get("nb_fan") or 0}
 
 
+# ---------- Made ahead of time (speed batch 13, 13B) ----------
+_listeners = {}  # user id -> {"at": last time they opened Music, "admin": bool}
+LISTENER_DAYS = 14
+AHEAD_EVERY_S = 300
+
+
+def _listener_seen(user_id, is_admin):
+    if not _dir or not user_id:
+        return
+    with _lock:
+        was = _listeners.get(user_id) or {}
+        if time.time() - (was.get("at") or 0) < 3600 and bool(was.get("admin")) == bool(is_admin):
+            return
+        _listeners[user_id] = {"at": int(time.time()), "admin": bool(is_admin)}
+        for old in [u for u, v in _listeners.items() if time.time() - (v.get("at") or 0) > LISTENER_DAYS * 86400]:
+            _listeners.pop(old, None)
+        keep = dict(_listeners)
+    try:
+        _write("listeners.json", keep)
+    except (OSError, TypeError, ValueError) as _qe:
+        _quiet.noted("music:listeners", _qe)
+
+
+def _ahead_once():
+    """Makes Made for you (new each part of the day) and the themed playlists (new each day) for everyone who opened
+    Music lately, so nobody waits for them. Uses the owner's sign-in kept on Tower, asking Jellyfin for each
+    person's own plays and likes. Returns how many it made."""
+    token = _state["admin"].get("token")
+    if not token:
+        return 0
+    with _lock:
+        people = [(u, bool(v.get("admin"))) for u, v in _listeners.items() if time.time() - (v.get("at") or 0) < LISTENER_DAYS * 86400]
+    made = 0
+    for user_id, is_admin in people:
+        today = time.strftime("%Y-%m-%d")
+        with _mix_lock:
+            have = (_mixes.get(user_id) or (None,))[0] == today + "-" + _day_part(time.localtime().tm_hour)
+        if not have:
+            try:
+                if mixes_for(token, user_id).get("mixes"):
+                    made += 1
+            except Exception as e:  # noqa: BLE001 - made when they open Music instead
+                _quiet.noted("music:ahead mixes", e)
+        with _theme_lock:
+            have = (_themes.get(user_id) or (None,))[0] == today
+        if not have:
+            try:
+                if themes_for(token, user_id, is_admin).get("themes"):
+                    made += 1
+            except Exception as e:  # noqa: BLE001
+                _quiet.noted("music:ahead themes", e)
+    return made
+
+
+def _ahead_worker():
+    time.sleep(90)
+    while True:
+        try:
+            made = _ahead_once()
+            if made:
+                log(f"made {made} Made for you and themed playlist pages ahead of time")
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("music:ahead", e)
+        time.sleep(AHEAD_EVERY_S)
+
+
 # ---------- What the app and web page can ask ----------
 
 
@@ -548,6 +620,7 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
     if method == "GET" and path == "/api/music/mixes":
         if is_kids:
             return 403, {"error": "No music on the Kids profile."}
+        _listener_seen(user_id, is_admin)
         try:
             answer = _drop_disliked(user_id, mixes_for(token, user_id), "mixes")
             return 200, _with_trying(answer, token, user_id, user_name)
@@ -558,6 +631,7 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
         # Themed playlists (holidays in season, decades, genres, moods, throwbacks). Never Kids.
         if is_kids:
             return 403, {"error": "No music on the Kids profile."}
+        _listener_seen(user_id, is_admin)
         try:
             return 200, _drop_disliked(user_id, themes_for(token, user_id, is_admin), "themes")
         except Exception as e:
@@ -4834,7 +4908,51 @@ def playlist_remove(pid):
 
 # ---------- Made for you (about 6 mixes per person, new every morning) ----------
 
-_mixes = {}  # user id -> (day, answer)
+# Speed batch 13 (13B): Made for you and the themed playlists were kept in memory only, so every time Tower's helper
+# updated itself (about hourly) and at the start of each part of the day, the first person to open Music waited while
+# Jellyfin was asked for thousands of songs. Both answers are now also saved on Tower's disk, and Tower makes the
+# next ones ahead of time for everyone who opened Music in the last two weeks (see _ahead_worker).
+class _KeptAnswers(dict):
+    """user id -> (day, answer), saved to a file on every change. Callers hold the matching lock."""
+
+    def __init__(self, file):
+        super().__init__()
+        self.file = file
+
+    def load(self):
+        saved = _read(self.file)
+        if isinstance(saved, dict):
+            for k, v in saved.items():
+                if isinstance(v, list) and len(v) == 2 and isinstance(v[1], dict):
+                    dict.__setitem__(self, k, (v[0], v[1]))
+
+    def _save(self):
+        if not _dir:
+            return
+        try:
+            _write(self.file, dict(self))
+        except (OSError, TypeError, ValueError) as _qe:
+            _quiet.noted("music:kept answers", _qe)
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        self._save()
+
+    def pop(self, key, *default):
+        had = key in self
+        out = super().pop(key, *default)
+        if had:
+            self._save()
+        return out
+
+    def clear(self):
+        had = bool(self)
+        super().clear()
+        if had:
+            self._save()
+
+
+_mixes = _KeptAnswers("mixes-kept.json")  # user id -> (day, answer)
 _mix_lock = threading.Lock()
 SONG_FIELDS = "Fields=Genres,DateCreated&EnableImages=false&EnableUserData=true"
 
@@ -4964,10 +5082,14 @@ def mixes_for(token, user_id):
 
     rnd = random.Random(f"{user_id}-{day}")
     now = datetime.datetime.now(datetime.timezone.utc)
-    played = _songs(token, user_id, "Filters=IsPlayed&SortBy=PlayCount,DatePlayed&SortOrder=Descending&Limit=400")
-    liked = _songs(token, user_id, "Filters=IsFavorite&Limit=300")
-    fresh = _songs(token, user_id, "SortBy=Random&Limit=200")
-    lately = _songs(token, user_id, "Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=300")
+    # Speed batch 13 (13B): these four lists were asked for one after another; now all at once
+    asks = (
+        "Filters=IsPlayed&SortBy=PlayCount,DatePlayed&SortOrder=Descending&Limit=400",
+        "Filters=IsFavorite&Limit=300",
+        "SortBy=Random&Limit=200",
+        "Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=300",
+    )
+    played, liked, fresh, lately = (x or [] for x in _each([(lambda q: _songs(token, user_id, q), q) for q in asks], wait=60))
     # Christmas songs only mix in from Thanksgiving to Boxing Day (they have their own In season playlist)
     xmas_ok = _christmas_time()
     if not xmas_ok:
@@ -5560,7 +5682,7 @@ THEME_ROWS = {
     "find": "Find new music",
 }
 
-_themes = {}  # user id -> (day, answer)
+_themes = _KeptAnswers("themes-kept.json")  # user id -> (day, answer)
 _theme_lock = threading.Lock()
 _theme_warm = {"running": False}
 
