@@ -1893,7 +1893,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, anime_lists_get(query))
             if method == "GET" and path == "/api/have":
                 # Glowfin (Ben 2026-12-08, S2): ONE "do we have it?" list for the app, the browser and Requests
-                return self.send(200, have_list(token, user_id))
+                return self.send(200, have_answer(have_list(token, user_id), ",".join(query.get("code", []))))
             if method == "GET" and path == "/api/anime/voices":
                 # Performance check 2026-12-12 (Z3): which episodes of an anime have English voices, worked out here
                 return self.send(200, anime_voices(query, token, user_id))
@@ -3732,6 +3732,7 @@ def _have_load():
         return
     for user, v in saved.items():
         if isinstance(v, dict) and isinstance(v.get("at"), (int, float)) and isinstance(v.get("tmdb"), dict) and time.time() - v["at"] < HAVE_FORGET_S:
+            _have_code(v)
             _have.setdefault(user, v)
 
 
@@ -3746,6 +3747,26 @@ def _have_save():
         os.replace(tmp, HAVE_FILE)
     except (OSError, TypeError, ValueError) as e:
         _quiet.noted("helper:have_save", e)
+
+
+def _have_code(have):
+    """A short code for what's in the list: it changes only when a title is added or removed"""
+    code = have.get("code")
+    if not code:
+        text = json.dumps([have.get(k) or {} for k in ("tmdb", "imdb", "tvdb", "mal", "anilist")], sort_keys=True)
+        code = hashlib.sha1(text.encode()).hexdigest()[:16]
+        have["code"] = code
+    return code
+
+
+def have_answer(have, their_code):
+    """Speed batch 16 (16A): the app and the browser ask for this list again every two minutes while Search or
+    Requests is open, and nearly every time nothing has changed. They now send the code of the list they hold
+    (/api/have?code=...), and when it still matches, a few bytes saying so go back instead of the whole list."""
+    code = _have_code(have)
+    if their_code and their_code == code:
+        return {"same": True, "code": code, "at": have.get("at")}
+    return have
 
 
 def have_list(token, user_id):
@@ -3815,6 +3836,7 @@ def _have_build(token, user_id, kept):
     except Exception as e:  # noqa: BLE001 - names still work for anime without the table
         _quiet.noted("helper:have_list anime", e)
     answer = {"at": time.time(), "tmdb": tmdb, "imdb": imdb, "tvdb": tvdb, "mal": mal, "anilist": anilist}
+    _have_code(answer)  # worked out once here, before anything else can be reading the list
     with _have_lock:
         was = _have.get(user_id)
         _have[user_id] = answer

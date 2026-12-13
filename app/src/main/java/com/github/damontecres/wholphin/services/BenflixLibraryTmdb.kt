@@ -104,6 +104,13 @@ class BenflixLibraryTmdb
         var towerAnimeIds: Map<String, String> = emptyMap()
             private set
 
+        /** The list Tower last sent whole, and its code (16A) */
+        @Volatile
+        private var towerList: Map<String, UUID>? = null
+
+        @Volatile
+        private var towerCode: String = ""
+
         private suspend fun load(): Map<String, UUID>? = fromTower() ?: fromJellyfin()
 
         /**
@@ -113,7 +120,14 @@ class BenflixLibraryTmdb
         private suspend fun fromTower(): Map<String, UUID>? =
             withContext(WholphinDispatchers.IO) {
                 try {
-                    val have = helper.getJson("/api/have")
+                    // Speed batch 16 (16A): Tower is told the code of the list this device holds, and answers
+                    // "same" (a few bytes) while it still matches instead of sending the whole list again. The
+                    // code is made from the list's contents, so another profile's list never counts as the same.
+                    val heldCode = towerCode
+                    val held = towerList
+                    val ask = if (heldCode.isNotEmpty() && held != null) "/api/have?code=$heldCode" else "/api/have"
+                    val have = helper.getJson(ask)
+                    if (have.optBoolean("same") && held != null) return@withContext held
                     val tmdb = have.optJSONObject("tmdb") ?: return@withContext null
                     val out = HashMap<String, UUID>()
                     tmdb.keys().forEach { k ->
@@ -126,6 +140,8 @@ class BenflixLibraryTmdb
                         ids.keys().forEach { id -> towerKey(ids.optString(id))?.let { anime["$prefix:$id"] = it } }
                     }
                     towerAnimeIds = anime
+                    towerList = out
+                    towerCode = have.optString("code").filter { it.isLetterOrDigit() }
                     out
                 } catch (ex: CancellationException) {
                     throw ex

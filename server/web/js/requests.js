@@ -22,16 +22,23 @@ B.seerrMe = () => B.cached("seerr-me", 600000, () => seerr("/user-status").catch
 // because Seerr's own "available" often runs behind. A show that's here but missing aired episodes gets
 // r._missing = true and shows again, tagged "Missing episodes".
 let libTmdb = new Map();
+// Speed batch 16 (16A): the code of the list this tab holds. Tower answers "same" (a few bytes) while it still
+// matches, instead of sending the whole list again every two minutes. The code is made from the list's contents,
+// so another profile with a different list never gets a "same".
+let haveCode = "", haveMap = null;
 B.libTmdb = () => B.cached("lib-tmdb", 120000, async () => {
   // Glowfin (Ben 2026-12-08, S2): Tower keeps ONE "do we have it?" list for the app, the browser and Requests, so
   // they can't disagree. It also names the MyAnimeList / AniList number of every anime that's here.
-  const have = await B.call("GET", "api/have").catch(() => null);
+  const have = await B.call("GET", "api/have" + (haveCode && haveMap ? `?code=${encodeURIComponent(haveCode)}` : "")).catch(() => null);
+  if (have && have.same && haveMap) { libTmdb = haveMap; return haveMap; }
   if (have && have.tmdb) {
+    haveCode = have.code || "";
     const m = new Map(Object.entries(have.tmdb));
     B.animeIdMap = B.animeIdMap || new Map();
     Object.entries(have.mal || {}).forEach(([k, v]) => B.animeIdMap.set("mal:" + k, v));
     Object.entries(have.anilist || {}).forEach(([k, v]) => B.animeIdMap.set("al:" + k, v));
     libTmdb = m;
+    haveMap = m;
     return m;
   }
   const r = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Movie,Series&Recursive=true&Fields=ProviderIds&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false`).catch(() => ({}));
