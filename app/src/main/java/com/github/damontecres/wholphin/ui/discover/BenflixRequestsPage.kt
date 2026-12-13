@@ -1278,12 +1278,20 @@ class BenflixRequestsViewModel
             return true
         }
 
+        private val _asking = MutableStateFlow<String?>(null)
+
+        /** The show ("TV-123") whose seasons are being fetched for the season picker right now (bug batch 1, N4) */
+        val asking: StateFlow<String?> = _asking
+
         /** Ask for a title. Movies go straight away; shows open the season picker first (Ben's pick) */
         fun ask(item: DiscoverItem) {
             viewModelScope.launch(WholphinDispatchers.IO) {
                 if (blocked(item)) return@launch
+                // A second press while a show's seasons are still being fetched does nothing
+                if (item.type == SeerrItemType.TV && _asking.value == item.requestKey()) return@launch
                 try {
                     if (item.type == SeerrItemType.TV) {
+                        _asking.value = item.requestKey()
                         val tv = seerrService.api.tvApi.tvTvIdGet(tvId = item.id)
                         // Seasons already on Benflix, downloading or asked for can't be picked again
                         val taken = mutableSetOf<Int>()
@@ -1334,6 +1342,8 @@ class BenflixRequestsViewModel
                 } catch (ex: Exception) {
                     Timber.w(ex, "Quick ask failed for %s", item.id)
                     showToast(context, "Couldn't ask for that one. Try from its page.")
+                } finally {
+                    _asking.compareAndSet(item.requestKey(), null)
                 }
             }
         }
@@ -1400,8 +1410,22 @@ class BenflixRequestsViewModel
         fun loadRequests(mineOnly: Boolean) {
             lastMineOnly = mineOnly
             _requestsFailed.value = false
-            viewModelScope.launch(WholphinDispatchers.IO) { fetchRequests(mineOnly) }
+            // Bug batch 1 (N3): two parts of the page used to fetch the same list at the same moment (about 150
+            // look-ups each). A fetch of the same list that is still running is the answer to both.
+            // (only one that began in the last few seconds: after Approve or Decline the list is always fetched again)
+            synchronized(requestsLock) {
+                val young = System.currentTimeMillis() - requestsBegan < SAME_FETCH_MS
+                if (requestsJob?.isActive == true && requestsMine == mineOnly && young) return
+                requestsMine = mineOnly
+                requestsBegan = System.currentTimeMillis()
+                requestsJob = viewModelScope.launch(WholphinDispatchers.IO) { fetchRequests(mineOnly) }
+            }
         }
+
+        private val requestsLock = Any()
+        private var requestsJob: kotlinx.coroutines.Job? = null
+        private var requestsMine = false
+        private var requestsBegan = 0L
 
         /** Which list was last shown, so it can be fetched again after Approve / Decline */
         @Volatile
@@ -2273,12 +2297,17 @@ private fun FindShelf(
             onAskEvery = { viewModel.askSeasons(pick.item, it, everyNew = true) },
         )
     }
+    val asking by viewModel.asking.collectAsState()
+    val askOnTv = rememberIsTv()
+    LaunchedEffect(seasonPick) { if (seasonPick != null) menuItem = null }
     menuItem?.let { item ->
         QuickMenuDialog(
             item = item,
             onDismiss = { menuItem = null },
+            busy = asking == item.requestKey(),
             onAsk = {
-                menuItem = null
+                // Bug batch 1 (N4): on a TV a show's panel stays up ("Getting seasons") until the picker is ready
+                if (!(askOnTv && item.type == SeerrItemType.TV)) menuItem = null
                 viewModel.ask(item)
             },
             onInfo = {
@@ -2871,12 +2900,17 @@ private fun RequestList(
             onAskEvery = { viewModel.askSeasons(pick.item, it, everyNew = true) },
         )
     }
+    val asking by viewModel.asking.collectAsState()
+    val askOnTv = rememberIsTv()
+    LaunchedEffect(seasonPick) { if (seasonPick != null) menuItem = null }
     menuItem?.let { item ->
         QuickMenuDialog(
             item = item,
             onDismiss = { menuItem = null },
+            busy = asking == item.requestKey(),
             onAsk = {
-                menuItem = null
+                // Bug batch 1 (N4): on a TV a show's panel stays up ("Getting seasons") until the picker is ready
+                if (!(askOnTv && item.type == SeerrItemType.TV)) menuItem = null
                 viewModel.ask(item)
             },
             onInfo = {
@@ -3759,6 +3793,9 @@ internal fun AskLine.manageShown(lane: ManageLane): ManageShown {
 /** How often the answers of [BenflixRequestsViewModel.loadRatings] are put on the page while they come in */
 private const val RATINGS_BATCH_MS = 300L
 private const val RATING_RETRY_MS = 1_500L
+
+/** A fetch of the asks list that began this recently also answers a second ask for the same list */
+private const val SAME_FETCH_MS = 4_000L
 
 /** Age ratings and "already here" answers from Seerr, kept for a quarter of an hour so Requests opens fast again */
 private object KeptRatings {

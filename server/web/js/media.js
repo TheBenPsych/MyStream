@@ -401,23 +401,44 @@ const rowsAsTheyCome = (nav, list) => {
   const box = $("#rows");
   if (!box) return Promise.resolve();
   const marks = list.map(() => document.createComment("row"));
-  let started = false, wired = false, firstDone = false;
+  // Bug batch 1 (N5): the page starts on the top row that has covers. It used to start on whichever row turned up
+  // first once Keep watching was known to be empty (often Recently added, half way down), and rows arriving above
+  // then pushed that row down the page. Now it waits for the rows above to answer (or 2.5 seconds, so one slow row
+  // can't hold the page), and a row arriving above where you are no longer moves what you're looking at.
+  let started = false, wired = false, giveUp = false;
+  const done = list.map(() => false), has = list.map(() => false);
   const here = () => B.alive(nav) && $("#rows") === box;
   const begin = () => { if (started) return; started = true; box.innerHTML = ""; marks.forEach((c) => box.appendChild(c)); };
   const wire = () => {
-    if (wired || !firstDone) return;
-    const card = box.querySelector("[data-id]");
+    if (wired) return;
+    let top = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (has[i]) { top = i; break; }
+      if (!done[i] && !giveUp) return;
+    }
+    if (top < 0) return;
+    const rowEl = marks[top].previousElementSibling;
+    const card = (rowEl && rowEl.querySelector("[data-id]")) || box.querySelector("[data-id]");
     if (!card || !B.items[card.dataset.id]) return;
     wired = true;
     B.wireDescribe(B.items[card.dataset.id]);
-    if (!box.contains(document.activeElement)) { const f = box.querySelector(".poster"); if (f) f.focus({ preventScroll: true }); }
+    if (!box.contains(document.activeElement)) { const f = (rowEl && rowEl.querySelector(".poster")) || box.querySelector(".poster"); if (f) f.focus({ preventScroll: true }); }
   };
+  setTimeout(() => { if (here()) { giveUp = true; wire(); } }, 2500);
   return Promise.all(list.map((row, i) => Promise.resolve(row).catch(() => "").then((html) => {
     if (!here()) return;
-    if (i === 0) firstDone = true;
-    if (html) { begin(); marks[i].before(document.createRange().createContextualFragment(html)); }
+    done[i] = true;
+    if (html) {
+      begin();
+      // Hold the cover you're on where it is when this row lands above it
+      const held = box.contains(document.activeElement) ? document.activeElement : null;
+      const before = held ? held.getBoundingClientRect().top : 0;
+      marks[i].before(document.createRange().createContextualFragment(html));
+      has[i] = true;
+      if (held) { const moved = held.getBoundingClientRect().top - before; if (Math.abs(moved) > 1) window.scrollBy(0, moved); }
+    }
     wire();
-  }))).then(() => { if (here()) { begin(); firstDone = true; wire(); } });
+  }))).then(() => { if (here()) { begin(); giveUp = true; wire(); } });
 };
 
 B.route(/^\/movies$/, async (m, nav) => {

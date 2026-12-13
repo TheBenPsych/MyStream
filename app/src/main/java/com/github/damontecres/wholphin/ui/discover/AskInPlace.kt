@@ -39,6 +39,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.touch.Dialog
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
 
@@ -73,6 +74,10 @@ internal fun AskSidePanel(
     onAsk: () -> Unit,
     onInfo: () -> Unit,
     onHide: (() -> Unit)?,
+    /** The show's seasons are being fetched: the panel stays and says so (bug batch 1, N4) */
+    busy: Boolean = false,
+    /** Ben marked this one "Couldn't find it" (bug batch 1, N7) */
+    cantFind: Boolean = false,
 ) {
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -113,9 +118,9 @@ internal fun AskSidePanel(
                             Text(facts, color = Glowfin.Dim, fontSize = BenflixType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         // The same word the cover carries (Asked, Coming, Out Dec 18), or that it isn't here yet
-                        val label = item.rqLabel(cantFind = false)
+                        val label = item.rqLabel(cantFind = cantFind)
                         Text(
-                            text = label?.words ?: "Not on Glowfin yet",
+                            text = if (cantFind) "Ben couldn't find this one" else label?.words ?: "Not on Glowfin yet",
                             color = label?.color ?: CALM_YELLOW,
                             fontSize = BenflixType.small,
                             maxLines = 1,
@@ -135,10 +140,16 @@ internal fun AskSidePanel(
                 }
                 if (canAsk) {
                     GlowfinSettingRow(
-                        title = "Ask for it",
+                        title = if (busy) "Getting seasons" else "Ask for it",
                         value = null,
-                        explain = if (item.type == SeerrItemType.TV) "You pick the seasons next" else null,
-                        onClick = onAsk,
+                        explain =
+                            when {
+                                busy -> "One moment"
+                                item.type == SeerrItemType.TV -> "You pick the seasons next"
+                                else -> null
+                            },
+                        // A second press while the seasons load does nothing
+                        onClick = { if (!busy) onAsk() },
                         modifier = Modifier.focusRequester(first),
                     )
                 }
@@ -193,12 +204,18 @@ fun AskInPlace(
             onAskEvery = { viewModel.askSeasons(pick.item, it, everyNew = true) },
         )
     }
+    val asking by viewModel.asking.collectAsState()
+    val isTv = rememberIsTv()
+    // The panel turns into the season picker once the seasons are in
+    LaunchedEffect(seasonPick) { if (seasonPick != null && item != null) onDismiss() }
     if (item != null) {
         QuickMenuDialog(
             item = item,
             onDismiss = onDismiss,
+            busy = asking == item.requestKey(),
             onAsk = {
-                onDismiss()
+                // Bug batch 1 (N4): on a TV a show's panel stays up ("Getting seasons") until the picker is ready
+                if (!(isTv && item.type == SeerrItemType.TV)) onDismiss()
                 viewModel.ask(item)
             },
             onInfo = {
