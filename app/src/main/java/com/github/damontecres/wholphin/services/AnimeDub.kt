@@ -130,13 +130,39 @@ object DubCoverage {
     fun workOut(
         episodes: List<BaseItemDto>,
         number: (BaseItemDto) -> Int?,
-    ): String? {
-        val withAudio = episodes.filter { ep -> ep.mediaStreams.orEmpty().any { it.type == MediaStreamType.AUDIO } }
-        if (withAudio.isEmpty()) return null
-        val dubbed =
-            withAudio.filter { ep ->
+    ): String? =
+        workOut(
+            episodes,
+            hasSound = { ep -> ep.mediaStreams.orEmpty().any { it.type == MediaStreamType.AUDIO } },
+            english = { ep ->
                 ep.mediaStreams.orEmpty().any { it.type == MediaStreamType.AUDIO && BenflixDubChoice.isEnglish(it.language) }
-            }
+            },
+            number = number,
+        )
+
+    /**
+     * The same line from Tower's answer (performance check 2026-12-12, Z3): [voices] is each episode's id
+     * (no dashes) to "D" (English voices) or "A" (sound, but no English), so the episodes can come without
+     * their sound and subtitle tracks.
+     */
+    fun workOut(
+        episodes: List<BaseItemDto>,
+        voices: Map<String, String>,
+        number: (BaseItemDto) -> Int?,
+    ): String? {
+        fun key(ep: BaseItemDto) = ep.id.toString().replace("-", "")
+        return workOut(episodes, hasSound = { key(it) in voices }, english = { voices[key(it)] == "D" }, number = number)
+    }
+
+    private fun workOut(
+        episodes: List<BaseItemDto>,
+        hasSound: (BaseItemDto) -> Boolean,
+        english: (BaseItemDto) -> Boolean,
+        number: (BaseItemDto) -> Int?,
+    ): String? {
+        val withAudio = episodes.filter(hasSound)
+        if (withAudio.isEmpty()) return null
+        val dubbed = withAudio.filter(english)
         if (dubbed.isEmpty()) return null
         val missing = withAudio - dubbed.toSet()
         add(missing.map { it.id })

@@ -1387,7 +1387,32 @@ def put_save(user_id, game_id, kind, body, when):
 class Handler(BaseHTTPRequestHandler):
     _page_rules = None
 
+    # Performance check 2026-12-12 (E5): the helper used to close the connection after every answer, so a page that
+    # asks for 20 small things opened 20 connections (slow away from home, where each one is a fresh handshake).
+    # Now an ordinary answer (a list, a page, a script, a small picture sent by send()) leaves the connection open
+    # for the next ask. Anything else (videos, downloads, uploads, errors) still closes it, exactly as before, and
+    # a connection nobody uses for KEEP_OPEN_S is closed so idle ones never pile up.
+    protocol_version = "HTTP/1.1"
+    KEEP_OPEN_S = 20
+    _keep_open = False
+
+    def handle(self):
+        self.close_connection = True
+        self.handle_one_request()
+        while not self.close_connection:
+            # Only the wait for the next ask is timed. route() takes the timer off again, so a long video or a
+            # paused download is never cut short.
+            try:
+                self.connection.settimeout(self.KEEP_OPEN_S)
+            except OSError:
+                return
+            self.handle_one_request()
+
     def end_headers(self):
+        keep = self._keep_open
+        self._keep_open = False
+        # send_header also sets close_connection, which is what really keeps or closes the connection
+        self.send_header("Connection", "keep-alive" if keep else "close")
         # Benflix security, on every reply: other websites can't show Tower's pages inside theirs (clickjacking),
         # and browsers use the file type Tower says instead of guessing (so a picture is never run as a page)
         self.send_header("X-Frame-Options", "SAMEORIGIN")
@@ -1400,6 +1425,15 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
         ctype = content_type or ""
+        # E5: keep the connection for the next ask only after a plain, complete answer to a request with no body
+        self._keep_open = (
+            self.command in ("GET", "HEAD")
+            and status < 400
+            and self.request_version == "HTTP/1.1"
+            and "close" not in (self.headers.get("Connection") or "").lower()
+            and not self.headers.get("Content-Length")
+            and not self.headers.get("Transfer-Encoding")
+        )
         if etag and status == 200 and etag in (self.headers.get("If-None-Match") or ""):
             # The browser already has this exact file: say so instead of sending it again (much faster away from home)
             self.send_response(304)
@@ -1590,6 +1624,10 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def route(self, method):
+        try:
+            self.connection.settimeout(None)  # E5: the keep-open timer only covers the wait between asks
+        except OSError:
+            pass
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
@@ -1856,6 +1894,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/have":
                 # Glowfin (Ben 2026-12-08, S2): ONE "do we have it?" list for the app, the browser and Requests
                 return self.send(200, have_list(token, user_id))
+            if method == "GET" and path == "/api/anime/voices":
+                # Performance check 2026-12-12 (Z3): which episodes of an anime have English voices, worked out here
+                return self.send(200, anime_voices(query, token, user_id))
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
                 return self.send(200, anime_tmdb(query))
@@ -3718,6 +3759,50 @@ def have_list(token, user_id):
         for old in [u for u, v in _have.items() if time.time() - v["at"] > 3600]:
             _have.pop(old, None)
     return answer
+
+
+# Performance check 2026-12-12 (Z3): every TV and phone used to download every episode of an anime with every sound
+# and subtitle track of every episode, each time its show page opened, only to write "English voices: episodes 1 to
+# 24" and the SUB ONLY tags. Tower sits next to Jellyfin, so it reads that list instead and hands back one letter per
+# episode. The answer is kept until the show's episode count changes (the app says how many it sees).
+VOICES_KEEP_S = 6 * 3600
+VOICES_MAX = 400
+_voices = {}
+_voices_lock = threading.Lock()
+_ENGLISH = {"eng", "en", "english"}
+
+
+def anime_voices(query, token, user_id):
+    """GET /api/anime/voices?series=<id>&n=<episodes the app sees> -> {"n": 24, "eps": {"<episode id>": "D" or "A"}}
+    D = has English voices, A = has sound but no English. Episodes with no file aren't listed."""
+    series = re.sub(r"[^0-9a-fA-F]", "", ",".join(query.get("series", [])))
+    if len(series) != 32:
+        raise HelperError(400, "Which show?")
+    seen = ",".join(query.get("n", []))
+    with _voices_lock:
+        kept = _voices.get(series)
+        if kept and time.time() - kept["at"] < VOICES_KEEP_S and (not seen.isdigit() or int(seen) == kept["n"]):
+            return {"n": kept["n"], "eps": kept["eps"]}
+    q = urllib.parse.urlencode({"userId": user_id, "Fields": "MediaStreams", "EnableImages": "false",
+                                "EnableUserData": "false", "IsMissing": "false"})
+    status, data, _ = jellyfin_call("GET", f"/Shows/{series}/Episodes?{q}", token=token, device_id="benflix-helper")
+    if status != 200:
+        raise HelperError(502, "Jellyfin didn't list this show's episodes just now.")
+    eps = {}
+    items = json.loads(data or b"{}").get("Items") or []
+    for it in items:
+        audio = [m for m in (it.get("MediaStreams") or []) if m.get("Type") == "Audio"]
+        if not audio or not it.get("Id"):
+            continue
+        english = any(str(m.get("Language") or "").lower() in _ENGLISH for m in audio)
+        eps[str(it["Id"]).replace("-", "")] = "D" if english else "A"
+    answer = {"at": time.time(), "n": len(items), "eps": eps}
+    with _voices_lock:
+        if len(_voices) >= VOICES_MAX:
+            for old in sorted(_voices, key=lambda k: _voices[k]["at"])[: VOICES_MAX // 4]:
+                del _voices[old]
+        _voices[series] = answer
+    return {"n": answer["n"], "eps": eps}
 
 
 def anime_tmdb(query):

@@ -106,6 +106,7 @@ class AnimeExtrasViewModel
         private val serverRepository: ServerRepository,
         private val aniList: AniListService,
         private val malScores: com.github.damontecres.wholphin.services.MalScores,
+        private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
         val navigationManager: NavigationManager,
     ) : ViewModel() {
         private val _state = MutableStateFlow(AnimeExtrasState())
@@ -147,6 +148,14 @@ class AnimeExtrasViewModel
         /** "English voices: episodes 1 to 24", and SUB ONLY badges on the rest */
         private suspend fun loadDubLine(series: BaseItem) {
             try {
+                // Performance check 2026-12-12 (Z3): Tower works out which episodes have English voices, and the
+                // episodes themselves come from the show page's one shared list (Z2). Only when Tower doesn't
+                // answer does this TV download every episode with every sound and subtitle track, as before.
+                val fromTower = dubLineFromTower(series)
+                if (fromTower != null) {
+                    _state.update { it.copy(dubLine = fromTower.line) }
+                    return
+                }
                 val episodes =
                     api.tvShowsApi
                         .getEpisodes(
@@ -172,6 +181,39 @@ class AnimeExtrasViewModel
                 Timber.w(ex, "Could not work out the dub for %s", series.name)
             }
         }
+
+        private class TowerDubLine(
+            val line: String?,
+        )
+
+        private suspend fun dubLineFromTower(series: BaseItem): TowerDubLine? =
+            try {
+                val userId = serverRepository.currentUser?.id
+                val onTower =
+                    com.github.damontecres.wholphin.services.ShowEpisodes
+                        .onTower(api, series.id, userId)
+                val answer = helper.getJson("/api/anime/voices?series=${series.id}&n=${onTower.size}")
+                val eps = answer.optJSONObject("eps")
+                if (eps == null) {
+                    null
+                } else {
+                    val voices = HashMap<String, String>()
+                    eps.keys().forEach { k -> voices[k] = eps.optString(k) }
+                    val episodes = onTower.filter { (it.parentIndexNumber ?: 1) > 0 && it.indexNumber != null }
+                    val across = AnimeEpisodeNumbers.workOut(episodes)
+                    val oneSeason = episodes.map { it.parentIndexNumber ?: 1 }.distinct().size <= 1
+                    TowerDubLine(
+                        DubCoverage.workOut(episodes, voices) { ep ->
+                            across[ep.id] ?: if (oneSeason) ep.indexNumber else null
+                        },
+                    )
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.d(ex, "Tower didn't say which episodes of %s have English voices", series.name)
+                null
+            }
 
         /**
          * Movies that go with this show: specials Jellyfin already places between seasons (long ones,

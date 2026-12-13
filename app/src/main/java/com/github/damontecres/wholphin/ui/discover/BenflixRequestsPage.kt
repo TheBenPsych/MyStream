@@ -216,6 +216,19 @@ data class RequestEntry(
     val clock: SearchClock? = null,
 )
 
+/**
+ * Performance check 2026-12-12 (G1, lighter version): the request list as it was last time, kept on this TV or
+ * phone, so the Requests list shows at once while every request is looked up again behind it.
+ */
+@kotlinx.serialization.Serializable
+internal data class KeptRequest(
+    val request: MediaRequest,
+    val item: DiscoverItem? = null,
+    val who: String = "",
+    val status: RequestStatus,
+    val available: Boolean = false,
+)
+
 @HiltViewModel
 class BenflixRequestsViewModel
     @Inject
@@ -1378,9 +1391,29 @@ class BenflixRequestsViewModel
         @Volatile
         private var lastMineOnly = false
 
+        private val keptRequestsSerializer = kotlinx.serialization.builtins.ListSerializer(KeptRequest.serializer())
+
+        private fun keptRequestsKey(mineOnly: Boolean) =
+            "requests-list-${serverRepository.currentUser?.id}-${if (mineOnly) "mine" else "all"}"
+
         private suspend fun fetchRequests(mineOnly: Boolean) {
             run {
                 try {
+                    // G1: opening Requests used to show nothing until every request had been looked up one by one
+                    // (up to 150 recent ones plus your own, 4 at a time). Last time's list now shows straight away
+                    // and the fresh one replaces it when it's in. Download progress and "Still looking" clocks
+                    // come with the fresh list.
+                    if (_requests.value == null) {
+                        diskCache
+                            .read(keptRequestsKey(mineOnly), keptRequestsSerializer, KEPT_REQUESTS_MS)
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { kept ->
+                                _requests.compareAndSet(
+                                    null,
+                                    kept.map { RequestEntry(it.request, it.item, it.who, it.status, it.available) },
+                                )
+                            }
+                    }
                     val myId = if (mineOnly) seerrServerRepository.currentUserId.first() else null
                     val results =
                         if (mineOnly) {
@@ -1407,6 +1440,11 @@ class BenflixRequestsViewModel
                         }
                     _requests.value = entries
                     _requestsFailed.value = false
+                    diskCache.write(
+                        keptRequestsKey(mineOnly),
+                        keptRequestsSerializer,
+                        entries.map { KeptRequest(it.request, it.item, it.who, it.status, it.available) },
+                    )
                     if (!mineOnly) {
                         // Benflix: you're looking at them now, so they no longer light up the dot on your picture
                         RequestsWaiting.setWaiting(
@@ -1620,6 +1658,9 @@ class BenflixRequestsViewModel
 
             /** Benflix: how many requests the list shows (all the waiting ones come on top of these) */
             private const val RECENT_MAX = 150
+
+            /** G1: last time's request list is shown first for up to a week */
+            private const val KEPT_REQUESTS_MS = 7L * 24 * 60 * 60 * 1000
             private const val MINE_MAX = 200
 
             /** TMDB's Animation genre and its "anime" keyword, which together mean anime */
