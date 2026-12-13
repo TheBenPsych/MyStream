@@ -48,6 +48,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.services.ANIME_FEELS
 import com.github.damontecres.wholphin.services.AniListBrowseItem
@@ -501,6 +502,35 @@ class AnimeRequestsViewModel
             }
         }
     }
+
+/**
+ * Find it or ask for it (Ben 2026-12-12): the asks that are still on their way, by plain name, so the Anime tab's
+ * covers can say Asked or Coming like every other tab (they come from MyAnimeList, which knows nothing of asks).
+ */
+internal object AnimeAsks {
+    val labels = MutableStateFlow<Map<String, RqLabel>>(emptyMap())
+
+    fun from(entries: List<RequestEntry>?): Map<String, RqLabel> =
+        entries
+            .orEmpty()
+            .mapNotNull { e ->
+                val name =
+                    e.item
+                        ?.title
+                        ?.let(::plainAskTitle)
+                        ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val label =
+                    when {
+                        e.available -> null
+                        e.status == RequestStatus.PENDING -> RqLabels.asked
+                        e.status == RequestStatus.APPROVED -> RqLabels.coming
+                        else -> null
+                    }
+                label?.let { name to it }
+            }.toMap()
+}
+
+internal fun plainAskTitle(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
 
 /** One row on the Anime tab */
 private class AnimeRowSpec(
@@ -1015,6 +1045,9 @@ private fun AnimeCardPoster(
                 // Calm R1/R6: covers stay clean (the score is in the top). Ben 2026-12-08: no "not on Glowfin" dot
                 // either, since everything in these rows can be asked for
                 val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
+                // Find it or ask for it (Ben 2026-12-12): an anime somebody asked for says Asked or Coming
+                val asks by AnimeAsks.labels.collectAsState()
+                val askLabel = if (asks.isEmpty()) null else card.titles.firstNotNullOfOrNull { asks[plainAskTitle(it)] }
                 if (!calm) card.scoreText?.let { Badge(it, Modifier.align(Alignment.TopEnd).padding(6.dp)) }
                 // Ben 2026-12-08: adults-only anime (MyAnimeList's R+) say "Adult" in the top-left spot, under any badge
                 val adult =
@@ -1029,6 +1062,7 @@ private fun AnimeCardPoster(
                     } else if (card.isMovie && !calm) {
                         Badge("Movie")
                     }
+                    askLabel?.let { RqCoverLabel(it) }
                     if (adult) RqCoverLabel(RqLabels.adult)
                 }
                 dub?.let { Badge(it, Modifier.align(Alignment.BottomStart).padding(6.dp)) }

@@ -469,6 +469,22 @@ private fun SearchPageBody(
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            // Find it or ask for it (Ben 2026-12-12): when Requests can't be reached, say so (it used to look the
+            // same as there being nothing to ask for)
+            if (state.askFailed && !com.github.damontecres.wholphin.services.KidsMode.isActive) {
+                Text(
+                    text = "Couldn't reach Requests just now, so things to ask for aren't showing. Search again in a moment.",
+                    color = BenflixColors.Muted,
+                    fontSize = BenflixType.small,
+                    maxLines = 2,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                            .background(Glowfin.Deep, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
         }
     }
     val kindPills: @Composable (Modifier) -> Unit = { pillsModifier ->

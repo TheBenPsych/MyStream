@@ -88,6 +88,7 @@ class SearchViewModel
         private val gameLibrary: com.github.damontecres.wholphin.services.GameLibraryClient,
         private val music: com.github.damontecres.wholphin.services.BenflixMusic,
         private val bookShelf: com.github.damontecres.wholphin.services.BenflixBooks,
+        private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
     ) : ViewModel(),
         ContextMenuProvider {
         /** Benflix: recent searches are kept per account */
@@ -874,7 +875,7 @@ class SearchViewModel
             keepShowing: Boolean = false,
         ) {
             askAnswers.get(query)?.let { known ->
-                _state.update { it.copy(seerrResults = SearchResult.SuccessSeerr(known)) }
+                _state.update { it.copy(seerrResults = SearchResult.SuccessSeerr(known), askFailed = false) }
                 return
             }
             searchJobs +=
@@ -885,24 +886,37 @@ class SearchViewModel
                             val keep = keepShowing && it.seerrResults is SearchResult.SuccessSeerr
                             if (keep) it else it.copy(seerrResults = SearchResult.Searching)
                         }
-                        // Benflix "Ask for it": only things that are not on Benflix yet
+                        // Benflix "Ask for it": only things that are not on Benflix yet. Find it or ask for it (Ben
+                        // 2026-12-12): what's really on Glowfin comes from Tower's own list too, since Seerr often
+                        // runs behind and offered titles you already have.
+                        var failed = false
                         val results =
                             try {
+                                val owned =
+                                    try {
+                                        libraryTmdb.keys()
+                                    } catch (ex: CancellationException) {
+                                        throw ex
+                                    } catch (ex: Exception) {
+                                        emptyMap()
+                                    }
                                 seerrService
                                     .search(query)
                                     .map { seerrService.createDiscoverItem(it) }
                                     .filter { it.type == SeerrItemType.MOVIE || it.type == SeerrItemType.TV }
                                     .filter { it.availability != SeerrAvailability.AVAILABLE }
+                                    .filter { "${it.type.name}-${it.id}" !in owned }
                                     .also { askAnswers.put(query, it) }
                             } catch (ex: CancellationException) {
                                 throw ex
                             } catch (ex: Exception) {
                                 if (ex.isCancellation()) return@launchIO
                                 Timber.w(ex, "Search: ask for it")
+                                failed = true
                                 emptyList()
                             }
                         if (currentQuery != query) return@launchIO
-                        _state.update { it.copy(seerrResults = SearchResult.SuccessSeerr(results)) }
+                        _state.update { it.copy(seerrResults = SearchResult.SuccessSeerr(results), askFailed = failed) }
                     }
                 }
         }
@@ -1153,6 +1167,8 @@ sealed interface SearchResult {
 data class SearchState(
     val results: SnapshotStateMap<BaseItemKind, SearchResult> = SnapshotStateMap(),
     val seerrResults: SearchResult = SearchResult.NoQuery,
+    /** Requests couldn't be reached for this search (so "nothing to ask for" isn't what happened) */
+    val askFailed: Boolean = false,
     val combinedResults: SearchResult = SearchResult.NoQuery,
     val possibleSearchableTypes: List<BaseItemKind> = emptyList(),
     val includedSearchableTypes: List<BaseItemKind> = emptyList(),

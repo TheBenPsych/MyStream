@@ -1123,40 +1123,53 @@ class BenflixRequestsViewModel
                         .map { item ->
                             async {
                                 semaphore.withPermit {
-                                    val rating =
-                                        try {
-                                            val movie = item.type == SeerrItemType.MOVIE
-                                            val raw = seerrService.api.getRaw(if (movie) "/movie/${item.id}" else "/tv/${item.id}")
-                                            val o = raw?.let { Json.parseToJsonElement(it).jsonObject }
-                                            if (o == null) {
-                                                ItemRating(null, false)
-                                            } else {
-                                                val key = item.requestKey()
-                                                val inJellyfin = library.await()[key]
-                                                val here =
-                                                    if (movie) {
-                                                        val media = o["mediaInfo"] as? JsonObject
-                                                        val status = (media?.get("status") as? JsonPrimitive)?.intOrNull
-                                                        val seerrHas = status == SeerrAvailability.AVAILABLE.status
-                                                        if (inJellyfin != null || seerrHas) true else null
-                                                    } else {
-                                                        showArrival.wholeShowHere(o, inJellyfin)
-                                                    }
-                                                if (here != null) synchronized(newRatings) { newHere[key] = here }
-                                                val age = if (movie) movieAgeRating(o) else tvAgeRating(o)
-                                                val adult = isAdultContent(o, age)
-                                                if (adult) AdultContentFlags.mark(item.requestKey())
-                                                ItemRating(
-                                                    age = age,
-                                                    adultTags = o["adult"].str() == "true" || tags(o).any(::isGrownUpTag),
-                                                ).also { KeptRatings.put(who, key, it, here, adult) }
+                                    // A lookup that fails is tried once more, and after that it's left unknown so the
+                                    // next visit asks again (it used to count as "not family friendly" for good,
+                                    // which hid the title from the family rows until the app restarted)
+                                    var rating: ItemRating? = null
+                                    for (attempt in 0..1) {
+                                        if (attempt > 0) kotlinx.coroutines.delay(RATING_RETRY_MS)
+                                        rating =
+                                            try {
+                                                val movie = item.type == SeerrItemType.MOVIE
+                                                val raw = seerrService.api.getRaw(if (movie) "/movie/${item.id}" else "/tv/${item.id}")
+                                                val o = raw?.let { Json.parseToJsonElement(it).jsonObject }
+                                                if (o == null) {
+                                                    null
+                                                } else {
+                                                    val key = item.requestKey()
+                                                    val inJellyfin = library.await()[key]
+                                                    val here =
+                                                        if (movie) {
+                                                            val media = o["mediaInfo"] as? JsonObject
+                                                            val status = (media?.get("status") as? JsonPrimitive)?.intOrNull
+                                                            val seerrHas = status == SeerrAvailability.AVAILABLE.status
+                                                            if (inJellyfin != null || seerrHas) true else null
+                                                        } else {
+                                                            showArrival.wholeShowHere(o, inJellyfin)
+                                                        }
+                                                    if (here != null) synchronized(newRatings) { newHere[key] = here }
+                                                    val age = if (movie) movieAgeRating(o) else tvAgeRating(o)
+                                                    val adult = isAdultContent(o, age)
+                                                    if (adult) AdultContentFlags.mark(item.requestKey())
+                                                    ItemRating(
+                                                        age = age,
+                                                        adultTags = o["adult"].str() == "true" || tags(o).any(::isGrownUpTag),
+                                                    ).also { KeptRatings.put(who, key, it, here, adult) }
+                                                }
+                                            } catch (ex: CancellationException) {
+                                                throw ex
+                                            } catch (ex: Exception) {
+                                                null
                                             }
-                                        } catch (ex: CancellationException) {
-                                            throw ex
-                                        } catch (ex: Exception) {
-                                            ItemRating(null, false)
-                                        }
-                                    synchronized(newRatings) { newRatings[item.requestKey()] = rating }
+                                        if (rating != null) break
+                                    }
+                                    val found = rating
+                                    if (found != null) {
+                                        synchronized(newRatings) { newRatings[item.requestKey()] = found }
+                                    } else {
+                                        synchronized(ratingsAsked) { ratingsAsked.remove(item.requestKey()) }
+                                    }
                                 }
                             }
                         }.awaitAll()
@@ -1765,6 +1778,7 @@ fun BenflixRequestsPage(
     // (which is the list itself)
     LaunchedEffect(Unit) { if (viewModel.requests.value == null) viewModel.loadRequests(mineOnly = !admin) }
     val allAsks by viewModel.requests.collectAsState()
+    LaunchedEffect(allAsks) { AnimeAsks.labels.value = AnimeAsks.from(allAsks) }
     val yourAsks = remember(allAsks, admin) { yourAsksLine(allAsks, admin) }.takeIf { selected in 0 until tabs.lastIndex }
     // The tab bar rule (Ben 2026-12-04): Down from the tabs' last line always goes into the tab's page
     val page = remember { FocusRequester() }
@@ -3744,6 +3758,7 @@ internal fun AskLine.manageShown(lane: ManageLane): ManageShown {
 
 /** How often the answers of [BenflixRequestsViewModel.loadRatings] are put on the page while they come in */
 private const val RATINGS_BATCH_MS = 300L
+private const val RATING_RETRY_MS = 1_500L
 
 /** Age ratings and "already here" answers from Seerr, kept for a quarter of an hour so Requests opens fast again */
 private object KeptRatings {
