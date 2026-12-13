@@ -1,6 +1,5 @@
 package com.github.damontecres.wholphin.ui.components
 
-import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -47,6 +46,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 

@@ -1,7 +1,5 @@
 package com.github.damontecres.wholphin.ui.search
 
-import com.github.damontecres.wholphin.ui.theme.glassSurface
-import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,8 +47,10 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.glassSurface
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 /*
@@ -130,8 +130,15 @@ internal fun LetterLine(
                 .height(KEY_HEIGHT)
                 .then(
                     if (calm) {
-                        (if (GlowfinTheme.glass) Modifier.glassSurface(CALM_STRIP_SHAPE) else Modifier.background(Glowfin.Raise, CALM_STRIP_SHAPE))
-                            .padding(CALM_STRIP_PAD)
+                        (
+                            if (GlowfinTheme.glass) {
+                                Modifier.glassSurface(
+                                    CALM_STRIP_SHAPE,
+                                )
+                            } else {
+                                Modifier.background(Glowfin.Raise, CALM_STRIP_SHAPE)
+                            }
+                        ).padding(CALM_STRIP_PAD)
                     } else {
                         Modifier
                     },

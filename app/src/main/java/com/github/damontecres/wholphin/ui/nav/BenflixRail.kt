@@ -553,7 +553,13 @@ fun BenflixRail(
                     }
                 }
             val railPanel =
-                if (com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn()) GlassPieces.PanelOverColour else GlassPieces.Panel
+                if (com.github.damontecres.wholphin.ui.theme
+                        .rememberGlassWashOn()
+                ) {
+                    GlassPieces.PanelOverColour
+                } else {
+                    GlassPieces.Panel
+                }
             Box(
                 Modifier
                     .fillMaxHeight()

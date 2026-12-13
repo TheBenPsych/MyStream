@@ -69,11 +69,11 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BluePurpleLook
+import com.github.damontecres.wholphin.ui.theme.GlassWashFrom
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
-import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
-import com.github.damontecres.wholphin.ui.theme.GlassWashFrom
 import com.github.damontecres.wholphin.ui.theme.KidsLook
+import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

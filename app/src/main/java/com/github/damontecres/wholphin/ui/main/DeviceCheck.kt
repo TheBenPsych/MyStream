@@ -454,7 +454,13 @@ class DeviceCheckViewModel
             val glass = lookRun("glass")
             _state.update { it.copy(lookTest = null) }
             if (calm.frames < 10 || glass.frames < 10) {
-                return CheckLine("Menu smoothness", Verdict.SKIP, "Couldn't measure", null, "calm ${calm.frames} frames, glass ${glass.frames} frames")
+                return CheckLine(
+                    "Menu smoothness",
+                    Verdict.SKIP,
+                    "Couldn't measure",
+                    null,
+                    "calm ${calm.frames} frames, glass ${glass.frames} frames",
+                )
             }
             val calmShare = calm.slow.toFloat() / calm.frames
             val glassShare = glass.slow.toFloat() / glass.frames
@@ -473,8 +479,14 @@ class DeviceCheckViewModel
                     Verdict.WARN -> "The Glass look is a little less smooth than Calm on this screen."
                     else -> null
                 },
-                "calm: ${calm.frames} frames in ${"%.1f".format(Locale.US, calm.seconds)} s, ${calm.slow} late, worst ${calm.worstMs} ms | " +
-                    "glass: ${glass.frames} frames in ${"%.1f".format(Locale.US, glass.seconds)} s, ${glass.slow} late, worst ${glass.worstMs} ms",
+                "calm: ${calm.frames} frames in ${"%.1f".format(
+                    Locale.US,
+                    calm.seconds,
+                )} s, ${calm.slow} late, worst ${calm.worstMs} ms | " +
+                    "glass: ${glass.frames} frames in ${"%.1f".format(
+                        Locale.US,
+                        glass.seconds,
+                    )} s, ${glass.slow} late, worst ${glass.worstMs} ms",
             )
         }
 

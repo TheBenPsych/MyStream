@@ -1,6 +1,5 @@
 package com.github.damontecres.wholphin.ui.door
 
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +19,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -145,6 +145,7 @@ internal fun DoorTab(
                             when {
                                 // Glass upgrade (G2): the rim is bright along the top, like light catching thick glass
                                 glass -> if (selected) GlassPieces.LensRimBrush else GlassPieces.RimBrush
+
                                 else -> SolidColor(Color.White.copy(alpha = if (selected) 0f else .14f))
                             },
                         ),

@@ -1,7 +1,5 @@
 package com.github.damontecres.wholphin.ui.preferences
 
-import com.github.damontecres.wholphin.ui.theme.GlassPieces
-import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,10 +52,12 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.ListStyle
+import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -108,7 +108,9 @@ internal val GlowfinGlass get() =
     when {
         // Glass theme upgrade (Ben 2026-12-12, D1): Settings rows are clear glass too, not plain words
         GlowfinTheme.glass && !plainList -> GlassPieces.Fill
+
         plainList || calmKit -> Color.Transparent
+
         else -> Color.White.copy(alpha = .06f)
     }
 private val GlassEdge get() =
@@ -144,7 +146,9 @@ fun Modifier.glowfinDimmedPage(): Modifier =
         when {
             // Glass theme (Ben 2026-12-12): the glass colour shows behind Settings, Help and the Server page
             GlowfinTheme.glass -> Color.Black.copy(alpha = GLASS_PAGE_ALPHA)
+
             calmKit -> Color.Black
+
             else -> Glowfin.Ink.copy(alpha = DIM_PAGE_ALPHA)
         },
     )
