@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.discover
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -373,26 +374,31 @@ private fun CalmAskSheet(
     onInfo: () -> Unit,
     onHide: (() -> Unit)?,
 ) {
-    androidx.compose.ui.window.Dialog(
+    // Ben 2026-12-13: Ask for it / More info / Hide this did nothing on phones. The buttons are TV buttons that
+    // only hear the remote; the app's own Dialog adds finger taps (touchTaps), the plain Compose one didn't. The
+    // sheet also must not swallow the tap (a clickable on it did), so the dimmed page behind is its own layer.
+    com.github.damontecres.wholphin.ui.touch.Dialog(
         onDismissRequest = onDismiss,
         properties =
             androidx.compose.ui.window
                 .DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource =
-                        remember {
-                            androidx.compose.foundation.interaction
-                                .MutableInteractionSource()
-                        },
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            // Tapping the dimmed page closes the sheet
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource =
+                            remember {
+                                androidx.compose.foundation.interaction
+                                    .MutableInteractionSource()
+                            },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
+            var dragged by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier =
@@ -400,14 +406,17 @@ private fun CalmAskSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                         .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Deep)
-                        .clickable(
-                            interactionSource =
-                                remember {
-                                    androidx.compose.foundation.interaction
-                                        .MutableInteractionSource()
+                        // Swipe down to close; also keeps taps on the sheet from reaching the page behind
+                        .draggable(
+                            orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                            state =
+                                androidx.compose.foundation.gestures.rememberDraggableState { delta ->
+                                    dragged = (dragged + delta).coerceAtLeast(0f)
                                 },
-                            indication = null,
-                            onClick = {},
+                            onDragStopped = {
+                                if (dragged > 160f) onDismiss()
+                                dragged = 0f
+                            },
                         ).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
             ) {
                 Box(
