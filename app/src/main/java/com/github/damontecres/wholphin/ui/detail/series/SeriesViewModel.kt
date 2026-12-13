@@ -638,6 +638,7 @@ class SeriesViewModel
             listIndex: Int?,
         ) = viewModelScope.launch(WholphinDispatchers.IO + ExceptionHandler()) {
             favoriteWatchManager.setWatched(itemId, played)
+            ShowEpisodes.forget(seriesId)
             listIndex?.let {
                 refreshEpisode(itemId, listIndex)
             }
@@ -703,6 +704,7 @@ class SeriesViewModel
             played: Boolean,
         ) = viewModelScope.launch(WholphinDispatchers.IO + ExceptionHandler()) {
             favoriteWatchManager.setWatched(seasonId, played)
+            ShowEpisodes.forget(seriesId)
             val episodes =
                 try {
                     loadEpisodesInternal(seasonId, seasonNum, null, null)
@@ -719,6 +721,7 @@ class SeriesViewModel
         fun setWatchedSeries(played: Boolean) =
             viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
                 favoriteWatchManager.setWatched(seriesId, played)
+                ShowEpisodes.forget(seriesId)
                 updateSeries()
             }
 

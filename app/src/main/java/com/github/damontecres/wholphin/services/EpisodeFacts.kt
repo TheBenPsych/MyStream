@@ -44,6 +44,9 @@ object EpisodeFacts {
     val watchedChanged: SharedFlow<UUID> = _watchedChanged
 
     fun notifyWatchedChanged(seriesId: UUID) {
+        // The show's shared episode list is out of date now: pages asking again get a fresh one, not the old
+        // progress and Play button for up to 3 minutes
+        ShowEpisodes.forget(seriesId)
         _watchedChanged.tryEmit(seriesId)
     }
 

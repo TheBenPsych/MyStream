@@ -77,7 +77,7 @@
     let turns = 0;
     let book = null, chapter = 0, page = 0, pages = 1, words = 0, sizes = [], total = 1;
     let saveTimer = null, readSince = Date.now(), lastTurn = Date.now(), idleTimer = null, ended = false;
-    let pendingFrag = null, pendingCpos = null, gone = false, pendingFind = null, held_word = null;
+    let pendingFrag = null, pendingCpos = null, gone = false, shut = false, pendingFind = null, held_word = null;
     let wpm = Math.max(80, Math.min(700, +load("benflix.reader.wpm", 230) || 230));
     let marks = [], aloud = null;
     const synth = !app && window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
@@ -168,7 +168,9 @@
       if (warm) { warm.style.background = `rgb(255, ${Math.round(255 - w * 0.9)}, ${Math.round(255 - w * 2.2)})`; warm.style.display = w > 0 ? "" : "none"; }
       if (dim) { const b = Math.max(0, Math.min(100, +settings.bright || 0)); dim.style.opacity = ((100 - b) / 100 * 0.78).toFixed(3); dim.style.display = b < 100 ? "" : "none"; }
       if (app && app.immersive) try { app.immersive(!!settings.full); } catch (e) {}
-      if (app && app.setLook) try { app.setLook(settings.theme === "custom" ? (t.light ? "light" : "dark") : settings.theme); } catch (e) {}
+      // The look that is really showing (Night at bedtime), so the app's bars around the page match it
+      const shown = shownTheme();
+      if (app && app.setLook) try { app.setLook(shown === "custom" ? (t.light ? "light" : "dark") : shown); } catch (e) {}
       return t;
     }
 
@@ -498,7 +500,9 @@
     }
 
     function save(extra) {
-      if (!book) return Promise.resolve();
+      // A book that was closed or left never saves again (it used to, every time the tab was hidden, which could
+      // pull the place back after reading on another device and add made-up reading time)
+      if (!book || shut) return Promise.resolve();
       const now = Date.now();
       const secs = Math.min(600, Math.round((now - readSince) / 1000));
       readSince = now;
@@ -1065,10 +1069,12 @@
       if (b.dataset.theme) {
         // Paper is the E-ink look: grey only and dotted pictures come on with it, and go off with the colour looks
         const k = b.dataset.theme;
+        const dotted = !!settings.dither;
         if (k === "paper") { settings.grey = true; settings.dither = true; }
         else if (settings.theme === "paper") { settings.grey = false; settings.dither = false; }
         setting("theme", k);
-        if (settings.dither) relayout(null, true);
+        // Dots coming on or going off: this chapter's pictures are drawn again (leaving Paper kept them dotted)
+        if (!!settings.dither !== dotted || settings.dither) relayout(null, true);
         return aa(true);
       }
       if (b.dataset.font) { setting("font", b.dataset.font); return aa(true); }
@@ -1235,13 +1241,23 @@
       return false;
     }
 
+    /** Saves the place one last time and switches the reader fully off (timers and listeners too) */
+    function leave() {
+      if (shut) return Promise.resolve();
+      const last = save();
+      shut = true;
+      gone = true;
+      clearInterval(idleTimer);
+      clearTimeout(saveTimer);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onHide);
+      return last;
+    }
+
     function close() {
       if (gone) return;
       stopAloud();
-      gone = true;
-      clearInterval(idleTimer);
-      window.removeEventListener("resize", onResize);
-      save().finally(() => {
+      leave().finally(() => {
         if (opts.onClose) opts.onClose();
         else if (app && app.close) app.close();
       });
@@ -1264,7 +1280,8 @@
     let rz;
     function onResize() { clearTimeout(rz); rz = setTimeout(() => relayout(), 150); }
     window.addEventListener("resize", onResize);
-    document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+    function onHide() { if (document.hidden) save(); }
+    document.addEventListener("visibilitychange", onHide);
 
     theme();
     if (app && app.volumeKeys) try { app.volumeKeys(!!settings.volume && !tv); } catch (e) {}
@@ -1287,7 +1304,7 @@
       })
       .catch((e) => msg("Couldn't open this book", say(e)));
 
-    return { close, back, next, prev, save, spoke, stopAloud };
+    return { close, back, next, prev, save, leave, spoke, stopAloud };
   }
 
   window.BookReader = { open };

@@ -140,6 +140,9 @@
     let freeze = 0, lastFrame = 0;
     const frame = (t) => { if (me.done) return; if (lastFrame && !document.hidden) freeze = Math.max(freeze, t - lastFrame); lastFrame = t; requestAnimationFrame(frame); };
     requestAnimationFrame(frame);
+    // Time spent in another tab isn't a freeze: the count starts again when the page is back
+    const unseen = () => { lastFrame = 0; };
+    document.addEventListener("visibilitychange", unseen);
     (async () => {
       while (!me.done) {
         const t = performance.now();
@@ -196,7 +199,7 @@
         add(await clipLine(clips, n, t, sec, type, box()));
       }
       const dv = canPlay('video/mp4; codecs="dvh1.05.06"');
-      add(line("Dolby Vision", dv ? "good" : "warn", dv ? "This browser can show it" : "Not in this browser", dv ? "" : "This browser can't show Dolby Vision. Glowfin plays the HDR10 picture instead.", `dvh1 ${dv ? "yes" : "no"}`));
+      add(line("Dolby Vision", "good", dv ? "This browser can show it" : "Not in this browser, the HDR10 picture plays instead", "", `dvh1 ${dv ? "yes" : "no"}`));
       for (const [n, t, sec, type] of [["av1", "AV1", s, 'video/mp4; codecs="av01.0.08M.08"'], ["ass", "Anime subtitles", 8, ""], ["hls_h264", "Converted copy (H.264)", s, ""], ["hls_hevc", "Converted copy (HEVC)", long ? 360 : 10, 'video/mp4; codecs="hvc1.1.6.L120.B0"']]) {
         if (me.stop) return;
         draw(`Playing the ${t} test clip`);
@@ -228,6 +231,7 @@
       add(line("The check itself", "bad", "Stopped by an error", "Glowfin hit a problem running the check.", String(e && e.stack || e)));
     } finally {
       me.done = true;
+      document.removeEventListener("visibilitychange", unseen);
     }
     add(dropsLine(pings, began));
     const ok = pings.filter((p) => p.ok).map((p) => p.ms).sort((a, b) => a - b);

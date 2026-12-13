@@ -81,22 +81,35 @@ object ShowEpisodes {
     ): List<BaseItemDto> = all(api, seriesId, userId).filter { it.locationType != LocationType.VIRTUAL }
 
     /** The episode and season ids of a list that is in memory now (empty when there is none) */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun knownIds(
         seriesId: UUID,
         userId: UUID?,
     ): Set<UUID> {
-        val list = kept[key(seriesId, userId)]?.list ?: return emptySet()
-        if (!list.isCompleted || list.isCancelled) return emptySet()
+        val key = key(seriesId, userId)
+        return idsOf(kept[key]) ?: lastIds[key] ?: emptySet()
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun idsOf(k: Kept?): Set<UUID>? {
+        val list = k?.list ?: return null
+        if (!list.isCompleted || list.isCancelled) return null
         return runCatching {
             list.getCompleted().flatMap { listOfNotNull(it.id, it.seasonId) }.toSet()
-        }.getOrDefault(emptySet())
+        }.getOrNull()
     }
 
     /** Something about this show changed: the next ask downloads the list again */
     fun forget(seriesId: UUID) {
-        kept.entries.removeIf { it.key.startsWith("$seriesId|") }
+        kept.entries.removeIf {
+            val mine = it.key.startsWith("$seriesId|")
+            // The ids stay known, so a live change about one of this show's episodes is still seen as this show's
+            if (mine) idsOf(it.value)?.let { ids -> lastIds[it.key] = ids }
+            mine
+        }
+        if (lastIds.size > 12) lastIds.keys.take(lastIds.size - 12).forEach(lastIds::remove)
     }
+
+    private val lastIds = ConcurrentHashMap<String, Set<UUID>>()
 
     private fun key(
         seriesId: UUID,

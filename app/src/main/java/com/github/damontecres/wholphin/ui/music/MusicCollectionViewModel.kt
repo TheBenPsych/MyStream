@@ -52,6 +52,8 @@ data class MusicCollectionState(
     /** Ben's Songs to add under a themed playlist, and whether they're still coming */
     val adds: List<com.github.damontecres.wholphin.services.MusicSong> = emptyList(),
     val addsLoading: Boolean = false,
+    /** Find new music: Tower couldn't make the list (not the same as "you have every song") */
+    val addsFailed: Boolean = false,
     /** Discover weekly and Release radar: only songs that aren't on Benflix yet (Play previews; pressing a song asks for it) */
     val catalogue: Boolean = false,
     /** Trying this week (new music picks A1): whole songs to try, with Keep or pass and Keep all I played twice */
@@ -478,6 +480,7 @@ class MusicCollectionViewModel
                 _state.update { it.copy(lbUser = who) }
             }
             if (mix.adds) {
+                var failed = false
                 val adds =
                     try {
                         benflixMusic.themeAdds(key)
@@ -485,9 +488,10 @@ class MusicCollectionViewModel
                         throw ex
                     } catch (ex: Exception) {
                         Timber.w(ex, "Couldn't get Songs to add for %s", key)
+                        failed = true
                         emptyList()
                     }
-                _state.update { it.copy(adds = adds, addsLoading = false) }
+                _state.update { it.copy(adds = adds, addsLoading = false, addsFailed = failed) }
             }
         }
 

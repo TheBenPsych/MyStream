@@ -369,6 +369,8 @@ class BenflixMusic
                 .optJSONArray("songs")
                 .objects()
                 .map(::song)
+                // The page's list is keyed by song: the same song twice would close Glowfin
+                .distinctBy { it.id }
 
         /**
          * Ben's "Delete and find again" on a song: Tower deletes the file, makes sure the same copy is never taken
