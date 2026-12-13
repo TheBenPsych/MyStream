@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.parse
 
 try:
     import benflix_quiet as _quiet
@@ -310,12 +311,14 @@ def _some_videos(limit=40):
 
 
 def wake():
+    # The stopwatch starts before Tower looks through the folders: that look is what spins a sleeping drive up, so
+    # timing only the read afterwards said "already awake" about a drive that took 10 seconds
+    began = time.time()
     vids = _some_videos(15)
     if not vids:
         return {"ok": False, "error": "Tower couldn't find a movie file to read."}
     path, size = random.choice(vids)
     at = random.randint(size // 4, max(size // 4, size - 2_000_000))
-    began = time.time()
     try:
         with open(path, "rb") as f:
             f.seek(at)
@@ -529,6 +532,18 @@ def route(method, path, query, handler, user_id, is_admin, who=""):
         file, kind = _clip_file(path[len("/api/devicecheck/clip/"):])
         if not file or not os.path.isfile(file):
             return 404, {"error": "That test clip isn't made yet."}
+        key = (query.get("api_key") or [""])[0]
+        if file.endswith(".m3u8") and key and method == "GET":
+            # The list's pieces (seg000.ts...) are asked for by the player itself, which can't add the sign-in: it
+            # rides along on each piece's address, the same way it does on the list's own
+            try:
+                with open(file, encoding="utf-8") as f:
+                    lines = f.read().splitlines()
+            except OSError:
+                return 404, {"error": "That test clip isn't made yet."}
+            tail = "?api_key=" + urllib.parse.quote(key, safe="")
+            text = "\n".join((ln + tail) if ln.strip() and not ln.startswith("#") else ln for ln in lines) + "\n"
+            return 200, text.encode(), kind
         handler.send_range(file, kind, head=method == "HEAD")
         return None
     if method == "GET" and path == "/api/devicecheck/speed":

@@ -1172,14 +1172,22 @@ class DeviceCheckViewModel
             val verdict =
                 when {
                     r.error != null && !deviceSays -> Verdict.WARN
+
                     r.error != null -> Verdict.BAD
+
                     subtitleProblem -> Verdict.BAD
+
                     lostShare > 0.05f -> Verdict.BAD
+
                     software && name != "av1" -> Verdict.BAD
+
                     lostShare > 0.01f || software -> Verdict.WARN
+
                     r.rebuffers > 0 -> Verdict.WARN
+
                     r.firstFrameMs > 10_000 -> Verdict.WARN
-                    name == "hdr10" && !displayHdr() -> Verdict.WARN
+
+                    // A screen without HDR isn't a problem to fix: it's said in the line's words instead
                     else -> Verdict.GOOD
                 }
             val short =
@@ -1198,7 +1206,9 @@ class DeviceCheckViewModel
                     }
 
                     else -> {
-                        "${r.dropped} of $total frames lost" + if (r.rebuffers > 0) ", ${r.rebuffers} pauses" else ""
+                        "${r.dropped} of $total frames lost" +
+                            (if (r.rebuffers > 0) ", ${r.rebuffers} pauses" else "") +
+                            if (name == "hdr10" && !displayHdr()) " (this screen has no HDR, so Tower converts HDR movies)" else ""
                     }
                 }
             val why =
@@ -1304,9 +1314,10 @@ class DeviceCheckViewModel
             val both = decoder && screen
             return CheckLine(
                 "Dolby Vision",
-                if (both) Verdict.GOOD else Verdict.WARN,
-                if (both) "This $word can show it" else "Not on this $word",
-                if (both) null else "This $word can't show Dolby Vision. Glowfin plays the HDR10 picture instead, so it still looks right.",
+                // Not having Dolby Vision is normal and nothing to fix, so it never keeps a check from "All good"
+                Verdict.GOOD,
+                if (both) "This $word can show it" else "Not on this $word, the HDR10 picture plays instead",
+                null,
                 "decoder ${if (decoder) "yes" else "no"}, screen ${if (screen) "yes" else "no"} (no Dolby Vision test clip: " +
                     "Tower can't make one)",
             )
@@ -1471,6 +1482,19 @@ class DeviceCheckViewModel
                             "Didn't play",
                             "Dolby (AC3/E-AC3) sound failed, so many movies would be silent.",
                             surroundErr.joinToString(" | "),
+                        )
+                    }
+
+                    !(surroundPass && SurroundPassthrough.isOn(context)) &&
+                        listOfNotNull(ac3, eac3).all { it.error == null && it.audioDecoder.isBlank() } -> {
+                        // The clips played, but no sound decoder ever opened and nothing was passed to a soundbar
+                        CheckLine(
+                            "Surround sound",
+                            Verdict.WARN,
+                            "Couldn't tell",
+                            "The test clips played, but their Dolby sound never started. Movies with surround sound may be silent.",
+                            "no AC3/E-AC3 decoder opened | AC3 decoder ${audioDecoder(MimeTypes.AUDIO_AC3) ?: "none"}" +
+                                " | passthrough AC3 ${passthrough(C.ENCODING_AC3)}, E-AC3 ${passthrough(C.ENCODING_E_AC3)}",
                         )
                     }
 

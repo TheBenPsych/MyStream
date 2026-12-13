@@ -506,6 +506,22 @@ fun MusicCollectionPage(
                 }
                 // Every profile but Kids (Ben okays the others' asks): songs that fit this themed playlist and aren't in Music yet. Asking for one
                 // downloads it, and it joins this playlist by itself (Tower remembers which theme it was for)
+                val lbOff = state.findKey == "find-listenbrainz" && state.lbUser.isNullOrBlank()
+                if (state.findKey.isNotEmpty() && !lbOff && !state.addsLoading && state.adds.isEmpty() && state.loaded) {
+                    item(key = "adds-none") {
+                        Text(
+                            text =
+                                if (state.addsFailed) {
+                                    "Couldn't load this list right now. Try again in a minute."
+                                } else {
+                                    "You have every song on this list already, or it isn't out yet. Look again another day."
+                                },
+                            color = BenflixColors.Soft,
+                            fontSize = BenflixType.small,
+                            modifier = Modifier.padding(start = side, top = 28.dp, bottom = 8.dp),
+                        )
+                    }
+                }
                 if (state.addsLoading || state.adds.isNotEmpty()) {
                     item(key = "adds-head") {
                         val okNote = if (state.askNeedsOk) " Ben okays asks first." else ""

@@ -6076,8 +6076,23 @@ def _weekly_cached(user_id, kind, week, load):
     return answer
 
 
+def _once_each(songs):
+    """Each song once (by its catalogue id, and by artist and name): two loved artists can share a song, and one
+    artist can be saved under two spellings. The app's song list closes Glowfin when a song is in it twice."""
+    seen, out = set(), []
+    for x in songs or []:
+        ids = {("id", str(x.get("id")))} if x.get("id") is not None else set()
+        if x.get("title"):
+            ids.add(("name", norm(x.get("artist")), norm(x.get("title"))))
+        if ids & seen:
+            continue
+        seen |= ids
+        out.append(x)
+    return out
+
+
 def _not_owned(token, user_id, songs, n):
-    out = {"songs": songs}
+    out = {"songs": _once_each(songs)}
     have = set()
     try:
         have = set(_have_songs())
@@ -7053,8 +7068,12 @@ def _find_text(url, timeout=25):
     return _http(url, headers={"Accept": "*/*", "User-Agent": "Mozilla/5.0 (Glowfin music)"}, timeout=timeout, raw=True).decode("utf-8", "replace")
 
 
-def _find_song(artist, title):
-    """One song in the catalogue by its artist and name (kept for 30 days; None when it isn't there)"""
+_DOWN = object()  # a look-up that got no answer from the catalogue (not the same as "isn't there")
+
+
+def _find_song(artist, title, down=None):
+    """One song in the catalogue by its artist and name (kept for 30 days; None when it isn't there).
+    `down` is given back instead of None when the catalogue didn't answer."""
     if not artist or not title:
         return None
 
@@ -7068,10 +7087,10 @@ def _find_song(artist, title):
     try:
         return _cached(f"find-song-{norm(artist)}-{norm(title)}", load, keep=30 * 24 * 3600) or None
     except _Unreachable:
-        return None
+        return down
 
 
-def _find_album_song(artist, album):
+def _find_album_song(artist, album, down=None):
     """An album's best-known song (its most played one in the catalogue), so an album list can be heard in previews"""
     if not artist or not album:
         return None
@@ -7104,20 +7123,28 @@ def _find_album_song(artist, album):
     try:
         return _cached(f"find-album-{norm(artist)}-{norm(album)}", load, keep=30 * 24 * 3600) or None
     except _Unreachable:
-        return None
+        return down
 
 
 def _find_each(pairs, album=False, limit=100):
     """Looks each (artist, name) up, in order, a few at a time; songs not found are left out"""
     look = _find_album_song if album else _find_song
     out, seen = [], set()
+    asked = down = 0
     for i in range(0, len(pairs), 12):
-        for s in _each([(lambda p: look(*p), p) for p in pairs[i : i + 12]], wait=90):
-            if s and s.get("id") not in seen:
+        for s in _each([(lambda p: look(*p, down=_DOWN), p) for p in pairs[i : i + 12]], wait=90):
+            asked += 1
+            if s is _DOWN:
+                down += 1
+            elif s and s.get("id") not in seen:
                 seen.add(s["id"])
                 out.append(s)
         if len(out) >= limit:
             break
+    # A list made while the catalogue wasn't answering would be kept short or empty for weeks, and the page would
+    # say "you have every song": nothing is kept instead, so the next look asks again
+    if down > max(3, asked // 5):
+        raise _Unreachable()
     return out[:limit]
 
 
@@ -7272,13 +7299,14 @@ def _missing_hits(token, user_id):
         if not aid:
             continue
         try:
-            top = _cached(f"find-top-{aid}", lambda: deezer(f"/artist/{aid}/top", limit=10).get("data") or [], keep=7 * 24 * 3600) or []
+            # aid=aid: a refresh behind the scenes runs later, when the loop has moved on to another artist
+            top = _cached(f"find-top-{aid}", lambda aid=aid: deezer(f"/artist/{aid}/top", limit=10).get("data") or [], keep=7 * 24 * 3600) or []
         except MusicError:
             continue
         found.append([_song(t) for t in top if t.get("id")])
     # Each artist's hits in turn, best first, so one artist doesn't fill the list
     mixed = [lst[i] for i in range(10) for lst in found if i < len(lst)]
-    return mixed
+    return _once_each(mixed)
 
 
 def _find_themes(user_id=None):
@@ -7302,8 +7330,7 @@ def _find_themes(user_id=None):
     return out
 
 
-def find_adds(token, user_id, key):
-    """The songs of one Find new music list that aren't on Glowfin yet (None when it isn't one of these lists)"""
+def _find_adds(token, user_id, key):
     import datetime
 
     if not key.startswith("find-"):
@@ -7350,6 +7377,14 @@ def find_adds(token, user_id, key):
     if note:
         answer["note"] = note
     return answer
+
+
+def find_adds(token, user_id, key):
+    """The songs of one Find new music list that aren't on Glowfin yet (None when it isn't one of these lists)"""
+    try:
+        return _find_adds(token, user_id, key)
+    except _Unreachable:
+        raise MusicError(502, "Couldn't reach the song catalogue. Try again in a minute.") from None
 
 
 _find_warm = {"day": ""}

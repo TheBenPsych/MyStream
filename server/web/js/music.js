@@ -2024,6 +2024,21 @@
       });
       if (!(st && st.connected)) { box.innerHTML = ""; return; }
     }
+    // Listen live (and the other top buttons) work even when the list is empty or couldn't load
+    const wireEmpty = () => $(".mhero-btns").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-h]"); if (!b) return;
+      if (b.dataset.h === "live") {
+        if (emptyLive) { emptyLive.pause(); emptyLive.src = ""; emptyLive = null; b.innerHTML = `${I("play")} Listen live`; return; }
+        const m = B.music && B.music.audio;
+        if (m && !m.paused) m.pause();
+        emptyLive = new Audio(mix.live);
+        B.previewLevel(emptyLive);
+        emptyLive.play().catch(() => { if (emptyLive) { emptyLive.pause(); emptyLive.src = ""; emptyLive = null; } b.innerHTML = `${I("play")} Listen live`; B.toast("The station isn't answering right now. Try again in a minute."); });
+        b.innerHTML = `${I("x")} Stop the radio`;
+      } else if (b.dataset.h !== "stop") B.toast("There are no songs on this list right now.");
+    });
+    let emptyLive = null;
+    if (!list.length) { wireEmpty(); B.onLeave(() => { if (emptyLive) { emptyLive.pause(); emptyLive.src = ""; emptyLive = null; } }); }
     if (!list.length && find) { box.innerHTML = `<p class="dim">${got ? "You have every song on this list already, or it isn't out yet. Look again another day." : "Couldn't load this list right now. Try again in a minute."}</p>`; return; }
     if (!list.length) { box.innerHTML = `<p class="dim">${mix.key === "release-radar" ? "No new songs from the artists you play this week. Follow a few artists to get more here." : "Play some more music and new picks show up here next Monday."}</p>`; return; }
     // Ben 2026-11-17: a clear Ask for it button (the heart that used to ask read like a Like)

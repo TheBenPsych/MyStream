@@ -436,7 +436,7 @@
     });
     const keys = (e) => { if (e.key === "Escape" && !r.back()) r.close(); };
     document.addEventListener("keydown", keys);
-    B.onLeave(() => { document.removeEventListener("keydown", keys); document.body.classList.remove("reading"); r.stopAloud(); r.save(); B.cache = {}; });
+    B.onLeave(() => { document.removeEventListener("keydown", keys); document.body.classList.remove("reading"); r.stopAloud(); r.leave(); B.cache = {}; });
   });
 
   // ---------- Send to Kindle (2026-11-21): Tower emails the EPUB to your Kindle's address. EPUB only. ----------
