@@ -65,11 +65,21 @@ class ServerEventListener
 
         private var listenJob: Job? = null
 
+        /**
+         * Bug batch 2 (P3): whenever the listener is stopped on purpose (profile switch, signing in again, the app
+         * going to the background), the live link counts as down. Before, nothing said so, and pages kept trusting
+         * the link as if it had never dropped, so a change made in that gap could take up to 30 minutes to show.
+         */
+        private fun stopListening() {
+            listenJob?.cancel()
+            LiveChanges.linked(false)
+        }
+
         init {
             activity.lifecycle.addObserver(this)
             serverRepository.current.collectLatestIn(activity.lifecycleScope) {
                 Timber.d("New user/server: %s", it)
-                listenJob?.cancel()
+                stopListening()
                 if (it != null) {
                     init(it.server, it.user)
                 }
@@ -113,7 +123,7 @@ class ServerEventListener
 
         fun subscribeToWebSocket() {
             Timber.v("Subscribing to WebSocket")
-            listenJob?.cancel()
+            stopListening()
             listenJob =
                 activity.lifecycleScope.launchDefault {
                     try {
@@ -378,12 +388,12 @@ class ServerEventListener
 
         override fun onPause(owner: LifecycleOwner) {
             Timber.v("Cancelling WebSocket")
-            listenJob?.cancel()
+            stopListening()
         }
 
         override fun onStop(owner: LifecycleOwner) {
             Timber.v("Cancelling WebSocket")
-            listenJob?.cancel()
+            stopListening()
         }
     }
 

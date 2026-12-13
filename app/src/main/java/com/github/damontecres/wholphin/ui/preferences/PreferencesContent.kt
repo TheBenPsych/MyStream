@@ -68,6 +68,7 @@ import com.github.damontecres.wholphin.services.Release
 import com.github.damontecres.wholphin.services.SeerrConnectionStatus
 import com.github.damontecres.wholphin.services.SpeedStats
 import com.github.damontecres.wholphin.services.UpdateChecker
+import com.github.damontecres.wholphin.services.isUpdateFor
 import com.github.damontecres.wholphin.ui.components.ConfirmDialog
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.LoadingSpinner
@@ -185,7 +186,7 @@ fun PreferencesContent(
     val installedVersion = updateVM.currentVersion
     val updateAvailable =
         remember(updateState.release) {
-            updateState.release?.version?.isGreaterThan(installedVersion) ?: false
+            updateState.release?.version?.isUpdateFor(installedVersion) ?: false
         }
 
     // Benflix: the screensaver is TV-only, so its settings are hidden on phones

@@ -13,6 +13,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -617,28 +619,38 @@ class PartyViewModel
             introWarm =
                 viewModelScope.launch {
                     val shows = titles.filter { it.isSeries && it.id !in introsTried }.shuffled()
-                    for (t in shows) {
+                    // Bug batch 2 (P4): three shows at a time. One at a time, a run of shows with no opening song
+                    // saved could use up the whole wait before the first song arrived, and the game gave up.
+                    for (few in shows.chunked(INTRO_AT_ONCE)) {
                         if (introsReady.size >= INTRO_ROUNDS + 2) break
-                        introsTried += t.id
-                        val file = java.io.File(introDir(), "${t.id}.m4a")
-                        val ok =
-                            try {
-                                (file.isFile && file.length() > 8000) ||
-                                    helper.download("/api/scenes/${t.id.toString().replace("-", "")}/intro.m4a", file)
-                            } catch (ex: CancellationException) {
-                                throw ex
-                            } catch (ex: Exception) {
-                                Timber.w(ex, "No opening song for %s", t.name)
-                                false
-                            }
-                        if (ok) introsReady.addLast(t to file)
+                        few
+                            .map { t ->
+                                introsTried += t.id
+                                async {
+                                    val file = java.io.File(introDir(), "${t.id}.m4a")
+                                    val ok =
+                                        try {
+                                            (file.isFile && file.length() > 8000) ||
+                                                helper.download("/api/scenes/${t.id.toString().replace("-", "")}/intro.m4a", file)
+                                        } catch (ex: CancellationException) {
+                                            throw ex
+                                        } catch (ex: Exception) {
+                                            Timber.w(ex, "No opening song for %s", t.name)
+                                            false
+                                        }
+                                    if (ok) t to file else null
+                                }
+                            }.awaitAll()
+                            .filterNotNull()
+                            .forEach { introsReady.addLast(it) }
                     }
                 }
         }
 
         private suspend fun nextIntro(): Pair<PuzzleTitle, java.io.File>? {
             warmIntros()
-            val end = System.currentTimeMillis() + 30_000
+            // Waits while Tower is still working through shows (the loop below stops as soon as it runs out)
+            val end = System.currentTimeMillis() + INTRO_WAIT_MS
             while (introsReady.isEmpty() && System.currentTimeMillis() < end) {
                 if (introWarm?.isActive != true) warmIntros()
                 if (introWarm?.isActive != true && introsReady.isEmpty()) return null
@@ -977,6 +989,8 @@ class PartyViewModel
             private const val CAPTION_MS = 75_000L
             private const val REVEAL_MS = 5_000L
             private const val INTRO_ROUNDS = 10
+            private const val INTRO_AT_ONCE = 3
+            private const val INTRO_WAIT_MS = 90_000L
 
             /** The first few sentences of a plot */
             fun firstSentences(

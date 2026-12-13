@@ -203,7 +203,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   // phones use their own volume buttons)
   B.wireVolume($("#pVol").parentNode, v, "volume");
   let hls = null, info = null, source = null, playSession = null, method = "DirectPlay", stopped = false;
-  let lastTick = 0, uiTimer, pausedTimer, nextShown = false, skipped = new Set();
+  let lastTick = 0, uiTimer, pausedTimer, nextShown = false, upNextBack = null, skipped = new Set();
 
   const msg = (t) => { if (!$("#msg")) return; $("#msg").innerHTML = t ? `<div><div class="spin"></div><div>${esc(t)}</div></div>` : ""; };
   const report = (what, extra) => B.jf("POST", `/Sessions/Playing${what}`, Object.assign({
@@ -708,8 +708,11 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       ${autoNext ? `<div class="cd"><i id="cdBar" style="width:100%"></i></div>` : ""}
       <div class="row"><button class="btn white" id="nPlay">${I("play")} Play now</button><button class="btn" id="nStay">Watch credits</button></div></div>`;
     $("#nPlay").onclick = () => { sessionStorage.setItem("benflix.autoplays", "0"); goNext(n); };
-    $("#nStay").onclick = () => { box.classList.add("hidden"); $("#pl").classList.remove("endscr"); clearInterval(cd); };
+    $("#nStay").onclick = () => { box.classList.add("hidden"); $("#pl").classList.remove("endscr"); clearInterval(cd); upNextBack = null; };
     let left = wait, cd = null;
+    // Bug batch 2 (P2): going back to before the credits (you skipped too far, then pressed left) closes this
+    // screen and stops its countdown. Before, the countdown ran on and the next one started mid-episode.
+    upNextBack = () => { upNextBack = null; clearInterval(cd); box.classList.add("hidden"); $("#pl").classList.remove("endscr"); nextShown = false; };
     if (autoNext) {
       requestAnimationFrame(() => { const b = $("#cdBar"); if (b) { b.style.transition = `width ${wait}s linear`; b.style.width = "0%"; } });
       cd = setInterval(() => { if (v.paused) return; if (--left <= 0) { clearInterval(cd); sessionStorage.setItem("benflix.autoplays", String(autoplayCount + 1)); goNext(n); } }, 1000);
@@ -768,6 +771,8 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     // Ben 2026-12-10: with a scene after the credits, Up next waits for the end of the video (the end of the
     // video then plays the next one, like the TV and phone) instead of counting down over that scene
     if (!nextShown && T > 60 && ((outro && t >= outro.start && !sceneAfter(outro, T)) || (!outro && T - t < (isEp ? 25 : 60)))) showUpNext();
+    // (2 seconds of slack, so a tiny step back at the very start of the credits doesn't flick the screen away)
+    else if (upNextBack && T > 60 && (outro ? t < outro.start - 2 : T - t > (isEp ? 25 : 60) + 2)) upNextBack();
   });
   // A scene after the credits kept Up next back, so with autoplay off it shows now instead of leaving
   v.addEventListener("ended", async () => { if (away()) return B.dropKept(); const n = await findNext(); if (n && autoNext) goNext(n); else if (n && !nextShown) showUpNext(); else leave(); });
