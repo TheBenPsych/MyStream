@@ -122,8 +122,13 @@ class SearchViewModel
             }
             viewModelScope.launch(WholphinDispatchers.IO) {
                 try {
-                    val movies = doorData.top10(userId, BaseItemKind.MOVIE, emptySet(), anime = false)
-                    val shows = doorData.top10(userId, BaseItemKind.SERIES, emptySet(), anime = false)
+                    // 12D: both asked at the same time (the shows used to wait for the movies)
+                    val (movies, shows) =
+                        kotlinx.coroutines.coroutineScope {
+                            val m = async { doorData.top10(userId, BaseItemKind.MOVIE, emptySet(), anime = false) }
+                            val t = async { doorData.top10(userId, BaseItemKind.SERIES, emptySet(), anime = false) }
+                            m.await() to t.await()
+                        }
                     // Movies and shows take turns, so both are in the row
                     val items =
                         (0 until maxOf(movies.size, shows.size))

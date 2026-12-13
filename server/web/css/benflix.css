@@ -4064,3 +4064,8 @@ html.calm:not(.kids) .strip > .poster.see:hover, html.calm:not(.kids) .strip > .
   html.th-glass.calm:not(.kids) .ptabs a:not(.on):not(:focus-visible), html.th-glass.calm:not(.kids) .btn:not(.white):not(.red):not(.ghost):not(:hover):not(:focus-visible), html.th-glass.calm:not(.kids) .circle:not(.white):not(:hover):not(:focus-visible) {
     background: var(--glass-thick); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.25); }
 }
+
+/* Speed batch 12 (12B, Ben 2026-12-12): rows that are off screen are skipped by the browser (no layout, no paint)
+   until you scroll near them. Each keeps the height it last had (a usual row's height before it was ever shown), so
+   the page's length and the scroll bar stay put. Rings and arrows already live inside the row, so nothing is cut. */
+.rows > .rowx { content-visibility: auto; contain-intrinsic-size: auto 308px; }

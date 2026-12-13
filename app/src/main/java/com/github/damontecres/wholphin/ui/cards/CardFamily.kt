@@ -166,23 +166,39 @@ fun CardPicture(
     var failed by remember(model) { mutableStateOf(false) }
     val request = rememberFadeIn(model)
     val context = LocalContext.current
-    val preview =
-        remember(blurHash) {
-            blurHash
-                ?.takeUnless {
-                    com.github.damontecres.wholphin.services.LiteMode
-                        .isOn(context)
-                }?.let {
-                    com.github.damontecres.wholphin.ui.util.BlurHash
-                        .decode(it)
-                        ?.asImageBitmap()
-                }
+    // Speed batch 12 (12A): the blurry preview is worked out off the drawing thread, only while the real picture is
+    // still on its way (a cover already in memory never needs one), and it is dropped once the picture has faded in,
+    // so a loaded cover is painted once instead of twice.
+    var loaded by remember(model) { mutableStateOf(false) }
+    var settled by remember(model) { mutableStateOf(false) }
+    var preview by remember(blurHash) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    val previewsOn =
+        remember {
+            !com.github.damontecres.wholphin.services.LiteMode
+                .isOn(context)
         }
+    androidx.compose.runtime.LaunchedEffect(blurHash, loaded) {
+        if (blurHash == null || !previewsOn || loaded || preview != null) return@LaunchedEffect
+        val made =
+            kotlinx.coroutines.withContext(com.github.damontecres.wholphin.util.WholphinDispatchers.Default) {
+                com.github.damontecres.wholphin.ui.util.BlurHash
+                    .decode(blurHash)
+                    ?.asImageBitmap()
+            }
+        if (!loaded) preview = made
+    }
+    androidx.compose.runtime.LaunchedEffect(loaded) {
+        if (!loaded) return@LaunchedEffect
+        kotlinx.coroutines.delay(CARD_FADE_MS + 50L)
+        settled = true
+        preview = null
+    }
     Box(modifier.background(BenflixColors.Raised)) {
         // drawn under the poster, which fades in over it
-        if (preview != null && request != null && !failed) {
+        val blurry = preview
+        if (blurry != null && request != null && !failed && !settled) {
             androidx.compose.foundation.Image(
-                bitmap = preview,
+                bitmap = blurry,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -198,6 +214,7 @@ fun CardPicture(
                 contentScale = contentScale,
                 onError = { failed = true },
                 onSuccess = {
+                    loaded = true
                     onSuccess?.invoke(it)
                     onReady?.invoke()
                 },
