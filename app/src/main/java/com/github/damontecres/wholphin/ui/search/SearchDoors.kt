@@ -349,7 +349,7 @@ fun SearchDoorResults(
                     // side, in the order they came out, so a film series shows whole. With nothing owned the Ask
                     // for it row is already first, so there's no Best matches row then.
                     SearchDoor.BEST -> {
-                        val owned = library[SearchDoor.BEST].orEmpty().map { ResultLine.Item(it) }
+                        val owned: List<ResultLine> = library[SearchDoor.BEST].orEmpty().map { ResultLine.Item(it) }
                         val close =
                             askTitles
                                 .filter { it.item.type != SeerrItemType.PERSON && closeness(it.title, query) < 2 }
@@ -362,20 +362,34 @@ fun SearchDoorResults(
                         if (owned.isEmpty() || mixed.size < 2) emptyList() else mixed
                     }
 
-                    SearchDoor.GAMES -> games.map { ResultLine.Game(it) }
+                    SearchDoor.GAMES -> {
+                        games.map { ResultLine.Game(it) }
+                    }
 
-                    SearchDoor.BOOKS -> if (kids) emptyList() else books.map { ResultLine.Book(it) }
+                    SearchDoor.BOOKS -> {
+                        if (kids) emptyList() else books.map { ResultLine.Book(it) }
+                    }
 
                     // Ben 2026-11-18: movies and shows to ask for get their own row, above songs and albums
-                    SearchDoor.ASK -> askTitles.map { ResultLine.Ask(it) }
+                    SearchDoor.ASK -> {
+                        askTitles.map { ResultLine.Ask(it) }
+                    }
 
-                    SearchDoor.ASK_MUSIC -> askMusic.map { ResultLine.Ask(it) }
+                    SearchDoor.ASK_MUSIC -> {
+                        askMusic.map { ResultLine.Ask(it) }
+                    }
 
-                    SearchDoor.ASK_BOOKS -> readAsk.filter { !it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+                    SearchDoor.ASK_BOOKS -> {
+                        readAsk.filter { !it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+                    }
 
-                    SearchDoor.ASK_MANGA -> readAsk.filter { it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+                    SearchDoor.ASK_MANGA -> {
+                        readAsk.filter { it.manga }.map { ResultLine.Ask(AskEntry.Read(it)) }
+                    }
 
-                    else -> library[door].orEmpty().map { ResultLine.Item(it) }
+                    else -> {
+                        library[door].orEmpty().map { ResultLine.Item(it) }
+                    }
                 }
             }
         }

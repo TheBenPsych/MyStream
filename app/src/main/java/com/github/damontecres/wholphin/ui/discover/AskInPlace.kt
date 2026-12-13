@@ -62,8 +62,7 @@ internal fun DiscoverItem.askFacts(): String =
     ).joinToString(" · ")
 
 /** Whether this title can still be asked for (not asked, not coming, not here) */
-internal fun DiscoverItem.canAskFor(): Boolean =
-    availability == SeerrAvailability.UNKNOWN || availability == SeerrAvailability.DELETED
+internal fun DiscoverItem.canAskFor(): Boolean = availability == SeerrAvailability.UNKNOWN || availability == SeerrAvailability.DELETED
 
 /** TV: the ask panel on the right. Made for the weak TCL: one flat colour, nothing blurred or animated. */
 @Composable
