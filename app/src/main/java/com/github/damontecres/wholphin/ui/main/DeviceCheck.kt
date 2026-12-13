@@ -438,6 +438,8 @@ class DeviceCheckViewModel
             val slow: Int,
             val worstMs: Long,
             val seconds: Float,
+            /** Counted from Android's whole-frame report (graphics chip included), not just the app's drawing step */
+            val wholeFrame: Boolean = false,
         ) {
             val fps: Int get() = if (seconds > 0f) (frames / seconds).toInt() else 0
         }
@@ -486,7 +488,8 @@ class DeviceCheckViewModel
                     "glass: ${glass.frames} frames in ${"%.1f".format(
                         Locale.US,
                         glass.seconds,
-                    )} s, ${glass.slow} late, worst ${glass.worstMs} ms",
+                    )} s, ${glass.slow} late, worst ${glass.worstMs} ms | " +
+                    if (calm.wholeFrame && glass.wholeFrame) "whole frames timed" else "app drawing step only",
             )
         }
 
@@ -521,11 +524,25 @@ class DeviceCheckViewModel
                         Choreographer.getInstance().postFrameCallback(this)
                     }
                 }
-            withContext(WholphinDispatchers.Main) { Choreographer.getInstance().postFrameCallback(cb) }
+            withContext(WholphinDispatchers.Main) {
+                LookFrames.start(lateMs)
+                Choreographer.getInstance().postFrameCallback(cb)
+            }
             delay(LOOK_RUN_MS)
-            withContext(WholphinDispatchers.Main) { counting = false }
+            // Bug batch 1 (N6): the count above only sees the app's own drawing step. The Glass look's extra work is
+            // done after it, by the TV's graphics chip, so Android's own frame report (which times the whole frame,
+            // chip included) is used wherever the TV has it (Android 7 and newer).
+            val whole =
+                withContext(WholphinDispatchers.Main) {
+                    counting = false
+                    LookFrames.stop()
+                }
             val seconds = (SystemClock.uptimeMillis() - began) / 1000f
-            return LookRun(frames, slow, worst, seconds)
+            return if (whole.frames >= 10) {
+                LookRun(whole.frames, whole.slow, whole.worstMs, seconds, wholeFrame = true)
+            } else {
+                LookRun(frames, slow, worst, seconds)
+            }
         }
 
         // ------------------------------------------------------------------------------------------- this device
@@ -2056,3 +2073,42 @@ private fun size(bytes: Long): String =
         bytes >= 1_000_000_000 -> "%.1f GB".format(Locale.US, bytes / 1e9)
         else -> "${bytes / 1_000_000} MB"
     }
+
+/**
+ * Menu smoothness check (bug batch 1, N6): whole-frame times from Android's own frame report, while the test scene
+ * moves. The scene ([LookFrameReport] in the panel) hands each frame's time in; the check starts and stops the count.
+ * Only touched on the main thread.
+ */
+internal object LookFrames {
+    class Count(
+        val frames: Int,
+        val slow: Int,
+        val worstMs: Long,
+    )
+
+    private var on = false
+    private var lateMs = 0f
+    private var frames = 0
+    private var slow = 0
+    private var worstMs = 0L
+
+    fun start(lateMs: Float) {
+        this.lateMs = lateMs
+        frames = 0
+        slow = 0
+        worstMs = 0L
+        on = true
+    }
+
+    fun frame(totalMs: Long) {
+        if (!on) return
+        frames++
+        if (totalMs > lateMs) slow++
+        if (totalMs > worstMs) worstMs = totalMs
+    }
+
+    fun stop(): Count {
+        on = false
+        return Count(frames, slow, worstMs)
+    }
+}

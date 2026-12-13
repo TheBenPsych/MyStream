@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -300,12 +301,18 @@ fun QuickMenuDialog(
     onInfo: () -> Unit,
     /** Null where there's no list to hide it from (Search) */
     onHide: (() -> Unit)?,
+    /** The show's seasons are being fetched for the season picker (TV panel only; bug batch 1, N4) */
+    busy: Boolean = false,
 ) {
-    val canAsk = item.canAskFor()
+    // Bug batch 1 (N7): a title Ben couldn't find can't be asked for again, and the panel says so
+    val cantFindKeys by com.github.damontecres.wholphin.services.CantFindBlocked.keys
+        .collectAsState()
+    val cantFind = item.requestKey() in cantFindKeys
+    val canAsk = item.canAskFor() && !cantFind
     val isTv = rememberIsTv()
     // Find it or ask for it (Ben 2026-12-12): a TV gets the panel on the right, in every theme
     if (isTv) {
-        AskSidePanel(item, canAsk, onDismiss, onAsk, onInfo, onHide)
+        AskSidePanel(item, canAsk, onDismiss, onAsk, onInfo, onHide, busy = busy, cantFind = cantFind)
         return
     }
     if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm || onHide == null) {

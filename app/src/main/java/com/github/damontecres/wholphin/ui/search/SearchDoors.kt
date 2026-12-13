@@ -162,7 +162,9 @@ private sealed interface AskEntry {
     data class Title(
         val item: DiscoverItem,
     ) : AskEntry {
-        override val key get() = "a-${item.id}"
+        // Movies and shows are numbered apart, so the kind is part of the name (bug batch 1, N1: a movie and a show with
+        // the same number in one search closed Glowfin)
+        override val key get() = "a-${item.type.name}-${item.id}"
         override val title get() = item.title.orEmpty()
     }
 
@@ -475,7 +477,7 @@ fun SearchDoorResults(
             onDismiss = { askItem = null },
             // More info: the full page, with Back landing on this cover again
             onInfo = {
-                onOpened("a-${it.id}")
+                onOpened("a-${it.type.name}-${it.id}")
                 onClickAsk(it)
             },
             onAsked = { askedHere = it },
@@ -895,11 +897,14 @@ private fun requestsWordFor(line: ResultLine): String? {
 private val ASK_LABEL = RqLabel("Ask", ASK_YELLOW)
 
 /** The label on a cover that isn't on Glowfin: Ask, or where its ask has got to (null for everything else) */
-private fun askLabelFor(line: ResultLine): RqLabel? {
+private fun askLabelFor(
+    line: ResultLine,
+    cantFind: Set<String>,
+): RqLabel? {
     if (line !is ResultLine.Ask) return null
     return when (val e = line.entry) {
         is AskEntry.Title -> {
-            e.item.rqLabel(cantFind = false)
+            e.item.rqLabel(cantFind = e.item.requestKey() in cantFind)
                 ?: if (e.item.availability == SeerrAvailability.PARTIALLY_AVAILABLE) RqLabels.someHere else ASK_LABEL
         }
 
@@ -1089,7 +1094,10 @@ private fun ResultPosterCard(
                 }
                 // Find it or ask for it (Ben 2026-12-12): anything that isn't on Glowfin carries the same word labels as
                 // Requests (Ask, Asked, Coming, Out Dec 18), top left, in Search too
-                val askLabel = askLabelFor(line)
+                // Bug batch 1 (N7): a title Ben couldn't find says so here too, not "Ask"
+                val cantFindKeys by com.github.damontecres.wholphin.services.CantFindBlocked.keys
+                    .collectAsState()
+                val askLabel = askLabelFor(line, cantFindKeys)
                 val requestsWord = if (askLabel == null) requestsWordFor(line) else null
                 if (askLabel != null) {
                     RqCoverLabel(askLabel, Modifier.align(Alignment.TopStart).padding(5.dp))

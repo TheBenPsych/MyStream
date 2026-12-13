@@ -534,6 +534,7 @@ private fun LookScrollTest(
     glass: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    LookFrameReport()
     val rowState = rememberLazyListState()
     LaunchedEffect(glass) {
         rowState.scrollToItem(0)
@@ -629,3 +630,36 @@ private fun LookScrollTest(
 private const val TEST_TILES = 60
 private val TEST_COLOURS =
     listOf(Color(0xFF2B4A6F), Color(0xFF6F3B2B), Color(0xFF2F5D3A), Color(0xFF5B2F6B), Color(0xFF7A6326), Color(0xFF29595E))
+
+/**
+ * Bug batch 1 (N6): hands Android's own time for each whole frame (the graphics chip's work included) to
+ * [LookFrames] while the test scene is on screen. Android 7 and newer; older TVs keep the simple count.
+ */
+@Composable
+private fun LookFrameReport() {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) LookFrameReport24()
+}
+
+@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.N)
+@Composable
+private fun LookFrameReport24() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val activity = androidx.activity.compose.LocalActivity.current
+    DisposableEffect(view, activity) {
+        // A pop-up draws in its own window
+        val window =
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: activity?.window
+        val listener =
+            android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+                LookFrames.frame(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000)
+            }
+        val added =
+            window != null &&
+                runCatching {
+                    window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+                }.isSuccess
+        onDispose {
+            if (added) runCatching { window?.removeOnFrameMetricsAvailableListener(listener) }
+        }
+    }
+}

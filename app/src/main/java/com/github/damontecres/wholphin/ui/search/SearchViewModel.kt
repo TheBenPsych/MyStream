@@ -89,6 +89,7 @@ class SearchViewModel
         private val music: com.github.damontecres.wholphin.services.BenflixMusic,
         private val bookShelf: com.github.damontecres.wholphin.services.BenflixBooks,
         private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
+        private val cantFind: com.github.damontecres.wholphin.services.BenflixCantFind,
     ) : ViewModel(),
         ContextMenuProvider {
         /** Benflix: recent searches are kept per account */
@@ -116,7 +117,9 @@ class SearchViewModel
             if (popularAsked || KidsMode.isActive) return
             popularAsked = true
             val userId = serverRepository.currentUser?.id ?: return
-            doorData.keptList(POPULAR_KEY)?.let {
+            // Kept per person (bug batch 1, N2: after a profile switch the row was the last person's for 10 minutes)
+            val key = "$userId-${KidsMode.level}-$POPULAR_KEY"
+            doorData.keptList(key)?.let {
                 _popular.value = it.items
                 return
             }
@@ -130,7 +133,7 @@ class SearchViewModel
                             .flatMap { listOfNotNull(movies.getOrNull(it), shows.getOrNull(it)) }
                             .distinctBy { it.id }
                             .take(POPULAR_MAX)
-                    doorData.keepList(POPULAR_KEY, items)
+                    doorData.keepList(key, items)
                     _popular.value = items
                 } catch (ex: CancellationException) {
                     throw ex
@@ -890,6 +893,17 @@ class SearchViewModel
                         // 2026-12-12): what's really on Glowfin comes from Tower's own list too, since Seerr often
                         // runs behind and offered titles you already have.
                         var failed = false
+                        // Bug batch 1 (N7): Search knows what Ben couldn't find without Requests being opened first
+                        // (the list looks itself up at most every few minutes)
+                        viewModelScope.launch(WholphinDispatchers.IO) {
+                            try {
+                                cantFind.refresh()
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (ex: Exception) {
+                                Timber.v(ex, "Search: couldn't load the Couldn't find it list")
+                            }
+                        }
                         val results =
                             try {
                                 val owned =
