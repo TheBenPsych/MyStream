@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -42,16 +43,58 @@ class BenflixLibraryTmdb
         private val helper: GameLibraryClient,
     ) {
         private val lock = Mutex()
+
+        @Volatile
         private var cached: Pair<Long, Map<String, UUID>>? = null
 
-        /** Looked up again after 2 minutes (Tower keeps the list ready, so asking is quick) */
-        suspend fun keys(): Map<String, UUID> =
-            lock.withLock {
-                cached?.takeIf { System.currentTimeMillis() - it.first < 2 * 60_000 }?.let { return@withLock it.second }
+        /** Whose list [cached] is: another profile (Kids, library limits) never gets it */
+        @Volatile
+        private var cachedFor: UUID? = null
+
+        @Volatile
+        private var refreshing = false
+
+        /**
+         * Looked up again after 2 minutes. Deeper performance check 2026-12-12 (Y7): a list up to half an hour old is
+         * handed over at once and a fresh one is fetched behind it, so Requests, the Ask for rows and Search no
+         * longer wait on it each time 2 minutes have passed.
+         */
+        suspend fun keys(): Map<String, UUID> {
+            val now = System.currentTimeMillis()
+            val me = serverRepository.currentUser?.id
+            if (cachedFor != me) {
+                cached = null
+                cachedFor = me
+            }
+            val kept = cached
+            if (kept != null && now - kept.first < FRESH_MS) return kept.second
+            if (kept != null && now - kept.first < STALE_OK_MS) {
+                if (!refreshing) {
+                    refreshing = true
+                    background.launch {
+                        try {
+                            lock.withLock {
+                                val found = load()
+                                if (found != null && cachedFor == me) cached = System.currentTimeMillis() to found
+                            }
+                        } catch (ex: Exception) {
+                            Timber.v(ex, "Could not refresh what's on Glowfin")
+                        } finally {
+                            refreshing = false
+                        }
+                    }
+                }
+                return kept.second
+            }
+            return lock.withLock {
+                cached?.takeIf { System.currentTimeMillis() - it.first < FRESH_MS }?.let { return@withLock it.second }
                 val found = load() ?: return@withLock cached?.second ?: emptyMap()
                 cached = System.currentTimeMillis() to found
                 found
             }
+        }
+
+        private val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
         /**
          * Glowfin (S2): MyAnimeList / AniList numbers of the anime that are here, from Tower's one list:
@@ -212,3 +255,6 @@ class BenflixLibraryTmdb
                 }
             }
     }
+
+private const val FRESH_MS = 2 * 60_000L
+private const val STALE_OK_MS = 30 * 60_000L

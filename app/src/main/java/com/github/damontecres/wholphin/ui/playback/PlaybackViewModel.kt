@@ -364,33 +364,14 @@ class PlaybackViewModel
             // Glowfin: make a brand new player even when the kind of player stays the same (see PlaybackStuck)
             force: Boolean = false,
         ) {
-            val softwareDecoding =
-                !preferences.appPreferences.playbackPreferences.mpvOptions.enableHardwareDecoding
             val requestBackend =
                 (destination as? Destination.Playback)?.backend
                     ?: preferences.appPreferences.playbackPreferences.playerBackend
-            val playerBackend =
-                when (requestBackend) {
-                    PlayerBackend.UNRECOGNIZED,
-                    PlayerBackend.EXO_PLAYER,
-                    -> PlayerBackend.EXO_PLAYER
-
-                    PlayerBackend.MPV -> PlayerBackend.MPV
-
-                    PlayerBackend.PREFER_MPV -> if (isHdr || (is4k && softwareDecoding)) PlayerBackend.EXO_PLAYER else PlayerBackend.MPV
-
-                    PlayerBackend.EXTERNAL_PLAYER -> throw IllegalStateException("Cannot use this for external playback")
-                }.let { chosen ->
-                    // Benflix (opt-in): anime-style ASS/SSA subtitles look right in MPV
-                    val autoMpv =
-                        chosen == PlayerBackend.EXO_PLAYER &&
-                            styledSubs &&
-                            !isHdr &&
-                            (destination as? Destination.Playback)?.backend == null &&
-                            preferences.appPreferences.benflixPreferences.autoMpvStyledSubs
-                    autoMpvActive = autoMpv
-                    if (autoMpv) PlayerBackend.MPV else chosen
-                }
+            // Y3 (Ben 2026-12-12): the MPV player left the app (it was over half of every update's size), so a
+            // device still set to MPV, or to MPV for styled subtitles, plays with the main player
+            if (requestBackend == PlayerBackend.EXTERNAL_PLAYER) throw IllegalStateException("Cannot use this for external playback")
+            val playerBackend = PlayerBackend.EXO_PLAYER
+            autoMpvActive = false
 
             Timber.d("Selected backend: %s", playerBackend)
             if (force || currentPlayer.value?.backend != playerBackend) {
@@ -773,6 +754,7 @@ class PlaybackViewModel
                                 duration,
                                 trickplayInfo,
                                 mediaSource.id?.toUUIDOrNull(),
+                                item.id,
                             )
                         }
                     }

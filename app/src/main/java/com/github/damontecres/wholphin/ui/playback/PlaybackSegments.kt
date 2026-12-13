@@ -5,8 +5,9 @@ import android.os.Build
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.Util
 import coil3.imageLoader
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
-import coil3.size.Size
+import com.github.damontecres.wholphin.services.isReleased
 import com.github.damontecres.wholphin.ui.launchDefault
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.seekBack
@@ -34,25 +35,70 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * Fetches the seek bar's preview sheets ahead of time.
+ *
+ * Deeper performance check 2026-12-12 (Y2): this used to line up every sheet of the whole video the moment Play
+ * was pressed, before the video itself was asked for, and unpacked each one at full size into memory (about 23 MB
+ * a sheet, 8 sheets for a 2 hour movie) only to throw most away again. On a TV with little memory that was a burst
+ * of work right when the video was trying to start, and it pushed the posters out of memory. Now it waits until the
+ * video is really playing, then fetches one sheet at a time, starting with the part being watched, and only saves
+ * them to storage (the seek bar unpacks the one sheet it shows).
+ */
 internal suspend fun PlaybackViewModel.prefetchTrickplay(
     duration: Duration,
     trickplayInfo: TrickplayInfo,
     mediaSourceId: UUID?,
+    forItem: UUID,
 ) {
     val tilesPerImage = trickplayInfo.tileWidth * trickplayInfo.tileHeight
+    if (tilesPerImage <= 0 || trickplayInfo.interval <= 0) return
     val totalCount =
         (duration.inWholeMilliseconds / trickplayInfo.interval).toInt() / tilesPerImage + 1
-    (0..<totalCount).forEach {
-        val url = getTrickplayUrl(it, trickplayInfo, mediaSourceId)
-        context.imageLoader.enqueue(
-            ImageRequest
-                .Builder(context)
-                .data(url)
-                .size(Size.ORIGINAL)
-                .build(),
-        )
+    // Wait for the picture: nothing competes with the video while it starts
+    var waited = 0L
+    while (true) {
+        delay(TRICKPLAY_LOOK_MS)
+        waited += TRICKPLAY_LOOK_MS
+        if (this.itemId != forItem) return
+        val playing = withContext(WholphinDispatchers.Main) { runCatching { !player.isReleased && player.isPlaying }.getOrDefault(false) }
+        if (playing || waited >= TRICKPLAY_MAX_WAIT_MS) break
+    }
+    delay(TRICKPLAY_SETTLE_MS)
+    val positionMs =
+        withContext(WholphinDispatchers.Main) { runCatching { if (player.isReleased) 0L else player.currentPosition }.getOrDefault(0L) }
+    val here = ((positionMs / trickplayInfo.interval).toInt() / tilesPerImage).coerceIn(0, totalCount - 1)
+    trickplayOrder(here, totalCount).forEach { index ->
+        if (this.itemId != forItem) return
+        val url = getTrickplayUrl(index, trickplayInfo, mediaSourceId)
+        try {
+            context.imageLoader.execute(
+                ImageRequest
+                    .Builder(context)
+                    .data(url)
+                    // A tiny unpack: the sheet is saved to storage, but never held in memory at full size
+                    .size(TRICKPLAY_WARM_PX)
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .build(),
+            )
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Timber.v(ex, "Couldn't fetch a seek preview sheet ahead of time")
+        }
     }
 }
+
+/** The sheet being watched first, then the ones after it, then the ones before it (nearest first) */
+internal fun trickplayOrder(
+    here: Int,
+    total: Int,
+): List<Int> = (here until total) + (here - 1 downTo 0)
+
+private const val TRICKPLAY_LOOK_MS = 1_000L
+private const val TRICKPLAY_MAX_WAIT_MS = 60_000L
+private const val TRICKPLAY_SETTLE_MS = 4_000L
+private const val TRICKPLAY_WARM_PX = 16
 
 /**
  * Cancels listening for segments and clears current segment state
