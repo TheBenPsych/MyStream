@@ -19,6 +19,7 @@ import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -153,16 +154,41 @@ internal fun PlaybackViewModel.watchForMovieNext(item: BaseItem) {
                     Timber.v(ex, "Couldn't find a movie to watch next")
                     null
                 } ?: return@launchIO
-            while (isActive) {
-                delay(3_000L)
-                val (position, duration) = onMain { player.currentPosition to player.duration }
-                if (duration > 0 && (outroReached || duration - position <= MOVIE_NEXT_NOTICE_MS)) {
-                    mutableState.update { it.copy(movieNext = pick) }
+            delay(3_000L)
+            offerMovieNext(pick)
+        }
+}
+
+/**
+ * Shows the Watch next card for [pick] once the credits start (or the last few minutes do), and keeps watching.
+ * Bug batch 4 (V1): rewinding back out of the credits takes the card away and stops its countdown, and it comes
+ * back when the credits start again. Before, the card stayed for good, so its 20 second countdown started the
+ * next movie while the ending was being watched again. Ends when the card is answered (Back, or played).
+ */
+internal suspend fun PlaybackViewModel.offerMovieNext(pick: BaseItem) {
+    while (currentCoroutineContext().isActive) {
+        val (position, duration) = onMain { player.currentPosition to player.duration }
+        if (duration > 0 && (outroReached || duration - position <= MOVIE_NEXT_NOTICE_MS)) {
+            mutableState.update { it.copy(nextUp = null, movieNext = pick) }
+            val shownAt = position
+            while (currentCoroutineContext().isActive) {
+                delay(1_000L)
+                // Answered: Back took it away, or it was played
+                if (state.value.movieNext?.id != pick.id) return
+                val now = onMain { player.currentPosition }
+                if (now < shownAt - MOVIE_NEXT_REWIND_MS) {
+                    outroReached = false
+                    mutableState.update { if (it.movieNext?.id == pick.id) it.copy(movieNext = null) else it }
                     break
                 }
             }
         }
+        delay(3_000L)
+    }
 }
+
+/** How far back from where the Watch next card showed counts as "went back to the movie" */
+private const val MOVIE_NEXT_REWIND_MS = 5_000L
 
 /** This show's intro is always skipped (the set can't be asked about null, so movies are checked first) */
 internal fun PlaybackViewModel.alwaysSkipsIntro(): Boolean = currentSeriesId()?.let { it in alwaysSkipIntroSeries } == true
@@ -674,14 +700,14 @@ internal fun PlaybackViewModel.watchForOrderNext(item: BaseItem) {
             } else {
                 orderAskPiece = piece
             }
-            while (isActive) {
-                val (position, duration) = onMain { player.currentPosition to player.duration }
-                if (duration > 0 && (outroReached || duration - position <= MOVIE_NEXT_NOTICE_MS)) break
-                delay(3_000L)
-            }
             if (pick != null) {
-                mutableState.update { it.copy(nextUp = null, movieNext = pick) }
+                offerMovieNext(pick)
             } else {
+                while (isActive) {
+                    val (position, duration) = onMain { player.currentPosition to player.duration }
+                    if (duration > 0 && (outroReached || duration - position <= MOVIE_NEXT_NOTICE_MS)) break
+                    delay(3_000L)
+                }
                 showNotice(
                     PlayerNotice(
                         title = "Next in the watch order: ${piece.title}",

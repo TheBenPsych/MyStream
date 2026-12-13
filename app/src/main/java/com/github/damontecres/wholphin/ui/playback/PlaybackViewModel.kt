@@ -1465,7 +1465,8 @@ class PlaybackViewModel
                                 // ever started from the Up next card's countdown, and Never hides that card, so the
                                 // video ended and nothing happened. Now it starts right away (the Kids limits, bedtime
                                 // and the autoplay time limit still decide, as they do for the card).
-                                shouldAutoPlayNextUp() && BenflixAutoplayChain.allowed() -> {
+                                // (the 3-in-a-row limit is Kids only for episodes, and shouldAutoPlayNextUp checks it)
+                                shouldAutoPlayNextUp() -> {
                                     Timber.v("Never show next up, auto playing %s", nextItem.id)
                                     BenflixAutoplayChain.count++
                                     playNextUp()
