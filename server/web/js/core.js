@@ -490,10 +490,24 @@ B.seriesNextEp = (seriesId) => B.nextEpisode(seriesId)
   .then((ep) => ep || B.get(`/Shows/NextUp?SeriesId=${seriesId}&UserId=${B.uid()}&Limit=1&EnableResumable=true`).then((r) => (r.Items || [])[0]).catch(() => null))
   .then((ep) => ep || B.get(`/Shows/${seriesId}/Episodes?UserId=${B.uid()}&Limit=1`).then((x) => (x.Items || [])[0]).catch(() => null));
 B.cache = {};
-B.cached = async (key, ms, fn) => {
+// Speed batch 14 (14B): rows that needed the same list at the same moment (the libraries, the anime titles, the
+// what-is-on-Glowfin list) each made their own ask, because an answer was only shared once it was back. An ask
+// that is still on its way is now shared too. (Per B.cache box, so picking another profile starts clean.)
+const cacheBusy = new WeakMap();
+B.cached = (key, ms, fn) => {
   const box = B.cache;
   const c = box[key];
-  if (c && Date.now() - c.t < ms) return c.v;
+  if (c && Date.now() - c.t < ms) return Promise.resolve(c.v);
+  let busy = cacheBusy.get(box);
+  if (!busy) { busy = {}; cacheBusy.set(box, busy); }
+  if (busy[key]) return busy[key];
+  const p = cachedFetch(box, key, c, fn);
+  busy[key] = p;
+  const done = () => { if (busy[key] === p) delete busy[key]; };
+  p.then(done, done);
+  return p;
+};
+const cachedFetch = async (box, key, c, fn) => {
   let v;
   try {
     v = await fn();
@@ -519,11 +533,21 @@ B.keptRead = (key) => {
   if (!k) return null;
   try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; }
 };
+// Speed batch 14 (14C): the copy used to be written the instant each answer landed, which is the instant the page
+// is drawing that row (ten or more within a second on Home). It's now written when the browser has a quiet moment.
+// (14A) A list of thousands of titles is over the size limit anyway, so it isn't turned into text just to find out.
 B.keptWrite = (key, v) => {
   const k = keptKey(key);
   if (!k || v == null) return;
+  if (Array.isArray(v) && v.length > 1500) return;
+  const t = Date.now();
+  const run = () => keptWriteNow(k, t, v);
+  if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 300);
+};
+const keptWriteNow = (k, t, v) => {
   try {
-    const text = JSON.stringify({ t: Date.now(), v });
+    const text = JSON.stringify({ t, v });
     if (text.length > 300000) return;
     localStorage.setItem(k, text);
     const list = keptList().filter((x) => x !== k);
