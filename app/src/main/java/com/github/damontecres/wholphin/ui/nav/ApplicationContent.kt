@@ -69,6 +69,9 @@ fun ApplicationContent(
     Box(
         modifier = modifier,
     ) {
+        // Glass theme (Ben 2026-12-12): the soft colour behind every page (TV only, never in Lite mode)
+        com.github.damontecres.wholphin.ui.theme
+            .GlassBackdrop()
         // Benflix redesign: no coloured glow anywhere (the calm dark tray); pictures only.
         // Only "none" turns the pictures off.
         val backdropStyle =

@@ -2,12 +2,11 @@ package com.github.damontecres.wholphin.ui.theme
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -15,9 +14,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,86 +82,163 @@ object Glowfin {
 fun Modifier.glowFocus(
     shape: Shape = BenflixShapes.Card,
     spread: Dp = 12.dp,
-): Modifier =
-    composed {
-        var focused by remember { mutableStateOf(false) }
-        val context = LocalContext.current
-        // A theme may grow the one lit card a little (Classic). One cheap resize, and never in lite mode.
-        val grow = if (remember { LiteMode.isOn(context) }) 1f else GlowfinTheme.pieces.grow
-        this
-            .onFocusChanged { focused = it.hasFocus }
-            .then(
-                if (grow != 1f) {
-                    Modifier.graphicsLayer {
-                        val scale = if (focused) grow else 1f
-                        scaleX = scale
-                        scaleY = scale
-                    }
-                } else {
-                    Modifier
-                },
-            ).drawWithCache {
-                val ringPx = FocusRingWidth.toPx()
-                val haloPx = minOf(spread.toPx(), HALO_MAX.toPx())
-                val steps = GLOW_STEPS
-                val stroke = haloPx / steps + 1f
-                // Calm C2: the ring sits past the black gap
-                val gapPx = if (GlowfinTheme.calm && !KidsLook.on) CalmRingGap.toPx() * 2f else 0f
-                val ring = shape.createOutline(Size(size.width + ringPx + gapPx, size.height + ringPx + gapPx), layoutDirection, this)
-                val framePx = FRAME_WIDTH.toPx()
-                val frame = shape.createOutline(Size(size.width - framePx, size.height - framePx), layoutDirection, this)
-                // Glass (Ben 2026-12-07): the shine across the lit card's top corner, painted inside its own shape
-                val inside = shape.createOutline(size, layoutDirection, this)
-                val shine =
-                    Brush.linearGradient(
-                        0f to GlassPieces.Shine,
-                        GlassPieces.SHINE_END to Color.Transparent,
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height),
-                    )
-                val outlines: List<Pair<Float, Outline>> =
-                    (1..steps).map { i ->
-                        val out = ringPx + haloPx * i / steps
-                        out to shape.createOutline(Size(size.width + out * 2, size.height + out * 2), layoutDirection, this)
-                    }
-                onDrawWithContent {
-                    val kids = KidsLook.on
-                    val look = GlowfinTheme.look
-                    if (focused && !kids && look.calm) calmShadow(this, shape, layoutDirection)
-                    drawContent()
-                    val frameColor = if (kids) null else look.frame
-                    if (!focused && frameColor != null) {
-                        // A theme's resting frame (Slate), drawn just inside the card's edge
-                        translate(framePx / 2f, framePx / 2f) {
-                            drawOutline(frame, frameColor, style = Stroke(width = framePx))
-                        }
-                    }
-                    if (focused && !kids && look.glass) drawOutline(inside, shine)
-                    if (focused) {
-                        // Calm C1: calm Kids gets just the white ring, no glow
-                        if ((kids && !KidsLook.calmKids) || look.halo) {
-                            val halo = BenflixColors.Focus
-                            outlines.forEachIndexed { index, (out, outline) ->
-                                val a = GLOW_ALPHA * (1f - index.toFloat() / steps)
-                                translate(-out, -out) {
-                                    drawOutline(outline, halo.copy(alpha = a), style = Stroke(width = stroke))
-                                }
-                            }
-                        }
-                        val edge = if (kids) null else look.edge
-                        if (edge != null) {
-                            // A theme's hard edge (Neon): two plain bars just outside the ring, right and bottom
-                            val far = EDGE_WIDTH.toPx()
-                            drawRect(edge, topLeft = Offset(size.width + ringPx, far), size = Size(far, size.height + ringPx))
-                            drawRect(edge, topLeft = Offset(far, size.height + ringPx), size = Size(size.width + ringPx, far))
-                        }
-                        translate(-(ringPx + gapPx) / 2f, -(ringPx + gapPx) / 2f) {
-                            drawOutline(ring, BenflixColors.Outline, style = Stroke(width = ringPx))
-                        }
-                    }
+): Modifier = this then GlowFocusElement(shape, spread)
+
+/*
+ * Speed (Ben 2026-12-12, P3 + P4, every theme): this used to be an older-style "composed" modifier that built a little
+ * piece of the page for every card, and every card that appeared worked out all its highlight shapes (four glow rings,
+ * the white ring, a frame and the shine) although only one card is ever lit. Now it is one light node per card, the
+ * highlight shapes are made only for the lit card, and the small lift some themes give the lit card is a plain
+ * resize while drawing instead of a separate layer per card. It looks exactly the same.
+ */
+private data class GlowFocusElement(
+    val shape: Shape,
+    val spread: Dp,
+) : ModifierNodeElement<GlowFocusNode>() {
+    override fun create() = GlowFocusNode(shape, spread)
+
+    override fun update(node: GlowFocusNode) = node.update(shape, spread)
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "glowFocus"
+        properties["shape"] = shape
+        properties["spread"] = spread
+    }
+}
+
+/** The lit card's highlight shapes, kept until its size, gap or shape changes */
+private class LitShapes(
+    val size: Size,
+    val gapPx: Float,
+    val ringPx: Float,
+    val ring: Outline,
+    val inside: Outline,
+    val shine: Brush,
+    val stroke: Float,
+    val halo: List<Pair<Float, Outline>>,
+)
+
+private class GlowFocusNode(
+    private var shape: Shape,
+    private var spread: Dp,
+) : Modifier.Node(),
+    FocusEventModifierNode,
+    DrawModifierNode,
+    CompositionLocalConsumerModifierNode {
+    private var focused by mutableStateOf(false)
+    private var lite = false
+    private var lit: LitShapes? = null
+    private var frame: Pair<Size, Outline>? = null
+
+    override fun onAttach() {
+        lite = LiteMode.isOn(currentValueOf(LocalContext))
+    }
+
+    fun update(
+        shape: Shape,
+        spread: Dp,
+    ) {
+        if (shape == this.shape && spread == this.spread) return
+        this.shape = shape
+        this.spread = spread
+        lit = null
+        frame = null
+        invalidateDraw()
+    }
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focused != focusState.hasFocus) focused = focusState.hasFocus
+    }
+
+    override fun ContentDrawScope.draw() {
+        val on = focused
+        // A theme may grow the one lit card a little (Classic, Glass). Never in lite mode.
+        val grow = if (lite) 1f else GlowfinTheme.pieces.grow
+        if (on && grow != 1f) {
+            val content = this
+            scale(grow) { paint(content, true) }
+        } else {
+            paint(this, on)
+        }
+    }
+
+    private fun DrawScope.paint(
+        content: ContentDrawScope,
+        on: Boolean,
+    ) {
+        val kids = KidsLook.on
+        val look = GlowfinTheme.look
+        if (on && !kids && look.calm) calmShadow(this, shape, layoutDirection)
+        content.drawContent()
+        val frameColor = if (kids) null else look.frame
+        if (!on && frameColor != null) {
+            // A theme's resting frame (Slate), drawn just inside the card's edge
+            val framePx = FRAME_WIDTH.toPx()
+            val outline =
+                frame?.takeIf { it.first == size }?.second
+                    ?: shape
+                        .createOutline(Size(size.width - framePx, size.height - framePx), layoutDirection, this)
+                        .also { frame = size to it }
+            translate(framePx / 2f, framePx / 2f) {
+                drawOutline(outline, frameColor, style = Stroke(width = framePx))
+            }
+        }
+        if (!on) return
+        // Calm C2: the ring sits past the black gap
+        val gapPx = if (look.calm && !kids) CalmRingGap.toPx() * 2f else 0f
+        val shapes = lit?.takeIf { it.size == size && it.gapPx == gapPx } ?: litShapes(gapPx).also { lit = it }
+        // Glass (Ben 2026-12-07): the shine across the lit card's top corner, painted inside its own shape
+        if (!kids && look.glass) drawOutline(shapes.inside, shapes.shine)
+        // Calm C1: calm Kids gets just the white ring, no glow
+        if ((kids && !KidsLook.calmKids) || look.halo) {
+            val halo = BenflixColors.Focus
+            val steps = shapes.halo.size
+            shapes.halo.forEachIndexed { index, (out, outline) ->
+                val a = GLOW_ALPHA * (1f - index.toFloat() / steps)
+                translate(-out, -out) {
+                    drawOutline(outline, halo.copy(alpha = a), style = Stroke(width = shapes.stroke))
                 }
             }
+        }
+        val edge = if (kids) null else look.edge
+        if (edge != null) {
+            // A theme's hard edge (Neon): two plain bars just outside the ring, right and bottom
+            val far = EDGE_WIDTH.toPx()
+            val ringPx = shapes.ringPx
+            drawRect(edge, topLeft = Offset(size.width + ringPx, far), size = Size(far, size.height + ringPx))
+            drawRect(edge, topLeft = Offset(far, size.height + ringPx), size = Size(size.width + ringPx, far))
+        }
+        translate(-(shapes.ringPx + gapPx) / 2f, -(shapes.ringPx + gapPx) / 2f) {
+            drawOutline(shapes.ring, BenflixColors.Outline, style = Stroke(width = shapes.ringPx))
+        }
     }
+
+    private fun DrawScope.litShapes(gapPx: Float): LitShapes {
+        val ringPx = FocusRingWidth.toPx()
+        val haloPx = minOf(spread.toPx(), HALO_MAX.toPx())
+        val steps = GLOW_STEPS
+        return LitShapes(
+            size = size,
+            gapPx = gapPx,
+            ringPx = ringPx,
+            ring = shape.createOutline(Size(size.width + ringPx + gapPx, size.height + ringPx + gapPx), layoutDirection, this),
+            inside = shape.createOutline(size, layoutDirection, this),
+            shine =
+                Brush.linearGradient(
+                    0f to GlassPieces.Shine,
+                    GlassPieces.SHINE_END to Color.Transparent,
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height),
+                ),
+            stroke = haloPx / steps + 1f,
+            halo =
+                (1..steps).map { i ->
+                    val out = ringPx + haloPx * i / steps
+                    out to shape.createOutline(Size(size.width + out * 2, size.height + out * 2), layoutDirection, this)
+                },
+        )
+    }
+}
 
 private const val GLOW_STEPS = 4
 private const val GLOW_ALPHA = .45f

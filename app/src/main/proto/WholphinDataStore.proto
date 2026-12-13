@@ -326,6 +326,16 @@ message BenflixPreferences {
   GlowfinLook look = 32;
   // Batch list 1 (B1): songs fade into each other (not within an album); off unless set
   bool music_fade_on = 40;
+  // Glass theme upgrade (Ben 2026-12-12, D5): what colour sits behind the glass. 47 to stay clear of other builds
+  GlassColour glass_colour = 47;
+}
+
+// Glass theme (D5): the colour behind the glass pages. Picture follows the title you're on; Deep sea is one fixed
+// Glowfin colour; Off is plain black (the earlier Glass look)
+enum GlassColour {
+  GLASS_COLOUR_PICTURE = 0;
+  GLASS_COLOUR_DEEP_SEA = 1;
+  GLASS_COLOUR_OFF = 2;
 }
 
 // A Glowfin theme. Add new ones at the end; the app and browser share the short names in GlowfinTheme.kt

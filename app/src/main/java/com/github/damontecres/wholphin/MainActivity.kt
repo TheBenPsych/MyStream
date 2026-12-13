@@ -366,6 +366,24 @@ class MainActivity : AppCompatActivity() {
                                     if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.look !== pickedLook) {
                                         com.github.damontecres.wholphin.ui.theme.GlowfinTheme.look = pickedLook
                                     }
+                                    // Glass theme (Ben 2026-12-12, D5): what sits behind the glass
+                                    val glassMode =
+                                        when (appPreferences.benflixPreferences.glassColour) {
+                                            com.github.damontecres.wholphin.preferences.GlassColour.GLASS_COLOUR_DEEP_SEA -> {
+                                                com.github.damontecres.wholphin.ui.theme.GlassColourMode.DEEP_SEA
+                                            }
+
+                                            com.github.damontecres.wholphin.preferences.GlassColour.GLASS_COLOUR_OFF -> {
+                                                com.github.damontecres.wholphin.ui.theme.GlassColourMode.OFF
+                                            }
+
+                                            else -> {
+                                                com.github.damontecres.wholphin.ui.theme.GlassColourMode.PICTURE
+                                            }
+                                        }
+                                    if (com.github.damontecres.wholphin.ui.theme.GlassWash.mode != glassMode) {
+                                        com.github.damontecres.wholphin.ui.theme.GlassWash.mode = glassMode
+                                    }
                                     WholphinTheme(
                                         true,
                                         accent = appPreferences.benflixPreferences.accent,

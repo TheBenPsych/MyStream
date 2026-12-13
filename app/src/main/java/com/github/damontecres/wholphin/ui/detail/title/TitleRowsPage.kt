@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +68,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
@@ -146,14 +148,23 @@ internal fun WideRowsTitlePage(
             if (!ReturnSpot.settle()) firstButton.tryRequestFocus()
         }
     }
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(BenflixColors.Tray)) {
+    // Glass theme (Ben 2026-12-12): no solid background, so the glass colour behind the page shows; the picture draws in
+    // its own layer so its edges can be rubbed out into that colour
+    val glassWash = rememberGlassWashOn()
+    BoxWithConstraints(modifier = modifier.fillMaxSize().then(if (glassWash) Modifier else Modifier.background(BenflixColors.Tray))) {
         val w = maxWidth
         // (under the side menu too, Ben 2026-11-23: no hard line where the menu ends)
         Box(
             Modifier
                 .fillMaxSize()
                 .underRail()
-                .background(BenflixColors.Tray),
+                .then(
+                    if (glassWash) {
+                        Modifier.graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                    } else {
+                        Modifier.background(BenflixColors.Tray)
+                    },
+                ),
         ) {
             TitlePictureView(picture, wide = true, soft = true, calm = true, onBright = { brightArt = it })
         }

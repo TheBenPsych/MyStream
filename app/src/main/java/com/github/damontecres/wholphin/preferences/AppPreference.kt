@@ -1033,6 +1033,26 @@ sealed interface AppPreference<Pref, T> {
                 title = R.string.glowfin_theme,
             )
 
+        /**
+         * Glass theme upgrade (Ben 2026-12-12, D5): Settings > Look > Glass colour. What sits behind the glass on TV:
+         * the picture of the title you're on, one fixed deep-sea colour, or plain black. Only does anything on Glass.
+         */
+        val GlassColourPref =
+            AppChoicePreference<AppPreferences, GlassColour>(
+                title = R.string.glowfin_glass_colour,
+                defaultValue = GlassColour.GLASS_COLOUR_PICTURE,
+                getter = { it.benflixPreferences.glassColour },
+                setter = { prefs, value ->
+                    prefs.updateBenflixPreferences { glassColour = value }
+                },
+                displayValues = R.array.glowfin_glass_colour_options,
+                indexToValue = { GLASS_COLOUR_ORDER.getOrElse(it) { GlassColour.GLASS_COLOUR_PICTURE } },
+                valueToIndex = { GLASS_COLOUR_ORDER.indexOf(it).coerceAtLeast(0) },
+            )
+
+        val GLASS_COLOUR_ORDER =
+            listOf(GlassColour.GLASS_COLOUR_PICTURE, GlassColour.GLASS_COLOUR_DEEP_SEA, GlassColour.GLASS_COLOUR_OFF)
+
         /** Glowfin (ui-7): Settings > Look > Home rows, switch rows of Home, Movies, Shows and Anime on or off and reorder them */
         val HomeRowsPref =
             AppClickablePreference<AppPreferences>(
@@ -1412,6 +1432,7 @@ val basicPreferences =
             preferences =
                 listOf(
                     AppPreference.ThemePref,
+                    AppPreference.GlassColourPref,
                     AppPreference.HomeRowsPref,
                     AppPreference.RememberSelectedTab,
                     AppPreference.ScreensaverSettings,

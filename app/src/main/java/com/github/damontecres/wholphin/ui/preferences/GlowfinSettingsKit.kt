@@ -52,10 +52,12 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.ListStyle
+import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -102,8 +104,21 @@ internal fun Modifier.plainListLine(): Modifier =
 internal val calmKit get() = GlowfinTheme.calm && !plainList
 
 /** The see-through fill and edge of a pill or setting that isn't lit */
-internal val GlowfinGlass get() = if (plainList || calmKit) Color.Transparent else Color.White.copy(alpha = .06f)
-private val GlassEdge get() = if (plainList || calmKit) Color.Transparent else Color.White.copy(alpha = .08f)
+internal val GlowfinGlass get() =
+    when {
+        // Glass theme upgrade (Ben 2026-12-12, D1): Settings rows are clear glass too, not plain words
+        GlowfinTheme.glass && !plainList -> GlassPieces.Fill
+
+        plainList || calmKit -> Color.Transparent
+
+        else -> Color.White.copy(alpha = .06f)
+    }
+private val GlassEdge get() =
+    when {
+        GlowfinTheme.glass && !plainList -> GlassPieces.Rim
+        plainList || calmKit -> Color.Transparent
+        else -> Color.White.copy(alpha = .08f)
+    }
 
 /** The soft aqua ring around whatever the remote is on */
 internal val GlowfinRing get() = if (plainList || calmKit) Color.Transparent else Glowfin.Aqua.copy(alpha = .6f)
@@ -126,7 +141,20 @@ private val OnWhiteYellow = Color(0xFF8A5A00)
 private const val DIM_PAGE_ALPHA = .72f
 
 /** The page behind Settings, Help and the Server page on TV: the last picture, dimmed (no blur) */
-fun Modifier.glowfinDimmedPage(): Modifier = this.background(if (calmKit) Color.Black else Glowfin.Ink.copy(alpha = DIM_PAGE_ALPHA))
+fun Modifier.glowfinDimmedPage(): Modifier =
+    this.background(
+        when {
+            // Glass theme (Ben 2026-12-12): the glass colour shows behind Settings, Help and the Server page
+            GlowfinTheme.glass -> Color.Black.copy(alpha = GLASS_PAGE_ALPHA)
+
+            calmKit -> Color.Black
+
+            else -> Glowfin.Ink.copy(alpha = DIM_PAGE_ALPHA)
+        },
+    )
+
+/** Glass: a light veil over the glass colour (plain black when the colour is off, since nothing is behind it) */
+private const val GLASS_PAGE_ALPHA = .2f
 
 /** The tall right-hand panel the settings slide into (like the story panel) */
 @Composable
@@ -137,8 +165,13 @@ fun GlowfinRightPanel(
     Box(
         modifier
             .fillMaxHeight()
-            .background(if (calmKit) Color.Black else Glowfin.Deep.copy(alpha = .94f))
-            .drawBehind { if (!calmKit) drawRect(Glowfin.Line, size = Size(1.dp.toPx(), size.height)) }
+            .background(
+                when {
+                    GlowfinTheme.glass -> Color.Black.copy(alpha = .3f)
+                    calmKit -> Color.Black
+                    else -> Glowfin.Deep.copy(alpha = .94f)
+                },
+            ).drawBehind { if (!calmKit) drawRect(Glowfin.Line, size = Size(1.dp.toPx(), size.height)) }
             .padding(start = 20.dp, end = 20.dp, top = 8.dp),
     ) {
         content()
@@ -500,8 +533,8 @@ fun GlowfinChoiceSheet(
                         .padding(if (isTv) 28.dp else 12.dp)
                         .fillMaxHeight()
                         .then(if (isTv) Modifier.width(380.dp) else Modifier.fillMaxWidth(.9f))
-                        .background(Glowfin.Deep.copy(alpha = .97f), shape)
-                        .border(1.dp, Glowfin.Line, shape)
+                        .frostedSheet(shape, Glowfin.Deep.copy(alpha = .97f))
+                        .then(if (GlowfinTheme.glass) Modifier else Modifier.border(1.dp, Glowfin.Line, shape))
                         .padding(16.dp),
             ) {
                 Text(

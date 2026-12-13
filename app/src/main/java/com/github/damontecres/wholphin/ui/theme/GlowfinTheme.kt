@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.preferences.GlowfinLook
@@ -199,6 +200,46 @@ object GlassPieces {
 
     /** The glass pill behind the side menu and the phone's bar */
     val Panel = Color(0xFF1C1E22).copy(alpha = .78f)
+
+    /** The menu pill when the glass colour is behind the page (lighter, so the colour shows through) */
+    val PanelOverColour = Color(0xFF1C1E22).copy(alpha = .42f)
+
+    /*
+     * Glass upgrade (Ben 2026-12-12, G2 "thicker glass"): the fill is brighter at the top and bottom than in the
+     * middle so the slab looks thick, and the rim is bright along the top (lit from above) and faint at the bottom.
+     * Plain gradients, made once; no blur.
+     */
+
+    /** A resting glass slab's fill */
+    val FillBrush =
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = .17f),
+            .5f to Color.White.copy(alpha = .06f),
+            1f to Color.White.copy(alpha = .10f),
+        )
+
+    /** The brighter lens's fill */
+    val LensFillBrush =
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = .34f),
+            1f to Color.White.copy(alpha = .18f),
+        )
+
+    /** The rim round resting glass: bright along the top, faint lower down */
+    val RimBrush =
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = .55f),
+            .35f to Color.White.copy(alpha = .16f),
+            1f to Color.White.copy(alpha = .10f),
+        )
+
+    /** The rim round a lens */
+    val LensRimBrush =
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = .75f),
+            .4f to Color.White.copy(alpha = .38f),
+            1f to Color.White.copy(alpha = .28f),
+        )
 }
 
 /** Sunset (Ben 2026-11-27): the same Glowfin shapes in rose > orange > gold on a warm dark background */

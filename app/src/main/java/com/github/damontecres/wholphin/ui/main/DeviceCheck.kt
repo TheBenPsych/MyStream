@@ -131,6 +131,8 @@ data class DeviceCheckState(
     val lastLevel: Verdict = Verdict.GOOD,
     val lastReport: String? = null,
     val showLast: Boolean = false,
+    /** Menu smoothness check (Ben 2026-12-12, P6): the look the moving test scene is drawn in now ("calm" or "glass") */
+    val lookTest: String? = null,
 )
 
 /** What a test clip did in the player */
@@ -364,6 +366,7 @@ class DeviceCheckViewModel
                     if (tv) add("Refresh rate")
                     addAll(listOf("Stereo sound", "Surround sound", "DTS and TrueHD"))
                     if (long) add("Stall watch")
+                    add("Menu smoothness")
                     add(if (tv) "Remote buttons" else "Touch check")
                     addAll(listOf("Cold and warm start", "Wi-Fi drops", "Delay to Tower", "Memory"))
                 }
@@ -414,6 +417,7 @@ class DeviceCheckViewModel
                 if (tv) add(refreshLine(appPrefs))
                 addAll(soundLines())
                 if (long) add(stallLine(appPrefs))
+                add(lookLine())
                 add(if (tv) remoteLine() else touchLine())
                 add(startLine())
             } finally {
@@ -427,6 +431,102 @@ class DeviceCheckViewModel
         }
 
         private fun addAll(lines: List<CheckLine>) = lines.forEach { add(it) }
+
+        /** One look's run in the menu smoothness check */
+        private data class LookRun(
+            val frames: Int,
+            val slow: Int,
+            val worstMs: Long,
+            val seconds: Float,
+        ) {
+            val fps: Int get() = if (seconds > 0f) (frames / seconds).toInt() else 0
+        }
+
+        /**
+         * Menu smoothness (Ben 2026-12-12, P6): the page shows a moving scene like a Home row (posters sliding past, the
+         * side menu, tabs), first in the Calm look and then in the Glass look, and counts how many frames came late
+         * on this screen. So the cost of the glass look on each TV is a real number, not a guess.
+         */
+        private suspend fun lookLine(): CheckLine {
+            doing("Sliding a test row in the Calm look")
+            val calm = lookRun("calm")
+            doing("Sliding a test row in the Glass look")
+            val glass = lookRun("glass")
+            _state.update { it.copy(lookTest = null) }
+            if (calm.frames < 10 || glass.frames < 10) {
+                return CheckLine(
+                    "Menu smoothness",
+                    Verdict.SKIP,
+                    "Couldn't measure",
+                    null,
+                    "calm ${calm.frames} frames, glass ${glass.frames} frames",
+                )
+            }
+            val calmShare = calm.slow.toFloat() / calm.frames
+            val glassShare = glass.slow.toFloat() / glass.frames
+            val verdict =
+                when {
+                    glassShare > .2f || glass.worstMs > 250 -> Verdict.BAD
+                    glassShare > .08f || glassShare - calmShare > .05f -> Verdict.WARN
+                    else -> Verdict.GOOD
+                }
+            return CheckLine(
+                "Menu smoothness",
+                verdict,
+                "Calm ${calm.fps} fps · Glass ${glass.fps} fps",
+                when (verdict) {
+                    Verdict.BAD -> "Rows stutter in the Glass look on this screen. Calm (or Lite mode) will feel smoother here."
+                    Verdict.WARN -> "The Glass look is a little less smooth than Calm on this screen."
+                    else -> null
+                },
+                "calm: ${calm.frames} frames in ${"%.1f".format(
+                    Locale.US,
+                    calm.seconds,
+                )} s, ${calm.slow} late, worst ${calm.worstMs} ms | " +
+                    "glass: ${glass.frames} frames in ${"%.1f".format(
+                        Locale.US,
+                        glass.seconds,
+                    )} s, ${glass.slow} late, worst ${glass.worstMs} ms",
+            )
+        }
+
+        private suspend fun lookRun(look: String): LookRun {
+            _state.update { it.copy(lookTest = look) }
+            // let the scene draw and settle before counting
+            delay(LOOK_SETTLE_MS)
+            val refresh =
+                (context.getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager)
+                    ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+                    ?.refreshRate
+                    ?.takeIf { it > 1f } ?: 60f
+            val lateMs = 1000f / refresh * 1.5f
+            var frames = 0
+            var slow = 0
+            var worst = 0L
+            var last = 0L
+            var counting = true
+            val began = SystemClock.uptimeMillis()
+            val cb =
+                object : Choreographer.FrameCallback {
+                    override fun doFrame(frameTimeNanos: Long) {
+                        if (!counting) return
+                        val now = frameTimeNanos / 1_000_000
+                        if (last > 0) {
+                            val gap = now - last
+                            frames++
+                            if (gap > lateMs) slow++
+                            worst = maxOf(worst, gap)
+                        }
+                        last = now
+                        Choreographer.getInstance().postFrameCallback(this)
+                    }
+                }
+            withContext(WholphinDispatchers.Main) { Choreographer.getInstance().postFrameCallback(cb) }
+            delay(LOOK_RUN_MS)
+            withContext(WholphinDispatchers.Main) { counting = false }
+            val seconds = (SystemClock.uptimeMillis() - began) / 1000f
+            return LookRun(frames, slow, worst, seconds)
+        }
 
         // ------------------------------------------------------------------------------------------- this device
 
@@ -1927,6 +2027,10 @@ class DeviceCheckViewModel
         /** Where the browser's Device checks list is, for the scan code on TVs */
         val reportPageUrl: String get() = helper.address.trimEnd('/') + "/#/server/health/health"
     }
+
+/** Menu smoothness check: how long each look's scene settles, then how long frames are counted */
+private const val LOOK_SETTLE_MS = 800L
+private const val LOOK_RUN_MS = 4000L
 
 private fun Verdict.towerWord(): String =
     when (this) {

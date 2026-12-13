@@ -47,8 +47,10 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.glassSurface
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 /*
@@ -128,7 +130,15 @@ internal fun LetterLine(
                 .height(KEY_HEIGHT)
                 .then(
                     if (calm) {
-                        Modifier.background(Glowfin.Raise, CALM_STRIP_SHAPE).padding(CALM_STRIP_PAD)
+                        (
+                            if (GlowfinTheme.glass) {
+                                Modifier.glassSurface(
+                                    CALM_STRIP_SHAPE,
+                                )
+                            } else {
+                                Modifier.background(Glowfin.Raise, CALM_STRIP_SHAPE)
+                            }
+                        ).padding(CALM_STRIP_PAD)
                     } else {
                         Modifier
                     },
@@ -287,7 +297,13 @@ internal fun SearchPill(
     val shape = BenflixShapes.Pill
     // Calm Q1: the box is a plain dark pill with no outline; only the thin aqua line shows where letters go
     val calm = GlowfinTheme.calm
-    val boxFill = if (calm) Glowfin.Raise else Color.White.copy(alpha = .12f)
+    // Glass theme upgrade (Ben 2026-12-12, D1): the typing box is clear glass too
+    val boxFill =
+        when {
+            GlowfinTheme.glass -> GlassPieces.Fill
+            calm -> Glowfin.Raise
+            else -> Color.White.copy(alpha = .12f)
+        }
     val inside: @Composable (Color) -> Unit = { ink ->
         Row(
             verticalAlignment = Alignment.CenterVertically,

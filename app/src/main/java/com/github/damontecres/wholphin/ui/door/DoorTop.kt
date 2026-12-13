@@ -69,9 +69,11 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BluePurpleLook
+import com.github.damontecres.wholphin.ui.theme.GlassWashFrom
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.KidsLook
+import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -155,6 +157,11 @@ internal fun DoorArtUrl(
     }
     val light = rememberImageLight(shownUrl)
     val bright = light != null && light > BRIGHT_ART
+    // Glass theme (Ben 2026-12-12): the colour behind the page follows this picture, and the picture melts into that
+    // colour (its edges are rubbed out) instead of into black
+    val washOn = rememberGlassWashOn()
+    if (GlowfinTheme.glass) GlassWashFrom(shownUrl)
+    val fadeBlend = if (washOn) BlendMode.DstOut else BlendMode.SrcOver
     LaunchedEffect(bright) { onBright(bright) }
     // Calm H6 (Ben 2026-12-02): the picture is a little dimmer so the words read, and very bright art a little more.
     // The dimming is part of the picture itself, not one more see-through layer.
@@ -208,8 +215,8 @@ internal fun DoorArtUrl(
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
                         drawContent()
-                        drawRect(boxLeft)
-                        drawRect(boxBottom)
+                        drawRect(boxLeft, blendMode = fadeBlend)
+                        drawRect(boxBottom, blendMode = fadeBlend)
                         // a soft shade in the top right corner so the clock stays easy to read
                         drawRect(
                             Brush.radialGradient(
