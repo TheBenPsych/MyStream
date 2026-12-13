@@ -12,6 +12,7 @@ The order itself is worked out once and kept; only the "where you are" part is r
 """
 
 import json
+import os
 import re
 import threading
 import time
@@ -44,7 +45,56 @@ def start(jellyfin_call, admin, seerr_link, seerr, specials=None):
     """Called once by the helper when it starts"""
     global _jf, _admin, _seerr_link, _seerr, _specials
     _jf, _admin, _seerr_link, _seerr, _specials = jellyfin_call, admin, seerr_link, seerr, specials
+    _kept_load()
     log("ready")
+
+
+# Speed batch 13 (13C): the slow look-ups behind a Watch order tab (a movie's series, and the TMDB number of each line
+# of a ready-made order, all asked through Seerr) lived in memory only, so every time Tower's helper updated itself
+# (about hourly) the next Watch order tab waited for them again. They are now also saved on Tower's disk for a day.
+KEPT_FILE = "/saves/.benflix/watchorder-kept.json"
+_names_at = {}  # same keys as _tmdb_names -> when it was looked up
+
+
+def _kept_load():
+    try:
+        with open(KEPT_FILE) as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(saved, dict):
+        return
+    now, n = time.time(), 0
+    with _lock:
+        for k, v in (saved.get("collections") or {}).items():
+            if str(k).isdigit() and isinstance(v, list) and len(v) == 2 and now - v[0] < DAY:
+                _cache.setdefault(("collection", int(k)), (v[0], v[1]))
+                n += 1
+        for v in saved.get("names") or []:
+            if isinstance(v, list) and len(v) == 5 and now - v[3] < DAY and isinstance(v[4], dict):
+                key = (v[0], v[1], v[2])
+                _tmdb_names.setdefault(key, v[4])
+                _names_at.setdefault(key, v[3])
+                n += 1
+    if n:
+        log(f"{n} saved look-ups read back")
+
+
+def _kept_save():
+    now = time.time()
+    with _lock:
+        out = {
+            "collections": {str(k[1]): [v[0], v[1]] for k, v in _cache.items() if k[0] == "collection" and now - v[0] < DAY},
+            "names": [[k[0], k[1], k[2], _names_at.get(k, now), v] for k, v in _tmdb_names.items() if now - _names_at.get(k, now) < DAY],
+        }
+    try:
+        os.makedirs(os.path.dirname(KEPT_FILE), exist_ok=True)
+        tmp = KEPT_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(out, f)
+        os.replace(tmp, KEPT_FILE)
+    except (OSError, TypeError, ValueError) as e:
+        log(f"couldn't save the look-ups ({e})")
 
 
 def _cached(kind, key, max_age, fetch):
@@ -58,6 +108,8 @@ def _cached(kind, key, max_age, fetch):
         if len(_cache) > 400:
             for k in sorted(_cache, key=lambda k: _cache[k][0])[:100]:
                 _cache.pop(k, None)
+    if kind == "collection":
+        _kept_save()
     return value
 
 
@@ -369,6 +421,7 @@ def _find_tmdb(link, entry):
         return {}
     with _lock:
         _tmdb_names[key] = found
+        _names_at[key] = time.time()
     return found
 
 
@@ -424,9 +477,12 @@ def _from_ready_made(title, entries, lib, can_ask):
     found = {}
     if link:
         todo = [e for e in entries]
+        had = len(_names_at)
         with ThreadPoolExecutor(max_workers=6) as pool:
             for e, f in zip(todo, pool.map(lambda e: _find_tmdb(link, e), todo)):
                 found[id(e)] = f
+        if len(_names_at) != had:
+            _kept_save()
     pieces = []
     for e in entries:
         f = found.get(id(e)) or {}
