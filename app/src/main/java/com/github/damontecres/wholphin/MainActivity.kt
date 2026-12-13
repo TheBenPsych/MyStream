@@ -422,7 +422,16 @@ class MainActivity : AppCompatActivity() {
                                     finishing = false
                                     // Glowfin (Ben 2026-12-08): a small note that the update worked
                                     com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
-                                        "Updated to version ${com.github.damontecres.wholphin.BuildConfig.VERSION_NAME}",
+                                        // Bug batch 3 (Q3): after "Put back" this is the older version, so say that
+                                        (
+                                            if (com.github.damontecres.wholphin.services
+                                                    .isPutBackCopy()
+                                            ) {
+                                                "Put back version "
+                                            } else {
+                                                "Updated to version "
+                                            }
+                                        ) + com.github.damontecres.wholphin.BuildConfig.VERSION_NAME,
                                         6_000L,
                                     )
                                 })

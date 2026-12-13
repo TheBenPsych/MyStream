@@ -1461,6 +1461,16 @@ class PlaybackViewModel
                                     mutableState.update { it.copy(nextUp = nextItem.item, noCreditsLeft = true) }
                                 }
 
+                                // Bug batch 3 (Q1): "Show next up: Never" with autoplay on. The next episode only
+                                // ever started from the Up next card's countdown, and Never hides that card, so the
+                                // video ended and nothing happened. Now it starts right away (the Kids limits, bedtime
+                                // and the autoplay time limit still decide, as they do for the card).
+                                shouldAutoPlayNextUp() && BenflixAutoplayChain.allowed() -> {
+                                    Timber.v("Never show next up, auto playing %s", nextItem.id)
+                                    BenflixAutoplayChain.count++
+                                    playNextUp()
+                                }
+
                                 else -> {
                                     controllerViewState.showControls()
                                 }
@@ -1772,6 +1782,14 @@ class PlaybackViewModel
                                 .content.items
                                 .filter { (it.parentIndexNumber ?: 0) != 0 }
                         if (episodes.lastOrNull()?.id != item.id) return
+                        // Bug batch 3 (Q2): a show that's still airing isn't finished when its newest episode
+                        // ends. Before, the picks were thrown away every week and the next episode started with
+                        // the default sound and no subtitles.
+                        val status =
+                            api.userLibraryApi
+                                .getItem(seriesId)
+                                .content.status
+                        if (status.equals("Continuing", true)) return
                         val seasons =
                             api.tvShowsApi
                                 .getSeasons(seriesId = seriesId, userId = user.id)
