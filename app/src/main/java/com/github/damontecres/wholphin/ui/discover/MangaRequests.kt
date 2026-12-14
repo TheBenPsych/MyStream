@@ -310,7 +310,7 @@ fun MangaShelf(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val topHeight =
             (maxHeight * 0.52f).coerceIn(top + 116.dp, (maxHeight - 250.dp).coerceAtLeast(top + 116.dp))
-        if (isTv) RequestArtUrl(described?.cover)
+        if (isTv) RequestArtUrl(described?.cover, tall = true)
         Column(Modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
             if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any manga")
             if (!isTv && query.trim().length >= 2) {
