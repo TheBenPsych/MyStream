@@ -356,7 +356,9 @@ B.call = async (method, path, body, opts) => {
     if (who === B.me) { B.me = null; B.go("#/who"); }
     throw new Error("Please sign in again.");
   }
-  if (!r.ok) { const err = new Error((data && (data.error || data.message || data.Message)) || `Something went wrong (${r.status}).`); err.status = r.status; throw err; }
+  // Jellyfin Enhanced answers {error: true, message: "..."}: only words count, never a bare true (Ben 2026-12-14)
+  const words = data && typeof data === "object" ? [data.error, data.message, data.Message].find((x) => typeof x === "string" && x.trim()) : typeof data === "string" && data.length < 300 && !/^\s*</.test(data) ? data.trim() : "";
+  if (!r.ok) { const err = new Error(words || `Something went wrong (${r.status}).`); err.status = r.status; throw err; }
   return data;
 };
 B.jf = (method, path, body, opts) => {

@@ -1666,15 +1666,17 @@ class BenflixRequestsViewModel
             }
             RequestsWaiting.set(_requests.value?.count { it.status == RequestStatus.PENDING } ?: 0)
             try {
-                seerrService.api.requestApi.requestRequestIdStatusPost(
-                    requestId = id.toString(),
-                    status =
-                        if (approve) {
-                            RequestApi.StatusRequestRequestIdStatusPost.APPROVE
-                        } else {
-                            RequestApi.StatusRequestRequestIdStatusPost.DECLINE
-                        },
-                )
+                if (approve || !sayNoOnTower(helper, id)) {
+                    seerrService.api.requestApi.requestRequestIdStatusPost(
+                        requestId = id.toString(),
+                        status =
+                            if (approve) {
+                                RequestApi.StatusRequestRequestIdStatusPost.APPROVE
+                            } else {
+                                RequestApi.StatusRequestRequestIdStatusPost.DECLINE
+                            },
+                    )
+                }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

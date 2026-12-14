@@ -549,7 +549,7 @@ B.route(/^\/requests/, async (m, nav) => {
       if (!y && !n) return;
       const id = (y || n).dataset.yes || (y || n).dataset.no;
       B.busy(y || n, async () => {
-        await B.jf("POST", `/JellyfinEnhanced/arr/requests/${id}/${y ? "approve" : "decline"}`);
+        await (y ? B.jf("POST", `/JellyfinEnhanced/arr/requests/${id}/approve`) : B.sayNo(id));
         if (!y) await B.whyNo("seerr:" + id);
         await loadLists();
         if (B.alive(nav)) { if (animeUi) animeUi.drawSide(); B.closeAll(); openList(which); }
@@ -791,6 +791,12 @@ B.seerrNamed = async (l, tab) => {
 // Why Ben said no (2026-11-21): Ben can pick a ready-made reason or type his own after saying no; whoever asked
 // sees it on their list. Kept on Tower, keyed "seerr:<request number>".
 B.reasons = {};
+// Saying no to a movie or show request (Ben 2026-12-14): Tower tells Requests itself and checks it took, so a no
+// can't quietly stay under "Needs you". An older Tower without that goes through the Jellyfin Enhanced plugin.
+B.sayNo = (id) => B.call("POST", "api/asks/no", { id: +id }).catch((e) => {
+  if (e && e.status === 404) return B.jf("POST", `/JellyfinEnhanced/arr/requests/${id}/decline`);
+  throw e;
+});
 B.loadReasons = () => B.call("GET", "api/asks/reasons").then((d) => { B.reasons = (d && d.reasons) || {}; }).catch(() => {});
 B.NO_REASONS = ["We already have it", "Not a good fit for Glowfin", "Too big for Tower right now", "It isn't out yet", "Ask me about this one"];
 B.whyNo = (key) => new Promise((done) => {
@@ -928,7 +934,8 @@ B.yoursTab = async (nav) => {
     if (!b) return;
     const d = b.dataset;
     B.busy(b, async () => {
-      if (d.yes || d.no) await B.jf("POST", `/JellyfinEnhanced/arr/requests/${d.yes || d.no}/${d.yes ? "approve" : "decline"}`);
+      if (d.yes) await B.jf("POST", `/JellyfinEnhanced/arr/requests/${d.yes}/approve`);
+      if (d.no) await B.sayNo(d.no);
       if (d.no) await B.whyNo("seerr:" + d.no);
       if (d.myes || d.mno) await B.call("POST", `api/music/request/${d.myes || d.mno}/${d.myes ? "approve" : "decline"}`);
       if (d.byes || d.bno) await B.call("POST", "api/books/answer", { id: d.byes || d.bno, yes: !!d.byes });
@@ -1101,7 +1108,7 @@ B.manageTab = async (nav) => {
     });
   };
   const answer = async (r, yes) => {
-    if (r.src === "seerr") await B.jf("POST", `/JellyfinEnhanced/arr/requests/${r.id}/${yes ? "approve" : "decline"}`);
+    if (r.src === "seerr") await (yes ? B.jf("POST", `/JellyfinEnhanced/arr/requests/${r.id}/approve`) : B.sayNo(r.id));
     else if (r.src === "music") await B.call("POST", `api/music/request/${r.id}/${yes ? "approve" : "decline"}`);
     else await B.call("POST", "api/books/answer", { id: r.id, yes });
   };
