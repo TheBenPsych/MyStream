@@ -47,6 +47,8 @@ import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.NowPlayingStatus
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
+import com.github.damontecres.wholphin.ui.nav.LocalRailBleed
+import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.onMain
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -678,7 +680,11 @@ fun MusicNowPlayingPage(
         modifier =
             modifier
                 .fillMaxSize()
-                .coverGlow(tint),
+                // Ben 2026-12-14: the cover colours reach left under the side menu to the screen edge (no black
+                // strip behind the menu); the songs and buttons stay where they were.
+                .underRail()
+                .coverGlow(tint)
+                .padding(start = LocalRailBleed.current),
     ) {
         val boxWidth = maxWidth
         val boxHeight = maxHeight

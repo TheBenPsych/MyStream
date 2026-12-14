@@ -4069,3 +4069,12 @@ html.calm:not(.kids) .strip > .poster.see:hover, html.calm:not(.kids) .strip > .
    until you scroll near them. Each keeps the height it last had (a usual row's height before it was ever shown), so
    the page's length and the scroll bar stay put. Rings and arrows already live inside the row, so nothing is cut. */
 .rows > .rowx { content-visibility: auto; contain-intrinsic-size: auto 308px; }
+
+/* Now playing backdrop under the side menu (Ben 2026-12-14): the music Now playing page used to start at the edge of
+   the side menu, so a plain black strip showed behind the menu instead of the song's colours. The page now fills the
+   whole screen and only its content is pushed past the menu, so the colours run under the menu like other pages. */
+body.nav-on .np { left: 0; padding-left: var(--nrail); }
+body.nav-on:has(.brail.always) .np { left: 0; padding-left: var(--nopen); }
+@media (max-width: 900px) {
+  body.nav-on .np, body.nav-on:has(.brail.always) .np { padding-left: 0; }
+}
