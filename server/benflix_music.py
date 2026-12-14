@@ -657,6 +657,18 @@ def route(method, path, query, token, user_id, is_admin, read_json, is_kids=Fals
             return 200, artist_find((query.get("name") or [""])[0].strip())
         except MusicError as e:
             return e.status, {"error": e.message}
+    if path == "/api/music/covers":
+        # Playlist covers (Ben 2026-12-14): the drawing and colour someone picked for a playlist, the same on every
+        # screen. Never Kids.
+        if is_kids:
+            return 403, {"error": "No music on the Kids profile."}
+        try:
+            if method == "POST":
+                body = read_json()
+                return 200, cover_pick(str(body.get("id") or ""), str(body.get("art") or ""), str(body.get("bg") or ""))
+            return 200, {"covers": cover_picks()}
+        except MusicError as e:
+            return e.status, {"error": e.message}
     if method == "POST" and path == "/api/music/mixes/hide":
         # Not for this playlist (Ben 2026-11-16): the song leaves this made-for-you or themed playlist for this profile
         if is_kids:
@@ -5204,7 +5216,10 @@ def mixes_for(token, user_id):
     for i, (name, aid) in enumerate([a for a in top if a[1]][:2]):
         j = _as_user(token, f"/Items/{aid}/InstantMix?UserId={user_id}&Limit=40&{SONG_FIELDS}") or {}
         radio = [x for x in j.get("Items") or [] if x.get("Id") and (xmas_ok or not _is_christmas(x)) and norm(_mix_artist(x)[0]) not in blocked and x["Id"] not in skipped]
-        mixes.append(_mix(f"radio-{i + 1}", f"{name} radio", f"{name} and music like it", radio))
+        made = _mix(f"radio-{i + 1}", f"{name} radio", f"{name} and music like it", radio)
+        if made:
+            made["artist"] = aid  # the cover shows this artist's picture
+        mixes.append(made)
     # The decade they play most (by the year each song first came out, when Tower knows it)
     decades = {}
     for s in played:
@@ -5259,7 +5274,10 @@ def mixes_for(token, user_id):
     # This is: each of the 10 artists you play most, their songs you play most first
     for name, aid in [a for a in top if a[1]][:10]:
         theirs = keep(_songs(token, user_id, f"ArtistIds={aid}&SortBy=PlayCount,CommunityRating,SortName&SortOrder=Descending&Limit=40"))
-        later.append(_mix(f"thisis-{aid}", f"This is {name}", f"The essential {name}, the ones you play most first", theirs, limit=40))
+        made = _mix(f"thisis-{aid}", f"This is {name}", f"The essential {name}, the ones you play most first", theirs, limit=40)
+        if made:
+            made["artist"] = aid
+        later.append(made)
     mixes = first + mixes[: DAILY_MIXES + 5] + later
     out = [m for m in mixes if m]
     # Songs this person said aren't for a playlist (Not for this playlist) stay out of it
@@ -5272,6 +5290,27 @@ def mixes_for(token, user_id):
 
 
 # ---------- Not for this playlist: songs a person took out of a made-for-you or themed playlist ----------
+
+
+def cover_picks():
+    """Every playlist cover picked by hand: {playlist id: {"art": drawing, "bg": colour}} (Change cover)"""
+    return (_read("playlist-covers.json") or {}) if _dir else {}
+
+
+def cover_pick(playlist_id, art, bg):
+    """Saves the drawing and colour for one playlist; both empty puts it back to automatic"""
+    if not _dir:
+        raise MusicError(503, "Music is off on Tower right now.")
+    if not re.fullmatch(r"[\w-]{1,64}", playlist_id) or not re.fullmatch(r"[a-z0-9-]{0,32}", art) or not re.fullmatch(r"(#[0-9A-Fa-f]{6})?", bg):
+        raise MusicError(400, "Which playlist and cover?")
+    with _lock:
+        picks = _read("playlist-covers.json") or {}
+        if art or bg:
+            picks[playlist_id] = {"art": art, "bg": bg}
+        else:
+            picks.pop(playlist_id, None)
+        _write("playlist-covers.json", picks)
+    return {"covers": picks}
 
 
 def _hides(user_id):

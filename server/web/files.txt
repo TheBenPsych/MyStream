@@ -123,3 +123,4 @@ fonts/literata_italic.woff2
 fonts/literata_bold.woff2
 fonts/literata_bolditalic.woff2
 fonts/literata.LICENSE.txt
+playlist-covers.json

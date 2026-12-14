@@ -50,6 +50,8 @@ data class MusicMix(
     val catalogue: Boolean = false,
     /** Find new music (D1): a radio station's free live stream ("" when it has none) */
     val live: String = "",
+    /** Artist radio and This is: the artist whose picture sits on the cover */
+    val artistId: UUID? = null,
 )
 
 /** Tower's themed playlists (holidays in season, decades, genres, moods, throwbacks) and each row's name */
@@ -382,6 +384,7 @@ class MusicLibrary
                 adds = j.optBoolean("adds"),
                 catalogue = j.optBoolean("catalogue"),
                 live = j.optString("live").takeIf { it.startsWith("http") }.orEmpty(),
+                artistId = (j.optString("artist").ifBlank { j.optString("key").removePrefix("thisis-") }).toUUIDOrNull(),
             ).takeIf { it.songIds.isNotEmpty() || it.adds }
         }
     }

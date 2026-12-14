@@ -116,9 +116,15 @@ class MusicDoorViewModel
         val navigationManager: NavigationManager,
         val musicMe: com.github.damontecres.wholphin.services.MusicMe,
         private val arrivals: com.github.damontecres.wholphin.services.MusicArrivals,
+        private val benflixMusic: com.github.damontecres.wholphin.services.BenflixMusic,
     ) : ViewModel() {
         private val _state = MutableStateFlow(MusicDoorState())
         val state: StateFlow<MusicDoorState> = _state
+
+        init {
+            // Playlist covers (Ben 2026-12-14): the covers picked by hand in Change cover, fresh from Tower
+            viewModelScope.launchIO { PlaylistCovers.refresh(benflixMusic) }
+        }
         private var loadedAt = 0L
 
         /** The card you were on, so coming Back to Music lands on it again (-1 = the quick picks, Liked songs first) */

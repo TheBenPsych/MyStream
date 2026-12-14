@@ -221,6 +221,8 @@ configure<ApplicationExtension> {
             kotlin.directories += "$buildDir/generated/seerr_api/src/main/kotlin"
             // Books on the phone (2026-12-09): the ebook reader page travels inside the app (copied from server/web)
             assets.directories += "$buildDir/generated/reader_assets"
+            // Playlist covers (2026-12-14): the drawings file is the browser's own (copied from server/web)
+            assets.directories += "$buildDir/generated/cover_assets"
         }
     }
 
@@ -319,9 +321,18 @@ val copyReaderAssets by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/reader_assets/reader"))
 }
 
+// The drawn playlist covers: one file for the browser and the app, so a drawing only ever changes in one place
+val copyCoverAssets by tasks.registering(Sync::class) {
+    from(rootProject.file("server/web")) {
+        include("playlist-covers.json")
+    }
+    into(layout.buildDirectory.dir("generated/cover_assets/covers"))
+}
+
 tasks.named("preBuild") {
     dependsOn.add(tasks.named("openApiGenerate"))
     dependsOn.add(copyReaderAssets)
+    dependsOn.add(copyCoverAssets)
 }
 
 dependencies {

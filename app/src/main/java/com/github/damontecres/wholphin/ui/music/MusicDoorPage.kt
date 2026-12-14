@@ -689,7 +689,7 @@ fun MusicTileCard(
                 onFocus = onFocus,
                 modifier = modifier,
             ) {
-                MixCover(name = tile.mix.name, coverUrls = urls, size = size, modifier = Modifier.fillMaxSize())
+                MixCover(name = tile.mix.name, coverUrls = urls, size = size, modifier = Modifier.fillMaxSize(), mix = tile.mix)
             }
         }
 
@@ -701,7 +701,7 @@ fun MusicTileCard(
                 onClick = onClick,
                 onFocus = onFocus,
                 modifier = modifier,
-            ) { LikedCover(Modifier.fillMaxSize()) }
+            ) { LikedCover(Modifier.fillMaxSize(), size) }
         }
 
         MusicTile.Ask -> {

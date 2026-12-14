@@ -927,7 +927,7 @@
   const albumCard = (a) => card(a, `#/album/${a.Id}`, a.AlbumArtist || a.ProductionYear || "");
   const artistCard = (a) => card(a, `#/artist/${a.Id}`, "Artist").replace('class="mcard"', 'class="mcard round"');
   const playlistCard = (p) => (B.isCalm()
-    ? `<a class="mcard" href="#/playlist/${p.Id}" data-id="${esc(p.Id)}" title="${esc(p.Name)}">${B.calmPlCover(p.Name, "list")}<div class="cap"><span class="nm">${esc(p.Name)}</span><small>${esc(p.ChildCount ? `${p.ChildCount} songs` : "Playlist")}</small></div></a>`
+    ? `<a class="mcard" href="#/playlist/${p.Id}" data-id="${esc(p.Id)}" title="${esc(p.Name)}">${B.plCover(p.Name, { id: p.Id })}<div class="cap"><span class="nm">${esc(p.Name)}</span><small>${esc(p.ChildCount ? `${p.ChildCount} songs` : "Playlist")}</small></div></a>`
     : card(p, `#/playlist/${p.Id}`, p.ChildCount ? `${p.ChildCount} songs` : "Playlist"));
   // Mix and theme covers: up to four album covers in a square (one cover fills it, two or three repeat).
   // A mix with no covers yet (a holiday Ben is still filling) gets its own colour instead of a grey square.
@@ -952,8 +952,83 @@
     for (const ch of String(name || "").toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return `<div class="im calmpl" style="--pl:${CALM_PL[h % CALM_PL.length]}">${I(icon)}<b>${esc(name)}</b></div>`;
   };
+  // Playlist covers (Ben 2026-12-14): every playlist gets its own drawn cover, picked from words in its name (Rock is
+  // a lightning bolt, LoFi a cassette); a name with no match gets its first letter over waves. Made-for-you mixes get
+  // a night-blue set of their own (the Daily mix numbers are the Top 10 row numbers). The drawings are flat shapes in
+  // web/playlist-covers.json, the same file the app carries, so nothing is downloaded per cover and nothing blurs.
+  // Change cover (on a playlist's page) saves a drawing and colour on Tower, so every screen shows the same one.
+  let PC = null, PCP = {}, pcN = 0;
+  B.plCoversReady = async () => {
+    if (!PC) {
+      PC = await fetch("web/playlist-covers.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (PC && !(PC.yours && PC.made && PC.shade)) PC = null;
+    }
+    const picks = await B.cached("pl-cover-picks-" + B.me.id, 300000, () => B.call("GET", "api/music/covers").then((j) => (j && j.covers) || null).catch(() => null));
+    if (picks) PCP = picks;
+  };
+  const pcHas = (name, w) => new RegExp("(^|[^a-z0-9])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z0-9]|$)").test(name);
+  const pcYours = (name) => { const n = String(name || "").toLowerCase(); return PC.yours.find((c) => c.words.some((w) => pcHas(n, w))); };
+  const pcMade = (m) => PC.made.find((c) => c.mix.some((k) => !k || m.key === k || String(m.key).startsWith(k + "-")) && (!c.has || String(m.name).toLowerCase().includes(c.has)));
+  const pcSvg = (bg, art) => { pcN += 1; return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="100" height="100" fill="${bg}"/>${(art + PC.shade).replace(/ID_/g, `pc${pcN}_`)}</svg>`; };
+  const pcWave = (name) => {
+    const low = String(name || "").toLowerCase();
+    let h = 0;
+    for (let i = 0; i < low.length; i += 1) h = (h * 31 + low.charCodeAt(i)) >>> 0;
+    const letter = (String(name || "").match(/[\p{L}\p{N}]/u) || ["#"])[0].toUpperCase();
+    return [PC.waveColours[h % PC.waveColours.length], `<text x="88" y="44" text-anchor="end" font-weight="700" font-size="54" fill="#fff" fill-opacity=".92">${esc(letter)}</text>${PC.waves}`];
+  };
+  // o.kind: "liked", "mix" (o.mix = the mix) or a playlist (o.id = its id, for a cover picked by hand)
+  B.plCover = (name, o = {}) => {
+    if (!PC) return B.calmPlCover(name, o.kind === "liked" ? "heart" : o.kind === "mix" ? "note" : "list");
+    const pick = (o.id && PCP[o.id]) || {};
+    const made = o.kind === "mix" && o.mix && !o.mix.group ? pcMade(o.mix) : null;
+    const c = made || (o.kind === "liked" ? PC.yours.find((x) => x.key === "liked") : (pick.art && PC.yours.find((x) => x.key === pick.art)) || (pick.art === "wave" ? null : pcYours(name)));
+    let [bg, art] = c ? [c.bg, c.art] : pcWave(name);
+    if (c && c.number) {
+      // The Top 10 row number: tall hollow Anton with a thin grey-white outline, fully inside the cover
+      const n = parseInt((String(name).match(/(\d+)\s*$/) || [])[1], 10) || 1;
+      art = `<circle cx="78" cy="22" r="42" fill="${PC.dailyTints[(n - 1) % PC.dailyTints.length]}" fill-opacity=".3"/><text x="70" y="71" text-anchor="middle" font-family="'Glowfin Anton', Impact, sans-serif" font-size="74" fill="none" stroke="#D8DADD" stroke-width="1.4" stroke-linejoin="round">${n}</text>`;
+    }
+    if (c && c.artist && o.mix && (o.mix.artist || /^thisis-/.test(o.mix.key))) {
+      const a = c.artist, id = o.mix.artist || o.mix.key.slice(7);
+      art += `<clipPath id="ID_a"><circle cx="${a.cx}" cy="${a.cy}" r="${a.r}"/></clipPath><image href="${esc(B.img(id, "Primary", { h: 240 }))}" x="${a.cx - a.r}" y="${a.cy - a.r}" width="${a.r * 2}" height="${a.r * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#ID_a)"/>`;
+    }
+    if (pick.bg && !made && o.kind !== "liked") bg = pick.bg;
+    return `<div class="im plc">${pcSvg(bg, art)}<b>${esc(name)}</b></div>`;
+  };
+  // Change cover: a side panel with every drawing and eight colours; each pick is saved on Tower at once
+  B.plChangeCover = (pl, onChange) => {
+    if (!PC) return B.toast("Covers aren't ready yet. Try again in a moment.");
+    const body = () => {
+      const cur = PCP[pl.Id] || {};
+      const auto = pcYours(pl.Name);
+      const lit = cur.art || (auto ? auto.key : "wave");
+      const tile = (key, label, bg, art) => `<button class="plc-opt ${lit === key ? "on" : ""}" data-art="${key}" title="${esc(label)}">${pcSvg(cur.bg || bg, art)}</button>`;
+      const w = pcWave(pl.Name);
+      return `<h3>Change cover</h3><p class="dim">Drawing</p><div class="plc-grid">${PC.yours.filter((c) => c.key !== "liked").map((c) => tile(c.key, c.name, c.bg, c.art)).join("")}${tile("wave", "First letter and waves", w[0], w[1])}</div>
+        <p class="dim">Colour</p><div class="plc-cols">${PC.colours.map((col) => `<button class="plc-col ${String(cur.bg || "").toLowerCase() === col.toLowerCase() ? "on" : ""}" data-bg="${col}" style="background:${col}" title="Use this colour"></button>`).join("")}</div>
+        <div class="acts"><button class="btn white" data-close>Done</button><button class="btn" data-auto>Back to automatic</button></div>`;
+    };
+    const side = B.side(`<div class="plc-panel">${body()}</div>`);
+    const box = $(".plc-panel", side);
+    box.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-art], [data-bg], [data-auto]");
+      if (!b) return;
+      const cur = PCP[pl.Id] || {};
+      const next = b.dataset.auto != null ? { art: "", bg: "" } : { art: b.dataset.art || cur.art || "", bg: b.dataset.bg || cur.bg || "" };
+      try {
+        const r = await B.call("POST", "api/music/covers", { id: pl.Id, art: next.art, bg: next.bg });
+        PCP = (r && r.covers) || PCP;
+        delete B.cache["pl-cover-picks-" + B.me.id];
+      } catch (err) { return B.toast(B.say(err)); }
+      const at = b.dataset.art ? `[data-art="${b.dataset.art}"]` : b.dataset.bg ? `[data-bg="${b.dataset.bg}"]` : "[data-auto]";
+      box.innerHTML = body();
+      const again = $(at, box); if (again) again.focus();
+      if (onChange) onChange();
+    });
+  };
   const mixCard = (m) => {
-    if (B.isCalm()) return `<a class="mcard mix" href="#/mix/${enc(m.key)}">${B.calmPlCover(m.name, "note")}<div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
+    if (B.isCalm()) return `<a class="mcard mix" href="#/mix/${enc(m.key)}">${B.plCover(m.name, { kind: "mix", mix: m })}<div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
     const covers = B.mixCovers(m.covers);
     const [a, b] = mixTint(m.key);
     const art = covers.length === 1
@@ -962,7 +1037,7 @@
     const look = covers.length ? "" : ` empty" style="background:linear-gradient(135deg, ${a}, ${b})`;
     return `<a class="mcard mix" href="#/mix/${enc(m.key)}"><div class="im collage${look}">${covers.length ? art : `<i>${esc(m.name)}</i>`}<b>${esc(m.name)}</b></div><div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
   };
-  const likedCard = (n) => `<a class="mcard" href="#/liked">${B.isCalm() ? B.calmPlCover("Liked songs", "heart") : `<div class="im liked">${I("heart")}</div>`}<div class="cap"><span class="nm">Liked songs</span><small>${n ? `${n} song${n === 1 ? "" : "s"}` : "No songs yet"}</small></div></a>`;
+  const likedCard = (n) => `<a class="mcard" href="#/liked">${B.isCalm() ? B.plCover("Liked songs", { kind: "liked" }) : `<div class="im liked">${I("heart")}</div>`}<div class="cap"><span class="nm">Liked songs</span><small>${n ? `${n} song${n === 1 ? "" : "s"}` : "No songs yet"}</small></div></a>`;
   B.musicMixes = () => B.cached("music-mixes-" + B.me.id + new Date().toDateString(), 3600000, async () => ((await B.call("GET", "api/music/mixes")) || {}).mixes || []);
   // Themed playlists (Ben 2026-11-16): holidays in season, decades, genres, moods, throwbacks
   B.musicThemes = () => B.cached("music-themes-" + B.me.id + new Date().toDateString(), 3600000, async () => (await B.call("GET", "api/music/themes")) || { themes: [] });
@@ -1354,6 +1429,7 @@
   const importTile = () => `<a class="mcard" href="#/requests?tab=music&mlist=playlist"><div class="im ask">${I("dl")}<i>Import</i></div><div class="cap"><span class="nm">Import</span><small>A playlist from a link</small></div></a>`;
   B.route(/^\/music$/, async (m, nav) => {
     if (B.me.kids) return B.go("#/home");
+    await B.plCoversReady();
     B.page().innerHTML = B.top("Music", MUSIC) + B.coverGlowHtml() + `<div class="mpage mhome"><section class="mtop" id="mTop"><div class="art"></div><div class="info"></div></section><div id="mrows">${B.spinner("rows")}</div></div>`;
     B.wireTop();
     // Speed batch 13 (13A): this page used to wait behind one spinner for seven answers, two of them (Made for you
@@ -1669,6 +1745,7 @@
     if (B.me.kids) return B.go("#/home"); // no music on Kids (like the TV and phone)
     const kind = m[1], id = m[2];
     const titles = { recent: "Recently added", albums: "Albums", artists: "Artists", genres: "Genres", playlists: "Playlists", genre: B.q("name") || "Genre" };
+    if (kind === "playlists") await B.plCoversReady();
     B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage"><h1 class="mtitle">${esc(titles[kind] || "Music")}</h1><div class="mgrid" id="mg">${B.spinner("wall")}</div></div>`;
     B.wireTop();
     let html = "";
@@ -1699,7 +1776,7 @@
 
   // ---------- album, playlist, mix and Liked songs pages ----------
   const hero = (o) => `<div class="mhero">
-      <div class="mhero-art ${o.collage ? "collage" : ""}" ${o.art && !o.collage ? `style="background-image:url('${o.art}')"` : ""}>${o.collage ? o.collage.map((c) => `<span style="background-image:url('${c}')"></span>`).join("") : ""}</div>
+      <div class="mhero-art ${o.cover ? "plcov" : o.collage ? "collage" : ""}" ${o.art && !o.collage && !o.cover ? `style="background-image:url('${o.art}')"` : ""}>${o.cover || (o.collage ? o.collage.map((c) => `<span style="background-image:url('${c}')"></span>`).join("") : "")}</div>
       <div class="mhero-words"><div class="mkick">${esc(o.kick)}</div><h1>${esc(o.title)}</h1><div class="dim">${o.line}</div>
         <div class="mhero-btns"><button class="btn white" data-h="play">${I("play")} Play</button><button class="btn" data-h="shuffle">${icon("shuffle")} Shuffle</button>${o.heart != null ? `<button class="btn mheart ${o.heart ? "on" : ""}" data-h="heart">${I("heart")}</button>` : ""}<button class="btn" data-h="more">${I("more")}</button></div>
       </div></div>`;
@@ -1912,9 +1989,13 @@
     const songs = list.filter((s) => s.Type === "Audio");
     const covers = [...new Set(songs.map((s) => s.AlbumId).filter(Boolean))].slice(0, 4).map((id) => B.img(id, "Primary", { h: 300 }));
     const art = (pl.ImageTags || {}).Primary ? cover(pl, 900) : null;
+    await B.plCoversReady();
+    // Playlist covers (Ben 2026-12-14): the page shows the playlist's drawn cover, and anyone but Kids can change it
+    const drawn = B.isCalm() ? B.plCover(pl.Name, { id: pl.Id }) : "";
+    const changeCover = { label: "Change cover", value: "cover", run: () => B.plChangeCover(pl, () => { const a = $(".mhero-art"); if (a) a.innerHTML = B.plCover(pl.Name, { id: pl.Id }); }) };
     await collection(nav, {
-      kick: "PLAYLIST", title: pl.Name, line: "", art, collage: art || covers.length < 2 ? null : covers.concat(covers).slice(0, 4), songs, sourceId: pl.Id, place: { kind: "playlist", id: pl.Id, name: pl.Name },
-      menu: canEdit ? [{ label: "Rename", value: "rename", run: async () => { const n = await B.askText("Rename playlist", "", pl.Name); if (n) { await B.jf("POST", `/Playlists/${enc(pl.Id)}`, { Name: n }); B.render(); } } }] : [],
+      kick: "PLAYLIST", title: pl.Name, line: "", art, cover: drawn, collage: art || covers.length < 2 ? null : covers.concat(covers).slice(0, 4), songs, sourceId: pl.Id, place: { kind: "playlist", id: pl.Id, name: pl.Name },
+      menu: (B.isCalm() ? [changeCover] : []).concat(canEdit ? [{ label: "Rename", value: "rename", run: async () => { const n = await B.askText("Rename playlist", "", pl.Name); if (n) { await B.jf("POST", `/Playlists/${enc(pl.Id)}`, { Name: n }); B.render(); } } }] : []),
       extra: canEdit ? (i) => [
         { label: "Move up", value: "up", run: async () => { if (i > 0) { await B.jf("POST", `/Playlists/${enc(pl.Id)}/Items/${enc(songs[i].PlaylistItemId)}/Move/${i - 1}`); B.render(); } } },
         { label: "Move down", value: "down", run: async () => { if (i < songs.length - 1) { await B.jf("POST", `/Playlists/${enc(pl.Id)}/Items/${enc(songs[i].PlaylistItemId)}/Move/${i + 1}`); B.render(); } } },
@@ -1980,7 +2061,8 @@
     const songs = await items(`IncludeItemTypes=Audio&Filters=IsFavorite&SortBy=DateCreated&SortOrder=Descending&Limit=3000&${SONG_FIELDS.replace("ChildCount", "ChildCount,Genres")}`);
     if (!B.alive(nav)) return;
     const covers = [...new Set(songs.map((s) => s.AlbumId).filter(Boolean))].slice(0, 4).map((id) => B.img(id, "Primary", { h: 300 }));
-    await collection(nav, { kick: "PLAYLIST", title: "Liked songs", line: "Every song you gave a heart", collage: covers.length >= 2 ? covers.concat(covers).slice(0, 4) : null, songs, sourceId: null, place: { kind: "liked", id: "", name: "Liked songs" } });
+    await B.plCoversReady();
+    await collection(nav, { kick: "PLAYLIST", title: "Liked songs", line: "Every song you gave a heart", cover: B.isCalm() ? B.plCover("Liked songs", { kind: "liked" }) : "", collage: covers.length >= 2 ? covers.concat(covers).slice(0, 4) : null, songs, sourceId: null, place: { kind: "liked", id: "", name: "Liked songs" } });
   });
   B.route(/^\/mix\/([\w-]+)/, async (m, nav) => {
     if (B.me.kids) return B.go("#/home"); // no music on Kids (like the TV and phone)
@@ -2005,7 +2087,8 @@
         B.render();
       } catch (e) { B.toast(B.say(e) || "Couldn't take that song out. Try again in a minute."); }
     } }];
-    await collection(nav, { kick: mix.group ? "PLAYLIST BY THEME" : "MADE FOR YOU", title: mix.name, line: mix.note ? `${mix.line} · ${mix.note}` : mix.line, art, collage: covers, songs, sourceId: null, extra: notHere, place: { kind: "mix", id: mix.key, name: mix.name } });
+    await B.plCoversReady();
+    await collection(nav, { kick: mix.group ? "PLAYLIST BY THEME" : "MADE FOR YOU", cover: B.isCalm() ? B.plCover(mix.name, { kind: "mix", mix }) : "", title: mix.name, line: mix.note ? `${mix.line} · ${mix.note}` : mix.line, art, collage: covers, songs, sourceId: null, extra: notHere, place: { kind: "mix", id: mix.key, name: mix.name } });
     if (mix.adds) themeAdds(nav, mix);
     // Trying this week (new music picks A1/A3): Keep or pass, and Keep all I played twice
     if (mix.trying && songs.length) {
