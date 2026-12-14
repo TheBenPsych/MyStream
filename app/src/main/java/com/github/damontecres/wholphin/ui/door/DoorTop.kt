@@ -143,6 +143,7 @@ internal fun DoorArtUrl(
     url: String?,
     onBright: (Boolean) -> Unit = {},
     shadeFrom: Float = BOTTOM_SHADE_FROM,
+    tall: Boolean = false,
 ) {
     // Another episode of the same show has the same picture, so it just stays. A new picture fades straight over the
     // old one. Calm H14 (Ben 2026-12-02): the page already waits until you stop, then one short 0.2 s fade.
@@ -195,8 +196,8 @@ internal fun DoorArtUrl(
     // (Kids keeps its own look until its own batch). The fades use the theme's own background colour.
     if (!KidsLook.on) {
         val ink = Glowfin.Ink
-        val boxLeft = remember(ink) { boxLeft(ink) }
-        val boxBottom = remember(ink) { boxBottom(ink) }
+        val boxLeft = remember(ink, tall) { if (tall) tallLeft(ink) else boxLeft(ink) }
+        val boxBottom = remember(ink, tall) { if (tall) tallBottom(ink) else boxBottom(ink) }
         // Picture up and right (Ben 2026-12-02): the whole picture sits in the top right corner, sized to the space
         // above the rows, instead of filling the screen with its bottom half hidden under the rows. It fades into
         // black on the left (behind the words) and at the bottom (into the rows). Same on every browsing tab.
@@ -206,7 +207,9 @@ internal fun DoorArtUrl(
                 .stayPut(),
         ) {
             val boxHeight = maxHeight * ART_BOX_SHARE
-            val boxWidth = (boxHeight * ART_BOX_RATIO).coerceAtMost(maxWidth * ART_BOX_MAX_WIDTH)
+            // Manga covers (Ben 2026-12-14): a tall cover in the wide box lost its top and bottom, so a tall cover gets a
+            // cover-shaped box and shows whole
+            val boxWidth = (boxHeight * (if (tall) TALL_BOX_RATIO else ART_BOX_RATIO)).coerceAtMost(maxWidth * ART_BOX_MAX_WIDTH)
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -550,6 +553,25 @@ private val CALM_LEFT =
 private const val ART_BOX_SHARE = .58f
 private const val ART_BOX_RATIO = 16f / 9f
 private const val ART_BOX_MAX_WIDTH = .62f
+
+/** A tall cover (manga) keeps its own shape: 2 wide by 3 tall */
+private const val TALL_BOX_RATIO = 2f / 3f
+
+/** A tall cover's box is narrow, so it only melts on its very left edge... */
+private fun tallLeft(ink: Color) =
+    Brush.horizontalGradient(
+        0f to ink,
+        .1f to ink.copy(alpha = .5f),
+        .26f to Color.Transparent,
+    )
+
+/** ...and only the last bit of its bottom, so the whole cover shows */
+private fun tallBottom(ink: Color) =
+    Brush.verticalGradient(
+        .78f to Color.Transparent,
+        .94f to ink.copy(alpha = .8f),
+        1f to ink,
+    )
 
 /** The picture box melts into black on its left side, behind the words */
 private fun boxLeft(ink: Color) =

@@ -660,7 +660,7 @@ internal fun AnimeShelf(
                 (maxHeight - ANIME_ROW_ROOM).coerceAtLeast(top + ANIME_TOP_MIN),
             )
         if (isTv) {
-            RequestArtUrl(described?.let { it.banner ?: it.cover })
+            RequestArtUrl(described?.let { it.banner ?: it.cover }, tall = described?.let { it.banner == null } == true)
         }
         Column(Modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
             if (isTv) {

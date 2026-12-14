@@ -4121,3 +4121,18 @@ body.nav-on:has(.brail.always) .np { left: 0; padding-left: var(--nopen); }
 @media (max-width: 900px) {
   body.nav-on .np, body.nav-on:has(.brail.always) .np { padding-left: 0; }
 }
+
+/* Manga covers up and right (Ben 2026-12-14): a tall cover (manga, or an anime with no wide banner) squeezed into the
+   wide 16:9 box lost most of its top and bottom. A tall cover gets a box in its own 2:3 shape, so the whole cover
+   shows, and only melts on its very left edge and the last bit of its bottom. Same as the TV. */
+@media (min-width: 901px), (orientation: landscape) {
+  html:not(.kids) #doorTop .art.tall {
+    inset: 0 0 auto auto; height: var(--art-h, 58vh); width: calc(var(--art-h, 58vh) * 2 / 3); max-width: 62vw;
+    background-size: cover; background-position: center top;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.5) 10%, #000 26%), linear-gradient(0deg, transparent 0, rgba(0,0,0,.2) 6%, #000 22%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.5) 10%, #000 26%), linear-gradient(0deg, transparent 0, rgba(0,0,0,.2) 6%, #000 22%);
+    mask-composite: intersect;
+  }
+  html:not(.kids) #doorTop .art.tall::after { background: linear-gradient(rgba(0,0,0,.12), rgba(0,0,0,.12)), radial-gradient(circle at 100% 0, rgba(0,0,0,.4), rgba(0,0,0,0) 45%); }
+}

@@ -421,12 +421,15 @@ fun RequestArt(
 fun RequestArtUrl(
     url: String?,
     modifier: Modifier = Modifier,
+    tall: Boolean = false,
 ) {
-    if (GlowfinTheme.calm) {
+    // Manga covers (Ben 2026-12-14): a tall cover always sits up and right whole, on every theme, never stretched
+    // over the page with its top cut off
+    if (GlowfinTheme.calm || tall) {
         // Calm R1 (Ben 2026-12-02): black page, the picture up and right like Home (no full-page art)
         Box(modifier.fillMaxSize()) {
             com.github.damontecres.wholphin.ui.door
-                .DoorArtUrl(url = url)
+                .DoorArtUrl(url = url, tall = tall)
         }
         return
     }

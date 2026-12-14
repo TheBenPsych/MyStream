@@ -159,8 +159,9 @@ B.wireDescribe = (first, opts) => {
       img.onload = () => {
         if (fallback && url !== fallback && img.naturalWidth < 1280) { url = fallback; img.src = fallback; return; }
         // (calm: the page already waited until you stopped, so the new picture simply fades in)
+        // Manga covers (Ben 2026-12-14): a tall cover gets a cover-shaped box (.tall) so it shows whole, not cut off
         const wait = hadPicture && !B.isCalm() ? Math.max(0, 500 - (Date.now() - startedAt)) : 0;
-        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.add("on"); if (B.glassWash) B.glassWash(url); } }, wait);
+        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.toggle("tall", img.naturalHeight > img.naturalWidth * 1.1); art.classList.add("on"); if (B.glassWash) B.glassWash(url); } }, wait);
       };
       img.src = src;
     }
