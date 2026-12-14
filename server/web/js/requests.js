@@ -10,10 +10,18 @@ B.seerrSearch = async (text) => {
   const q = enc(text.trim()), plain = (t) => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   let first = await seerr(`/search?query=${q}&page=1`);
   // An empty answer is never trusted (Ben 2026-12-14: "the voice" found nothing while "The Voice" found 901): one
-  // failed look had been kept and handed back for the same words. A second look, worded so no kept answer fits it.
-  if (!(first.results || []).length) first = await seerr(`/search?query=${q}&page=1&language=en&again=${Date.now() % 100000}`).catch(() => first);
+  // failed look had been kept and handed back for the same words. A second look in other letters (THE VOICE), which
+  // means the same to the movie database but fits no kept answer. (Tried on Tower: an extra setting on the same
+  // words was not enough, the kept answer came back; capitals found all 901.)
+  const typedAs = text.trim(), other = typedAs.toUpperCase() !== typedAs ? typedAs.toUpperCase() : typedAs.toLowerCase();
+  const q2 = enc(other);
+  let asked = q;
+  if (!(first.results || []).length && other !== typedAs) {
+    const second = await seerr(`/search?query=${q2}&page=1`).catch(() => null);
+    if (second && (second.results || []).length) { first = second; asked = q2; }
+  }
   const last = Math.min(3, first.totalPages || 1), more = [];
-  for (let p = 2; p <= last; p++) more.push(seerr(`/search?query=${q}&page=${p}`).then((r) => r.results || []).catch(() => []));
+  for (let p = 2; p <= last; p++) more.push(seerr(`/search?query=${asked}&page=${p}`).then((r) => r.results || []).catch(() => []));
   const seen = new Set(), typed = plain(text);
   const all = (first.results || []).concat(...(await Promise.all(more))).filter((x) => { const k = x.mediaType + ":" + x.id; return !seen.has(k) && seen.add(k); });
   return { ...first, results: all.map((x, i) => [x, i]).sort((a, b) => (plain(a[0].title || a[0].name) === typed ? 0 : 1) - (plain(b[0].title || b[0].name) === typed ? 0 : 1) || a[1] - b[1]).map((a) => a[0]) };

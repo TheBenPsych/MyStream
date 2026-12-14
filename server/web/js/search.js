@@ -85,6 +85,9 @@ B.route(/^\/search/, async (m, nav) => {
     const f = $("#sres .tile2"); if (f) f.focus();
   };
   let games = null, seq = 0, lastAsk = [], lastDoors = [], plainSeq = 0;
+  // The first look at what there is to ask for after a while took about 3 seconds on Tower (later ones 0.1): a tiny
+  // hello while you are still typing wakes it up
+  if (!kids && B.seerr) B.seerr("/status").catch(() => {});
   // Calm Q9: rows that come back later join at the end for this search, so the row you're on never jumps
   let arrival = { q: null, order: [] };
   const skeleton = () => `<div class="sx-wait" aria-hidden="true">${[0, 1].map(() => `<div class="sx-wrow"><i class="sx-wname"></i><div class="sx-wstrip">${"<i></i>".repeat(8)}</div></div>`).join("")}</div>`;

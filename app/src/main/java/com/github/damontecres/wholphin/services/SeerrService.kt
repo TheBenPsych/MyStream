@@ -113,11 +113,17 @@ class SeerrService
             coroutineScope {
                 var first = api.searchApi.searchGet(query = query, page = 1)
                 // An empty answer is never trusted (Ben 2026-12-14: "the voice" found nothing while "The Voice"
-                // found 901): one failed look had been kept and handed back for the same words. A second look,
-                // worded differently so the kept answer doesn't fit it.
-                if (first.results.isNullOrEmpty()) {
+                // found 901): one failed look had been kept and handed back for the same words. A second look in
+                // other letters (THE VOICE), which means the same to the movie database but fits no kept answer.
+                var asked = query
+                val other = if (query.uppercase() != query) query.uppercase() else query.lowercase()
+                if (first.results.isNullOrEmpty() && other != query) {
                     try {
-                        first = api.searchApi.searchGet(query = query, page = 1, language = "en")
+                        val second = api.searchApi.searchGet(query = other, page = 1)
+                        if (!second.results.isNullOrEmpty()) {
+                            first = second
+                            asked = other
+                        }
                     } catch (ex: CancellationException) {
                         throw ex
                     } catch (ex: Exception) {
@@ -131,7 +137,7 @@ class SeerrService
                             async {
                                 try {
                                     api.searchApi
-                                        .searchGet(query = query, page = page)
+                                        .searchGet(query = asked, page = page)
                                         .results
                                         .orEmpty()
                                 } catch (ex: CancellationException) {
