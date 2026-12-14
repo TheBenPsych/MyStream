@@ -8,7 +8,10 @@ B.seerr = seerr;
 // Read the first 3 pages together and put exact name matches first.
 B.seerrSearch = async (text) => {
   const q = enc(text.trim()), plain = (t) => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const first = await seerr(`/search?query=${q}&page=1`);
+  let first = await seerr(`/search?query=${q}&page=1`);
+  // An empty answer is never trusted (Ben 2026-12-14: "the voice" found nothing while "The Voice" found 901): one
+  // failed look had been kept and handed back for the same words. A second look, worded so no kept answer fits it.
+  if (!(first.results || []).length) first = await seerr(`/search?query=${q}&page=1&language=en&again=${Date.now() % 100000}`).catch(() => first);
   const last = Math.min(3, first.totalPages || 1), more = [];
   for (let p = 2; p <= last; p++) more.push(seerr(`/search?query=${q}&page=${p}`).then((r) => r.results || []).catch(() => []));
   const seen = new Set(), typed = plain(text);

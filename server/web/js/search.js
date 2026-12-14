@@ -106,7 +106,10 @@ B.route(/^\/search/, async (m, nav) => {
     const NC = "&EnableTotalRecordCount=false";
     const words = B.extras ? B.extras.parseWords(t) : null;
     let askFailed = false;
-    const slow = Promise.all([
+    // Requests search speed (Ben 2026-12-14): each slower place joins the rows the moment it answers. They used to
+    // be drawn together, so one slow lookup (manga took 20 s) held back the movies and shows that took 0.1 s.
+    const got = [null, null, null, null, null, null], here = got.map(() => false);
+    const slowP = [
       // (a failed look says so under the rows, with Try again: it used to look the same as nothing to ask for)
       kids ? [] : Promise.all([B.seerrSearch(t), B.libTmdb().catch(() => null)]).then(([r]) => (r.results || []).filter((x) => (x.mediaType === "movie" || x.mediaType === "tv") && !B.onBenflix(x))).catch(() => { askFailed = true; return []; }),
       kids || t.length < 2 ? null : B.call("GET", `api/music/search?q=${enc(t)}`).catch(() => null),
@@ -116,7 +119,7 @@ B.route(/^\/search/, async (m, nav) => {
       // Requests search only: books and manga to ask for, from the same places their own tabs use
       rq && B.booksTab && t.length >= 2 ? B.call("GET", `api/books/search?q=${enc(t)}`).then((r) => (r && r.books) || []).catch(() => []) : [],
       rq && B.booksTab && t.length >= 2 ? B.call("GET", `api/books/manga/search?q=${enc(t)}`).then((r) => (r && r.items) || []).catch(() => []) : [],
-    ]);
+    ].map((p, i) => Promise.resolve(p).catch(() => null).then((v) => { got[i] = v; here[i] = true; }));
     // Speed batch 8 (H5): movies, shows and people paint first. Channels (the whole guide), music and books join
     // the rows when they answer, instead of holding every result back until the slowest of them is in.
     const fastP = Promise.all([
@@ -140,10 +143,23 @@ B.route(/^\/search/, async (m, nav) => {
     let quick = [...fast, ...(sideNow || [[], [], []])];
     let painted = null, lastMore = null;
     // [more] is what the slower places found, or null while they are still looking
-    const paint = (more) => {
+    const paint = () => {
+    // [more] is set once the movies and shows to ask for are in; music, books and manga fill their rows as they come
+    const allIn = here.every(Boolean);
+    const more = here[0] && here[2] ? [got[0] || [], here[1] ? got[1] : null, got[2] || [], null, (here[4] && got[4]) || [], (here[5] && got[5]) || []] : null;
     lastMore = more;
     const [movies, shows, people, chans, mine, shelf] = quick;
     const [ask, cat, described, , askBooks, askManga] = more || [[], null, [], null, [], []];
+    // Not on Glowfin yet (Ben 2026-12-14): what you typed IS the name of something to ask for. English first, then
+    // the best known, so the American "The Voice" leads its namesakes from other countries.
+    const askName = (r) => r.title || r.name || "", noThe = (x) => plain(x).replace(/^(the|a|an) /, "");
+    const exact = ask.filter((r) => noThe(askName(r)) === noThe(t))
+      .sort((a, b) => (a.originalLanguage === "en" ? 0 : 1) - (b.originalLanguage === "en" ? 0 : 1) || (b.popularity || 0) - (a.popularity || 0));
+    const exactSet = new Set(exact);
+    // Covers that share a name say which is which (year and country)
+    const sameName = {};
+    ask.forEach((r) => { const k = plain(askName(r)); sameName[k] = (sameName[k] || 0) + 1; });
+    const which = (r) => (sameName[plain(askName(r))] > 1 ? [(r.releaseDate || r.firstAirDate || "").slice(0, 4), (r.originCountry || [])[0]].filter(Boolean).join(" · ") : "");
     // Songs and albums to ask for: not already in your music
     const have = new Set(mine.map((x) => plain(x.Name) + "|" + plain(x.AlbumArtist || (x.Artists || [])[0] || "")));
     const mAsk = cat ? [...(cat.songs || []).slice(0, 12).map((x) => Object.assign({ kind: "song" }, x)), ...(cat.albums || []).slice(0, 6).map((x) => Object.assign({ kind: "album", album_id: x.id, album: x.title }, x))]
@@ -158,7 +174,7 @@ B.route(/^\/search/, async (m, nav) => {
     const best = [...movies, ...shows].sort((a, b) => score(a.Name) - score(b.Name))[0];
     // Nothing has what was typed in its name: the matches are close spellings, so offer the closest one
     const low = t.toLowerCase();
-    const typo = t.length >= 3 && !described.length && ![...movies, ...shows].some((x) => (x.Name || "").toLowerCase().includes(low)) ? best : null;
+    const typo = t.length >= 3 && !described.length && !exact.length && ![...movies, ...shows].some((x) => (x.Name || "").toLowerCase().includes(low)) ? best : null;
     // Plain-words searches say so; a typo offers the closest name
     if (more) $("#best").innerHTML = described.length ? `<span class="idea">Searching by idea</span> <b>${esc(words.label)}</b> <span class="dim">· ${described.length} found</span>`
       // Calm Q6: grey words with the suggestion as a pill you can press (it searches that name)
@@ -209,7 +225,7 @@ B.route(/^\/search/, async (m, nav) => {
     const gameLine = (g) => line(`#/game/${g.id}`, "", g.cover ? `${g.cover}?api_key=${enc(B.me.token)}` : "", g.name, g.console);
     // A cover to ask for carries a word, like Requests: Ask (yellow), Asked, Coming or its Out date
     const titleLabel = (r) => { const st = B.rqStatus(r); return B.rqLabel(st.k, st.w) || ASK_LABEL; };
-    const titleLine = (r) => { B.askCard(r); return line(null, `data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}"`, r.posterPath ? `https://image.tmdb.org/t/p/w342${r.posterPath}` : "", r.title || r.name || "", [r.mediaType === "tv" ? "Show" : "Movie", (r.releaseDate || r.firstAirDate || "").slice(0, 4)].filter(Boolean).join(" · "), false, r.mediaInfo && r.mediaInfo.status > 1, false, titleLabel(r)); };
+    const titleLine = (r) => { B.askCard(r); return line(null, `data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}"`, r.posterPath ? `https://image.tmdb.org/t/p/w342${r.posterPath}` : "", r.title || r.name || "", [r.mediaType === "tv" ? "Show" : "Movie", (r.releaseDate || r.firstAirDate || "").slice(0, 4), (r.originCountry || [])[0]].filter(Boolean).join(" · "), false, r.mediaInfo && r.mediaInfo.status > 1, false, titleLabel(r) + (which(r) ? `<span class="sx-which">${esc(which(r))}</span>` : "")); };
     const musicAskLine = (x) => line(null, `data-mask="${x.kind}:${x.id}"`, x.cover, x.title, `${x.kind === "album" ? "Album" : "Song"} · ${x.artist}`, true, !!x.asked);
     const bookPic = (u) => (u ? u.replace(/^\//, "") + (u.includes("?") ? "&" : "?") + "api_key=" + enc(B.me.token) : "");
     const bookLine = (b) => line(`#/book/${enc(b.id)}`, "", bookPic(b.cover), b.name, [b.kind === "audiobook" ? "Audiobook" : b.kind === "manga" ? "Manga" : "Book", b.author].filter(Boolean).join(" · "));
@@ -219,7 +235,11 @@ B.route(/^\/search/, async (m, nav) => {
     const personLine = (x) => line(`#/person/${x.Id}`, "", x.ImageTags && x.ImageTags.Primary ? B.img(x.Id, "Primary", { h: 300, tag: x.ImageTags.Primary }) : "", x.Name, "Person", false, false, true);
     // Ask for it (Ben 2026-11-18): movies, shows and anime always first, songs and albums after. Closest names first inside each group
     const closestFirst = (list) => list.map((e, i) => ({ e, i, s: score(e.name) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.e.html);
-    const askTitles = closestFirst(ask.map((x) => ({ name: x.title || x.name, html: titleLine(x) })));
+    // The top row only goes ahead of what you own when nothing you own has that very name
+    const ownedExact = [...movies, ...shows].some((x) => noThe(x.Name) === noThe(t));
+    const topAsk = exact.length && (rq || !ownedExact) ? exact.slice(0, 8) : [];
+    const topSet = new Set(topAsk);
+    const askTitles = closestFirst([...exact, ...ask.filter((x) => !exactSet.has(x))].filter((x) => !topSet.has(x)).map((x) => ({ name: x.title || x.name, html: titleLine(x) })));
     const askMusic = closestFirst(mAsk.map((x) => ({ name: x.title, html: musicAskLine(x) })));
     // What the words describe joins the names (first when few names match, like the TV app)
     const withWords = (list, type) => {
@@ -240,22 +260,28 @@ B.route(/^\/search/, async (m, nav) => {
       .concat(bestOwned.length ? ask.filter((r) => score(r.title || r.name) < 3).map((r) => ({ s: score(r.title || r.name), y: yearOf(r), o: 1, r })) : [])
       .sort((a, b) => a.s - b.s || a.y - b.y || a.o - b.o).slice(0, 20);
     // Requests search names what you already have "On Glowfin: Movies", after everything there is to ask for
-    const own = (d) => (rq ? Object.assign({}, d, { name: "On Glowfin: " + d.name, short: d.name }) : d);
+    // Requests search tabs are kinds of thing (Movies and shows, Music, Books, Manga): each holds what there is to ask
+    // for and what's already here
+    const VID = "Movies and shows";
+    const own = (d, type) => (rq ? Object.assign({}, d, { name: "On Glowfin: " + d.name, short: d.name, type }) : d);
+    const topRow = [{ name: "Not on Glowfin yet", color: "#F2B33D", quiet: true, top: true, type: rq ? VID : undefined }, topAsk.map(titleLine)];
     const askRows = kids ? [] : [
       // Calm Q5: the row is named just "Ask for it" (the top says if it's a movie or a show)
-      [{ name: B.isCalm() ? "Ask for it" : "Ask for it: movies and shows", short: "Ask for it", color: "#F1F2F5", wait: !more }, askTitles],
-      [{ name: "Ask for it: music", color: "#7AA7FF", quiet: true }, askMusic],
-      [{ name: "Ask for it: books", color: "#7AA7FF", quiet: true }, (askBooks || []).slice(0, 30).map(bookAskLine)],
-      [{ name: "Ask for it: manga", color: "#7AA7FF", quiet: true }, (askManga || []).slice(0, 30).map(mangaAskLine)],
+      [{ name: B.isCalm() ? "Ask for it" : "Ask for it: movies and shows", short: "Ask for it", color: "#F1F2F5", wait: !more, type: rq ? VID : undefined }, askTitles],
+      [{ name: "Ask for it: music", color: "#7AA7FF", quiet: true, type: rq ? "Music" : undefined }, askMusic],
+      [{ name: "Ask for it: books", color: "#7AA7FF", quiet: true, type: rq ? "Books" : undefined }, (askBooks || []).slice(0, 30).map(bookAskLine)],
+      [{ name: "Ask for it: manga", color: "#7AA7FF", quiet: true, type: rq ? "Manga" : undefined }, (askManga || []).slice(0, 30).map(mangaAskLine)],
     ];
     const rows = rq ? [
+      topRow,
       ...askRows,
-      [own(DOORS.movies), mv.filter((x) => !anime(x)).map(itemLine)],
-      [own(DOORS.shows), sh.filter((x) => !anime(x)).map(itemLine)],
-      [own({ name: "Anime", color: DOORS.shows.color, quiet: true }), [...sh, ...mv].filter(anime).map(itemLine)],
-      [own({ name: "Music", color: "#7AA7FF", quiet: true }), mine.map(itemLine)],
-      [own({ name: "Books", color: "#7AA7FF", quiet: true }), books.map(bookLine)],
+      [own(DOORS.movies, VID), mv.filter((x) => !anime(x)).map(itemLine)],
+      [own(DOORS.shows, VID), sh.filter((x) => !anime(x)).map(itemLine)],
+      [own({ name: "Anime", color: DOORS.shows.color, quiet: true }, VID), [...sh, ...mv].filter(anime).map(itemLine)],
+      [own({ name: "Music", color: "#7AA7FF", quiet: true }, "Music"), mine.map(itemLine)],
+      [own({ name: "Books", color: "#7AA7FF", quiet: true }, "Books"), books.map(bookLine)],
     ] : [
+      ...(kids ? [] : [topRow]),
       [{ name: "Best matches", color: "#9AA0AE", quiet: true, best: true }, bestList.length >= 2 ? bestList.map((b) => (b.x ? itemLine(b.x) : titleLine(b.r))) : []],
       [DOORS.movies, mv.filter((x) => !anime(x)).map(itemLine)],
       [DOORS.shows, sh.filter((x) => !anime(x)).map(itemLine)],
@@ -270,18 +296,20 @@ B.route(/^\/search/, async (m, nav) => {
       ]),
     ];
     let full = rows.filter((d) => d[1].length);
-    if (B.calmLayout() && !rq) {
-      if (arrival.q !== t) arrival = { q: t, order: [] };
+    if (B.calmLayout()) {
+      // (Requests search too: music, books and manga to ask for join underneath when they answer)
+      const key = t + (rq ? "|rq" : "");
+      if (arrival.q !== key) arrival = { q: key, order: [] };
       full.forEach((d) => { if (!arrival.order.includes(d[0].name)) arrival.order.push(d[0].name); });
-      full.sort((a, b) => arrival.order.indexOf(a[0].name) - arrival.order.indexOf(b[0].name));
+      full.sort((a, b) => (b[0].top ? 1 : 0) - (a[0].top ? 1 : 0) || arrival.order.indexOf(a[0].name) - arrival.order.indexOf(b[0].name));
     }
     const none = rows.filter((d) => !d[1].length && !d[0].quiet && !d[0].wait);
     // Nothing on Glowfin (people aside): the Ask for it rows come first, and say so
-    const isAsk = (d) => /^Ask for it/.test(d[0].name);
+    const isAsk = (d) => /^Ask for it/.test(d[0].name) || !!d[0].top;
     const askOnly = more && full.some(isAsk) && full.every((d) => isAsk(d) || d[0].name === "People");
     if (askOnly) full = [...full.filter(isAsk), ...full.filter((d) => !isAsk(d))];
     // The kind pills beside the box (both Ask for it rows share one)
-    const pillOf = (d) => (isAsk(d) ? "Ask for it" : d[0].name);
+    const pillOf = (d) => d[0].type || (isAsk(d) ? "Ask for it" : d[0].name);
     const kinds = [];
     full.filter((d) => !d[0].best).forEach((d) => { const k = kinds.find((x) => x.k === pillOf(d)); if (k) k.n += d[1].length; else kinds.push({ k: pillOf(d), n: d[1].length }); });
     if (kind && !kinds.some((x) => x.k === kind)) kind = null;
@@ -289,13 +317,15 @@ B.route(/^\/search/, async (m, nav) => {
     // Steady Search (Ben 2026-12-09): a row shows everything it found (it used to stop at 10 with the rest behind
     // See all, which hid titles)
     const MAX = Infinity;
-    const row = ([door, list]) => `<section class="rowx srow${/^Ask for it/.test(door.name) ? " sx-askrow" : ""}" data-n="${esc(door.name)}" data-k="${esc(/^Ask for it/.test(door.name) ? "Ask for it" : door.name)}" style="--c:${/^Ask for it/.test(door.name) ? "#F2B33D" : door.color}"${kind && kind !== (/^Ask for it/.test(door.name) ? "Ask for it" : door.name) ? " hidden" : ""}><h3><i class="bar"></i>${esc(door.name)} <small class="dim">${list.length}</small>${list.length > MAX ? `<button class="more" data-seeall="${esc(door.name)}">See all ›</button>` : ""}</h3>
+    const row = ([door, list]) => `<section class="rowx srow${isAsk([door]) ? " sx-askrow" : ""}" data-n="${esc(door.name)}" data-k="${esc(pillOf([door]))}" style="--c:${isAsk([door]) ? "#F2B33D" : door.color}"${kind && kind !== pillOf([door]) ? " hidden" : ""}><h3><i class="bar"></i>${esc(door.name)} <small class="dim">${list.length}</small>${list.length > MAX ? `<button class="more" data-seeall="${esc(door.name)}">See all ›</button>` : ""}</h3>
       <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>
       <div class="strip">${list.slice(0, MAX).map((x) => x.c).join("")}${list.length > MAX ? `<button class="poster see" data-seeall="${esc(door.name)}">See all<small class="sx-n">${list.length}</small></button>` : ""}</div>
       <button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button></section>`;
     // Still waiting and nothing to show yet: what's on screen stays until there is
     // (Requests search waits for the things to ask for, so its first rows don't get pushed down by them)
     if (!more && (rq || !full.length)) return;
+    // Nothing yet, and some places are still looking: no "Nothing found" until they have all answered
+    if (!full.length && !allIn) return;
     lastDoors = rows;
     const calm = B.isCalm();
     const noneNames = none.map((d) => esc(d[0].short || d[0].name));
@@ -325,17 +355,14 @@ B.route(/^\/search/, async (m, nav) => {
       sideP.then((side) => {
         if (my !== seq || !B.alive(nav)) return;
         quick = [...fast, ...side];
-        paint(lastMore);
+        paint();
       });
     }
     // The slower places already answered (usual on a second search): one look, not two
-    const ready = await Promise.race([slow, new Promise((r) => setTimeout(r, 0, null))]);
+    await new Promise((r) => setTimeout(r, 0));
     if (my !== seq || !B.alive(nav)) return;
-    paint(ready);
-    if (ready) return;
-    const rest = await slow;
-    if (my !== seq || !B.alive(nav)) return;
-    paint(rest);
+    paint();
+    slowP.forEach((p) => p.then(() => { if (my === seq && B.alive(nav)) paint(); }));
   };
   const remember = () => {
     const t = box.value.trim(); if (!t) return;

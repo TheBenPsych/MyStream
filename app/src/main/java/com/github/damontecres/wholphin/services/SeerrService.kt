@@ -111,7 +111,19 @@ class SeerrService
             pages: Int = SEARCH_PAGES,
         ): List<SeerrSearchResult> =
             coroutineScope {
-                val first = api.searchApi.searchGet(query = query, page = 1)
+                var first = api.searchApi.searchGet(query = query, page = 1)
+                // An empty answer is never trusted (Ben 2026-12-14: "the voice" found nothing while "The Voice"
+                // found 901): one failed look had been kept and handed back for the same words. A second look,
+                // worded differently so the kept answer doesn't fit it.
+                if (first.results.isNullOrEmpty()) {
+                    try {
+                        first = api.searchApi.searchGet(query = query, page = 1, language = "en")
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Search: second look")
+                    }
+                }
                 val last = minOf(pages, first.totalPages ?: 1)
                 val more =
                     (2..last)
@@ -132,8 +144,18 @@ class SeerrService
                         }.awaitAll()
                         .flatten()
                 val all = (first.results.orEmpty() + more).distinctBy { "${it.mediaType}:${it.id}" }
-                val typed = plainName(query)
-                all.sortedBy { if (plainName(it.title ?: it.name) == typed) 0 else 1 }
+                val typed = plainName(query).removePrefix("the ")
+
+                // The very name you typed comes first: English ones, then the best known (the American "The Voice"
+                // before its namesakes from other countries)
+                fun exact(it: SeerrSearchResult) = plainName(it.title ?: it.name).removePrefix("the ") == typed
+                all.sortedWith(
+                    compareBy<SeerrSearchResult>(
+                        { if (exact(it)) 0 else 1 },
+                        { if (exact(it) && it.originalLanguage != null && it.originalLanguage != "en") 1 else 0 },
+                        { if (exact(it)) -(it.popularity?.toString()?.toDoubleOrNull() ?: 0.0) else 0.0 },
+                    ),
+                )
             }
 
         suspend fun discoverTv(page: Int = 1): List<DiscoverItem> =
@@ -710,6 +732,9 @@ class SeerrService
                 jellyfinItemId = search.mediaInfo?.jellyfinId,
                 isAnime = search.genreIds?.contains(16) == true && search.originalLanguage == "ja",
                 isAnimation = search.genreIds?.contains(16) == true,
+                popularity = search.popularity?.toString()?.toDoubleOrNull(),
+                country = search.originCountry?.firstOrNull(),
+                english = search.originalLanguage == null || search.originalLanguage == "en",
             )
 
         suspend fun createDiscoverItem(credit: CreditCast): DiscoverItem =
