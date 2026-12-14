@@ -703,7 +703,10 @@ fun MusicCollectionPage(
         val entries =
             buildList {
                 // Playlist covers (Ben 2026-12-14): pick the drawing and colour yourself (the calm look's drawn covers)
-                if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm && kind == CollectionKind.PLAYLIST && item?.type == BaseItemKind.PLAYLIST) {
+                if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm &&
+                    kind == CollectionKind.PLAYLIST &&
+                    item?.type == BaseItemKind.PLAYLIST
+                ) {
                     add(
                         DialogItem(headlineContent = { Text("Change cover") }, onClick = {
                             changingCover = true
@@ -783,8 +786,11 @@ fun MusicCollectionPage(
             onDismiss = { changingCover = false },
             onFailed = {
                 android.widget.Toast
-                    .makeText(context, "Couldn't save the cover. Tower may be busy, try again in a minute.", android.widget.Toast.LENGTH_LONG)
-                    .show()
+                    .makeText(
+                        context,
+                        "Couldn't save the cover. Tower may be busy, try again in a minute.",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
             },
         )
     }

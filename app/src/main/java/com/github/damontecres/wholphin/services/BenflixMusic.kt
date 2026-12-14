@@ -207,7 +207,8 @@ class BenflixMusic
             id: String,
             art: String,
             bg: String,
-        ): JSONObject? = helper.postJson("/api/music/covers", JSONObject().put("id", id).put("art", art).put("bg", bg)).optJSONObject("covers")
+        ): JSONObject? =
+            helper.postJson("/api/music/covers", JSONObject().put("id", id).put("art", art).put("bg", bg)).optJSONObject("covers")
 
         /** Not for this playlist: the song leaves this made-for-you or themed playlist for this profile */
         suspend fun hideFromMix(

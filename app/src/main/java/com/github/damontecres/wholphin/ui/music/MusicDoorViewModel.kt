@@ -125,6 +125,7 @@ class MusicDoorViewModel
             // Playlist covers (Ben 2026-12-14): the covers picked by hand in Change cover, fresh from Tower
             viewModelScope.launchIO { PlaylistCovers.refresh(benflixMusic) }
         }
+
         private var loadedAt = 0L
 
         /** The card you were on, so coming Back to Music lands on it again (-1 = the quick picks, Liked songs first) */

@@ -351,7 +351,14 @@ fun PlaylistCover(
     if (art == null) {
         CalmPlaylistCover(
             name = name,
-            icon = if (liked) BenflixIcon.HEART else if (mix != null) BenflixIcon.NOTE else BenflixIcon.LIST,
+            icon =
+                if (liked) {
+                    BenflixIcon.HEART
+                } else if (mix != null) {
+                    BenflixIcon.NOTE
+                } else {
+                    BenflixIcon.LIST
+                },
             size = size,
             modifier = modifier,
         )
@@ -405,7 +412,17 @@ fun PlaylistCover(
                             val layout =
                                 measurer.measure(
                                     text = number.toString(),
-                                    style = TextStyle(fontFamily = GlowfinNumberFont, fontSize = with(density) { (this@drawWithCache.size.height * .74f).toSp() }),
+                                    style =
+                                        TextStyle(
+                                            fontFamily = GlowfinNumberFont,
+                                            fontSize =
+                                                with(density) {
+                                                    (
+                                                        this@drawWithCache.size.height *
+                                                            .74f
+                                                    ).toSp()
+                                                },
+                                        ),
                                 )
                             val x = this.size.width * .70f - layout.size.width / 2f
                             val y = this.size.height * .71f - layout.firstBaseline
@@ -511,7 +528,11 @@ fun ChangeCoverPanel(
                         Surface(
                             onClick = { save(key, pick?.bg.orEmpty()) },
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                            colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
+                            colors =
+                                ClickableSurfaceDefaults.colors(
+                                    containerColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                ),
                             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                             border =
                                 if (key == lit) {
@@ -532,7 +553,16 @@ fun ChangeCoverPanel(
                                 } else {
                                     benflixFocusBorder(RoundedCornerShape(8.dp))
                                 },
-                            modifier = Modifier.aspectRatio(1f).then(if (key == choices.first()) Modifier.focusRequester(first) else Modifier),
+                            modifier =
+                                Modifier.aspectRatio(1f).then(
+                                    if (key ==
+                                        choices.first()
+                                    ) {
+                                        Modifier.focusRequester(first)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         ) {
                             PlaylistCover(name = name, size = 92.dp, showName = false, fixed = look, modifier = Modifier.fillMaxSize())
                         }
