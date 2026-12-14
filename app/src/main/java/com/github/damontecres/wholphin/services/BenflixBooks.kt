@@ -42,6 +42,8 @@ data class BookTile(
     val sent: Boolean = false,
     /** Manga: "ch" when the series comes as chapters, "vol" as volumes */
     val unit: String = "",
+    /** The start of the book's description (Ben 2026-12-14: two lines of it in the For you top, in place of a cover) */
+    val about: String = "",
 ) {
     val isAudio: Boolean get() = kind == "audiobook"
     val isManga: Boolean get() = kind == "manga" || kind == "comic"
@@ -883,6 +885,7 @@ class BenflixBooks
                 notHere = j.optBoolean("notHere"),
                 sent = j.optBoolean("sent"),
                 unit = j.optString("unit"),
+                about = j.optString("about"),
             )
 
         private fun group(j: JSONObject) =

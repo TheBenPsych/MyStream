@@ -1498,7 +1498,21 @@ def tile(t, u, now=None):
         "vols": len(t.get("vols") or []),
         "unit": t.get("unit") or "",
         "kids": kids_ok(t),
+        # Ben 2026-12-14: the For you top shows two lines about the book in place of its cover
+        "about": _short_about(m.get("desc") or ""),
     }
+
+
+def _short_about(text, limit=240):
+    """The start of a book's description, cut at a sentence or word end, for the two-line top"""
+    text = " ".join((text or "").split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    if end > limit // 2:
+        return cut[: end + 1]
+    return cut[: cut.rfind(" ")].rstrip(",;:-") + "…"
 
 
 def library(user_id, is_kids):

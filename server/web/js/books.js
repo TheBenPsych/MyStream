@@ -137,7 +137,7 @@
     $("#bkSort").onchange = (e) => B.go(link({ s: e.target.value }));
   });
 
-  // The top area on For you: what the book you're on is, with its cover fading in on the right. It waits a moment
+  // The top area on For you: what the book you're on is, and two lines about it (never its cover: Ben 2026-12-14). It waits a moment
   // after you stop moving, so passing along a row stays smooth.
   function wireBooksTop(byId, first) {
     const top = $("#bkTop");
@@ -147,7 +147,7 @@
       if (!t || t === shown) return;
       shown = t;
       // Glowfin new look (part 3): the name, the facts line, then the small aqua tag (how far you are), like Home
-      $(".info", top).innerHTML = `<h1>${esc(t.name)}</h1><p>${esc(topLine(t))}</p><span class="mtop-kick">${esc(kickOf(t))}</span>`;
+      $(".info", top).innerHTML = `<h1>${esc(t.name)}</h1><p>${esc(topLine(t))}</p>${t.about ? `<p class="bk-about">${esc(t.about)}</p>` : ""}<span class="mtop-kick">${esc(kickOf(t))}</span>`;
       top.dataset.href = t.notHere ? "#/requests?tab=books" : "#/book/" + enc(t.id);
       B.coverGlow(t.cover ? pic(t.cover) : null);
       const art = $(".art", top);
