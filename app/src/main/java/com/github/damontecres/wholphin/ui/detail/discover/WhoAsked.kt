@@ -34,6 +34,7 @@ import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.ui.discover.CantFindDialog
 import com.github.damontecres.wholphin.ui.discover.CantFindViewModel
 import com.github.damontecres.wholphin.ui.discover.cantFindKey
+import com.github.damontecres.wholphin.ui.discover.sayNoOnTower
 import com.github.damontecres.wholphin.ui.nav.RequestsWaiting
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -90,6 +91,7 @@ class WhoAskedViewModel
     constructor(
         @param:ApplicationContext private val context: Context,
         private val seerrService: SeerrService,
+        private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
         private val serverRepository: ServerRepository,
     ) : ViewModel() {
         private val _asked = MutableStateFlow<List<AskedBy>>(emptyList())
@@ -158,15 +160,17 @@ class WhoAskedViewModel
             viewModelScope.launch(WholphinDispatchers.IO) {
                 val error =
                     try {
-                        seerrService.api.requestApi.requestRequestIdStatusPost(
-                            requestId = asked.requestId.toString(),
-                            status =
-                                if (approve) {
-                                    RequestApi.StatusRequestRequestIdStatusPost.APPROVE
-                                } else {
-                                    RequestApi.StatusRequestRequestIdStatusPost.DECLINE
-                                },
-                        )
+                        if (approve || !sayNoOnTower(helper, asked.requestId)) {
+                            seerrService.api.requestApi.requestRequestIdStatusPost(
+                                requestId = asked.requestId.toString(),
+                                status =
+                                    if (approve) {
+                                        RequestApi.StatusRequestRequestIdStatusPost.APPROVE
+                                    } else {
+                                        RequestApi.StatusRequestRequestIdStatusPost.DECLINE
+                                    },
+                            )
+                        }
                         null
                     } catch (ex: CancellationException) {
                         throw ex

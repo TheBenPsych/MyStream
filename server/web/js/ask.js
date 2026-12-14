@@ -356,7 +356,7 @@
       if (!y && !n) return;
       const b = y || n;
       B.busy(b, async () => {
-        await B.jf("POST", `/JellyfinEnhanced/arr/requests/${(y ? y.dataset.ayes : n.dataset.ano)}/${y ? "approve" : "decline"}`);
+        await (y ? B.jf("POST", `/JellyfinEnhanced/arr/requests/${y.dataset.ayes}/approve`) : B.sayNo(n.dataset.ano));
         if (!y) await B.whyNo("seerr:" + n.dataset.ano);
         B.cache["seerr-mine"] = null;
         b.closest(".acts").innerHTML = `<span class="dim">${y ? "Said yes" : "Said no"}</span>`;

@@ -4109,6 +4109,16 @@ def asks_route(method, path, token, user_id, is_admin, is_kids, read_json):
             state["trust"][uid] = {"on": bool(body.get("on")), "weekly": weekly}
             _asks_save(state)
         return {"ok": True}
+    if path == "/api/asks/no" and method == "POST":
+        body = read_json() or {}
+        try:
+            rid = int(body.get("id"))
+        except (TypeError, ValueError):
+            raise HelperError(400, "Which request is this about?")
+        link = _seerr_link(token)
+        if not link:
+            raise HelperError(503, "Requests aren't connected on Tower yet. Check the Jellyfin Enhanced plugin's Seerr settings.")
+        return _asks_no(link, rid, " ".join(str(body.get("reason") or "").split())[:140])
     if path in ("/api/asks/stop", "/api/asks/undo") and method == "POST":
         body = read_json() or {}
         try:
@@ -4132,6 +4142,58 @@ def _asks_request(link, rid):
     if not isinstance(req, dict) or not req.get("id"):
         raise HelperError(404, "That request isn't there any more.")
     return req
+
+
+def _seerr_said(e):
+    """Seerr's (or Harbor's Requests door's) own words for a refusal, when it gave any"""
+    try:
+        d = json.loads(e.read() or b"null")
+    except Exception:
+        return ""
+    if isinstance(d, dict):
+        for k in ("message", "error"):
+            if isinstance(d.get(k), str) and d[k].strip():
+                return d[k].strip()
+    return ""
+
+
+def _asks_no(link, rid, reason):
+    """Ben says no to a request (Ben 2026-12-14: a No with a reason stayed under Needs you and only showed "true").
+    Tower tells Seerr (or Harbor's Requests door) itself with its own key, instead of going through the Jellyfin
+    Enhanced plugin, keeps the reason, and checks that the request really left "waiting" before saying so."""
+    urls, key = link
+    said, last = "", None
+    for base in urls:
+        req = urllib.request.Request(
+            base + f"/api/v1/request/{rid}/decline", method="POST",
+            data=json.dumps({"reason": reason} if reason else {}).encode(),
+            headers={"X-Api-Key": key, "Accept": "application/json", "Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                r.read()
+            last = None
+            break
+        except urllib.error.HTTPError as e:
+            said, last = _seerr_said(e) or said, e
+        except (urllib.error.URLError, OSError) as e:
+            last = e
+    if last is not None:
+        if said:
+            raise HelperError(502, f"Requests didn't take the no: {said}")
+        raise HelperError(502, "Couldn't reach Requests on Tower. Try again in a minute.")
+    if reason:
+        with _asks_lock:
+            state = _asks_load()
+            state["reasons"][f"seerr:{rid}"] = {"reason": reason, "at": time.time()}
+            _asks_save(state)
+    try:
+        now = _seerr(link, "GET", f"/request/{rid}") or {}
+    except Exception:
+        now = {}
+    if isinstance(now, dict) and now.get("status") == 1:
+        raise HelperError(502, "Requests said okay but it's still waiting. Try again in a minute.")
+    return {"ok": True, "message": "Said no."}
 
 
 def _asks_stop(link, rid, delete):

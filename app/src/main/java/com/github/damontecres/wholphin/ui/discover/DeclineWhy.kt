@@ -83,6 +83,25 @@ object DeclineWhy {
     }
 }
 
+/**
+ * Saying no to a movie or show request (Ben 2026-12-14: a no stayed under "Needs you"). Tower tells Requests
+ * itself with its own key and checks the request really left "waiting". True when Tower did it; false means
+ * Tower couldn't (or is older), so the caller goes through the Jellyfin Enhanced plugin as before.
+ */
+suspend fun sayNoOnTower(
+    helper: GameLibraryClient,
+    requestId: Int,
+): Boolean =
+    try {
+        helper.postJson("/api/asks/no", JSONObject().put("id", requestId))
+        true
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        Timber.w(ex, "Tower couldn't say no to %s itself, trying the plugin", requestId)
+        false
+    }
+
 @HiltViewModel
 class DeclineWhyViewModel
     @Inject

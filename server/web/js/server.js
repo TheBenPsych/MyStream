@@ -381,7 +381,7 @@ PAGES.overview = (el) => {
     if (r) {
       const yes = !!r.dataset.yes;
       B.busy(r, async () => {
-        await jf("POST", `/JellyfinEnhanced/arr/requests/${r.dataset.rq}/${yes ? "approve" : "decline"}`);
+        await (yes ? jf("POST", `/JellyfinEnhanced/arr/requests/${r.dataset.rq}/approve`) : B.sayNo(r.dataset.rq));
         if (!yes) await B.whyNo("seerr:" + r.dataset.rq);
         draw(false);
         return yes ? "Said yes. It's on its way." : "Said no.";
