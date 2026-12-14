@@ -248,11 +248,22 @@ internal fun DoorArtUrl(
                 drawContent()
                 drawRect(left)
                 drawRect(bottom)
+                // V4 (Ben 2026-12-14): a soft shade along the very top, so the tabs and the clock stay readable on
+                // bright art (they turned white on white). It fades out well above the words.
+                drawRect(TOP_SHADE)
             },
     ) {
         crossfade(Modifier.fillMaxSize())
     }
 }
+
+/** V4: just tall enough for the clock and the line of tabs (about 110 dp on a 540 dp TV) */
+private val TOP_SHADE =
+    Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = .55f),
+        .12f to Color.Black.copy(alpha = .32f),
+        .22f to Color.Transparent,
+    )
 
 /**
  * The words about the card you're on. Calm Home (Ben 2026-12-02, H5 H7 H8): the name in semi-bold (2 lines at most,

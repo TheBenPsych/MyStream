@@ -149,8 +149,12 @@
     const horiz = dir === "left" || dir === "right";
     const fromRail = !!from.closest(".brail");
     let best = null, bestScore = Infinity;
+    const fromTop = !!from.closest(".top");
     candidates(scope()).forEach((el) => {
       if (el === from || el.contains(from) || from.contains(el)) return;
+      // V15 (Ben 2026-12-14): the where-am-I words and Back pill at the very top are for the mouse and touch;
+      // the remote's Back button does that job, so Up from a page never climbs onto them
+      if (!fromTop && el.closest(".top .place.where, .top .nback")) return;
       // The side menu is its own column: only Left goes into it, and only Right comes out of it
       const inRail = !!el.closest(".brail");
       if (inRail !== fromRail && !(inRail ? dir === "left" : dir === "right")) return;
@@ -177,6 +181,12 @@
     });
     // Left off the edge of a page opens the side menu on the page you're in, not on whatever icon is level with you
     if (best && best.closest(".brail") && !from.closest(".brail")) best = $(".brail .rl-i.on") || best;
+    // V14 (Ben 2026-12-14): coming into a line of tabs from the page lands on the tab you're on, not whichever is above
+    const tabLine = best && !horiz && best.closest(".ptabs, .tabs, .tp-tabs, [role='tablist']");
+    if (tabLine && !tabLine.contains(from)) {
+      const onTab = $$("a.on, button.on, .on, [aria-selected='true'], [aria-current='page']", tabLine).find((x) => x.matches(FOCUSABLE) && visible(x));
+      if (onTab) best = onTab;
+    }
     if (best) return focusEl(best);
     // Nothing that way: scroll the page a little, so text below the last button can still be read
     if (!horiz && scope() === document.body) window.scrollBy({ top: dir === "down" ? 240 : -240, behavior: "smooth" });
@@ -468,7 +478,10 @@
     if (!dir) return;
     const t = e.target;
     if (osk.el && !osk.el.contains(t)) return;
-    if (t && (t.isContentEditable || t.tagName === "SELECT" || (isText(t) && (dir === "left" || dir === "right")) || (t.tagName === "INPUT" && t.type === "range" && (dir === "left" || dir === "right")))) return;
+    // V15 (Ben 2026-12-14): in a typing box Left and Right move the cursor, but at the very start Left leaves the box
+    // (to the side menu) and at the very end Right does
+    const caretEdge = isText(t) && (() => { try { const v = t.value || "", a = t.selectionStart, b = t.selectionEnd; return a === b && ((dir === "left" && a === 0) || (dir === "right" && a === v.length)); } catch (err) { return false; } })();
+    if (t && (t.isContentEditable || t.tagName === "SELECT" || (isText(t) && (dir === "left" || dir === "right") && !caretEdge) || (t.tagName === "INPUT" && t.type === "range" && (dir === "left" || dir === "right")))) return;
     e.preventDefault();
     setOn(true);
     move(dir);
@@ -487,7 +500,13 @@
       // A list down the side of a page (Settings, Server): picking a line redraws the page, stay on that line
       const same = lastHref && lastHref === hash() && $$(`a[href="${CSS.escape(lastHref)}"]`).find((x) => visible(x) && !x.closest(".brail, .top"));
       const was = same || recall();
-      if (was) { if (was !== a) focusEl(was); return; }
+      // V13 (Ben 2026-12-14): Back to a page also brings the poster you came from into view (the page could pick it
+      // itself, so the highlight sat on it below the screen), and once more after the page puts its scroll back
+      if (was) {
+        if (was !== a) focusEl(was); else was.scrollIntoView({ block: "nearest", inline: "nearest" });
+        setTimeout(() => { if (on && document.activeElement === was) was.scrollIntoView({ block: "nearest", inline: "nearest" }); }, 900);
+        return;
+      }
       if (current() && !(a.closest && a.closest(".brail, .top"))) return;
       const f = firstInPage();
       if (f && !f.closest(".brail")) focusEl(f); else if (++tries < 12) setTimeout(land, 250);

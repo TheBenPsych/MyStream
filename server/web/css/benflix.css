@@ -301,7 +301,7 @@ body.has-mbar #doorTop ~ .rows::after { height: 124px; }
 .wide:focus-visible { outline: none; }
 .wide .cap { padding: 8px 2px 0; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wide .cap small { display: block; color: var(--ink3); font-weight: 500; font-size: 13px; white-space: normal; }
-.wide .story { color: var(--ink2); font-size: 13px; font-weight: 400; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; }
+.wide .story { white-space: normal; /* V3 (Ben 2026-12-14): wrap to two lines and end with dots, not one line cut mid-word */ color: var(--ink2); font-size: 13px; font-weight: 400; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; }
 .wide.soon { opacity: .45; cursor: default; }
 .wide .tag { position: absolute; left: 8px; top: 8px; background: var(--ink); color: var(--dark); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: var(--r-pill); letter-spacing: .03em; }
 .top10 { display: flex; align-items: flex-end; flex: none; }
@@ -1516,7 +1516,7 @@ html.kids .chip.on:hover, html.kids .chip.on:focus-visible, html.kids .btn.white
 .qa.round { border-radius: 50%; }
 .qa.mixq { background: linear-gradient(135deg, #5B3FB8, #A78BFA); color: #fff; }
 .mlib-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.mlib-head h1, .mlib-head h3 { flex: 1; min-width: 0; }
+.mlib-head h1, .mlib-head h3 { flex: 1 1 260px; min-width: 0; } /* V23 (Ben 2026-12-14): on phones the buttons go under "Your library" instead of on top of it */
 .mlib-sort { display: flex; align-items: center; gap: 12px; margin: -4px 0 10px; font-size: 13px; }
 .mlib-sort[hidden] { display: none; }
 .mlib-list { display: flex; flex-direction: column; gap: 2px; }
@@ -1582,6 +1582,9 @@ body.has-mnp #page > :not(.top):not(.drail) { margin-right: 320px; }
 .mstick-wrap { position: sticky; top: var(--bar); height: 0; z-index: 25; }
 .mstick { position: absolute; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); top: 0; display: flex; align-items: center; gap: 12px;
   padding: 8px var(--gutter); background: rgba(22, 24, 30, .97); border-bottom: 1px solid var(--line); }
+/* V10 (Ben 2026-12-14): the slim bar only shows once the top has scrolled away (display:flex beat [hidden], so the
+   name and Play showed twice on every song list) */
+.mstick[hidden] { display: none; }
 .mstick b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.05em; }
 .martist { position: relative; height: clamp(220px, 34vw, 380px); margin: 0 calc(-1 * var(--gutter)) 14px; background: var(--pg2) center 25%/cover no-repeat; display: flex; align-items: flex-end; }
 .martist::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, var(--tray) 100%); }
@@ -1738,7 +1741,10 @@ body.nav-on:has(.brail.always) .np, body.nav-on:has(.brail.always) .lb, body.nav
 }
 /* The where-am-I line beside the named Back: oldest first, and when it's too long the start is cut, not the end */
 .top .hstart .place.where { direction: ltr; display: flex; align-items: center; justify-content: flex-end; min-width: 0; overflow: hidden; white-space: nowrap; flex: 0 1 auto; }
+/* V12 (Ben 2026-12-14): long names shrink with dots instead of pushing the start off the edge or under the Back pill */
 .top .hstart .place.where > * { flex: none; }
+.top .hstart .place.where > a, .top .hstart .place.where > b { flex: 0 1 auto; min-width: 4ch; overflow: hidden; text-overflow: ellipsis; }
+.top .hstart .place.where > b { flex-shrink: .4; }
 .rl-i.lit { color: var(--lc, var(--c)); }
 
 /* ---------- Benflix's own games in the browser (js/bgames.js, bpuzzles.js) ---------- */
@@ -2659,6 +2665,7 @@ body:not(.nav-panel) .brail.tucked:not(.always):not(:focus-within) .rl-logo .log
 .collage.empty b { display: none; }
 /* the left row arrow covered the first poster before the row had moved */
 .rowx.at0 .arrow.l { display: none; }
+.rowx.atend .arrow.r { display: none; }
 /* picture pages: clear top bar at the very top (Ben 2026-11-18), fade back once scrolled so words don't run through the title, trail and clock */
 body.scrolled #page:has(#doorTop) > .top, body.scrolled #page:has(.tp-hero) > .top { background: linear-gradient(var(--tray) 55%, rgba(var(--trayrgb),0)); }
 /* page tabs over a bright picture could not be read */
@@ -2726,6 +2733,11 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--aqua); outline-
 .ask-steps .ask-parts{display:flex;gap:12px;margin:0 0 12px;overflow-x:auto;padding:3px}
 .ask-steps .ask-parts .poster{flex:none;width:112px}
 .ask-steps .ask-parts .newp.grey{background:#3A3F55;color:#fff}
+/* V22 (Ben 2026-12-14): words on Requests covers, never dots: the calm "New" dot rule had shrunk "Not here" and
+   "Asked for" into empty rings here. And no grey scroll bar under the covers, like every other row */
+html.calm:not(.kids) .ask-steps .ask-parts .poster .newp { left: 6px; right: auto; top: 6px; width: auto; height: auto; padding: 2px 8px; font-size: 11px; font-weight: 700; border-radius: var(--r-pill); box-shadow: none; }
+.ask-steps .ask-parts { scrollbar-width: none; }
+.ask-steps .ask-parts::-webkit-scrollbar { display: none; }
 #askSetBox:empty{display:none}
 .facts .fact-link{display:inline-block;margin-top:8px;font-size:14px;font-weight:600;color:#9EC0FF;text-decoration:none}
 .facts .fact-link:hover,.facts .fact-link:focus-visible{text-decoration:underline;color:#fff}
@@ -2943,6 +2955,9 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
   #doorTop { display: none; }
   .ptabs a, #page:has(#doorTop) .ptabs a { padding: 6px 12px; }
   #doorTop ~ .rows .poster .cap { display: none; }
+  /* V6 (Ben 2026-12-14): with no top, Search results are part of the page, not their own scroll box (it opened scrolled,
+     so Best matches hid under the search box) */
+  .srch #doorTop ~ .rows { overflow: visible; -webkit-mask-image: none; mask-image: none; scroll-snap-type: none; }
 }
 
 /* ---------- Glowfin new look, part 3 (Ben 2026-11-22): Music, Books, Games land straight on a row ---------- */
@@ -2971,6 +2986,11 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 .gtop #gInfo .t { font-size: clamp(30px, 3vw, 48px); line-height: 1.08; }
 /* Cover art only in the For you rows (the top says what each one is), on every screen */
 .mhome #mrows .mcard .cap, .bkhome .rowx .poster .cap, .gpage.ghome .poster .cap { display: none; }
+/* V9 + V26 (Ben 2026-12-14): Music and Books For you line up on one left edge with the top (rows used the page's side
+   space twice), and the top is shorter so no empty band sits above the first row, like Games */
+.mhome #mrows > .rowx, .bkhome #bkMain .rowx { margin-left: calc(-1 * var(--gutter)); margin-right: calc(-1 * var(--gutter)); }
+.mhome #mrows > .rowx .strip > .mcard:first-child { margin-left: -14px; }
+.mhome .mtop, .bkhome .mtop.bktop { height: clamp(250px, 30vh, 320px); min-height: 0; }
 /* Phones and small tablets: no top at all, the rows start right under the tabs */
 @media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) {
   .mtop, .bktop, .gtop { display: none; }
@@ -3350,6 +3370,8 @@ body.nav-on { overflow-x: hidden; }
 body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail) - var(--nopen))); transition: transform .22s ease-out; }
 /* Cover art only in every row, on every screen size (the top names the card you're on) */
 .rowx .poster .cap { display: none; }
+/* V17 (Ben 2026-12-14): no names under covers anywhere, the grids (All movies / All shows on phones, actor pages) too */
+.grid-body .poster .cap, .grid.tp-grid .poster .cap { display: none; }
 /* Title pages: bare score icons, no "IMDb" written after the number (a title-page rule had brought the words back) */
 .tp.tp-rows .dt-icons .tp-scores span[data-s] { font-size: 0; }
 /* Browsing tops: the name, facts, scores and story start at the top left, like the TV (no tall empty name box) */
@@ -3411,6 +3433,16 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
   .player .p4 .sp1 .pbtn.play { width: 48px; height: 48px; }
   .player .p4 .sp1 .p1l .tt { font-size: 16px; }
   .player .p4 .sp1 .p1l .st { font-size: 13px; }
+}
+/* V21 (Ben 2026-12-14): below a big monitor the buttons piled on top of each other (the right-hand group was wider than
+   its third of the line). Now the name gives way instead, and the volume slider pops up above the speaker */
+@media (max-width: 1699px) and (min-width: 701px) {
+  .player .p4 .row2.p1row.sp1 { grid-template-columns: minmax(0, 1fr) auto auto; }
+}
+@media (max-width: 1699px) {
+  .player .p4 .sp1 .volw .vslide, .player .p4 .sp1 .volw:hover .vslide, .player .p4 .sp1 .volw.open .vslide, .player .p4 .sp1 .volw:focus-within .vslide {
+    position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); width: 0; padding: 0; border-radius: 12px; background: rgba(20, 22, 28, .95); z-index: 5; }
+  .player .p4 .sp1 .volw:hover .vslide, .player .p4 .sp1 .volw.open .vslide, .player .p4 .sp1 .volw:focus-within .vslide { width: 176px; padding: 10px 6px; }
 }
 /* Upright phones: no room for three parts side by side, so the middle buttons get their own line and the name goes */
 @media (max-width: 700px) {
@@ -3524,6 +3556,9 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
   .srv-tabs a { flex: none; padding: 7px 14px; font-size: 14px; }
   .srv-tooltile { width: 156px; height: 100px; }
   .srv-needs .srv-need { flex-wrap: wrap; }
+  /* V25 (Ben 2026-12-14): the words get the whole line and the buttons go under them (words were one per line) */
+  .srv-needs .srv-need .grow { flex: 1 1 calc(100% - 40px); }
+  .srv-needs .srv-need .acts { margin-left: 26px; flex-wrap: wrap; }
 }
 
 /* Watch order (Ben 2026-11-28): an anime franchise in order, with Ask buttons */
@@ -3736,7 +3771,8 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
   .tp-calm .tp-hero { height: min(76vh, 740px); min-height: 520px; background-position: right top; }
   .tp-calm .tp-hero::before { background: linear-gradient(90deg, var(--tray) 0%, rgba(var(--trayrgb),.88) 30%, rgba(var(--trayrgb),.44) 56%, rgba(var(--trayrgb),0) 78%), linear-gradient(0deg, var(--tray) 0%, rgba(var(--trayrgb),0) 42%); }
   .tp-calm .main { display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: calc(var(--bar) + 20px) var(--gutter) 0; }
-  .tp-calm .tp-name { max-width: 46%; }
+  /* V1 (Ben 2026-12-14): the name or logo sits on the left above the info, like the TV app (align-self: end put it at the right edge) */
+  .tp-calm .tp-name { max-width: 46%; align-self: flex-start; }
   .tp-calm .tp-name .tp-logo { max-height: 96px; }
   .tp-calm .meta, .tp-calm .tp-icons, .tp-calm .tp-chips { margin: 0; }
   .tp-calm .btns { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
@@ -3892,10 +3928,13 @@ html.calm:not(.kids) .nnrow .nnnow { font-weight: 500; }
 html.calm:not(.kids) .nnrow .nnnext { color: var(--ink3); }
 
 /* ===== Calm Music, Books and Manga (batch 8, Ben 2026-12-02): U1-U12 ===== */
-html.calm:not(.kids) .mcard .im.calmpl { background: var(--pl); color: rgba(255, 255, 255, .82); place-items: start; padding: 9%; }
-html.calm:not(.kids) .mcard .im.calmpl::before { content: ""; position: absolute; width: 84%; height: 84%; right: -16%; top: -12%; border-radius: 50%; background: rgba(255, 255, 255, .09); }
-html.calm:not(.kids) .mcard .im.calmpl svg.i { width: 20%; height: 20%; position: relative; }
-html.calm:not(.kids) .mcard .im.calmpl b { position: absolute; left: 9%; right: 9%; bottom: 8%; color: #fff; font-weight: 500; font-size: 14px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html.calm:not(.kids) :is(.mcard, .mtop .art) .im.calmpl { background: var(--pl); color: rgba(255, 255, 255, .82); place-items: start; padding: 9%; }
+html.calm:not(.kids) :is(.mcard, .mtop .art) .im.calmpl::before { content: ""; position: absolute; width: 84%; height: 84%; right: -16%; top: -12%; border-radius: 50%; background: rgba(255, 255, 255, .09); }
+html.calm:not(.kids) :is(.mcard, .mtop .art) .im.calmpl svg.i { width: 20%; height: 20%; position: relative; }
+html.calm:not(.kids) :is(.mcard, .mtop .art) .im.calmpl b { position: absolute; left: 9%; right: 9%; bottom: 8%; color: #fff; font-weight: 500; font-size: 14px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* V8 (Ben 2026-12-14): the big Music top picture of a made-for-you mix is the same tile, drawn big (it was black with a tiny name) */
+html.calm:not(.kids) .mtop .art .im.calmpl { position: relative; width: 100%; height: 100%; display: grid; border-radius: inherit; overflow: hidden; }
+html.calm:not(.kids) .mtop .art .im.calmpl b { font-size: clamp(18px, 2vw, 28px); font-weight: 600; }
 html.calm:not(.kids) .srow .st b { font-weight: 500; }
 html.calm:not(.kids) .srow.now .st b { color: var(--ink); }
 html.calm:not(.kids) .srow.now .bars i, html.calm:not(.kids) .srow.now .bars b { background: var(--aqua); }
@@ -3968,7 +4007,9 @@ html.calm:not(.kids) .door-top .dt-tag.rqtag.t-bad { color: #FF7A45 !important; 
 html.calm:not(.kids) .split main { background: #000; border-left: 0; }
 html.calm:not(.kids) .split nav a { background: none; border: 0; color: var(--ink2); font-weight: 500; box-shadow: none; }
 html.calm:not(.kids) .split nav a.on { color: #fff; background: none; }
-html.calm:not(.kids) .split nav a.on::after { content: ""; display: block; width: 18px; height: 2px; margin-top: 4px; background: #fff; border-radius: 1px; }
+/* V24 (Ben 2026-12-14): the little line sits under the chosen word (it sat beside it, so it read "You—") */
+html.calm:not(.kids) .split nav a.on::after { content: ""; display: block; position: absolute; left: 14px; bottom: 5px; width: 18px; height: 2px; margin: 0; background: #fff; border-radius: 1px; }
+html.calm:not(.kids) .split nav a { position: relative; }
 html.calm:not(.kids) .split nav a:hover, html.calm:not(.kids) .split nav a:focus-visible { background: #fff; color: var(--night); box-shadow: none; }
 html.calm:not(.kids) .split nav a.admin { color: var(--ink2); }
 html.calm:not(.kids) .setrow { background: none; }

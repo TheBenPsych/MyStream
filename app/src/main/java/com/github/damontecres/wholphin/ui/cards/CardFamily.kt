@@ -127,11 +127,20 @@ fun NoPictureCard(
                 .height(4.dp)
                 .background(door, RoundedCornerShape(4.dp)),
         )
+        // V11 (Ben 2026-12-14): a long single word ("Thraximundar") gets smaller letters instead of breaking mid-word
+        val longestWord = name.split(' ', '-', '/').maxOfOrNull { it.length } ?: 0
+        val baseSize = if (small) BenflixType.small else BenflixType.lead
+        val nameSize =
+            when {
+                longestWord > 14 -> baseSize * .7f
+                longestWord > 10 -> baseSize * .82f
+                else -> baseSize
+            }
         Text(
             text = name,
             color = BenflixColors.Text,
-            fontSize = if (small) BenflixType.small else BenflixType.lead,
-            lineHeight = if (small) BenflixType.small * 1.15f else BenflixType.lead * 1.15f,
+            fontSize = nameSize,
+            lineHeight = nameSize * 1.15f,
             fontWeight = FontWeight.ExtraBold,
             textAlign = if (centred) TextAlign.Center else TextAlign.Start,
             maxLines = 5,

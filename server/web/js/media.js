@@ -743,6 +743,9 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
     // Calm M7 (Ben 2026-12-02): an empty My List says how to add to it
     const emptyText = st.mine && !all.length
       ? `Nothing on your list yet. ${matchMedia("(hover: none)").matches ? "Open any title and tap My List." : "Open any title and press My List."}`
+      // V16 (Ben 2026-12-14): an empty Collections tab (or a library with nothing yet) says so, not "try another genre"
+      : !all.length && type === "BoxSet" ? "No collections yet. Movie series show up here once Tower groups them into a set."
+      : !all.length ? `Nothing here yet. Once Tower has some, they show up here.`
       : "Nothing matches. Try another genre, or clear the search box.";
     $("#gBody").innerHTML = shown.length ? "" : `<div class="empty">${emptyText}</div>`;
     // Calm M3: how many, quietly on the right ("120 movies · 48 watched")
@@ -1169,7 +1172,11 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
       return B.wideCard(e, { href: `#/play/${e.Id}?resume=1`, title: `${special ? "" : e.IndexNumber + ". "}${e.Name}`, sub, story: true, soon, tag: special ? (movie ? "MOVIE" : spTag(e)) : kind === "filler" ? "FILLER" : kind === "mixed" ? "MIXED" : "" });
     }), { id: "epRow" });
     const t = focus && $(`#epRow [data-id="${CSS.escape(focus.Id)}"]`);
-    if (t) { t.scrollIntoView({ inline: "start", block: "nearest" }); $("#epRow .strip").scrollLeft -= 48; }
+    // V2 (Ben 2026-12-14): slide only the rows to your episode and season, never the page. scrollIntoView moved the
+    // whole page on short windows, and the smooth "-= 48" that followed it cancelled the slide (the row stayed on E1).
+    const slideTo = (line, el) => { if (line && el) line.scrollTo({ left: Math.max(0, line.scrollLeft + el.getBoundingClientRect().left - line.getBoundingClientRect().left - 48), behavior: "instant" }); };
+    slideTo($("#epRow .strip"), t);
+    slideTo($("#seasons"), $("#seasons .chip.on"));
   };
   const loadSeason = async (sid) => {
     $("#eps").innerHTML = B.spinner("list");

@@ -1746,6 +1746,7 @@
       ${hero(Object.assign({}, o, { line: `${o.line ? esc(o.line) + " · " : ""}${o.total > songs.length ? `${songs.length} of ${o.total}` : songs.length} songs · ${B.len(mins)}` }))}
       ${toolsHtml}<div class="msongs" id="ms"></div><div id="mbelow"></div></div>`;
     B.wireTop();
+    B.placeName = o.title || "Music"; // V10: the where-am-I line names this list, not "Music"
     const pick = () => {
       const words = find.trim().toLowerCase();
       const idx = songs.map((x, i) => i).filter((i) => {
@@ -2033,6 +2034,7 @@
       <p class="dim">Not on Glowfin yet. Hear 30 seconds of each, one after another, and press Ask for it on the ones you like.${B.me.admin ? "" : " Ben okays asks first."}</p>
       <div class="msongs" id="mcat">${B.spinner("list")}</div></div>`;
     B.wireTop();
+    B.placeName = mix.name || "Music"; // V10: the where-am-I line names this mix
     $("#mpg").style.backgroundImage = "linear-gradient(rgba(108,74,190,.45), transparent 460px)";
     const got = await B.call("GET", `api/music/theme?key=${enc(mix.key)}`).catch(() => null);
     if (!B.alive(nav)) return;
@@ -2213,6 +2215,7 @@
       <h3 class="msub">Popular</h3><div class="msongs" id="ms">${top.slice(0, 5).map((s, i) => songRow(s, i, { cover: true })).join("")}</div>
       <div id="myours"></div><div id="mdisc"></div><div id="mfans"></div></div>`;
     B.wireTop();
+    B.placeName = ar.Name || "Music"; // V10: the where-am-I line names the artist, not "Music"
     tintTop(cover(ar, 120), $("#mpg"));
     let popular = top.slice(0, 5);
     let cat = null;

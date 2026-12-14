@@ -155,13 +155,14 @@ internal fun BigClock(scale: Float) {
     val time = parts.firstOrNull().orEmpty()
     val suffix = parts.drop(1).joinToString(" ")
     // Ben 2026-11-18: no dark fade at the top of picture pages any more, so the clock gets a soft shadow instead
+    // V4 (Ben 2026-12-14): a deeper shadow, so the clock still reads on a white or very bright picture
     val shadowed =
         LocalTextStyle.current.copy(
             shadow =
                 Shadow(
-                    color = Color.Black.copy(alpha = .6f),
-                    offset = Offset(0f, 2f),
-                    blurRadius = 10f,
+                    color = Color.Black.copy(alpha = .9f),
+                    offset = Offset(0f, 1.5f),
+                    blurRadius = 14f,
                 ),
         )
     // Ben 2026-11-23: the clock is nicer with no pill behind it, just the soft shadow
