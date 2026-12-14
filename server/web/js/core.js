@@ -950,6 +950,9 @@ B.where = (hash) => {
   if (/^#\/(home|who|signin)$/.test(page)) trail = [];
   // A door or a page from the top bar starts a new line (Movies then Shows isn't "Movies > Shows")
   if (/^#\/(movies|shows|anime|live|music|games|books|requests|search|me)$/.test(page)) trail = [];
+  // V12 (Ben 2026-12-14): a tab under a door (All movies, Genres, Shows under Anime...) and Settings, Help and Server
+  // start a new line too, so tabs don't add the door again ("Anime > Shows > Anime") and Me pages don't chain on
+  if ((B.tabsFor && B.tabsFor(hash)) || /^#\/(settings|help|server)(\/|$)/.test(page)) trail = [];
   const name = B.placeName || "";
   const at = trail.findIndex((t) => t.h === hash);
   if (at >= 0) trail = trail.slice(0, at + 1);
@@ -1597,8 +1600,17 @@ document.addEventListener("click", (e) => {
 // and pages with a picture at the top get their top bar's fade back once you scroll (words no longer run through it)
 document.addEventListener("scroll", (e) => {
   const t = e.target;
-  if (t && t.classList && t.classList.contains("strip") && t.parentElement) t.parentElement.classList.toggle("at0", t.scrollLeft < 8);
+  if (t && t.classList && t.classList.contains("strip") && t.parentElement) {
+    t.parentElement.classList.toggle("at0", t.scrollLeft < 8);
+    t.parentElement.classList.toggle("atend", t.scrollLeft + t.clientWidth >= t.scrollWidth - 8);
+  }
 }, true);
+// V27 (Ben 2026-12-14): the right arrow only shows when the row can still move right (it showed on rows that fit)
+document.addEventListener("mouseover", (e) => {
+  const row = e.target.closest && e.target.closest(".rowx");
+  const strip = row && row.querySelector(":scope > .strip");
+  if (strip) row.classList.toggle("atend", strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 8);
+}, { passive: true });
 window.addEventListener("scroll", () => document.body.classList.toggle("scrolled", window.scrollY > 40), { passive: true });
 // Glowfin Top 10 (Ben 2026-11-22, "Glow outline"): hollow numbers outlined left to right in violet > blue > aqua,
 // as tall as the cover, in the same width box fully BESIDE its poster. Hover or focus fills it (CSS).
