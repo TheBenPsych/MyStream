@@ -47,6 +47,8 @@ data class MusicCollectionState(
     val collage: List<UUID> = emptyList(),
     /** The words under a mix name */
     val mixLine: String = "",
+    /** The mix itself (its drawn cover is picked from its key and name) */
+    val mix: com.github.damontecres.wholphin.services.MusicMix? = null,
     /** A themed playlist (holiday, decade, genre, mood...) rather than a Made for you mix */
     val themed: Boolean = false,
     /** Ben's Songs to add under a themed playlist, and whether they're still coming */
@@ -143,7 +145,7 @@ class MusicCollectionViewModel
         private val library: MusicLibrary,
         private val serverRepository: ServerRepository,
         private val favoriteWatchManager: FavoriteWatchManager,
-        private val benflixMusic: com.github.damontecres.wholphin.services.BenflixMusic,
+        val benflixMusic: com.github.damontecres.wholphin.services.BenflixMusic,
         /** 30-second tastes of Songs to add (Ben 2026-11-16) */
         val preview: com.github.damontecres.wholphin.services.SongPreview,
         private val musicMe: com.github.damontecres.wholphin.services.MusicMe,
@@ -457,6 +459,7 @@ class MusicCollectionViewModel
                     liked = likedOf(songs),
                     collage = mix.coverAlbumIds,
                     mixLine = mix.line,
+                    mix = mix,
                     themed = mix.group.isNotBlank(),
                     addsLoading = mix.adds,
                     catalogue = mix.catalogue,

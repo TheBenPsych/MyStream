@@ -199,6 +199,17 @@ class BenflixMusic
             return j.optInt("songs") to j.optLong("id").takeIf { it > 0 }
         }
 
+        /** Playlist covers picked by hand in Change cover: {playlist id: {art, bg}}, the same on every screen */
+        suspend fun coverPicks(): JSONObject? = helper.getJson("/api/music/covers").optJSONObject("covers")
+
+        /** Saves one playlist's drawing and colour on Tower (both empty = automatic again); answers every pick */
+        suspend fun pickCover(
+            id: String,
+            art: String,
+            bg: String,
+        ): JSONObject? =
+            helper.postJson("/api/music/covers", JSONObject().put("id", id).put("art", art).put("bg", bg)).optJSONObject("covers")
+
         /** Not for this playlist: the song leaves this made-for-you or themed playlist for this profile */
         suspend fun hideFromMix(
             key: String,

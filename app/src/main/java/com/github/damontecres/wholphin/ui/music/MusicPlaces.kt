@@ -150,7 +150,7 @@ fun TileCover(
 
         is MusicTile.Mix -> {
             val urls = remember(tile.mix.key, px) { tile.mix.coverAlbumIds.map { imageUrlService.albumCover(it, px / 2) } }
-            MixCover(tile.mix.name, urls, modifier, size)
+            MixCover(tile.mix.name, urls, modifier, size, mix = tile.mix)
         }
 
         is MusicTile.Browse -> {
@@ -158,7 +158,7 @@ fun TileCover(
         }
 
         is MusicTile.Liked -> {
-            LikedCover(modifier)
+            LikedCover(modifier, size)
         }
 
         MusicTile.AllSongs -> {

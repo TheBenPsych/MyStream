@@ -82,6 +82,8 @@ fun MusicCollectionPage(
     actions: MusicActionsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(kind, id) { viewModel.load(kind, id, title) }
+    // Playlist covers (Ben 2026-12-14): the covers picked by hand in Change cover, fresh from Tower
+    LaunchedEffect(Unit) { PlaylistCovers.refresh(viewModel.benflixMusic) }
     // A 30-second taste of a Song to add stops when the page closes
     androidx.lifecycle.compose.LifecycleResumeEffect(viewModel.preview) { onPauseOrDispose { viewModel.preview.stop() } }
     val state by viewModel.state.collectAsState()
@@ -185,6 +187,7 @@ fun MusicCollectionPage(
     }
     var editing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    var changingCover by remember { mutableStateOf(false) }
     val currentId = music.currentAudio?.id
     val playing = music.status == NowPlayingStatus.PLAYING
     val sourceName = state.title
@@ -699,6 +702,18 @@ fun MusicCollectionPage(
         val item = state.item
         val entries =
             buildList {
+                // Playlist covers (Ben 2026-12-14): pick the drawing and colour yourself (the calm look's drawn covers)
+                if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm &&
+                    kind == CollectionKind.PLAYLIST &&
+                    item?.type == BaseItemKind.PLAYLIST
+                ) {
+                    add(
+                        DialogItem(headlineContent = { Text("Change cover") }, onClick = {
+                            changingCover = true
+                            pageMenu = false
+                        }),
+                    )
+                }
                 if (state.canEdit) {
                     add(
                         DialogItem(headlineContent = { Text(if (editing) "Done editing" else "Edit (move or remove songs)") }, onClick = {
@@ -760,6 +775,24 @@ fun MusicCollectionPage(
                 dismissOnClick = false,
             )
         }
+    }
+    val coverOf = state.item
+    if (changingCover && coverOf != null) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        ChangeCoverPanel(
+            playlistId = coverOf.id,
+            name = state.title,
+            music = viewModel.benflixMusic,
+            onDismiss = { changingCover = false },
+            onFailed = {
+                android.widget.Toast
+                    .makeText(
+                        context,
+                        "Couldn't save the cover. Tower may be busy, try again in a minute.",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+            },
+        )
     }
     if (renaming) {
         StringInputDialog(
@@ -852,7 +885,12 @@ private fun CollectionHero(
     val cover: @Composable (Modifier) -> Unit = { m ->
         when {
             state.kind == CollectionKind.LIKED -> {
-                LikedCover(m)
+                LikedCover(m, if (wide) height else 280.dp)
+            }
+
+            // Playlist covers (Ben 2026-12-14): a playlist's page shows its drawn cover, the same as its card
+            com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm && item?.type == BaseItemKind.PLAYLIST -> {
+                PlaylistCover(name = state.title, playlistId = item.id, size = if (wide) height else 280.dp, modifier = m)
             }
 
             state.kind == CollectionKind.ALBUM && item != null -> {
@@ -867,7 +905,7 @@ private fun CollectionHero(
 
             // DT18: no songs yet, so the calm playlist cover (like Liked songs), not an old picture
             item?.type == BaseItemKind.PLAYLIST && state.loaded && state.songs.isEmpty() -> {
-                CalmPlaylistCover(name = state.title, icon = BenflixIcon.LIST, size = if (wide) height else 280.dp, modifier = m)
+                PlaylistCover(name = state.title, playlistId = item.id, size = if (wide) height else 280.dp, modifier = m)
             }
 
             item?.type == BaseItemKind.PLAYLIST && state.collage.size < 4 -> {
@@ -880,6 +918,7 @@ private fun CollectionHero(
                     coverUrls = remember(state.collage) { state.collage.map { imageUrlService.albumCover(it, coverPx / 2) } },
                     size = if (wide) height else 280.dp,
                     modifier = m,
+                    mix = state.mix,
                 )
             }
         }

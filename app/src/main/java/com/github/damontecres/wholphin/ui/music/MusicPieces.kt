@@ -55,6 +55,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.ImageUrlService
+import com.github.damontecres.wholphin.services.MusicMix
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.BenflixHeartFilled
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
@@ -178,7 +179,7 @@ fun MusicCard(
         modifier = modifier,
     ) {
         if (GlowfinTheme.calm && item.type == BaseItemKind.PLAYLIST) {
-            CalmPlaylistCover(name = item.title.orEmpty(), icon = BenflixIcon.LIST, size = size, modifier = Modifier.fillMaxSize())
+            PlaylistCover(name = item.title.orEmpty(), playlistId = item.id, size = size, modifier = Modifier.fillMaxSize())
         } else {
             // Redesign 2 (rc-p-noart): no cover = the dark card with the big white name and a violet line
             com.github.damontecres.wholphin.ui.cards.CardPicture(
@@ -254,9 +255,13 @@ fun MixCover(
     coverUrls: List<String?>,
     modifier: Modifier = Modifier,
     size: Dp,
+    mix: MusicMix? = null,
 ) {
     if (GlowfinTheme.calm) {
-        CalmPlaylistCover(name = name, icon = BenflixIcon.NOTE, size = size, modifier = modifier)
+        // Playlist covers (Ben 2026-12-14): a made-for-you mix gets its night-blue drawing, a themed one its own
+        val images = LocalImageUrlService.current
+        val artistUrl = remember(mix?.artistId) { mix?.artistId?.let { images.albumCover(it, 200) } }
+        PlaylistCover(name = name, mix = mix, artistUrl = artistUrl, size = size, modifier = modifier)
         return
     }
     // One cover fills the square, two or three repeat to make four; none (a holiday still being filled) gets
@@ -356,9 +361,12 @@ private fun mixTint(name: String): List<Color> {
 
 /** Liked songs: the glow (violet to aqua) with a big white heart */
 @Composable
-fun LikedCover(modifier: Modifier = Modifier) {
+fun LikedCover(
+    modifier: Modifier = Modifier,
+    size: Dp = 136.dp,
+) {
     if (GlowfinTheme.calm) {
-        CalmPlaylistCover(name = "Liked songs", icon = BenflixIcon.HEART, modifier = modifier)
+        PlaylistCover(name = "Liked songs", liked = true, size = size, modifier = modifier)
         return
     }
     Box(
