@@ -671,6 +671,8 @@ internal fun <T> CoverDoorTop(
     edge: Dp = BenflixSpace.tvEdge,
     /** Ben 2026-11-23: Books shows no cover at the top right (the same book is right there in the row) */
     showCover: Boolean = true,
+    /** How many lines the story may take; by default calm strips with no cover keep it to one */
+    storyLines: Int? = null,
     cover: @Composable (T, Modifier) -> Unit,
 ) {
     // Calm U1/U7 (Ben 2026-12-02): black page, no coloured glow behind the top, the cover sharp with no shadow
@@ -708,7 +710,7 @@ internal fun <T> CoverDoorTop(
         CoverWords(
             words,
             // Calm W1/U7: the short strips with no corner cover keep the story to one line
-            storyLines = if (calm && !showCover) 1 else 2,
+            storyLines = storyLines ?: if (calm && !showCover) 1 else 2,
             modifier =
                 Modifier
                     .align(Alignment.TopStart)
