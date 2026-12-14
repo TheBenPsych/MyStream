@@ -925,7 +925,8 @@ class SearchViewModel
                                     .filter { it.type == SeerrItemType.MOVIE || it.type == SeerrItemType.TV }
                                     .filter { it.availability != SeerrAvailability.AVAILABLE }
                                     .filter { "${it.type.name}-${it.id}" !in owned }
-                                    .also { askAnswers.put(query, it) }
+                                    // (an empty answer isn't kept: the next look asks again)
+                                    .also { if (it.isNotEmpty()) askAnswers.put(query, it) }
                             } catch (ex: CancellationException) {
                                 throw ex
                             } catch (ex: Exception) {

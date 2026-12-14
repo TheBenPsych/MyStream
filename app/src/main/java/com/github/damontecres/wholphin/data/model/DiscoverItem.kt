@@ -111,6 +111,12 @@ data class DiscoverItem(
     val isAnime: Boolean = false,
     // Benflix: any animation (TMDB genre 16), so title pages can tell cartoons from live action
     val isAnimation: Boolean = false,
+    // Search (Ben 2026-12-14): how well known it is and where it's from, so the best known "The Voice" leads and
+    // covers that share a name can say which is which ([which], e.g. "2011 · US", is only set for those)
+    val popularity: Double? = null,
+    val country: String? = null,
+    val english: Boolean = true,
+    val which: String? = null,
 ) : CardGridItem {
     override val gridId: String get() = id.toString()
     override val playable: Boolean = false

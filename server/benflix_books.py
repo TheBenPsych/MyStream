@@ -407,7 +407,54 @@ def clean_html(text):
     return re.sub(r"\n{3,}", "\n\n", t).strip()
 
 
+# Search speed (Ben 2026-12-14): a search you are waiting on gives each outside site 4 seconds, not 20, skips a site
+# that failed in the last 10 minutes (MyAnimeList's lookup site was out of reach from home, so EVERY manga search
+# waited the full 20 s for it before AniList answered in under one), and keeps what it found for 10 minutes.
+SEARCH_WAIT = 4
+SEARCH_KEEP = 600
+_quick = threading.local()
+_search_down = {}
+_search_found = {}
+
+
+def _search_sources(kind, text, sources):
+    """The first source with an answer: (name, found). [sources] is (name, look) pairs in order of choice. The ones
+    that just failed are tried last, so the first choice is back the moment it answers again."""
+    key = (kind, text.lower())
+    hit = _search_found.get(key)
+    if hit and time.time() - hit[0] < SEARCH_KEEP:
+        return hit[1], hit[2]
+    now = time.time()
+    up = [x for x in sources if now - _search_down.get(kind + x[0], 0) >= SEARCH_KEEP]
+    order = up + [x for x in sources if x not in up]
+    _quick.wait = SEARCH_WAIT
+    try:
+        for name, look in order:
+            try:
+                found = look(text)
+            except Exception as e:  # noqa: BLE001 - this site is out of reach: the next one
+                _search_down[kind + name] = time.time()
+                _note_source(_source_id(kind, name), False)
+                log(f"{kind} search on {name}: {e!r}")
+                continue
+            _search_down.pop(kind + name, None)
+            _note_source(_source_id(kind, name), True)
+            if found:
+                if len(_search_found) > 200:
+                    _search_found.clear()
+                _search_found[key] = (time.time(), name, found)
+                return name, found
+    finally:
+        _quick.wait = None
+    return "", []
+
+
+def _source_id(kind, name):
+    return name if kind == "Manga" else "books-" + name.lower().replace(" ", "")
+
+
 def _fetch(url, data=None, headers=None, timeout=20):
+    timeout = getattr(_quick, "wait", None) or timeout
     h = {"User-Agent": UA, "Accept": "application/json"}
     h.update(headers or {})
     req = urllib.request.Request(url, data=data, headers=h)
@@ -2469,19 +2516,8 @@ def search(text, is_kids):
     if len(text) < 2:
         return {"books": []}
     have = {norm(t["name"]): t for t in _lib["titles"].values()}
-    found, source = [], ""
-    for name, look in (("Open Library", _search_ol), ("Hardcover", _search_hc), ("Google Books", _search_gb)):
-        try:
-            found = look(text)
-        except Exception as e:  # noqa: BLE001 - this source is out of reach: the next one
-            log(f"Book search on {name}: {e!r}")
-            _note_source("books-" + name.lower().replace(" ", ""), False)
-            found = []
-            continue
-        _note_source("books-" + name.lower().replace(" ", ""), True)
-        if found:
-            source = name
-            break
+    source, found = _search_sources("Book", text, (("Open Library", _search_ol), ("Hardcover", _search_hc), ("Google Books", _search_gb)))
+    found = [dict(b) for b in found]  # the kept answer stays whole: each asker gets a copy to mark
     if source and _sources is not None:
         _sources.served("Book search", "books-" + source.lower().replace(" ", ""), "books-openlibrary")
     books = []
@@ -3887,19 +3923,10 @@ def manga_search(q):
     if len(q) < 2:
         return {"items": []}
     here, asks = _manga_here(), _asks_by_id()
-    for name, look in (("mal", _mal_search), ("anilist", lambda t: (_anilist(_MR_LIST, {"sort": ["SEARCH_MATCH"], "q": t, "page": 1}).get("Page") or {}).get("media") or []), ("kitsu", lambda t: _kitsu_list({"q": t}))):
-        try:
-            media = look(q)
-        except Exception as e:  # noqa: BLE001 - this site is out of reach: the next one
-            _note_source(name, False)
-            log(f"Manga search on {name}: {e!r}")
-            continue
-        _note_source(name, True)
-        if media:
-            if _sources is not None:
-                _sources.served("Manga search", name, "mal")
-            return {"items": [_manga_card(m, here, asks) for m in media if not m.get("isAdult")]}
-    return {"items": []}
+    name, media = _search_sources("Manga", q, (("mal", _mal_search), ("anilist", lambda t: (_anilist(_MR_LIST, {"sort": ["SEARCH_MATCH"], "q": t, "page": 1}).get("Page") or {}).get("media") or []), ("kitsu", lambda t: _kitsu_list({"q": t}))))
+    if media and _sources is not None:
+        _sources.served("Manga search", name, "mal")
+    return {"items": [_manga_card(m, here, asks) for m in media if not m.get("isAdult")]}
 
 
 def _manga_media(aid):

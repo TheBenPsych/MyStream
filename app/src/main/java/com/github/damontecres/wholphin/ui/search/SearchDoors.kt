@@ -83,6 +83,9 @@ private enum class SearchDoor(
     /** The name in the small "Nothing in ..." line (null: never named there) */
     val emptyName: String? = title,
 ) {
+    // Search (Ben 2026-12-14): what you typed is the name of something that isn't here. It gets the first row.
+    TOP("Not on Glowfin yet", ASK_YELLOW, forKids = false, emptyName = null),
+
     // Steady Search (Ben 2026-12-09): the closest movies and shows together, a film series in the order it came out
     BEST("Best matches", BenflixColors.Soft, emptyName = null),
     MOVIES("Movies", BenflixColors.Movies),
@@ -124,7 +127,9 @@ private fun SearchDoor.kindName(): String = if (isAsk) "Ask for it" else title
 
 /** A row of things that aren't on Glowfin yet */
 private val SearchDoor.isAsk: Boolean
-    get() = this == SearchDoor.ASK || this == SearchDoor.ASK_MUSIC || this == SearchDoor.ASK_BOOKS || this == SearchDoor.ASK_MANGA
+    get() =
+        this == SearchDoor.TOP || this == SearchDoor.ASK || this == SearchDoor.ASK_MUSIC || this == SearchDoor.ASK_BOOKS ||
+            this == SearchDoor.ASK_MANGA
 
 /** A row of things already on Glowfin (the Requests search says so in the row's name) */
 private val SearchDoor.isOwned: Boolean
@@ -316,12 +321,20 @@ fun SearchDoorResults(
                     .orEmpty()
                     .map { plain(it.title) + "|" + plain(it.data.albumArtist ?: it.data.artists?.firstOrNull()) }
                     .toSet()
+            val wanted = askFor.filter { it.availability != SeerrAvailability.AVAILABLE }
+            // Covers that share a name say which is which: the year and the country
+            val shared = wanted.groupingBy { plain(it.title) }.eachCount()
             val titles =
-                askFor
-                    .filter { it.availability != SeerrAvailability.AVAILABLE }
+                wanted
                     .map {
                         val justAsked = it.availability == SeerrAvailability.UNKNOWN && it.requestKey() in askedHere
-                        AskEntry.Title(if (justAsked) it.copy(availability = SeerrAvailability.PENDING) else it)
+                        val which =
+                            if ((shared[plain(it.title)] ?: 0) > 1) {
+                                listOfNotNull(it.releaseDate?.year?.toString(), it.country).joinToString(" · ").ifEmpty { null }
+                            } else {
+                                null
+                            }
+                        AskEntry.Title((if (justAsked) it.copy(availability = SeerrAvailability.PENDING) else it).copy(which = which))
                     }
             val music =
                 musicAsk
@@ -335,6 +348,17 @@ fun SearchDoorResults(
             closestFirst(titles) + closestFirst(music)
         }
     val askTitles = remember(ask) { ask.filterIsInstance<AskEntry.Title>() }
+    // Not on Glowfin yet: the titles whose name IS what was typed. In Search they only go ahead of what's on Glowfin
+    // when nothing here has that very name; in the Requests search they always lead.
+    val topTitles =
+        remember(askTitles, library, query, requestsLook.on) {
+            val typed = plain(query).removePrefix("the ")
+            val exact = askTitles.filter { it.item.type != SeerrItemType.PERSON && plain(it.title).removePrefix("the ") == typed }
+            val ownedExact = library[SearchDoor.BEST].orEmpty().any { plain(it.title).removePrefix("the ") == typed }
+            if (typed.isEmpty() || (ownedExact && !requestsLook.on)) emptyList() else exact.take(TOP_MAX)
+        }
+    // "Did you mean" stays away when something to ask for has the very name that was typed
+    val meant = if (topTitles.isEmpty()) didYouMean else null
     val askMusic = remember(ask) { ask.filterIsInstance<AskEntry.Music>() }
     val readAsk =
         remember(requestsLook.read, query) {
@@ -344,9 +368,13 @@ fun SearchDoorResults(
                 .map { it.value }
         }
     val lines =
-        remember(library, askTitles, askMusic, games, books, readAsk, query) {
+        remember(library, askTitles, topTitles, askMusic, games, books, readAsk, query) {
             SearchDoor.entries.associateWith { door ->
                 when (door) {
+                    SearchDoor.TOP -> {
+                        topTitles.map { ResultLine.Ask(it) }
+                    }
+
                     // Find it or ask for it (Ben 2026-12-12): what's on Glowfin and what you can ask for side by
                     // side, in the order they came out, so a film series shows whole. With nothing owned the Ask
                     // for it row is already first, so there's no Best matches row then.
@@ -374,7 +402,7 @@ fun SearchDoorResults(
 
                     // Ben 2026-11-18: movies and shows to ask for get their own row, above songs and albums
                     SearchDoor.ASK -> {
-                        askTitles.map { ResultLine.Ask(it) }
+                        askTitles.filterNot { it in topTitles }.map { ResultLine.Ask(it) }
                     }
 
                     SearchDoor.ASK_MUSIC -> {
@@ -406,7 +434,8 @@ fun SearchDoorResults(
     val arrival = remember(query) { mutableListOf<SearchDoor>() }
     sorted.filterNot { it in arrival }.forEach { arrival.add(it) }
     // In the Requests search the order is fixed (asks, then Glowfin's own), so a late row can't land in between
-    val ordered = if (requestsLook.on) sorted else arrival.filter { it in sorted }
+    // (the Not on Glowfin yet row is always first, even though what there is to ask for answers a moment later)
+    val ordered = (if (requestsLook.on) sorted else arrival.filter { it in sorted }).sortedBy { if (it == SearchDoor.TOP) 0 else 1 }
     // The kind pills beside the box: one per kind found, in the rows' order
     val kinds =
         remember(ordered, lines) {
@@ -510,7 +539,7 @@ fun SearchDoorResults(
     val restoreRow = if (restoreKey == null) -1 else shown.indexOfFirst { d -> lines[d].orEmpty().any { it.key == restoreKey } }
     val headers =
         listOf(
-            didYouMean != null,
+            meant != null,
             plainWords != null,
             askOnly && kind == null,
             !askOnly && kind == null && empty.isNotEmpty() && shown.isNotEmpty(),
@@ -525,7 +554,7 @@ fun SearchDoorResults(
         modifier = modifier.fillMaxSize(),
     ) {
         // Approved: a typo still finds things, and says what it found
-        if (didYouMean != null && GlowfinTheme.calm) {
+        if (meant != null && GlowfinTheme.calm) {
             // Calm Q6 (Ben 2026-12-02): grey words with the suggestion as a pill you can press
             item(key = "didyoumean") {
                 Row(
@@ -537,15 +566,15 @@ fun SearchDoorResults(
                     LinePill(
                         text =
                             androidx.compose.ui.text
-                                .AnnotatedString(didYouMean),
-                        onClick = { onDidYouMean(didYouMean) },
+                                .AnnotatedString(meant),
+                        onClick = { onDidYouMean(meant) },
                     )
                 }
             }
-        } else if (didYouMean != null) {
+        } else if (meant != null) {
             item(key = "didyoumean") {
                 Text(
-                    text = "Did you mean $didYouMean?",
+                    text = "Did you mean $meant?",
                     color = BenflixColors.Soft,
                     fontSize = BenflixType.body,
                     fontWeight = FontWeight.Bold,
@@ -791,6 +820,9 @@ private const val ROW_MAX = Int.MAX_VALUE
 
 /** Most titles in the Best matches row */
 private const val BEST_MAX = 20
+
+/** Most titles in the Not on Glowfin yet row */
+private const val TOP_MAX = 8
 private const val RESTORE_TRIES = 25
 private const val RESTORE_WAIT_MS = 80L
 
@@ -1099,6 +1131,10 @@ private fun ResultPosterCard(
                     .collectAsState()
                 val askLabel = askLabelFor(line, cantFindKeys)
                 val requestsWord = if (askLabel == null) requestsWordFor(line) else null
+                // Covers that share a name say which is which, bottom left (2011 · US)
+                ((line as? ResultLine.Ask)?.entry as? AskEntry.Title)?.item?.which?.let { which ->
+                    RqCoverLabel(RqLabel(which, Color.White), Modifier.align(Alignment.BottomStart).padding(5.dp))
+                }
                 if (askLabel != null) {
                     RqCoverLabel(askLabel, Modifier.align(Alignment.TopStart).padding(5.dp))
                 } else if (requestsWord != null) {
