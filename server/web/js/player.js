@@ -402,6 +402,8 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const nudgeSubs = (by) => {
     const on = ((source && source.MediaStreams) || []).find((x) => x.Type === "Subtitle" && x.Index === subIndex);
     if (on && on.IsTextSubtitleStream === false) return B.toast("These subtitles are pictures, so they can't be moved. Try the other subtitles in the list.");
+    // Anime (ASS) words Tower draws into the picture itself can't be moved here either: say so, don't do nothing
+    if (by !== 0 && burnedIn()) return B.toast("Tower is drawing these subtitles into the picture, so they can't be moved here. Try \"Let Tower line them up\", or watch on the TV app.");
     subDelay = by === 0 ? 0 : Math.round((subDelay + by) * 10) / 10;
     try { localStorage.setItem(delayKey, String(subDelay)); } catch (e) {}
     moveCues();

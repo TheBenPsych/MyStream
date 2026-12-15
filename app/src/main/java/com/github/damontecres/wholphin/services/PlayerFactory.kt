@@ -19,10 +19,12 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.metadata.MetadataOutput
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -54,6 +56,7 @@ import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.factory.AssRenderersFactory
 import io.github.peerless2012.ass.media.kt.withAssMkvSupport
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
+import io.github.peerless2012.ass.media.render.AssRenderer
 import io.github.peerless2012.ass.media.type.AssRenderType
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -166,7 +169,9 @@ class PlayerFactory
                                     }
                                 assHandler = AssHandler(renderType)
                                 val assSubtitleParserFactory = AssSubtitleParserFactory(assHandler)
-                                renderersFactory = AssRenderersFactory(assHandler, renderersFactory)
+                                // Glowfin: the anime (ASS) words come from their own part of the player, which the subtitle
+                                // timing buttons didn't reach (Ben 2026-12-15, One Pace). It is told the moved time too.
+                                renderersFactory = DelayedAssRenderersFactory(AssRenderersFactory(assHandler, renderersFactory))
                                 DefaultMediaSourceFactory(
                                     dataSourceFactory,
                                     extractorsFactory
@@ -358,6 +363,51 @@ data class PlayerCreation(
     val player: Player,
     val assHandler: AssHandler? = null,
 )
+
+/**
+ * Glowfin: wraps the anime (ASS/SSA) subtitle part of the player in [DelayedTextRenderer], so
+ * "Subtitle timing" moves those words too. The libass renderer is added after the normal ones, so
+ * WholphinRenderersFactory's own text wrapping never saw it.
+ */
+class DelayedAssRenderersFactory(
+    private val inner: RenderersFactory,
+) : RenderersFactory {
+    // Written out by hand, not with Kotlin `by`: `by` skips the player's own default methods (the
+    // 1.0.790 black screen came from that), and createSecondaryRenderer must reach the inner factory
+    override fun createSecondaryRenderer(
+        renderer: Renderer,
+        eventHandler: Handler,
+        videoRendererEventListener: VideoRendererEventListener,
+        audioRendererEventListener: AudioRendererEventListener,
+        textRendererOutput: TextOutput,
+        metadataRendererOutput: MetadataOutput,
+    ): Renderer? =
+        inner.createSecondaryRenderer(
+            renderer,
+            eventHandler,
+            videoRendererEventListener,
+            audioRendererEventListener,
+            textRendererOutput,
+            metadataRendererOutput,
+        )
+
+    override fun createRenderers(
+        eventHandler: Handler,
+        videoRendererEventListener: VideoRendererEventListener,
+        audioRendererEventListener: AudioRendererEventListener,
+        textRendererOutput: TextOutput,
+        metadataRendererOutput: MetadataOutput,
+    ): Array<Renderer> =
+        inner
+            .createRenderers(
+                eventHandler,
+                videoRendererEventListener,
+                audioRendererEventListener,
+                textRendererOutput,
+                metadataRendererOutput,
+            ).map { if (it is AssRenderer) DelayedTextRenderer(it) else it }
+            .toTypedArray()
+}
 
 // Code is adapted from https://github.com/androidx/media/blob/release/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/DefaultRenderersFactory.java#L436
 class WholphinRenderersFactory(
