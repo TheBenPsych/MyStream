@@ -40,9 +40,8 @@ svg.i { width: 1.2em; height: 1.2em; flex: none; stroke: currentColor; fill: non
 @font-face { font-family: "Glowfin Logo"; src: url("../fonts/glowfin_quicksand_bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 /* Glowfin logo (approved 2026-11-18): the fin mark, "Glow" light white + "fin" in the purple-to-cyan fade; Kids adds a small tag on the bottom line */
 .logo { display: inline-flex; align-items: baseline; gap: .3em; font-family: "Glowfin Logo", sans-serif; font-weight: 500; letter-spacing: -.01em; color: var(--ink); white-space: nowrap; line-height: 1; }
+/* One logo (polish round 4 L1, Ben 2026-12-15): the fin on its water lines at every size, the side menu included. No "fin alone" picture. */
 .logo .fin { width: 1.3em; height: 1.3em; display: block; align-self: center; }
-.logo .fin.big, #intro .logo .fin, .who .logo .fin, .signin .logo .fin { display: none; }
-#intro .logo .fin.big, .who .logo .fin.big, .signin .logo .fin.big { display: block; }
 .logo .lw b { font-weight: 700; background: linear-gradient(100deg, var(--violet), var(--blue) 60%, var(--aqua)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* Kids pill (calm G6): one soft aqua, on the word's baseline */
 .logo .kt { display: none; position: relative; top: -.37em; font-weight: 700; font-size: .36em; line-height: 1.25; padding: 0 .55em; margin-left: -.05em; border-radius: var(--r-pill); color: #04141A; background: #3FD8F0; }

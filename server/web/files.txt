@@ -73,7 +73,6 @@ fonts/subtitle_atkinson_bold.ttf
 fonts/subtitle_atkinson_bolditalic.ttf
 fonts/atkinson_hyperlegible.LICENSE.txt
 img/glowfin-mark.svg
-img/glowfin-fin.svg
 img/games/actor.png
 img/games/quote.png
 img/games/role.png
