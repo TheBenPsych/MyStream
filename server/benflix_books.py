@@ -59,6 +59,10 @@ try:  # Server > Health's outside-sources card (Backups F11, Ben 2026-12-08)
     import benflix_sources as _sources
 except ImportError:  # the hourly self-update hasn't copied it yet
     _sources = None
+try:  # MyAnimeList: Jikan first, the official MyAnimeList site when Jikan can't be reached (2026-12-15)
+    import benflix_mal as _mal
+except ImportError:
+    _mal = None
 try:  # Requests > Books rows (NYT, Hardcover, Open Library), in benflix_booklists.py next to this file
     import benflix_booklists as booklists
 except ImportError:
@@ -464,6 +468,20 @@ def _fetch(url, data=None, headers=None, timeout=20):
 
 def _json(url, data=None, headers=None, timeout=20):
     return json.loads(_fetch(url, data, headers, timeout) or b"null")
+
+
+def _jikan(path, timeout=20):
+    """Jikan's answer for path ("manga/2", "top/manga?limit=25"). Ben 2026-12-15 (Fix list): when Jikan can't be
+    reached Tower stops asking it for a while and the official MyAnimeList site answers instead (benflix_mal.py);
+    raises _mal.Resting when neither can answer now."""
+    if _mal is None:
+        return _json("https://api.jikan.moe/v4/" + path, timeout=timeout)
+    return _mal.get(path, getattr(_quick, "wait", None) or timeout)
+
+
+def _resting(e):
+    """True for "MyAnimeList can't answer now": already on the Outside sites card, so not a small problem"""
+    return _mal is not None and isinstance(e, _mal.Resting)
 
 
 def have_tool(name):
@@ -1373,10 +1391,11 @@ def look_up_manga(name, anilist_id=None):
     if info["mal"]:
         try:
             time.sleep(0.5)
-            m = _json(f"https://api.jikan.moe/v4/manga/{info['mal']}")
+            m = _jikan(f"manga/{info['mal']}")
             info["malScore"] = (m.get("data") or {}).get("score")
         except Exception as _qe:
-            _quiet.noted("books:look_up_manga", _qe)
+            if not _resting(_qe):
+                _quiet.noted("books:look_up_manga", _qe)
     return info
 
 
@@ -3653,7 +3672,7 @@ def _mal_manga_names(mal_id):
     if hit and time.time() - hit[0] < 7 * 86400:
         return hit[1]
     try:
-        d = (_json(f"https://api.jikan.moe/v4/manga/{int(mal_id)}") or {}).get("data") or {}
+        d = (_jikan(f"manga/{int(mal_id)}") or {}).get("data") or {}
     except Exception:
         return []
     names = [d.get("title_english"), d.get("title")] + list(d.get("title_synonyms") or [])[:4]
@@ -3712,7 +3731,7 @@ def _mal_cards_loop():
             if key is None:
                 break
             try:
-                d = (_json(f"https://api.jikan.moe/v4/manga/{key}") or {}).get("data") or {}
+                d = (_jikan(f"manga/{key}") or {}).get("data") or {}
                 jpg = (d.get("images") or {}).get("jpg") or {}
                 entry = {"cover": jpg.get("large_image_url") or jpg.get("image_url"), "score": d.get("score"), "at": time.time()}
                 with _mal_cards_lock:
@@ -3722,6 +3741,10 @@ def _mal_cards_loop():
                         _write(os.path.join(_dir, "mal-manga.json"), table)
                 fails = 0
             except Exception as _qe:  # noqa: BLE001
+                if _resting(_qe):  # MyAnimeList can't answer now: the rest are asked for again next time a card shows
+                    with _mal_cards_lock:
+                        _mal_cards_todo.clear()
+                    break
                 fails += 1
                 if fails == 1:
                     _quiet.noted("books:mal_cards", _qe)
@@ -3778,8 +3801,7 @@ def _manga_list(variables):
 def _mal_media(filt=""):
     """Calm R7 (Ben 2026-12-02, MyAnimeList first): one of MyAnimeList's manga lists (Jikan), looked up on AniList so
     asking works the same, in MyAnimeList's order, with MyAnimeList's printed volume cover and score"""
-    url = "https://api.jikan.moe/v4/top/manga?limit=25" + (f"&filter={filt}" if filt else "")
-    j = _json(url) or {}
+    j = _jikan("top/manga?limit=25" + (f"&filter={filt}" if filt else "")) or {}
     mal, extra = [], {}
     for x in j.get("data") or []:
         if not x.get("mal_id") or x.get("type") in ("Novel", "Light Novel"):
@@ -4071,7 +4093,7 @@ def _kitsu_to_media(d):
 
 
 def _mal_search(text):
-    j = _json("https://api.jikan.moe/v4/manga?" + urllib.parse.urlencode({"q": text, "limit": "24", "sfw": "true", "order_by": "members", "sort": "desc"})) or {}
+    j = _jikan("manga?" + urllib.parse.urlencode({"q": text, "limit": "24", "sfw": "true", "order_by": "members", "sort": "desc"})) or {}
     rows = [x for x in j.get("data") or [] if x.get("mal_id") and x.get("type") not in ("Novel", "Light Novel")]
     if not rows:
         return []
@@ -4093,7 +4115,7 @@ def _mal_genre(genre, page):
         gid = ids.get(genre.lower()) or ids.get({"sci-fi": "sci-fi", "slice of life": "slice of life"}.get(genre.lower(), ""))
         if not gid:
             return []
-        j = _json("https://api.jikan.moe/v4/manga?" + urllib.parse.urlencode({"genres": gid, "limit": "24", "page": page, "sfw": "true", "order_by": "members", "sort": "desc"})) or {}
+        j = _jikan("manga?" + urllib.parse.urlencode({"genres": gid, "limit": "24", "page": page, "sfw": "true", "order_by": "members", "sort": "desc"})) or {}
         _note_source("mal", True)
     except Exception:  # noqa: BLE001
         _note_source("mal", False)
@@ -4107,21 +4129,22 @@ _mal_gids = {"at": 0, "ids": {}}
 def _mal_genre_ids():
     if _mal_gids["ids"] and time.time() - _mal_gids["at"] < 7 * 86400:
         return _mal_gids["ids"]
-    j = _json("https://api.jikan.moe/v4/genres/manga") or {}
+    j = _jikan("genres/manga") or {}
     _mal_gids.update(at=time.time(), ids={(g.get("name") or "").lower(): g.get("mal_id") for g in j.get("data") or [] if g.get("mal_id")})
     return _mal_gids["ids"]
 
 
 def _mal_one(mal_id):
-    d = (_json(f"https://api.jikan.moe/v4/manga/{int(mal_id)}/full") or {}).get("data") or {}
+    d = (_jikan(f"manga/{int(mal_id)}/full") or {}).get("data") or {}
     m = _mal_to_media(d)
     if not m:
         return None
     try:
-        recs = (_json(f"https://api.jikan.moe/v4/manga/{int(mal_id)}/recommendations") or {}).get("data") or []
+        recs = (_jikan(f"manga/{int(mal_id)}/recommendations") or {}).get("data") or []
         m["recommendations"] = {"nodes": [{"mediaRecommendation": _mal_to_media(dict(r.get("entry") or {}))} for r in recs[:12] if (r.get("entry") or {}).get("mal_id")]}
     except Exception as _qe:  # noqa: BLE001 - the page shows without More like this
-        _quiet.noted("books:_mal_one", _qe)
+        if not _resting(_qe):
+            _quiet.noted("books:_mal_one", _qe)
     return m
 
 

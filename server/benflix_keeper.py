@@ -289,7 +289,10 @@ def _find_container(*words):
 
 
 def _copy_db(src, dest):
-    """A database is copied through SQLite itself so it isn't caught half-written; a plain copy if that can't be done."""
+    """A database is copied through SQLite itself so it isn't caught half-written; a plain copy if that can't be done.
+    Ben 2026-12-15 (Fix list, "unable to open database file" most nights): some apps' databases can't be opened
+    read-only where they are (a busy write-ahead log, or a folder Tower can't write in), so the plain copy is made
+    first and SQLite then tidies that copy into one whole file. Only noted when that doesn't work either."""
     try:
         a = sqlite3.connect(f"file:{urllib.parse.quote(src)}?mode=ro", uri=True, timeout=20)
         try:
@@ -301,11 +304,38 @@ def _copy_db(src, dest):
         finally:
             a.close()
         return
+    except sqlite3.Error:
+        pass
+    for extra in ("", "-wal", "-shm"):
+        if os.path.exists(dest + extra):
+            os.remove(dest + extra)
+    raw = dest + ".raw"
+    for extra in ("", "-wal", "-shm"):
+        if os.path.exists(raw + extra):
+            os.remove(raw + extra)
+        if os.path.exists(src + extra):
+            shutil.copy2(src + extra, raw + extra)
+    try:
+        a = sqlite3.connect(raw, timeout=20)  # opening the copy takes in its write-ahead log
+        try:
+            b = sqlite3.connect(dest)
+            try:
+                a.backup(b)
+            finally:
+                b.close()
+        finally:
+            a.close()
+        for extra in ("", "-wal", "-shm"):
+            if os.path.exists(raw + extra):
+                os.remove(raw + extra)
+        return
     except sqlite3.Error as _qe:
         _quiet.noted("keeper:_copy_db", _qe)
     for extra in ("", "-wal", "-shm"):
-        if os.path.exists(src + extra):
-            shutil.copy2(src + extra, dest + extra)
+        if os.path.exists(dest + extra):
+            os.remove(dest + extra)
+        if os.path.exists(raw + extra):
+            os.replace(raw + extra, dest + extra)
 
 
 SKIP_DIRS = {"cache", "transcodes", "transcoding-temp", "metadata", "log", "logs", "trickplay", "subtitles", "web", ".last-good", ".rejected", ".new", "backups", "mediacover", "__pycache__"}
