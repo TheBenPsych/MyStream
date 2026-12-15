@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,7 +81,7 @@ private val BarWidth = 3.dp
  * Nothing grows and nothing blurs, so it stays smooth on the weak TCL TVs.
  */
 private val PillShape get() = if (plainList) BenflixShapes.Small else BenflixShapes.Pill
-private val CardShape get() = if (plainList) BenflixShapes.Small else RoundedCornerShape(9.dp)
+private val CardShape get() = if (plainList) BenflixShapes.Small else BenflixShapes.Card
 
 /** A theme's plain list (Classic): no cards, thin lines between rows, the lit row fills with the theme's lit colour */
 internal val plainList get() = GlowfinTheme.pieces.lists == ListStyle.Plain
@@ -315,7 +314,7 @@ fun GlowfinListRow(
                         Modifier
                             .padding(top = 4.dp)
                             .size(width = 18.dp, height = 2.dp)
-                            .background(Glowfin.Text, RoundedCornerShape(1.dp)),
+                            .background(Glowfin.Text, BenflixShapes.Small),
                     )
                 }
                 supporting?.let {
@@ -477,7 +476,7 @@ private fun TickBox(
     lit: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(2.dp)
+    val shape = BenflixShapes.Small
     val edge = if (lit) BenflixColors.OnFocusFill else Glowfin.Dim
     Box(
         contentAlignment = Alignment.Center,

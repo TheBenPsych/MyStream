@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,6 +55,7 @@ import com.github.damontecres.wholphin.ui.components.popupTurn
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.setup.PinEntryCreate
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.KidsLook
@@ -246,7 +246,7 @@ fun BedtimeLayer(
                     Modifier
                         .padding(24.dp)
                         .widthIn(max = 400.dp)
-                        .background(if (calm) Color(0xF210132A) else Color(0xF01A1F48), RoundedCornerShape(20.dp))
+                        .background(if (calm) Color(0xF210132A) else Color(0xF01A1F48), BenflixShapes.Panel)
                         .padding(horizontal = 22.dp, vertical = 16.dp),
             ) {
                 // Calm C4: one dark card with a small moon

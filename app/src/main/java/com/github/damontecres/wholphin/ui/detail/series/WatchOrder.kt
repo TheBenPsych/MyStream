@@ -55,6 +55,7 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleTabScope
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -524,7 +525,7 @@ private fun WatchOrderLine(
     val dim = status == Status.Watched || piece.tag == "skip"
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -533,7 +532,7 @@ fun SongRow(
     /** Music redesign 3: on phones, swiping the song to the right adds it to the queue */
     onSwipeQueue: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     val imageUrlService = LocalImageUrlService.current
     val swipe =
         remember {

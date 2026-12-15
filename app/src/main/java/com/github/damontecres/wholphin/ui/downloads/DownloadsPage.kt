@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1011,7 +1010,7 @@ private fun DownloadsMusicBar(viewModel: DownloadsViewModel) {
             Modifier
                 .fillMaxWidth()
                 .padding(8.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(BenflixShapes.Panel)
                 .background(BenflixColors.PanelHigh)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
@@ -1019,7 +1018,7 @@ private fun DownloadsMusicBar(viewModel: DownloadsViewModel) {
             model = audio.imageUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF2B2B2B)),
+            modifier = Modifier.size(40.dp).clip(BenflixShapes.Card).background(Color(0xFF2B2B2B)),
         )
         Column(Modifier.weight(1f)) {
             Text(

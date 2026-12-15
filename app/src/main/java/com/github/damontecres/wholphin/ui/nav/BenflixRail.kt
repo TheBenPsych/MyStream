@@ -1280,7 +1280,7 @@ private fun RailTip(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
-                    .background(BenflixColors.Text, RoundedCornerShape(12.dp))
+                    .background(BenflixColors.Text, BenflixShapes.Panel)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
             BenflixIconImage(BenflixIcon.BACK, color = BenflixColors.Tray, size = 16.dp)

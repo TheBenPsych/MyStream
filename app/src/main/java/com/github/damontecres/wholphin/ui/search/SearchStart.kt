@@ -183,7 +183,8 @@ fun SearchStart(
                             val item = popular[index]
                             com.github.damontecres.wholphin.ui.door.DoorPoster(
                                 item = item,
-                                width = 104.dp,
+                                // Finish F4: the same 120 wide as every other row of covers on TV
+                                width = if (rememberIsTv()) 120.dp else 104.dp,
                                 showName = !rememberIsTv(),
                                 onClick = { onClickItem(item) },
                             )

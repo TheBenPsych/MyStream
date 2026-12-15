@@ -226,7 +226,7 @@ private fun CornerCard(
                     modifier =
                         Modifier
                             .size(if (isTv) 52.dp else 46.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(BenflixShapes.Card)
                             .background(BenflixColors.PanelHigh),
                 )
             }

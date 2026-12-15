@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -543,8 +542,8 @@ private fun LookScrollTest(
             if (!rowState.canScrollForward) rowState.scrollToItem(0)
         }
     }
-    val tile = RoundedCornerShape(10.dp)
-    Box(modifier = modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
+    val tile = BenflixShapes.Card
+    Box(modifier = modifier.clip(BenflixShapes.Panel).background(Color.Black)) {
         if (glass) {
             Image(
                 painter = painterResource(com.github.damontecres.wholphin.R.drawable.glass_deep_sea),
@@ -571,9 +570,9 @@ private fun LookScrollTest(
                     .fillMaxHeight()
                     .then(
                         if (glass) {
-                            Modifier.glassSurface(RoundedCornerShape(18.dp), shadow = true)
+                            Modifier.glassSurface(BenflixShapes.Panel, shadow = true)
                         } else {
-                            Modifier.background(Color(0xFF121314), RoundedCornerShape(18.dp))
+                            Modifier.background(Color(0xFF121314), BenflixShapes.Panel)
                         },
                     ),
             )

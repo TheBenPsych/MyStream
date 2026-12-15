@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +44,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.preferences.AppSliderPreference
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 
@@ -73,7 +73,7 @@ fun SliderPreference(
     var focusInteraction by remember { mutableStateOf<FocusInteraction.Focus?>(null) }
     val isTv = rememberIsTv()
     // The row stays dark with a thin aqua outline; the button you're on is the bright thing
-    val shape = RoundedCornerShape(12.dp)
+    val shape = BenflixShapes.Panel
 
     Column(
         verticalArrangement = Arrangement.SpaceEvenly,
@@ -223,7 +223,7 @@ private fun CalmStepRow(
     Surface(
         onClick = {},
         interactionSource = interactionSource,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,

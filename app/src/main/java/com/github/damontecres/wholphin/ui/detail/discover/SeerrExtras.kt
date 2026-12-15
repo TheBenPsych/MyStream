@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -683,7 +682,7 @@ private fun InfoStrip(
         itemVerticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
-                .background(CARD_BACKGROUND, RoundedCornerShape(14.dp))
+                .background(CARD_BACKGROUND, BenflixShapes.Panel)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         scores.forEach { score ->

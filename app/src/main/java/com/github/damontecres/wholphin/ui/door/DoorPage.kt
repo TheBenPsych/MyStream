@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -69,9 +68,11 @@ import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
 import com.github.damontecres.wholphin.ui.nav.rowSpot
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.FocusStripesRoom
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
@@ -563,7 +564,7 @@ private fun ShownInfo(
  */
 @Composable
 private fun TopWaiting(modifier: Modifier) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = BenflixShapes.Card
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
         listOf(300.dp to 34.dp, 240.dp to 16.dp, 120.dp to 14.dp, 420.dp to 14.dp, 360.dp to 14.dp).forEach { (w, h) ->
             Box(Modifier.width(w).height(h).background(BenflixColors.Raised, shape))
@@ -609,14 +610,14 @@ private fun WaitingRow(
     showName: Boolean,
     side: Dp = SIDE,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .padding(start = side, bottom = 8.dp)
                 .width(140.dp)
                 .height(18.dp)
-                .background(BenflixColors.PanelHigh, RoundedCornerShape(4.dp)),
+                .background(BenflixColors.PanelHigh, BenflixShapes.Small),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -637,7 +638,7 @@ private fun WaitingRow(
                             Modifier
                                 .width(posterWidth * 0.7f)
                                 .height(12.dp)
-                                .background(BenflixColors.Raised, RoundedCornerShape(4.dp)),
+                                .background(BenflixColors.Raised, BenflixShapes.Small),
                         )
                     }
                 }
@@ -723,6 +724,8 @@ internal fun DoorRow(
         // already between rows (the row still reports its old height), so no row moved.
         val stripes = !showName
         val room = if (stripes) FocusStripesRoom else 0.dp
+        // Finish W1 (Ben 2026-12-15): on TV, Keep watching and Up next are wide cards with the show's wallpaper
+        val wide = !showName && !KidsLook.on && row.style == DoorRowStyle.POSTERS && row.key in WIDE_ROWS
         LazyRow(
             state = listState,
             contentPadding = PaddingValues(start = side, end = side, bottom = room),
@@ -769,7 +772,21 @@ internal fun DoorRow(
                     } else {
                         Modifier.rowSpot(spot, index)
                     }
-                if (row.style == DoorRowStyle.TOP10) {
+                if (wide) {
+                    DoorWideCard(
+                        item = item,
+                        onClick = {
+                            holidayChain(row, item)
+                            onClick(item)
+                        },
+                        onFocus = {
+                            holidayChain(row, item)
+                            onFocus(index, item)
+                        },
+                        modifier = mod,
+                        stripes = stripes,
+                    )
+                } else if (row.style == DoorRowStyle.TOP10) {
                     DoorTop10Poster(
                         rank = index + 1,
                         item = item,
@@ -815,7 +832,8 @@ internal fun DoorRow(
             }
             if (row.seeAll) {
                 item(key = "see-all") {
-                    SeeAllTile(width = posterWidth, onClick = onSeeAll)
+                    // (in a wide row the tile is as tall as the wide cards, so the row keeps one height)
+                    SeeAllTile(width = if (wide) WIDE_CARD_HEIGHT * POSTER_RATIO else posterWidth, onClick = onSeeAll)
                 }
             }
         }
@@ -955,6 +973,9 @@ private const val TOP_SHARE = 0.52f
 
 /** Calm H7 + H14: the facts, story and picture wait this long after you stop, then change together */
 private const val REST_DELAY_MS = 350L
+
+/** Finish W1: the rows that are wide cards on TV */
+private val WIDE_ROWS = setOf(DoorViewModel.KEEP, DoorViewModel.NEXT_UP)
 
 /** Calm D4: how much the rows you're not on are darkened, and their names */
 private const val DIM_POSTERS = .5f

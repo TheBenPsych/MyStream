@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -82,6 +81,7 @@ import com.github.damontecres.wholphin.ui.dimAndBlur
 import com.github.damontecres.wholphin.ui.formatBytes
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.preferences.GlowfinTextButton
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
@@ -643,7 +643,7 @@ fun InstallUpdatePageContent(
         }
         val columnInteractionSource = remember { MutableInteractionSource() }
         val columnFocused by columnInteractionSource.collectIsFocusedAsState()
-        val shape = RoundedCornerShape(14.dp)
+        val shape = BenflixShapes.Panel
         LazyColumn(
             state = columnState,
             contentPadding = PaddingValues(18.dp),
@@ -694,7 +694,7 @@ private fun WhatsNewBox(
     currentVersion: Version,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = BenflixShapes.Panel
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier =
@@ -824,14 +824,14 @@ private fun UpdateActions(
                             .padding(top = 4.dp)
                             .width(320.dp)
                             .height(6.dp)
-                            .background(Glowfin.Line, RoundedCornerShape(3.dp)),
+                            .background(Glowfin.Line, BenflixShapes.Small),
                 ) {
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(part.coerceIn(0.02f, 1f))
-                                .background(Glowfin.Aqua, RoundedCornerShape(3.dp)),
+                                .background(Glowfin.Aqua, BenflixShapes.Small),
                     )
                 }
             } else {

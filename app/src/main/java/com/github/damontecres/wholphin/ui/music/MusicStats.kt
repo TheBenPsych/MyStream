@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -137,7 +136,7 @@ fun MusicStatsCard(
                             .size(width = 12.dp, height = (6f + 50f * secs / most).dp)
                             .background(
                                 if (i == s.weeks.lastIndex) BenflixColors.Music else BenflixColors.Music.copy(alpha = 0.4f),
-                                RoundedCornerShape(3.dp),
+                                BenflixShapes.Small,
                             ),
                     )
                 }

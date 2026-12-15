@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -216,6 +215,10 @@ internal fun WideRowsTitlePage(
                     big = big,
                     // A1: the main button is bright white only while nothing else on the page has the remote
                     lit = index == 0 && (focusedButton == null || focusedButton == 0),
+                    // Finish F5 (Ben 2026-12-15): Resume says the time left and shows how far you are inside the
+                    // button, the same as on phones (it sat on a line of its own under the buttons)
+                    noteInside = index == 0,
+                    showProgress = index == 0,
                     onFocus = {
                         if (it) {
                             focusedButton = index
@@ -230,9 +233,12 @@ internal fun WideRowsTitlePage(
         // One quiet line: how far you are (aqua), or why the button the remote is on is greyed out
         val focused = focusedButton?.let { buttons.getOrNull(it) }
         val main = buttons.firstOrNull()
+        // (Finish F5: Resume carries its own time left and progress now, so the line only repeats neither)
+        val inside = main != null && main.progress != null && main.note != null && main.off == null
         val line =
             when {
                 focused != null && focused !== main -> focused.off ?: focused.note
+                inside -> null
                 else -> main?.note ?: statusLine
             }
         Row(
@@ -241,7 +247,7 @@ internal fun WideRowsTitlePage(
             modifier = Modifier.padding(start = side, end = side, top = CALM_LINE_TOP).height(20.dp),
         ) {
             val progress = main?.progress
-            if (progress != null && (focused == null || focused === main)) CalmProgressBar(progress, 110.dp)
+            if (progress != null && !inside && (focused == null || focused === main)) CalmProgressBar(progress, 110.dp)
             if (!line.isNullOrBlank()) {
                 Text(
                     text = line,
@@ -302,7 +308,7 @@ internal fun CalmProgressBar(
         modifier
             .width(width)
             .height(3.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .clip(BenflixShapes.Small)
             .background(track),
     ) {
         Box(
@@ -331,6 +337,8 @@ internal fun CalmTitleButton(
     onOffTap: (String) -> Unit = {},
     /** Draw how far you are as a thin aqua line inside the button (books, U8) */
     showProgress: Boolean = false,
+    /** Finish F5: a button with progress also says its note ("25m left") inside, after its name */
+    noteInside: Boolean = false,
 ) {
     var hasFocus by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Pill
@@ -396,6 +404,17 @@ internal fun CalmTitleButton(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val inside = button.note
+                if (noteInside && button.progress != null && inside != null && off == null) {
+                    Text(
+                        text = inside,
+                        color = tint.copy(alpha = .7f),
+                        fontSize = if (big) BenflixType.lead else BenflixType.body,
+                        fontWeight = FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         // Calm U8 (Ben 2026-12-02): Keep reading / Resume carry a thin aqua line inside for how far you are
@@ -411,14 +430,15 @@ internal fun CalmTitleButton(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(2.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(BenflixShapes.Small)
                         .background(tint.copy(alpha = .18f)),
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth(progress.coerceIn(.02f, 1f))
                             .fillMaxHeight()
-                            .background(Glowfin.Aqua),
+                            // (Finish F5: on the white Resume button the line is dark, like the words, so it reads)
+                            .background(if (noteInside) tint else Glowfin.Aqua),
                     )
                 }
             }

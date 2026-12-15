@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +50,7 @@ import com.github.damontecres.wholphin.ui.nav.LocalRailBleed
 import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.onMain
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -705,7 +705,7 @@ fun MusicNowPlayingPage(
                             .verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 ) {
                     val coverSize = minOf(boxHeight * 0.36f, songSideWidth(boxWidth - 80.dp) * 0.62f)
-                    CoverImage(audio?.imageUrl, Modifier.size(coverSize), shape = RoundedCornerShape(14.dp))
+                    CoverImage(audio?.imageUrl, Modifier.size(coverSize), shape = BenflixShapes.Panel)
                     Spacer(Modifier.height(16.dp))
                     SongName(audio, music.thenTitle, center = true)
                     Spacer(Modifier.height(8.dp))
@@ -731,7 +731,7 @@ fun MusicNowPlayingPage(
                         .verticalScroll(androidx.compose.foundation.rememberScrollState())
                         .padding(horizontal = 24.dp, vertical = 20.dp),
             ) {
-                CoverImage(audio?.imageUrl, Modifier.size(minOf(240.dp, boxWidth * 0.5f)), shape = RoundedCornerShape(14.dp))
+                CoverImage(audio?.imageUrl, Modifier.size(minOf(240.dp, boxWidth * 0.5f)), shape = BenflixShapes.Panel)
                 Spacer(Modifier.height(14.dp))
                 SongName(audio, music.thenTitle, center = true)
                 Spacer(Modifier.height(8.dp))

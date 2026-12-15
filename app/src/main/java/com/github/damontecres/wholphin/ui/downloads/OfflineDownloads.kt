@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -122,7 +121,7 @@ fun OfflineDownloadsButton(
             modifier
                 .navigationBarsPadding()
                 .padding(16.dp)
-                .background(Color(0xF22B2B2B), RoundedCornerShape(24.dp))
+                .background(Color(0xF22B2B2B), BenflixShapes.Panel)
                 .clickable { open = true }
                 .padding(horizontal = 18.dp, vertical = 10.dp),
     ) {

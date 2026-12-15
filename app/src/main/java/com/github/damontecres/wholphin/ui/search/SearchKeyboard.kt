@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -562,7 +561,7 @@ internal fun PhoneTypeHint(modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .size(width = 11.dp, height = 18.dp)
-                .border(1.5.dp, ink, RoundedCornerShape(3.dp)),
+                .border(1.5.dp, ink, BenflixShapes.Small),
         )
         Text(
             text = if (calm) "Type on your phone" else "Phone with Glowfin open? Type there",
@@ -579,7 +578,7 @@ internal val PILL_HEIGHT = 36.dp
 internal val KEY_HEIGHT = 34.dp
 private val KEY_GAP = 3.dp
 private const val WIDE_WEIGHT = 1.45f
-private val KEY_SHAPE = RoundedCornerShape(7.dp)
-private val CALM_KEY_SHAPE = RoundedCornerShape(8.dp)
-private val CALM_STRIP_SHAPE = RoundedCornerShape(12.dp)
+private val KEY_SHAPE get() = BenflixShapes.Card
+private val CALM_KEY_SHAPE get() = BenflixShapes.Card
+private val CALM_STRIP_SHAPE get() = BenflixShapes.Panel
 private val CALM_STRIP_PAD = 3.dp

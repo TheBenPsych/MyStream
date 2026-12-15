@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -282,7 +281,7 @@ private fun Chapters(
     val calm = GlowfinTheme.calm
     Column(
         modifier.then(
-            if (calm) Modifier.background(Glowfin.Deep, RoundedCornerShape(14.dp)).padding(14.dp) else Modifier,
+            if (calm) Modifier.background(Glowfin.Deep, BenflixShapes.Panel).padding(14.dp) else Modifier,
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -304,7 +303,7 @@ private fun ChapterRow(
     onClick: () -> Unit,
     finished: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     // Calm U10: the chapter playing is white, finished ones grey; the remote is a white bar with black words
     val calm = GlowfinTheme.calm
     Surface(
@@ -477,7 +476,7 @@ fun AudiobookMiniBar(
 ) {
     val now by viewModel.audiobooks.now.collectAsState()
     val n = now ?: return
-    val shape = RoundedCornerShape(12.dp)
+    val shape = BenflixShapes.Panel
     Surface(
         border =
             com.github.damontecres.wholphin.ui.theme

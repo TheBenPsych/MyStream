@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -1021,8 +1020,11 @@ private fun cardSize(
     isTv: Boolean,
 ): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> =
     when (shapeOf(line)) {
-        CardShape.POSTER -> if (isTv) 104.dp to 156.dp else 100.dp to 150.dp
+        // Finish F4: covers are the same 120 wide on TV as on Home and every other row
+        CardShape.POSTER -> if (isTv) 120.dp to 180.dp else 100.dp to 150.dp
+
         CardShape.SQUARE -> if (isTv) 128.dp to 128.dp else 112.dp to 112.dp
+
         CardShape.ROUND -> if (isTv) 104.dp to 104.dp else 84.dp to 84.dp
     }
 
@@ -1103,7 +1105,7 @@ private fun ResultPosterCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     val (w, h) = cardSize(line, isTv)
-    val shape = if (shapeOf(line) == CardShape.ROUND) BenflixShapes.Pill else RoundedCornerShape(8.dp)
+    val shape = if (shapeOf(line) == CardShape.ROUND) BenflixShapes.Pill else BenflixShapes.Card
     val px = with(LocalDensity.current) { h.roundToPx() }
     val look = rememberCardLook(line, px)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.width(w)) {
@@ -1218,7 +1220,7 @@ private fun SeeAllCard(
     onClick: () -> Unit,
 ) {
     val calm = GlowfinTheme.calm
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -1231,7 +1233,7 @@ private fun SeeAllCard(
             ),
         border = doorFocusBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = Modifier.size(width = 104.dp, height = height),
+        modifier = Modifier.size(width = if (rememberIsTv()) 120.dp else 104.dp, height = height),
     ) {
         if (calm) {
             // Calm Q4: a quiet dark card, "See all" with the count under it

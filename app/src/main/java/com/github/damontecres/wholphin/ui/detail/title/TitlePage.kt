@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -937,7 +936,7 @@ internal fun TitleWords(
             Modifier
                 .padding(top = 4.dp)
                 .size(width = 44.dp, height = 4.dp)
-                .background(accent, RoundedCornerShape(2.dp)),
+                .background(accent, BenflixShapes.Small),
         )
     }
 }
@@ -1078,7 +1077,7 @@ internal fun QualityChips() {
                 maxLines = 1,
                 modifier =
                     Modifier
-                        .border(1.dp, BenflixColors.Muted.copy(alpha = .45f), RoundedCornerShape(4.dp))
+                        .border(1.dp, BenflixColors.Muted.copy(alpha = .45f), BenflixShapes.Small)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
@@ -1102,7 +1101,7 @@ internal fun InfoLine(
                 overflow = TextOverflow.Ellipsis,
                 modifier =
                     Modifier
-                        .background(BenflixColors.Raised.copy(alpha = .8f), RoundedCornerShape(4.dp))
+                        .background(BenflixColors.Raised.copy(alpha = .8f), BenflixShapes.Small)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
@@ -1228,7 +1227,7 @@ internal fun TitleButtonView(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(BenflixShapes.Small)
                         .background(content.copy(alpha = .18f)),
                 ) {
                     Box(
@@ -1354,7 +1353,7 @@ private fun TabLine(
                             .padding(top = 5.dp)
                             .height(3.dp)
                             .width(28.dp)
-                            .background(if (on) BenflixColors.Text else Color.Transparent, RoundedCornerShape(2.dp)),
+                            .background(if (on) BenflixColors.Text else Color.Transparent, BenflixShapes.Small),
                     )
                 }
             }
@@ -1592,7 +1591,7 @@ fun CalmPanelRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
@@ -1647,7 +1646,8 @@ fun TitlePosterRow(
                 itemsIndexed(list, key = { _, it -> it.id.toString() }) { _, item ->
                     val here = current != null && item.id == current.id
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        DoorPoster(item = item, width = 96.dp, showName = false, onClick = { if (!here) onClick(item) })
+                        // Finish F4: the same 120 wide as every other row of covers on TV (these were 96)
+                        DoorPoster(item = item, width = 120.dp, showName = false, onClick = { if (!here) onClick(item) })
                         if (here) {
                             Text(
                                 "You are here",

@@ -35,6 +35,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
@@ -131,7 +132,7 @@ fun QuickJoinBar(
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp)
-                .background(Glowfin.Raise, RoundedCornerShape(12.dp))
+                .background(Glowfin.Raise, BenflixShapes.Panel)
                 .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
     ) {
         Box(Modifier.size(8.dp).background(Glowfin.Aqua, CircleShape))
@@ -187,7 +188,7 @@ fun QuickJoinCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(Glowfin.Raise, RoundedCornerShape(14.dp))
+                .background(Glowfin.Raise, BenflixShapes.Panel)
                 .padding(16.dp),
     ) {
         Text("Join on ${i.tvName}", color = BenflixColors.Soft, fontSize = BenflixType.small)

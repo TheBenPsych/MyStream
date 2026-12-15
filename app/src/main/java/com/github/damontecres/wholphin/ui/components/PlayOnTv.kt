@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -367,7 +366,7 @@ fun PhoneRemoteDialog(
                                 .background(
                                     com.github.damontecres.wholphin.ui.theme.BenflixColors.Music
                                         .copy(alpha = 0.18f),
-                                    RoundedCornerShape(14.dp),
+                                    BenflixShapes.Panel,
                                 ).padding(12.dp),
                     ) {
                         Text(

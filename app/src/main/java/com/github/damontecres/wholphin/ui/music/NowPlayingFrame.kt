@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 
 /*
@@ -134,13 +134,13 @@ fun NowPlayingLine(
             Modifier
                 .fillMaxWidth()
                 .height(5.dp)
-                .background(BenflixColors.Line, RoundedCornerShape(3.dp)),
+                .background(BenflixColors.Line, BenflixShapes.Small),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .fillMaxHeight()
-                    .background(color, RoundedCornerShape(3.dp)),
+                    .background(color, BenflixShapes.Small),
             )
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {

@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1353,7 +1352,7 @@ private fun NowNextRow(
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
@@ -1366,7 +1365,7 @@ private fun NowNextRow(
                 ClickableSurfaceDefaults.border()
             } else {
                 com.github.damontecres.wholphin.ui.nav
-                    .focusRing(RoundedCornerShape(8.dp))
+                    .focusRing(BenflixShapes.Card)
             },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier.fillMaxWidth().height(52.dp),
@@ -1643,7 +1642,7 @@ private fun LiveShowPanel(
                         onDismiss()
                         row.onClick()
                     },
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                    shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
                     colors =
                         ClickableSurfaceDefaults.colors(
                             containerColor = Color.Transparent,

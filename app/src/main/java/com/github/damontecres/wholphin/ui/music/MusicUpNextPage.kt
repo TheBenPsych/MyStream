@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -215,7 +214,7 @@ private fun QueueRow(
             onClick = onPlay,
             shape =
                 androidx.tv.material3.ClickableSurfaceDefaults
-                    .shape(RoundedCornerShape(8.dp)),
+                    .shape(BenflixShapes.Card),
             colors =
                 androidx.tv.material3.ClickableSurfaceDefaults.colors(
                     containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -226,7 +225,7 @@ private fun QueueRow(
                     focusedBorder =
                         androidx.tv.material3.Border(
                             androidx.compose.foundation.BorderStroke(2.dp, BenflixColors.Focus),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = BenflixShapes.Card,
                         ),
                 ),
             scale =

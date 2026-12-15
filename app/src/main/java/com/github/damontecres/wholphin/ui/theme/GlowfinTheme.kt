@@ -156,9 +156,11 @@ val CalmLook =
         onFocusFill = Color(0xFF000000),
         area = Color(0xFFF2F3F5),
         onArea = Color(0xFF000000),
-        small = RoundedCornerShape(6.dp),
+        // Finish F4 (Ben 2026-12-15): three corner sizes for the whole look, 4 for small bits, 8 for covers and
+        // cards, 16 for panels and sheets
+        small = RoundedCornerShape(4.dp),
         card = RoundedCornerShape(8.dp),
-        panel = RoundedCornerShape(14.dp),
+        panel = RoundedCornerShape(16.dp),
         button = RoundedCornerShape(8.dp),
         halo = false,
         tabs = TabStyle.Underline,

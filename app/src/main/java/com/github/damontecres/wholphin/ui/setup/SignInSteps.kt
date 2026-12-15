@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -346,7 +345,7 @@ private fun PhoneHalf(
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .background(Color.White, RoundedCornerShape(8.dp))
+                .background(Color.White, BenflixShapes.Card)
                 .padding(6.dp),
         ) {
             QrCode(text = serverUrl.trimEnd('/') + "/web/#/quickconnect", modifier = Modifier.size(96.dp))
@@ -378,7 +377,7 @@ private fun PhoneCode(
                     Modifier
                         .size(width = 44.dp, height = 54.dp)
                         // Calm (L3): the code letters sit in darker grey boxes
-                        .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, RoundedCornerShape(8.dp)),
+                        .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, BenflixShapes.Card),
             ) {
                 Text(
                     c.toString(),
@@ -416,7 +415,7 @@ private fun TvField(
             value
         }
     val calm = GlowfinTheme.calm
-    val shape = if (calm) CalmSetup.Shape else RoundedCornerShape(8.dp)
+    val shape = if (calm) CalmSetup.Shape else BenflixShapes.Card
     val aqua = CalmSetup.Aqua
     Surface(
         onClick = onClick,
@@ -626,7 +625,7 @@ internal fun ProblemCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, RoundedCornerShape(12.dp))
+                .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, BenflixShapes.Panel)
                 .padding(16.dp),
     ) {
         if (GlowfinTheme.calm) {

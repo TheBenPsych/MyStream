@@ -3,9 +3,6 @@
   "UiConstants.kt": {
    "colour": 8
   },
-  "books/AudiobookPlayerPage.kt": {
-   "corner": 3
-  },
   "books/BooksPieces.kt": {
    "colour": 1
   },
@@ -18,9 +15,6 @@
   "cards/CardBadges.kt": {
    "text size": 2
   },
-  "cards/CardFamily.kt": {
-   "corner": 1
-  },
   "cards/DiscoverItemCard.kt": {
    "colour": 2,
    "text size": 3
@@ -32,12 +26,10 @@
    "colour": 2
   },
   "components/BenflixNotices.kt": {
-   "colour": 1,
-   "corner": 1
+   "colour": 1
   },
   "components/BenflixPanel.kt": {
-   "colour": 1,
-   "corner": 2
+   "colour": 1
   },
   "components/BenflixTip.kt": {
    "colour": 1
@@ -53,8 +45,7 @@
    "text size": 1
   },
   "components/PlayOnTv.kt": {
-   "colour": 4,
-   "corner": 1
+   "colour": 4
   },
   "components/QuickDetails.kt": {
    "colour": 2
@@ -69,29 +60,17 @@
   "detail/DebugPage.kt": {
    "colour": 4
   },
-  "detail/PersonDoor.kt": {
-   "corner": 1
-  },
-  "detail/PlaylistList.kt": {
-   "corner": 1
-  },
   "detail/discover/AnimeGenres.kt": {
    "colour": 3
   },
-  "detail/discover/AskSteps.kt": {
-   "corner": 2
-  },
   "detail/discover/FilmSet.kt": {
-   "corner": 1,
    "see-through white": 2
   },
   "detail/discover/HoldUp.kt": {
-   "corner": 1,
    "see-through white": 1
   },
   "detail/discover/SeerrExtras.kt": {
    "colour": 13,
-   "corner": 1,
    "see-through white": 3
   },
   "detail/discover/WhoAsked.kt": {
@@ -104,9 +83,6 @@
    "colour": 1,
    "see-through white": 4
   },
-  "detail/series/BonusRow.kt": {
-   "corner": 2
-  },
   "detail/series/NextSeasonAsk.kt": {
    "colour": 1
   },
@@ -116,7 +92,6 @@
   },
   "detail/series/WatchOrder.kt": {
    "colour": 1,
-   "corner": 1,
    "see-through white": 1
   },
   "detail/title/ScoreBadges.kt": {
@@ -124,40 +99,26 @@
   },
   "detail/title/ScoreIcons.kt": {
    "colour": 10,
-   "corner": 1,
    "see-through white": 1
   },
   "detail/title/TitlePage.kt": {
-   "corner": 6,
    "see-through white": 3
-  },
-  "detail/title/TitleReviews.kt": {
-   "corner": 1
   },
   "detail/title/TitleRowsPage.kt": {
    "colour": 1,
-   "corner": 2,
    "see-through white": 2
-  },
-  "discover/AskInPlace.kt": {
-   "corner": 1
-  },
-  "discover/AskPanel.kt": {
-   "corner": 1
   },
   "discover/BenflixRequestsPage.kt": {
    "colour": 1
   },
   "discover/BookDiscover.kt": {
-   "colour": 1,
-   "corner": 1
+   "colour": 1
   },
   "discover/CantFind.kt": {
    "colour": 5
   },
   "discover/ManageBoard.kt": {
    "colour": 7,
-   "corner": 5,
    "text size": 4
   },
   "discover/RequestLook.kt": {
@@ -169,11 +130,7 @@
   },
   "discover/RequestsUpgrade.kt": {
    "colour": 3,
-   "corner": 6,
    "see-through white": 1
-  },
-  "door/DoorPage.kt": {
-   "corner": 4
   },
   "door/DoorPoster.kt": {
    "colour": 2,
@@ -191,12 +148,10 @@
   },
   "downloads/DownloadsPage.kt": {
    "colour": 28,
-   "corner": 2,
    "text size": 6
   },
   "downloads/OfflineDownloads.kt": {
    "colour": 11,
-   "corner": 1,
    "text size": 4
   },
   "games/GameDetails.kt": {
@@ -215,7 +170,6 @@
   },
   "games/GamesLeaderboards.kt": {
    "colour": 16,
-   "corner": 1,
    "see-through white": 4
   },
   "games/GamesPage.kt": {
@@ -224,12 +178,8 @@
   "games/GamesTopArea.kt": {
    "text size": 1
   },
-  "games/QuickJoinUi.kt": {
-   "corner": 2
-  },
   "main/Bedtime.kt": {
-   "colour": 19,
-   "corner": 1
+   "colour": 19
   },
   "main/BenflixWrapped.kt": {
    "colour": 2
@@ -238,16 +188,11 @@
    "colour": 1,
    "see-through white": 2
   },
-  "main/ChannelTitle.kt": {
-   "corner": 1
-  },
   "main/ChannelsPage.kt": {
-   "corner": 3,
    "see-through white": 3
   },
   "main/DeviceCheckPanel.kt": {
    "colour": 13,
-   "corner": 4,
    "speed": 1
   },
   "main/FamilyHome.kt": {
@@ -310,27 +255,19 @@
    "see-through white": 4
   },
   "music/MusicGhosts.kt": {
-   "colour": 3,
-   "corner": 1
-  },
-  "music/MusicKeepOrPass.kt": {
-   "corner": 1
+   "colour": 3
   },
   "music/MusicNowPill.kt": {
-   "corner": 5,
    "see-through white": 1
   },
   "music/MusicNowPlaying.kt": {
-   "corner": 2,
    "text size": 1
   },
   "music/MusicPhoneNowPlaying.kt": {
-   "corner": 1,
    "text size": 1
   },
   "music/MusicPieces.kt": {
    "colour": 16,
-   "corner": 1,
    "see-through white": 2,
    "speed": 1
   },
@@ -338,34 +275,22 @@
    "colour": 1
   },
   "music/MusicPlayerParts.kt": {
-   "colour": 1,
-   "corner": 3
-  },
-  "music/MusicStats.kt": {
-   "corner": 1
+   "colour": 1
   },
   "music/MusicTowers.kt": {
    "see-through white": 1
-  },
-  "music/MusicUpNextPage.kt": {
-   "corner": 2
-  },
-  "music/NowPlayingFrame.kt": {
-   "corner": 2
   },
   "nav/Backdrop.kt": {
    "speed": 1
   },
   "nav/BenflixRail.kt": {
    "colour": 1,
-   "corner": 1,
    "text size": 7
   },
   "nav/BenflixTopBar.kt": {
    "text size": 7
   },
   "nav/MePage.kt": {
-   "corner": 3,
    "text size": 7
   },
   "nav/PageHeader.kt": {
@@ -373,7 +298,6 @@
    "text size": 2
   },
   "nav/PhoneBar.kt": {
-   "corner": 2,
    "text size": 8
   },
   "preferences/BenflixSettingsPage.kt": {
@@ -384,7 +308,6 @@
   },
   "preferences/GlowfinSettingsKit.kt": {
    "colour": 4,
-   "corner": 3,
    "see-through white": 4,
    "text size": 12
   },
@@ -396,7 +319,6 @@
   },
   "preferences/SliderPreference.kt": {
    "colour": 2,
-   "corner": 2,
    "see-through white": 1,
    "text size": 6
   },
@@ -404,15 +326,10 @@
    "colour": 1
   },
   "search/SearchDoors.kt": {
-   "colour": 2,
-   "corner": 2
+   "colour": 2
   },
   "search/SearchKeyboard.kt": {
-   "corner": 4,
    "see-through white": 7
-  },
-  "search/SearchPage.kt": {
-   "corner": 3
   },
   "search/SearchStart.kt": {
    "colour": 4,
@@ -423,7 +340,6 @@
   },
   "setup/CalmSetup.kt": {
    "colour": 6,
-   "corner": 2,
    "see-through white": 1,
    "text size": 1
   },
@@ -431,7 +347,6 @@
    "text size": 1
   },
   "setup/InstallUpdatePage.kt": {
-   "corner": 4,
    "text size": 9
   },
   "setup/PinEntry.kt": {
@@ -442,12 +357,10 @@
    "see-through white": 3
   },
   "setup/SignInSteps.kt": {
-   "colour": 4,
-   "corner": 4
+   "colour": 4
   },
   "setup/SwitchServerContent.kt": {
-   "colour": 2,
-   "corner": 1
+   "colour": 2
   }
  },
  "browser": {}

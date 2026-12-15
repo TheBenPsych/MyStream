@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -577,8 +576,8 @@ fun PlayerPanelFrame(
                 .background(
                     com.github.damontecres.wholphin.ui.theme.Glowfin.Deep
                         .copy(alpha = 0.6f),
-                    RoundedCornerShape(20.dp),
-                ).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(20.dp))
+                    BenflixShapes.Panel,
+                ).border(1.dp, Color(0x1FFFFFFF), BenflixShapes.Panel)
                 .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         tabs()
@@ -734,7 +733,7 @@ fun LyricLine(
     isTv: Boolean,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start,
