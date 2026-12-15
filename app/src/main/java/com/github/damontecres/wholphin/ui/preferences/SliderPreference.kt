@@ -36,7 +36,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ProvideTextStyle
@@ -109,7 +108,7 @@ fun SliderPreference(
             Text(
                 text = explain,
                 color = BenflixColors.Muted,
-                fontSize = 13.sp,
+                fontSize = BenflixType.small,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
@@ -254,7 +253,14 @@ private fun CalmStepRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    title,
+                    color = ink,
+                    fontSize = BenflixType.body,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 val line =
                     listOfNotNull(
                         explain,
@@ -264,7 +270,7 @@ private fun CalmStepRow(
                     Text(
                         line,
                         color = dim,
-                        fontSize = 13.sp,
+                        fontSize = BenflixType.small,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
@@ -274,13 +280,13 @@ private fun CalmStepRow(
             Text(
                 text = "‹",
                 color = if (lower) ink else dim.copy(alpha = .35f),
-                fontSize = 18.sp,
+                fontSize = BenflixType.rowName,
                 modifier = Modifier.padding(start = 16.dp, end = 8.dp),
             )
             Text(
                 text = summary ?: value.toString(),
                 color = ink,
-                fontSize = 15.sp,
+                fontSize = BenflixType.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 220.dp),
@@ -288,7 +294,7 @@ private fun CalmStepRow(
             Text(
                 text = "›",
                 color = if (higher) ink else dim.copy(alpha = .35f),
-                fontSize = 18.sp,
+                fontSize = BenflixType.rowName,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }

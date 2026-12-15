@@ -52,7 +52,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -678,7 +677,7 @@ fun InstallUpdatePageContent(
                     color = Glowfin.Text,
                     fontFamily = GlowfinDisplayFont,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 18.sp,
+                    fontSize = BenflixType.rowName,
                 )
             }
             item {
@@ -708,7 +707,7 @@ private fun WhatsNewBox(
             color = Glowfin.Text,
             fontFamily = GlowfinDisplayFont,
             fontWeight = FontWeight.Medium,
-            fontSize = 18.sp,
+            fontSize = BenflixType.rowName,
         )
         ReleaseNotes(release, installed = currentVersion)
     }
@@ -744,14 +743,14 @@ private fun UpdateActions(
         Text(
             text = "You have version $currentVersion",
             color = Glowfin.Dim,
-            fontSize = 14.sp,
+            fontSize = BenflixType.small,
         )
         Text(
             text = if (newer) "Version ${release.version} is ready" else "You're up to date",
             color = Glowfin.Text,
             fontFamily = GlowfinDisplayFont,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 26.sp,
+            fontSize = BenflixType.pageTitle,
         )
         // Start on Install now (or Back when there's nothing to get), so one OK press works
         val firstFocus = remember { FocusRequester() }
@@ -791,7 +790,7 @@ private fun UpdateActions(
                     "You put back version $currentVersion. Version ${release.version} is the one you left, " +
                         "so it isn't offered again. The next new version will show here.",
                 color = Glowfin.Dim,
-                fontSize = 14.sp,
+                fontSize = BenflixType.small,
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -801,7 +800,7 @@ private fun UpdateActions(
                     "Something wrong since this update? Put back installs the version before it. " +
                         "The next new version still arrives as usual.",
                 color = Glowfin.Dim,
-                fontSize = 14.sp,
+                fontSize = BenflixType.small,
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -815,7 +814,7 @@ private fun UpdateActions(
                 Text(
                     text = "Getting the update ready…",
                     color = Glowfin.Text,
-                    fontSize = 14.sp,
+                    fontSize = BenflixType.small,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Box(
@@ -840,7 +839,7 @@ private fun UpdateActions(
                         "Glowfin will close for a few minutes while it updates. " +
                             "That's normal, it will be ready again soon.",
                     color = Glowfin.Dim,
-                    fontSize = 14.sp,
+                    fontSize = BenflixType.small,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
@@ -849,7 +848,7 @@ private fun UpdateActions(
             Text(
                 text = installNote,
                 color = Glowfin.Text,
-                fontSize = 14.sp,
+                fontSize = BenflixType.small,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }

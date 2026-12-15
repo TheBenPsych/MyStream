@@ -147,11 +147,11 @@
    "text size": 1
   },
   "downloads/DownloadsPage.kt": {
-   "colour": 28,
+   "colour": 1,
    "text size": 6
   },
   "downloads/OfflineDownloads.kt": {
-   "colour": 11,
+   "colour": 2,
    "text size": 4
   },
   "games/GameDetails.kt": {
@@ -230,7 +230,7 @@
    "colour": 1
   },
   "main/PhoneMyBenflix.kt": {
-   "colour": 4,
+   "colour": 2,
    "text size": 4
   },
   "main/PosterFixer.kt": {
@@ -290,26 +290,17 @@
   "nav/BenflixTopBar.kt": {
    "text size": 7
   },
-  "nav/MePage.kt": {
-   "text size": 7
-  },
   "nav/PageHeader.kt": {
    "colour": 1,
    "text size": 2
   },
-  "nav/PhoneBar.kt": {
-   "text size": 8
-  },
   "preferences/BenflixSettingsPage.kt": {
    "text size": 2
-  },
-  "preferences/BenflixSettingsStyle.kt": {
-   "text size": 3
   },
   "preferences/GlowfinSettingsKit.kt": {
    "colour": 4,
    "see-through white": 4,
-   "text size": 12
+   "text size": 1
   },
   "preferences/PreferencesContent.kt": {
    "text size": 1
@@ -319,8 +310,7 @@
   },
   "preferences/SliderPreference.kt": {
    "colour": 2,
-   "see-through white": 1,
-   "text size": 6
+   "see-through white": 1
   },
   "search/PhoneKeys.kt": {
    "colour": 1
@@ -345,9 +335,6 @@
   },
   "setup/FirstServerScreen.kt": {
    "text size": 1
-  },
-  "setup/InstallUpdatePage.kt": {
-   "text size": 9
   },
   "setup/PinEntry.kt": {
    "see-through white": 1

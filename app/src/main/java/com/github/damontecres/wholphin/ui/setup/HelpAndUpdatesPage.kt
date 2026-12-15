@@ -34,6 +34,7 @@ import com.github.damontecres.wholphin.ui.preferences.GlowfinPageHeading
 import com.github.damontecres.wholphin.ui.preferences.GlowfinRightPanel
 import com.github.damontecres.wholphin.ui.preferences.GlowfinSideListPanel
 import com.github.damontecres.wholphin.ui.preferences.glowfinDimmedPage
+import com.github.damontecres.wholphin.ui.preferences.sideListHeading
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -68,7 +69,7 @@ fun HelpAndUpdatesPage(
     // Glowfin (S1): the same plain list as Settings, Updates first
     val list: @Composable (Modifier) -> Unit = { m ->
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = m) {
-            GlowfinPageHeading("Help")
+            GlowfinPageHeading("Help", if (isTv) Modifier.sideListHeading() else Modifier)
             HelpSection.entries.forEachIndexed { index, section ->
                 GlowfinListRow(
                     label = section.title,

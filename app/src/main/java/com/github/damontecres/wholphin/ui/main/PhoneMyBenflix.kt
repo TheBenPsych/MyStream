@@ -36,6 +36,7 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.PhoneRemoteDialog
 import com.github.damontecres.wholphin.ui.nav.TopNavTab
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixRed
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -173,7 +174,7 @@ private fun RowScope.RoundButton(
         ) {
             Text(text = stringResource(faIcon), fontFamily = FontAwesome, fontSize = 21.sp, color = Color.White)
         }
-        Text(text = label, fontSize = BenflixType.tag, color = Color(0xFFDDDDDD), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = label, fontSize = BenflixType.tag, color = BenflixColors.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -285,4 +286,4 @@ private fun tabGlyph(title: String): Int {
 private const val COLUMNS = 4
 private val TILE = Color(0xFF24242A)
 private val TILE_SELECTED = Color(0xFF3A3A42)
-private val MUTED = Color(0xFFA1A1AA)
+private val MUTED get() = BenflixColors.Muted
