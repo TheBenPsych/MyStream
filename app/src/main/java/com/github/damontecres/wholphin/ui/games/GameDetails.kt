@@ -35,6 +35,8 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import com.github.damontecres.wholphin.games.GameRef
+import com.github.damontecres.wholphin.games.GameWords
+import com.github.damontecres.wholphin.games.LocalConsole
 import com.github.damontecres.wholphin.games.LocalGames
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
@@ -127,6 +129,8 @@ fun GameDetailsPage(
     moreLikeCard: @Composable (GameRef) -> Unit = {},
     /** "Works with: Remote · Controller · Phone" */
     worksWith: String? = null,
+    /** Shows the Stream button (greyed, with why) beside Download */
+    showStream: Boolean = false,
 ) {
     val context = LocalContext.current
     val ref = choice.ref
@@ -152,12 +156,28 @@ fun GameDetailsPage(
                 // With save slots, starting over is the New game tile in Your saves instead
                 if (saves.isEmpty()) add(TitleButton("Start over", BenflixIcon.REFRESH, { onPlay(false) }))
             } else {
+                if (choice.downloaded) {
+                    add(TitleButton("Play", BenflixIcon.PLAY, { onPlay(false) }, note = played))
+                } else {
+                    add(
+                        TitleButton(
+                            "Download and play",
+                            BenflixIcon.DOWNLOAD,
+                            { onPlay(false) },
+                            note =
+                                (if (ref.size > 0) "${LocalGames.mb(ref.size)}. " else "") +
+                                    "Plays with no delay, even on slow Wi-Fi.",
+                        ),
+                    )
+                }
+            }
+            if (showStream && !kids) {
                 add(
                     TitleButton(
-                        "Play",
-                        BenflixIcon.PLAY,
-                        { onPlay(false) },
-                        note = if (ref.size > 0 && !choice.downloaded) "${LocalGames.mb(ref.size)} download first" else played,
+                        "Stream",
+                        BenflixIcon.LIVE,
+                        {},
+                        off = GameWords.streamOffReason(LocalConsole.forSlug(ref.slug)?.power),
                     ),
                 )
             }
@@ -220,7 +240,7 @@ fun GameDetailsPage(
                             if (choice.downloaded && !kids) {
                                 {
                                     Text(
-                                        "Removing it from this device frees up space. Your saves are kept on Tower.",
+                                        "Removing the download frees up space. Your saves are kept on your Glowfin server.",
                                         fontSize = BenflixType.tag,
                                         color = BenflixColors.Muted,
                                     )
@@ -276,7 +296,7 @@ fun GameDetailsPage(
                         }
                         // Kids can't remove games from the device
                         if (choice.downloaded && !kids) {
-                            add(TitleMoreItem(if (isTv) "Remove from this TV" else "Remove from this device", BenflixIcon.TRASH, onRemove))
+                            add(TitleMoreItem("Remove download", BenflixIcon.TRASH, onRemove))
                         }
                     },
             )

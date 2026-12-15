@@ -511,8 +511,13 @@ internal fun StorageCard(
     isTv: Boolean,
     /** Null when games can't be deleted here (Kids) */
     onRemove: ((DownloadedGame) -> Unit)?,
+    onRemoveAll: () -> Unit = {},
+    /** "Tidy up by itself": games not played for 60 days go when space runs low */
+    tidyUp: Boolean = true,
+    onTidyUp: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    var tidy by remember { mutableStateOf(tidyUp) }
     val stats =
         remember(games) {
             try {
@@ -570,9 +575,9 @@ internal fun StorageCard(
                     if (games.isEmpty()) {
                         "No games downloaded on this device yet"
                     } else {
-                        "Games on this device: ${LocalGames.mb(gamesBytes)} (${games.size}). " +
+                        "Downloaded games: ${games.size}, ${LocalGames.mb(gamesBytes)}. " +
                             (if (used > 0.9f) "Getting full! " else "") +
-                            if (onRemove != null) "Select to delete some." else ""
+                            if (onRemove != null) "Select to remove some." else ""
                     },
                 fontSize = BenflixType.small,
                 color = BenflixColors.Soft,
@@ -593,21 +598,39 @@ internal fun StorageCard(
                         .verticalScroll(rememberScrollState())
                         .padding(24.dp),
             ) {
-                Text("Games on this device", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Downloaded games", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(
-                    "Deleting a game only frees up space. Your saves and saved spots are kept, and the game " +
-                        "downloads again next time you play it.",
+                    "Removing a download only frees up space. Your saves are kept, and the game " +
+                        "downloads again next time you play it. Download at home, play anywhere.",
                     fontSize = BenflixType.small,
                     color = BenflixColors.Soft,
                 )
                 ChoiceButton("Done", "Close this list", Modifier.focusRequester(focus)) { managing = false }
                 games.forEach { g ->
                     ChoiceButton(
-                        "Delete ${g.ref.name}",
-                        "${g.ref.consoleName} · ${LocalGames.mb(g.bytes)}" + if (g.pinned) " · kept for trips" else "",
+                        "Remove ${g.ref.name}",
+                        listOfNotNull(
+                            g.ref.consoleName,
+                            LocalGames.mb(g.bytes),
+                            g.lastPlayed.takeIf { it > 0 }?.let { "played ${playedAgo(it)}" },
+                            if (g.pinned) "kept for trips" else null,
+                        ).joinToString(" · "),
                     ) {
                         onRemove(g)
                         if (games.size <= 1) managing = false
+                    }
+                }
+                ChoiceButton(
+                    "Tidy up by itself: " + if (tidy) "On" else "Off",
+                    "When space runs low, games not played for 60 days are removed. Their saves are kept.",
+                ) {
+                    tidy = !tidy
+                    onTidyUp(tidy)
+                }
+                if (games.size > 1) {
+                    ChoiceButton("Remove all", "Every downloaded game on this device. Saves are kept.") {
+                        onRemoveAll()
+                        managing = false
                     }
                 }
             }

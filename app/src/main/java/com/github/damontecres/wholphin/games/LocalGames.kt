@@ -200,6 +200,34 @@ class LocalGames
             _downloadsVersion.value++
         }
 
+        /** "Tidy up by itself" (on unless switched off): see [GameWords.tidyPicks] */
+        var tidyUp: Boolean
+            get() = prefs.getBoolean("tidy_up", true)
+            set(value) = prefs.edit().putBoolean("tidy_up", value).apply()
+
+        /** Removes downloads nobody played for 60 days when this device is low on space (saves stay) */
+        suspend fun tidyOld() =
+            withContext(Dispatchers.IO) {
+                if (!tidyUp) return@withContext
+                val picks =
+                    GameWords.tidyPicks(downloaded(), System.currentTimeMillis(), GameSaves.romsDir(context).usableSpace)
+                picks.forEach { id ->
+                    val busy = synchronized(downloading) { id in downloading }
+                    if (!busy) {
+                        Timber.i("Tidying away game %s (not played for %s days)", id, GameWords.TIDY_DAYS)
+                        remove(id)
+                    }
+                }
+            }
+
+        /** Removes every downloaded game from this device (saves stay) */
+        fun removeAll() {
+            downloaded().forEach { g ->
+                val busy = synchronized(downloading) { g.ref.id in downloading }
+                if (!busy) remove(g.ref.id)
+            }
+        }
+
         /**
          * Clears out half-finished downloads: game folders with no record of a finished download that aren't
          * downloading right now (for example the app was closed, or the internet dropped, part way through).
