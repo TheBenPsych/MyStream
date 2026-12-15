@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,6 +61,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixFont
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -78,7 +78,7 @@ internal object CalmSetup {
     val Track = Color(0x1FFFFFFF)
     val KeyWords = Color(0xFFD8DADD)
     val OffWords = Color(0xFF4A4E55)
-    val Shape = RoundedCornerShape(10.dp)
+    val Shape = BenflixShapes.Card
 }
 
 /**
@@ -161,7 +161,7 @@ internal fun CalmKey(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(7.dp)
+    val shape = BenflixShapes.Card
     val word = label.length > 1
     val rest =
         when {

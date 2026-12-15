@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -105,7 +104,7 @@ fun MusicNowPill(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
         ) {
-            CoverImage(audio.imageUrl, Modifier.size(26.dp * scale), shape = RoundedCornerShape(5.dp))
+            CoverImage(audio.imageUrl, Modifier.size(26.dp * scale), shape = BenflixShapes.Small)
             SmallTowerLine(
                 1f,
                 music.status == NowPlayingStatus.PLAYING,
@@ -131,7 +130,7 @@ fun MusicNowPill(
                     text = listOfNotNull(audio.title, audio.artistNames).joinToString(" · "),
                     color = BenflixColors.Text,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -162,7 +161,7 @@ fun MusicMiniBar(
             delay(500)
         }
     }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = BenflixShapes.Panel
     // Music redesign 3: swipe the mini player left for the next song, right for the one before
     val slide =
         remember(audio.key) {
@@ -216,7 +215,7 @@ fun MusicMiniBar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             ) {
-                CoverImage(audio.imageUrl, Modifier.size(40.dp), shape = RoundedCornerShape(7.dp))
+                CoverImage(audio.imageUrl, Modifier.size(40.dp), shape = BenflixShapes.Card)
                 Column(Modifier.weight(1f)) {
                     Text(
                         audio.title.orEmpty(),
@@ -243,13 +242,13 @@ fun MusicMiniBar(
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp)
                         .height(2.dp)
-                        .background(Color.White.copy(alpha = .14f), RoundedCornerShape(1.dp)),
+                        .background(Color.White.copy(alpha = .14f), BenflixShapes.Small),
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth(progress.coerceIn(0f, 1f))
                             .fillMaxHeight()
-                            .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua, RoundedCornerShape(1.dp)),
+                            .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua, BenflixShapes.Small),
                     )
                 }
             } else {

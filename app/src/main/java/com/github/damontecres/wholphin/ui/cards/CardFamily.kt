@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,7 +124,7 @@ fun NoPictureCard(
                 .padding(start = if (centred) 0.dp else 10.dp, top = 10.dp)
                 .width(if (small) 18.dp else 26.dp)
                 .height(4.dp)
-                .background(door, RoundedCornerShape(4.dp)),
+                .background(door, BenflixShapes.Small),
         )
         // V11 (Ben 2026-12-14): a long single word ("Thraximundar") gets smaller letters instead of breaking mid-word
         val longestWord = name.split(' ', '-', '/').maxOfOrNull { it.length } ?: 0
@@ -141,7 +140,7 @@ fun NoPictureCard(
             color = BenflixColors.Text,
             fontSize = nameSize,
             lineHeight = nameSize * 1.15f,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             textAlign = if (centred) TextAlign.Center else TextAlign.Start,
             maxLines = 5,
             overflow = TextOverflow.Ellipsis,
@@ -275,7 +274,7 @@ fun CardNameUnder(
             color = BenflixColors.Text,
             fontSize = BenflixType.small,
             lineHeight = BenflixType.small * 1.2f,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             // Always 2 lines tall, so every card in a row lines up
             minLines = 2,
             maxLines = 2,

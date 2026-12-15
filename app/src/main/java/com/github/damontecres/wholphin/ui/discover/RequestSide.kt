@@ -129,7 +129,7 @@ internal fun AskLinesWall(
                 Text(
                     text = "${state.group} (${group.size})",
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = BenflixColors.Text,
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -167,7 +167,7 @@ internal fun AskLineRow(line: AskLine) {
                     Text(
                         text = "${line.who} asked",
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -177,7 +177,7 @@ internal fun AskLineRow(line: AskLine) {
             Text(
                 text = line.title,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = BenflixColors.Text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

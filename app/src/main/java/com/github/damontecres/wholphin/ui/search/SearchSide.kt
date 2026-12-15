@@ -78,7 +78,7 @@ internal fun withTypedBold(
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(name) }
         } else {
             withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(name.substring(0, at)) }
-            withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(name.substring(at, at + q.length)) }
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(name.substring(at, at + q.length)) }
             withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(name.substring(at + q.length)) }
         }
     }

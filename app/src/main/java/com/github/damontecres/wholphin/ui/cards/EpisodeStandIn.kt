@@ -62,7 +62,7 @@ fun EpisodeStandIn(
             text = number,
             color = BenflixColors.Shows,
             fontFamily = BenflixFont,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = (width.value * .2f).coerceIn(18f, 56f).sp,
         )
     }

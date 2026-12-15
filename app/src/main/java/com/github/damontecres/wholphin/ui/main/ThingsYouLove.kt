@@ -313,7 +313,7 @@ fun ThingsYouLovePage(
             Text(
                 "Pick a few things you love",
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
             )
@@ -436,7 +436,7 @@ private fun LovePosterTile(
                 Text(
                     "✓",
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = com.github.damontecres.wholphin.ui.theme.OnBenflixRed,
                     modifier =
                         Modifier

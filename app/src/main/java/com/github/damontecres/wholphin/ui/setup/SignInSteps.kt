@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -346,7 +345,7 @@ private fun PhoneHalf(
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .background(Color.White, RoundedCornerShape(8.dp))
+                .background(Color.White, BenflixShapes.Card)
                 .padding(6.dp),
         ) {
             QrCode(text = serverUrl.trimEnd('/') + "/web/#/quickconnect", modifier = Modifier.size(96.dp))
@@ -378,7 +377,7 @@ private fun PhoneCode(
                     Modifier
                         .size(width = 44.dp, height = 54.dp)
                         // Calm (L3): the code letters sit in darker grey boxes
-                        .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, RoundedCornerShape(8.dp)),
+                        .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, BenflixShapes.Card),
             ) {
                 Text(
                     c.toString(),
@@ -416,7 +415,7 @@ private fun TvField(
             value
         }
     val calm = GlowfinTheme.calm
-    val shape = if (calm) CalmSetup.Shape else RoundedCornerShape(8.dp)
+    val shape = if (calm) CalmSetup.Shape else BenflixShapes.Card
     val aqua = CalmSetup.Aqua
     Surface(
         onClick = onClick,
@@ -520,7 +519,7 @@ private fun PhoneField(
                     fontFamily = BenflixFont,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 ),
             cursorBrush = SolidColor(BenflixColors.Text),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
@@ -626,7 +625,7 @@ internal fun ProblemCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, RoundedCornerShape(12.dp))
+                .background(if (GlowfinTheme.calm) BenflixColors.Panel else BenflixColors.Raised, BenflixShapes.Panel)
                 .padding(16.dp),
     ) {
         if (GlowfinTheme.calm) {
@@ -646,7 +645,7 @@ internal fun ProblemCard(
                 )
             }
         } else {
-            Text(problem.title, color = ERROR_RED, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold)
+            Text(problem.title, color = ERROR_RED, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold)
         }
         Text(problem.line, color = BenflixColors.Soft, fontSize = BenflixType.body, lineHeight = BenflixType.body * 1.35f)
         SignInButton(problem.button, white = true, modifier = Modifier.focusRequester(focus)) { onClick() }
@@ -716,7 +715,7 @@ internal fun Answer(
                 text = shown.ifEmpty { " " },
                 color = BenflixColors.Text,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -737,7 +736,7 @@ internal fun Answer(
                         fontFamily = BenflixFont,
                         color = BenflixColors.Text,
                         fontSize = BenflixType.rowName,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                     ),
                 cursorBrush = SolidColor(BenflixColors.Text),
@@ -853,7 +852,7 @@ internal fun SignInButton(
             Text(
                 text = label,
                 fontSize = if (big) BenflixType.lead else BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1046,7 +1045,7 @@ private fun Key(
                     } else {
                         BenflixType.lead
                     },
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

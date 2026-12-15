@@ -398,7 +398,7 @@ fun WatchOrderPage(
     ) {
         Text(
             text = "Watch in order",
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = BenflixType.hero,
             letterSpacing = 1.sp,
         )
@@ -484,7 +484,7 @@ fun WatchOrderPage(
                         Text(
                             text = "${index + 1}",
                             fontSize = BenflixType.body,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = Color.Black,
                             modifier =
                                 Modifier
@@ -500,14 +500,14 @@ fun WatchOrderPage(
                         Text(
                             text = if (entry.entry.show) "${entry.year} · SHOW" else "${entry.year}",
                             fontSize = BenflixType.tag,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = Color(0xFFB5ABAC),
                         )
                         if (entry.entry.mustWatch && tab != OrderTab.ESSENTIALS) {
                             Text(
                                 text = "ESSENTIAL",
                                 fontSize = BenflixType.tag,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 letterSpacing = .5.sp,
                                 color = Color.White,
                                 modifier =
@@ -557,7 +557,7 @@ private fun MissingCard(
                 Text(
                     text = "NOT ON\nGLOWFIN\n\nAsk for it",
                     fontSize = BenflixType.tag,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     letterSpacing = 1.sp,
                     textAlign = TextAlign.Center,
                 )
@@ -566,7 +566,7 @@ private fun MissingCard(
         Text(
             text = entry.title,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = BenflixColors.Muted,
@@ -640,7 +640,7 @@ private fun OrderChip(
         modifier = modifier,
         scale = ButtonDefaults.scale(focusedScale = 1f),
     ) {
-        Text(text = text, fontSize = BenflixType.body, fontWeight = FontWeight.SemiBold)
+        Text(text = text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
     }
 }
 

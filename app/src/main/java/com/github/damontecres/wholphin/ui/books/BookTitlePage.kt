@@ -285,7 +285,7 @@ private fun BookOnTitleFrame(
                                             it,
                                             color = BenflixColors.Books,
                                             fontSize = BenflixType.small,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.Medium,
                                         )
                                     }
                                     if (t.isAudio && p.chapters.size > 1) {
@@ -293,7 +293,7 @@ private fun BookOnTitleFrame(
                                             "${p.chapters.size} chapters",
                                             color = BenflixColors.Text,
                                             fontSize = BenflixType.body,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.Medium,
                                         )
                                         val shown = p.chapters.take(MAX_CHAPTERS_SHOWN)
                                         FlowRowOf(
@@ -530,7 +530,7 @@ private fun ChapterChip(
             Text(
                 text = label,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -539,7 +539,7 @@ private fun ChapterChip(
                 Text(
                     "NEW",
                     fontSize = BenflixType.tag,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Medium,
                     color = if (current) ink else BenflixColors.Books,
                 )
             }
@@ -654,7 +654,7 @@ private fun CoverDialog(
     var picked by remember { mutableStateOf<CoverChoice?>(null) }
     BasicDialog(onDismissRequest = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.widthIn(max = 760.dp).padding(22.dp)) {
-            Text("Pick a cover", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+            Text("Pick a cover", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
             val chosen = picked
             if (chosen == null) {
                 if (choices.isEmpty()) {

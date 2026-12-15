@@ -134,14 +134,14 @@ fun CantFindDialog(
             Text(
                 text = "CAN'T FIND IT",
                 color = CANT_FIND_COLOR,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 1.5.sp,
                 fontSize = BenflixType.small,
             )
             Text(
                 text = title ?: "This title",
                 color = Color.White,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = if (isTv) BenflixType.rowName else BenflixType.lead,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -250,7 +250,7 @@ fun CantFindBlock(
                             "Ben looked, but couldn't find this yet"
                         },
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = CANT_FIND_COLOR,
                 )
             }
@@ -337,7 +337,7 @@ fun CantFindOnlyRow(
                 Text(
                     text = entry.title ?: "Unknown title",
                     fontSize = BenflixType.lead,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                     maxLines = if (isTv) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
@@ -352,7 +352,7 @@ fun CantFindOnlyRow(
                     Text(
                         text = "Couldn't find it",
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = CANT_FIND_COLOR,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -378,7 +378,7 @@ fun CantFindStrip(modifier: Modifier = Modifier) {
     Text(
         text = "COULDN'T FIND",
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = .5.sp,
         color = Color.White,
         maxLines = 1,

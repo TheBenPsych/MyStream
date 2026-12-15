@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,6 +24,7 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.BenflixTower
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -156,14 +156,14 @@ fun HoldUpBlock(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(Color.White.copy(alpha = .07f), RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = .07f), BenflixShapes.Panel)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text("What's the hold-up?", color = BenflixColors.Soft, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
-        Text(h.line, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.ExtraBold)
+        Text("What's the hold-up?", color = BenflixColors.Soft, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
+        Text(h.line, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
         if (h.detail.isNotBlank()) Text(h.detail, color = BenflixColors.Soft, fontSize = BenflixType.small)
         h.copiesLine?.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.ExtraBold)
+            Text(it, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
         }
         h.copiesDetail?.takeIf { it.isNotBlank() }?.let { Text(it, color = BenflixColors.Soft, fontSize = BenflixType.small) }
         FlowRow(

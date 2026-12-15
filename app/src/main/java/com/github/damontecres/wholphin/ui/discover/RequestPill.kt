@@ -281,7 +281,7 @@ fun AskPillChip(
         Text(
             text = pill.words,
             fontSize = if (big) BenflixType.body else BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = pill.color,
             maxLines = 1,
             softWrap = false,

@@ -352,7 +352,7 @@ fun MusicLibraryPlace(
                     color = BenflixColors.Text,
                     fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
                     fontSize = BenflixType.pageTitle,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
@@ -638,7 +638,7 @@ private fun RecentlyPlayedList(
                     day,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                 )
             }
@@ -805,7 +805,7 @@ private fun LibraryRow(
                     title,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -884,7 +884,7 @@ private fun NewPlaylistDialog(
                     .padding(20.dp)
                     .width(360.dp),
         ) {
-            Text("New playlist", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.ExtraBold)
+            Text("New playlist", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             EditTextBox(
                 value = name,
                 onValueChange = { name = it },

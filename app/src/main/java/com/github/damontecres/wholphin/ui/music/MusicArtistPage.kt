@@ -484,7 +484,7 @@ fun MusicArtistPage(
                                 name,
                                 color = BenflixColors.Text,
                                 fontSize = BenflixType.hero,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -520,7 +520,7 @@ fun MusicArtistPage(
                                     name,
                                     color = BenflixColors.Text,
                                     fontSize = BenflixType.hero,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )

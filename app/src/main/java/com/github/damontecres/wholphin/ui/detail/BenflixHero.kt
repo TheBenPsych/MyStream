@@ -67,7 +67,7 @@ fun HeroButton(
                 text = label,
                 color = content,
                 fontSize = if (big) BenflixType.lead else BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

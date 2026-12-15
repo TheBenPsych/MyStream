@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -242,7 +241,7 @@ private fun ShelfTitle(text: String) {
         text,
         color = BenflixColors.Text,
         fontSize = BenflixType.rowName,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(top = 6.dp),
     )
 }
@@ -284,13 +283,13 @@ private fun BookHero(
                 if (genreName != null) "PICK OF THE WEEK" else "BOOK OF THE WEEK",
                 color = BenflixColors.Books,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
             )
             Text(
                 c.name,
                 color = BenflixColors.Text,
                 fontSize = if (wide) BenflixType.hero else BenflixType.pageTitle,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -402,7 +401,7 @@ private fun AskCover(
                     "#${c.rank}",
                     color = BenflixColors.OnBooks,
                     fontSize = BenflixType.tag,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Medium,
                     modifier =
                         Modifier
                             .padding(6.dp)
@@ -415,7 +414,7 @@ private fun AskCover(
             c.name,
             color = BenflixColors.Text,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -476,7 +475,7 @@ private fun GenreTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = BenflixShapes.Panel
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -490,7 +489,7 @@ private fun GenreTile(
                 name,
                 color = if (color == BenflixColors.PanelHigh) BenflixColors.Text else Color(0xFF0B0C10),
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -511,7 +510,7 @@ private fun StatePill(text: String) {
         text = text,
         color = if (text == "Ready") BenflixColors.Ok else BenflixColors.Books,
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier.background(BenflixColors.Raised, BenflixShapes.Pill).padding(horizontal = 14.dp, vertical = 9.dp),
     )
 }
@@ -553,12 +552,12 @@ fun BookGenrePage(
         modifier = modifier.fillMaxSize(),
     ) {
         item(key = "title") {
-            Text(name, color = BenflixColors.Text, fontSize = BenflixType.pageTitle, fontWeight = FontWeight.ExtraBold)
+            Text(name, color = BenflixColors.Text, fontSize = BenflixType.pageTitle, fontWeight = FontWeight.SemiBold)
         }
         note?.let {
             item(
                 key = "note",
-            ) { Text(it, color = BenflixColors.Books, fontSize = BenflixType.body, fontWeight = FontWeight.Bold) }
+            ) { Text(it, color = BenflixColors.Books, fontSize = BenflixType.body, fontWeight = FontWeight.Medium) }
         }
         if (slug.isEmpty()) {
             val list = all
@@ -745,7 +744,7 @@ fun BookAboutPage(
     val about = a
     if (about == null) {
         Column(Modifier.fillMaxSize().padding(edge), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(name, color = BenflixColors.Text, fontSize = BenflixType.hero, fontWeight = FontWeight.ExtraBold)
+            Text(name, color = BenflixColors.Text, fontSize = BenflixType.hero, fontWeight = FontWeight.SemiBold)
             if (problem != null) {
                 com.github.damontecres.wholphin.ui.components.ProblemPage(
                     title = "Couldn't look this book up",
@@ -863,8 +862,13 @@ fun BookAboutPage(
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                                     .widthIn(min = 110.dp),
                         ) {
-                            Text(f.label.uppercase(), color = BenflixColors.Muted, fontSize = BenflixType.tag, fontWeight = FontWeight.Bold)
-                            Text(f.value, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.Bold)
+                            Text(
+                                f.label.uppercase(),
+                                color = BenflixColors.Muted,
+                                fontSize = BenflixType.tag,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(f.value, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -906,13 +910,13 @@ private fun AboutTop(
             if (audioOnly) "AUDIOBOOK" else "BOOK",
             color = BenflixColors.Books,
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
         )
         Text(
             a.card.name,
             color = BenflixColors.Text,
             fontSize = BenflixType.hero,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
@@ -943,9 +947,9 @@ private fun AboutTop(
                 a.award ?: a.card.award,
             )
         if (scores.isNotEmpty()) {
-            Text(scores.joinToString("   ·   "), color = BenflixColors.Books, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
+            Text(scores.joinToString("   ·   "), color = BenflixColors.Books, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
         }
-        note?.let { Text(it, color = BenflixColors.Books, fontSize = BenflixType.body, fontWeight = FontWeight.Bold) }
+        note?.let { Text(it, color = BenflixColors.Books, fontSize = BenflixType.body, fontWeight = FontWeight.Medium) }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1013,7 +1017,7 @@ private fun AboutTop(
             "About this book",
             color = BenflixColors.Text,
             fontSize = BenflixType.rowName,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 6.dp),
         )
         // Only the first part here; the rest follows as its own pieces, so the remote steps down through all of it
@@ -1129,7 +1133,7 @@ private fun SeriesLine(
                                 "✓",
                                 color = BenflixColors.OnBooks,
                                 fontSize = BenflixType.small,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Medium,
                                 modifier =
                                     Modifier
                                         .align(Alignment.TopEnd)
@@ -1144,7 +1148,7 @@ private fun SeriesLine(
                         "${b.pos}. ${b.name}",
                         color = if (b.isThis) BenflixColors.Books else BenflixColors.Text,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1181,7 +1185,7 @@ private fun BackCover(a: BookAbout) {
             a.card.name.uppercase(),
             color = BenflixColors.Books,
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1198,7 +1202,7 @@ private fun BackCover(a: BookAbout) {
                 "“$q”",
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )

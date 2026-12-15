@@ -310,7 +310,7 @@ fun MyBenflixPage(
                 Column {
                     Text(
                         text = "My watching",
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = BenflixType.hero,
                         letterSpacing = 1.sp,
                     )

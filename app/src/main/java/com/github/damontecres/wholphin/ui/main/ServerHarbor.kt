@@ -177,7 +177,7 @@ private fun HarborAlertLine(
         Text(
             text = alert.title,
             fontSize = if (isTv) BenflixType.lead else BenflixType.body,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             color = BenflixColors.Text,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -251,7 +251,7 @@ private fun ComingCard(
             Text(
                 text = c.name,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = BenflixColors.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

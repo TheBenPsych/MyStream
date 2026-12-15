@@ -91,7 +91,7 @@ fun AgeRatingNote(
                     text = rating.orEmpty(),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isTv) BenflixType.rowName else BenflixType.body,
+                    fontSize = if (isTv) BenflixType.Before.rowName else BenflixType.body,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -99,7 +99,7 @@ fun AgeRatingNote(
                     Text(
                         text = meaning,
                         color = BenflixColors.Soft,
-                        fontSize = if (isTv) BenflixType.small else BenflixType.tag,
+                        fontSize = if (isTv) BenflixType.Before.small else BenflixType.tag,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )

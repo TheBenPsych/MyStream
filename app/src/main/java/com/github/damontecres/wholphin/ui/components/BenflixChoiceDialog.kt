@@ -76,7 +76,7 @@ fun BenflixChoiceDialog(
                     text = title,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = if (subtitle == null) 8.dp else 2.dp),
                 )
             }
@@ -137,7 +137,7 @@ internal fun ChoiceRow(
         ) {
             if (choice.icon != null) BenflixIconImage(choice.icon, color = content, size = 20.dp)
             Column(Modifier.weight(1f)) {
-                Text(text = choice.label, color = content, fontSize = BenflixType.body, fontWeight = FontWeight.Bold)
+                Text(text = choice.label, color = content, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
                 if (choice.note != null) {
                     Text(
                         text = choice.note,
@@ -151,7 +151,7 @@ internal fun ChoiceRow(
                     text = choice.value,
                     color = if (focused) BenflixColors.Tray.copy(alpha = .7f) else BenflixColors.Muted,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,

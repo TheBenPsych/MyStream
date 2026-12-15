@@ -175,7 +175,7 @@ internal fun RequestSearchScreen(
                 text = query.ifBlank { "Type a name" },
                 color = if (query.isBlank()) BenflixColors.Muted else BenflixColors.Text,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -276,7 +276,7 @@ private fun RequestDoorHeading(
             text = door.title,
             color = if (count == 0) BenflixColors.Muted else BenflixColors.Text,
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
         )
         if (count > 0) Text("$count", color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
     }
@@ -305,7 +305,7 @@ private fun RequestDoorColumn(
                         .height(cardWidth / POSTER_RATIO)
                         .background(BenflixColors.Raised.copy(alpha = .5f), BenflixShapes.Card),
             ) {
-                Text("None", color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
+                Text("None", color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
             }
             return@Column
         }
@@ -343,7 +343,7 @@ private fun RequestDoorColumn(
                 Text(
                     text = "See all ${items.size}",
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }

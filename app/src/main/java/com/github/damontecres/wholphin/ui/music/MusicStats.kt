@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -110,7 +109,7 @@ fun MusicStatsCard(
                 .background(BenflixColors.Panel, BenflixShapes.Panel)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
-        Text("MUSIC", fontSize = BenflixType.tag, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, color = BenflixColors.Music)
+        Text("MUSIC", fontSize = BenflixType.tag, fontWeight = FontWeight.Medium, letterSpacing = 1.3.sp, color = BenflixColors.Music)
         if (s.empty) {
             Text(
                 "Nothing played yet. Your songs and playlists are behind the violet door.",
@@ -121,7 +120,7 @@ fun MusicStatsCard(
         }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Column {
-                Text("${s.thisWeekMinutes} min", fontSize = BenflixType.hero, fontWeight = FontWeight.ExtraBold, color = BenflixColors.Text)
+                Text("${s.thisWeekMinutes} min", fontSize = BenflixType.hero, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
                 Text("this week", fontSize = BenflixType.small, color = BenflixColors.Muted)
             }
             // Minutes per week, oldest on the left, this week brightest
@@ -137,14 +136,14 @@ fun MusicStatsCard(
                             .size(width = 12.dp, height = (6f + 50f * secs / most).dp)
                             .background(
                                 if (i == s.weeks.lastIndex) BenflixColors.Music else BenflixColors.Music.copy(alpha = 0.4f),
-                                RoundedCornerShape(3.dp),
+                                BenflixShapes.Small,
                             ),
                     )
                 }
             }
         }
         if (s.topArtists.isNotEmpty()) {
-            Text("Top artists", fontSize = BenflixType.small, fontWeight = FontWeight.Bold, color = BenflixColors.Muted)
+            Text("Top artists", fontSize = BenflixType.small, fontWeight = FontWeight.Medium, color = BenflixColors.Muted)
             Text(
                 s.topArtists.joinToString(" · "),
                 fontSize = BenflixType.body,
@@ -154,10 +153,10 @@ fun MusicStatsCard(
             )
         }
         if (s.topSongs.isNotEmpty()) {
-            Text("Top songs", fontSize = BenflixType.small, fontWeight = FontWeight.Bold, color = BenflixColors.Muted)
+            Text("Top songs", fontSize = BenflixType.small, fontWeight = FontWeight.Medium, color = BenflixColors.Muted)
             s.topSongs.forEachIndexed { i, (song, artist) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Text("${i + 1}", fontSize = BenflixType.body, fontWeight = FontWeight.Bold, color = BenflixColors.Music)
+                    Text("${i + 1}", fontSize = BenflixType.body, fontWeight = FontWeight.Medium, color = BenflixColors.Music)
                     Text(
                         listOfNotNull(song, artist).joinToString(" · "),
                         fontSize = BenflixType.body,

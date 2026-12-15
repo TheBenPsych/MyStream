@@ -263,7 +263,7 @@ fun DoorPoster(
                             text = newLabel,
                             color = BenflixColors.Tray,
                             fontSize = BenflixType.tag,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier =
@@ -293,7 +293,7 @@ fun DoorPoster(
                             text = dateChip,
                             color = if (today) BenflixColors.Tray else BenflixColors.Text,
                             fontSize = BenflixType.tag,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier =
@@ -448,7 +448,7 @@ fun SeeAllTile(
                 text = "See all",
                 color = words,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -483,7 +483,7 @@ fun BrowseTile(
                 text = title,
                 color = BenflixColors.Text,
                 fontSize = if (big) BenflixType.rowName else BenflixType.lead,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

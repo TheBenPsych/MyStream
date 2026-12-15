@@ -128,7 +128,7 @@ fun PauseAmbient(
                     Text(
                         text = item.subtitle ?: "",
                         color = Color.White,
-                        fontSize = BenflixType.rowName,
+                        fontSize = BenflixType.Before.rowName,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

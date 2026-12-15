@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -94,7 +93,7 @@ fun AudiobookPlayerPage(
     val edge = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
     if (n == null) {
         Column(Modifier.fillMaxSize().padding(edge), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Nothing playing", color = BenflixColors.Text, fontSize = BenflixType.pageTitle, fontWeight = FontWeight.ExtraBold)
+            Text("Nothing playing", color = BenflixColors.Text, fontSize = BenflixType.pageTitle, fontWeight = FontWeight.SemiBold)
             Text("Pick an audiobook on the Books door.", color = BenflixColors.Soft, fontSize = BenflixType.body)
             MusicButton("Books", BenflixIcon.BOOK, onClick = { viewModel.navigationManager.navigateTo(Destination.BooksDoor) })
         }
@@ -197,7 +196,7 @@ private fun PlayerInfo(
             n.chapterTitle,
             color = BenflixColors.Text,
             fontSize = BenflixType.lead,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -282,7 +281,7 @@ private fun Chapters(
     val calm = GlowfinTheme.calm
     Column(
         modifier.then(
-            if (calm) Modifier.background(Glowfin.Deep, RoundedCornerShape(14.dp)).padding(14.dp) else Modifier,
+            if (calm) Modifier.background(Glowfin.Deep, BenflixShapes.Panel).padding(14.dp) else Modifier,
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -304,7 +303,7 @@ private fun ChapterRow(
     onClick: () -> Unit,
     finished: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     // Calm U10: the chapter playing is white, finished ones grey; the remote is a white bar with black words
     val calm = GlowfinTheme.calm
     Surface(
@@ -369,7 +368,7 @@ private fun ChoiceDialog(
 ) {
     BasicDialog(onDismissRequest = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.widthIn(max = 420.dp).padding(22.dp)) {
-            Text(title, fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+            Text(title, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
             note?.let { Text(it, fontSize = BenflixType.small, color = BenflixColors.Soft) }
             choices.forEachIndexed { i, label ->
                 MusicButton(
@@ -461,7 +460,7 @@ fun AudiobookPill(
                 text = n.name,
                 color = BenflixColors.Text,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -477,7 +476,7 @@ fun AudiobookMiniBar(
 ) {
     val now by viewModel.audiobooks.now.collectAsState()
     val n = now ?: return
-    val shape = RoundedCornerShape(12.dp)
+    val shape = BenflixShapes.Panel
     Surface(
         border =
             com.github.damontecres.wholphin.ui.theme
@@ -506,7 +505,7 @@ fun AudiobookMiniBar(
                         n.name,
                         color = BenflixColors.Text,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

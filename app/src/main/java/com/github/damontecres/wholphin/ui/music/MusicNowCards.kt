@@ -49,7 +49,7 @@ fun MusicPlayOnDialog(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.widthIn(min = 280.dp, max = 460.dp).fillMaxWidth(),
         ) {
-            Text("Play on", fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+            Text("Play on", fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
             when (val list = screens) {
                 null -> {
                     Text("Looking for screens…", fontSize = BenflixType.body, color = BenflixColors.Soft)

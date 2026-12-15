@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -122,7 +121,7 @@ fun MissingSongRow(
     withCover: Boolean = false,
     big: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     val previewState = preview?.state?.collectAsState()?.value
     val asked = song.asked
     Row(
@@ -160,7 +159,7 @@ fun MissingSongRow(
                             text = number?.toString().orEmpty(),
                             color = BenflixColors.Muted.copy(alpha = .6f),
                             fontSize = if (big) BenflixType.lead else BenflixType.body,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
@@ -169,7 +168,7 @@ fun MissingSongRow(
                         text = song.title,
                         color = BenflixColors.Muted,
                         fontSize = if (big) BenflixType.rowName else BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -280,7 +279,7 @@ fun CatalogueAlbumCard(
                 "Not on Glowfin",
                 color = BenflixColors.Tray,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
                 modifier =
                     Modifier
                         .align(Alignment.BottomStart)

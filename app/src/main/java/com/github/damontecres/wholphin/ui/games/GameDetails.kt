@@ -339,7 +339,7 @@ private fun SaveTile(
         Text(
             spot.title,
             fontSize = if (isTv) BenflixType.small else BenflixType.tag,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -408,7 +408,7 @@ private fun NewGameTile(
             Text(
                 "+ New game",
                 fontSize = if (isTv) BenflixType.small else BenflixType.tag,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = BenflixColors.Soft,
             )
         }

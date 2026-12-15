@@ -162,7 +162,7 @@ private fun PillButton(
         Text(
             text = "$text  →",
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
     }

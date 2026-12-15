@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -288,7 +287,7 @@ fun MixCover(
                 color = Color.White,
                 fontSize = BenflixType.body,
                 lineHeight = BenflixType.body,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Medium,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = size * 0.1f, end = size * 0.1f, top = size * 0.14f),
@@ -324,7 +323,7 @@ fun MixCover(
                 color = Color.White,
                 fontSize = BenflixType.small,
                 lineHeight = BenflixType.small,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -533,7 +532,7 @@ fun SongRow(
     /** Music redesign 3: on phones, swiping the song to the right adds it to the queue */
     onSwipeQueue: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     val imageUrlService = LocalImageUrlService.current
     val swipe =
         remember {
@@ -663,7 +662,7 @@ fun SongRow(
                             text = number.toString(),
                             color = if (litText) BenflixColors.OnFocusFill.copy(alpha = .6f) else BenflixColors.Muted,
                             fontSize = if (big) BenflixType.lead else BenflixType.body,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
@@ -701,7 +700,7 @@ fun SongRow(
                         "Disliked",
                         color = BenflixColors.Warning,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                     )
                 }
@@ -871,7 +870,7 @@ fun MusicKicker(
         text = text.uppercase(),
         color = color,
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = 0.14.em,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

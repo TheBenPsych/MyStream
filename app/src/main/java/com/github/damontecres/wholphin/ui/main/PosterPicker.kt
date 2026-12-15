@@ -370,7 +370,7 @@ fun PosterPickerPage(
             ) {
                 Text(
                     text = if (state.saving) "Saving…" else "Use this ${state.pictureWord}",
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = BenflixType.body,
                 )
             }
@@ -381,7 +381,7 @@ fun PosterPickerPage(
             Text(
                 text = listOfNotNull(item.name, item.productionYear?.toString()).joinToString(" · "),
                 fontFamily = BenflixFont,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = BenflixType.pageTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -554,7 +554,7 @@ private fun ChoiceTile(
             Text(
                 text = listOfNotNull(choice.provider, choice.language?.takeIf { it.isNotBlank() }?.uppercase()).joinToString(" · "),
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

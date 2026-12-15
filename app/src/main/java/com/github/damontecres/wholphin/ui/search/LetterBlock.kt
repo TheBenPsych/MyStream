@@ -73,7 +73,7 @@ fun SearchKeyboard(
                 text = "SUGGESTIONS",
                 color = BenflixColors.Muted,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 1.sp,
                 modifier = Modifier.padding(top = 10.dp),
             )
@@ -132,7 +132,7 @@ private fun OldKey(
                     } else {
                         16.sp
                     },
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

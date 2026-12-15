@@ -66,6 +66,19 @@ fun WholphinTheme(
 }
 
 /**
+ * The video player keeps the text sizes from before the Finish pass (Dec 2026): Ben asked for the player to
+ * stay exactly as it is. Everything inside reads the older sizes from the theme.
+ */
+@Composable
+fun PlayerTextSizes(content: @Composable () -> Unit) {
+    val tvTypography = androidx.compose.runtime.remember { appTypography(before = true) }
+    val materialTypography = androidx.compose.runtime.remember { appMaterialTypography(before = true) }
+    androidx.compose.material3.MaterialTheme(typography = materialTypography) {
+        MaterialTheme(typography = tvTypography, content = content)
+    }
+}
+
+/**
  * The highlight colour. Glowfin: the logo's aqua for everyone (it used to be red, then white). The name
  * stayed so the many progress lines, Play buttons and highlights keep working.
  */

@@ -1,7 +1,6 @@
 package com.github.damontecres.wholphin.ui.discover
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +45,8 @@ import com.github.damontecres.wholphin.ui.detail.discover.AskStepsLine
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.preferences.GlowfinSettingRow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixMotion
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
@@ -103,7 +103,7 @@ fun AskForItPanel(
                     Box(
                         Modifier
                             .size(width = 72.dp, height = if (squareCover) 72.dp else 108.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(BenflixShapes.Card)
                             .background(BenflixColors.Raised),
                     ) {
                         AsyncImage(
@@ -118,7 +118,7 @@ fun AskForItPanel(
                     Text(
                         text = title,
                         fontSize = BenflixType.rowName,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = BenflixColors.Text,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -131,7 +131,7 @@ fun AskForItPanel(
             Text(
                 text = "Ask for $title",
                 fontSize = BenflixType.lead,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = BenflixColors.Text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -178,7 +178,7 @@ fun SeasonAskPanel(
     LaunchedEffect(shown) { if (shown) first.tryRequestFocus() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-            AnimatedVisibility(visible = shown, enter = slideInHorizontally(tween(220)) { it }) {
+            AnimatedVisibility(visible = shown, enter = slideInHorizontally(BenflixMotion.enter()) { it }) {
                 Column(
                     modifier =
                         Modifier
@@ -191,7 +191,7 @@ fun SeasonAskPanel(
                         text = pick.item.title.orEmpty(),
                         color = Glowfin.Text,
                         fontFamily = GlowfinDisplayFont,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = BenflixType.rowName,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -241,7 +241,7 @@ fun SeasonAskPanel(
                                 "Or pick seasons",
                                 color = Glowfin.Dim,
                                 fontSize = BenflixType.small,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
                             )
                         }

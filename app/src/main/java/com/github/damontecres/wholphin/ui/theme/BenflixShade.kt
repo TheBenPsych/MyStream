@@ -59,6 +59,18 @@ object BenflixShade {
                 1f to BenflixColors.Tray,
             )
 
+    /**
+     * Finish F2: the same dark band along the top of every top picture, so the tabs and the clock stay readable
+     * on any art (bright skies turned them white on white). [share] is how much of the painted box it covers:
+     * about a fifth of the screen, so on a picture that only fills the top of the page it is a bigger share.
+     */
+    fun topBand(share: Float = .22f): Brush =
+        Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = .55f),
+            share * .55f to Color.Black.copy(alpha = .3f),
+            share to Color.Transparent,
+        )
+
     /** The fade into the page at the bottom of any big picture, starting [from] of the way down */
     fun bottom(from: Float = 0.4f): Brush =
         Brush.verticalGradient(

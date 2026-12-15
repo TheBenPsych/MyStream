@@ -136,7 +136,7 @@ fun PhoneKeysPrompt(viewModel: PhoneKeysViewModel = hiltViewModel()) {
                 text = "Type for ${req.tvName}",
                 color = BenflixColors.Text,
                 fontSize = BenflixType.rowName,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = "The TV is on Search. What you type shows up there.",

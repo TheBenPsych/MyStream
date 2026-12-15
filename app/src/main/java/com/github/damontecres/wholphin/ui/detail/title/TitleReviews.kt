@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,6 +28,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -117,7 +117,7 @@ fun TitleReviewsRow(
     reviews: List<TitleReview>,
 ) {
     var open by remember { mutableStateOf<TitleReview?>(null) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = BenflixShapes.Panel
     LazyRow(
         contentPadding = PaddingValues(horizontal = scope.side),
         horizontalArrangement = Arrangement.spacedBy(if (scope.wide) 14.dp else 10.dp),
@@ -144,7 +144,7 @@ fun TitleReviewsRow(
                         text = reviewHead(r),
                         color = BenflixColors.Text,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

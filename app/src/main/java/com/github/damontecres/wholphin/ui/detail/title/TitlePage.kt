@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -663,7 +662,7 @@ private fun PhoneTitlePage(
                         text = title,
                         color = BenflixColors.Text,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -835,6 +834,8 @@ internal fun BoxScope.TitlePictureView(
                     erase,
                 ),
             )
+            // Finish F2: the same dark band along the top as the browsing pages, so the clock reads on any art
+            if (wide) Box(Modifier.fillMaxSize().background(BenflixShade.topBand()))
             return
         }
         Box(
@@ -905,7 +906,7 @@ internal fun TitleWords(
                 fontSize = size,
                 lineHeight = size * 1.1f,
                 fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = if (wide) 2 else 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -926,7 +927,7 @@ internal fun TitleWords(
                 text = original,
                 color = BenflixColors.Muted,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -935,7 +936,7 @@ internal fun TitleWords(
             Modifier
                 .padding(top = 4.dp)
                 .size(width = 44.dp, height = 4.dp)
-                .background(accent, RoundedCornerShape(2.dp)),
+                .background(accent, BenflixShapes.Small),
         )
     }
 }
@@ -1022,7 +1023,7 @@ internal fun TitleBox(
                 fontSize = size,
                 lineHeight = size * 1.08f,
                 fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = lines,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { if (it.hasVisualOverflow && size.value > 15f) size = (size.value - 2f).sp },
@@ -1050,7 +1051,7 @@ internal fun TitleDetailsPanel(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         ) {
             Text("Story and details", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
-            Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold)
+            Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
             if (!story.isNullOrBlank()) {
                 Text(story, color = BenflixColors.Soft, fontSize = BenflixType.body, lineHeight = BenflixType.body * 1.5f)
             }
@@ -1072,11 +1073,11 @@ internal fun QualityChips() {
                 text = chip,
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 modifier =
                     Modifier
-                        .border(1.dp, BenflixColors.Muted.copy(alpha = .45f), RoundedCornerShape(4.dp))
+                        .border(1.dp, BenflixColors.Muted.copy(alpha = .45f), BenflixShapes.Small)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
@@ -1095,12 +1096,12 @@ internal fun InfoLine(
                 text = rating,
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier =
                     Modifier
-                        .background(BenflixColors.Raised.copy(alpha = .8f), RoundedCornerShape(4.dp))
+                        .background(BenflixColors.Raised.copy(alpha = .8f), BenflixShapes.Small)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
@@ -1109,7 +1110,7 @@ internal fun InfoLine(
                 text = info,
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1195,7 +1196,7 @@ internal fun TitleButtonView(
                 text = button.label,
                 color = content,
                 fontSize = if (big) BenflixType.lead else BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1226,7 +1227,7 @@ internal fun TitleButtonView(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(BenflixShapes.Small)
                         .background(content.copy(alpha = .18f)),
                 ) {
                     Box(
@@ -1281,7 +1282,7 @@ internal fun PhoneIconButton(
                 text = button.label,
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 84.dp),
@@ -1352,7 +1353,7 @@ private fun TabLine(
                             .padding(top = 5.dp)
                             .height(3.dp)
                             .width(28.dp)
-                            .background(if (on) BenflixColors.Text else Color.Transparent, RoundedCornerShape(2.dp)),
+                            .background(if (on) BenflixColors.Text else Color.Transparent, BenflixShapes.Small),
                     )
                 }
             }
@@ -1407,7 +1408,7 @@ fun TitleOverview(
                                 withStyle(SpanStyle(color = BenflixColors.Muted, fontWeight = FontWeight.SemiBold)) { append(p.label) }
                                 if (p.value != null) {
                                     append(" ")
-                                    withStyle(SpanStyle(color = BenflixColors.Text, fontWeight = FontWeight.ExtraBold)) { append(p.value) }
+                                    withStyle(SpanStyle(color = BenflixColors.Text, fontWeight = FontWeight.SemiBold)) { append(p.value) }
                                 }
                             }
                         }
@@ -1461,14 +1462,14 @@ fun TitleDetailsList(
     modifier: Modifier = Modifier,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(if (wide) 4.dp else 6.dp), modifier = modifier) {
-        Text("Details", color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.ExtraBold)
+        Text("Details", color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
         details.forEach { (label, value) ->
             Row {
                 Text(
                     text = label,
                     color = BenflixColors.Muted,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.width(if (wide) 96.dp else 84.dp),
                 )
                 Text(
@@ -1511,7 +1512,7 @@ fun TitleTextLink(
             text = text,
             color = BenflixColors.Text,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
         )
     }
@@ -1532,7 +1533,7 @@ fun TitleStoryPanel(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         ) {
             Text("The story", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
-            Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold)
+            Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
             Text(story, color = BenflixColors.Soft, fontSize = BenflixType.body, lineHeight = BenflixType.body * 1.5f)
             CalmPanelRow("Close", onClick = onDismiss, modifier = Modifier.focusRequester(close))
         }
@@ -1590,7 +1591,7 @@ fun CalmPanelRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
@@ -1645,13 +1646,14 @@ fun TitlePosterRow(
                 itemsIndexed(list, key = { _, it -> it.id.toString() }) { _, item ->
                     val here = current != null && item.id == current.id
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        DoorPoster(item = item, width = 96.dp, showName = false, onClick = { if (!here) onClick(item) })
+                        // Finish F4: the same 120 wide as every other row of covers on TV (these were 96)
+                        DoorPoster(item = item, width = 120.dp, showName = false, onClick = { if (!here) onClick(item) })
                         if (here) {
                             Text(
                                 "You are here",
                                 color = BenflixColors.Text,
                                 fontSize = BenflixType.tag,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(top = 4.dp),
                             )
                         }

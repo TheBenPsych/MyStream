@@ -281,7 +281,7 @@ private fun AskForTheRestDialog(
                 text = "Not on Glowfin yet",
                 color = BenflixColors.Text,
                 fontSize = BenflixType.rowName,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = "Everything with $name that Glowfin doesn't have. Tick the ones you want.",

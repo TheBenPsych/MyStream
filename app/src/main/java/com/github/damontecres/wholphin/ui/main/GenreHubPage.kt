@@ -196,7 +196,7 @@ fun GenreHubPage(
     ) {
         Text(
             text = known?.title ?: genre,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = BenflixType.hero,
             letterSpacing = 1.sp,
             modifier = Modifier.padding(top = 12.dp, start = 8.dp),
@@ -338,7 +338,7 @@ fun GenreTile(
                 text = genre.title,
                 color = Color.White,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             )
         }

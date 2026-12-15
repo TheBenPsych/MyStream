@@ -131,7 +131,7 @@ fun AlbumTitlePage(
                                         text = "Disc ${disc ?: 1}",
                                         color = BenflixColors.Soft,
                                         fontSize = BenflixType.small,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(start = scope.side + 10.dp, top = 10.dp, bottom = 4.dp),
                                     )
                                 }

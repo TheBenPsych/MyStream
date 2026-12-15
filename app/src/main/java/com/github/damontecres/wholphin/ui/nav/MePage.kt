@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -124,7 +123,7 @@ fun MePage(modifier: Modifier = Modifier) {
                     text = model.user.name.orEmpty(),
                     color = Glowfin.Text,
                     fontFamily = GlowfinDisplayFont,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = if (wide) 34.sp else 24.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -176,7 +175,7 @@ private fun MeTile(
     tall: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = BenflixShapes.Panel
     val admin = item.title == "Server"
     // Calm X3 (Ben 2026-12-02): on a phone, a plain list with a short grey line under each and notes as grey words
     if (GlowfinTheme.calm && !tall) {
@@ -207,7 +206,7 @@ private fun MeTile(
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(40.dp).background(Glowfin.Raise, RoundedCornerShape(12.dp)),
+                modifier = Modifier.size(40.dp).background(Glowfin.Raise, BenflixShapes.Panel),
             ) {
                 BenflixIconImage(item.icon, color = if (admin) GlowfinAdminYellow else Glowfin.Text, size = 22.dp)
             }
@@ -216,7 +215,7 @@ private fun MeTile(
                     text = item.title,
                     color = if (admin) GlowfinAdminYellow else Glowfin.Text,
                     fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -228,7 +227,7 @@ private fun MeTile(
                         text = it,
                         color = Glowfin.Ink,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         modifier =
                             Modifier
@@ -249,7 +248,7 @@ private fun CalmMeLine(
     admin: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = BenflixShapes.Card
     Surface(
         onClick = item.onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -326,7 +325,7 @@ private fun MePill(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
         ) {
             BenflixIconImage(icon, color = if (quiet) Glowfin.Dim else Glowfin.Text, size = 16.dp)
-            Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }

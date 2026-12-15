@@ -99,7 +99,7 @@ fun SimilarSongsPanel(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
         ) {
-            Text("Songs like this", fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+            Text("Songs like this", fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
             when (state) {
                 SimilarState.Loading -> {
                     Text("Looking for songs like this one…", fontSize = BenflixType.body, color = BenflixColors.Soft)
@@ -218,7 +218,13 @@ private fun SimilarSurface(
                 )
             }
             Column(Modifier.weight(1f)) {
-                Text(song.title, fontSize = BenflixType.body, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    song.title,
+                    fontSize = BenflixType.body,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     text = song.asked ?: song.artist,
                     fontSize = BenflixType.small,

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -683,7 +682,7 @@ private fun InfoStrip(
         itemVerticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
-                .background(CARD_BACKGROUND, RoundedCornerShape(14.dp))
+                .background(CARD_BACKGROUND, BenflixShapes.Panel)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         scores.forEach { score ->
@@ -714,7 +713,7 @@ private fun InfoStrip(
                     text = fact.value,
                     color = Color.White,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -784,7 +783,7 @@ private fun FactsCard(
                             text = fact.value,
                             color = Color.White,
                             fontSize = if (big) BenflixType.lead else BenflixType.body,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -823,7 +822,7 @@ private fun Pill(
         text = text,
         color = textColor,
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         modifier =
             Modifier
                 .background(background, BenflixShapes.Small)

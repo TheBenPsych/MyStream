@@ -105,11 +105,14 @@ class AdminTitleViewModel
         }
 
         /** Opens Change poster for a movie, show, season or collection */
-        fun changePoster(itemId: UUID) =
-            navigationManager.navigateTo(
-                com.github.damontecres.wholphin.ui.nav.Destination
-                    .PosterPicker(itemId),
-            )
+        fun changePoster(
+            itemId: UUID,
+            /** Which tab to open on (a PosterKind name like BACKGROUND); the poster when not given */
+            kind: String? = null,
+        ) = navigationManager.navigateTo(
+            com.github.damontecres.wholphin.ui.nav.Destination
+                .PosterPicker(itemId, kind),
+        )
 
         /** Reads the file's details. For a show, it shows the first episode's file. */
         fun fileDetails(itemId: UUID) {

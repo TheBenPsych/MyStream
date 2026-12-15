@@ -64,15 +64,18 @@ import com.github.damontecres.wholphin.ui.music.CoverGlowColors
 import com.github.damontecres.wholphin.ui.nav.stayPut
 import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.theme.BenflixShade
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BluePurpleLook
+import com.github.damontecres.wholphin.ui.theme.CalmWash
 import com.github.damontecres.wholphin.ui.theme.GlassWashFrom
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.KidsLook
+import com.github.damontecres.wholphin.ui.theme.rememberCalmWashOn
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.async
@@ -160,7 +163,8 @@ internal fun DoorArtUrl(
     val bright = light != null && light > BRIGHT_ART
     // Glass theme (Ben 2026-12-12): the colour behind the page follows this picture, and the picture melts into that
     // colour (its edges are rubbed out) instead of into black
-    val washOn = rememberGlassWashOn()
+    val calmWash = rememberCalmWashOn() && !KidsLook.on
+    val washOn = rememberGlassWashOn() || calmWash
     if (GlowfinTheme.glass) GlassWashFrom(shownUrl)
     val fadeBlend = if (washOn) BlendMode.DstOut else BlendMode.SrcOver
     LaunchedEffect(bright) { onBright(bright) }
@@ -198,6 +202,7 @@ internal fun DoorArtUrl(
         val ink = Glowfin.Ink
         val boxLeft = remember(ink, tall) { if (tall) tallLeft(ink) else boxLeft(ink) }
         val boxBottom = remember(ink, tall) { if (tall) tallBottom(ink) else boxBottom(ink) }
+        val topBand = remember { BenflixShade.topBand(BOX_TOP_BAND) }
         // Picture up and right (Ben 2026-12-02): the whole picture sits in the top right corner, sized to the space
         // above the rows, instead of filling the screen with its bottom half hidden under the rows. It fades into
         // black on the left (behind the words) and at the bottom (into the rows). Same on every browsing tab.
@@ -210,6 +215,15 @@ internal fun DoorArtUrl(
             // Manga covers (Ben 2026-12-14): a tall cover in the wide box lost its top and bottom, so a tall cover gets a
             // cover-shaped box and shows whole
             val boxWidth = (boxHeight * (if (tall) TALL_BOX_RATIO else ART_BOX_RATIO)).coerceAtMost(maxWidth * ART_BOX_MAX_WIDTH)
+            // Finish W2 (Ben 2026-12-15): a soft colour from this picture behind the words on the default look. The
+            // picture's faded edges are rubbed out (not painted black), so it melts into that colour.
+            if (calmWash) {
+                CalmWash(
+                    url = shownUrl,
+                    bright = bright,
+                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(boxHeight),
+                )
+            }
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -220,15 +234,9 @@ internal fun DoorArtUrl(
                         drawContent()
                         drawRect(boxLeft, blendMode = fadeBlend)
                         drawRect(boxBottom, blendMode = fadeBlend)
-                        // a soft shade in the top right corner so the clock stays easy to read
-                        drawRect(
-                            Brush.radialGradient(
-                                0f to Color.Black.copy(alpha = .4f),
-                                1f to Color.Transparent,
-                                center = Offset(size.width, 0f),
-                                radius = size.height * .9f,
-                            ),
-                        )
+                        // Finish F2: the same dark band along the top as every other top picture, so the last tabs
+                        // and the clock stay easy to read on any art
+                        drawRect(topBand)
                     },
             ) {
                 crossfade(Modifier.fillMaxSize())
@@ -238,6 +246,7 @@ internal fun DoorArtUrl(
     }
     val left = LEFT_SHADE
     val bottom = BenflixShade.bottom(shadeFrom)
+    val topBand = remember { BenflixShade.topBand() }
     // Side menu A (Ben 2026-11-24): the art stays put while the open menu pushes the words and rows right
     // Speed check (Ben 2026-11-28): the art and its shades are flattened into one saved picture that is only painted
     // again when the art itself changes.
@@ -253,20 +262,15 @@ internal fun DoorArtUrl(
                 drawRect(bottom)
                 // V4 (Ben 2026-12-14): a soft shade along the very top, so the tabs and the clock stay readable on
                 // bright art (they turned white on white). It fades out well above the words.
-                drawRect(TOP_SHADE)
+                drawRect(topBand)
             },
     ) {
         crossfade(Modifier.fillMaxSize())
     }
 }
 
-/** V4: just tall enough for the clock and the line of tabs (about 110 dp on a 540 dp TV) */
-private val TOP_SHADE =
-    Brush.verticalGradient(
-        0f to Color.Black.copy(alpha = .55f),
-        .12f to Color.Black.copy(alpha = .32f),
-        .22f to Color.Transparent,
-    )
+/** Finish F2: the picture box is the top 58% of the page, so the top band (a fifth of the page) is this share of it */
+private const val BOX_TOP_BAND = .38f
 
 /**
  * The words about the card you're on. Calm Home (Ben 2026-12-02, H5 H7 H8): the name in semi-bold (2 lines at most,
@@ -291,8 +295,9 @@ internal fun DoorInfo(
         if (facts.isNotEmpty()) {
             Text(
                 text = facts,
-                color = BenflixColors.Soft,
-                fontSize = BenflixType.body,
+                // Finish: facts are a step smaller and quieter than the story, so the name leads
+                color = if (GlowfinTheme.calm) BenflixColors.Muted else BenflixColors.Soft,
+                fontSize = BenflixType.small,
                 fontWeight = FontWeight.Normal,
                 style = LocalTextStyle.current.copy(shadow = edge),
                 maxLines = 1,
@@ -461,7 +466,7 @@ internal fun DoorTag(
             text = text,
             color = words,
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -610,7 +615,7 @@ private val TAG_YELLOW_TEXT = Color(0xFFFFE7B5)
 private const val NEW_DAYS = 7L
 private const val ART_FADE_MS = 400
 private const val ART_GAP_MS = 150L
-private const val CALM_FADE_MS = 200
+private const val CALM_FADE_MS = BenflixMotion.SLOW_MS
 private const val CALM_DIM = .12f
 
 /** Episode pictures narrower than this look blurry stretched over a TV, so the show's big picture is used */
@@ -747,8 +752,8 @@ private fun CoverWords(
         if (words.facts.isNotBlank()) {
             Text(
                 text = words.facts,
-                color = if (calm) BenflixColors.Soft else BenflixColors.Text,
-                fontSize = BenflixType.body,
+                color = if (calm) BenflixColors.Muted else BenflixColors.Text,
+                fontSize = if (calm) BenflixType.small else BenflixType.body,
                 fontWeight = factWeight,
                 style = LocalTextStyle.current.copy(shadow = SOFT_EDGE),
                 maxLines = 1,

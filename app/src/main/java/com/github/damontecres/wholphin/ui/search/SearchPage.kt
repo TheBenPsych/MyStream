@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +78,7 @@ import com.github.damontecres.wholphin.ui.nav.RemoteShortcuts
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.onMain
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
@@ -481,7 +481,7 @@ private fun SearchPageBody(
                         Modifier
                             .align(Alignment.BottomStart)
                             .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
-                            .background(Glowfin.Deep, RoundedCornerShape(8.dp))
+                            .background(Glowfin.Deep, BenflixShapes.Card)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
@@ -1029,8 +1029,8 @@ private fun <T : CardGridItem> SearchGrid(
 @Composable
 private fun SearchWaitingRows(modifier: Modifier = Modifier) {
     val isTv = rememberIsTv()
-    val shape = RoundedCornerShape(8.dp)
-    val (w, h) = if (isTv) 104.dp to 156.dp else 100.dp to 150.dp
+    val shape = BenflixShapes.Card
+    val (w, h) = if (isTv) 120.dp to 180.dp else 100.dp to 150.dp
     Column(
         verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 16.dp),
         modifier = modifier.padding(top = 8.dp).clipToBounds(),
@@ -1038,9 +1038,9 @@ private fun SearchWaitingRows(modifier: Modifier = Modifier) {
         repeat(2) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(start = if (isTv) 4.dp else 16.dp),
+                modifier = Modifier.padding(start = if (isTv) BenflixSpace.tvEdge else 16.dp),
             ) {
-                Box(Modifier.size(width = 120.dp, height = 16.dp).background(BenflixColors.Raised, RoundedCornerShape(6.dp)))
+                Box(Modifier.size(width = 120.dp, height = 16.dp).background(BenflixColors.Raised, BenflixShapes.Card))
                 Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp)) {
                     repeat(8) { Box(Modifier.size(width = w, height = h).background(BenflixColors.Raised, shape)) }
                 }

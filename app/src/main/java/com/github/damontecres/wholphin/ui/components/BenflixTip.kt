@@ -97,7 +97,7 @@ fun BenflixTip(
             Text(
                 text =
                     buildAnnotatedString {
-                        withStyle(SpanStyle(color = BenflixRed, fontWeight = FontWeight.Bold)) {
+                        withStyle(SpanStyle(color = BenflixRed, fontWeight = FontWeight.SemiBold)) {
                             append("Tip  ")
                         }
                         append(tip.text)
@@ -148,7 +148,7 @@ fun BenflixTipLine(
         Text(
             text =
                 buildAnnotatedString {
-                    withStyle(SpanStyle(color = BenflixColors.Focus, fontWeight = FontWeight.Bold)) {
+                    withStyle(SpanStyle(color = BenflixColors.Focus, fontWeight = FontWeight.SemiBold)) {
                         append("Tip  ")
                     }
                     append(tip.text)

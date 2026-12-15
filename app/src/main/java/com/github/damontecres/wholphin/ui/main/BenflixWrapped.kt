@@ -312,13 +312,13 @@ fun BenflixWrappedLayer(
             Text(
                 text = "YOUR ${w.year} ON GLOWFIN",
                 color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Muted,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 2.sp,
                 fontSize = BenflixType.small,
             )
             Text(
                 text = "You're ${w.watcherKind}!",
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = BenflixType.pageTitle,
                 color = Color.White,
                 textAlign = TextAlign.Center,
@@ -362,7 +362,7 @@ private fun WrappedStat(
     label: String,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(number, fontSize = BenflixType.hero, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(number, fontSize = BenflixType.hero, fontWeight = FontWeight.SemiBold, color = Color.White)
         Text(label, fontSize = BenflixType.small, color = Color(0xFFE5E5EA))
     }
 }
@@ -399,7 +399,7 @@ private fun WrappedMusicSlide(
             Text(
                 text = "YOUR $year IN MUSIC",
                 color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Music,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 2.sp,
                 fontSize = BenflixType.small,
             )

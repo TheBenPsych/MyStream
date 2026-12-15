@@ -447,8 +447,8 @@ fun GamesPage(
                         preview = (shown?.takeIf { forYou || it.key == "EMBER" }) ?: first,
                         height = if (calmGames) top + CALM_GAMES_TOP else coverTopHeight(config.screenHeightDp.dp, top),
                         overlap = top,
-                        // (lines up with the tiles under it: the page edge plus the rows' own 8)
-                        edge = if (isTv) BenflixSpace.tvEdge + 8.dp else 16.dp,
+                        // Finish F3: the words start on the same left line as the row names under them
+                        edge = if (isTv) BenflixSpace.tvEdge else 16.dp,
                     )
                 }
                 // Calm W9 Quick Join: on phones, a Join card on top of Games while a TV game waits for players
@@ -609,7 +609,7 @@ fun GamesPage(
                                                 text = words,
                                                 color = Color(0xFF1D1405),
                                                 fontSize = BenflixType.small,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.Medium,
                                                 modifier =
                                                     Modifier
                                                         .background(
@@ -1079,7 +1079,7 @@ internal fun ServerGameCard(
                     Text(
                         text = status ?: "Can't play here yet",
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(8.dp),
@@ -1176,7 +1176,7 @@ internal fun PlayersTag(
     Text(
         text = "${players}P",
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         color = Color.Black,
         maxLines = 1,
         modifier =
@@ -1202,7 +1202,7 @@ internal fun CoverWord(
             com.github.damontecres.wholphin.games.GameWords
                 .coverWord(downloaded),
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         color = if (downloaded) Color.Black else Color.White,
         maxLines = 1,
         modifier =

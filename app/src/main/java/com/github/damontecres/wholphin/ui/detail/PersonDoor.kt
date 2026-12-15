@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -18,6 +17,7 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 
 /** One door's share of an actor's work: Movies (amber), Shows (blue) or Not on Benflix (grey) */
@@ -60,16 +60,16 @@ private fun DoorHeading(
         Spacer(
             Modifier
                 .size(12.dp)
-                .background(door.colour, RoundedCornerShape(3.dp)),
+                .background(door.colour, BenflixShapes.Small),
         )
         Text(
             text = door.title,
             color = BenflixColors.Text,
             fontSize = BenflixType.rowName,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
         )
         if (note != null) {
-            Text(text = note, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold)
+            Text(text = note, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
         }
     }
 }

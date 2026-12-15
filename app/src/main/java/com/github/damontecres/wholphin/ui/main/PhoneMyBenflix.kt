@@ -100,7 +100,7 @@ fun PhoneMyBenflixHeader(
                     Text(
                         text = name,
                         fontSize = BenflixType.rowName,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -187,7 +187,7 @@ private fun TileGrid(
         Text(
             text = title.uppercase(),
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             letterSpacing = 1.5.sp,
             color = MUTED,
         )
@@ -250,7 +250,7 @@ private fun RowScope.IconTile(tab: TopNavTab) {
                 Text(
                     text = it.groupValues[1],
                     fontSize = BenflixType.tag,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = com.github.damontecres.wholphin.ui.theme.OnBenflixRed,
                 )
             }

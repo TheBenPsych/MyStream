@@ -130,7 +130,7 @@ fun PhonePosterCarousel(
                     Text(
                         text = item.title.orEmpty(),
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

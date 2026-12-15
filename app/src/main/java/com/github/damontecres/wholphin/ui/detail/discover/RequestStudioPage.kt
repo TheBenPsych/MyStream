@@ -173,7 +173,7 @@ fun RequestStudioPage(
             text = destination.name,
             color = BenflixColors.Text,
             fontSize = BenflixType.pageTitle,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

@@ -110,7 +110,7 @@ fun MusicCollectionPage(
                 text = if (kind == CollectionKind.MIX) "This mix has changed" else "Couldn't load this",
                 color = BenflixColors.Text,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text =
@@ -460,7 +460,7 @@ fun MusicCollectionPage(
                                 text = "Disc ${disc ?: 1}",
                                 color = BenflixColors.Soft,
                                 fontSize = BenflixType.small,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(start = side + 10.dp, top = 14.dp, bottom = 4.dp),
                             )
                         }
@@ -541,7 +541,7 @@ fun MusicCollectionPage(
                                     },
                                 color = BenflixColors.Text,
                                 fontSize = BenflixType.rowName,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 text =
@@ -1002,7 +1002,7 @@ private fun CollectionHero(
                     color = BenflixColors.Text,
                     fontSize = BenflixType.hero,
                     lineHeight = 44.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
@@ -1054,7 +1054,7 @@ private fun CollectionHero(
                 color = BenflixColors.Text,
                 fontSize = BenflixType.hero,
                 lineHeight = 34.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
@@ -1064,7 +1064,7 @@ private fun CollectionHero(
                     line,
                     color = BenflixColors.Soft,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
@@ -1268,7 +1268,7 @@ private fun StickyPlayBar(
             title,
             color = BenflixColors.Text,
             fontSize = BenflixType.lead,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

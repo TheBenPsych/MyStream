@@ -96,7 +96,7 @@ fun ParentalControlsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.widthIn(max = 480.dp).padding(20.dp),
             ) {
-                Text("Parental controls", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+                Text("Parental controls", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
                 if (pinError) {
                     val retryFocus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { retryFocus.tryRequestFocus() }
@@ -161,7 +161,7 @@ fun ParentalControlsDialog(
                             .verticalScroll(rememberScrollState())
                             .padding(20.dp),
                 ) {
-                    Text("Parental controls", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+                    Text("Parental controls", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
                     ListItem(
                         selected = false,
                         onClick = { step = ParentalStep.PIN },
@@ -250,7 +250,7 @@ private fun KidsWatchedSection(posterUrl: (String) -> String?) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(top = 12.dp),
     ) {
-        Text("What Kids watched", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+        Text("What Kids watched", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
         if (recent.isEmpty()) {
             Text(
                 "Nothing watched on Kids on this TV or phone yet.",

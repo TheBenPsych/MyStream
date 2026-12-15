@@ -302,6 +302,20 @@ fun ContextMenu(
                     } else {
                         null
                     },
+                // Finish W1 (Ben 2026-12-15): the wide Keep watching and Up next cards show the show's (or film's)
+                // background wallpaper, and the main profile can change it from any of that title's cards
+                onChangeWide =
+                    if (markUpToViewModel.isAdmin && item.type in WIDE_PICTURE_TYPES) {
+                        {
+                            onDismissRequest.invoke()
+                            adminTitle.changePoster(
+                                item.data.seriesId?.takeIf { item.type == BaseItemKind.EPISODE } ?: item.id,
+                                "BACKGROUND",
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 onFileDetails =
                     if (markUpToViewModel.isAdmin &&
                         (item.type in supportedPlayableTypes || item.type == BaseItemKind.SERIES || item.type == BaseItemKind.SEASON)
@@ -481,6 +495,7 @@ private fun buildContextMenuItems(
     onFixMatch: (() -> Unit)? = null,
     onRefreshInfo: (() -> Unit)? = null,
     onChangePoster: (() -> Unit)? = null,
+    onChangeWide: (() -> Unit)? = null,
     onFileDetails: (() -> Unit)? = null,
     onKidsChoice: (() -> Unit)? = null,
     onFixDetails: (() -> Unit)? = null,
@@ -719,6 +734,17 @@ private fun buildContextMenuItems(
                     BenflixIcon.IMAGE.vector,
                     dismissOnClick = false,
                     onClick = onChangePoster,
+                ),
+            )
+        }
+        // Finish W1: the wallpaper the wide Keep watching and Up next cards (and the top of the page) show
+        if (onChangeWide != null) {
+            add(
+                DialogItem(
+                    "Change the wide picture",
+                    BenflixIcon.IMAGE.vector,
+                    dismissOnClick = false,
+                    onClick = onChangeWide,
                 ),
             )
         }
@@ -1198,6 +1224,9 @@ fun buildContextForMusicQueue(
             )
         }
     }
+
+/** Finish W1: titles with a background wallpaper of their own (an episode changes its show's) */
+private val WIDE_PICTURE_TYPES = setOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE)
 
 /** Benflix: titles whose picture the main profile can change (Redesign 2 rc-q-fix: every kind of card) */
 private val POSTER_TYPES =

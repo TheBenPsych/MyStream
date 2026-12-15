@@ -170,7 +170,7 @@ fun RequestsChip(
 ) {
     // Glowfin (R1): the chip you're on is filled with the glow, the others sit on the raised colour.
     // The remote gets the glow ring (no grow), like every other Glowfin button.
-    val shape = RoundedCornerShape(20.dp)
+    val shape = BenflixShapes.Panel
     androidx.tv.material3.Surface(
         onClick = onClick,
         shape =
@@ -220,7 +220,7 @@ fun RequestsChip(
                 Text(
                     text = "  $count",
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = if (selected) Color.White else com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua,
                     maxLines = 1,
                 )
@@ -237,10 +237,10 @@ fun ActiveFilterChip(
 ) {
     Button(
         onClick = onRemove,
-        shape = ButtonDefaults.shape(RoundedCornerShape(20.dp)),
+        shape = ButtonDefaults.shape(BenflixShapes.Panel),
         border =
             com.github.damontecres.wholphin.ui.theme
-                .glowfinButtonBorder(RoundedCornerShape(20.dp)),
+                .glowfinButtonBorder(BenflixShapes.Panel),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
         colors =
             ButtonDefaults.colors(
@@ -250,10 +250,10 @@ fun ActiveFilterChip(
                 focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
                 focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
             ),
-        modifier = Modifier.benflixOuterFocusRing(RoundedCornerShape(20.dp)).height(36.dp),
+        modifier = Modifier.benflixOuterFocusRing(BenflixShapes.Panel).height(36.dp),
         scale = ButtonDefaults.scale(focusedScale = 1f),
     ) {
-        Text(text = "$label  ✕", fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
+        Text(text = "$label  ✕", fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -344,7 +344,7 @@ fun QuickMenuDialog(
                 Text(
                     text = item.title.orEmpty(),
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -423,7 +423,7 @@ private fun CalmAskSheet(
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .size(width = 36.dp, height = 4.dp)
-                        .background(Color.White.copy(alpha = .3f), RoundedCornerShape(2.dp)),
+                        .background(Color.White.copy(alpha = .3f), BenflixShapes.Small),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     AsyncImage(
@@ -504,7 +504,7 @@ fun RequestSteps(
             approved -> 0.35f
             else -> 0.12f
         }
-    val shape = RoundedCornerShape(2.dp)
+    val shape = BenflixShapes.Small
     Box(
         Modifier
             .padding(top = 2.dp)
@@ -532,7 +532,7 @@ fun RequestGroupTitle(
     Text(
         text = "$text  ($count)",
         fontSize = BenflixType.lead,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         color = Color.White,
         modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
     )
@@ -553,7 +553,7 @@ fun ApproveAllDialog(
                     .widthIn(max = 460.dp)
                     .padding(24.dp),
         ) {
-            Text("Say yes to all $count?", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Say yes to all $count?", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text(
                 "Everything waiting for you gets a yes and starts downloading.",
                 fontSize = BenflixType.body,

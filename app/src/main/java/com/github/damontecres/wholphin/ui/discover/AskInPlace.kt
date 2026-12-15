@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +34,7 @@ import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.ui.preferences.GlowfinSettingRow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
@@ -100,7 +100,7 @@ internal fun AskSidePanel(
                             Modifier
                                 .width(96.dp)
                                 .height(144.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(BenflixShapes.Card)
                                 .background(BenflixColors.Raised),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
@@ -108,7 +108,7 @@ internal fun AskSidePanel(
                             text = item.title.orEmpty(),
                             color = Glowfin.Text,
                             fontFamily = GlowfinDisplayFont,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = BenflixType.rowName,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,

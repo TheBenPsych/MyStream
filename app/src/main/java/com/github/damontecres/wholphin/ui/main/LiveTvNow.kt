@@ -226,7 +226,7 @@ internal fun LiveNowHero(
                 text = "${schedule.number}  ${schedule.title}",
                 fontFamily = GlowfinDisplayFont,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = Glowfin.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -235,7 +235,7 @@ internal fun LiveNowHero(
         Text(
             text = program.name(),
             fontFamily = GlowfinDisplayFont,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = BenflixType.pageTitle,
             lineHeight = 33.sp,
             color = Glowfin.Text,
@@ -259,7 +259,7 @@ internal fun LiveNowHero(
         Text(
             text = facts,
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             color = Glowfin.Text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -517,7 +517,7 @@ internal fun LiveMiniLine(
             Text(
                 text = times,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = BenflixColors.Soft,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -545,7 +545,7 @@ internal fun LiveRedTag(modifier: Modifier = Modifier) {
         Text(
             text = "LIVE",
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
             color = Color.White,
         )
     }

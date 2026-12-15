@@ -293,7 +293,7 @@ private fun PageTitle(title: String) {
         text = title,
         color = BenflixColors.Text,
         fontSize = BenflixType.rowName,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.SemiBold,
         modifier =
             Modifier
                 .fillMaxWidth()

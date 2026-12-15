@@ -979,7 +979,7 @@ private fun MusicSearchScreen(
                     text = query.ifBlank { "Type a song, album or artist" },
                     color = if (query.isBlank()) BenflixColors.Muted else BenflixColors.Text,
                     fontSize = BenflixType.pageTitle,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -1034,7 +1034,7 @@ private fun MusicPageView(
                                 is MusicPage.Songs -> page.title
                             },
                         fontSize = BenflixType.pageTitle,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         color = BenflixColors.Text,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1175,7 +1175,7 @@ private fun SongRow(
                     Text(
                         text = "$number",
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         color = BenflixColors.Muted,
                         modifier = Modifier.widthIn(min = 32.dp),
                     )
@@ -1185,7 +1185,7 @@ private fun SongRow(
                     Text(
                         text = song.title,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1203,7 +1203,7 @@ private fun SongRow(
                 Text(
                     text = song.asked ?: if (song.have) "In your music" else "Ask for it",
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = if (song.asked == null && !song.have) BenflixColors.Text else BenflixColors.Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1309,7 +1309,7 @@ private fun Tile(
         Text(
             text = name,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = BenflixColors.Text,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -1327,7 +1327,7 @@ private fun PlaylistSection(
     onRemove: (MusicPlaylist) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp)) {
-        Text("Playlists", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+        Text("Playlists", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
         Text(
             "Paste a Spotify, YouTube Music or Deezer playlist link. Glowfin asks for every song you don't have yet and " +
                 "makes the same playlist in your music as they arrive.",
@@ -1350,7 +1350,7 @@ private fun PlaylistSection(
                     Text(
                         p.name,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = BenflixColors.Text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1375,7 +1375,7 @@ private fun PlaylistSection(
 @Composable
 private fun DropSection(status: MusicStatus) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp)) {
-        Text("Music Drop folder", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+        Text("Music Drop folder", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
         Text(
             "Put music files in ${status.dropFolder} from your computer. Every few minutes they're sorted into " +
                 "Music by artist and album, with covers. Lossless files become 320 MP3s.",
@@ -1398,7 +1398,7 @@ private fun TidySection(
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     val picked = folder?.takeIf { it in tidy.folders } ?: tidy.folders.firstOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp)) {
-        Text("Tidy up old music", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+        Text("Tidy up old music", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
         Text(
             "Sorts a folder (like the music SoulSync got) into Music/Artist/Album/01 - Song, fixes names, adds covers and " +
                 "puts songs you have twice in Music Leftovers. Press Check first to see what would move.",
@@ -1445,7 +1445,7 @@ private fun PlaylistDialog(
     var link by remember { mutableStateOf("") }
     BasicDialog(onDismissRequest = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.widthIn(max = 560.dp).padding(22.dp)) {
-            Text("Bring in a playlist", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+            Text("Bring in a playlist", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
             Text(
                 "Paste the playlist's link (Share > Copy link in Spotify or YouTube Music). You can also paste songs, one " +
                     "per line, like: Queen - Bohemian Rhapsody. Tip: it's easiest on your phone.",
@@ -1572,7 +1572,7 @@ private fun RowTitle(text: String) {
     Text(
         text = text,
         fontSize = BenflixType.rowName,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         color = BenflixColors.Text,
         modifier = Modifier.padding(horizontal = 16.dp),
     )

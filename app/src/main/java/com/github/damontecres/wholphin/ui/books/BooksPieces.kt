@@ -215,7 +215,7 @@ fun BookTag(
         text = text,
         color = fg,
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = 0.06.em,
         modifier =
             Modifier
@@ -264,7 +264,7 @@ fun BookChip(
         Text(
             text = label,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),

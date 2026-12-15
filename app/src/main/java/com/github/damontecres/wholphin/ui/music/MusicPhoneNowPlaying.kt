@@ -88,7 +88,7 @@ internal fun PhoneNowPlaying(
                     text = audio?.title.orEmpty(),
                     color = BenflixColors.Text,
                     fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -99,7 +99,7 @@ internal fun PhoneNowPlaying(
                     text = line,
                     color = BenflixColors.Soft,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -177,7 +177,7 @@ private fun PhonePanel(
                     .height(26.dp)
                     .clickable(onClickLabel = "Pull up", onClick = onHandle),
         ) {
-            Box(Modifier.size(width = 44.dp, height = 5.dp).background(BenflixColors.Muted, RoundedCornerShape(3.dp)))
+            Box(Modifier.size(width = 44.dp, height = 5.dp).background(BenflixColors.Muted, BenflixShapes.Small))
         }
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), contentAlignment = Alignment.Center) { tabs() }
         Column(Modifier.fillMaxWidth().weight(1f)) { body() }

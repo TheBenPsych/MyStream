@@ -297,7 +297,7 @@ fun BooksShelf(
                 it,
                 color = BenflixColors.Books,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
@@ -579,7 +579,7 @@ private fun BookWallTile(
             c.name,
             color = BenflixColors.Text,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -601,7 +601,7 @@ private fun Heading(text: String) {
         text,
         color = BenflixColors.Text,
         fontSize = BenflixType.rowName,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(top = 8.dp),
     )
 }
@@ -625,7 +625,7 @@ private fun FoundRow(
                 f.name,
                 color = BenflixColors.Text,
                 fontSize = BenflixType.lead,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

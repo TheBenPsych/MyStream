@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -214,7 +213,7 @@ internal fun BoardLine(
             Text(
                 game,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -282,7 +281,7 @@ internal fun DeviceCard(
             Text(
                 text = (if (isTv) "This TV: " else "This phone: ") + power.summary,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = Color.White,
             )
             Text("Plays well: ${good.joinToString(", ")}", fontSize = BenflixType.small, color = BenflixColors.Soft)
@@ -383,7 +382,7 @@ internal fun SortChip(
         )
         return
     }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = BenflixShapes.Panel
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -404,7 +403,7 @@ internal fun SortChip(
         Text(
             text,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
@@ -492,7 +491,7 @@ internal fun ConsoleGrid(
                     Text(
                         console.name,
                         fontSize = if (isTv) BenflixType.lead else BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -554,7 +553,7 @@ internal fun StorageCard(
             Text(
                 text = (if (isTv) "TV storage: " else "Phone storage: ") + "${LocalGames.mb(free)} free of ${LocalGames.mb(total)}",
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = Color.White,
             )
             Box(
@@ -598,7 +597,7 @@ internal fun StorageCard(
                         .verticalScroll(rememberScrollState())
                         .padding(24.dp),
             ) {
-                Text("Downloaded games", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Downloaded games", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Color.White)
                 Text(
                     "Removing a download only frees up space. Your saves are kept, and the game " +
                         "downloads again next time you play it. Download at home, play anywhere.",
@@ -655,7 +654,7 @@ internal fun ChoiceButton(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(title, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(title, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text(subtitle, fontSize = BenflixType.small, color = BenflixColors.Soft)
         }
     }

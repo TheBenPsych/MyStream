@@ -67,7 +67,7 @@ fun BenflixSettingsHeading(
     Text(
         text = text.uppercase(),
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = 1.2.sp,
         color = com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
         modifier =
@@ -222,7 +222,7 @@ private fun WhereYouArePanel(
             Text(
                 text = stringResource(info.title),
                 fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = com.github.damontecres.wholphin.ui.theme.Glowfin.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +51,7 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
@@ -81,7 +81,7 @@ private val BarWidth = 3.dp
  * Nothing grows and nothing blurs, so it stays smooth on the weak TCL TVs.
  */
 private val PillShape get() = if (plainList) BenflixShapes.Small else BenflixShapes.Pill
-private val CardShape get() = if (plainList) BenflixShapes.Small else RoundedCornerShape(9.dp)
+private val CardShape get() = if (plainList) BenflixShapes.Small else BenflixShapes.Card
 
 /** A theme's plain list (Classic): no cards, thin lines between rows, the lit row fills with the theme's lit colour */
 internal val plainList get() = GlowfinTheme.pieces.lists == ListStyle.Plain
@@ -198,7 +198,7 @@ fun GlowfinPageHeading(
         color = color,
         fontFamily = GlowfinDisplayFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = if (rememberIsTv()) 26.sp else 24.sp,
+        fontSize = BenflixType.pageTitle,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.padding(start = 8.dp, top = 6.dp, bottom = 14.dp),
@@ -314,7 +314,7 @@ fun GlowfinListRow(
                         Modifier
                             .padding(top = 4.dp)
                             .size(width = 18.dp, height = 2.dp)
-                            .background(Glowfin.Text, RoundedCornerShape(1.dp)),
+                            .background(Glowfin.Text, BenflixShapes.Small),
                     )
                 }
                 supporting?.let {
@@ -339,7 +339,7 @@ fun GlowfinListRow(
                             noteColor
                         },
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -476,7 +476,7 @@ private fun TickBox(
     lit: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(2.dp)
+    val shape = BenflixShapes.Small
     val edge = if (lit) BenflixColors.OnFocusFill else Glowfin.Dim
     Box(
         contentAlignment = Alignment.Center,
@@ -727,7 +727,7 @@ fun GlowfinTextButton(
             text = label,
             color = androidx.tv.material3.LocalContentColor.current,
             fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),

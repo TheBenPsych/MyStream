@@ -2120,7 +2120,7 @@ private fun NotConnected(
             Text(
                 text = "Ask for movies and shows",
                 fontSize = BenflixType.rowName,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -2146,7 +2146,7 @@ private fun NotConnected(
         Text(
             text = "Requests aren't connected on this device yet",
             fontSize = BenflixType.rowName,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
@@ -2622,7 +2622,7 @@ internal fun RequestChipRow(
             color = MaterialTheme.colorScheme.onSurface,
             fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
             fontSize = BenflixType.lead,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         )
@@ -3647,7 +3647,7 @@ private fun PasswordDialog(
                     .widthIn(max = 420.dp)
                     .padding(24.dp),
         ) {
-            Text("Your Glowfin password", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Your Glowfin password", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Color.White)
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },

@@ -190,7 +190,7 @@ fun EpisodesPanel(
         Text(
             text = current.data.seriesName ?: stringResource(R.string.player_episodes),
             color = Color.White,
-            fontSize = BenflixType.rowName,
+            fontSize = BenflixType.Before.rowName,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

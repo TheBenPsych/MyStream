@@ -129,12 +129,12 @@ fun AnnotatedString.Builder.appendAnimeScores(
             }
     // Ben 2026-12-05: MyAnimeList first, then AniList
     mal?.let {
-        withStyle(SpanStyle(color = MalBlue, fontWeight = FontWeight.Bold)) { append("MAL ") }
+        withStyle(SpanStyle(color = MalBlue, fontWeight = FontWeight.SemiBold)) { append("MAL ") }
         append(it)
     }
     aniList?.let {
         if (mal != null) separator()
-        withStyle(SpanStyle(color = AniListBlue, fontWeight = FontWeight.Bold)) { append("AniList ") }
+        withStyle(SpanStyle(color = AniListBlue, fontWeight = FontWeight.SemiBold)) { append("AniList ") }
         append(it)
     }
     return aniList != null || mal != null

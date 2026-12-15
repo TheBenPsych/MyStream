@@ -39,6 +39,7 @@ import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.BenflixCantFind
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.ui.showToast
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.Glowfin
@@ -187,21 +188,21 @@ internal fun ManageTiles(
                         Box(
                             Modifier
                                 .size(10.dp)
-                                .clip(RoundedCornerShape(5.dp))
+                                .clip(BenflixShapes.Small)
                                 .background(l.color),
                         )
                         Text(
                             text = (counts[l] ?: 0).toString(),
                             fontSize = 26.sp,
                             fontFamily = GlowfinDisplayFont,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
                     }
                     Text(
                         text = l.title,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -246,7 +247,7 @@ private fun CalmManageNumbers(
             val on = l == lane
             Button(
                 onClick = { onLane(l) },
-                shape = ButtonDefaults.shape(shape = RoundedCornerShape(14.dp)),
+                shape = ButtonDefaults.shape(shape = BenflixShapes.Panel),
                 colors =
                     ButtonDefaults.colors(
                         containerColor = Color.Transparent,
@@ -274,7 +275,7 @@ private fun CalmManageNumbers(
                         Modifier
                             .padding(top = 4.dp)
                             .size(width = 22.dp, height = 2.dp)
-                            .background(if (on) LocalContentColorOrWhite() else Color.Transparent, RoundedCornerShape(1.dp)),
+                            .background(if (on) LocalContentColorOrWhite() else Color.Transparent, BenflixShapes.Small),
                     )
                 }
             }
@@ -347,7 +348,7 @@ internal fun ManageSide(shown: ManageShown?) {
             Text(
                 text = it,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = Glowfin.Text.copy(alpha = 0.8f),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -378,7 +379,7 @@ internal fun ManageChip(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (face != null) WhoAskedFace(face, 22.dp)
-            Text(label, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, fontSize = BenflixType.small, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -433,10 +434,10 @@ internal fun ManageTick(
 ) {
     Button(
         onClick = onClick,
-        shape = ButtonDefaults.shape(shape = RoundedCornerShape(8.dp)),
+        shape = ButtonDefaults.shape(shape = BenflixShapes.Card),
         border =
             com.github.damontecres.wholphin.ui.theme
-                .glowfinButtonBorder(RoundedCornerShape(8.dp)),
+                .glowfinButtonBorder(BenflixShapes.Card),
         colors =
             ButtonDefaults.colors(
                 containerColor = if (on) Glowfin.Text else Glowfin.Raise,

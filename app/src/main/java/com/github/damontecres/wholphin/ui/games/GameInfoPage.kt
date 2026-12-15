@@ -248,7 +248,7 @@ fun GameInfoPage(
                 Text(
                     if (info.movie?.party != null) "▶ Host on this ${if (isTv) "TV" else "phone"}" else "▶ Play",
                     fontSize = BenflixType.lead,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
             if (info.movie?.party != null && !isTv) {
@@ -349,14 +349,14 @@ fun GameInfoPage(
                     ) {
                         Text(
                             info.kicker.uppercase(),
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = BenflixType.tag,
                             letterSpacing = 3.sp,
                             color = BenflixColors.Games,
                         )
                         Text(
                             info.title,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = BenflixType.hero,
                             lineHeight = BenflixType.hero * 1.1f,
                             color = Color.White,
@@ -414,12 +414,12 @@ fun GameInfoPage(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(
                     info.kicker.uppercase(),
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = BenflixType.tag,
                     letterSpacing = 2.sp,
                     color = BenflixColors.Games,
                 )
-                Text(info.title, fontWeight = FontWeight.Bold, fontSize = BenflixType.pageTitle, color = Color.White)
+                Text(info.title, fontWeight = FontWeight.SemiBold, fontSize = BenflixType.pageTitle, color = Color.White)
                 Pills(info.pills)
                 Text(info.about, fontSize = BenflixType.lead, lineHeight = BenflixType.lead * 1.3f, color = BenflixColors.Text)
                 buttons()
@@ -498,7 +498,7 @@ private fun Section(
                 .background(Color.White.copy(alpha = .06f), BenflixShapes.Panel)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Text(title.uppercase(), fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold, color = BenflixColors.Muted)
+        Text(title.uppercase(), fontSize = BenflixType.small, fontWeight = FontWeight.Medium, color = BenflixColors.Muted)
         body()
     }
 }
@@ -523,6 +523,6 @@ private fun InfoPair(
 ) {
     Row(Modifier.fillMaxWidth()) {
         Text(left, fontSize = BenflixType.lead, color = Color.White, modifier = Modifier.weight(1f))
-        Text(right, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(right, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }

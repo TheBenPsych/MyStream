@@ -359,7 +359,7 @@ private fun WhoLink(
         Text(
             text = text,
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
@@ -745,7 +745,7 @@ private fun ProfileName(
             },
         fontWeight =
             if (!calm) {
-                FontWeight.Bold
+                FontWeight.SemiBold
             } else if (focused) {
                 FontWeight.Medium
             } else {

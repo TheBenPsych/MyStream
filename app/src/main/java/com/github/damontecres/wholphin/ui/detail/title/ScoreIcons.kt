@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import kotlin.math.PI
 import kotlin.math.cos
@@ -58,7 +59,7 @@ fun ScoreIcons(
                 text = rating,
                 color = Color.White,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 modifier =
                     Modifier
@@ -82,7 +83,7 @@ fun ScoreIcons(
                     text = number,
                     color = Color.White,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     style = LocalTextStyle.current.copy(shadow = NUMBER_EDGE),
                 )
@@ -140,7 +141,7 @@ fun ScoreIcon(
         }
 
         else -> {
-            Text(text = label, color = Color.White, fontSize = BenflixType.tag, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(text = label, color = Color.White, fontSize = BenflixType.tag, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -162,7 +163,7 @@ private fun LetterBox(
         Text(
             text = text(),
             fontSize = (size.value * (if (wide) .42f else .5f)).sp,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
     }
@@ -232,7 +233,7 @@ private fun DrawScope.drawMetacritic() {
 }
 
 private val ICON_SIZE = 16.dp
-private val AGE_SHAPE = RoundedCornerShape(5.dp)
+private val AGE_SHAPE get() = BenflixShapes.Small
 private val AGE_BACK = Color(0x730B0D1A)
 private val NUMBER_EDGE = Shadow(color = Color(0xB3000000), offset = Offset(0f, 1f), blurRadius = 6f)
 private val GOLD = Color(0xFFF5C518)

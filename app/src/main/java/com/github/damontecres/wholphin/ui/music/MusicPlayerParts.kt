@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -249,7 +248,7 @@ fun RoundWordButton(
             label,
             color = if (lit) BenflixColors.Music else BenflixColors.Soft,
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             modifier = Modifier.padding(top = 5.dp),
         )
@@ -466,7 +465,7 @@ fun PlayerTabs(
                 Text(
                     t.label,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = if (faded && !on) BenflixColors.Muted.copy(alpha = .6f) else androidx.tv.material3.LocalContentColor.current,
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -541,7 +540,7 @@ fun SongChip(
                 Text(
                     song.title.orEmpty(),
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -577,8 +576,8 @@ fun PlayerPanelFrame(
                 .background(
                     com.github.damontecres.wholphin.ui.theme.Glowfin.Deep
                         .copy(alpha = 0.6f),
-                    RoundedCornerShape(20.dp),
-                ).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(20.dp))
+                    BenflixShapes.Panel,
+                ).border(1.dp, Color(0x1FFFFFFF), BenflixShapes.Panel)
                 .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         tabs()
@@ -594,7 +593,7 @@ fun PanelNote(
     words: String,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 12.dp)) {
-        Text(title, color = BenflixColors.Text, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold)
+        Text(title, color = BenflixColors.Text, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold)
         Text(words, color = BenflixColors.Soft, fontSize = BenflixType.body)
     }
 }
@@ -620,7 +619,7 @@ fun AboutTab(
                 Text(
                     about.artistName.orEmpty(),
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     color = BenflixColors.Text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -641,7 +640,7 @@ fun AboutTab(
                             names,
                             fontSize = BenflixType.small,
                             color = BenflixColors.Text,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -734,7 +733,7 @@ fun LyricLine(
     isTv: Boolean,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start,

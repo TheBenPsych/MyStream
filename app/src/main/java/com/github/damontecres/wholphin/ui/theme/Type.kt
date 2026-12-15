@@ -50,8 +50,12 @@ private fun TextStyle.display(size: androidx.compose.ui.unit.TextUnit) =
 private fun TextStyle.display() = copy(fontFamily = GlowfinDisplayFont)
 
 /** Built when the theme starts (not at load), so TV or phone sizes are already known */
-fun appTypography() =
+fun appTypography(before: Boolean = false) =
     Typography().let {
+        // The video player keeps the sizes from before the Finish pass ([BenflixType.Before])
+        val rowName = if (before) BenflixType.Before.rowName else BenflixType.rowName
+        val lead = if (before) BenflixType.Before.lead else BenflixType.lead
+        val small = if (before) BenflixType.Before.small else BenflixType.small
         Typography(
             displayLarge = it.displayLarge.display(),
             displayMedium = it.displayMedium.display(),
@@ -59,21 +63,24 @@ fun appTypography() =
             headlineLarge = it.headlineLarge.display(BenflixType.hero),
             headlineMedium = it.headlineMedium.display(BenflixType.pageTitle),
             headlineSmall = it.headlineSmall.display(BenflixType.pageTitle),
-            titleLarge = it.titleLarge.display(BenflixType.rowName),
-            titleMedium = it.titleMedium.benflix(BenflixType.lead),
+            titleLarge = it.titleLarge.display(rowName),
+            titleMedium = it.titleMedium.benflix(lead),
             titleSmall = it.titleSmall.benflix(BenflixType.body),
             bodyLarge = it.bodyLarge.benflix(BenflixType.body),
-            bodyMedium = it.bodyMedium.benflix(BenflixType.small),
+            bodyMedium = it.bodyMedium.benflix(small),
             bodySmall = it.bodySmall.benflix(BenflixType.tag),
-            labelLarge = it.labelLarge.benflix(BenflixType.small),
+            labelLarge = it.labelLarge.benflix(small),
             labelMedium = it.labelMedium.benflix(BenflixType.tag),
             labelSmall = it.labelSmall.benflix(BenflixType.tag),
         )
     }
 
 /** The same font for the phone-style (Material 3) parts of the app */
-fun appMaterialTypography() =
+fun appMaterialTypography(before: Boolean = false) =
     androidx.compose.material3.Typography().let {
+        val rowName = if (before) BenflixType.Before.rowName else BenflixType.rowName
+        val lead = if (before) BenflixType.Before.lead else BenflixType.lead
+        val small = if (before) BenflixType.Before.small else BenflixType.small
         androidx.compose.material3.Typography(
             displayLarge = it.displayLarge.display(),
             displayMedium = it.displayMedium.display(),
@@ -81,13 +88,13 @@ fun appMaterialTypography() =
             headlineLarge = it.headlineLarge.display(BenflixType.hero),
             headlineMedium = it.headlineMedium.display(BenflixType.pageTitle),
             headlineSmall = it.headlineSmall.display(BenflixType.pageTitle),
-            titleLarge = it.titleLarge.display(BenflixType.rowName),
-            titleMedium = it.titleMedium.benflix(BenflixType.lead),
+            titleLarge = it.titleLarge.display(rowName),
+            titleMedium = it.titleMedium.benflix(lead),
             titleSmall = it.titleSmall.benflix(BenflixType.body),
             bodyLarge = it.bodyLarge.benflix(BenflixType.body),
-            bodyMedium = it.bodyMedium.benflix(BenflixType.small),
+            bodyMedium = it.bodyMedium.benflix(small),
             bodySmall = it.bodySmall.benflix(BenflixType.tag),
-            labelLarge = it.labelLarge.benflix(BenflixType.small),
+            labelLarge = it.labelLarge.benflix(small),
             labelMedium = it.labelMedium.benflix(BenflixType.tag),
             labelSmall = it.labelSmall.benflix(BenflixType.tag),
         )

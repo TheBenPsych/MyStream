@@ -183,7 +183,8 @@ fun SearchStart(
                             val item = popular[index]
                             com.github.damontecres.wholphin.ui.door.DoorPoster(
                                 item = item,
-                                width = 104.dp,
+                                // Finish F4: the same 120 wide as every other row of covers on TV
+                                width = if (rememberIsTv()) 120.dp else 104.dp,
                                 showName = !rememberIsTv(),
                                 onClick = { onClickItem(item) },
                             )
@@ -360,7 +361,7 @@ private fun SectionLabel(text: String) =
     Text(
         text = text,
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = 1.3.sp,
         color = Color(0xFFA69C9D),
         modifier = Modifier.padding(start = 8.dp),
@@ -387,6 +388,6 @@ private fun StartButton(
             ),
         scale = ButtonDefaults.scale(focusedScale = 1f),
     ) {
-        Text(text = text, fontSize = BenflixType.body, fontWeight = FontWeight.SemiBold)
+        Text(text = text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
     }
 }

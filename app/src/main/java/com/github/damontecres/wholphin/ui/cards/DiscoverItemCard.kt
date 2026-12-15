@@ -208,7 +208,7 @@ fun DiscoverItemCard(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -244,7 +244,7 @@ fun AdultContentBanner(
     Text(
         text = if (short) "ADULT" else "ADULT CONTENT",
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = .5.sp,
         color = Color.White,
         maxLines = 1,

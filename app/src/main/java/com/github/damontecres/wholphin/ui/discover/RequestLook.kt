@@ -284,7 +284,7 @@ fun RqCoverLabel(
         text = label.words,
         color = label.color,
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
@@ -344,7 +344,7 @@ fun RqStatusTag(
             text = tag.words,
             color = lerpWhite(color),
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -877,7 +877,7 @@ private fun WaitingPill(
                 text = if (wide) "$count waiting" else count.toString(),
                 fontFamily = GlowfinDisplayFont,
                 fontSize = if (wide) BenflixType.body else BenflixType.small,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
             )
         }
@@ -935,7 +935,7 @@ fun RequestFiltersPanel(
                     text = title,
                     color = Glowfin.Text,
                     fontFamily = GlowfinDisplayFont,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = BenflixType.rowName,
                     maxLines = 1,
                 )

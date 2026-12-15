@@ -159,7 +159,7 @@ fun MusicListPage(
                 text = destination.title.ifBlank { "Music" },
                 color = BenflixColors.Text,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
         }

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -122,7 +121,7 @@ fun OfflineDownloadsButton(
             modifier
                 .navigationBarsPadding()
                 .padding(16.dp)
-                .background(Color(0xF22B2B2B), RoundedCornerShape(24.dp))
+                .background(Color(0xF22B2B2B), BenflixShapes.Panel)
                 .clickable { open = true }
                 .padding(horizontal = 18.dp, vertical = 10.dp),
     ) {
@@ -130,7 +129,7 @@ fun OfflineDownloadsButton(
         Text(
             text = stringResource(R.string.downloads_title),
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = Color.White,
         )
     }
@@ -180,7 +179,7 @@ private fun OfflineDownloads(
             Text(
                 text = stringResource(R.string.downloads_whos_watching),
                 fontSize = BenflixType.rowName,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(vertical = 24.dp),
@@ -347,7 +346,7 @@ fun OfflineScreen(
             Text(
                 text = stringResource(R.string.offline_title),
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
             )
@@ -486,7 +485,7 @@ private fun OfflineButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = stringResource(icon), fontFamily = FontAwesome, fontSize = 16.sp)
-            Text(text = label, fontSize = BenflixType.body, fontWeight = FontWeight.Bold)
+            Text(text = label, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
         }
     }
 }

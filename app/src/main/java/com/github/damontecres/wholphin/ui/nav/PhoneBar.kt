@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -166,7 +165,7 @@ fun PhoneBottomBar(
             val on = tab.key == selected
             Surface(
                 onClick = { onTab(tab) },
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+                shape = ClickableSurfaceDefaults.shape(BenflixShapes.Panel),
                 colors =
                     ClickableSurfaceDefaults.colors(
                         containerColor = Color.Transparent,
@@ -252,7 +251,7 @@ private fun SheetRow(
     muted: Boolean = false,
     glowIcon: GlowfinIcon? = null,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = BenflixShapes.Panel
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -282,7 +281,7 @@ private fun SheetRow(
                 text = label,
                 color = if (muted) BenflixColors.Soft else BenflixColors.Text,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -292,7 +291,7 @@ private fun SheetRow(
                     text = it,
                     color = BenflixColors.Tray,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier =
                         Modifier
@@ -470,7 +469,7 @@ fun PhonePlacesSheet(
                 text = door.title,
                 color = door.color,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
             )
             places.forEach { place ->

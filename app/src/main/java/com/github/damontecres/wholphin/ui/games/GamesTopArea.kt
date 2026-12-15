@@ -280,7 +280,7 @@ internal fun LeaderboardRow(
                             Text(
                                 g.title,
                                 fontSize = BenflixType.body,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 color = BenflixColors.Text,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -316,7 +316,7 @@ private fun BoardScoreLine(
         Text(
             left,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = if (muted) BenflixColors.Muted else BenflixColors.Text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -325,7 +325,7 @@ private fun BoardScoreLine(
         Text(
             "%,d".format(score),
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = if (muted) BenflixColors.Muted else BenflixColors.Text,
         )
     }

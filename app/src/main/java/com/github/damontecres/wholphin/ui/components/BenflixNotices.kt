@@ -226,7 +226,7 @@ private fun CornerCard(
                     modifier =
                         Modifier
                             .size(if (isTv) 52.dp else 46.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(BenflixShapes.Card)
                             .background(BenflixColors.PanelHigh),
                 )
             }
@@ -235,7 +235,7 @@ private fun CornerCard(
                     text = card.title,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

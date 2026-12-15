@@ -515,7 +515,7 @@ private fun LinksDialog(
                     .background(BenflixColors.Panel, BenflixShapes.Panel)
                     .padding(24.dp),
         ) {
-            Text("Scan with your phone", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.ExtraBold)
+            Text("Scan with your phone", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.padding(vertical = 18.dp)) {
                 LinkCode("AniList", aniListUrl)
                 malUrl?.let { LinkCode("MyAnimeList", it) }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +27,7 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleTabScope
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 
 /**
@@ -42,7 +42,7 @@ fun BonusRow(
     onOpen: (Destination) -> Unit,
 ) {
     if (extras.isEmpty()) return
-    val shape = RoundedCornerShape(8.dp)
+    val shape = BenflixShapes.Card
     LazyRow(
         contentPadding = PaddingValues(horizontal = scope.side),
         horizontalArrangement = Arrangement.spacedBy(if (scope.wide) 14.dp else 10.dp),
@@ -79,14 +79,14 @@ fun BonusRow(
                             Modifier
                                 .align(Alignment.BottomStart)
                                 .padding(6.dp)
-                                .background(BenflixColors.Tray, RoundedCornerShape(4.dp))
+                                .background(BenflixColors.Tray, BenflixShapes.Small)
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = x.title,
                             color = BenflixColors.Text,
                             fontSize = BenflixType.small,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

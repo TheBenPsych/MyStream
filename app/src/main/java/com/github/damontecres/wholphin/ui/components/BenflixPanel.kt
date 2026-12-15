@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import com.github.damontecres.wholphin.ui.touch.Dialog
@@ -154,7 +155,7 @@ fun BenflixPanelDialog(
                             Modifier
                                 .padding(bottom = 14.dp)
                                 .size(width = 36.dp, height = 4.dp)
-                                .background(BenflixColors.Line, RoundedCornerShape(2.dp)),
+                                .background(BenflixColors.Line, BenflixShapes.Small),
                         )
                         Box(Modifier.fillMaxWidth()) { content() }
                     }
@@ -223,7 +224,7 @@ private fun CalmHoldPanel(
 }
 
 private val CALM_MENU = Color(0xFF0B0B0C)
-private val CalmMenuShape = RoundedCornerShape(12.dp)
+private val CalmMenuShape get() = BenflixShapes.Panel
 private val CALM_MENU_WIDTH = 300.dp
 private val CALM_MENU_GAP = 16.dp
 private val CALM_MENU_EDGE = 16.dp

@@ -1,0 +1,367 @@
+{
+ "app": {
+  "UiConstants.kt": {
+   "colour": 8
+  },
+  "books/BooksPieces.kt": {
+   "colour": 1
+  },
+  "books/PageReaderPage.kt": {
+   "colour": 2
+  },
+  "cards/BannerCard.kt": {
+   "speed": 1
+  },
+  "cards/CardBadges.kt": {
+   "text size": 2
+  },
+  "cards/DiscoverItemCard.kt": {
+   "colour": 2,
+   "text size": 3
+  },
+  "cards/PersonCard.kt": {
+   "text size": 1
+  },
+  "cards/SeasonCard.kt": {
+   "colour": 2
+  },
+  "components/BenflixNotices.kt": {
+   "colour": 1
+  },
+  "components/BenflixPanel.kt": {
+   "colour": 1
+  },
+  "components/BenflixTip.kt": {
+   "colour": 1
+  },
+  "components/FilterByButton.kt": {
+   "text size": 1
+  },
+  "components/GlowfinIcons.kt": {
+   "colour": 1
+  },
+  "components/PlayButtons.kt": {
+   "colour": 2,
+   "text size": 1
+  },
+  "components/PlayOnTv.kt": {
+   "colour": 4
+  },
+  "components/QuickDetails.kt": {
+   "colour": 2
+  },
+  "components/Rating.kt": {
+   "colour": 2
+  },
+  "components/YouTubeTrailer.kt": {
+   "colour": 5,
+   "see-through white": 1
+  },
+  "detail/DebugPage.kt": {
+   "colour": 4
+  },
+  "detail/discover/AnimeGenres.kt": {
+   "colour": 3
+  },
+  "detail/discover/FilmSet.kt": {
+   "see-through white": 2
+  },
+  "detail/discover/HoldUp.kt": {
+   "see-through white": 1
+  },
+  "detail/discover/SeerrExtras.kt": {
+   "colour": 13,
+   "see-through white": 3
+  },
+  "detail/discover/WhoAsked.kt": {
+   "colour": 1
+  },
+  "detail/livetv/Components.kt": {
+   "text size": 2
+  },
+  "detail/series/AnimeExtras.kt": {
+   "colour": 1,
+   "see-through white": 4
+  },
+  "detail/series/NextSeasonAsk.kt": {
+   "colour": 1
+  },
+  "detail/series/SeriesHeroContent.kt": {
+   "colour": 2,
+   "see-through white": 1
+  },
+  "detail/series/WatchOrder.kt": {
+   "colour": 1,
+   "see-through white": 1
+  },
+  "detail/title/ScoreBadges.kt": {
+   "colour": 10
+  },
+  "detail/title/ScoreIcons.kt": {
+   "colour": 10,
+   "see-through white": 1
+  },
+  "detail/title/TitlePage.kt": {
+   "see-through white": 3
+  },
+  "detail/title/TitleRowsPage.kt": {
+   "colour": 1,
+   "see-through white": 2
+  },
+  "discover/BenflixRequestsPage.kt": {
+   "colour": 1
+  },
+  "discover/BookDiscover.kt": {
+   "colour": 1
+  },
+  "discover/CantFind.kt": {
+   "colour": 5
+  },
+  "discover/ManageBoard.kt": {
+   "colour": 7,
+   "text size": 4
+  },
+  "discover/RequestLook.kt": {
+   "colour": 11,
+   "see-through white": 1
+  },
+  "discover/RequestPill.kt": {
+   "colour": 5
+  },
+  "discover/RequestsUpgrade.kt": {
+   "colour": 3,
+   "see-through white": 1
+  },
+  "door/DoorPoster.kt": {
+   "colour": 2,
+   "see-through white": 1
+  },
+  "door/DoorTabs.kt": {
+   "see-through white": 2
+  },
+  "door/DoorTop.kt": {
+   "colour": 5,
+   "see-through white": 1
+  },
+  "door/TitleGrid.kt": {
+   "text size": 1
+  },
+  "downloads/DownloadsPage.kt": {
+   "colour": 28,
+   "text size": 6
+  },
+  "downloads/OfflineDownloads.kt": {
+   "colour": 11,
+   "text size": 4
+  },
+  "games/GameDetails.kt": {
+   "colour": 20
+  },
+  "games/GameInfoPage.kt": {
+   "see-through white": 3,
+   "speed": 2
+  },
+  "games/GameRows.kt": {
+   "colour": 4
+  },
+  "games/GameTiles.kt": {
+   "colour": 1,
+   "see-through white": 1
+  },
+  "games/GamesLeaderboards.kt": {
+   "colour": 16,
+   "see-through white": 4
+  },
+  "games/GamesPage.kt": {
+   "colour": 2
+  },
+  "games/GamesTopArea.kt": {
+   "text size": 1
+  },
+  "main/Bedtime.kt": {
+   "colour": 19
+  },
+  "main/BenflixWrapped.kt": {
+   "colour": 2
+  },
+  "main/ChannelHub.kt": {
+   "colour": 1,
+   "see-through white": 2
+  },
+  "main/ChannelsPage.kt": {
+   "see-through white": 3
+  },
+  "main/DeviceCheckPanel.kt": {
+   "colour": 13,
+   "speed": 1
+  },
+  "main/FamilyHome.kt": {
+   "colour": 2,
+   "text size": 3
+  },
+  "main/GenreHubPage.kt": {
+   "colour": 24
+  },
+  "main/HiddenGenresPicker.kt": {
+   "colour": 2
+  },
+  "main/HomeHero.kt": {
+   "colour": 1,
+   "see-through white": 2,
+   "text size": 1
+  },
+  "main/HomeMood.kt": {
+   "colour": 14,
+   "see-through white": 1
+  },
+  "main/LiveTvNow.kt": {
+   "colour": 2
+  },
+  "main/MessageNotice.kt": {
+   "colour": 1
+  },
+  "main/MonthStats.kt": {
+   "colour": 1
+  },
+  "main/ParentalControls.kt": {
+   "colour": 1
+  },
+  "main/PhoneCarousel.kt": {
+   "colour": 1
+  },
+  "main/PhoneMyBenflix.kt": {
+   "colour": 4,
+   "text size": 4
+  },
+  "main/PosterFixer.kt": {
+   "colour": 11
+  },
+  "main/PosterPicker.kt": {
+   "colour": 9
+  },
+  "main/ServerNapLayer.kt": {
+   "colour": 2
+  },
+  "main/ServerStatusPage.kt": {
+   "colour": 3,
+   "see-through white": 2,
+   "speed": 1
+  },
+  "main/ServerTools.kt": {
+   "colour": 2
+  },
+  "main/WatchOrderPage.kt": {
+   "colour": 7,
+   "see-through white": 4
+  },
+  "music/MusicGhosts.kt": {
+   "colour": 3
+  },
+  "music/MusicNowPill.kt": {
+   "see-through white": 1
+  },
+  "music/MusicNowPlaying.kt": {
+   "text size": 1
+  },
+  "music/MusicPhoneNowPlaying.kt": {
+   "text size": 1
+  },
+  "music/MusicPieces.kt": {
+   "colour": 16,
+   "see-through white": 2,
+   "speed": 1
+  },
+  "music/MusicPlaces.kt": {
+   "colour": 1
+  },
+  "music/MusicPlayerParts.kt": {
+   "colour": 1
+  },
+  "music/MusicTowers.kt": {
+   "see-through white": 1
+  },
+  "nav/Backdrop.kt": {
+   "speed": 1
+  },
+  "nav/BenflixRail.kt": {
+   "colour": 1,
+   "text size": 7
+  },
+  "nav/BenflixTopBar.kt": {
+   "text size": 7
+  },
+  "nav/MePage.kt": {
+   "text size": 7
+  },
+  "nav/PageHeader.kt": {
+   "colour": 1,
+   "text size": 2
+  },
+  "nav/PhoneBar.kt": {
+   "text size": 8
+  },
+  "preferences/BenflixSettingsPage.kt": {
+   "text size": 2
+  },
+  "preferences/BenflixSettingsStyle.kt": {
+   "text size": 3
+  },
+  "preferences/GlowfinSettingsKit.kt": {
+   "colour": 4,
+   "see-through white": 4,
+   "text size": 12
+  },
+  "preferences/PreferencesContent.kt": {
+   "text size": 1
+  },
+  "preferences/QuickConnectDialog.kt": {
+   "colour": 2
+  },
+  "preferences/SliderPreference.kt": {
+   "colour": 2,
+   "see-through white": 1,
+   "text size": 6
+  },
+  "search/PhoneKeys.kt": {
+   "colour": 1
+  },
+  "search/SearchDoors.kt": {
+   "colour": 2
+  },
+  "search/SearchKeyboard.kt": {
+   "see-through white": 7
+  },
+  "search/SearchStart.kt": {
+   "colour": 4,
+   "see-through white": 2
+  },
+  "search/SearchViewOptionsDialog.kt": {
+   "corner": 1
+  },
+  "setup/CalmSetup.kt": {
+   "colour": 6,
+   "see-through white": 1,
+   "text size": 1
+  },
+  "setup/FirstServerScreen.kt": {
+   "text size": 1
+  },
+  "setup/InstallUpdatePage.kt": {
+   "text size": 9
+  },
+  "setup/PinEntry.kt": {
+   "see-through white": 1
+  },
+  "setup/ProfileBackdrop.kt": {
+   "colour": 4,
+   "see-through white": 3
+  },
+  "setup/SignInSteps.kt": {
+   "colour": 4
+  },
+  "setup/SwitchServerContent.kt": {
+   "colour": 2
+  }
+ },
+ "browser": {}
+}

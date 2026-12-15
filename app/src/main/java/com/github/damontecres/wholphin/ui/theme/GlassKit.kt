@@ -86,6 +86,69 @@ fun rememberGlassWashOn(): Boolean {
     return isTv && !lite && GlowfinTheme.glass && GlassWash.mode != GlassColourMode.OFF
 }
 
+/**
+ * Finish W2 (Ben 2026-12-15): the default look gets a quiet version of the same colour behind the top words, from
+ * the picture of the title you're on. TV only, never in Lite mode, and never with the Glass theme (it has its own).
+ * Glass colour set to Off turns this off too.
+ */
+@Composable
+fun rememberCalmWashOn(): Boolean {
+    val context = LocalContext.current
+    val isTv = rememberIsTv()
+    val lite = remember { LiteMode.isOn(context) }
+    return isTv && !lite && GlowfinTheme.calm && !GlowfinTheme.glass && GlassWash.mode != GlassColourMode.OFF
+}
+
+/**
+ * Finish W2: the colour itself. The same tiny copy of the picture the brightness check already fetched, stretched
+ * over the top of the page (stretching a tiny picture is a blur, for free), much fainter than the Glass theme's.
+ * It melts into the page's own black on the left, where the side menu is, and at the bottom, where the rows are.
+ * It changes only when the top picture does, in one short fade. Nothing here is worked out while you move.
+ */
+@Composable
+fun CalmWash(
+    url: String?,
+    bright: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val ink = Glowfin.Ink
+    Box(
+        modifier.drawWithCache {
+            val left = Brush.horizontalGradient(0f to ink, .14f to Color.Transparent)
+            val bottom = Brush.verticalGradient(.35f to Color.Transparent, .8f to ink.copy(alpha = .8f), 1f to ink)
+            onDrawWithContent {
+                drawContent()
+                drawRect(left)
+                drawRect(bottom)
+            }
+        },
+    ) {
+        Crossfade(targetState = url, animationSpec = tween(WASH_FADE_MS), label = "calmWash") { picture ->
+            if (picture != null) {
+                val request =
+                    remember(picture) {
+                        ImageRequest
+                            .Builder(context)
+                            .data(tinyCopyUrl(picture))
+                            .size(TINY_SIZE)
+                            .allowHardware(false)
+                            .bitmapConfig(android.graphics.Bitmap.Config.ARGB_8888)
+                            .build()
+                    }
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    alpha = if (bright) CALM_WASH_BRIGHT_ALPHA else CALM_WASH_ALPHA,
+                    filterQuality = FilterQuality.Low,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
 /** Tells the glass which picture the page is showing (null for none). Clears it when the page goes, unless another took over. */
 @Composable
 fun GlassWashFrom(url: String?) {
@@ -303,11 +366,15 @@ private val SHADOW_DROP: Dp = 6.dp
 
 private const val GRAIN_ALPHA = .55f
 private const val TINY_SIZE = 48
-private const val WASH_FADE_MS = 200
+private const val WASH_FADE_MS = BenflixMotion.SLOW_MS
 
 /** 12D: how long the colour waits for the brightness check's copy of the picture before fetching its own */
 private const val LIGHT_WAIT_MS = 1_500L
 private const val WASH_ALPHA = .62f
+
+/** Finish W2: the default look's colour is about half as strong as the Glass theme's (quieter still under bright art) */
+private const val CALM_WASH_ALPHA = .34f
+private const val CALM_WASH_BRIGHT_ALPHA = .22f
 private const val WASH_BRIGHT_ALPHA = .4f
 private const val DEEP_SEA_ALPHA = .9f
 private const val BRIGHT_WASH = .55f

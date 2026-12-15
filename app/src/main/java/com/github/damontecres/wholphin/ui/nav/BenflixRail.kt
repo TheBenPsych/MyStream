@@ -86,7 +86,6 @@ import com.github.damontecres.wholphin.ui.BenflixIntroState
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.components.BenflixMark
-import com.github.damontecres.wholphin.ui.components.CalmIconGrey
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
 import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
@@ -98,7 +97,9 @@ import com.github.damontecres.wholphin.ui.preferences.plainList
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
+import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
@@ -606,7 +607,9 @@ fun BenflixRail(
                             .heightIn(min = maxHeight)
                             // Side menu A (Ben 2026-11-24): 16 from the screen edge to the highlight, and the open
                             // highlight ends exactly 16 before the pushed page, so the open menu is symmetrical
-                            .padding(start = RAIL_INSET * scale, end = 0.dp, top = 8.dp * scale, bottom = 8.dp * scale)
+                            // Finish F6: the logo starts inside the part of the screen every TV shows (it sat 14 from
+                            // the top, where older TVs cut the picture off)
+                            .padding(start = RAIL_INSET * scale, end = 0.dp, top = RAIL_TOP * scale, bottom = 8.dp * scale)
                             .onFocusChanged {
                                 val came = it.hasFocus && !railFocused
                                 railFocused = it.hasFocus
@@ -899,7 +902,7 @@ private fun UpdateRailButton(
                             text = "Update",
                             color = if (focused) OnWhiteText else BenflixColors.Text,
                             fontSize = BenflixType.body * scale,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                         )
                         Text(
@@ -980,8 +983,8 @@ private fun RailButton(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    // Closed: the icon sits exactly in the middle of the round glow ((34 - 22) / 2 = 6 each side)
-                    modifier = Modifier.fillMaxSize().padding(start = 6.dp * scale, end = if (open) 12.dp * scale else 0.dp),
+                    // Closed: the icon sits exactly in the middle of the round glow ((34 - 24) / 2 = 5 each side)
+                    modifier = Modifier.fillMaxSize().padding(start = (ITEM - ICON) / 2 * scale, end = if (open) 12.dp * scale else 0.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(ICON * scale)) {
                         GlowfinIconImage(
@@ -995,7 +998,8 @@ private fun RailButton(
                                     // Calm H9 (Ben 2026-12-02): your page is white on its dark square
                                     on -> if (GlowfinTheme.calm) Glowfin.Text else Glowfin.Aqua
 
-                                    else -> if (GlowfinTheme.calm) CalmIconGrey else Glowfin.Dim
+                                    // Finish F6: a step brighter, the same soft grey as the names beside them
+                                    else -> if (GlowfinTheme.calm) GlowfinTheme.look.soft else Glowfin.Dim
                                 },
                             size = ICON * scale,
                             // Calm G4 (Ben 2026-12-02): line icons, the filled twin on the page you're on
@@ -1013,7 +1017,7 @@ private fun RailButton(
                                     else -> NameColor
                                 },
                             fontSize = BenflixType.body * scale,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).railNameFade(),
@@ -1050,7 +1054,7 @@ private fun CountDot(
         text = if (count > 99) "99+" else "$count",
         color = BenflixColors.OnLiveTv,
         fontSize = 10.sp * scale,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Medium,
         maxLines = 1,
         textAlign = TextAlign.Center,
         modifier =
@@ -1118,7 +1122,7 @@ private fun ProfileRailButton(
                     text = name,
                     color = if (focused) OnWhiteText else BenflixColors.Text,
                     fontSize = BenflixType.body * scale,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).railNameFade(),
@@ -1230,7 +1234,7 @@ private fun PanelRow(
                     text = it,
                     color = BenflixColors.Muted,
                     fontSize = BenflixType.tag * scale,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                 )
             }
@@ -1267,8 +1271,8 @@ private fun RailTip(
     }
     AnimatedVisibility(
         visible = show,
-        enter = fadeIn(tween(300)),
-        exit = fadeOut(tween(300)),
+        enter = fadeIn(BenflixMotion.slow()),
+        exit = fadeOut(BenflixMotion.slow()),
         // DT9: below the page's top words (name, scores, story), just above the first row, so it covers nothing
         modifier = Modifier.offset(x = RAIL_TUCKED * scale + 6.dp, y = 196.dp * scale),
     ) {
@@ -1276,7 +1280,7 @@ private fun RailTip(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
-                    .background(BenflixColors.Text, RoundedCornerShape(12.dp))
+                    .background(BenflixColors.Text, BenflixShapes.Panel)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
             BenflixIconImage(BenflixIcon.BACK, color = BenflixColors.Tray, size = 16.dp)
@@ -1285,7 +1289,7 @@ private fun RailTip(
                 text = "Press Left any time for the menu",
                 color = BenflixColors.Tray,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
             )
         }
     }
@@ -1418,7 +1422,7 @@ private fun NowPlayingRailButton(
                             text = title,
                             color = if (focused) OnWhiteText else BenflixColors.Text,
                             fontSize = 13.sp * scale,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1536,7 +1540,12 @@ private val RAIL_OPEN = 200.dp
 
 // Ben 2026-11-18 (approved music-reach-1): 42 -> 34 so every spot and your picture fit on a TV screen
 private val ITEM = 34.dp
-private val ICON = 22.dp
+
+/** Finish F6: the icons are a little bigger (they were 22) so they read from the sofa; the tile around them is the same */
+private val ICON = 24.dp
+
+/** Finish F6: the room above the logo. Its tile is 34 tall and the mark 26, so the mark itself starts at the TV-safe 27. */
+private val RAIL_TOP = BenflixSpace.tvSafeTop - 4.dp
 private val PICTURE = 28.dp
 private val PANEL_WIDTH = 300.dp
 private const val BIG_SCALE = 1.2f

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -191,14 +190,14 @@ fun FilmSetBlock(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(Color.White.copy(alpha = .07f), RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = .07f), BenflixShapes.Panel)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
             text = (if (at >= 0) "Part ${at + 1} of ${s.parts.size} · " else "${s.parts.size} movies · ") + s.name,
             color = BenflixColors.Text,
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

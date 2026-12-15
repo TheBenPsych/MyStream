@@ -120,7 +120,7 @@ fun CardAnimeTags(
     Text(
         text = tags.joinToString(" · "),
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         color = Color.White,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -182,7 +182,7 @@ fun CardBadge(
 ) = Text(
     text = text,
     fontSize = BenflixType.tag,
-    fontWeight = FontWeight.Bold,
+    fontWeight = FontWeight.Medium,
     letterSpacing = .5.sp,
     color = textColor,
     maxLines = 1,

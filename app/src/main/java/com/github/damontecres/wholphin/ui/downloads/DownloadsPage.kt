@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -249,7 +248,7 @@ fun DownloadButton(
         Text(
             text = label,
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = Color.White,
             modifier = Modifier.padding(start = 8.dp),
         )
@@ -308,7 +307,7 @@ fun DownloadsPage(
         Text(
             text = stringResource(R.string.downloads_title),
             fontSize = BenflixType.pageTitle,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = Color.White,
             modifier = Modifier.padding(16.dp),
         )
@@ -384,7 +383,7 @@ fun DownloadsPage(
                     Text(
                         text = "Delete watched (${watched.size})",
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = Color.White,
                         modifier =
                             Modifier
@@ -397,7 +396,7 @@ fun DownloadsPage(
                 Text(
                     text = if (smaller) "New downloads: Smaller" else "New downloads: Best picture",
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = Color.White,
                     modifier =
                         Modifier
@@ -462,14 +461,14 @@ fun DownloadsPage(
                         Text(
                             "Music · ${songs.size} songs",
                             fontSize = BenflixType.body,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = BenflixColors.Music,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
                             "Play all",
                             fontSize = BenflixType.small,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = BenflixColors.OnMusic,
                             modifier =
                                 Modifier
@@ -508,7 +507,7 @@ fun DownloadsPage(
                             Text(
                                 song.title,
                                 fontSize = BenflixType.body,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -553,7 +552,7 @@ fun DownloadsPage(
                         Text(
                             "Movies and shows",
                             fontSize = BenflixType.body,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = Color.White,
                             modifier = Modifier.padding(start = 16.dp, top = 12.dp),
                         )
@@ -590,7 +589,7 @@ fun DownloadsPage(
                         Text(
                             text = item.title,
                             fontSize = BenflixType.body,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = Color.White,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -747,7 +746,7 @@ private fun MangaDownloads(
         Text(
             "Manga",
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = BenflixColors.Books,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
@@ -781,7 +780,7 @@ private fun MangaDownloads(
                         Text(
                             first.series,
                             fontSize = BenflixType.body,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -820,7 +819,7 @@ private fun MangaDownloads(
                             Text(
                                 text = c.name,
                                 fontSize = BenflixType.small,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 color = if (c == next) BenflixColors.OnBooks else Color.White,
                                 modifier =
                                     Modifier
@@ -852,7 +851,7 @@ private fun BookDownloads(
         Text(
             "Books",
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = BenflixColors.Books,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
@@ -879,7 +878,7 @@ private fun BookDownloads(
                     Text(
                         b.name,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1011,7 +1010,7 @@ private fun DownloadsMusicBar(viewModel: DownloadsViewModel) {
             Modifier
                 .fillMaxWidth()
                 .padding(8.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(BenflixShapes.Panel)
                 .background(BenflixColors.PanelHigh)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
@@ -1019,13 +1018,13 @@ private fun DownloadsMusicBar(viewModel: DownloadsViewModel) {
             model = audio.imageUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF2B2B2B)),
+            modifier = Modifier.size(40.dp).clip(BenflixShapes.Card).background(Color(0xFF2B2B2B)),
         )
         Column(Modifier.weight(1f)) {
             Text(
                 audio.title.orEmpty(),
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -64,7 +64,7 @@ fun SkipIndicator(
         Text(
             modifier = Modifier.align(Alignment.Center),
             color = MaterialTheme.colorScheme.onBackground,
-            fontSize = BenflixType.small,
+            fontSize = BenflixType.Before.small,
             style = MaterialTheme.typography.bodySmall,
             text = abs(durationMs / 1000).toString(),
         )

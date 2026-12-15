@@ -73,7 +73,7 @@ fun ScoreBox(
 ) {
     val brand = scoreBrand(label)
     if (brand == null) {
-        Text(text = value, color = plainColor, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = modifier)
+        Text(text = value, color = plainColor, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = modifier)
         return
     }
     val shape = BenflixShapes.Small
@@ -81,7 +81,7 @@ fun ScoreBox(
         text = value,
         color = brand.text,
         fontSize = fontSize,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         modifier =
             modifier
