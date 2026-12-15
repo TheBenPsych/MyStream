@@ -100,21 +100,50 @@ class StereoMixdown : BaseAudioProcessor() {
         /** Android's channel order for each channel count (the order every decoder here outputs) */
         private fun layout(channels: Int): List<Spot>? =
             when (channels) {
-                3 -> listOf(Spot.LEFT, Spot.RIGHT, Spot.CENTRE)
-                4 -> listOf(Spot.LEFT, Spot.RIGHT, Spot.BACK_LEFT, Spot.BACK_RIGHT)
-                5 -> listOf(Spot.LEFT, Spot.RIGHT, Spot.CENTRE, Spot.BACK_LEFT, Spot.BACK_RIGHT)
-                6 -> listOf(Spot.LEFT, Spot.RIGHT, Spot.CENTRE, Spot.RUMBLE, Spot.BACK_LEFT, Spot.BACK_RIGHT)
-                7 ->
+                3 -> {
+                    listOf(Spot.LEFT, Spot.RIGHT, Spot.CENTRE)
+                }
+
+                4 -> {
+                    listOf(Spot.LEFT, Spot.RIGHT, Spot.BACK_LEFT, Spot.BACK_RIGHT)
+                }
+
+                5 -> {
+                    listOf(Spot.LEFT, Spot.RIGHT, Spot.CENTRE, Spot.BACK_LEFT, Spot.BACK_RIGHT)
+                }
+
+                6 -> {
+                    listOf(Spot.LEFT, Spot.RIGHT, Spot.CENTRE, Spot.RUMBLE, Spot.BACK_LEFT, Spot.BACK_RIGHT)
+                }
+
+                7 -> {
                     listOf(
-                        Spot.LEFT, Spot.RIGHT, Spot.CENTRE, Spot.RUMBLE,
-                        Spot.BACK_LEFT, Spot.BACK_RIGHT, Spot.BACK_CENTRE,
+                        Spot.LEFT,
+                        Spot.RIGHT,
+                        Spot.CENTRE,
+                        Spot.RUMBLE,
+                        Spot.BACK_LEFT,
+                        Spot.BACK_RIGHT,
+                        Spot.BACK_CENTRE,
                     )
-                8 ->
+                }
+
+                8 -> {
                     listOf(
-                        Spot.LEFT, Spot.RIGHT, Spot.CENTRE, Spot.RUMBLE,
-                        Spot.BACK_LEFT, Spot.BACK_RIGHT, Spot.BACK_LEFT, Spot.BACK_RIGHT,
+                        Spot.LEFT,
+                        Spot.RIGHT,
+                        Spot.CENTRE,
+                        Spot.RUMBLE,
+                        Spot.BACK_LEFT,
+                        Spot.BACK_RIGHT,
+                        Spot.BACK_LEFT,
+                        Spot.BACK_RIGHT,
                     )
-                else -> null
+                }
+
+                else -> {
+                    null
+                }
             }
 
         /** The mix for this many channels, or null when there is nothing to mix (mono, stereo, unknown) */
@@ -124,13 +153,36 @@ class StereoMixdown : BaseAudioProcessor() {
             val r = FloatArray(channels)
             spots.forEachIndexed { i, spot ->
                 when (spot) {
-                    Spot.LEFT -> l[i] = FRONT
-                    Spot.RIGHT -> r[i] = FRONT
-                    Spot.CENTRE -> { l[i] = CENTRE; r[i] = CENTRE }
-                    Spot.RUMBLE -> { l[i] = RUMBLE; r[i] = RUMBLE }
-                    Spot.BACK_LEFT -> l[i] = BACK
-                    Spot.BACK_RIGHT -> r[i] = BACK
-                    Spot.BACK_CENTRE -> { l[i] = BACK * 0.7f; r[i] = BACK * 0.7f }
+                    Spot.LEFT -> {
+                        l[i] = FRONT
+                    }
+
+                    Spot.RIGHT -> {
+                        r[i] = FRONT
+                    }
+
+                    Spot.CENTRE -> {
+                        l[i] = CENTRE
+                        r[i] = CENTRE
+                    }
+
+                    Spot.RUMBLE -> {
+                        l[i] = RUMBLE
+                        r[i] = RUMBLE
+                    }
+
+                    Spot.BACK_LEFT -> {
+                        l[i] = BACK
+                    }
+
+                    Spot.BACK_RIGHT -> {
+                        r[i] = BACK
+                    }
+
+                    Spot.BACK_CENTRE -> {
+                        l[i] = BACK * 0.7f
+                        r[i] = BACK * 0.7f
+                    }
                 }
             }
             return Mix(l, r)
