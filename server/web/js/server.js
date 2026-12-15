@@ -115,7 +115,8 @@ const TOOL_GROUPS = [
   { id: "ttower", label: "Tower", icon: "server", line: "Setup command, apps, drive health, jobs, safety copy, away check", subs: [["setup", "Setup command"], ["apps", "Apps"], ["drives", "Drive health"], ["drivemap", "What's on each drive"], ["updates", "Night updates"], ["unstick", "Stuck apps"], ["dockerspace", "App space"], ["chores", "Jobs and restart"], ["backup", "Safety copy"], ["away", "Away check"], ["addons", "Jellyfin add-ons"], ["livetv", "Live TV lists"], ["booklists", "Lists and keys"], ["webversion", "Web version"], ["jellyfin", "Rarely needed"]] },
 ];
 const SECTIONS = [
-  { id: "overview", label: "Overview", subs: [["overview", "Overview"], ["week", "This week"], ["problems", "Problems"]] },
+  // Polish round 4 L3: the first small choice is "At a glance", so the page never says "Overview" twice
+  { id: "overview", label: "Overview", subs: [["overview", "At a glance"], ["week", "This week"], ["problems", "Problems"]] },
   { id: "watching", label: "Watching", subs: [["now", "Right now"], ["activity", "Activity"]] },
   { id: "library", label: "Library", subs: [["library", "Library"]] },
   { id: "people", label: "People", subs: [["people", "People"]] },
@@ -207,7 +208,7 @@ B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
   // A tool opens on its own page, with the way back to all the tools.
   B.page().innerHTML = B.top("Server", null, { solid: true }) + `<div class="srv-page"><nav class="srv-tabs">${SECTIONS.map((x) => `<a href="#/server/${x.id}" class="${x === sec ? "on" : ""}">${esc(x.label)}</a>`).join("")}</nav><main class="srv">
       ${group ? `<div class="srv-toolhead"><div class="grow"><div class="crumb">Tools · ${esc(groupName(group))}</div><h2>${esc(label)}</h2><div class="s">${esc(TOOL_LINES[sub] || "")}</div></div><a class="btn small" href="#/server/tools/all">All tools</a></div>` : ""}
-      ${chips.length > 1 ? `<div class="tabs">${chips.map(([id, name]) => `<a class="chip ${id === sub ? "on" : ""}" href="#/server/${sec.id}/${id}">${esc(name)}</a>`).join("")}</div>` : ""}
+      ${chips.length > 1 ? `<div class="tabs srv-subs">${chips.map(([id, name]) => `<a class="chip ${id === sub ? "on" : ""}" href="#/server/${sec.id}/${id}">${esc(name)}</a>`).join("")}</div>` : ""}
       <div id="main" class="subpage"></div></main>
   </div>`;
   B.wireTop();

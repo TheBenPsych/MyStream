@@ -1463,7 +1463,10 @@
     const ls = await libs().catch(() => []);
     if (!B.alive(nav)) return;
     if (!ls.length) {
-      $("#mrows").innerHTML = `<p class="dim">There's no music library on Glowfin yet.</p>`;
+      if ($("#mTop")) $("#mTop").hidden = true;
+      $("#mrows").innerHTML = B.emptyPage("note", "No music on Glowfin yet", "Songs and albums show up here once Tower has a music folder.",
+        `${B.me.kids ? "" : '<a class="btn white" href="#/requests?tab=music">Ask for music</a>'}<a class="btn" href="#/home">Go to Home</a>`,
+        "Add a Music library in Jellyfin's Dashboard, under Libraries.");
       try { localStorage.setItem(keepKey, "null"); } catch (e) { /* private window */ }
       return;
     }

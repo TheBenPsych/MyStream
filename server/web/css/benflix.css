@@ -4212,13 +4212,48 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
   html.calm:not(.th-glass):not(.kids) #glassWash::after { content: none; }
 }
 
-/* P1: phone-size Search. A row's name sits above its covers, like every other page, instead of beside them
-   (beside them only two covers fitted; now three do). */
+/* P1 + polish round 4 L4: Search. A row's name sits above its covers at every size, like every other page,
+   instead of beside them (the row shares the class name .srow with the music song rows, whose rule laid it out
+   sideways). The covers start on the left line. The row turning white under the mouse stays (Ben said No to V5). */
+.srch .rowx.srow { display: block; padding-left: 0; }
+.srch .rowx.srow h3 { margin: 0 0 10px; }
 @media (max-width: 900px) {
-  .srch .rowx.srow { display: block; padding: 0; border-radius: 0; cursor: auto; }
-  .srch .rowx.srow h3 { margin: 0 0 10px; }
+  .srch .rowx.srow { padding: 0; border-radius: 0; cursor: auto; }
 }
-@media (min-width: 901px) {
-  /* computer-size Search keeps the name beside its covers, but the name starts on the left line too */
-  .srch .rowx.srow { padding-left: 0; }
+
+/* ---------- Polish round 4 (Ben 2026-12-15: L2 empty pages, L3 tabs, L5 All movies) ---------- */
+/* L2: the technical line on an empty or problem page (only the main profile gets one) */
+.empty-page p.tech { margin-top: 8px; font-size: var(--fs-2); color: var(--ink2); }
+#doorTop[hidden], .mtop[hidden] { display: none; }
+/* L2: the picture starts on the page's left line, like the rows do */
+.empty-page { padding: 40px var(--gutter); }
+.mpage .empty-page, #bkMain .empty-page { padding-left: 0; padding-right: 0; }
+/* L5: with the repeated big name gone, the filters sit right under the tabs */
+html.calm:not(.kids) #page > .ptabs ~ .wrap:has(> .h1.tabh:only-child) { padding-top: 0; padding-bottom: 0; }
+
+/* L3: one kind of tabs. The Server page's sections were boxes; on the default look they are the same underlined
+   words as every other page (.ptabs), on one sliding line. Its second row is small quiet choices, not more boxes. */
+html.calm:not(.kids) .srv-tabs { flex-wrap: nowrap; gap: 4px; margin: 0 -14px 12px; overflow-x: auto; scrollbar-width: none; }
+html.calm:not(.kids) .srv-tabs::-webkit-scrollbar { display: none; }
+html.calm:not(.kids) .srv-tabs a { flex: none; position: relative; padding: 6px 14px 9px; background: none; border: 0; border-radius: var(--r-pill); color: var(--ink2); font-weight: 400; font-size: var(--fs-3); white-space: nowrap; }
+html.calm:not(.kids) .srv-tabs a.on { background: none; color: #fff; font-weight: 600; }
+html.calm:not(.kids) .srv-tabs a.on::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 2.5px; border-radius: var(--r-pill); background: #fff; }
+html.calm:not(.kids) .srv-tabs a:focus-visible { background: #fff; color: #000; box-shadow: none; outline: 0; }
+html.calm:not(.kids) .srv-tabs a:focus-visible::after { display: none; }
+@media (hover: hover) {
+  html.calm:not(.kids) .srv-tabs a:hover { background: #fff; color: #000; box-shadow: none; }
+  html.calm:not(.kids) .srv-tabs a:hover::after { display: none; }
+}
+html.calm:not(.kids) .srv-subs { flex-wrap: nowrap; gap: 2px; margin: 0 -10px 18px; overflow-x: auto; scrollbar-width: none; }
+html.calm:not(.kids) .srv-subs::-webkit-scrollbar { display: none; }
+html.calm:not(.kids) .srv-subs .chip { flex: none; padding: 5px 10px; border: 0; background: none; color: var(--ink2); font-weight: 400; font-size: var(--fs-2); white-space: nowrap; }
+html.calm:not(.kids) .srv-subs .chip.on { background: var(--pg2); color: #fff; font-weight: 500; }
+html.calm:not(.kids) .srv-subs .chip:focus-visible { background: #fff; color: #000; }
+@media (hover: hover) { html.calm:not(.kids) .srv-subs .chip:hover { background: #fff; color: #000; } }
+/* L3: Requests tabs. On a computer nothing changes. At phone size the tabs stay on one line and slide sideways,
+   like every other page, instead of folding onto two lines. */
+.rqtabs .rqline { display: contents; }
+@media (max-width: 900px) {
+  .rqtabs .rqline { display: flex; flex: 0 0 100%; min-width: 0; gap: inherit; overflow-x: auto; scrollbar-width: none; }
+  .rqtabs .rqline::-webkit-scrollbar { display: none; }
 }
