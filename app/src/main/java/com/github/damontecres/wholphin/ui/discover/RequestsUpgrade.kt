@@ -220,7 +220,7 @@ fun RequestsChip(
                 Text(
                     text = "  $count",
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = if (selected) Color.White else com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua,
                     maxLines = 1,
                 )
@@ -253,7 +253,7 @@ fun ActiveFilterChip(
         modifier = Modifier.benflixOuterFocusRing(RoundedCornerShape(20.dp)).height(36.dp),
         scale = ButtonDefaults.scale(focusedScale = 1f),
     ) {
-        Text(text = "$label  ✕", fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
+        Text(text = "$label  ✕", fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -344,7 +344,7 @@ fun QuickMenuDialog(
                 Text(
                     text = item.title.orEmpty(),
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -532,7 +532,7 @@ fun RequestGroupTitle(
     Text(
         text = "$text  ($count)",
         fontSize = BenflixType.lead,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         color = Color.White,
         modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
     )
@@ -553,7 +553,7 @@ fun ApproveAllDialog(
                     .widthIn(max = 460.dp)
                     .padding(24.dp),
         ) {
-            Text("Say yes to all $count?", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Say yes to all $count?", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text(
                 "Everything waiting for you gets a yes and starts downloading.",
                 fontSize = BenflixType.body,

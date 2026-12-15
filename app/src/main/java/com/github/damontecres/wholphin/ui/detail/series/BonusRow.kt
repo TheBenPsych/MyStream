@@ -86,7 +86,7 @@ fun BonusRow(
                             text = x.title,
                             color = BenflixColors.Text,
                             fontSize = BenflixType.small,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

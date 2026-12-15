@@ -194,14 +194,14 @@ internal fun ManageTiles(
                             text = (counts[l] ?: 0).toString(),
                             fontSize = 26.sp,
                             fontFamily = GlowfinDisplayFont,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
                     }
                     Text(
                         text = l.title,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -347,7 +347,7 @@ internal fun ManageSide(shown: ManageShown?) {
             Text(
                 text = it,
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = Glowfin.Text.copy(alpha = 0.8f),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -378,7 +378,7 @@ internal fun ManageChip(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (face != null) WhoAskedFace(face, 22.dp)
-            Text(label, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, fontSize = BenflixType.small, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }

@@ -162,7 +162,7 @@ internal fun ConsoleGameGrid(
                         Text(
                             text = heading,
                             fontSize = BenflixType.rowName,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = BenflixColors.Text,
                             modifier = Modifier.padding(top = 6.dp),
                         )
@@ -208,7 +208,7 @@ private fun LetterButton(
         Text(
             text = letter,
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.align(Alignment.Center),
         )
     }

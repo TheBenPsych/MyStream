@@ -118,7 +118,7 @@ fun AskForItPanel(
                     Text(
                         text = title,
                         fontSize = BenflixType.rowName,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = BenflixColors.Text,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -131,7 +131,7 @@ fun AskForItPanel(
             Text(
                 text = "Ask for $title",
                 fontSize = BenflixType.lead,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = BenflixColors.Text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -191,7 +191,7 @@ fun SeasonAskPanel(
                         text = pick.item.title.orEmpty(),
                         color = Glowfin.Text,
                         fontFamily = GlowfinDisplayFont,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = BenflixType.rowName,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -241,7 +241,7 @@ fun SeasonAskPanel(
                                 "Or pick seasons",
                                 color = Glowfin.Dim,
                                 fontSize = BenflixType.small,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
                             )
                         }

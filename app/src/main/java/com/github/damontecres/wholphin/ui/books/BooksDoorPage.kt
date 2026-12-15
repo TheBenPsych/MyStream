@@ -670,7 +670,7 @@ private fun GroupPage(
                         color = BenflixColors.Text,
                         fontFamily = GlowfinDisplayFont,
                         fontSize = BenflixType.pageTitle,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

@@ -130,7 +130,7 @@ fun ErrorMessage(
             Text(
                 text = friendly.title,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = BenflixColors.Text,
                 textAlign = TextAlign.Center,
             )

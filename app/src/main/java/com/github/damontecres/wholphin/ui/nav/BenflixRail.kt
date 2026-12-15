@@ -899,7 +899,7 @@ private fun UpdateRailButton(
                             text = "Update",
                             color = if (focused) OnWhiteText else BenflixColors.Text,
                             fontSize = BenflixType.body * scale,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                         )
                         Text(
@@ -1013,7 +1013,7 @@ private fun RailButton(
                                     else -> NameColor
                                 },
                             fontSize = BenflixType.body * scale,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).railNameFade(),
@@ -1050,7 +1050,7 @@ private fun CountDot(
         text = if (count > 99) "99+" else "$count",
         color = BenflixColors.OnLiveTv,
         fontSize = 10.sp * scale,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Medium,
         maxLines = 1,
         textAlign = TextAlign.Center,
         modifier =
@@ -1118,7 +1118,7 @@ private fun ProfileRailButton(
                     text = name,
                     color = if (focused) OnWhiteText else BenflixColors.Text,
                     fontSize = BenflixType.body * scale,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).railNameFade(),
@@ -1230,7 +1230,7 @@ private fun PanelRow(
                     text = it,
                     color = BenflixColors.Muted,
                     fontSize = BenflixType.tag * scale,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                 )
             }
@@ -1285,7 +1285,7 @@ private fun RailTip(
                 text = "Press Left any time for the menu",
                 color = BenflixColors.Tray,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
             )
         }
     }
@@ -1418,7 +1418,7 @@ private fun NowPlayingRailButton(
                             text = title,
                             color = if (focused) OnWhiteText else BenflixColors.Text,
                             fontSize = 13.sp * scale,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

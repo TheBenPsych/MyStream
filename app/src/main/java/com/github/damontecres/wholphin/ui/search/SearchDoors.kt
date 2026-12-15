@@ -577,7 +577,7 @@ fun SearchDoorResults(
                     text = "Did you mean $meant?",
                     color = BenflixColors.Soft,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(start = edge(isTv)),
                 )
             }
@@ -594,7 +594,7 @@ fun SearchDoorResults(
                         "SEARCHING BY IDEA",
                         color = BenflixColors.Tray,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         letterSpacing = 1.sp,
                         modifier =
                             Modifier
@@ -605,7 +605,7 @@ fun SearchDoorResults(
                         text = plainWords,
                         color = BenflixColors.Soft,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -681,8 +681,8 @@ internal fun SearchPopularRow(
         Text(
             text = "Popular on Glowfin",
             color = BenflixColors.Text,
-            fontSize = BenflixType.lead,
-            fontWeight = FontWeight.Medium,
+            fontSize = BenflixType.rowName,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             modifier = Modifier.padding(start = edge(true), end = 16.dp),
         )
@@ -780,8 +780,9 @@ private fun SearchRow(
                 // Steady Search: the Requests search says which rows are already on Glowfin
                 text = if (LocalRequestsSearch.current.on && door.isOwned) "On Glowfin: ${door.rowName}" else door.rowName,
                 color = if (door.color == ASK_YELLOW && !calm) ASK_YELLOW_TEXT else BenflixColors.Text,
-                fontSize = if (calm && isTv) BenflixType.lead else BenflixType.body,
-                fontWeight = if (calm) FontWeight.Medium else FontWeight.ExtraBold,
+                // Finish: a row name here is the same size and weight as a row name on Home
+                fontSize = if (calm && isTv) BenflixType.rowName else BenflixType.body,
+                fontWeight = if (calm) FontWeight.SemiBold else FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -1133,7 +1134,7 @@ private fun ResultPosterCard(
                         text = look.name,
                         color = BenflixColors.Soft,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(8.dp),
@@ -1158,7 +1159,7 @@ private fun ResultPosterCard(
                         text = requestsWord,
                         color = BenflixColors.Tray,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         modifier =
                             Modifier
                                 .align(Alignment.TopEnd)
@@ -1241,7 +1242,7 @@ private fun SeeAllCard(
             return@Surface
         }
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Text("See all ›", fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
+            Text("See all ›", fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -1450,7 +1451,7 @@ private fun ResultLineCard(
                     text = name,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1469,7 +1470,7 @@ private fun ResultLineCard(
                         text = "Asked",
                         color = BenflixColors.Tray,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         modifier =
                             Modifier
                                 .background(BenflixColors.Text, BenflixShapes.Small)
@@ -1569,7 +1570,7 @@ private fun DoorHeading(
             text = title,
             color = if (count == 0) BenflixColors.Muted else BenflixColors.Text,
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
         )
         if (count > 0) Text("$count", color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
     }
@@ -1608,14 +1609,14 @@ private fun MusicAskDialog(
                         "NOT ON GLOWFIN YET",
                         color = BenflixColors.Muted,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         letterSpacing = 1.sp,
                     )
                     Text(
                         item.title,
                         color = BenflixColors.Text,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1702,7 +1703,7 @@ private fun SeeAllChip(onClick: () -> Unit) {
         Text(
             text = "See all ›",
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
         )
     }

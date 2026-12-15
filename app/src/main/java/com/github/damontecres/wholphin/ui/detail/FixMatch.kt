@@ -167,7 +167,7 @@ fun FixMatchDialog(
             Text(
                 text = if (item.type == BaseItemKind.SERIES) "Wrong show? Pick the right one" else "Wrong movie? Pick the right one",
                 fontSize = BenflixType.rowName,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = "Glowfin will swap in the right details and pictures from the internet.",
@@ -225,7 +225,7 @@ fun FixMatchDialog(
                                         Text(
                                             text = listOfNotNull(result.name, result.productionYear?.let { "($it)" }).joinToString(" "),
                                             fontSize = BenflixType.body,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )

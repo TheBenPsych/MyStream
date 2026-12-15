@@ -88,7 +88,7 @@ fun MusicUpNextPage(
                 "Queue",
                 color = BenflixColors.Text,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
@@ -248,7 +248,7 @@ private fun QueueRow(
                         audio.title.orEmpty(),
                         color = if (isCurrent) com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua else BenflixColors.Text,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

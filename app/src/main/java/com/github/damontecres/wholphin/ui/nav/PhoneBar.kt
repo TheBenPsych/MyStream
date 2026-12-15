@@ -282,7 +282,7 @@ private fun SheetRow(
                 text = label,
                 color = if (muted) BenflixColors.Soft else BenflixColors.Text,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -292,7 +292,7 @@ private fun SheetRow(
                     text = it,
                     color = BenflixColors.Tray,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier =
                         Modifier
@@ -470,7 +470,7 @@ fun PhonePlacesSheet(
                 text = door.title,
                 color = door.color,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
             )
             places.forEach { place ->

@@ -184,13 +184,16 @@ fun PlaybackPage(
 
         LoadingState.Success -> {
             val playerState by viewModel.currentPlayer.collectAsState()
-            PlaybackPageContent(
-                playerInstance = playerState!!,
-                preferences = preferences,
-                destination = destination,
-                viewModel = viewModel,
-                modifier = modifier,
-            )
+            // The player keeps its own text sizes (Glowfin Finish left the player exactly as it was)
+            com.github.damontecres.wholphin.ui.theme.PlayerTextSizes {
+                PlaybackPageContent(
+                    playerInstance = playerState!!,
+                    preferences = preferences,
+                    destination = destination,
+                    viewModel = viewModel,
+                    modifier = modifier,
+                )
+            }
         }
     }
 }
@@ -1065,7 +1068,7 @@ fun PlaybackPageContent(
             ) {
                 Text(
                     text = "Guide",
-                    fontSize = BenflixType.small,
+                    fontSize = BenflixType.Before.small,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
@@ -1167,7 +1170,7 @@ fun PlaybackPageContent(
             Text(
                 text = "Stay! There's a scene after the credits",
                 color = Color.White,
-                fontSize = BenflixType.lead,
+                fontSize = BenflixType.Before.lead,
                 modifier =
                     Modifier
                         .background(Color(0xE6202024), BenflixShapes.Card)

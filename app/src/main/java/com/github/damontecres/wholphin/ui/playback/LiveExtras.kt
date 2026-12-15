@@ -192,12 +192,12 @@ private fun Pill(
                 } else {
                     BenflixIconImage(BenflixIcon.WARNING, color = LocalContentColor.current, size = 16.dp)
                 }
-                Text(text = text, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
+                Text(text = text, fontSize = BenflixType.Before.small, fontWeight = FontWeight.Medium)
             }
         } else {
             Text(
                 text = text,
-                fontSize = BenflixType.small,
+                fontSize = BenflixType.Before.small,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )

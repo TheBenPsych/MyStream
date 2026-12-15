@@ -151,7 +151,7 @@ fun MusicSharedSong(
                 }
 
                 else -> {
-                    Text("SHARED TO GLOWFIN", color = BenflixColors.Soft, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
+                    Text("SHARED TO GLOWFIN", color = BenflixColors.Soft, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
                     AsyncImage(
                         model = song.cover?.replace("250x250", "500x500"),
                         contentDescription = null,
@@ -162,7 +162,7 @@ fun MusicSharedSong(
                         song.title,
                         color = BenflixColors.Text,
                         fontSize = BenflixType.rowName,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                     )
                     Text(

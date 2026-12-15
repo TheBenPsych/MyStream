@@ -58,7 +58,7 @@ fun ScoreIcons(
                 text = rating,
                 color = Color.White,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 modifier =
                     Modifier
@@ -82,7 +82,7 @@ fun ScoreIcons(
                     text = number,
                     color = Color.White,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     style = LocalTextStyle.current.copy(shadow = NUMBER_EDGE),
                 )
@@ -140,7 +140,7 @@ fun ScoreIcon(
         }
 
         else -> {
-            Text(text = label, color = Color.White, fontSize = BenflixType.tag, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(text = label, color = Color.White, fontSize = BenflixType.tag, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -162,7 +162,7 @@ private fun LetterBox(
         Text(
             text = text(),
             fontSize = (size.value * (if (wide) .42f else .5f)).sp,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
     }

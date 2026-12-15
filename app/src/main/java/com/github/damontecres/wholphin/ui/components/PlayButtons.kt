@@ -172,7 +172,7 @@ fun ExpandablePlayButtons(
                             androidx.compose.ui.res.stringResource(
                                 if (resumePosition > Duration.ZERO) R.string.resume else R.string.play,
                             ),
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                         modifier = Modifier.padding(start = 6.dp),
                     )
                 }

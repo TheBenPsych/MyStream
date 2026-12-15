@@ -258,7 +258,7 @@ fun BedtimeLayer(
                             java.time.format.DateTimeFormatter
                                 .ofPattern("h:mm"),
                         )
-                    Text("Last episode for tonight", fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Last episode for tonight", fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, color = Color.White)
                     Text(
                         "Bedtime is at $bedtime. What's on now is the last one.",
                         fontSize = BenflixType.body,
@@ -302,7 +302,7 @@ fun BedtimeLayer(
                 modifier = Modifier.widthIn(max = 640.dp).padding(24.dp),
             ) {
                 if (KidsLook.calmKids) CalmMoon()
-                Text(text = "Good night!", fontWeight = FontWeight.Bold, fontSize = BenflixType.hero, color = Color.White)
+                Text(text = "Good night!", fontWeight = FontWeight.SemiBold, fontSize = BenflixType.hero, color = Color.White)
                 Text(
                     text = "Glowfin is sleeping too. See you in the morning!",
                     fontSize = BenflixType.rowName,
@@ -436,7 +436,7 @@ private fun ScreenTimeUp(viewModel: BedtimeViewModel) {
                 if (KidsLook.calmKids) CalmClock()
                 Text(
                     text = "That's all for today!",
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = BenflixType.hero,
                     color = Color.White,
                     textAlign = TextAlign.Center,
@@ -525,7 +525,7 @@ fun ParentPinDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(24.dp),
                 ) {
-                    Text("Parent PIN", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+                    Text("Parent PIN", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
                             onClick = { step = ParentPinStep.NEW },

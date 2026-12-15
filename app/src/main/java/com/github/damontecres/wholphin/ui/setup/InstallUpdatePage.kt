@@ -677,7 +677,7 @@ fun InstallUpdatePageContent(
                     text = "What's new",
                     color = Glowfin.Text,
                     fontFamily = GlowfinDisplayFont,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 18.sp,
                 )
             }
@@ -707,7 +707,7 @@ private fun WhatsNewBox(
             text = "What's new",
             color = Glowfin.Text,
             fontFamily = GlowfinDisplayFont,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             fontSize = 18.sp,
         )
         ReleaseNotes(release, installed = currentVersion)

@@ -385,7 +385,7 @@ private fun ServerToolMatches(
         Text(
             text = "On the Server page",
             fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             color = Glowfin.Dim,
             modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
         )

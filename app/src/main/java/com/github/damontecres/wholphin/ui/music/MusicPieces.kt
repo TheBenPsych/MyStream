@@ -288,7 +288,7 @@ fun MixCover(
                 color = Color.White,
                 fontSize = BenflixType.body,
                 lineHeight = BenflixType.body,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Medium,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = size * 0.1f, end = size * 0.1f, top = size * 0.14f),
@@ -324,7 +324,7 @@ fun MixCover(
                 color = Color.White,
                 fontSize = BenflixType.small,
                 lineHeight = BenflixType.small,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -663,7 +663,7 @@ fun SongRow(
                             text = number.toString(),
                             color = if (litText) BenflixColors.OnFocusFill.copy(alpha = .6f) else BenflixColors.Muted,
                             fontSize = if (big) BenflixType.lead else BenflixType.body,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
@@ -701,7 +701,7 @@ fun SongRow(
                         "Disliked",
                         color = BenflixColors.Warning,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                     )
                 }
@@ -871,7 +871,7 @@ fun MusicKicker(
         text = text.uppercase(),
         color = color,
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = 0.14.em,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

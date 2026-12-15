@@ -65,7 +65,7 @@ fun ThemePickerDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()),
         ) {
-            Text("Theme", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = BenflixColors.Text)
+            Text("Theme", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
             Text(
                 "Pick a look for Glowfin. It changes right away, and it follows you to your other TVs and phones.",
                 fontSize = BenflixType.small,
@@ -139,7 +139,7 @@ private fun ThemeRow(
                 Text(
                     "In use",
                     fontSize = BenflixType.tag,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     color = BenflixColors.OnFocusFill,
                     modifier =
                         Modifier

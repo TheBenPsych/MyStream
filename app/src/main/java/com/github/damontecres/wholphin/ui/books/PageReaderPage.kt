@@ -125,7 +125,7 @@ fun PageReaderPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = modifier.fillMaxSize().background(BenflixColors.Tray).padding(32.dp),
         ) {
-            Text("Couldn't open it", color = BenflixColors.Text, fontSize = BenflixType.pageTitle, fontWeight = FontWeight.ExtraBold)
+            Text("Couldn't open it", color = BenflixColors.Text, fontSize = BenflixType.pageTitle, fontWeight = FontWeight.SemiBold)
             Text(state.problem ?: "It has no pages Glowfin can read.", color = BenflixColors.Soft, fontSize = BenflixType.body)
             MusicButton("Back", BenflixIcon.BACK_ARROW, onClick = close)
         }
@@ -476,7 +476,7 @@ private fun ReaderBar(
                         text = listOf(state.series, state.name).filter { it.isNotBlank() }.joinToString(" · "),
                         color = BenflixColors.Text,
                         fontSize = BenflixType.lead,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -599,13 +599,13 @@ private fun EndCard(
                         "NEXT ${word.uppercase()}",
                         color = BenflixColors.Books,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
                 if (state.nextCover != null) {
                     BookCoverImage(state.nextCover, state.nextName ?: "", Modifier.width(150.dp).aspectRatio(BOOK_RATIO))
                 }
-                Text(state.nextName ?: "", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+                Text(state.nextName ?: "", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MusicButton(
                         label = if (stopped) "Read it" else "Read it ($left)",
@@ -621,7 +621,7 @@ private fun EndCard(
                     if (state.pdf || state.series.isBlank()) "You finished ${state.name}" else "You're all caught up",
                     color = BenflixColors.Text,
                     fontSize = BenflixType.pageTitle,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 if (!state.pdf && state.series.isNotBlank()) {
                     Text(

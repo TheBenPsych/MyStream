@@ -360,7 +360,7 @@ private fun SectionLabel(text: String) =
     Text(
         text = text,
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = 1.3.sp,
         color = Color(0xFFA69C9D),
         modifier = Modifier.padding(start = 8.dp),
@@ -387,6 +387,6 @@ private fun StartButton(
             ),
         scale = ButtonDefaults.scale(focusedScale = 1f),
     ) {
-        Text(text = text, fontSize = BenflixType.body, fontWeight = FontWeight.SemiBold)
+        Text(text = text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
     }
 }

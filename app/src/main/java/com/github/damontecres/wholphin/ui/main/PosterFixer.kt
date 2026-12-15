@@ -227,7 +227,7 @@ fun PosterFixerPage(
             Text(
                 text = "Fix posters",
                 fontFamily = BenflixFont,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = BenflixType.pageTitle,
                 modifier = Modifier.weight(1f),
             )
@@ -252,7 +252,7 @@ fun PosterFixerPage(
                 Text(
                     text = if (state.done > 0) "All done! You fixed ${state.done}." else "Nothing needs a look. Every poster looks good.",
                     fontSize = BenflixType.lead,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 FixButton("Check again", white = true, onClick = viewModel::load)
             }
@@ -288,7 +288,7 @@ fun PosterFixerPage(
                 }
                 val buttons: @Composable () -> Unit = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(problem.title, fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+                        Text(problem.title, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
                         Text(problem.subtitle, fontSize = BenflixType.small, color = Color(0xFFA7A9B0))
                         Text(problem.problem, fontSize = BenflixType.body, color = Color(0xFFFF8A8A))
                         FixButton(
@@ -385,6 +385,6 @@ private fun FixButton(
         scale = ButtonDefaults.scale(focusedScale = 1f),
         modifier = modifier.benflixOuterFocusRing(BenflixShapes.Pill).fillMaxWidth(),
     ) {
-        Text(text, fontWeight = FontWeight.Bold, fontSize = BenflixType.body)
+        Text(text, fontWeight = FontWeight.Medium, fontSize = BenflixType.body)
     }
 }

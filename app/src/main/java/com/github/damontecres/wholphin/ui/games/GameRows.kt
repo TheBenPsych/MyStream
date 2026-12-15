@@ -294,7 +294,7 @@ private fun RowTile(
             Text(
                 g.title,
                 fontSize = if (isTv) BenflixType.lead else BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = BenflixColors.Text,
                 maxLines = nameLines(isTv),
                 overflow = TextOverflow.Ellipsis,

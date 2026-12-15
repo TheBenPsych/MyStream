@@ -198,7 +198,7 @@ fun FilmSetBlock(
             text = (if (at >= 0) "Part ${at + 1} of ${s.parts.size} · " else "${s.parts.size} movies · ") + s.name,
             color = BenflixColors.Text,
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

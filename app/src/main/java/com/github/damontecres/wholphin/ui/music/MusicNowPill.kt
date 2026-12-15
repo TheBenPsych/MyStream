@@ -131,7 +131,7 @@ fun MusicNowPill(
                     text = listOfNotNull(audio.title, audio.artistNames).joinToString(" · "),
                     color = BenflixColors.Text,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -211,7 +211,7 @@ fun HiddenGenresDialog(onDismiss: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp),
         ) {
-            Text("Hide genres", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+            Text("Hide genres", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             Text(
                 "Pick genres you never want to see. They won't show on Home, the banner, Surprise me " +
                     "or library pages for this profile. Search still finds them.",

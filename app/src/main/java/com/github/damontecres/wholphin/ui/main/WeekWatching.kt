@@ -134,14 +134,14 @@ fun WeekWatchingCard(
         Text(
             text = "THIS WEEK",
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             letterSpacing = 1.3.sp,
             color = BenflixColors.Muted,
         )
         Text(
             text = if (total < 60) "Nothing yet" else timeWords(total),
             fontSize = BenflixType.hero,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             color = BenflixColors.Text,
         )
         if (total >= 60) {

@@ -192,7 +192,7 @@ private fun MoodTile(
                 fontSize = BenflixType.body,
                 lineHeight = 20.sp,
                 maxLines = 2,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )

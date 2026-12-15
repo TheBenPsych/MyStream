@@ -415,7 +415,7 @@ fun PersonHeader(
                 text = remember(name) { initialsOf(name) },
                 color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Muted,
                 fontSize = BenflixType.hero,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             )
             AsyncImage(
                 model = imageUrl,
@@ -438,7 +438,7 @@ fun PersonHeader(
                 color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Text,
                 fontSize = BenflixType.hero,
                 lineHeight = BenflixType.hero * 1.1f,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(bottom = 8.dp),

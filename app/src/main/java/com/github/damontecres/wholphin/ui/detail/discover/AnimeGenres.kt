@@ -777,7 +777,7 @@ fun AnimeGenrePage(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.padding(24.dp),
             ) {
-                Text("Sort and type", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Sort and type", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Color.White)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AniListSort.entries.forEach { s ->
                         RequestsChip(s.label, sort == s, {
@@ -812,7 +812,7 @@ fun AnimeGenrePage(
                     text = if (picked.isEmpty()) "Anime deep search" else picked.joinToString(" + "),
                     color = Color.White,
                     fontSize = if (isTv) BenflixType.pageTitle else BenflixType.rowName,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -950,7 +950,7 @@ private fun AnimePoster(
                                 .stringResource(com.github.damontecres.wholphin.R.string.badge_some_on_benflix),
                         color = Color.White,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         modifier =
                             Modifier
@@ -966,7 +966,7 @@ private fun AnimePoster(
                         text = "MOVIE",
                         color = Color.White,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         modifier =
                             Modifier
                                 .align(Alignment.TopStart)
@@ -993,7 +993,7 @@ private fun AnimePoster(
             text = anime.title,
             color = Color.White,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1067,7 +1067,7 @@ private fun AddGenreDialog(
         ) {
             item(key = "head") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Genres and tags", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Genres and tags", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Color.White)
                     Text(
                         text =
                             if (leaving) {
@@ -1111,7 +1111,7 @@ private fun AddGenreDialog(
                 if (choices.isEmpty()) return@forEach
                 item(key = "s-$title") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(title, fontSize = BenflixType.body, fontWeight = FontWeight.Bold, color = LABEL_GREY)
+                        Text(title, fontSize = BenflixType.body, fontWeight = FontWeight.Medium, color = LABEL_GREY)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             choices.forEach { choice ->
                                 val label =

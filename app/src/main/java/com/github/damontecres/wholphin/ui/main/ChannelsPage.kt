@@ -673,7 +673,7 @@ private fun GuideGrid(
                             text = clock(t),
                             fontSize = BenflixType.tag,
                             color = Glowfin.Dim,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier.width(widthFor(HALF_HOUR)),
                         )
                         t += HALF_HOUR
@@ -1020,7 +1020,7 @@ private fun ChannelTileRow(
         Text(
             text = title,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             color = BenflixColors.Soft,
         )
         androidx.compose.foundation.lazy.LazyRow(
@@ -1156,7 +1156,7 @@ internal fun LivePill(modifier: Modifier = Modifier) {
     Text(
         text = "● LIVE",
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = .8.sp,
         color = Glowfin.Ink,
         modifier =
@@ -1247,7 +1247,7 @@ private fun GuideHeader(
                 Text(
                     text = "${schedule.number}  ·  ${schedule.title}",
                     fontSize = BenflixType.tag,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     color = Glowfin.Dim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1256,7 +1256,7 @@ private fun GuideHeader(
             Text(
                 text = program.name(),
                 fontFamily = GlowfinDisplayFont,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = if (isTv) BenflixType.pageTitle else BenflixType.lead,
                 lineHeight = if (isTv) 32.sp else 22.sp,
                 color = Glowfin.Text,
@@ -1285,7 +1285,7 @@ private fun GuideHeader(
                             program.item.name,
                         ).joinToString("  ·  "),
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     color = Glowfin.Text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1469,7 +1469,7 @@ fun ChannelBanner(
                     corner = 8.dp,
                     inset = 6.dp,
                 )
-                Text(info.number.toString(), fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Glowfin.Text)
+                Text(info.number.toString(), fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Glowfin.Text)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

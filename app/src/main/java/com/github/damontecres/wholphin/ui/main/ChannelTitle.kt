@@ -130,7 +130,7 @@ fun ChannelTitleSheet(
                         "Channel ${schedule.number}",
                         color = BenflixColors.Text,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                     )
                     Text(
                         "A free live channel (${schedule.group()}). It may have ads.",

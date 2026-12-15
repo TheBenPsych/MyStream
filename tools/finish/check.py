@@ -25,8 +25,12 @@ WEB = os.path.join(ROOT, "server/web")
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "baseline.json")
 
 # Places with a look of their own
-SKIP_DIRS = ("theme/", "games/", "playback/")
-SKIP_NAMES = ("Cover", "Screensaver", "Reef", "Avatar", "Kids", "Logo", "GlowRank", "Intro", "Subtitle", "Lobby")
+# The games themselves keep their looks; the Games pages you browse follow the rulebook like any page
+SKIP_DIRS = ("theme/", "playback/", "games/party/", "games/ember/", "games/puzzles/", "games/table/")
+SKIP_NAMES = (
+    "Cover", "Screensaver", "Reef", "Avatar", "Kids", "Logo", "GlowRank", "Intro", "Subtitle", "Lobby",
+    "GuessTheMovie", "HigherLower", "MovieGame", "GameRoulette", "BoxArt", "FitScreen",
+)
 
 KOTLIN = {
     "text size": re.compile(r"fontSize\s*=\s*\d+(?:\.\d+)?\.sp\b"),

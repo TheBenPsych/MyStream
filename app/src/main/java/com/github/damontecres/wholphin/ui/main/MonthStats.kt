@@ -191,7 +191,7 @@ fun MonthStatsCard(
         Text(
             text = "YOUR ${s.month.uppercase()} SO FAR",
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             letterSpacing = 1.3.sp,
             color = Color(0xFF9A9AA3),
         )
@@ -216,7 +216,7 @@ private fun Stat(
     label: String,
 ) {
     Column(modifier = Modifier.widthIn(max = 240.dp)) {
-        Text(text = value, fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = value, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(text = label, fontSize = BenflixType.small, color = BenflixColors.Muted)
     }
 }

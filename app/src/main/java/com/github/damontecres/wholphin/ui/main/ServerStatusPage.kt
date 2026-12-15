@@ -1337,7 +1337,7 @@ private fun PageHeader(
             Text(
                 text = "Server · $name$version",
                 fontSize = BenflixType.small,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = BenflixColors.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1346,7 +1346,7 @@ private fun PageHeader(
                 text = sectionTitle,
                 fontSize = BenflixType.hero,
                 lineHeight = if (isTv) 42.sp else 36.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1752,7 +1752,7 @@ internal fun SectionTitle(text: String) {
     Text(
         text = text.uppercase(),
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = 1.2.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 4.dp),
@@ -1768,7 +1768,7 @@ private fun StatusChip(
         text = text,
         color = color,
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         modifier =
             Modifier
                 .background(color.copy(alpha = 0.16f), BenflixShapes.Pill)
@@ -1791,7 +1791,7 @@ private fun BigNumber(
         // Benflix: a dash while the number is still loading
         Text(
             text = value ?: "–",
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = BenflixType.rowName,
             color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
         )

@@ -160,7 +160,7 @@ internal fun DoorTab(
             text = label,
             fontFamily = GlowfinDisplayFont,
             fontSize = if (wide) BenflixType.body else BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = TAB_PAD, vertical = if (wide) 6.dp else 5.dp),

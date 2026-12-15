@@ -718,7 +718,7 @@ private fun ToolTile(
             Text(
                 text = tool.shownTitle(),
                 fontSize = if (isTv) BenflixType.body else 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

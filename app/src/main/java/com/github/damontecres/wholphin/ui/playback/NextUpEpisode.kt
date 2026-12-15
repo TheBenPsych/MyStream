@@ -131,7 +131,7 @@ fun NextUpEpisode(
                 text = (heading ?: stringResource(R.string.player_next_episode)).let { if (big) it else it.uppercase() },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                fontSize = if (big) BenflixType.lead else TextUnit.Unspecified,
+                fontSize = if (big) BenflixType.Before.lead else TextUnit.Unspecified,
                 color =
                     if (big) {
                         com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua

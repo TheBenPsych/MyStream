@@ -266,7 +266,7 @@ internal fun ChannelRow(
                 Text(
                     text = "${schedule.number}  ${schedule.title}",
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -332,7 +332,7 @@ internal fun RecentCard(
         Text(
             text = "${schedule.number}  ·  " + (on?.name() ?: schedule.title),
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             color = Glowfin.Dim,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -359,7 +359,7 @@ internal fun HideTypesDialog(
             Text(
                 "Channel types",
                 fontFamily = GlowfinDisplayFont,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = BenflixType.pageTitle,
                 color = Glowfin.Text,
             )
@@ -401,13 +401,13 @@ internal fun HideTypesDialog(
                             Text(
                                 groupLabel(group),
                                 fontSize = BenflixType.small,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
                                 text = if (shown) "Shown" else "Hidden",
                                 fontSize = BenflixType.tag,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 color = if (shown) Glowfin.Aqua else Muted,
                             )
                         }

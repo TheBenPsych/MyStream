@@ -331,7 +331,7 @@ internal fun SearchPill(
                     text = query,
                     color = ink,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -400,7 +400,7 @@ internal fun RecentLine(
                     text = "Recent",
                     color = if (GlowfinTheme.calm) Glowfin.Dim else Glowfin.Text.copy(alpha = .7f),
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(end = 2.dp),
                 )
             }

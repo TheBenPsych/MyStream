@@ -856,7 +856,7 @@ private fun AnimeRowName(
             title,
             fontFamily = GlowfinDisplayFont,
             fontSize = BenflixType.lead,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = BenflixColors.Text,
             maxLines = 1,
         )
@@ -1035,7 +1035,7 @@ private fun AnimeCardPoster(
                         card.title,
                         color = BenflixColors.Text,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
@@ -1092,7 +1092,7 @@ private fun AnimeCardPoster(
                 card.title,
                 color = BenflixColors.Text,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1113,7 +1113,7 @@ private fun Badge(
         text = text,
         color = if (light) BenflixColors.Tray else Color.White,
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier =

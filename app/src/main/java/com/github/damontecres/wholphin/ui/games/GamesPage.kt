@@ -595,7 +595,7 @@ fun GamesPage(
                                                 text = words,
                                                 color = Color(0xFF1D1405),
                                                 fontSize = BenflixType.small,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.Medium,
                                                 modifier =
                                                     Modifier
                                                         .background(
@@ -1061,7 +1061,7 @@ internal fun ServerGameCard(
                     Text(
                         text = status ?: "Can't play here yet",
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(8.dp),
@@ -1158,7 +1158,7 @@ internal fun PlayersTag(
     Text(
         text = "${players}P",
         fontSize = BenflixType.tag,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         color = Color.Black,
         maxLines = 1,
         modifier =

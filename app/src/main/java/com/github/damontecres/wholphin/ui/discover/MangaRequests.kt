@@ -350,7 +350,7 @@ fun MangaShelf(
                     it,
                     color = if (note != null) BenflixColors.Books else BenflixColors.Warning,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
@@ -518,7 +518,7 @@ fun MangaAboutPage(
     val about = a
     if (about == null) {
         Column(Modifier.fillMaxSize().padding(edge), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(name, color = BenflixColors.Text, fontSize = BenflixType.hero, fontWeight = FontWeight.ExtraBold)
+            Text(name, color = BenflixColors.Text, fontSize = BenflixType.hero, fontWeight = FontWeight.SemiBold)
             Text(problem ?: "Looking it up…", color = BenflixColors.Muted, fontSize = BenflixType.body)
         }
         return
@@ -530,12 +530,12 @@ fun MangaAboutPage(
     val asked = about.card.asked
     val words: @Composable (Modifier) -> Unit = { m ->
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = m) {
-            Text("MANGA", color = BenflixColors.Books, fontSize = BenflixType.tag, fontWeight = FontWeight.ExtraBold)
+            Text("MANGA", color = BenflixColors.Books, fontSize = BenflixType.tag, fontWeight = FontWeight.Medium)
             Text(
                 about.card.name,
                 color = BenflixColors.Text,
                 fontSize = BenflixType.hero,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -582,7 +582,7 @@ fun MangaAboutPage(
                     }
                 }
             }
-            note?.let { Text(it, color = BenflixColors.Books, fontSize = BenflixType.body, fontWeight = FontWeight.Bold) }
+            note?.let { Text(it, color = BenflixColors.Books, fontSize = BenflixType.body, fontWeight = FontWeight.Medium) }
             if (asked != null && have == null) {
                 Text(
                     if (about.askState == "waiting") {

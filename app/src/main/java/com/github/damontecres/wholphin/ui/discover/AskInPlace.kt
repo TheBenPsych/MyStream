@@ -108,7 +108,7 @@ internal fun AskSidePanel(
                             text = item.title.orEmpty(),
                             color = Glowfin.Text,
                             fontFamily = GlowfinDisplayFont,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = BenflixType.rowName,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,

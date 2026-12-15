@@ -126,7 +126,7 @@ fun FeaturedReasonLabel(
     Text(
         text = text.uppercase(),
         style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = 2.sp,
         color = MaterialTheme.colorScheme.primary,
         maxLines = 1,

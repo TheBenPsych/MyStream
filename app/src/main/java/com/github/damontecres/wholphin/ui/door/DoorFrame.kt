@@ -512,7 +512,7 @@ private fun RailItem(
                     Text(
                         text = "$it",
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = if (on) onPill else BenflixColors.Muted,
                     )
                 }
@@ -604,7 +604,7 @@ fun DoorChip(
         Text(
             text = label,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),

@@ -235,7 +235,7 @@ private fun CornerCard(
                     text = card.title,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -159,11 +159,11 @@ fun HoldUpBlock(
                 .background(Color.White.copy(alpha = .07f), RoundedCornerShape(14.dp))
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text("What's the hold-up?", color = BenflixColors.Soft, fontSize = BenflixType.small, fontWeight = FontWeight.Bold)
-        Text(h.line, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.ExtraBold)
+        Text("What's the hold-up?", color = BenflixColors.Soft, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
+        Text(h.line, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
         if (h.detail.isNotBlank()) Text(h.detail, color = BenflixColors.Soft, fontSize = BenflixType.small)
         h.copiesLine?.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.ExtraBold)
+            Text(it, color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
         }
         h.copiesDetail?.takeIf { it.isNotBlank() }?.let { Text(it, color = BenflixColors.Soft, fontSize = BenflixType.small) }
         FlowRow(

@@ -520,7 +520,7 @@ private fun PhoneField(
                     fontFamily = BenflixFont,
                     color = BenflixColors.Text,
                     fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 ),
             cursorBrush = SolidColor(BenflixColors.Text),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
@@ -646,7 +646,7 @@ internal fun ProblemCard(
                 )
             }
         } else {
-            Text(problem.title, color = ERROR_RED, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold)
+            Text(problem.title, color = ERROR_RED, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold)
         }
         Text(problem.line, color = BenflixColors.Soft, fontSize = BenflixType.body, lineHeight = BenflixType.body * 1.35f)
         SignInButton(problem.button, white = true, modifier = Modifier.focusRequester(focus)) { onClick() }
@@ -716,7 +716,7 @@ internal fun Answer(
                 text = shown.ifEmpty { " " },
                 color = BenflixColors.Text,
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -737,7 +737,7 @@ internal fun Answer(
                         fontFamily = BenflixFont,
                         color = BenflixColors.Text,
                         fontSize = BenflixType.rowName,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                     ),
                 cursorBrush = SolidColor(BenflixColors.Text),
@@ -853,7 +853,7 @@ internal fun SignInButton(
             Text(
                 text = label,
                 fontSize = if (big) BenflixType.lead else BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1046,7 +1046,7 @@ private fun Key(
                     } else {
                         BenflixType.lead
                     },
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

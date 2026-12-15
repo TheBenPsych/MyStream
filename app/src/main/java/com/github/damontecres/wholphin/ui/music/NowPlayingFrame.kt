@@ -102,7 +102,7 @@ fun NowPlayingTitle(
         color = BenflixColors.Text,
         fontSize = if (big) (if (easy) 46.sp else 40.sp) else 26.sp,
         lineHeight = if (big) 46.sp else 30.sp,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 6.dp),

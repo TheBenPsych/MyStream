@@ -72,7 +72,7 @@ fun PlayerPanel(
             Text(
                 text = title,
                 color = BenflixColors.Text,
-                fontSize = BenflixType.rowName,
+                fontSize = BenflixType.Before.rowName,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = if (subtitle == null) 8.dp else 2.dp),
             )
@@ -80,7 +80,7 @@ fun PlayerPanel(
                 Text(
                     text = subtitle,
                     color = BenflixColors.Muted,
-                    fontSize = BenflixType.small,
+                    fontSize = BenflixType.Before.small,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 )
             }
@@ -91,7 +91,7 @@ fun PlayerPanel(
                         Text(
                             text = line.text,
                             color = BenflixColors.Muted,
-                            fontSize = BenflixType.small,
+                            fontSize = BenflixType.Before.small,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 2.dp),
                         )

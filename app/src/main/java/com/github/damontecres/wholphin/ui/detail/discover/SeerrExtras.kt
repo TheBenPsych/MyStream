@@ -714,7 +714,7 @@ private fun InfoStrip(
                     text = fact.value,
                     color = Color.White,
                     fontSize = BenflixType.body,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -784,7 +784,7 @@ private fun FactsCard(
                             text = fact.value,
                             color = Color.White,
                             fontSize = if (big) BenflixType.lead else BenflixType.body,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -823,7 +823,7 @@ private fun Pill(
         text = text,
         color = textColor,
         fontSize = BenflixType.small,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         modifier =
             Modifier
                 .background(background, BenflixShapes.Small)

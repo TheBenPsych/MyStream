@@ -189,7 +189,7 @@ private fun StepButton(
         Text(
             text = label,
             fontSize = BenflixType.rowName,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.align(Alignment.Center),
         )
     }

@@ -66,7 +66,7 @@ fun PageRowsDialog(
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp),
         ) {
-            Text("Home rows", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold, color = Glowfin.Text)
+            Text("Home rows", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Glowfin.Text)
             Text(
                 "Switch rows on or off and move them up or down. Keep watching always stays at the top.",
                 color = Glowfin.Dim,
@@ -92,7 +92,7 @@ fun PageRowsDialog(
                         text = choice.label,
                         color = if (choice.on) Glowfin.Text else Glowfin.Dim,
                         fontSize = BenflixType.body,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -150,7 +150,7 @@ private fun SmallChoice(
         Text(
             text = label,
             fontSize = BenflixType.small,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
         )
     }

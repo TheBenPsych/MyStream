@@ -254,7 +254,7 @@ fun GridTitle(
     text = title,
     // Benflix: page titles sit on the same left edge as the rows, in one bold size, like Netflix
     style = MaterialTheme.typography.headlineLarge,
-    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
     color = MaterialTheme.colorScheme.onBackground,
     textAlign = TextAlign.Start,
     maxLines = 1,

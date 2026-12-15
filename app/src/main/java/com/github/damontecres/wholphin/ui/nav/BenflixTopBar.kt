@@ -172,7 +172,7 @@ internal fun BigClock(scale: Float) {
             style = shadowed,
             color = BenflixColors.Soft,
             fontSize = 25.sp * scale,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -182,7 +182,7 @@ internal fun BigClock(scale: Float) {
                 style = shadowed,
                 color = BenflixColors.Muted,
                 fontSize = 13.sp * scale,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 4.dp, bottom = 3.dp),
@@ -329,7 +329,7 @@ fun ProfileMenu(
                     text = user.name.orEmpty(),
                     color = BenflixColors.Text,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -423,7 +423,7 @@ private fun MenuPill(
         Text(
             text = text,
             fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
     }
@@ -476,7 +476,7 @@ private fun MenuRow(
                     text = it,
                     color = BenflixColors.Tray,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier =

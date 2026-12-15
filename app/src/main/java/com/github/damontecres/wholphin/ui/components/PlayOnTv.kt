@@ -233,7 +233,7 @@ fun PlayOnTvButton(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        Text("Play on TV", fontWeight = FontWeight.Bold)
+        Text("Play on TV", fontWeight = FontWeight.SemiBold)
     }
     if (open) {
         // Benflix: TVs with Chromecast built in show up too, even without Benflix on them
@@ -248,7 +248,7 @@ fun PlayOnTvButton(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.widthIn(min = 280.dp, max = 420.dp).padding(20.dp),
             ) {
-                Text("Play on which TV?", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+                Text("Play on which TV?", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
                 castScreens.forEach { screen ->
                     ListItem(
                         selected = false,
@@ -332,7 +332,7 @@ fun PhoneRemoteDialog(
         ) {
             val tv = screen
             if (tv == null) {
-                Text("Which TV?", fontSize = BenflixType.rowName, fontWeight = FontWeight.Bold)
+                Text("Which TV?", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
                 when (val list = screens) {
                     null -> {
                         Text("Looking for TVs…")
@@ -347,7 +347,7 @@ fun PhoneRemoteDialog(
                     }
                 }
             } else {
-                Text(tv.name, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold)
+                Text(tv.name, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold)
                 // Benflix music: what the TV is playing, with previous, play/pause and next (checks every 5 seconds)
                 androidx.compose.runtime.LaunchedEffect(tv.sessionId) {
                     while (true) {
@@ -378,7 +378,7 @@ fun PhoneRemoteDialog(
                         Text(
                             song,
                             fontSize = BenflixType.body,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -479,7 +479,7 @@ private fun RemoteKey(
         Text(
             label,
             fontSize = BenflixType.lead,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color =
                 if (highlight) {
                     androidx.compose.ui.graphics

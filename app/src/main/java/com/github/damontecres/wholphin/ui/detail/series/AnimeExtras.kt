@@ -461,7 +461,7 @@ fun AnimeFacts(
                 text = it,
                 style = MaterialTheme.typography.bodyMedium,
                 color = COUNTDOWN_COLOR,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

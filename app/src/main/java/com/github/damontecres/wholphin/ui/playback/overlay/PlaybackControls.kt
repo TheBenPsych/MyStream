@@ -1030,7 +1030,7 @@ fun LiveLine(
         Text(
             text = live.startedWords(now) + (live.next?.let { "  ·  Next: $it" } ?: ""),
             color = BenflixColors.Soft,
-            fontSize = BenflixType.small,
+            fontSize = BenflixType.Before.small,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

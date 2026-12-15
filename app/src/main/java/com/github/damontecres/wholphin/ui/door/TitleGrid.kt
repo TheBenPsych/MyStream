@@ -215,7 +215,7 @@ fun TitleGrid(
                 text = title,
                 color = BenflixColors.Text,
                 fontSize = BenflixType.rowName,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
             )
         }

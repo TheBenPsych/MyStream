@@ -29,6 +29,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
+import com.github.damontecres.wholphin.ui.theme.BenflixType
 
 /** What the left side of a page's header shows */
 sealed interface HeaderStart {
@@ -161,8 +162,9 @@ fun BenflixPageHeader(
                     Text(
                         text = start.text,
                         color = start.color,
-                        fontSize = 24.sp * scale,
-                        fontWeight = FontWeight.ExtraBold,
+                        // Finish: a page's name is the same size on every page (TV 30, phone 24)
+                        fontSize = if (big) 24.sp * scale else BenflixType.pageTitle,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -233,7 +235,7 @@ fun NamedBack(
             Text(
                 text = name,
                 fontSize = (height.value * 0.4f).sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -314,7 +316,7 @@ fun BenflixPhonePageHeader(
                             text = start.text,
                             color = start.color,
                             fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

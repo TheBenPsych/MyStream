@@ -130,7 +130,7 @@ fun OfflineDownloadsButton(
         Text(
             text = stringResource(R.string.downloads_title),
             fontSize = BenflixType.body,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = Color.White,
         )
     }
@@ -180,7 +180,7 @@ private fun OfflineDownloads(
             Text(
                 text = stringResource(R.string.downloads_whos_watching),
                 fontSize = BenflixType.rowName,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(vertical = 24.dp),
@@ -347,7 +347,7 @@ fun OfflineScreen(
             Text(
                 text = stringResource(R.string.offline_title),
                 fontSize = BenflixType.pageTitle,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
             )
@@ -486,7 +486,7 @@ private fun OfflineButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = stringResource(icon), fontFamily = FontAwesome, fontSize = 16.sp)
-            Text(text = label, fontSize = BenflixType.body, fontWeight = FontWeight.Bold)
+            Text(text = label, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
         }
     }
 }

@@ -141,7 +141,7 @@ fun NoPictureCard(
             color = BenflixColors.Text,
             fontSize = nameSize,
             lineHeight = nameSize * 1.15f,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             textAlign = if (centred) TextAlign.Center else TextAlign.Start,
             maxLines = 5,
             overflow = TextOverflow.Ellipsis,
@@ -275,7 +275,7 @@ fun CardNameUnder(
             color = BenflixColors.Text,
             fontSize = BenflixType.small,
             lineHeight = BenflixType.small * 1.2f,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             // Always 2 lines tall, so every card in a row lines up
             minLines = 2,
             maxLines = 2,

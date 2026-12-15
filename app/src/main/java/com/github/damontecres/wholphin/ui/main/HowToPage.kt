@@ -81,7 +81,7 @@ fun HowToPage(modifier: Modifier = Modifier) {
         item {
             Text(
                 text = "How to use Glowfin",
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = BenflixType.pageTitle,
                 letterSpacing = 1.sp,
                 modifier = Modifier.padding(bottom = 4.dp),

@@ -186,7 +186,7 @@ fun StreamLabel(
             TextStyle(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = BenflixType.tag,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
             ),
         ) {
             if (icon != null) {

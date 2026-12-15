@@ -52,6 +52,7 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
@@ -198,7 +199,7 @@ fun GlowfinPageHeading(
         color = color,
         fontFamily = GlowfinDisplayFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = if (rememberIsTv()) 26.sp else 24.sp,
+        fontSize = BenflixType.pageTitle,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.padding(start = 8.dp, top = 6.dp, bottom = 14.dp),
@@ -339,7 +340,7 @@ fun GlowfinListRow(
                             noteColor
                         },
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -727,7 +728,7 @@ fun GlowfinTextButton(
             text = label,
             color = androidx.tv.material3.LocalContentColor.current,
             fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),

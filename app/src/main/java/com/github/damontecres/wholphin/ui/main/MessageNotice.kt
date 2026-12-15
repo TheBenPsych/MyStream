@@ -163,7 +163,7 @@ fun MessageLayer(
             Text(
                 text = message.header.uppercase(),
                 color = BenflixRed,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 1.5.sp,
                 fontSize = BenflixType.small,
             )

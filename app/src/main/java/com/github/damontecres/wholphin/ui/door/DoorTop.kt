@@ -291,8 +291,9 @@ internal fun DoorInfo(
         if (facts.isNotEmpty()) {
             Text(
                 text = facts,
-                color = BenflixColors.Soft,
-                fontSize = BenflixType.body,
+                // Finish: facts are a step smaller and quieter than the story, so the name leads
+                color = if (GlowfinTheme.calm) BenflixColors.Muted else BenflixColors.Soft,
+                fontSize = BenflixType.small,
                 fontWeight = FontWeight.Normal,
                 style = LocalTextStyle.current.copy(shadow = edge),
                 maxLines = 1,
@@ -461,7 +462,7 @@ internal fun DoorTag(
             text = text,
             color = words,
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -747,8 +748,8 @@ private fun CoverWords(
         if (words.facts.isNotBlank()) {
             Text(
                 text = words.facts,
-                color = if (calm) BenflixColors.Soft else BenflixColors.Text,
-                fontSize = BenflixType.body,
+                color = if (calm) BenflixColors.Muted else BenflixColors.Text,
+                fontSize = if (calm) BenflixType.small else BenflixType.body,
                 fontWeight = factWeight,
                 style = LocalTextStyle.current.copy(shadow = SOFT_EDGE),
                 maxLines = 1,

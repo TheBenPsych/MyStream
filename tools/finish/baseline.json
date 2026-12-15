@@ -200,6 +200,34 @@
    "corner": 1,
    "text size": 4
   },
+  "games/GameDetails.kt": {
+   "colour": 20
+  },
+  "games/GameInfoPage.kt": {
+   "see-through white": 3,
+   "speed": 2
+  },
+  "games/GameRows.kt": {
+   "colour": 4
+  },
+  "games/GameTiles.kt": {
+   "colour": 1,
+   "see-through white": 1
+  },
+  "games/GamesLeaderboards.kt": {
+   "colour": 16,
+   "corner": 1,
+   "see-through white": 4
+  },
+  "games/GamesPage.kt": {
+   "colour": 2
+  },
+  "games/GamesTopArea.kt": {
+   "text size": 1
+  },
+  "games/QuickJoinUi.kt": {
+   "corner": 2
+  },
   "main/Bedtime.kt": {
    "colour": 19,
    "corner": 1
@@ -344,7 +372,7 @@
   },
   "nav/PageHeader.kt": {
    "colour": 1,
-   "text size": 3
+   "text size": 2
   },
   "nav/PhoneBar.kt": {
    "corner": 2,

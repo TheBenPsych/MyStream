@@ -124,7 +124,7 @@ fun MePage(modifier: Modifier = Modifier) {
                     text = model.user.name.orEmpty(),
                     color = Glowfin.Text,
                     fontFamily = GlowfinDisplayFont,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = if (wide) 34.sp else 24.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -216,7 +216,7 @@ private fun MeTile(
                     text = item.title,
                     color = if (admin) GlowfinAdminYellow else Glowfin.Text,
                     fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -228,7 +228,7 @@ private fun MeTile(
                         text = it,
                         color = Glowfin.Ink,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         modifier =
                             Modifier
@@ -326,7 +326,7 @@ private fun MePill(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
         ) {
             BenflixIconImage(icon, color = if (quiet) Glowfin.Dim else Glowfin.Text, size = 16.dp)
-            Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }

@@ -185,7 +185,7 @@ fun NextSeasonAsk(
             Text(
                 text = "New episode ${airDayWords(date)}",
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 color = Color(0xFF46D369),
             )
         }

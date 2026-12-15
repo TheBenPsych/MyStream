@@ -88,7 +88,7 @@ internal fun Badge(
         Text(
             text = text,
             fontSize = BenflixType.tag,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

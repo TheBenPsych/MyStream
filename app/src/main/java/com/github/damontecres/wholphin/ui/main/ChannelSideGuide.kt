@@ -127,7 +127,7 @@ private fun SideGuideContent(
         Text(
             "Guide",
             fontFamily = GlowfinDisplayFont,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = BenflixType.rowName,
             color = Glowfin.Text,
         )

@@ -54,7 +54,7 @@ fun SkipSegmentButton(
     ) {
         Text(
             text = stringResource(type.skipStringRes),
-            fontSize = BenflixType.lead,
+            fontSize = BenflixType.Before.lead,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
         )

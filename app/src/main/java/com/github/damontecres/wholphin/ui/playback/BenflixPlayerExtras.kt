@@ -177,9 +177,9 @@ fun PlayerNoticeCard(
                 .background(Color(0xF0141418), BenflixShapes.Panel)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Text(text = notice.title, fontSize = BenflixType.lead, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(text = notice.title, fontSize = BenflixType.Before.lead, fontWeight = FontWeight.Bold, color = Color.White)
         notice.message?.let {
-            Text(text = it, fontSize = BenflixType.small, color = BenflixColors.Soft, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(text = it, fontSize = BenflixType.Before.small, color = BenflixColors.Soft, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         if (notice.actions.isNotEmpty()) {
             FlowRow(
@@ -228,13 +228,13 @@ fun ShowDoneCard(
         ) {
             Text(
                 text = if (done.caughtUp) "YOU'RE ALL CAUGHT UP ON" else "YOU FINISHED",
-                fontSize = BenflixType.small,
+                fontSize = BenflixType.Before.small,
                 fontWeight = FontWeight.Bold,
                 color = BenflixRed,
             )
             Text(
                 text = done.series.name ?: "the show",
-                fontSize = if (isTv) BenflixType.pageTitle else BenflixType.rowName,
+                fontSize = if (isTv) BenflixType.pageTitle else BenflixType.Before.rowName,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 2,

@@ -144,7 +144,7 @@ fun TitleReviewsRow(
                         text = reviewHead(r),
                         color = BenflixColors.Text,
                         fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

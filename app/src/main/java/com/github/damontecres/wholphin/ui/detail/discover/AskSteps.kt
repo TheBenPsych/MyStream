@@ -65,7 +65,7 @@ fun AskStepsBlock(
             text = "What happens next",
             color = BenflixColors.Text,
             fontSize = BenflixType.lead,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
         )
         if (isTv) {
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -134,7 +134,7 @@ fun AskStepsLine(
                         text = (index + 1).toString(),
                         color = if (lit) Glowfin.Ink else BenflixColors.Soft,
                         fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
                 Text(
@@ -178,7 +178,7 @@ private fun AskStep(
                 text = number.toString(),
                 color = if (lit) Glowfin.Ink else BenflixColors.Soft,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -186,7 +186,7 @@ private fun AskStep(
                 text = name,
                 color = if (now) BenflixColors.Text else BenflixColors.Soft,
                 fontSize = BenflixType.body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
             )
             Text(
                 text = line,

@@ -66,10 +66,10 @@ private fun DoorHeading(
             text = door.title,
             color = BenflixColors.Text,
             fontSize = BenflixType.rowName,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
         )
         if (note != null) {
-            Text(text = note, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.SemiBold)
+            Text(text = note, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
         }
     }
 }

@@ -784,7 +784,7 @@ private fun SongName(
             color = BenflixColors.Text,
             fontSize = 34.sp,
             lineHeight = 38.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             textAlign = if (center) TextAlign.Center else TextAlign.Start,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
