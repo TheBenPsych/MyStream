@@ -336,6 +336,7 @@ class DoorViewModel
             loadJob?.cancel()
             loadJob =
                 viewModelScope.launchIO {
+                    val loadStartedAt = System.currentTimeMillis()
                     if (_state.value.rows.isEmpty()) {
                         val saved =
                             memory[snapKey]
@@ -359,8 +360,12 @@ class DoorViewModel
                             return@launchIO
                         }
                     }
-                    // Nothing at all and no libraries means the server couldn't be reached: say so, and try again next time
-                    val offline = _state.value.rows.isEmpty() && libraries().isEmpty()
+                    // Nothing at all and no libraries means the server couldn't be reached: say so, and try again next time.
+                    // The same when nothing came back and a row failed along the way (seen on the robot's TV pictures,
+                    // 2026-12-15: an empty Shows page beside a show in Keep watching): that isn't an empty library.
+                    val offline =
+                        _state.value.rows.isEmpty() &&
+                            (libraries().isEmpty() || data.lastRowFailureAt >= loadStartedAt)
                     loadedAt = if (offline) 0L else System.currentTimeMillis()
                     _state.update { it.copy(loaded = true, offline = offline, pending = emptySet()) }
                     if (!offline) save(snapKey)

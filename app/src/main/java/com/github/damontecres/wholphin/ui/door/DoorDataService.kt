@@ -1222,8 +1222,17 @@ class DoorDataService
                 throw ex
             } catch (ex: Exception) {
                 Timber.w(ex, "Door row failed")
+                lastRowFailureAt = System.currentTimeMillis()
                 emptyList()
             }
+
+        /**
+         * When a row last failed to load (not "came back empty"). A page whose rows all came back with nothing
+         * reads this, so it says the server couldn't be reached instead of "Nothing in Shows yet".
+         */
+        @Volatile
+        var lastRowFailureAt = 0L
+            private set
 
         companion object {
             const val ROW = 20
