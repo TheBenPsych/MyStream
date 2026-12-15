@@ -229,6 +229,11 @@ class GameActivity : ComponentActivity() {
         isTv = isTvDevice(this)
         if (!isTv) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Asks the TV for its game picture mode while a game is on screen (Android 11+, TVs that have one):
+        // the TV skips its picture smoothing, which is often the biggest part of button delay
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            runCatching { window.setPreferMinimalPostProcessing(true) }
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
