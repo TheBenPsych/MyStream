@@ -434,7 +434,7 @@ PAGES.livetv = (el) => {
 
 // ---------- Book lists: the free NYT key and Hardcover token for Requests > Books ----------
 PAGES.booklists = (el) => {
-  el.innerHTML = `<p class="sub">These two free keys fill Requests &gt; Books: NYT best sellers and Book of the week (NYT), and Top 10 books right now, Next in your series, scores and reader quotes (Hardcover). Tower tries each one straight away and gathers the lists once a day. The keys stay on Tower.</p><div id="bl">${loading()}</div>`;
+  el.innerHTML = `<p class="sub">These free keys fill Requests &gt; Books: NYT best sellers and Book of the week (NYT), and Top 10 books right now, Next in your series, scores and reader quotes (Hardcover). Tower tries each one straight away and gathers the lists once a day. The keys stay on Tower.</p><div id="bl">${loading()}</div>`;
   const draw = (s) => {
     if (current !== "booklists") return;
     const one = (k, name, what, link) => {
@@ -446,6 +446,8 @@ PAGES.booklists = (el) => {
         <button class="btn small white" data-save="${k}">Save</button>${v.set ? `<button class="btn small" data-clear="${k}">Remove</button>` : ""}</div></div></div>`;
     };
     const c = s.counts || {};
+    const m = s.mal || {};
+    const malState = !m.set ? ["Not added yet", "check"] : m.ok === false ? ["Not working", "bad"] : ["Working", "ok"];
     $("#bl").innerHTML = `<div class="list">
       ${one("nyt", "NYT Books key", "NYT best sellers (Fiction, Nonfiction, audiobooks) and Book of the week.", "https://developer.nytimes.com/get-started")}
       ${one("hardcover", "Hardcover token", "Top 10 books right now, Next in your series, scores and reader quotes.", "https://hardcover.app/account/api")}
@@ -453,6 +455,10 @@ PAGES.booklists = (el) => {
         <div class="s">"What people said": two short reviews on movie and show pages. Either the "API Key" or the long "API Read Access Token" works. <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Get one</a></div>
         <div class="row" style="margin-top:8px;gap:8px"><input class="field" id="rvKey" type="password" autocomplete="off" placeholder="${s.reviews ? "Paste a new one to change it" : "Paste it here"}" style="max-width:420px">
         <button class="btn small white" id="rvSave">Save</button>${s.reviews ? `<button class="btn small" id="rvClear">Remove</button>` : ""}</div></div></div>
+      <div class="item"><div class="grow"><div class="t">MyAnimeList Client ID <span class="word-${malState[1]}">${malState[0]}</span></div>
+        <div class="s">${esc(m.ok === false && m.problem ? m.problem : "Anime and manga scores, covers, Top 10 and Requests rows from MyAnimeList's own site whenever Jikan can't be reached." + (m.jikanOut ? " Jikan can't be reached right now" + (m.jikanOutSince ? " (since " + B.when(new Date(m.jikanOutSince * 1000).toISOString()) + ")" : "") + "." : ""))} <a href="https://myanimelist.net/apiconfig" target="_blank" rel="noopener">Get one</a></div>
+        <div class="row" style="margin-top:8px;gap:8px"><input class="field" id="malKey" type="password" autocomplete="off" placeholder="${m.set ? "Paste a new one to change it" : "Paste the Client ID here"}" style="max-width:420px">
+        <button class="btn small white" id="malSave">Save</button>${m.set ? `<button class="btn small" id="malClear">Remove</button>` : ""}</div></div></div>
       <div class="item"><div class="grow"><div class="t">Last gathered</div><div class="s">${s.gatheredAt ? esc(B.when(new Date(s.gatheredAt * 1000).toISOString())) + ` · ${c.nytFiction || 0} NYT fiction, ${c.top10 || 0} Hardcover trending, ${c.trending || 0} Open Library trending` : "Not yet"}</div></div>
         <div class="acts"><button class="btn small" id="blGather">Gather now</button></div></div>
     </div>`;
@@ -462,7 +468,7 @@ PAGES.booklists = (el) => {
         const v = b.dataset.save ? el.querySelector(`[data-key="${k}"]`).value.trim() : "";
         if (b.dataset.save && !v) return "Paste it in the box first.";
         const r = await call("POST", "api/books/lists/keys", { [k]: v });
-        draw(Object.assign(r, { reviews: s.reviews }));
+        draw(Object.assign(r, { reviews: s.reviews, mal: s.mal }));
         return r.message;
       });
     });
@@ -473,11 +479,20 @@ PAGES.booklists = (el) => {
       draw(Object.assign({}, s, { reviews: r.set }));
       return r.set ? "Saved. Reviews show on title pages now." : "Removed.";
     });
+    const saveMal = (b, clear) => B.busy(b, async () => {
+      const v = clear ? "" : $("#malKey").value.trim();
+      if (!clear && !v) return "Paste it in the box first.";
+      const r = await call("POST", "api/anime/mal-key", { clientId: v });
+      draw(Object.assign({}, s, { mal: r }));
+      return r.message;
+    });
+    $("#malSave").onclick = (e) => saveMal(e.target, false);
+    if ($("#malClear")) $("#malClear").onclick = (e) => saveMal(e.target, true);
     $("#rvSave").onclick = (e) => saveReviews(e.target, false);
     if ($("#rvClear")) $("#rvClear").onclick = (e) => saveReviews(e.target, true);
     $("#blGather").onclick = (e) => B.busy(e.target, async () => (await call("POST", "api/books/lists/gather")).message);
   };
-  Promise.all([call("GET", "api/books/lists/keys"), call("GET", "api/reviews/key").catch(() => ({}))]).then(([k, r]) => draw(Object.assign(k, { reviews: !!r.set }))).catch((err) => { $("#bl").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; });
+  Promise.all([call("GET", "api/books/lists/keys"), call("GET", "api/reviews/key").catch(() => ({})), call("GET", "api/anime/mal-key").catch(() => ({}))]).then(([k, r, mal]) => draw(Object.assign(k, { reviews: !!r.set, mal }))).catch((err) => { $("#bl").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; });
 };
 
 // ---------- Kids ratings: kids-looking titles with no rating (Redesign 2, section 11) ----------

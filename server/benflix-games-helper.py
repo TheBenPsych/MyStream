@@ -49,6 +49,11 @@ try:  # Server > Health's outside-sources card (Backups F11, Ben 2026-12-08)
 except ImportError:  # the hourly self-update hasn't copied it yet
     _sources = None
 
+try:  # MyAnimeList: Jikan first, the official MyAnimeList site when Jikan can't be reached (benflix_mal.py, 2026-12-15)
+    import benflix_mal as _mal
+except ImportError:  # pragma: no cover
+    _mal = None
+
 try:  # Free Live TV channels for Jellyfin, checked nightly (benflix_livetv.py next to this file)
     import benflix_livetv as livetv
 except ImportError:
@@ -1929,6 +1934,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, asks_route(method, path, token, user_id, is_admin, is_kids, self.read_json))
             if path == "/api/reviews" or path == "/api/reviews/key":
                 return self.send(200, reviews_route(method, path, query, is_admin, is_kids, self.read_json))
+            if path == "/api/anime/mal-key":
+                # Ben 2026-12-15: the free MyAnimeList Client ID, used when Jikan can't be reached (Ben only)
+                if not is_admin:
+                    raise HelperError(403, "Only Ben can do that.")
+                if _mal is None:
+                    raise HelperError(503, "Run the Glowfin setup command again first.")
+                if method == "POST":
+                    out = _mal.set_client_id((self.read_json() or {}).get("clientId"))
+                    if out.get("ok"):
+                        _mal_fill_wake.set()
+                        _anime_lists_wake.set()
+                    return self.send(200, out)
+                return self.send(200, _mal.status())
             if method == "GET" and path == "/api/activity":
                 # Server, Activity: hours watched by each person, most watched, busiest times (Ben only)
                 if not is_admin:
@@ -2437,6 +2455,28 @@ def _anime_site_check(site):
         raise AnimeSiteResting(site)
 
 
+def _jikan_body(path, timeout=20):
+    """Jikan's whole answer for path. Ben 2026-12-15 (Fix list: thousands of "Network unreachable" a week): when Jikan
+    can't be reached Tower stops asking it for a while, and the official MyAnimeList site answers instead once its
+    Client ID is saved (benflix_mal.py). Raises AnimeSiteResting when neither can answer now."""
+    if _mal is None:
+        _anime_site_check("jikan")
+        _jikan_turn()
+        req = urllib.request.Request("https://api.jikan.moe/v4/" + path, headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.load(r) or {}
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                _anime_site_rest("jikan", e)
+            raise
+    try:
+        return _mal.get(path, timeout)
+    except _mal.Resting as e:
+        _anime_rest["jikan"] = max(_anime_rest["jikan"], min(_mal.rest_until(), time.time() + 600))
+        raise AnimeSiteResting("jikan") from e
+
+
 def _jikan_turn():
     """Every Jikan question Tower asks (scores, Top 10, Requests rows) takes its turn, a little over a second apart,
     so together they stay under MyAnimeList's limit"""
@@ -2461,20 +2501,11 @@ def _mal_age(text):
 def _jikan_mal_score(mal_id, kind="anime"):
     """(score 0-10 or None, cover url or None, age rating or None) from Jikan; (None, None, None) when MyAnimeList
     doesn't have it; raises when Jikan can't answer now"""
-    req = urllib.request.Request(
-        f"https://api.jikan.moe/v4/{kind}/{int(mal_id)}",
-        headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
-    )
-    _anime_site_check("jikan")
-    _jikan_turn()
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            data = (json.load(r) or {}).get("data") or {}
+        data = (_jikan_body(f"{kind}/{int(mal_id)}") or {}).get("data") or {}
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None, None, None
-        if e.code == 429:
-            _anime_site_rest("jikan", e)
         raise
     s = data.get("score")
     jpg = (data.get("images") or {}).get("jpg") or {}
@@ -2729,7 +2760,8 @@ def anime_extras_get(query):
             if _sources is not None:
                 _sources.note("mal", True)
         except Exception as e:  # noqa: BLE001 - MyAnimeList out of reach: AniList's cast stays
-            _quiet.noted("helper:anime_extras_mal", e)
+            if not isinstance(e, AnimeSiteResting):  # out of reach is already on the Outside sites card
+                _quiet.noted("helper:anime_extras_mal", e)
             if _sources is not None:
                 _sources.note("mal", False, repr(e))
     if media is None:
@@ -2916,27 +2948,12 @@ _anime_top_wake = threading.Event()
 
 
 def _jikan_list(path):
-    req = urllib.request.Request(
-        "https://api.jikan.moe/v4/" + path,
-        headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
-    )
-    _anime_site_check("jikan")
-    _jikan_turn()
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            got = (json.load(r) or {}).get("data") or []
+        got = (_jikan_body(path) or {}).get("data") or []
     except urllib.error.HTTPError as e:
-        if e.code == 429:
-            _anime_site_rest("jikan", e)
-        elif e.code >= 500 and _sources is not None:
+        if e.code >= 500 and _sources is not None:
             _sources.note("mal", False, f"MyAnimeList answered {e.code}")
         raise
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        if _sources is not None:
-            _sources.note("mal", False, repr(e))
-        raise
-    if _sources is not None:
-        _sources.note("mal", True)
     return got
 
 
@@ -2958,7 +2975,8 @@ def _anime_top_from_mal():
         try:
             season += _jikan_list(f"seasons/now?sfw=true&limit=25&page={page}")
         except Exception as e:  # noqa: BLE001
-            _quiet.noted("helper:anime_top_season", e)
+            if not isinstance(e, AnimeSiteResting):
+                _quiet.noted("helper:anime_top_season", e)
             break
         time.sleep(MAL_FILL_GAP_S)
     add(sorted(season, key=lambda x: -(x.get("members") or 0)), "season")
@@ -2966,7 +2984,8 @@ def _anime_top_from_mal():
         try:
             add(_jikan_list(f"top/anime?sfw=true&limit=25&page={page}"), "all")
         except Exception as e:  # noqa: BLE001
-            _quiet.noted("helper:anime_top_all", e)
+            if not isinstance(e, AnimeSiteResting):
+                _quiet.noted("helper:anime_top_all", e)
             break
         time.sleep(MAL_FILL_GAP_S)
     return out
@@ -2990,6 +3009,8 @@ def _anime_top_refresh():
     items, src = [], "mal"
     try:
         found = _anime_top_from_mal()
+    except AnimeSiteResting:  # MyAnimeList can't answer now (out of reach or resting): AniList's Top 10 this time
+        found = []
     except Exception as e:  # noqa: BLE001
         _quiet.noted("helper:anime_top_mal", e)
         found = []
@@ -3118,21 +3139,11 @@ def _jikan_pages(path, pages):
     out = []
     for page in range(1, pages + 1):
         sep = "&" if "?" in path else "?"
-        req = urllib.request.Request(
-            "https://api.jikan.moe/v4/" + path + sep + f"sfw=true&limit=25&page={page}",
-            headers={"Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
-        )
         for attempt in range(2):
-            _anime_site_check("jikan")
-            _jikan_turn()
             try:
-                with urllib.request.urlopen(req, timeout=25) as r:
-                    body = json.load(r) or {}
+                body = _jikan_body(path + sep + f"sfw=true&limit=25&page={page}", timeout=25)
                 break
             except urllib.error.HTTPError as e:
-                if e.code == 429:
-                    _anime_site_rest("jikan", e)
-                    raise
                 if e.code in (500, 502, 503, 504) and attempt < 1:  # MyAnimeList was slow: once more
                     time.sleep(5)
                     continue

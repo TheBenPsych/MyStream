@@ -47,6 +47,11 @@ except ImportError:  # the setup command hasn't copied it to Tower yet
     class _quiet:  # noqa: N801
         noted = staticmethod(lambda where, err=None: None)
 
+try:  # MyAnimeList: Jikan first, the official MyAnimeList site when Jikan can't be reached (2026-12-15)
+    import benflix_mal as _mal
+except ImportError:
+    _mal = None
+
 LISTS_URL = "https://raw.githubusercontent.com/Anime-Lists/anime-lists/master/anime-list-master.xml"
 IDS_URL = "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json"
 ANILIST_URL = "https://graphql.anilist.co"
@@ -1570,7 +1575,16 @@ _mal_walks = {}  # MAL root -> thread walking it right now
 
 
 def _jikan(path):
-    """One Jikan answer, or None when MAL has no such entry. Spaced to stay under Jikan's 60 a minute."""
+    """One Jikan answer, or None when MAL has no such entry. Spaced to stay under Jikan's 60 a minute.
+    Ben 2026-12-15: through benflix_mal.py when it's there, so a Jikan that can't be reached is left alone for a while
+    and the official MyAnimeList site answers instead (raises when neither can: AniList answers then)."""
+    if _mal is not None:
+        try:
+            return _mal.get(path.lstrip("/"), 20)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            raise
     for attempt in range(3):
         with _jikan_gate:
             wait = 1.05 - (time.time() - _jikan_last[0])

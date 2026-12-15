@@ -3719,6 +3719,36 @@ def _slsk_file(c):
     return max(found, key=os.path.getmtime) if found else None
 
 
+_SLSK_LEFTOVERS = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".nfo", ".m3u", ".m3u8", ".txt", ".log", ".cue", ".sfv", ".md5",
+                   ".db", ".ini", ".url", ".accurip", ".pdf")
+
+
+def _slsk_tidy_folder(folder):
+    """After a Soulseek song is moved out: its slskd folder goes once no songs are left in it (Ben 2026-12-15 Fix list:
+    "Directory not empty" again and again). Other songs of the same album often land there a few minutes apart, so a
+    folder with songs still in it is simply left for the last one; pictures, lists and notes don't keep it there."""
+    folder = os.path.abspath(folder)
+    top = os.path.abspath(SLSKD_DIR)
+    if folder == top or not folder.startswith(top + os.sep):
+        return
+    try:
+        left = os.listdir(folder)
+    except OSError:
+        return
+    if any(os.path.isdir(os.path.join(folder, n)) for n in left):
+        return
+    if not all(n.lower().endswith(_SLSK_LEFTOVERS) or n.lower() in (".ds_store", "thumbs.db") for n in left):
+        return  # songs still to come in (or still to be tidied): the last one takes the folder away
+    for n in left:
+        _quiet_remove(os.path.join(folder, n))
+    try:
+        os.rmdir(folder)
+    except FileNotFoundError:
+        pass
+    except OSError as _qe:
+        _quiet.noted("music:_slsk_tidy_folder", _qe)
+
+
 def _slsk_finish(r, c):
     path = _slsk_file(c)
     if not path:
@@ -3753,11 +3783,7 @@ def _slsk_finish(r, c):
         _quiet_remove(path)
     else:
         _move(path, dest)
-    if os.path.abspath(folder) != os.path.abspath(SLSKD_DIR):
-        try:
-            os.rmdir(folder)  # Only when it's empty now
-        except OSError as _qe:
-            _quiet.noted("music:_slsk_finish", _qe)
+    _slsk_tidy_folder(folder)
     _cover(os.path.dirname(dest), r.get("cover_big"))
     _tell_jellyfin([dest])
     _slsk_cancel(c)  # Takes the finished download off slskd's list
@@ -6810,11 +6836,7 @@ def _trying_arrived(r, c, path):
         _quiet_remove(path)
     else:
         _move(path, dest)
-    if os.path.abspath(folder) != os.path.abspath(SLSKD_DIR):
-        try:
-            os.rmdir(folder)
-        except OSError as _qe:
-            _quiet.noted("music:_trying_arrived", _qe)
+    _slsk_tidy_folder(folder)
     if not os.path.isfile(os.path.join(os.path.dirname(dest), "cover.jpg")):
         _cover(os.path.dirname(dest), r.get("cover_big") or r.get("cover"))
     t["chorus"] = _chorus(dest)
