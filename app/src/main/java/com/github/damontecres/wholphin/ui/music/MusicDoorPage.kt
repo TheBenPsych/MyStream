@@ -371,7 +371,14 @@ fun MusicDoorPage(
                 // Ben 2026-11-21: like Movies, Shows and Books on TV, the row you move to jumps up whole (name and
                 // all) right under the top area, so its name is never cut off. Rows still slide sideways as before.
                 val defaultSpec = LocalBringIntoViewSpec.current
-                val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
+                // Seen on the robot's TV pictures (2026-12-15): the jump went 4 dp too far, into the list's own top
+                // padding. The row you were on then counted as "partly under the top" and was hidden, so Music opened
+                // with its first row blank. Rows now stop on the line just under that padding.
+                val listTop = if (wide) 4.dp else 10.dp
+                val listTopPx = with(LocalDensity.current) { listTop.toPx() }
+                val toTop = remember(listTopPx) { ScrollToTopBringIntoViewSpec(listTopPx) }
+                // The row the remote is on: whatever the scrolling does, that one always stays drawn
+                var litRow by remember { mutableStateOf<String?>(null) }
                 CompositionLocalProvider(
                     LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec,
                     // Glowfin new look: cover art only in the rows (the top says what the card is)
@@ -379,7 +386,7 @@ fun MusicDoorPage(
                 ) {
                     LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(top = if (wide) 4.dp else 10.dp, bottom = 48.dp),
+                        contentPadding = PaddingValues(top = listTop, bottom = 48.dp),
                         verticalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 20.dp),
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     ) {
@@ -391,6 +398,7 @@ fun MusicDoorPage(
                                     val underTop by remember(row.key) {
                                         derivedStateOf {
                                             isTv &&
+                                                litRow != row.key &&
                                                 (
                                                     listState.layoutInfo.visibleItemsInfo
                                                         .firstOrNull { it.key == row.key }
@@ -424,6 +432,7 @@ fun MusicDoorPage(
                                                         viewModel.lastRow = rowIndex
                                                         viewModel.lastRowKey = row.key
                                                         viewModel.lastIndex = i
+                                                        litRow = row.key
                                                         lit.value = tile
                                                         frame.atTop = rowIndex == 0 && i == 0
                                                     },

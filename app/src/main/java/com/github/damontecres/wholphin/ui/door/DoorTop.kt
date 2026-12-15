@@ -77,6 +77,7 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.rememberCalmWashOn
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -696,12 +697,15 @@ internal fun <T> CoverDoorTop(
         }
         val coverHeight = (height - overlap - COVER_TOP - COVER_BOTTOM).coerceAtLeast(60.dp)
         val coverWidth = if (showCover) coverHeight * coverRatio else 0.dp
+        // Seen on the robot's TV pictures (2026-12-15): on a TV the cover ran 32 dp past the clock, into the edge
+        // older TVs cut off. It ends on the same right line as the clock now.
+        val coverEnd = if (rememberIsTv()) BenflixSpace.tvOuterEdge else edge
         // The cover on the right, whole and sharp, like an album standing on a shelf
         if (showCover) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = overlap + COVER_TOP, end = edge)
+                    .padding(top = overlap + COVER_TOP, end = coverEnd)
                     .height(coverHeight)
                     .aspectRatio(coverRatio)
                     .then(if (calm) Modifier.clip(BenflixShapes.Card) else Modifier.shadow(18.dp, BenflixShapes.Card)),
@@ -711,7 +715,7 @@ internal fun <T> CoverDoorTop(
                 }
             }
         }
-        val room = (maxWidth - coverWidth - edge * 2 - 32.dp).coerceAtLeast(200.dp)
+        val room = (maxWidth - coverWidth - edge - coverEnd - 32.dp).coerceAtLeast(200.dp)
         CoverWords(
             words,
             // Calm W1/U7: the short strips with no corner cover keep the story to one line

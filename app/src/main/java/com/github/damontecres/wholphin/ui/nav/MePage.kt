@@ -41,6 +41,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.preferences.GlowfinAdminYellow
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
@@ -102,7 +103,14 @@ fun MePage(modifier: Modifier = Modifier) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = if (wide) 32.dp else 0.dp,
+                    start =
+                        if (tv) {
+                            BenflixSpace.tvEdge
+                        } else if (wide) {
+                            32.dp
+                        } else {
+                            0.dp
+                        },
                     end = if (wide) 40.dp else 8.dp,
                     top = if (wide) 8.dp else 12.dp,
                     bottom = 32.dp,

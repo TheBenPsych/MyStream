@@ -1089,7 +1089,7 @@ fun NavDrawer(
                                             .weight(1f)
                                             .focusRequester(pageEntry)
                                             .padding(
-                                                start = pageStart(destination),
+                                                start = pageStart(destination, isTv),
                                                 end = if (destination.fullBleed()) 0.dp else 16.dp,
                                             ),
                                 )
@@ -1110,7 +1110,7 @@ fun NavDrawer(
                                     .fillMaxWidth()
                                     .weight(1f)
                                     .padding(
-                                        start = pageStart(destination),
+                                        start = pageStart(destination, isTv),
                                         end = if (destination.fullBleed()) 0.dp else 16.dp,
                                     ),
                         )
@@ -1154,4 +1154,20 @@ private val PAGE_START = 24.dp
  * Ben 2026-11-21: Requests has its own 16 side margin on every tab, so with [PAGE_START] on top it sat well
  * right of Movies and Shows. It starts right at the rail now and lines up with them.
  */
-private fun pageStart(destination: Destination) = if (destination.fullBleed() || destination is Destination.Requests) 0.dp else PAGE_START
+private fun pageStart(
+    destination: Destination,
+    isTv: Boolean,
+) = when {
+    destination.fullBleed() || destination is Destination.Requests -> 0.dp
+
+    // Seen on the robot's TV pictures (2026-12-15): Settings, Help and Me set their own left edge, and with
+    // [PAGE_START] on top their words sat 24 to 40 dp right of the left line every other page keeps
+    isTv && destination.setsOwnLeftLine() -> 0.dp
+
+    else -> PAGE_START
+}
+
+private fun Destination.setsOwnLeftLine() =
+    this is Destination.Me ||
+        this is Destination.UpdateApp ||
+        (this is Destination.Settings && screen == PreferenceScreenOption.BASIC)
