@@ -732,6 +732,21 @@ private fun SearchRow(
     // Back from a title: land on the same card again (it waits a moment for the row to be drawn)
     val restore = remember { FocusRequester() }
     val restoreHere = restoreKey != null && few.any { it.key == restoreKey }
+    // Rows started part way across (Ben 2026-12-15): when cards join in FRONT of a row (things to ask for mixed into
+    // Best matches, a closer name while typing), the list held on to the card it was showing and slid along with it.
+    // A row you haven't moved along yourself goes back to its start whenever its first card changes.
+    val moved = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.LaunchedEffect(rowState) {
+        androidx.compose.runtime
+            .snapshotFlow { rowState.isScrollInProgress }
+            .collect { if (it) moved[0] = true }
+    }
+    val firstKey = few.firstOrNull()?.key
+    val firstWas = remember { arrayOf(firstKey) }
+    if (firstWas[0] != firstKey) {
+        firstWas[0] = firstKey
+        if (!moved[0] && !restoreHere) rowState.requestScrollToItem(0)
+    }
     androidx.compose.runtime.LaunchedEffect(restoreHere) {
         if (!restoreHere) return@LaunchedEffect
         // Steady Search: a card further along the row is scrolled to first, so it's there to land on
