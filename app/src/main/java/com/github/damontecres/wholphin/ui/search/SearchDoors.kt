@@ -68,6 +68,7 @@ import com.github.damontecres.wholphin.ui.music.musicCover
 import com.github.damontecres.wholphin.ui.nav.playButtonPlays
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
@@ -705,8 +706,11 @@ internal fun SearchPopularRow(
 /** "Music, Books and Games" */
 private fun List<String>.joinToSentence(): String = if (size <= 1) joinToString("") else dropLast(1).joinToString(", ") + " and " + last()
 
-/** Space before the rows start: TV sits beside the side menu, phones keep a normal gutter */
-private fun edge(isTv: Boolean) = if (isTv) 4.dp else 16.dp
+/**
+ * Space before the rows start: TV sits beside the side menu, phones keep a normal gutter.
+ * Finish F3: on TV the rows start on the same left line as the search box above them (they sat 12 to its left).
+ */
+private fun edge(isTv: Boolean) = if (isTv) BenflixSpace.tvEdge else 16.dp
 
 /**
  * One row, like a Home row: the kind's colour line, name and count, then its cards side by side. TV shows up to

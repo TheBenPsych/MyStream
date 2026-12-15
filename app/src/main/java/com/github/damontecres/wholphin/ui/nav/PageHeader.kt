@@ -348,5 +348,5 @@ fun BenflixPhonePageHeader(
     }
 }
 
-/** The header starts this far right of the rail */
-private val HEADER_START = 28.dp
+/** The header starts this far right of the rail. Finish F3: on the page's one left line (it sat 12 further in). */
+private val HEADER_START = BenflixSpace.tvEdge

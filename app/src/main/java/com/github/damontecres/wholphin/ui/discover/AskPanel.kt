@@ -1,7 +1,6 @@
 package com.github.damontecres.wholphin.ui.discover
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +46,7 @@ import com.github.damontecres.wholphin.ui.detail.discover.AskStepsLine
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.preferences.GlowfinSettingRow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
@@ -178,7 +178,7 @@ fun SeasonAskPanel(
     LaunchedEffect(shown) { if (shown) first.tryRequestFocus() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-            AnimatedVisibility(visible = shown, enter = slideInHorizontally(tween(220)) { it }) {
+            AnimatedVisibility(visible = shown, enter = slideInHorizontally(BenflixMotion.enter()) { it }) {
                 Column(
                     modifier =
                         Modifier

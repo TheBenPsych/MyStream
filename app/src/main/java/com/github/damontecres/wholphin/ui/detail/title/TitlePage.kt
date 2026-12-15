@@ -835,6 +835,8 @@ internal fun BoxScope.TitlePictureView(
                     erase,
                 ),
             )
+            // Finish F2: the same dark band along the top as the browsing pages, so the clock reads on any art
+            if (wide) Box(Modifier.fillMaxSize().background(BenflixShade.topBand()))
             return
         }
         Box(

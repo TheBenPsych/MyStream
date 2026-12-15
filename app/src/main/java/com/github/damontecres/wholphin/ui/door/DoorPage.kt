@@ -957,8 +957,8 @@ private const val TOP_SHARE = 0.52f
 private const val REST_DELAY_MS = 350L
 
 /** Calm D4: how much the rows you're not on are darkened, and their names */
-private const val DIM_POSTERS = .38f
-private const val DIM_NAME = .55f
+private const val DIM_POSTERS = .5f
+private const val DIM_NAME = .5f
 
 /** Home on TV (Ben 2026-11-24, side menu A): the words start near the top and the first row sits right under them */
 private val FREE_WORDS_TOP = 26.dp

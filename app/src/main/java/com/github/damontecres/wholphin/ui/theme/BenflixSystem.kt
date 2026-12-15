@@ -88,8 +88,10 @@ object BenflixShapes {
 
 /** One speed for all movement: arrive in 0.18 s, leave in 0.12 s, same smooth ease */
 object BenflixMotion {
+    /** Finish F7: three speeds for the whole app. Quick (things leaving), normal (things arriving), slow (pictures) */
     const val IN_MS = 180
     const val OUT_MS = 120
+    const val SLOW_MS = 240
     val Ease = CubicBezierEasing(.2f, 0f, 0f, 1f)
 
     /** How everything arrives: 0.18 seconds, smooth ease */
@@ -97,6 +99,9 @@ object BenflixMotion {
 
     /** How everything leaves: 0.12 seconds, same ease */
     fun <T> exit(): FiniteAnimationSpec<T> = tween(OUT_MS, easing = Ease)
+
+    /** How a picture swaps for the next one: 0.24 seconds, same ease */
+    fun <T> slow(): FiniteAnimationSpec<T> = tween(SLOW_MS, easing = Ease)
 }
 
 /**
@@ -106,7 +111,14 @@ object BenflixMotion {
  * because some older TVs cut edges off.
  */
 object BenflixSpace {
+    /**
+     * Finish F3: the one left line. The tucked side menu is 66 wide, so words, row names and the first cover of
+     * every row start 82 from the screen's edge. A highlight around a word may hang left of the line; the word may not.
+     */
     val tvEdge = 16.dp
+
+    /** Finish F3: the top of the screen that older TVs may cut off. The logo and the clock start below it. */
+    val tvSafeTop = 27.dp
     val tvOuterEdge = 48.dp
     val phoneEdge = 16.dp
     val tvRowGap = 30.dp

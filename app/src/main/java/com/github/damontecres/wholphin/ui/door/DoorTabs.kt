@@ -71,7 +71,18 @@ fun DoorTabs(
                     6.dp
                 },
             ),
-        contentPadding = PaddingValues(horizontal = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge),
+        // Finish F3: the calm tabs are plain words, so the first word starts on the page's left line (its
+        // highlight hangs to the left of it). Pill tabs keep the pill itself on the line.
+        contentPadding =
+            PaddingValues(
+                start =
+                    when {
+                        wide && GlowfinTheme.calm -> (BenflixSpace.tvEdge - TAB_PAD).coerceAtLeast(0.dp)
+                        wide -> BenflixSpace.tvEdge
+                        else -> BenflixSpace.phoneEdge
+                    },
+                end = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier

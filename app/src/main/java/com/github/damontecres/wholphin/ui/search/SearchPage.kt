@@ -1038,7 +1038,7 @@ private fun SearchWaitingRows(modifier: Modifier = Modifier) {
         repeat(2) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(start = if (isTv) 4.dp else 16.dp),
+                modifier = Modifier.padding(start = if (isTv) BenflixSpace.tvEdge else 16.dp),
             ) {
                 Box(Modifier.size(width = 120.dp, height = 16.dp).background(BenflixColors.Raised, RoundedCornerShape(6.dp)))
                 Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp)) {

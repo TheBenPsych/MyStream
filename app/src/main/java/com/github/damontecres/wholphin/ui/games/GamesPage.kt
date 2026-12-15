@@ -433,8 +433,8 @@ fun GamesPage(
                         preview = (shown?.takeIf { forYou || it.key == "EMBER" }) ?: first,
                         height = if (calmGames) top + CALM_GAMES_TOP else coverTopHeight(config.screenHeightDp.dp, top),
                         overlap = top,
-                        // (lines up with the tiles under it: the page edge plus the rows' own 8)
-                        edge = if (isTv) BenflixSpace.tvEdge + 8.dp else 16.dp,
+                        // Finish F3: the words start on the same left line as the row names under them
+                        edge = if (isTv) BenflixSpace.tvEdge else 16.dp,
                     )
                 }
                 // Calm W9 Quick Join: on phones, a Join card on top of Games while a TV game waits for players
