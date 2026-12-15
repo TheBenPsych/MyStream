@@ -49,9 +49,11 @@ const val LOGO_CORNER = 0.17f
 
 /**
  * The Glowfin fin mark, [size] wide. Calm logo (Ben 2026-12-02, batch 3b G1): the same fin and colours, drawn
- * crisp with no blurred glow or bright rim, on three clean water lines. At small sizes (the side menu, small
- * logos) it is the fin alone, so it stays sharp instead of turning into a smudge. Both are vector drawings
- * made by tools/brand/calm-logo.js.
+ * crisp with no blurred glow or bright rim, on three clean water lines.
+ *
+ * One logo (polish round 4 L1, Ben 2026-12-15: "Shouldn't our logo always consistently look the same?"): it is
+ * the fin on its water at EVERY size, the side menu and the small logos beside the name included. There is no
+ * "fin alone" drawing any more, so never add one back. A vector drawing made by tools/brand/calm-logo.js.
  */
 @Composable
 fun BenflixMark(
@@ -63,15 +65,12 @@ fun BenflixMark(
         modifier = modifier.size(size),
     ) {
         Image(
-            painter = painterResource(if (size < FIN_ONLY_BELOW) R.drawable.glowfin_fin else R.drawable.glowfin_mark),
+            painter = painterResource(R.drawable.glowfin_mark),
             contentDescription = null,
             modifier = Modifier.size(size),
         )
     }
 }
-
-/** Below this size the logo shows the fin alone, without its water lines */
-private val FIN_ONLY_BELOW = 40.dp
 
 val GlowfinPurple = Color(0xFFA55BE0)
 val GlowfinBlue = Color(0xFF1FA8E6)
