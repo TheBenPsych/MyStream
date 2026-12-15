@@ -29,6 +29,10 @@ jobs:
       uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
     - name: Check every browser link opens a real page
       run: node tools/audit/web_links.js
+    # Glowfin Finish (Ben 2026-12-15): pages take text sizes, corners, colours and speeds from the one
+    # rulebook. This fails when a file types more of its own than it had before (tools/finish/check.py)
+    - name: Check pages take their sizes, corners, colours and speeds from the rulebook
+      run: python3 tools/finish/check.py
     # Tower fetches the browser pages and its helper from main by itself every hour, so simple slips
     # (a file that doesn't parse, a name that was never defined) are caught here first
     - name: Check the browser version, Tower's helper and the computer app for simple mistakes
