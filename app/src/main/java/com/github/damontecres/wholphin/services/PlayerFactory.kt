@@ -38,6 +38,7 @@ import com.github.damontecres.wholphin.preferences.MediaExtensionStatus
 import com.github.damontecres.wholphin.preferences.PlayerBackend
 import com.github.damontecres.wholphin.preferences.get
 import com.github.damontecres.wholphin.services.hilt.AuthOkHttpClient
+import com.github.damontecres.wholphin.ui.playback.StereoMixdown
 import com.github.damontecres.wholphin.util.BitstreamFilter
 import com.github.damontecres.wholphin.util.BitstreamFilteringCodecAdapterFactory
 import com.github.damontecres.wholphin.util.DolbyVisionProfile7Conversion
@@ -391,10 +392,11 @@ class WholphinRenderersFactory(
     ): AudioSink? {
         if (musicTap != null) {
             // The music player: the same sound output, with the music bars listening along the way
+            val surround =
+                com.github.damontecres.wholphin.ui.playback.SurroundPassthrough
+                    .isOn(context)
             val builder =
-                if (com.github.damontecres.wholphin.ui.playback.SurroundPassthrough
-                        .isOn(context)
-                ) {
+                if (surround) {
                     DefaultAudioSink.Builder(context)
                 } else {
                     @Suppress("DEPRECATION")
@@ -403,8 +405,13 @@ class WholphinRenderersFactory(
             return builder
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                .setAudioProcessors(arrayOf(TeeAudioProcessor(musicTap)))
-                .build()
+                .setAudioProcessors(
+                    if (surround) {
+                        arrayOf(TeeAudioProcessor(musicTap))
+                    } else {
+                        arrayOf(StereoMixdown(), TeeAudioProcessor(musicTap))
+                    },
+                ).build()
         }
         if (com.github.damontecres.wholphin.ui.playback.SurroundPassthrough
                 .isOn(context)
@@ -418,6 +425,8 @@ class WholphinRenderersFactory(
             .Builder()
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+            // Surround is mixed to two speakers here, not left to the TV or soundbar
+            .setAudioProcessors(StereoMixdown.processors())
             .build()
     }
 
