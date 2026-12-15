@@ -661,6 +661,11 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
     </div>
     <div class="slim" id="slim">&nbsp;</div>
     <div class="grid-wrap${st.anime === "only" ? " big-cards" : ""}"><div class="grid-body" id="gBody">${B.spinner("wall")}</div><div class="letters hidden" id="letters"></div></div>`;
+  // Polish round 4 L5 (Ben 2026-12-15): when the lit tab already says this page's name ("All movies"), the big name
+  // under it goes, so the page stops saying it three times and the filters sit right under the tabs. (tabH() only
+  // caught a tab whose link was this exact address, and the All movies tab carries extra words in its link.)
+  const litTab = $("#page > .ptabs a.on .lg"), bigName = $("#page > .wrap > .h1");
+  if (litTab && bigName && litTab.textContent.trim().toLowerCase() === title.toLowerCase()) bigName.classList.add("tabh");
   B.wireTop();
   const labels = { all: "Anime: All", only: "Anime only", hide: "Hide anime" };
   const wlabels = { all: "All shows", notstarted: "Not started", watching: "Watching", finished: "Finished" };

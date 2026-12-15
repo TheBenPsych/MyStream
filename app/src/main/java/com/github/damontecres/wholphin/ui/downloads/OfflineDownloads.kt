@@ -121,7 +121,7 @@ fun OfflineDownloadsButton(
             modifier
                 .navigationBarsPadding()
                 .padding(16.dp)
-                .background(Color(0xF22B2B2B), BenflixShapes.Panel)
+                .background(BenflixColors.Raised, BenflixShapes.Panel)
                 .clickable { open = true }
                 .padding(horizontal = 18.dp, vertical = 10.dp),
     ) {
@@ -188,7 +188,7 @@ private fun OfflineDownloads(
                 Text(
                     text = stringResource(R.string.downloads_none),
                     fontSize = BenflixType.body,
-                    color = Color(0xFFB3B3B3),
+                    color = BenflixColors.Muted,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -326,7 +326,7 @@ fun OfflineScreen(
                     text = stringResource(R.string.fa_wifi),
                     fontFamily = FontAwesome,
                     fontSize = 48.sp,
-                    color = Color(0xFF6E737B),
+                    color = BenflixColors.Muted,
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
             } else {
@@ -358,7 +358,7 @@ fun OfflineScreen(
                         stringResource(if (isTv) R.string.offline_body_tv else R.string.offline_body)
                     },
                 fontSize = BenflixType.body,
-                color = if (calm) Color(0xFFC2C5CA) else Color(0xFFB3B3B3),
+                color = if (calm) BenflixColors.Soft else BenflixColors.Muted,
                 textAlign = TextAlign.Center,
             )
             if (!isTv) {
@@ -387,14 +387,14 @@ fun OfflineScreen(
                 Text(
                     text = it,
                     fontSize = BenflixType.small,
-                    color = Color(0xFFFFB4A8),
+                    color = BenflixColors.Problem,
                     textAlign = TextAlign.Center,
                 )
             }
             Text(
                 text = stringResource(if (showDetails) R.string.offline_hide_details else R.string.offline_details),
                 fontSize = BenflixType.small,
-                color = Color(0xFF808080),
+                color = BenflixColors.Muted,
                 modifier =
                     Modifier
                         .padding(top = 8.dp)
@@ -409,7 +409,7 @@ fun OfflineScreen(
                             .distinct()
                             .joinToString("\n"),
                     fontSize = BenflixType.tag,
-                    color = Color(0xFF808080),
+                    color = BenflixColors.Muted,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -473,7 +473,7 @@ private fun OfflineButton(
                 .glowfinButtonBorder(BenflixShapes.Small),
         colors =
             androidx.tv.material3.ButtonDefaults.colors(
-                containerColor = if (primary) BENFLIX_RED else Color(0xFF333333),
+                containerColor = if (primary) BENFLIX_RED else BenflixColors.Raised,
                 contentColor = if (primary) Color(0xFF0B0C10) else Color.White,
                 focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
                 focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,

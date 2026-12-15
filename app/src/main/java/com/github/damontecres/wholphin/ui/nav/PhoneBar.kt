@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -227,7 +226,7 @@ fun PhoneBottomBar(
                     Text(
                         text = tab.label,
                         color = if (on) BenflixColors.Text else Glowfin.Dim,
-                        fontSize = 11.sp,
+                        fontSize = BenflixType.tag,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false,
@@ -290,7 +289,7 @@ private fun SheetRow(
                 Text(
                     text = it,
                     color = BenflixColors.Tray,
-                    fontSize = 11.sp,
+                    fontSize = BenflixType.tag,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier =
@@ -346,7 +345,7 @@ fun PhoneMorePage(
         Text(
             text = "More",
             color = BenflixColors.Text,
-            fontSize = 26.sp,
+            fontSize = BenflixType.pageTitle,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
@@ -364,7 +363,7 @@ fun PhoneMorePage(
                         .padding(horizontal = 14.dp),
             ) {
                 GlowfinIconImage(GlowfinIcon.SEARCH, color = BenflixColors.Soft, size = 17.dp)
-                Text("Search", color = BenflixColors.Soft, fontSize = 15.sp, maxLines = 1)
+                Text("Search", color = BenflixColors.Soft, fontSize = BenflixType.body, maxLines = 1)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -395,7 +394,7 @@ fun PhoneMorePage(
                 Text(
                     text = userName,
                     color = BenflixColors.Text,
-                    fontSize = 16.sp,
+                    fontSize = BenflixType.lead,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -403,7 +402,7 @@ fun PhoneMorePage(
                 Text(
                     text = if (onMe != null) "Your page, Settings, Server page" else "Switch profile",
                     color = BenflixColors.Soft,
-                    fontSize = 12.sp,
+                    fontSize = BenflixType.tag,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -442,13 +441,13 @@ private fun MoreLine(
         Text(
             text = label,
             color = BenflixColors.Text,
-            fontSize = 16.sp,
+            fontSize = BenflixType.lead,
             fontWeight = FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        note?.let { Text(text = it, color = noteColor, fontSize = 13.sp, maxLines = 1) }
+        note?.let { Text(text = it, color = noteColor, fontSize = BenflixType.small, maxLines = 1) }
     }
 }
 

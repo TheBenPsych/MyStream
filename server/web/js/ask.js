@@ -206,7 +206,7 @@
     const wishes = B.call("GET", "api/asks/wish").then((w) => (w && w.items) || []).catch(() => []);
     let d;
     try { d = await B.seerr(`/${type}/${id}`); } catch (e) {
-      B.page().innerHTML = B.top("") + `<div class="wrap"><div class="note">Couldn't open that one. ${esc(B.say(e))}</div></div>`;
+      B.page().innerHTML = B.top("") + B.loadFail(e, "Couldn't open that one");
       B.wireTop();
       return;
     }

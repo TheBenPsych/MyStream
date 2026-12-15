@@ -1155,7 +1155,14 @@ const SK = {
 B.spinner = (shape) => (SK[shape] ? `<div class="sk sk-${shape}-box" aria-busy="true" aria-label="Loading">${SK[shape]()}</div>` : `<div class="spin"></div>`);
 // One look for every page with nothing to show (Ben 2026-11-20): the page's icon in a soft tile, a plain heading,
 // a line saying why, and buttons for what to do next. `buttons` is ready-made html (or "").
-B.emptyPage = (icon, title, line, buttons) => `<div class="empty-page"><span class="tile">${I(icon)}</span><div><h2>${esc(title)}</h2><p>${esc(line)}</p>${buttons ? `<div class="acts">${buttons}</div>` : ""}</div></div>`;
+// Empty and problem pages (polish round 4 L2, Ben 2026-12-15): every page that has nothing to show, or can't reach
+// something, uses this one shape (Live TV's): a small picture, a short title, one plain line and a button. Never a
+// yellow box or a lone grey line. [tech] is the technical line (plugin names, where to fix it): only the main
+// profile sees it, the family get the plain words alone.
+B.emptyPage = (icon, title, line, buttons, tech) => `<div class="empty-page"><span class="tile">${I(icon)}</span><div><h2>${esc(title)}</h2><p>${esc(line)}</p>${tech && B.me && B.me.admin && !B.me.kids ? `<p class="tech">${esc(tech)}</p>` : ""}${buttons ? `<div class="acts">${buttons}</div>` : ""}</div></div>`;
+// A page (or a part of one) that couldn't load: the same shape, plain words, and the real reason only for the main profile
+B.loadFail = (e, title) => B.emptyPage("info", title || "That didn't load", "Try again in a minute. If it stays like this, tell Ben.",
+  '<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>', B.say(e));
 
 // ---------- cards and rows ----------
 B.FIELDS = "Overview,Genres,ProductionYear,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,DateCreated,PremiereDate,ChildCount,RecursiveItemCount,ProviderIds,Path,ParentId,Status,EndDate,AirDays,Taglines,PrimaryImageAspectRatio";

@@ -224,7 +224,7 @@ fun DownloadButton(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp)
                 .clip(BenflixShapes.Small)
-                .background(Color(0xFF2B2B2B))
+                .background(BenflixColors.Raised)
                 .clickable {
                     when (status) {
                         DownloadStatus.None -> {
@@ -315,7 +315,7 @@ fun DownloadsPage(
             Text(
                 text = stringResource(R.string.downloads_none),
                 fontSize = BenflixType.body,
-                color = Color(0xFFB3B3B3),
+                color = BenflixColors.Muted,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             return@Column
@@ -346,7 +346,7 @@ fun DownloadsPage(
                             k,
                             fontSize = BenflixType.body,
                             fontWeight = if (k == kind) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (k == kind) Color.White else Color(0xFFAAAEB5),
+                            color = if (k == kind) Color.White else BenflixColors.Muted,
                         )
                         Box(
                             Modifier
@@ -375,7 +375,7 @@ fun DownloadsPage(
                 Text(
                     text = "Using ${sizeWords(used)} on this phone",
                     fontSize = BenflixType.small,
-                    color = Color(0xFFB3B3B3),
+                    color = BenflixColors.Muted,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -388,7 +388,7 @@ fun DownloadsPage(
                         modifier =
                             Modifier
                                 .clip(BenflixShapes.Pill)
-                                .background(Color(0xFF2B2B2B))
+                                .background(BenflixColors.Raised)
                                 .clickable { confirmWatched = true }
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
@@ -401,7 +401,7 @@ fun DownloadsPage(
                     modifier =
                         Modifier
                             .clip(BenflixShapes.Pill)
-                            .background(Color(0xFF2B2B2B))
+                            .background(BenflixColors.Raised)
                             .clickable {
                                 smaller = !smaller
                                 service.smallerDownloads = smaller
@@ -501,7 +501,7 @@ fun DownloadsPage(
                                 Modifier
                                     .size(48.dp)
                                     .clip(BenflixShapes.Small)
-                                    .background(Color(0xFF2B2B2B)),
+                                    .background(BenflixColors.Raised),
                         )
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(
@@ -533,7 +533,7 @@ fun DownloadsPage(
                                     }
                                 },
                                 fontSize = BenflixType.small,
-                                color = if (status == DownloadStatus.Failed) Color(0xFFFF8A8A) else Color(0xFFB3B3B3),
+                                color = if (status == DownloadStatus.Failed) BenflixColors.Problem else BenflixColors.Muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -542,7 +542,7 @@ fun DownloadsPage(
                             text = stringResource(R.string.fa_trash_can),
                             fontFamily = FontAwesome,
                             fontSize = 18.sp,
-                            color = Color(0xFFB3B3B3),
+                            color = BenflixColors.Muted,
                             modifier = Modifier.clickable { confirmDelete = song }.padding(12.dp),
                         )
                     }
@@ -578,7 +578,7 @@ fun DownloadsPage(
                                 .width(64.dp)
                                 .height(96.dp)
                                 .clip(BenflixShapes.Small)
-                                .background(Color(0xFF2B2B2B)),
+                                .background(BenflixColors.Raised),
                     )
                     Column(
                         modifier =
@@ -598,7 +598,7 @@ fun DownloadsPage(
                             Text(
                                 text = it,
                                 fontSize = BenflixType.small,
-                                color = Color(0xFFB3B3B3),
+                                color = BenflixColors.Muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -624,7 +624,7 @@ fun DownloadsPage(
                                     }
                                 },
                             fontSize = BenflixType.small,
-                            color = if (status == DownloadStatus.Failed) Color(0xFFFF8A8A) else Color(0xFFB3B3B3),
+                            color = if (status == DownloadStatus.Failed) BenflixColors.Problem else BenflixColors.Muted,
                         )
                         // Calm X4: the aqua line only while something is saving
                         if (calm && status is DownloadStatus.Downloading && !status.waitingForWifi) {
@@ -649,7 +649,7 @@ fun DownloadsPage(
                         text = stringResource(R.string.fa_trash_can),
                         fontFamily = FontAwesome,
                         fontSize = 18.sp,
-                        color = Color(0xFFB3B3B3),
+                        color = BenflixColors.Muted,
                         modifier =
                             Modifier
                                 .clickable { confirmDelete = item }
@@ -664,7 +664,7 @@ fun DownloadsPage(
             Text(
                 text = "${sizeWords(used)} used" + (free?.let { " · ${sizeWords(it)} free on this phone" } ?: ""),
                 fontSize = BenflixType.small,
-                color = Color(0xFFAAAEB5),
+                color = BenflixColors.Muted,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
@@ -774,7 +774,7 @@ private fun MangaDownloads(
                             Modifier
                                 .size(width = 48.dp, height = 72.dp)
                                 .clip(BenflixShapes.Small)
-                                .background(Color(0xFF2B2B2B)),
+                                .background(BenflixColors.Raised),
                     )
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(
@@ -792,7 +792,7 @@ private fun MangaDownloads(
                                 "$failed couldn't be saved (open the manga and press Download again)".takeIf { failed > 0 },
                             ).joinToString(" · "),
                             fontSize = BenflixType.small,
-                            color = if (failed > 0) Color(0xFFFF8A8A) else Color(0xFFB3B3B3),
+                            color = if (failed > 0) BenflixColors.Problem else BenflixColors.Muted,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -801,7 +801,7 @@ private fun MangaDownloads(
                         text = stringResource(R.string.fa_trash_can),
                         fontFamily = FontAwesome,
                         fontSize = 18.sp,
-                        color = Color(0xFFB3B3B3),
+                        color = BenflixColors.Muted,
                         modifier =
                             Modifier
                                 .clickable { onDelete(first.titleId) }
@@ -824,7 +824,7 @@ private fun MangaDownloads(
                                 modifier =
                                     Modifier
                                         .clip(BenflixShapes.Pill)
-                                        .background(if (c == next) BenflixColors.Books else Color(0xFF2B2B2B))
+                                        .background(if (c == next) BenflixColors.Books else BenflixColors.Raised)
                                         .clickable { onRead(c.volId) }
                                         .padding(horizontal = 14.dp, vertical = 9.dp),
                             )
@@ -872,7 +872,7 @@ private fun BookDownloads(
                         Modifier
                             .size(width = 48.dp, height = 72.dp)
                             .clip(BenflixShapes.Small)
-                            .background(Color(0xFF2B2B2B)),
+                            .background(BenflixColors.Raised),
                 )
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(
@@ -895,7 +895,7 @@ private fun BookDownloads(
                             },
                         ).joinToString(" · "),
                         fontSize = BenflixType.small,
-                        color = if (b.failed) Color(0xFFFF8A8A) else Color(0xFFB3B3B3),
+                        color = if (b.failed) BenflixColors.Problem else BenflixColors.Muted,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -904,7 +904,7 @@ private fun BookDownloads(
                     text = stringResource(R.string.fa_trash_can),
                     fontFamily = FontAwesome,
                     fontSize = 18.sp,
-                    color = Color(0xFFB3B3B3),
+                    color = BenflixColors.Muted,
                     modifier =
                         Modifier
                             .clickable { onDelete(b.id) }
@@ -1018,7 +1018,7 @@ private fun DownloadsMusicBar(viewModel: DownloadsViewModel) {
             model = audio.imageUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(40.dp).clip(BenflixShapes.Card).background(Color(0xFF2B2B2B)),
+            modifier = Modifier.size(40.dp).clip(BenflixShapes.Card).background(BenflixColors.Raised),
         )
         Column(Modifier.weight(1f)) {
             Text(
@@ -1032,7 +1032,7 @@ private fun DownloadsMusicBar(viewModel: DownloadsViewModel) {
             Text(
                 audio.artistNames.orEmpty(),
                 fontSize = BenflixType.tag,
-                color = Color(0xFFB3B3B3),
+                color = BenflixColors.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -51,6 +51,7 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
@@ -186,6 +187,13 @@ private fun Modifier.aquaBar(on: Boolean): Modifier =
         drawBehind { drawRect(Glowfin.Aqua, size = Size(BarWidth.toPx(), size.height)) }
     }
 
+/** Where the TV's left list starts, and how far in the words of its pills sit: together they make the left line */
+val SIDE_LIST_START = BenflixSpace.tvEdge - 14.dp
+val SIDE_LIST_WORDS = 14.dp
+
+/** For the heading above the TV's left list: its own 8 dp plus this puts it on the left line too */
+fun Modifier.sideListHeading(): Modifier = padding(start = SIDE_LIST_WORDS - 8.dp)
+
 /** A big heading at the top of a list or a page ("Settings", "Watching", "Server") */
 @Composable
 fun GlowfinPageHeading(
@@ -205,7 +213,11 @@ fun GlowfinPageHeading(
     )
 }
 
-/** The left list (TV): the group pills float straight over the dimmed picture, no strip behind them */
+/**
+ * The left list (TV): the group pills float straight over the dimmed picture, no strip behind them.
+ * Polish round 4 L6: it starts 2 dp past the side menu, so with the 14 dp inside each pill the words sit on the
+ * same left line as every other page ([BenflixSpace.tvEdge], 82 dp from the screen's edge).
+ */
 @Composable
 fun GlowfinSideListPanel(
     modifier: Modifier = Modifier,
@@ -216,7 +228,7 @@ fun GlowfinSideListPanel(
         modifier
             .width(width)
             .fillMaxHeight()
-            .padding(start = 14.dp, end = 4.dp, top = 20.dp, bottom = 12.dp),
+            .padding(start = SIDE_LIST_START, end = 4.dp, top = 20.dp, bottom = 12.dp),
     ) {
         content()
     }
@@ -240,6 +252,7 @@ fun GlowfinListRow(
     onFocused: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
+    val isTv = rememberIsTv()
     // The open group (and the one the remote is on) is a solid white pill with dark words.
     // Calm K1: only the remote's spot is white; the open group is white words with a short line under it, the rest
     // grey words; Behind the scenes gets a small lock instead of yellow words.
@@ -287,14 +300,14 @@ fun GlowfinListRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
+                    .padding(start = if (isTv) SIDE_LIST_WORDS else 18.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         ) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = label,
                         color = wordColor,
-                        fontSize = 16.sp,
+                        fontSize = BenflixType.body,
                         fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -321,7 +334,7 @@ fun GlowfinListRow(
                     Text(
                         text = it,
                         color = if (white) OnWhiteDim else Glowfin.Dim,
-                        fontSize = 12.sp,
+                        fontSize = BenflixType.small,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -338,7 +351,7 @@ fun GlowfinListRow(
                         } else {
                             noteColor
                         },
-                    fontSize = 13.sp,
+                    fontSize = BenflixType.small,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp),
@@ -435,7 +448,7 @@ fun GlowfinSettingRow(
                 Text(
                     text = title,
                     color = nameColor,
-                    fontSize = 16.sp,
+                    fontSize = BenflixType.body,
                     fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -444,7 +457,7 @@ fun GlowfinSettingRow(
                     Text(
                         text = explain,
                         color = if (white) OnWhiteDim else Glowfin.Dim,
-                        fontSize = 13.sp,
+                        fontSize = BenflixType.small,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
@@ -457,7 +470,7 @@ fun GlowfinSettingRow(
                 Text(
                     text = value,
                     color = if (white && (valueColor == Glowfin.Aqua || valueColor == ValueColor)) OnWhiteValue else valueColor,
-                    fontSize = 15.sp,
+                    fontSize = BenflixType.body,
                     fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
                     textAlign = TextAlign.End,
                     maxLines = 1,
@@ -542,7 +555,7 @@ fun GlowfinChoiceSheet(
                     color = Glowfin.Text,
                     fontFamily = GlowfinDisplayFont,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
+                    fontSize = BenflixType.rowName,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 12.dp),
@@ -570,7 +583,7 @@ fun GlowfinChoiceSheet(
                 Text(
                     text = footer,
                     color = Glowfin.Dim,
-                    fontSize = 12.sp,
+                    fontSize = BenflixType.small,
                     modifier = Modifier.padding(start = 6.dp),
                 )
             }
@@ -627,7 +640,7 @@ private fun ChoiceRow(
                 Text(
                     text = label,
                     color = words,
-                    fontSize = 15.sp,
+                    fontSize = BenflixType.body,
                     fontWeight = if (picked || focused) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -636,7 +649,7 @@ private fun ChoiceRow(
                     Text(
                         text = it,
                         color = if (focused) OnWhiteDim else Glowfin.Dim,
-                        fontSize = 12.sp,
+                        fontSize = BenflixType.small,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -726,7 +739,7 @@ fun GlowfinTextButton(
         Text(
             text = label,
             color = androidx.tv.material3.LocalContentColor.current,
-            fontSize = 15.sp,
+            fontSize = BenflixType.body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

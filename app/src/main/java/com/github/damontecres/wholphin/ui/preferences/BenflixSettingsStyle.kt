@@ -201,9 +201,10 @@ private fun WhereYouArePanel(
         modifier =
             modifier
                 .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Deep)
-                .padding(start = 14.dp, end = 14.dp, top = 20.dp),
+                .padding(start = SIDE_LIST_START, end = 14.dp, top = 20.dp),
     ) {
-        GlowfinPageHeading(stringResource(R.string.settings))
+        // Polish round 4 L6: on the same left line as the Settings list this page came from
+        GlowfinPageHeading(stringResource(R.string.settings), Modifier.sideListHeading())
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
@@ -221,28 +222,28 @@ private fun WhereYouArePanel(
             )
             Text(
                 text = stringResource(info.title),
-                fontSize = 16.sp,
+                fontSize = BenflixType.body,
                 fontWeight = FontWeight.Medium,
                 color = com.github.damontecres.wholphin.ui.theme.Glowfin.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp),
+                modifier = Modifier.padding(start = 11.dp, end = 12.dp),
             )
         }
         Text(
             text = stringResource(info.hint),
-            fontSize = 14.sp,
+            fontSize = BenflixType.small,
             color = com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
-            modifier = Modifier.padding(start = 8.dp, top = 12.dp, end = 8.dp),
+            modifier = Modifier.padding(start = SIDE_LIST_WORDS, top = 12.dp, end = 8.dp),
         )
         Spacer(Modifier.height(24.dp))
         Text(
             text = stringResource(R.string.benflix_settings_back_hint),
-            fontSize = 12.sp,
+            fontSize = BenflixType.small,
             color =
                 com.github.damontecres.wholphin.ui.theme.Glowfin.Dim
                     .copy(alpha = 0.8f),
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+            modifier = Modifier.padding(start = SIDE_LIST_WORDS, end = 8.dp),
         )
     }
 }

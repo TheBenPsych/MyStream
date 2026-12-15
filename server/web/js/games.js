@@ -217,7 +217,9 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     if (!B.alive(nav)) return;
     // For you still has Glowfin's own games when the console games can't load
     const own = home && B.bgRows ? await B.bgRows(["puzzles"]).catch(() => "") : "";
-    rows.innerHTML = `<div class="wrap" style="padding-top:24px"><div class="note">${esc(B.say(e))}</div><button class="btn white" onclick="B.render()">Try again</button></div>` + own;
+    // Polish round 4 L2: Live TV's shape, plain words for the family, the technical line (RomM) only for the main profile
+    rows.innerHTML = B.emptyPage("pad", "Console games can't be reached right now", own ? "Glowfin's own games below still work. Try the console games again in a minute." : "Try again in a minute. If it stays like this, tell Ben.",
+      '<button class="btn white" onclick="B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>', B.say(e)) + own;
     if (own && B.bgWire) B.bgWire(rows, $("#gInfo"));
     return;
   }

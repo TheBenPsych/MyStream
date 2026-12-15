@@ -55,6 +55,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.focusRing
 import com.github.damontecres.wholphin.ui.preferences.glowfinDimmedPage
+import com.github.damontecres.wholphin.ui.preferences.sideListHeading
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -362,7 +363,7 @@ private fun GlowfinSideListFrame(
                         .padding(top = overlap),
             ) {
                 com.github.damontecres.wholphin.ui.preferences
-                    .GlowfinPageHeading(title)
+                    .GlowfinPageHeading(title, Modifier.sideListHeading())
                 sections.forEach { section ->
                     val on = section.key == state.section
                     com.github.damontecres.wholphin.ui.preferences.GlowfinListRow(

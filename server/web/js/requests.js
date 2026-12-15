@@ -480,7 +480,7 @@ B.route(/^\/requests/, async (m, nav) => {
   // button (Movies and Shows) and Ben's yellow Waiting pill. Movies and Shows land straight on a row; the top
   // describes the cover you point at, with its art behind the page. For: Me lives on the Ask for it panel now.
   const canFilter = tab === "movies" || tab === "shows";
-  B.page().innerHTML = B.top("Requests", null, { solid: false }) + `<nav class="ptabs rqtabs" aria-label="Requests places">${RQ_TABS.filter(([k]) => (k !== "books" && k !== "manga") || B.booksTab).map(([k, l]) => `<a class="${k === tab ? "on" : ""}" href="#/requests?tab=${k}"><span class="lg">${k === "yours" && B.me.admin ? "Manage" : l}</span><span class="sm">${k === "yours" ? (B.me.admin ? "Manage" : "Yours") : l}</span></a>`).join("")}
+  B.page().innerHTML = B.top("Requests", null, { solid: false }) + `<nav class="ptabs rqtabs" aria-label="Requests places"><span class="rqline">${RQ_TABS.filter(([k]) => (k !== "books" && k !== "manga") || B.booksTab).map(([k, l]) => `<a class="${k === tab ? "on" : ""}" href="#/requests?tab=${k}"><span class="lg">${k === "yours" && B.me.admin ? "Manage" : l}</span><span class="sm">${k === "yours" ? (B.me.admin ? "Manage" : "Yours") : l}</span></a>`).join("")}</span>
       <span class="rqbreak" aria-hidden="true"></span><span class="rqsearch">${I("search")}<input id="rq" placeholder="${tab === "anime" ? "Search anime to ask for" : "Search to ask for anything"}" value="${esc(B.q("q") || "")}"></span>
       ${canFilter ? `<button class="rqround" id="rqfilt" title="Filters" aria-label="Filters">${I("filter")}<span class="cw">Filters</span></button>` : ""}
       ${B.me.admin && tab !== "yours" ? `<a class="rqwaitp" id="rqwait" href="#/requests?tab=yours" hidden><b id="rqwaitn"></b> waiting<span class="cw"> for you</span></a>` : ""}
@@ -501,7 +501,10 @@ B.route(/^\/requests/, async (m, nav) => {
     try { localStorage.removeItem("bf-rq-tab"); } catch (er) { /* private window */ }
     const box = $("#rows");
     if (!B.alive(nav) || !box) return;
-    box.innerHTML = `<div class="wrap" style="padding-top:24px"><div class="note">${esc(B.say(e))}</div><button class="btn white" id="rqretry" style="margin-top:14px">Try again</button></div>`;
+    // Polish round 4 L2: Live TV's shape; the describing top (and its loading bars) hides, the tabs stay
+    $$("#doorTop, .rqctop").forEach((x) => { x.hidden = true; });
+    box.innerHTML = B.emptyPage("plus", "This part of Requests didn't load", "Try again in a minute, or pick another tab above.",
+      '<button class="btn white" id="rqretry">Try again</button><a class="btn" href="#/home">Go to Home</a>', B.say(e));
     $("#rqretry").onclick = () => { B.cache = {}; try { localStorage.setItem("bf-rq-tab", tab); } catch (er) { /* private window */ } B.render(); };
   };
   if (tab === "music") return B.musicTab(nav).catch(tabFail);
@@ -511,7 +514,11 @@ B.route(/^\/requests/, async (m, nav) => {
   const me = await B.seerrMe();
   if (!B.alive(nav)) return;
   if (!me || !me.active || !me.userFound) {
-    $("#rows").innerHTML = `<div class="wrap"><div class="note">Requests aren't set up for ${esc(B.me.name)} yet. ${B.me.admin ? "Check the Jellyfin Enhanced plugin's Seerr settings in Jellyfin's Dashboard." : "Ask Ben to turn them on for you."}</div></div>`;
+    // Polish round 4 L2: Live TV's shape, and the describing top's loading bars no longer stay on screen for good
+    $$("#doorTop, .rqctop").forEach((x) => { x.hidden = true; });
+    $("#rows").innerHTML = B.emptyPage("plus", `Asking for movies and shows isn't turned on for ${B.me.name} yet`, B.me.admin ? "Music, books and manga have their own tabs above." : "Ask Ben to turn it on for you.",
+      '<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>',
+      "Check the Jellyfin Enhanced plugin's Seerr settings in Jellyfin's Dashboard.");
     return;
   }
   // Steady Search (Ben 2026-12-09): titles already on Glowfin show too, with their "On Glowfin" label (before, a
@@ -1378,7 +1385,7 @@ B.musicTab = async (nav) => {
     if (!searching) { box.innerHTML = ""; draw(); return; }
     box.innerHTML = `<div class="wrap">${B.spinner("list")}</div>`;
     let r;
-    try { r = await music("GET", "/search?q=" + enc(text.trim())); } catch (e) { box.innerHTML = `<div class="wrap"><div class="note">${esc(B.say(e))}</div></div>`; return; }
+    try { r = await music("GET", "/search?q=" + enc(text.trim())); } catch (e) { box.innerHTML = B.loadFail(e, "Music search didn't load"); return; }
     if (!B.alive(nav) || $("#rq").value.trim() !== text.trim()) return;
     const none = !r.songs.length && !r.albums.length && !r.artists.length;
     box.innerHTML = (r.songs.length ? `<div class="wrap"><h3 class="section-title">Songs</h3><div class="list">${r.songs.slice(0, 12).map((x) => songLine(x)).join("")}</div></div>` : "")

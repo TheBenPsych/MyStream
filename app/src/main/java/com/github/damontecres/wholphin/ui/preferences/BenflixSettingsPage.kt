@@ -177,7 +177,7 @@ fun BenflixSettingsPage(
                             .focusRestorer(firstFocus)
                             .verticalScroll(rememberScrollState()),
                 ) {
-                    GlowfinPageHeading(stringResource(R.string.settings))
+                    GlowfinPageHeading(stringResource(R.string.settings), Modifier.sideListHeading())
                     FindBox(query = query, onClick = { showSearch = true })
                     Spacer(Modifier.height(10.dp))
                     sections.forEachIndexed { index, section ->

@@ -41,6 +41,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.preferences.GlowfinAdminYellow
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
@@ -214,19 +215,19 @@ private fun MeTile(
                 Text(
                     text = item.title,
                     color = if (admin) GlowfinAdminYellow else Glowfin.Text,
-                    fontSize = 17.sp,
+                    fontSize = BenflixType.lead,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 item.line?.let {
-                    Text(it, color = Glowfin.Dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = Glowfin.Dim, fontSize = BenflixType.small, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 item.note?.let {
                     Text(
                         text = it,
                         color = Glowfin.Ink,
-                        fontSize = 11.sp,
+                        fontSize = BenflixType.tag,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         modifier =
@@ -274,16 +275,16 @@ private fun CalmMeLine(
                     Text(
                         text = item.title,
                         color = if (admin) GlowfinAdminYellow else Glowfin.Text,
-                        fontSize = 16.sp,
+                        fontSize = BenflixType.lead,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     item.line?.let {
-                        Text(it, color = Glowfin.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, color = Glowfin.Dim, fontSize = BenflixType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                item.note?.let { Text(it, color = Glowfin.Dim, fontSize = 13.sp, maxLines = 1) }
+                item.note?.let { Text(it, color = Glowfin.Dim, fontSize = BenflixType.small, maxLines = 1) }
             }
             Box(
                 Modifier
@@ -325,7 +326,7 @@ private fun MePill(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
         ) {
             BenflixIconImage(icon, color = if (quiet) Glowfin.Dim else Glowfin.Text, size = 16.dp)
-            Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(text, fontSize = BenflixType.small, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }

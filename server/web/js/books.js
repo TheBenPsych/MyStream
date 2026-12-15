@@ -85,8 +85,9 @@
     if (home.empty) {
       if ($("#bkTop")) $("#bkTop").remove();
       main.innerHTML = B.emptyPage("book", "No books on Glowfin yet",
-        `Put books or audiobooks in Tower's ${(home.folders && Object.values(home.folders).flat().join(", ")) || "Media/Books and Audiobooks folders"}, and they show up here within 10 minutes.`,
-        home.requests && !B.me.kids ? '<a class="btn white" href="#/requests?tab=books">Ask for a book</a>' : "");
+        "Books and audiobooks show up here within 10 minutes of arriving.",
+        (home.requests && !B.me.kids ? '<a class="btn white" href="#/requests?tab=books">Ask for a book</a>' : "") + '<a class="btn" href="#/home">Go to Home</a>',
+        `Put them in Tower's ${(home.folders && Object.values(home.folders).flat().join(", ")) || "Media/Books and Audiobooks folders"}.`);
       return;
     }
     if (place === "home") {
@@ -120,7 +121,9 @@
         ["New chapters", tiles.filter((t) => t.newCount > 0).sort((a, b) => b.added - a.added)]].filter(([, l]) => l.length).map(([n, l]) => B.row(n, l.slice(0, 30).map((t) => card(t)))).join("")
       : "";
     if (place === "manga" && !tiles.length) {
-      main.innerHTML = B.emptyPage("book", "No manga on Glowfin yet", "Manga that Harbor downloads shows up here within 10 minutes. It lands in Tower's Media/Manga folder, one folder per series.", "");
+      main.innerHTML = B.emptyPage("book", "No manga on Glowfin yet", "Manga you ask for shows up here within 10 minutes of arriving.",
+        (home.requests && !B.me.kids ? '<a class="btn white" href="#/requests?tab=manga">Ask for manga</a>' : "") + '<a class="btn" href="#/books">Go to Books</a>',
+        "Harbor puts it in Tower's Media/Manga folder, one folder per series.");
       return;
     }
     if (chip !== "all") tiles = tiles.filter((t) => t.status === chip);
@@ -897,7 +900,7 @@
       if (B.alive(nav) && !input.value.trim()) draw();
     };
     const shelves = async () => {
-      try { d = await api("GET", "discover"); } catch (e) { if (B.alive(nav)) $("#bsplit").innerHTML = `<div class="wrap"><div class="note">Couldn't load the book lists. ${esc(B.say(e))}</div></div>`; return; }
+      try { d = await api("GET", "discover"); } catch (e) { if (B.alive(nav)) $("#bsplit").innerHTML = B.loadFail(e, "The book lists didn't load"); return; }
       if (B.alive(nav)) draw();
     };
     const found = (f) => `<div class="item"><span class="bk-mini" style="${f.cover ? `background-image:url('${esc(f.cover)}')` : ""}"></span><div class="grow"><div class="t">${esc(f.name)}</div><div class="s">${esc([f.author, f.year, f.score ? "Open Library " + (+f.score).toFixed(1) : ""].filter(Boolean).join(" · "))}</div></div>
@@ -1030,7 +1033,7 @@
         if (!B.alive(nav)) return;
         el.innerHTML = BQ.page(d, true);
       } catch (e) {
-        if (B.alive(nav)) el.innerHTML = `<div class="wrap"><div class="note">${esc(B.say(e))}</div></div>`;
+        if (B.alive(nav)) el.innerHTML = B.loadFail(e);
       }
     };
     el.onclick = (e) => { const b = e.target.closest("[data-bq]"); if (b) BQ.quick(b, draw); };
@@ -1048,7 +1051,7 @@
       try {
         a = await api("GET", `about?key=${enc(key)}&name=${enc(B.q("name") || "")}&author=${enc(B.q("author") || "")}`);
       } catch (e) {
-        if (B.alive(nav)) el.innerHTML = `<div class="wrap"><div class="note">${esc(B.say(e))}</div></div>`;
+        if (B.alive(nav)) el.innerHTML = B.loadFail(e);
         return;
       }
       if (!B.alive(nav)) return;
