@@ -4330,23 +4330,59 @@ REVIEWS_KEEP_S = 7 * 86400
 _reviews_lock = threading.Lock()
 
 
+# The key has its own small file (2026-12-15, Ben: "TMDB needed the key again"). It used to sit inside reviews.json
+# beside the week's reviews, a file rewritten after every title looked up. One bad read of that file (a drive waking,
+# the share busy, a crash half way through a write) made the next save write an empty key over the real one, and
+# the row quietly stopped until Ben pasted the key again. Now only Ben's own Save or Remove ever writes the key.
+REVIEWS_KEY_FILE = os.path.join(SAVES, ".benflix", "reviews-key.json")
+
+
+def _reviews_write(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(data, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + ".tmp", path)
+
+
+def _reviews_key(old_place=""):
+    """The saved TMDb key. [old_place] is the key found in reviews.json, moved to its own file the first time."""
+    try:
+        with open(REVIEWS_KEY_FILE) as f:
+            return str((json.load(f) or {}).get("key") or "")
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, AttributeError) as _qe:
+        # It is there but couldn't be read just now: no key for this one answer, and nothing is written over it
+        _quiet.noted("helper:_reviews_key", _qe)
+        return ""
+    if old_place:
+        try:
+            _reviews_write(REVIEWS_KEY_FILE, {"key": old_place})
+        except OSError as _qe:
+            _quiet.noted("helper:_reviews_key", _qe)
+    return old_place
+
+
 def _reviews_load():
     try:
         with open(REVIEWS_FILE) as f:
             got = json.load(f)
+        if not isinstance(got, dict):
+            got = {}
     except (OSError, ValueError):
         got = {}
-    got.setdefault("key", "")
-    got.setdefault("cache", {})
+    got["key"] = _reviews_key(str(got.get("key") or ""))
+    if not isinstance(got.get("cache"), dict):
+        got["cache"] = {}
     return got
 
 
 def _reviews_save(state):
+    """Keeps the looked-up reviews. The key is not written here (see REVIEWS_KEY_FILE)."""
     try:
-        os.makedirs(os.path.dirname(REVIEWS_FILE), exist_ok=True)
-        with open(REVIEWS_FILE + ".tmp", "w") as f:
-            json.dump(state, f)
-        os.replace(REVIEWS_FILE + ".tmp", REVIEWS_FILE)
+        _reviews_write(REVIEWS_FILE, {"cache": state.get("cache") or {}})
     except OSError as _qe:
         _quiet.noted("helper:_reviews_save", _qe)
 
@@ -4389,6 +4425,10 @@ def reviews_route(method, path, query, is_admin, is_kids, read_json):
             if method == "POST":
                 state["key"] = re.sub(r"\s", "", str(read_json().get("key") or ""))[:400]
                 state["cache"] = {}
+                try:
+                    _reviews_write(REVIEWS_KEY_FILE, {"key": state["key"]})
+                except OSError as e:
+                    raise HelperError(500, f"Tower couldn't save the key ({e}). Try again in a minute.")
                 _reviews_save(state)
             return {"set": bool(state["key"])}
     if method != "GET" or path != "/api/reviews":

@@ -59,7 +59,7 @@ const logo = (c, h) => (c.ImageTags && c.ImageTags.Primary ? B.img(c.Id, "Primar
 // send a white logo with a see-through background that vanished on white. Look at each logo once and
 // give the white ones a dark slate plate instead. Answers are remembered by picture address.
 const lightLogos = new Map();
-const LOGO_SPOTS = ".chcard .im img, .guide .ch img, .nnrow img, .sideguide img, #pl .topline img.chlogo";
+const LOGO_SPOTS = ".chcard .im img, .guide .ch img, .nnrow img, .sideguide img, #pl .topline img.chlogo, .lt-plate img";
 const isLightLogo = (img) => {
   try {
     const w = 48, h = Math.max(1, Math.round(48 * (img.naturalHeight || 1) / (img.naturalWidth || 1)));
@@ -75,6 +75,17 @@ const isLightLogo = (img) => {
     return solid > 0 && solid < (d.length / 4) * 0.92 && light > solid * 0.55;
   } catch (e) { return false; }
 };
+// V30 (Ben 2026-12-15): the logos come straight from Jellyfin, another address than this page, and a browser won't
+// let a page look at the dots of such a picture unless it was asked for with crossorigin (Jellyfin allows it). Without
+// it the check above always failed, so white logos stayed on white plates and looked blank. If a logo ever fails to
+// load that way, it is asked for again the plain way so it still shows.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.hasAttribute("crossorigin") || !img.closest(".chcard, .guide, .nnrow, .sideguide, #pl, .lt-plate")) return;
+  const src = img.getAttribute("src");
+  img.removeAttribute("crossorigin");
+  img.src = src;
+}, true);
 document.addEventListener("load", (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || !img.matches(LOGO_SPOTS)) return;
@@ -84,7 +95,7 @@ document.addEventListener("load", (e) => {
 const chCard = (c) => {
   const p = nowOn(c);
   B.items[c.Id] = c;
-  return `<a class="chcard" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><div class="im">${logo(c) ? `<img class="logo-in" src="${logo(c)}" alt="" loading="lazy">` : `<b>${esc(c.Name)}</b>`}</div>
+  return `<a class="chcard" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><div class="im">${logo(c) ? `<img class="logo-in" crossorigin="anonymous" src="${logo(c)}" alt="" loading="lazy">` : `<b>${esc(c.Name)}</b>`}</div>
     <div class="cap"><span class="nm">${esc(c.ChannelNumber ? c.ChannelNumber + " · " : "")}${esc(c.Name)}</span><small>${esc(p ? p.Name : "")}</small></div></a>`;
 };
 B.chCard = chCard;
@@ -136,7 +147,7 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
     // Calm V1: red-dot LIVE, the thin aqua line with Ends and Next, dark round buttons beside a white Watch live
     const calm = B.isCalm();
     const nx = p && c._progs.find((x) => new Date(x.StartDate) >= new Date(p.EndDate));
-    $("#liveInfo").innerHTML = `<div class="lt-ch">${logo(c, 80) ? `<span class="lt-plate"><img src="${logo(c, 80)}" alt=""></span>` : ""}<b>${esc(c.ChannelNumber || "")} ${esc(c.Name)}</b></div>
+    $("#liveInfo").innerHTML = `<div class="lt-ch">${logo(c, 80) ? `<span class="lt-plate"><img crossorigin="anonymous" src="${logo(c, 80)}" alt=""></span>` : ""}<b>${esc(c.ChannelNumber || "")} ${esc(c.Name)}</b></div>
       <div class="t">${esc(p ? p.Name : c.Name)}</div>
       <div class="meta">${calm ? "" : "<span>Now</span>"}${p && hasGuide ? `<span>${B.clock(new Date(p.StartDate))} to ${B.clock(new Date(p.EndDate))}</span>` : ""}${kind && kind !== "More channels" ? `<span>${esc(kind)}</span>` : ""}</div>
       ${calm ? `<div class="lt-tags lt-calm"><span class="lt-dot">LIVE</span>${p && hasGuide ? `<i class="lt-line"><b style="width:${pct}%"></b></i><span class="lt-ends">Ends ${B.clock(new Date(p.EndDate))}${nx ? ` · Next: ${esc(nx.Name)}` : ""}</span>` : ""}</div>`
@@ -154,10 +165,10 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
   const narrow = window.matchMedia("(max-width: 600px)").matches;
   const nowNextRows = (chs) => chs.map((c) => {
     const p = nowOn(c), n = c._progs.find((x) => new Date(x.StartDate) > Date.now());
-    return `<a class="nnrow" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><span class="nnch">${logo(c, 100) ? `<img src="${logo(c, 100)}" alt="" loading="lazy">` : ""}<span class="num">${prefs.favourites.includes(c.Name) ? `<span class="star">★</span> ` : ""}${esc(c.ChannelNumber || "")}</span></span><span class="nnnow">${esc(p ? p.Name : c.Name)}</span><span class="nnnext">${esc(n ? n.Name : "")}</span></a>`;
+    return `<a class="nnrow" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><span class="nnch">${logo(c, 100) ? `<img crossorigin="anonymous" src="${logo(c, 100)}" alt="" loading="lazy">` : ""}<span class="num">${prefs.favourites.includes(c.Name) ? `<span class="star">★</span> ` : ""}${esc(c.ChannelNumber || "")}</span></span><span class="nnnow">${esc(p ? p.Name : c.Name)}</span><span class="nnnext">${esc(n ? n.Name : "")}</span></a>`;
   }).join("");
   const nowLeft = () => pctX(Date.now());
-  const guideRows = (chs) => narrow ? nowNextRows(chs) : chs.map((c) => `<div class="grow-ch"><a class="ch" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><span class="num">${esc(c.ChannelNumber || "")}</span>${logo(c, 120) ? `<img src="${logo(c, 120)}" alt="" loading="lazy">` : ""}<span class="nm">${esc(c.Name)}</span>${prefs.favourites.includes(c.Name) ? `<span class="star">★</span>` : ""}</a>
+  const guideRows = (chs) => narrow ? nowNextRows(chs) : chs.map((c) => `<div class="grow-ch"><a class="ch" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><span class="num">${esc(c.ChannelNumber || "")}</span>${logo(c, 120) ? `<img crossorigin="anonymous" src="${logo(c, 120)}" alt="" loading="lazy">` : ""}<span class="nm">${esc(c.Name)}</span>${prefs.favourites.includes(c.Name) ? `<span class="star">★</span>` : ""}</a>
     <div class="progs">${(c._progs.length ? c._progs : [{ Name: "No guide for this channel", StartDate: new Date(t0).toISOString(), EndDate: new Date(t0 + span).toISOString(), _none: true }]).filter((p) => new Date(p.EndDate) > t0 && new Date(p.StartDate) < t0 + span).map((p) => {
       const a = pctX(new Date(p.StartDate)), b = pctX(new Date(p.EndDate)), on = new Date(p.StartDate) <= Date.now() && new Date(p.EndDate) > Date.now();
       return `<button class="prog ${on ? "now" : ""}" style="left:${a}%;width:calc(${b - a}% - 4px)" data-ch="${esc(c.Id)}" data-p="${esc(p.Id || "")}">${esc(p.Name)}<small>${esc(B.clock(new Date(p.StartDate)))}</small>${on ? `<i class="pbar" style="width:${Math.round(((Date.now() - new Date(p.StartDate)) / (new Date(p.EndDate) - new Date(p.StartDate))) * 100)}%"></i>` : ""}</button>`;
@@ -165,7 +176,7 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
   const types = [...new Set(list.map((c) => c._type))];
   $("#rows").innerHTML = [
     `<section class="rowx"><h3>${onlyFavs ? "Favourites" : onlyRecent ? "Recently watched" : "Guide"}</h3>
-      <div class="gridbar" style="--accent:${DOORS.live.color};top:var(--bar)"><input class="search-in" id="chSearch" placeholder="Channel name or number">
+      <div class="gridbar" style="--accent:${DOORS.live.color};top:var(--bar)"><input class="search-in" id="chSearch" placeholder="Find a channel">
       ${view === "guide" ? `${favs.length ? `<button class="chip" data-type="__fav">★ Favourites</button>` : ""}${types.map((t) => `<button class="chip" data-type="${esc(t)}">${esc(t)}</button>`).join("")}
       <button class="chip" id="editTypes">Edit types</button>` : ""}</div>
       ${!shown.length ? `<div class="wrap empty">${onlyFavs ? "No favourites yet. Click a programme in the Guide and pick Add to favourites." : "No channels watched lately."}</div>` : ""}
@@ -269,7 +280,7 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
   // times in place of chapters. The side guide still opens with the left arrow.
   B.page().innerHTML = `<div class="player ui" id="pl"><video id="v" playsinline autoplay></video><div class="shadeT"></div><div class="shadeB"></div><div class="center-msg" id="msg"></div>
     <div class="topline"><button class="pbtn" id="pBack" title="Back">${I("left")}</button>
-      ${logo(c, 160) ? `<img class="chlogo" src="${logo(c, 160)}" alt="">` : ""}
+      ${logo(c, 160) ? `<img class="chlogo" crossorigin="anonymous" src="${logo(c, 160)}" alt="">` : ""}
       <div><div class="tt">${esc(c.ChannelNumber || "")} · ${esc(c.Name)} ${prefs.favourites.includes(c.Name) ? "★" : ""}</div><div class="rating" id="bTop">Tuning in…</div></div></div>
     <div class="controls" id="banner">
       <div class="chap" id="bChap"></div>
@@ -337,7 +348,7 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
     if ($(".sideguide")) return $(".sideguide").remove();
     const g = document.createElement("div");
     g.className = "sideguide";
-    g.innerHTML = usable.map((x) => { const p = nowOn(x); return `<button data-go="${esc(x.Id)}" class="${x.Id === c.Id ? "on" : ""}">${logo(x, 100) ? `<img src="${logo(x, 100)}" alt="" loading="lazy">` : ""}<span><b>${esc(x.ChannelNumber || "")} ${esc(x.Name)}</b><br><span class="dim">${esc(p ? `${p.Name} · ${minsLeft(p)} min left` : "")}</span></span></button>`; }).join("");
+    g.innerHTML = usable.map((x) => { const p = nowOn(x); return `<button data-go="${esc(x.Id)}" class="${x.Id === c.Id ? "on" : ""}">${logo(x, 100) ? `<img crossorigin="anonymous" src="${logo(x, 100)}" alt="" loading="lazy">` : ""}<span><b>${esc(x.ChannelNumber || "")} ${esc(x.Name)}</b><br><span class="dim">${esc(p ? `${p.Name} · ${minsLeft(p)} min left` : "")}</span></span></button>`; }).join("");
     pl.appendChild(g);
     pl.classList.add("ui");
     g.onclick = (e) => { const b = e.target.closest("[data-go]"); if (b) B.go(`#/watch/${b.dataset.go}`); };

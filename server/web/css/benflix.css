@@ -4257,3 +4257,25 @@ html.calm:not(.kids) .srv-subs .chip:focus-visible { background: #fff; color: #0
   .rqtabs .rqline { display: flex; flex: 0 0 100%; min-width: 0; gap: inherit; overflow-x: auto; scrollbar-width: none; }
   .rqtabs .rqline::-webkit-scrollbar { display: none; }
 }
+
+/* ---------- Walk round 3 (Ben said Yes 2026-12-15): V30, V31, V32 ---------- */
+/* V30: the Live TV top's little logo plate turns dark for a white logo too, like the guide's plates */
+.live-top .lt-plate:has(img.lightlogo) { background: #3A4064; }
+/* V31: a touch tablet on its side keeps the side menu, but never the describing top or its wallpaper (Ben's rule:
+   no describing top on phones or tablets, since you tap instead of pointing). Upright it already had the phone
+   layout. The rows start right under the tabs, and tiles are covers only, exactly as on a phone. */
+html.touch #doorTop, html.touch .mtop, html.touch .bktop, html.touch .gtop { display: none; }
+html.touch #doorTop ~ .rows .poster .cap { display: none; }
+html.touch .srch #doorTop ~ .rows { overflow: visible; -webkit-mask-image: none; mask-image: none; scroll-snap-type: none; }
+html.touch #coverGlow { display: none; }
+/* V32: on phones and touch screens the Music tiles drop the space a mouse highlight needs on a computer, so the
+   picture fills the tile (it was the size of a stamp with wide gaps). Long words get slightly smaller letters. */
+@media (max-width: 760px) {
+  .mhome #mrows .mcard { padding: 0; margin-bottom: 0; background: none; }
+  .mhome #mrows > .rowx .strip > .mcard:first-child { margin-left: 0; }
+}
+html.touch .mhome #mrows .mcard { padding: 0; margin-bottom: 0; background: none; }
+html.touch .mhome #mrows > .rowx .strip > .mcard:first-child { margin-left: 0; }
+.im.plc > b, .im.calmpl > b { overflow-wrap: anywhere; }
+.im.plc > b.lw { font-size: 9.5cqw; }
+html.calm:not(.kids) .mcard .im.calmpl b.lw { font-size: var(--fs-1); }
