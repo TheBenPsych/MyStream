@@ -331,6 +331,8 @@ internal fun WideDoor(
     // Back (approved dr-p-back): first back up to the top row's first card, then out of the door
     var focusedKey by remember { mutableStateOf(savedRow) }
     var topRequest by remember { mutableIntStateOf(0) }
+    // True while a card in the rows has the focus (not the tabs or the side menu)
+    var rowsHaveFocus by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Wait until the top row has really loaded (not a grey placeholder), so focus starts on its first card
         withTimeoutOrNull(FIRST_FOCUS_WAIT_MS) {
@@ -344,7 +346,17 @@ internal fun WideDoor(
                 .isNotEmpty()
         }.first { it }
         delay(FOCUS_SETTLE_MS)
-        if (isTv) restore.tryRequestFocus()
+        if (isTv) {
+            // Seen on the robot's TV pictures (2026-12-15): on a first, slow load of Shows the highlight stayed on
+            // the "For you" tab. One request is not enough when the first card isn't drawn yet (it then does
+            // nothing), so keep asking for a moment, until a card has the focus or a button is pressed.
+            val askedAt = android.os.SystemClock.uptimeMillis()
+            var tries = 0
+            while (tries++ < FIRST_FOCUS_TRIES && !rowsHaveFocus && LastRemoteKey.pressAt <= askedAt) {
+                restore.tryRequestFocus()
+                delay(FIRST_FOCUS_RETRY_MS)
+            }
+        }
         restored = true
     }
     // Ben (TV): cards were too small to read; 120 wide with a slightly shorter top area still shows the next row
@@ -385,7 +397,6 @@ internal fun WideDoor(
     // Ben (robot find): coming Back after finishing a movie, Keep watching drops that card while it has the
     // focus, and the focus fell onto the side menu (which opened over the page). When a row change takes the
     // focus away from the rows, put it back on the same row, on the card now in that spot.
-    var rowsHaveFocus by remember { mutableStateOf(false) }
     var rowsLostFocusAt by remember { mutableStateOf(0L) }
     // (which cards, not just how many: a fresh row with the same count can still drop the card you were on)
     val rowsSignature = state.rows.map { r -> r.key to r.items.map { it.id } }
@@ -1026,6 +1037,10 @@ private val ROW_NAME_HEIGHT = 36.dp
 private val ROW_GAP = 14.dp
 
 private const val FIRST_FOCUS_WAIT_MS = 4_000L
+
+/** How often, and how many times, the door asks again for the focus to land on the first card (2 seconds in all) */
+private const val FIRST_FOCUS_RETRY_MS = 100L
+private const val FIRST_FOCUS_TRIES = 20
 private const val WAITING_ROWS = 3
 private const val WAITING_CARDS = 9
 private const val FOCUS_SETTLE_MS = 80L
