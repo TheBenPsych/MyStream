@@ -173,6 +173,18 @@ class GamesViewModel
 
         init {
             reload()
+            viewModelScope.launch { runCatching { localGames.tidyOld() } }
+        }
+
+        /** Only the person who runs the server sees the greyed Stream button until streaming is built */
+        val showsStream: Boolean
+            get() = !KidsMode.isActive && serverRepository.currentUserDto?.policy?.isAdministrator == true
+
+        fun removeAllDownloads() {
+            localGames.removeAll()
+            com.github.damontecres.wholphin.ui.components.BenflixNotices
+                .pill("Removed every downloaded game from this device. Your saves are kept.")
+            reload()
         }
 
         /** Saves this account's bests to the server and fetches everyone's (Kids only look) */

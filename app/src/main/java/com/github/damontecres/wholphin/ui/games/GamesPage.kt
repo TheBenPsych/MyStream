@@ -314,6 +314,16 @@ fun GamesPage(
     val rowsJump = isTv && (forYou || tab == TAB_MOVIE || tab == TAB_PARTY || tab == TAB_TABLE)
     val cardSize = Modifier.size(width = cardHeight * BoxArt.DEFAULT_RATIO, height = cardHeight)
 
+    // Which games are on this device, read once per change (not once per cover), for the word on each cover
+    val downloadsVersionForCovers by viewModel.localGames.downloadsVersion.collectAsState()
+    val downloadedIds =
+        remember(downloadsVersionForCovers) {
+            viewModel.localGames
+                .downloaded()
+                .map { it.ref.id }
+                .toSet()
+        }
+
     @Composable
     fun Card(
         ref: GameRef,
@@ -366,6 +376,10 @@ fun GamesPage(
                 )
                 // Idea Box 25: "2P" or "4P" on games people can play together
                 if (ref.players >= 2) PlayersTag(ref.players, Modifier.align(Alignment.TopStart).padding(6.dp))
+                // Download or Stream, piece 1: one plain word on every cover (hidden while it says "Starting…")
+                if (status == null) {
+                    CoverWord(ref.id in downloadedIds, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                }
             }
             if (nameUnder) {
                 com.github.damontecres.wholphin.ui.cards.CardNameUnder(
@@ -833,6 +847,9 @@ fun GamesPage(
                                         } else {
                                             { g: DownloadedGame -> viewModel.removeDownload(context, g.ref) }
                                         },
+                                    onRemoveAll = { viewModel.removeAllDownloads() },
+                                    tidyUp = viewModel.localGames.tidyUp,
+                                    onTidyUp = { viewModel.localGames.tidyUp = it },
                                 )
                                 if (!isTv) {
                                     ActionTile(
@@ -888,6 +905,7 @@ fun GamesPage(
                         }
                     },
                 moreLikeCard = { Card(it) },
+                showStream = viewModel.showsStream,
                 worksWith =
                     "Works with: " +
                         listOfNotNull(
@@ -1165,6 +1183,32 @@ internal fun PlayersTag(
             modifier
                 .background(
                     Color.White,
+                    BenflixShapes.Small,
+                ).padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/**
+ * Download or Stream, piece 1: the one word on a game's cover. "Downloaded" is the bright one (it is already
+ * on this device); "Download" is quiet.
+ */
+@Composable
+internal fun CoverWord(
+    downloaded: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text =
+            com.github.damontecres.wholphin.games.GameWords
+                .coverWord(downloaded),
+        fontSize = BenflixType.tag,
+        fontWeight = FontWeight.Medium,
+        color = if (downloaded) Color.Black else Color.White,
+        maxLines = 1,
+        modifier =
+            modifier
+                .background(
+                    if (downloaded) Color.White else Color.Black.copy(alpha = .72f),
                     BenflixShapes.Small,
                 ).padding(horizontal = 6.dp, vertical = 2.dp),
     )
