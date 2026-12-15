@@ -252,9 +252,13 @@ B.loadHomeRows = async (nav) => {
   const card = (it) => (it.Type === "Episode"
     ? B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), sub: `S${it.ParentIndexNumber} E${it.IndexNumber}`, noTick: true, progress: true })
     : B.posterCard(it, { progress: true }));
+  // Glowfin Finish (B4): Keep watching and Up next are wide cards with the show's wallpaper
+  const wide = (it) => (it.Type === "Episode"
+    ? B.keepCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it) })
+    : B.keepCard(it));
   const firstRows = (cont, next, fresh) => [
-    B.row("Keep watching", cont.slice(0, 20).map(card)),
-    B.row("Up next", next.map(card)),
+    B.row("Keep watching", cont.slice(0, 20).map(wide)),
+    B.row("Up next", next.map(wide)),
     B.row("Recently added", fresh.map((it) => B.posterCard(it, { markNew: true }))),
   ].join("");
   const savedKey = "gf-home-" + u;

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
@@ -52,7 +53,8 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 
 /*
- * Glowfin Finish W1 (Ben 2026-12-15): Keep watching and Up next are wide cards on TV, so the two rows you come back
+ * Glowfin Finish W1 (Ben 2026-12-15): Keep watching and Up next are wide cards (TV, phones and tablets; Kids keeps
+ * its tall covers), so the two rows you come back
  * to most stand out from the rows of tall covers. The picture is the show's own background wallpaper (a film's own
  * for a film), never the episode's still, and the main profile can change it: hold the card, "Change the wide
  * picture". The name, the episode and how far you are sit inside the card, so nothing is written under it.
@@ -92,19 +94,22 @@ fun DoorWideCard(
     onFocus: (() -> Unit)? = null,
     /** The logo stripes under the card while the remote is on it (only where the row keeps room for them) */
     stripes: Boolean = false,
+    /** The card's size: the TV's own unless the page gives one (phones show one card and a bit of the next) */
+    width: Dp = WIDE_CARD_WIDTH,
+    height: Dp = WIDE_CARD_HEIGHT,
 ) {
     var focused by remember { mutableStateOf(false) }
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
     val tag = item.wideTag()
     val url =
-        remember(item.id, tag) {
-            val height = with(density) { WIDE_CARD_HEIGHT.roundToPx() }
+        remember(item.id, tag, height) {
+            val pixels = with(density) { height.roundToPx() }
             if (tag != null) {
-                imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillHeight = height)
+                imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillHeight = pixels)
             } else {
                 // No wallpaper: the cover stands on the left instead (see below)
-                imageUrlService.getItemImageUrl(item, ImageType.PRIMARY, fillHeight = height, useSeriesForPrimary = true)
+                imageUrlService.getItemImageUrl(item, ImageType.PRIMARY, fillHeight = pixels, useSeriesForPrimary = true)
             }
         }
     val name = item.title.orEmpty()
@@ -134,7 +139,7 @@ fun DoorWideCard(
                 .playButtonPlays(item)
                 .calmShadow(shape) { focused }
                 .onPlaced { place.coordinates = it }
-                .size(WIDE_CARD_WIDTH, WIDE_CARD_HEIGHT)
+                .size(width, height)
                 .then(if (stripes) Modifier.focusStripes { focused } else Modifier)
                 .onFocusChanged {
                     focused = it.isFocused
@@ -179,7 +184,7 @@ fun DoorWideCard(
                                 )
                             onDrawBehind { drawRect(shade) }
                         }.padding(
-                            start = if (tag == null) WIDE_CARD_HEIGHT * POSTER_RATIO + 10.dp else 10.dp,
+                            start = if (tag == null) height * POSTER_RATIO + 10.dp else 10.dp,
                             end = 10.dp,
                             top = 26.dp,
                             bottom = if (progress != null) 16.dp else 9.dp,

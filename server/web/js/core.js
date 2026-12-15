@@ -679,7 +679,10 @@ B.glassWash = (url) => {
   const top = document.getElementById("doorTop");
   if (top) top.classList.toggle("washed", !!url);
   if (!url) return;
-  const tiny = url.replace(/fillWidth=\d+/, "fillWidth=48").replace(/fillHeight=\d+/, "fillHeight=48").replace(/quality=\d+/, "quality=60");
+  // Glowfin's own look (Finish B5) paints the colour flat with no blur, so it asks for an even smaller copy (12 wide):
+  // only the picture's colours are left, none of its shapes
+  const px = document.documentElement.classList.contains("th-glass") ? 48 : 12;
+  const tiny = url.replace(/fillWidth=\d+/, "fillWidth=" + px).replace(/fillHeight=\d+/, "fillHeight=" + px).replace(/quality=\d+/, "quality=60");
   const pics = box.querySelectorAll(".pic");
   const on = box.querySelector(".pic.on");
   if (on && on.dataset.src === tiny) return;
@@ -1233,6 +1236,8 @@ B.cardMenu = (it, href, card) => {
     B.toggleList && it.Type !== "TvChannel" ? { label: ud.IsFavorite ? "Take off My List" : "Add to My List", icon: ud.IsFavorite ? "check" : "plus", onClick: () => B.toggleList(it) } : null,
     B.offline ? B.offline.menu(it) : null,
     B.me && B.me.admin && B.fixItem && it.Type !== "Playlist" ? { label: "Pick a " + word, icon: "swap", youOnly: true, onClick: () => B.fixItem(Object.assign(it, { fixTab: "Primary" })) } : null,
+    // Glowfin Finish (B4): the wide card's picture is the show's wallpaper; the main profile can pick another one
+    B.me && B.me.admin && B.fixItem && card && card.classList.contains("kw") ? { label: "Change the wide picture", icon: "swap", youOnly: true, onClick: () => B.fixItem({ Id: it.SeriesId || it.Id, fixTab: "Backdrop" }) } : null,
     B.me && B.me.admin && !B.me.kids && B.kidsChoice && watchable ? { label: "Kids profile", icon: "star", youOnly: true, onClick: () => B.kidsChoice(it) } : null,
   ]);
   // Calm D6 (Ben 2026-12-02): with a mouse, the menu is a plain black list right beside the poster
@@ -1296,6 +1301,36 @@ B.posterCard = (it, opts) => {
       ${newCount ? `<span class="newp">${newCount > 9 ? "9+ NEW" : newCount > 1 ? newCount + " NEW" : "NEW"}</span>` : opts.markNew && B.isNew(it) && !ud.Played ? `<span class="newp">NEW</span>` : ""}
     </div>
     <div class="cap"><span class="nm">${esc(it.Type === "Episode" ? it.SeriesName : it.Name)}</span><small>${esc(opts.sub || year)}</small></div>
+  </a>`;
+};
+// Glowfin Finish (Ben 2026-12-15, W1 + B4): Keep watching and Up next are wide cards, the same as on the TV. The
+// picture is the show's own background wallpaper (a film's own for a film), never the episode's still. The name,
+// the episode and the time left sit inside the card. A title with no wallpaper shows its cover on the left over a
+// soft wash of its own colour. Kids keeps tall covers. opts.ep is the episode when [it] is its show.
+B.keepCard = (it, opts) => {
+  opts = opts || {};
+  if (B.me && B.me.kids) return B.posterCard(it, Object.assign({ progress: true }, opts));
+  B.items[it.Id] = it;
+  const ep = opts.ep || (it.Type === "Episode" ? it : null);
+  const ud = (ep || it).UserData || {};
+  const w = Math.min(1280, Math.ceil((420 * (window.devicePixelRatio || 1)) / 160) * 160);
+  let src = "";
+  if (it.Type !== "Episode" && it.BackdropImageTags && it.BackdropImageTags.length) src = B.img(it.Id, "Backdrop", { w, tag: it.BackdropImageTags[0], index: 0 });
+  else if (ep && ep.ParentBackdropItemId && ep.ParentBackdropImageTags && ep.ParentBackdropImageTags.length) src = B.img(ep.ParentBackdropItemId, "Backdrop", { w, tag: ep.ParentBackdropImageTags[0], index: 0 });
+  const cover = src ? "" : B.poster(it, B.posterH());
+  // no wallpaper: the cover's own colours fill the rest of the card (a 16 dot copy of the cover, stretched; no blur)
+  const tiny = cover ? B.poster(it, 24) : "";
+  const pct = ud.PlayedPercentage && !ud.Played ? Math.min(100, ud.PlayedPercentage) : 0;
+  const name = (ep && ep.SeriesName) || it.SeriesName || it.Name || "";
+  const where = ep && ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber} · E${ep.IndexNumber}` : "";
+  const run = (ep || it).RunTimeTicks;
+  const mins = pct && run ? B.minutes(Math.max(0, run - (ud.PlaybackPositionTicks || 0))) : 0;
+  const line = [where, mins > 0 ? `${B.len(mins)} left` : ""].filter(Boolean).join(" · ");
+  return `<a class="poster kw${src ? "" : " nowall"}" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(name)}">
+    <div class="im" style="--door:${B.doorOf(it)}${tiny ? `;--kwtiny:url('${esc(tiny)}')` : ""}">${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : cover ? `<img class="art kwcover" src="${cover}" alt="" loading="lazy" decoding="async">` : ""}
+      <div class="kwcap${pct ? " wp" : ""}"><span class="nm">${esc(name)}</span>${line ? `<small>${esc(line)}</small>` : ""}</div>
+      ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
+    </div>
   </a>`;
 };
 // Ben 2026-11-24 "Just released": this year's movies and shows, newest first. A show counts only when brand new:

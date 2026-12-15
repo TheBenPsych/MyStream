@@ -668,7 +668,10 @@ internal fun DoorRow(
     onOpen: (Destination) -> Unit = {},
     /** Calm Home D4: true while the remote is on another row (looked at only while drawing) */
     dim: (() -> Boolean)? = null,
+    /** Finish B4: how wide a Keep watching or Up next card is here (the TV's size unless the page says) */
+    wideWidth: Dp = WIDE_CARD_WIDTH,
 ) {
+    val wideHeight = if (wideWidth == WIDE_CARD_WIDTH) WIDE_CARD_HEIGHT else wideWidth * WIDE_RATIO
     val listState =
         rememberLazyListState(
             // The next few posters along the row are built (and their pictures asked for) before you reach them
@@ -724,7 +727,8 @@ internal fun DoorRow(
         // already between rows (the row still reports its old height), so no row moved.
         val stripes = !showName
         val room = if (stripes) FocusStripesRoom else 0.dp
-        // Finish W1 (Ben 2026-12-15): on TV, Keep watching and Up next are wide cards with the show's wallpaper
+        // Finish W1 + B4 (Ben 2026-12-15): Keep watching and Up next are wide cards with the show's wallpaper, on TV
+        // and on phones and tablets (both pass showName = false); Kids keeps its tall covers
         val wide = !showName && !KidsLook.on && row.style == DoorRowStyle.POSTERS && row.key in WIDE_ROWS
         LazyRow(
             state = listState,
@@ -785,6 +789,8 @@ internal fun DoorRow(
                         },
                         modifier = mod,
                         stripes = stripes,
+                        width = wideWidth,
+                        height = wideHeight,
                     )
                 } else if (row.style == DoorRowStyle.TOP10) {
                     DoorTop10Poster(
@@ -833,7 +839,7 @@ internal fun DoorRow(
             if (row.seeAll) {
                 item(key = "see-all") {
                     // (in a wide row the tile is as tall as the wide cards, so the row keeps one height)
-                    SeeAllTile(width = if (wide) WIDE_CARD_HEIGHT * POSTER_RATIO else posterWidth, onClick = onSeeAll)
+                    SeeAllTile(width = if (wide) wideHeight * POSTER_RATIO else posterWidth, onClick = onSeeAll)
                 }
             }
         }
@@ -887,6 +893,9 @@ internal fun PhoneDoor(
                 maxOf(3.5f, maxWidth / PHONE_POSTER)
             }
         val posterWidth = ((maxWidth - PHONE_SIDE - 12.dp * 3) / across).coerceAtLeast(72.dp)
+        // Finish B4 (Ben 2026-12-15): one wide Keep watching card and a bit of the next across a phone, so you can
+        // see the row goes on; tablets and sideways phones stop at 300 and fit more across instead
+        val wideWidth = minOf(maxWidth * PHONE_WIDE_ACROSS, PHONE_WIDE_MOST)
         // Tablets and sideways phones: the header (and the tabs) sit over the page, so the rows start under them.
         // 0 on phones held upright, where the tabs are laid out above the page.
         val underHeader = LocalTopBarOverlap.current
@@ -919,6 +928,7 @@ internal fun PhoneDoor(
                             onSeeAll = { onSeeAll(row) },
                             onFocus = { _, _ -> },
                             side = PHONE_SIDE,
+                            wideWidth = wideWidth,
                         )
                     }
                 }
@@ -974,7 +984,12 @@ private const val TOP_SHARE = 0.52f
 /** Calm H7 + H14: the facts, story and picture wait this long after you stop, then change together */
 private const val REST_DELAY_MS = 350L
 
-/** Finish W1: the rows that are wide cards on TV */
+/** Finish B4: a wide card's shape, how much of a phone's width one takes, and the widest it gets on a tablet */
+private const val WIDE_RATIO = 9f / 16f
+private const val PHONE_WIDE_ACROSS = .74f
+private val PHONE_WIDE_MOST = 300.dp
+
+/** Finish W1: the rows that are wide cards */
 private val WIDE_ROWS = setOf(DoorViewModel.KEEP, DoorViewModel.NEXT_UP)
 
 /** Calm D4: how much the rows you're not on are darkened, and their names */

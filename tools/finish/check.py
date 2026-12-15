@@ -4,7 +4,7 @@ The Finish check (Ben 2026-12-15, "Glowfin Finish" F8).
 
 Glowfin looks finished when every page takes its text sizes, corners, colours and speeds from the
 one rulebook (app: ui/theme/BenflixSystem.kt and GlowfinTheme.kt; browser: the variables at the top
-of server/web/benflix.css). This check counts the places that type their own instead, file by file,
+of server/web/css/benflix.css). This check counts the places that type their own instead, file by file,
 and compares them with the counts written down in baseline.json.
 
   python3 tools/finish/check.py            fail if any file has MORE hand-typed values than before
@@ -46,6 +46,11 @@ ADVICE = {
     "see-through white": "use BenflixColors (Text, Soft, Dim) for words and Line for lines",
     "speed": "use BenflixMotion (enter, exit, IN_MS, OUT_MS, SLOW_MS)",
 }
+WEB_ADVICE = {
+    "text size": "use var(--fs-1) to var(--fs-6): 12, 14, 16, 20, 26, 34",
+    "corner": "use var(--r-s), var(--r-c), var(--r-p) or var(--r-pill)",
+    "speed": "use var(--t-out), var(--t-in) or var(--t-slow)",
+}
 CSS = {
     "text size": re.compile(r"font-size\s*:\s*([0-9.]+px)"),
     "corner": re.compile(r"border-radius\s*:\s*([0-9.]+px)"),
@@ -75,13 +80,15 @@ def count():
         if found:
             app[rel] = found
     browser = {}
-    for name in sorted(os.listdir(WEB)):
-        if not name.endswith(".css"):
+    for name in sorted(os.listdir(os.path.join(WEB, "css"))):
+        if not name.endswith(".css") or name == "reader.css":  # the book reader keeps its own look
             continue
-        with open(os.path.join(WEB, name), encoding="utf-8") as f:
+        with open(os.path.join(WEB, "css", name), encoding="utf-8") as f:
             text = f.read()
-        found = {kind: len(set(rx.findall(text))) for kind, rx in CSS.items()}
-        browser[name] = {kind: n for kind, n in found.items() if n}
+        # how many places type a size, corner or speed by hand instead of using a named step
+        # (--fs-1 to --fs-6, --r-s / --r-c / --r-p / --r-pill, --t-out / --t-in / --t-slow)
+        found = {kind: len(rx.findall(text)) for kind, rx in CSS.items()}
+        browser["css/" + name] = {kind: n for kind, n in found.items() if n}
     return {"app": app, "browser": browser}
 
 
@@ -127,8 +134,7 @@ def main():
             was = before.get("browser", {}).get(name, {}).get(kind, 0)
             if n > was:
                 problems.append(
-                    f"  server/web/{name}: {n} different {kind} values (was {was}). "
-                    "Please reuse a value the page already has."
+                    f"  server/web/{name}: {n} hand-typed {kind} values (was {was}). Please {WEB_ADVICE[kind]}."
                 )
     if problems:
         print("The Finish check found new hand-typed values. Glowfin stays tidy by taking these from the rulebook:\n")

@@ -363,5 +363,11 @@
    "colour": 2
   }
  },
- "browser": {}
+ "browser": {
+  "css/benflix.css": {
+   "corner": 34,
+   "speed": 18,
+   "text size": 114
+  }
+ }
 }

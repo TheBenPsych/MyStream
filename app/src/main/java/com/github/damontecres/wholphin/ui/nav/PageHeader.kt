@@ -30,13 +30,14 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 
 /** What the left side of a page's header shows */
 sealed interface HeaderStart {
     /** Home draws its own greeting */
     data object None : HeaderStart
 
-    /** A door or a top-level page: its name (a door's in its colour) */
+    /** A door or a top-level page: its name (white; a door's in its colour on Kids) */
     data class Title(
         val text: String,
         val color: androidx.compose.ui.graphics.Color,
@@ -78,7 +79,10 @@ fun headerStart(
     if (stack.size <= 2 || destination.isDoorRoot()) {
         val door = destination.door()
         return when {
-            door != null -> HeaderStart.Title(door.title, door.color)
+            // Finish B3 (Ben 2026-12-15): every page's name is white (Movies, Games and Music were in their door's
+            // colour and Requests and Search white); Kids keeps its colours
+            door != null -> HeaderStart.Title(door.title, if (KidsLook.on) door.color else BenflixColors.Text)
+
             else -> WhereAmI.label(destination)?.let { HeaderStart.Title(it, BenflixColors.Text) } ?: HeaderStart.None
         }
     }
