@@ -947,10 +947,13 @@
   // Calm U1 (Ben 2026-12-02 note): playlists and mixes get their own calm cover: one deep colour fixed per playlist,
   // a soft circle, a line icon for the kind and the white name (albums keep their real covers)
   const CALM_PL = ["#1D2B4F", "#173B3F", "#3A1F3D", "#3D2A1A", "#1F3524", "#2B2550", "#402028", "#243440"];
+  // V32 (Ben 2026-12-15): a name with a long word ("ListenBrainz", "Something") is written a little smaller on its
+  // tile, so the word fits instead of being cut in the middle
+  const longWord = (name) => (String(name || "").split(/\s+/).some((w) => w.length >= 10) ? ' class="lw"' : "");
   B.calmPlCover = (name, icon) => {
     let h = 0;
     for (const ch of String(name || "").toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    return `<div class="im calmpl" style="--pl:${CALM_PL[h % CALM_PL.length]}">${I(icon)}<b>${esc(name)}</b></div>`;
+    return `<div class="im calmpl" style="--pl:${CALM_PL[h % CALM_PL.length]}">${I(icon)}<b${longWord(name)}>${esc(name)}</b></div>`;
   };
   // Playlist covers (Ben 2026-12-14): every playlist gets its own drawn cover, picked from words in its name (Rock is
   // a lightning bolt, LoFi a cassette); a name with no match gets its first letter over waves. Made-for-you mixes get
@@ -994,7 +997,7 @@
       art += `<clipPath id="ID_a"><circle cx="${a.cx}" cy="${a.cy}" r="${a.r}"/></clipPath><image href="${esc(B.img(id, "Primary", { h: 240 }))}" x="${a.cx - a.r}" y="${a.cy - a.r}" width="${a.r * 2}" height="${a.r * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#ID_a)"/>`;
     }
     if (pick.bg && !made && o.kind !== "liked") bg = pick.bg;
-    return `<div class="im plc">${pcSvg(bg, art)}<b>${esc(name)}</b></div>`;
+    return `<div class="im plc">${pcSvg(bg, art)}<b${longWord(name)}>${esc(name)}</b></div>`;
   };
   // Change cover: a side panel with every drawing and eight colours; each pick is saved on Tower at once
   B.plChangeCover = (pl, onChange) => {
