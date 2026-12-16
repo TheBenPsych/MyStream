@@ -198,7 +198,7 @@ fun DoorPoster(
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             modifier =
                 Modifier
-                    .then(if (calm) Modifier.glowFocus(PosterShape) else Modifier)
+                    .then(if (calm) Modifier.glowFocus(PosterShape, cover = true) else Modifier)
                     .onPlaced { place.coordinates = it }
                     .size(width, height)
                     .then(if (stripes) Modifier.focusStripes { focused } else Modifier)

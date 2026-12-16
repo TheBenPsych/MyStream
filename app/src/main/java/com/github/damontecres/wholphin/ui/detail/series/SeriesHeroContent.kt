@@ -675,7 +675,7 @@ internal fun EpisodeCard(
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             modifier =
                 Modifier
-                    .then(if (GlowfinTheme.calm) Modifier.glowFocus(shape) else Modifier)
+                    .then(if (GlowfinTheme.calm) Modifier.glowFocus(shape, cover = true) else Modifier)
                     .size(width, width * 9f / 16f)
                     .onFocusChanged { if (it.isFocused) onFocus() },
         ) { EpisodePictureInside(episode, width) }

@@ -24,11 +24,12 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ExtrasItem
 import com.github.damontecres.wholphin.ui.detail.title.TitleTabScope
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.coverBorder
+import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 
@@ -64,9 +65,9 @@ fun BonusRow(
                             pressedContainerColor = BenflixColors.FocusRow,
                             pressedContentColor = BenflixColors.Text,
                         ),
-                    border = doorFocusBorder(shape),
+                    border = coverBorder(shape),
                     scale = coverScale(),
-                    modifier = Modifier.width(if (scope.wide) 200.dp else 168.dp).aspectRatio(16f / 9f),
+                    modifier = Modifier.coverLift(shape).width(if (scope.wide) 200.dp else 168.dp).aspectRatio(16f / 9f),
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         x.imageUrl?.let {

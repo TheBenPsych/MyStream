@@ -71,6 +71,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.coverBorder
+import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -397,9 +399,9 @@ private fun AskCover(
                 onLongClick = onLongClick,
                 shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
-                border = doorFocusBorder(BenflixShapes.Card),
+                border = coverBorder(BenflixShapes.Card),
                 scale = coverScale(),
-                modifier = Modifier.width(width).aspectRatio(BOOK_RATIO),
+                modifier = Modifier.coverLift(BenflixShapes.Card).width(width).aspectRatio(BOOK_RATIO),
             ) {
                 BookCoverImage(c.cover, c.name, Modifier.fillMaxSize(), audio = c.audioOnly)
             }

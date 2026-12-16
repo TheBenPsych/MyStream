@@ -60,7 +60,7 @@
     };
     const chips = kids ? [] : (opts.chips || []).filter(Boolean);
     // Glowfin details pages ("fresh" pick, 2026-11-22): on rows pages the age rating moves into the score pill
-    const meta = [opts.rating && !kids && !listed ? `<span class="rate">${esc(opts.rating)}</span>` : "", ...(opts.info || []).filter(Boolean).map((x) => `<span>${esc(x)}</span>`)].filter(Boolean).join("");
+    const meta = [opts.rating && !kids && !listed ? `<span class="rate">${esc(opts.rating)}</span>` : "", ...(opts.info || []).filter(Boolean).map((x) => (x && x.endsIn ? `<span class="tp-ends" data-mins="${+x.endsIn}">${esc(B.endsWords(+x.endsIn))}</span>` : `<span>${esc(x)}</span>`))].filter(Boolean).join("");
     // Covers (games, books, albums, people): the cover blurred big behind everything (no more tinted box), and
     // the cover itself on the right at its own real shape (never cropped). Title and words stay on the left.
     const coverUrl = opts.cover && opts.cover.url ? String(opts.cover.url).replace(/"/g, "%22") : "";

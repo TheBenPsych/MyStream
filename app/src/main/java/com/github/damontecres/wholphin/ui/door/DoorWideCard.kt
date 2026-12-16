@@ -138,7 +138,7 @@ fun DoorWideCard(
         modifier =
             modifier
                 .playButtonPlays(item)
-                .then(if (GlowfinTheme.calm) Modifier.glowFocus(shape) else Modifier)
+                .then(if (GlowfinTheme.calm) Modifier.glowFocus(shape, cover = true) else Modifier)
                 .onPlaced { place.coordinates = it }
                 .size(width, height)
                 .then(if (stripes) Modifier.focusStripes { focused } else Modifier)

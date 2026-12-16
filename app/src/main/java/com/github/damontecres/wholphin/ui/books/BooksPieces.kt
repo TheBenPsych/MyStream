@@ -37,13 +37,13 @@ import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.services.BookTile
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.nav.returnHere
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 
@@ -113,11 +113,11 @@ fun BookCard(
                     focusedContainerColor = Color.Transparent,
                     pressedContainerColor = Color.Transparent,
                 ),
-            border = doorFocusBorder(BenflixShapes.Card),
+            border = coverBorder(BenflixShapes.Card),
             scale = coverScale(),
             modifier =
                 Modifier
-                    .glowFocus()
+                    .glowFocus(cover = true)
                     .fillMaxWidth()
                     .aspectRatio(BOOK_RATIO)
                     .onFocusChanged { if (it.isFocused) onFocus?.invoke() },

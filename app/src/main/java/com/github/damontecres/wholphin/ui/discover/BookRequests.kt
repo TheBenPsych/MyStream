@@ -53,13 +53,14 @@ import com.github.damontecres.wholphin.ui.books.BOOK_RATIO
 import com.github.damontecres.wholphin.ui.books.BookCoverImage
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.coverBorder
+import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -565,10 +566,11 @@ private fun BookWallTile(
                         containerColor = Color.Transparent,
                         focusedContainerColor = Color.Transparent,
                     ),
-                border = doorFocusBorder(BenflixShapes.Card),
+                border = coverBorder(BenflixShapes.Card),
                 scale = coverScale(),
                 modifier =
                     Modifier
+                        .coverLift(BenflixShapes.Card)
                         .fillMaxWidth()
                         .aspectRatio(BOOK_RATIO)
                         .onFocusChanged { if (it.isFocused) onFocus(c) },

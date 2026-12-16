@@ -85,11 +85,21 @@ object Glowfin {
  * aqua ring just outside it (the Kids colour on Kids), and nothing grows. Drawn as a few plain outlines made
  * once per size, so it costs almost nothing on older TVs (no blur, nothing that keeps running). Put it on the
  * card's modifier, before its size. [spread] is how far the soft ring may reach (it never goes past 6dp).
+ * [cover] marks a picture cover (a poster, a wide card, an episode picture): on a look with no cover frame
+ * ([ThemeLook.coverFrame], Jellyfin feel M3) it lifts by [ThemeLook.coverGrow] and shows no ring.
  */
 fun Modifier.glowFocus(
     shape: Shape = BenflixShapes.Card,
     spread: Dp = 12.dp,
-): Modifier = this then GlowFocusElement(shape, spread)
+    cover: Boolean = false,
+): Modifier = this then GlowFocusElement(shape, spread, cover, quiet = false)
+
+/**
+ * Jellyfin feel M3 (Ben 2026-12-16): the lift and shadow of a lit picture cover, for a cover that draws its own
+ * frame on every other look. It paints nothing unless [bareCovers] is true. Use it with [coverBorder] and
+ * [coverScale], before the cover's size.
+ */
+fun Modifier.coverLift(shape: Shape = BenflixShapes.Card): Modifier = this then GlowFocusElement(shape, 12.dp, cover = true, quiet = true)
 
 /*
  * Speed (Ben 2026-12-12, P3 + P4, every theme): this used to be an older-style "composed" modifier that built a little
@@ -101,15 +111,19 @@ fun Modifier.glowFocus(
 private data class GlowFocusElement(
     val shape: Shape,
     val spread: Dp,
+    val cover: Boolean,
+    val quiet: Boolean,
 ) : ModifierNodeElement<GlowFocusNode>() {
-    override fun create() = GlowFocusNode(shape, spread)
+    override fun create() = GlowFocusNode(shape, spread, cover, quiet)
 
-    override fun update(node: GlowFocusNode) = node.update(shape, spread)
+    override fun update(node: GlowFocusNode) = node.update(shape, spread, cover, quiet)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "glowFocus"
         properties["shape"] = shape
         properties["spread"] = spread
+        properties["cover"] = cover
+        properties["quiet"] = quiet
     }
 }
 
@@ -128,6 +142,10 @@ private class LitShapes(
 private class GlowFocusNode(
     private var shape: Shape,
     private var spread: Dp,
+    /** A picture cover: no ring and a bigger lift on a look without a cover frame (M3) */
+    private var cover: Boolean,
+    /** Paints nothing of its own unless the cover is bare: the cover draws its own frame on every other look */
+    private var quiet: Boolean,
 ) : Modifier.Node(),
     FocusEventModifierNode,
     DrawModifierNode,
@@ -152,10 +170,14 @@ private class GlowFocusNode(
     fun update(
         shape: Shape,
         spread: Dp,
+        cover: Boolean,
+        quiet: Boolean,
     ) {
-        if (shape == this.shape && spread == this.spread) return
+        if (shape == this.shape && spread == this.spread && cover == this.cover && quiet == this.quiet) return
         this.shape = shape
         this.spread = spread
+        this.cover = cover
+        this.quiet = quiet
         lit = null
         frame = null
         invalidateDraw()
@@ -186,24 +208,56 @@ private class GlowFocusNode(
 
     override fun ContentDrawScope.draw() {
         val amount = light
+        val pieces = GlowfinTheme.pieces
+        // Jellyfin feel M3: a lit picture cover with no frame, only its lift and shadow (never in lite mode or Kids)
+        val bare = cover && !lite && !pieces.coverFrame
+        if (quiet && !bare) {
+            drawContent()
+            return
+        }
         // A theme may grow the one lit card a little (Glowfin, Classic, Glass). Never in lite mode.
         // A big card (a banner, a wide tile) only lifts as far as a cover does, so it never pushes into its neighbours
-        val grow = if (lite) 1f else minOf(GlowfinTheme.pieces.grow, 1f + GROW_MAX.toPx() / size.maxDimension.coerceAtLeast(1f))
+        val grow =
+            when {
+                lite -> {
+                    1f
+                }
+
+                bare -> {
+                    minOf(
+                        pieces.coverLiftBy,
+                        1f + BARE_WIDER_MAX.toPx() / size.width.coerceAtLeast(1f),
+                        1f + BARE_TALLER_MAX.toPx() / size.height.coerceAtLeast(1f),
+                    )
+                }
+
+                else -> {
+                    minOf(if (cover) pieces.coverLiftBy else pieces.grow, 1f + GROW_MAX.toPx() / size.maxDimension.coerceAtLeast(1f))
+                }
+            }
         if (amount > 0f && grow != 1f) {
             val content = this
-            scale(1f + (grow - 1f) * amount) { paint(content, amount) }
+            // A bare cover grows a little more downwards than upwards, so it stays clear of the row name above it
+            val pivot = if (bare) Offset(size.width / 2f, size.height * BARE_PIVOT) else center
+            scale(1f + (grow - 1f) * amount, pivot) { paint(content, amount, bare) }
         } else {
-            paint(this, amount)
+            paint(this, amount, bare)
         }
     }
 
     private fun DrawScope.paint(
         content: ContentDrawScope,
         amount: Float,
+        bare: Boolean,
     ) {
         val on = amount > 0f
         val kids = KidsLook.on
         val look = GlowfinTheme.look
+        if (bare) {
+            if (on) bareShadow(this, shape, layoutDirection, amount)
+            content.drawContent()
+            return
+        }
         if (on && !kids && look.calm) calmShadow(this, shape, layoutDirection, amount)
         content.drawContent()
         val frameColor = if (kids) null else look.frame
@@ -284,6 +338,38 @@ private val EDGE_WIDTH = 4.dp
 
 /** The most a lit card may grow along its longer side (both ends together) */
 private val GROW_MAX = 12.dp
+
+/**
+ * Jellyfin feel M2 + M3: the most a frameless lit cover may grow, wider and taller (both sides together). Covers sit
+ * 12dp apart, so 20dp wider still leaves a gap to each neighbour: a poster gets its full 15% (18dp), a wide card
+ * about 9%. About the same room the white frame and its gap used to take.
+ */
+private val BARE_WIDER_MAX = 20.dp
+private val BARE_TALLER_MAX = 27.dp
+
+/** Where a frameless cover grows from, top (0) to bottom (1): a little above the middle */
+private const val BARE_PIVOT = .42f
+
+/**
+ * Jellyfin feel M3: the shadow under a frameless lit cover. Tighter at the sides than [calmShadow] so it never
+ * falls on the cover beside it, and it drops below the cover, which is what makes the cover look raised.
+ */
+private fun bareShadow(
+    scope: DrawScope,
+    shape: Shape,
+    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+    strength: Float,
+) = with(scope) {
+    val drop = BARE_SHADOW_DROP.toPx()
+    BARE_SHADOW_STEPS.forEach { (grow, alpha) ->
+        val g = grow.dp.toPx()
+        val o = shape.createOutline(Size(size.width + g * 2, size.height + g * 2), layoutDirection, this)
+        translate(-g, -g + drop) { drawOutline(o, Color.Black.copy(alpha = alpha * strength)) }
+    }
+}
+
+private val BARE_SHADOW_STEPS = listOf(3f to .22f, 2f to .3f, 1f to .38f)
+private val BARE_SHADOW_DROP = 7.dp
 
 /**
  * Calm look (Ben 2026-12-02, H2): a plain dark shadow under the lit card, painted as a few soft outlines below it.

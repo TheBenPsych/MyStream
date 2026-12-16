@@ -725,6 +725,9 @@ B.TICKS = TICKS;
 B.minutes = (ticks) => Math.round((ticks || 0) / TICKS / 60);
 B.len = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? (min % 60) + " min" : ""}`.trim() : `${min} min`);
 B.clock = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+// Jellyfin feel T2 (Ben 2026-12-16): "Ends 9:42 PM" on a film's page, kept right while the page stays open
+B.endsWords = (mins) => "Ends " + B.clock(new Date(Date.now() + mins * 60000));
+setInterval(() => { document.querySelectorAll(".tp-ends").forEach((el) => { el.textContent = B.endsWords(+el.dataset.mins || 0); }); }, 30000);
 B.hms = (s) => {
   s = isFinite(s) ? Math.max(0, Math.floor(s || 0)) : 0;
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;

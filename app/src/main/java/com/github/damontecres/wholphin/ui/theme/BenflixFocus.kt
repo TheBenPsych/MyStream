@@ -51,8 +51,45 @@ fun coverScale(): androidx.tv.material3.ClickableSurfaceScale {
             com.github.damontecres.wholphin.services.LiteMode
                 .isOn(context)
         }
-    return ClickableSurfaceDefaults.scale(focusedScale = if (lite) 1f else GlowfinTheme.pieces.grow)
+    // Jellyfin feel M3: a frameless cover is lifted by [coverLift] while it draws, so the Surface itself stays put
+    val still = lite || !GlowfinTheme.pieces.coverFrame
+    return ClickableSurfaceDefaults.scale(focusedScale = if (still) 1f else GlowfinTheme.pieces.coverLiftBy)
 }
+
+/**
+ * Jellyfin feel M3 (Ben 2026-12-16): true when a lit picture cover shows no white frame, only its lift and shadow,
+ * like Jellyfin's own TV app. Never in Lite mode (nothing lifts there, so the frame stays) and never on Kids.
+ */
+@Composable
+fun bareCovers(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lite =
+        androidx.compose.runtime.remember {
+            com.github.damontecres.wholphin.services.LiteMode
+                .isOn(context)
+        }
+    return !lite && !GlowfinTheme.pieces.coverFrame
+}
+
+/** The same for a picture cover that is a TV Card: [framed] is the frame it has on every other look */
+@Composable
+fun coverCardBorder(framed: androidx.tv.material3.CardBorder): androidx.tv.material3.CardBorder =
+    if (bareCovers()) {
+        CardDefaults.border(border = Border.None, focusedBorder = Border.None, pressedBorder = Border.None)
+    } else {
+        framed
+    }
+
+/** The frame for a picture cover that is a TV Surface: none while [bareCovers], else the white ring. Goes with [coverLift]. */
+@Composable
+fun coverBorder(shape: Shape) =
+    if (bareCovers()) {
+        ClickableSurfaceDefaults.border()
+    } else {
+        ClickableSurfaceDefaults.border(
+            focusedBorder = Border(border = BorderStroke(FocusRingWidth, BenflixColors.Outline), inset = calmRingInset(), shape = shape),
+        )
+    }
 
 // New look (Ben 2026-11-22): lit posters and cards get a white outline; lit buttons are white with the aqua ring
 private fun ring(shape: Shape) = Border(border = BorderStroke(FocusRingWidth, BenflixColors.Outline), inset = 0.dp, shape = shape)

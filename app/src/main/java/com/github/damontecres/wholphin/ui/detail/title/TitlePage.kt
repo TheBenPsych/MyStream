@@ -907,7 +907,7 @@ internal fun TitleWords(
                 fontSize = size,
                 lineHeight = size * 1.1f,
                 fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = com.github.damontecres.wholphin.ui.theme.BenflixWeight.BigName,
                 maxLines = if (wide) 2 else 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1024,7 +1024,7 @@ internal fun TitleBox(
                 fontSize = size,
                 lineHeight = size * 1.08f,
                 fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = com.github.damontecres.wholphin.ui.theme.BenflixWeight.BigName,
                 maxLines = lines,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { if (it.hasVisualOverflow && size.value > 15f) size = (size.value - 2f).sp },
@@ -1084,6 +1084,36 @@ internal fun QualityChips() {
         }
     }
 }
+
+/**
+ * Jellyfin feel T2 (Ben 2026-12-16): "Ends 9:42 PM", the time this would finish if you pressed Play right now, like
+ * Jellyfin's own title page. Counts from where you are when it is part watched. TV only (a phone's line has no
+ * room for it). Null when the length isn't known.
+ */
+@Composable
+fun endsAtWords(item: com.github.damontecres.wholphin.data.model.BaseItem?): String? {
+    val isTv = rememberIsTv()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val clock = com.github.damontecres.wholphin.ui.util.LocalClock.current
+    val length = (item?.data?.runTimeTicks ?: 0L).coerceAtLeast(0L)
+    val at = item?.data?.userData?.playbackPositionTicks ?: 0L
+    val leftSeconds = (length - at.coerceIn(0L, length)) / TICKS_A_SECOND
+    // The clock ticks every couple of seconds; the words only change once a minute, and only then is the page told
+    val words by remember(isTv, leftSeconds, clock) {
+        androidx.compose.runtime.derivedStateOf<String?> {
+            if (!isTv || leftSeconds < 60) {
+                null
+            } else {
+                "Ends " +
+                    com.github.damontecres.wholphin.ui
+                        .formatTime(context, clock.now.value.plusSeconds(leftSeconds))
+            }
+        }
+    }
+    return words
+}
+
+private const val TICKS_A_SECOND = 10_000_000L
 
 /** "2024 · [PG-13] · 2h 46m · Sci-fi · Adventure" */
 @Composable

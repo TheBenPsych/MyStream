@@ -939,7 +939,8 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
     chips: B.qualityChips(it),
     picture: B.backdrop(it, 1920),
     rating: it.OfficialRating,
-    info: [it.ProductionYear, len ? B.len(len) : "", (it.Genres || []).slice(0, 2).join(" · ")],
+    // Jellyfin feel T2 (Ben 2026-12-16): when the film would finish if you pressed Play now (from where you are)
+    info: [it.ProductionYear, len ? B.len(len) : "", len > 1 && !(B.me && B.me.kids) ? { endsIn: resume ? Math.max(1, B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks)) : len } : "", (it.Genres || []).slice(0, 2).join(" · ")],
     buttons: [
       { label: resume ? "Resume" : "Play", icon: "play", href: `#/play/${it.Id}${resume ? "?resume=1" : ""}${cutQ ? (resume ? "&" : "?") + cutQ : ""}`, note: resume ? `${B.len(B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks))} left` : "", left: resume ? `${B.len(B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks))} left` : "", pct: resume ? ud.PlayedPercentage || 0 : 0 },
       cuts.length > 1 && !B.me.kids ? { label: B.cutName(cut), icon: "film", note: `${cuts.length} cuts of this movie`, onClick: () => B.pickCut(it, cuts, cut) } : null,
