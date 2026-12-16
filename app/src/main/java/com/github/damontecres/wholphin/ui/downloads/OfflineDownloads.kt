@@ -157,7 +157,7 @@ private fun OfflineDownloads(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(Color.Black),
+                .background(BenflixColors.PlainPage),
     ) {
         val chosen = profile
         if (chosen != null) {
@@ -309,7 +309,7 @@ fun OfflineScreen(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color.Black),
+                .background(BenflixColors.PlainPage),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

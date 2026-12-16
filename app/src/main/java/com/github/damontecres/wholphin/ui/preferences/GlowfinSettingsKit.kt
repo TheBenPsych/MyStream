@@ -58,7 +58,9 @@ import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.ListStyle
+import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.frostedSheet
+import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -148,7 +150,7 @@ fun Modifier.glowfinDimmedPage(): Modifier =
             // Glass theme (Ben 2026-12-12): the glass colour shows behind Settings, Help and the Server page
             GlowfinTheme.glass -> Color.Black.copy(alpha = GLASS_PAGE_ALPHA)
 
-            calmKit -> Color.Black
+            calmKit -> Glowfin.Ink
 
             else -> Glowfin.Ink.copy(alpha = DIM_PAGE_ALPHA)
         },
@@ -169,7 +171,7 @@ fun GlowfinRightPanel(
             .background(
                 when {
                     GlowfinTheme.glass -> Color.Black.copy(alpha = .3f)
-                    calmKit -> Color.Black
+                    calmKit -> Glowfin.Ink
                     else -> Glowfin.Deep.copy(alpha = .94f)
                 },
             ).drawBehind { if (!calmKit) drawRect(Glowfin.Line, size = Size(1.dp.toPx(), size.height)) }
@@ -270,14 +272,14 @@ fun GlowfinListRow(
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
+        // Jellyfin feel K1 (Ben 2026-12-15): the white fill fades on and off instead of snapping
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (selected && !calm) LitFill.copy(alpha = .92f) else GlowfinGlass,
-                contentColor = wordColor,
-                focusedContainerColor = LitFill,
-                focusedContentColor = wordColor,
-                pressedContainerColor = LitFill,
-                pressedContentColor = wordColor,
+            fadingSurfaceColors(
+                amount = lightAmount(focused),
+                container = if (selected && !calm) LitFill.copy(alpha = .92f) else GlowfinGlass,
+                content = wordColor,
+                litContainer = LitFill,
+                litContent = wordColor,
             ),
         border =
             ClickableSurfaceDefaults.border(
@@ -414,16 +416,16 @@ fun GlowfinSettingRow(
         onLongClick = onLongClick,
         enabled = enabled,
         shape = ClickableSurfaceDefaults.shape(CardShape),
+        // Jellyfin feel K1 (Ben 2026-12-15): the white fill fades on and off instead of snapping
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (plainList || calm) Color.Transparent else Color.White.copy(alpha = .05f),
-                contentColor = nameColor,
-                focusedContainerColor = LitFill,
-                focusedContentColor = nameColor,
-                pressedContainerColor = LitFill,
-                pressedContentColor = nameColor,
-                disabledContainerColor = if (plainList || calm) Color.Transparent else Color.White.copy(alpha = .03f),
-                disabledContentColor = Glowfin.Dim,
+            fadingSurfaceColors(
+                amount = lightAmount(white),
+                container = if (plainList || calm) Color.Transparent else Color.White.copy(alpha = .05f),
+                content = nameColor,
+                litContainer = LitFill,
+                litContent = nameColor,
+                disabledContainer = if (plainList || calm) Color.Transparent else Color.White.copy(alpha = .03f),
+                disabledContent = Glowfin.Dim,
             ),
         border =
             ClickableSurfaceDefaults.border(
@@ -604,14 +606,14 @@ private fun ChoiceRow(
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(CardShape),
+        // Jellyfin feel K1 (Ben 2026-12-15): the white fill fades on and off instead of snapping
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (picked) GlowfinGlass else Color.Transparent,
-                contentColor = words,
-                focusedContainerColor = LitFill,
-                focusedContentColor = words,
-                pressedContainerColor = LitFill,
-                pressedContentColor = words,
+            fadingSurfaceColors(
+                amount = lightAmount(focused),
+                container = if (picked) GlowfinGlass else Color.Transparent,
+                content = words,
+                litContainer = LitFill,
+                litContent = words,
             ),
         border =
             ClickableSurfaceDefaults.border(

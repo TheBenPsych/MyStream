@@ -135,11 +135,13 @@ val BluePurpleLook =
  */
 val CalmLook =
     ThemeLook(
-        ink = Color(0xFF000000),
-        deep = Color(0xFF121314),
-        raise = Color(0xFF1C1D1F),
-        line = Color(0xFF24262A),
-        focusRow = Color(0xFF2A2C30),
+        // Jellyfin feel C1 (Ben 2026-12-15): soft charcoal like Jellyfin's own app instead of pure black, plain
+        // greys with no blue in them. The aqua stays (Ben: "I like the aqua more"). The player stays black.
+        ink = Color(0xFF101010),
+        deep = Color(0xFF1C1C1C),
+        raise = Color(0xFF262626),
+        line = Color(0xFF303030),
+        focusRow = Color(0xFF363636),
         text = Color(0xFFF2F3F5),
         // Calm C1 (Ben 2026-12-03): grey words are never darker than about 70% white, so they read on a TCL
         soft = Color(0xFFC2C5CA),
@@ -147,7 +149,7 @@ val CalmLook =
         glowA = Color(0xFF3FD8F0),
         glowB = Color(0xFF3FD8F0),
         glowC = Color(0xFF3FD8F0),
-        fillMid = Color(0xFF3A3D42),
+        fillMid = Color(0xFF424242),
         focus = Color.White,
         accent = Color(0xFF3FD8F0),
         onAccent = Color(0xFF000000),
@@ -164,6 +166,8 @@ val CalmLook =
         button = RoundedCornerShape(8.dp),
         halo = false,
         tabs = TabStyle.Underline,
+        // Jellyfin feel J3 (Ben 2026-12-15): the one lit cover lifts a little (never in Lite mode)
+        grow = 1.06f,
         flatBackdrop = false,
         calm = true,
     )

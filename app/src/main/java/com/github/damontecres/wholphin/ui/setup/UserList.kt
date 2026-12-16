@@ -398,7 +398,8 @@ fun AvatarPickerDialog(
                 Modifier
                     .frostedSheet(
                         BenflixShapes.Panel,
-                        if (calm) Color.Black else com.github.damontecres.wholphin.ui.theme.Glowfin.Deep,
+                        com.github.damontecres.wholphin.ui.theme.Glowfin
+                            .run { if (calm) Ink else Deep },
                     ).padding(if (calm) 32.dp else 24.dp),
         ) {
             Column(

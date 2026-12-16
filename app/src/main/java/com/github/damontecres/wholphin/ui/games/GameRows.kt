@@ -46,6 +46,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.glowFocus
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.LocalTvRowFit
 import com.github.damontecres.wholphin.ui.util.fitTo
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
@@ -197,21 +198,23 @@ private fun GameRow(
             // Ben 2026-11-20: smaller TVs get smaller tiles (same shape), so the whole row fits under the top area
             val tileHeight = fullHeight.fitTo(LocalTvRowFit.current)
             val width = fullWidth * (tileHeight / fullHeight)
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                contentPadding = PaddingValues(vertical = if (isTv) 4.dp else 8.dp, horizontal = 4.dp),
-            ) {
-                items(
-                    games,
-                    key = { it.key },
-                ) { g ->
-                    RowTile(
-                        g,
-                        isTv,
-                        Modifier
-                            .size(width = width, height = tileHeight)
-                            .onFocusChanged { if (it.isFocused) onFocus(g) },
-                    )
+            CoverRowMotion(4.dp) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    contentPadding = PaddingValues(vertical = if (isTv) 4.dp else 8.dp, horizontal = 4.dp),
+                ) {
+                    items(
+                        games,
+                        key = { it.key },
+                    ) { g ->
+                        RowTile(
+                            g,
+                            isTv,
+                            Modifier
+                                .size(width = width, height = tileHeight)
+                                .onFocusChanged { if (it.isFocused) onFocus(g) },
+                        )
+                    }
                 }
             }
         }

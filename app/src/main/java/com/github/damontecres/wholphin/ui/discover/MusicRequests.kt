@@ -73,8 +73,10 @@ import com.github.damontecres.wholphin.ui.search.SearchKeyboard
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -864,22 +866,27 @@ private fun SongTileRow(
     val size = if (isTv) 150 else 120
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RowTitle(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            items(songs.withIndex().toList(), key = { "ts-${it.value.id}" }) { (i, song) ->
-                Tile(
-                    picture = song.cover,
-                    size = size,
-                    shape = BenflixShapes.Card,
-                    name = if (numbered) "${i + firstNumber}. ${song.title}" else song.title,
-                    line = song.asked ?: if (song.have) "In your music" else song.artist,
-                    onClick = { onSong(song) },
-                    previewId = song.id,
-                )
-            }
-            if (allLabel != null) {
-                item(key = "ts-all") {
-                    Column(Modifier.width(size.dp).height(size.dp), verticalArrangement = Arrangement.Center) {
-                        MusicButton(allLabel, primary = true, modifier = Modifier.fillMaxWidth(), onClick = onAll)
+        CoverRowMotion(16.dp) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                items(songs.withIndex().toList(), key = { "ts-${it.value.id}" }) { (i, song) ->
+                    Tile(
+                        picture = song.cover,
+                        size = size,
+                        shape = BenflixShapes.Card,
+                        name = if (numbered) "${i + firstNumber}. ${song.title}" else song.title,
+                        line = song.asked ?: if (song.have) "In your music" else song.artist,
+                        onClick = { onSong(song) },
+                        previewId = song.id,
+                    )
+                }
+                if (allLabel != null) {
+                    item(key = "ts-all") {
+                        Column(Modifier.width(size.dp).height(size.dp), verticalArrangement = Arrangement.Center) {
+                            MusicButton(allLabel, primary = true, modifier = Modifier.fillMaxWidth(), onClick = onAll)
+                        }
                     }
                 }
             }
@@ -895,16 +902,21 @@ private fun GenreRow(
     val isTv = rememberIsTv()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RowTitle("Genres")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            items(genres, key = { "g-${it.id}" }) { g ->
-                Tile(
-                    picture = g.picture,
-                    size = if (isTv) 130 else 104,
-                    shape = BenflixShapes.Card,
-                    name = g.name,
-                    line = null,
-                    onClick = { onGenre(g) },
-                )
+        CoverRowMotion(16.dp) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                items(genres, key = { "g-${it.id}" }) { g ->
+                    Tile(
+                        picture = g.picture,
+                        size = if (isTv) 130 else 104,
+                        shape = BenflixShapes.Card,
+                        name = g.name,
+                        line = null,
+                        onClick = { onGenre(g) },
+                    )
+                }
             }
         }
     }
@@ -1228,16 +1240,21 @@ private fun AlbumRow(
     val size = if (isTv) 150 else 120
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RowTitle(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            items(albums, key = { "a-${it.id}" }) { album ->
-                Tile(
-                    picture = album.cover,
-                    size = size,
-                    shape = BenflixShapes.Card,
-                    name = album.title,
-                    line = album.asked ?: listOf(album.year, albumType(album)).filter { it.isNotBlank() }.joinToString(" · "),
-                    onClick = { onAlbum(album) },
-                )
+        CoverRowMotion(16.dp) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                items(albums, key = { "a-${it.id}" }) { album ->
+                    Tile(
+                        picture = album.cover,
+                        size = size,
+                        shape = BenflixShapes.Card,
+                        name = album.title,
+                        line = album.asked ?: listOf(album.year, albumType(album)).filter { it.isNotBlank() }.joinToString(" · "),
+                        onClick = { onAlbum(album) },
+                    )
+                }
             }
         }
     }
@@ -1252,16 +1269,21 @@ private fun ArtistRow(
     val isTv = rememberIsTv()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RowTitle(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            items(artists, key = { "ar-${it.id}" }) { artist ->
-                Tile(
-                    picture = artist.picture,
-                    size = if (isTv) 120 else 96,
-                    shape = CircleShape,
-                    name = artist.name,
-                    line = null,
-                    onClick = { onArtist(artist) },
-                )
+        CoverRowMotion(16.dp) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                items(artists, key = { "ar-${it.id}" }) { artist ->
+                    Tile(
+                        picture = artist.picture,
+                        size = if (isTv) 120 else 96,
+                        shape = CircleShape,
+                        name = artist.name,
+                        line = null,
+                        onClick = { onArtist(artist) },
+                    )
+                }
             }
         }
     }
@@ -1288,7 +1310,7 @@ private fun Tile(
                         focusedContainerColor = BenflixColors.Raised,
                     ),
                 border = doorFocusBorder(shape),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                scale = coverScale(),
                 modifier = Modifier.size(size.dp),
             ) {
                 AsyncImage(model = picture, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

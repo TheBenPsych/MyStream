@@ -66,6 +66,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.coverScale
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
@@ -227,7 +228,7 @@ fun MusicCardFrame(
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = musicSurfaceColors(),
             border = doorFocusBorder(shape),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            scale = coverScale(),
             modifier =
                 Modifier
                     .size(size)

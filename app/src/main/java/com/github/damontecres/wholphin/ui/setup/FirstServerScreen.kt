@@ -229,7 +229,7 @@ private fun CalmFirstServer(
     Box(
         modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(BenflixColors.PlainPage),
     ) {
         BenflixWordLogo(
             height = if (isTv) 22.dp else 20.dp,

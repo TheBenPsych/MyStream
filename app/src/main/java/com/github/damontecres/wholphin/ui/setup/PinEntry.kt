@@ -531,7 +531,7 @@ private fun CalmPinScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black),
+                    .background(BenflixColors.PlainPage),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

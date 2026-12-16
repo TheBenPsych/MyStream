@@ -30,7 +30,7 @@ class ScrollToTopBringIntoViewSpec(
 ) : BringIntoViewSpec {
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
     override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float>
-        get() = SnappyScrollAnimationSpec
+        get() = ScrollSlideSpec
 
     override fun calculateScrollDistance(
         offset: Float,

@@ -84,6 +84,7 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.ImageType
@@ -1639,23 +1640,25 @@ fun TitlePosterRow(
     Column(Modifier.fillMaxWidth().padding(bottom = if (scope.wide) 16.dp else 20.dp)) {
         if (name != null) TitleRowName(name, scope)
         if (scope.wide) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = scope.side),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                itemsIndexed(list, key = { _, it -> it.id.toString() }) { _, item ->
-                    val here = current != null && item.id == current.id
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        // Finish F4: the same 120 wide as every other row of covers on TV (these were 96)
-                        DoorPoster(item = item, width = 120.dp, showName = false, onClick = { if (!here) onClick(item) })
-                        if (here) {
-                            Text(
-                                "You are here",
-                                color = BenflixColors.Text,
-                                fontSize = BenflixType.tag,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
+            CoverRowMotion(scope.side) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = scope.side),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(list, key = { _, it -> it.id.toString() }) { _, item ->
+                        val here = current != null && item.id == current.id
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // Finish F4: the same 120 wide as every other row of covers on TV (these were 96)
+                            DoorPoster(item = item, width = 120.dp, showName = false, onClick = { if (!here) onClick(item) })
+                            if (here) {
+                                Text(
+                                    "You are here",
+                                    color = BenflixColors.Text,
+                                    fontSize = BenflixType.tag,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
                         }
                     }
                 }

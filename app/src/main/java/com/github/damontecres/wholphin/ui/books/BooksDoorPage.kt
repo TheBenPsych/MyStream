@@ -92,6 +92,7 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.fitTo
+import com.github.damontecres.wholphin.ui.util.rememberCoverRowSpec
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import com.github.damontecres.wholphin.ui.util.tvRowCardFit
 import kotlinx.coroutines.delay
@@ -339,7 +340,8 @@ private fun BooksForYou(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 itemsIndexed(shownRows, key = { _, row -> row.key }) { rowIndex, row ->
-                    CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
+                    // Jellyfin feel J1: the highlight stays on the row's left line
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, edge)) {
                         // TV: the row name always comes into view with the books
                         Column(Modifier.scrollAsOneBlock()) {
                             MusicRowName(row.title, Modifier.padding(start = edge, bottom = 8.dp))

@@ -106,6 +106,8 @@ import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.MenuMark
+import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
+import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import kotlinx.coroutines.delay
@@ -1196,12 +1198,14 @@ private fun PanelRow(
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
+        // Jellyfin feel K1 (Ben 2026-12-15): the lit line's fill fades on and off instead of snapping
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = BenflixColors.Text,
-                focusedContainerColor = BenflixColors.FocusRow,
-                focusedContentColor = BenflixColors.Text,
+            fadingSurfaceColors(
+                amount = lightAmount(focused),
+                container = Color.Transparent,
+                content = BenflixColors.Text,
+                litContainer = BenflixColors.FocusRow,
+                litContent = BenflixColors.Text,
             ),
         border = focusRing(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),

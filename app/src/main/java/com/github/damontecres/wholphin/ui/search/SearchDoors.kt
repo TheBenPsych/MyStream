@@ -70,8 +70,10 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -686,17 +688,19 @@ internal fun SearchPopularRow(
             maxLines = 1,
             modifier = Modifier.padding(start = edge(true), end = 16.dp),
         )
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(start = edge(true), end = 16.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            items(titles, key = { "p-${it.id}" }) { title ->
-                ResultPosterCard(
-                    line = ResultLine.Item(title),
-                    isTv = true,
-                    onClick = { onClick(title) },
-                    modifier = Modifier.playButtonPlays(title),
-                )
+        CoverRowMotion(edge(true)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(start = edge(true), end = 16.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                items(titles, key = { "p-${it.id}" }) { title ->
+                    ResultPosterCard(
+                        line = ResultLine.Item(title),
+                        isTv = true,
+                        onClick = { onClick(title) },
+                        modifier = Modifier.playButtonPlays(title),
+                    )
+                }
             }
         }
     }
@@ -801,30 +805,32 @@ private fun SearchRow(
                 SeeAllChip(onClick = onSeeAll)
             }
         }
-        LazyRow(
-            state = rowState,
-            horizontalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp),
-            contentPadding = PaddingValues(start = edge(isTv), end = 16.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            itemsIndexed(few, key = { _, l -> l.key }) { index, line ->
-                ResultPosterCard(
-                    line = line,
-                    isTv = isTv,
-                    onClick = { onOpen(line) },
-                    onLongClick = onMore(line),
-                    modifier =
-                        Modifier
-                            .then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
-                            .then(if (line.key == restoreKey) Modifier.focusRequester(restore) else Modifier)
-                            // The remote's Play button starts a movie or show straight from Search too (it did
-                            // nothing here before)
-                            .playButtonPlays((line as? ResultLine.Item)?.item)
-                            .onFocusChanged { if (it.isFocused) onFocusLine(line) },
-                )
-            }
-            if (isTv && more) {
-                item(key = "seeall") {
-                    SeeAllCard(height = cardSize(few.last(), isTv).second, count = lines.size, onClick = onSeeAll)
+        CoverRowMotion(edge(isTv)) {
+            LazyRow(
+                state = rowState,
+                horizontalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp),
+                contentPadding = PaddingValues(start = edge(isTv), end = 16.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                itemsIndexed(few, key = { _, l -> l.key }) { index, line ->
+                    ResultPosterCard(
+                        line = line,
+                        isTv = isTv,
+                        onClick = { onOpen(line) },
+                        onLongClick = onMore(line),
+                        modifier =
+                            Modifier
+                                .then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+                                .then(if (line.key == restoreKey) Modifier.focusRequester(restore) else Modifier)
+                                // The remote's Play button starts a movie or show straight from Search too (it did
+                                // nothing here before)
+                                .playButtonPlays((line as? ResultLine.Item)?.item)
+                                .onFocusChanged { if (it.isFocused) onFocusLine(line) },
+                    )
+                }
+                if (isTv && more) {
+                    item(key = "seeall") {
+                        SeeAllCard(height = cardSize(few.last(), isTv).second, count = lines.size, onClick = onSeeAll)
+                    }
                 }
             }
         }
@@ -1122,7 +1128,7 @@ private fun ResultPosterCard(
                 ),
             border = doorFocusBorder(shape),
             // Smooth on weak TVs: no grow animation, just the focus ring
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            scale = coverScale(),
             modifier = modifier.size(width = w, height = h),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -1232,7 +1238,7 @@ private fun SeeAllCard(
                 focusedContentColor = BenflixColors.OnFocusFill,
             ),
         border = doorFocusBorder(shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        scale = coverScale(),
         modifier = Modifier.size(width = if (rememberIsTv()) 120.dp else 104.dp, height = height),
     ) {
         if (calm) {

@@ -92,6 +92,16 @@ object BenflixMotion {
     const val IN_MS = 180
     const val OUT_MS = 120
     const val SLOW_MS = 240
+
+    /**
+     * Jellyfin feel J2 (Ben 2026-12-15): how soft the glide is when a row or page slides to the cover you moved
+     * to. 500 settles in about a quarter of a second. Higher is quicker (3000 was the old snap); if the glide ever
+     * stutters on the TCL, raise this instead of leaving it choppy.
+     */
+    const val GLIDE_STIFFNESS = 500f
+
+    /** Jellyfin feel J3 + K1: how long a highlight takes to fade on or off */
+    const val LIGHT_MS = 130
     val Ease = CubicBezierEasing(.2f, 0f, 0f, 1f)
 
     /** How everything arrives: 0.18 seconds, smooth ease */

@@ -60,6 +60,7 @@ import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
+import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.main.DoorWipe
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -78,6 +79,7 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.onFirstUserMove
+import com.github.damontecres.wholphin.ui.util.rememberCoverRowSpec
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -484,7 +486,10 @@ internal fun WideDoor(
                     entries.forEachIndexed { index, entry ->
                         val row = (entry as? DoorEntry.Real)?.row
                         item(key = entry.key) {
-                            CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
+                            // Jellyfin feel J1 (Ben 2026-12-15): the highlight stays on the row's left line and the
+                            // covers slide to it. A Top 10 poster has its number to its left, so it rests further in.
+                            val lead = if (row?.style == DoorRowStyle.TOP10) rankedLead(SIDE, posterWidth / POSTER_RATIO) else SIDE
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, lead)) {
                                 Box(
                                     // DT3 (TV): a row above the one you're on never shows as a thin slice under the top
                                     Modifier.graphicsLayer {

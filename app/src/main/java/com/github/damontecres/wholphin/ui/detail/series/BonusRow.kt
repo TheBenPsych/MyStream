@@ -29,6 +29,8 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.coverScale
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 
 /**
  * Glowfin Specials & bonus (Ben 2026-11-27): the show's Bonus row. One wide tile per kind (Deleted scenes,
@@ -43,60 +45,62 @@ fun BonusRow(
 ) {
     if (extras.isEmpty()) return
     val shape = BenflixShapes.Card
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = scope.side),
-        horizontalArrangement = Arrangement.spacedBy(if (scope.wide) 14.dp else 10.dp),
-        modifier = Modifier.padding(bottom = 12.dp),
-    ) {
-        itemsIndexed(extras, key = { i, it -> "$i-${it.type}-${it.title}" }) { _, x ->
-            Surface(
-                onClick = { onOpen(x.destination) },
-                shape = ClickableSurfaceDefaults.shape(shape),
-                colors =
-                    ClickableSurfaceDefaults.colors(
-                        containerColor = BenflixColors.Raised,
-                        contentColor = BenflixColors.Text,
-                        focusedContainerColor = BenflixColors.FocusRow,
-                        focusedContentColor = BenflixColors.Text,
-                        pressedContainerColor = BenflixColors.FocusRow,
-                        pressedContentColor = BenflixColors.Text,
-                    ),
-                border = doorFocusBorder(shape),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                modifier = Modifier.width(if (scope.wide) 200.dp else 168.dp).aspectRatio(16f / 9f),
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    x.imageUrl?.let {
-                        AsyncImage(
-                            model = it,
-                            contentDescription = x.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    Column(
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(6.dp)
-                                .background(BenflixColors.Tray, BenflixShapes.Small)
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = x.title,
-                            color = BenflixColors.Text,
-                            fontSize = BenflixType.small,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        x.subtitle?.let {
-                            Text(
-                                text = it,
-                                color = BenflixColors.Muted,
-                                fontSize = BenflixType.tag,
-                                maxLines = 1,
+    CoverRowMotion(scope.side) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = scope.side),
+            horizontalArrangement = Arrangement.spacedBy(if (scope.wide) 14.dp else 10.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
+        ) {
+            itemsIndexed(extras, key = { i, it -> "$i-${it.type}-${it.title}" }) { _, x ->
+                Surface(
+                    onClick = { onOpen(x.destination) },
+                    shape = ClickableSurfaceDefaults.shape(shape),
+                    colors =
+                        ClickableSurfaceDefaults.colors(
+                            containerColor = BenflixColors.Raised,
+                            contentColor = BenflixColors.Text,
+                            focusedContainerColor = BenflixColors.FocusRow,
+                            focusedContentColor = BenflixColors.Text,
+                            pressedContainerColor = BenflixColors.FocusRow,
+                            pressedContentColor = BenflixColors.Text,
+                        ),
+                    border = doorFocusBorder(shape),
+                    scale = coverScale(),
+                    modifier = Modifier.width(if (scope.wide) 200.dp else 168.dp).aspectRatio(16f / 9f),
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        x.imageUrl?.let {
+                            AsyncImage(
+                                model = it,
+                                contentDescription = x.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
                             )
+                        }
+                        Column(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(6.dp)
+                                    .background(BenflixColors.Tray, BenflixShapes.Small)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = x.title,
+                                color = BenflixColors.Text,
+                                fontSize = BenflixType.small,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            x.subtitle?.let {
+                                Text(
+                                    text = it,
+                                    color = BenflixColors.Muted,
+                                    fontSize = BenflixType.tag,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }

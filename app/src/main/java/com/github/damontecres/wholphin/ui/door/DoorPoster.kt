@@ -50,8 +50,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
-import com.github.damontecres.wholphin.ui.theme.calmShadow
 import com.github.damontecres.wholphin.ui.theme.focusStripes
+import com.github.damontecres.wholphin.ui.theme.glowFocus
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import java.time.LocalDateTime
@@ -158,6 +158,7 @@ fun DoorPoster(
     dateChip: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val calm = GlowfinTheme.calm
     val height = width / POSTER_RATIO
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
@@ -191,12 +192,13 @@ fun DoorPoster(
                     focusedContainerColor = BenflixColors.Raised,
                     pressedContainerColor = BenflixColors.Raised,
                 ),
-            border = doorFocusBorder(),
+            // Jellyfin feel J3 (Ben 2026-12-15): on the calm look the white frame, the shadow under the poster and a
+            // small lift fade on together, drawn by glowFocus. Other looks keep their own border.
+            border = if (calm) ClickableSurfaceDefaults.border() else doorFocusBorder(),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             modifier =
                 Modifier
-                    // Calm H2 (Ben 2026-12-02): a plain shadow under the poster you're on (nothing grows)
-                    .calmShadow(PosterShape) { focused }
+                    .then(if (calm) Modifier.glowFocus(PosterShape) else Modifier)
                     .onPlaced { place.coordinates = it }
                     .size(width, height)
                     .then(if (stripes) Modifier.focusStripes { focused } else Modifier)
@@ -404,7 +406,7 @@ fun SeeAllTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // DT7 (calm): a thin grey outline with black inside and grey words, instead of a solid grey block. The remote
+    // DT7 (calm): a thin grey outline with the page colour inside and grey words, instead of a solid grey block. The remote
     // still lights it up with the white ring like any poster.
     val calm = GlowfinTheme.calm
     var lit by remember { mutableStateOf(false) }
@@ -414,9 +416,9 @@ fun SeeAllTile(
         shape = ClickableSurfaceDefaults.shape(PosterShape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (calm) Color.Black else BenflixColors.Raised,
+                containerColor = if (calm) Glowfin.Ink else BenflixColors.Raised,
                 contentColor = words,
-                focusedContainerColor = if (calm) Color.Black else BenflixColors.FocusRow,
+                focusedContainerColor = if (calm) Glowfin.Ink else BenflixColors.FocusRow,
                 focusedContentColor = BenflixColors.Text,
             ),
         border =

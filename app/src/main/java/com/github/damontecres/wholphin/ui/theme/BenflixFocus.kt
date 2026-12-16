@@ -1,5 +1,9 @@
 package com.github.damontecres.wholphin.ui.theme
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -20,6 +24,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -33,6 +38,22 @@ import androidx.tv.material3.ClickableSurfaceDefaults
  */
 val FocusRingWidth = 3.dp
 
+/**
+ * Jellyfin feel J3 (Ben 2026-12-15): the small lift the theme gives the one lit cover, for covers that are a TV
+ * Surface with [benflixFocusBorder] or the door's border (the frame grows with it). None in Lite mode. Phones and
+ * tablets have no highlight, so nothing ever lifts there.
+ */
+@Composable
+fun coverScale(): androidx.tv.material3.ClickableSurfaceScale {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lite =
+        androidx.compose.runtime.remember {
+            com.github.damontecres.wholphin.services.LiteMode
+                .isOn(context)
+        }
+    return ClickableSurfaceDefaults.scale(focusedScale = if (lite) 1f else GlowfinTheme.pieces.grow)
+}
+
 // New look (Ben 2026-11-22): lit posters and cards get a white outline; lit buttons are white with the aqua ring
 private fun ring(shape: Shape) = Border(border = BorderStroke(FocusRingWidth, BenflixColors.Outline), inset = 0.dp, shape = shape)
 
@@ -44,6 +65,72 @@ val CalmRingGap = 2.5.dp
 
 /** How far in a lit card's white ring sits: just outside past the black gap on the calm look, else on the edge */
 fun calmRingInset(): Dp = if (GlowfinTheme.calm && !KidsLook.on) -CalmRingGap else 0.dp
+
+/**
+ * Jellyfin feel K1 (Ben 2026-12-15): how lit a button, tab or list line is, from 0 (resting) to 1 (the remote is on
+ * it). The highlight fades on and off over [BenflixMotion.LIGHT_MS] instead of snapping. Lite mode and a held
+ * arrow skip the fade, so fast moves stay instant. Menus must stay smooth on the TCL: if this ever costs frames
+ * there, return the plain 0 or 1 here and every fade is gone.
+ */
+@Composable
+fun lightAmount(focused: Boolean): Float {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lite =
+        remember {
+            com.github.damontecres.wholphin.services.LiteMode
+                .isOn(context)
+        }
+    val quick =
+        lite ||
+            com.github.damontecres.wholphin.ui.util.FastScroll.held.value
+    val amount by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = if (quick) snap() else tween(BenflixMotion.LIGHT_MS, easing = LinearEasing),
+        label = "light",
+    )
+    return amount
+}
+
+/** K1: one colour part way from resting to lit (a see-through resting colour fades the lit one in cleanly) */
+fun fadeTo(
+    rest: Color,
+    lit: Color,
+    amount: Float,
+): Color =
+    when {
+        amount <= 0f -> rest
+        amount >= 1f -> lit
+        rest.alpha == 0f -> lit.copy(alpha = lit.alpha * amount)
+        else -> lerp(rest, lit, amount)
+    }
+
+/**
+ * K1: a TV Surface's colours part way between resting and lit. Pass [amount] from [lightAmount]. The Surface is
+ * given the same colour for both states, so the library has nothing to switch at once.
+ */
+@Composable
+fun fadingSurfaceColors(
+    amount: Float,
+    container: Color,
+    content: Color,
+    litContainer: Color,
+    litContent: Color,
+    disabledContainer: Color = container,
+    disabledContent: Color = content,
+): androidx.tv.material3.ClickableSurfaceColors {
+    val fill = fadeTo(container, litContainer, amount)
+    val words = fadeTo(content, litContent, amount)
+    return ClickableSurfaceDefaults.colors(
+        containerColor = fill,
+        contentColor = words,
+        focusedContainerColor = fill,
+        focusedContentColor = words,
+        pressedContainerColor = litContainer,
+        pressedContentColor = litContent,
+        disabledContainerColor = disabledContainer,
+        disabledContentColor = disabledContent,
+    )
+}
 
 /** The ring for a clickable Surface (posters, cards, rows) */
 @Composable

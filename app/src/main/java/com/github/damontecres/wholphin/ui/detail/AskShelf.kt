@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.services.AskKind
 import com.github.damontecres.wholphin.ui.discover.RequestPoster
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 
 /**
  * Glowfin D1 (Ben 2026-11-18): "Ask for similar" as ONE row under More like this. The closest matches
@@ -29,22 +30,24 @@ fun AskForSimilarRow(
 ) {
     val items = remember(best, more) { (best + more).distinctBy { "${it.type}-${it.id}" } }
     if (items.isEmpty()) return
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = side),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(bottom = 8.dp),
-    ) {
-        itemsIndexed(items, key = { _, it -> "${it.type}-${it.id}" }) { _, item ->
-            RequestPoster(
-                item = item,
-                width = if (showName) 104.dp else 100.dp,
-                showName = showName,
-                subtitle = item.releaseDate?.year?.toString(),
-                cornerNote = "Ask",
-                onClick = { onClick(item) },
-                onLongClick = {},
-                onFocus = {},
-            )
+    CoverRowMotion(side) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = side),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(bottom = 8.dp),
+        ) {
+            itemsIndexed(items, key = { _, it -> "${it.type}-${it.id}" }) { _, item ->
+                RequestPoster(
+                    item = item,
+                    width = if (showName) 104.dp else 100.dp,
+                    showName = showName,
+                    subtitle = item.releaseDate?.year?.toString(),
+                    cornerNote = "Ask",
+                    onClick = { onClick(item) },
+                    onLongClick = {},
+                    onFocus = {},
+                )
+            }
         }
     }
 }
