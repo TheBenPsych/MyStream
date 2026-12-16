@@ -233,11 +233,13 @@ internal fun DoorArtUrl(
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
                         drawContent()
+                        // Finish F2: the same dark band along the top as every other top picture, so the last tabs
+                        // and the clock stay easy to read on any art. Drawn BEFORE the edge fades (Ben 2026-12-16):
+                        // it is black, and painted last it left a hard dark edge down the picture's left side once
+                        // the page behind was charcoal. Now it melts away with the picture.
+                        drawRect(topBand)
                         drawRect(boxLeft, blendMode = fadeBlend)
                         drawRect(boxBottom, blendMode = fadeBlend)
-                        // Finish F2: the same dark band along the top as every other top picture, so the last tabs
-                        // and the clock stay easy to read on any art
-                        drawRect(topBand)
                     },
             ) {
                 crossfade(Modifier.fillMaxSize())
