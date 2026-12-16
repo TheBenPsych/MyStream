@@ -19,6 +19,7 @@ cinema.html
 lounge.html
 boardwalk.html
 arcade.html
+bowl.html
 js/ask.js
 js/books.js
 js/core.js
@@ -39,6 +40,7 @@ js/cinema-movies.js
 js/lounge.js
 js/boardwalk.js
 js/arcade.js
+js/bowl.js
 js/me.js
 js/media.js
 js/music.js
@@ -66,6 +68,8 @@ sounds/game_tick.wav
 sw.js
 vendor/hls.LICENSE.txt
 vendor/hls.min.js
+vendor/cannon.LICENSE.txt
+vendor/cannon.min.js
 vendor/three.LICENSE.txt
 vendor/three.min.js
 vendor/three-extras.js
