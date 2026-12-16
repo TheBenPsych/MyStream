@@ -1,0 +1,149 @@
+name: Look at Jellyfin's own TV app
+
+# Ben 2026-12-15: make Glowfin feel more like Jellyfin's TV app. To compare the two honestly, this puts the
+# OFFICIAL Jellyfin for Android TV app (from the Jellyfin project's own releases page) on a pretend TV, signs in
+# to Jellyfin's public demo server, walks the everyday areas with the remote, pictures every step and films
+# the highlight moving. Pictures + notes go to the "jellyfin-look-results" branch. It only looks: nothing in
+# Glowfin changes, and it never runs as a pull request check. Run by hand (Actions > Run workflow).
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'claude/project-thread-0omndz'
+    paths:
+      - 'tools/audit/jellyfin_look*'
+      - '.github/workflows/jellyfin-look.yml'
+
+concurrency:
+  group: jellyfin-look-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download the official Jellyfin TV app from the Jellyfin project's releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/jellyfin/jellyfin-androidtv/releases/latest > release.json
+          python3 - <<'PY'
+          import json
+          r = json.load(open("release.json"))
+          apks = [a for a in r["assets"] if a["name"].endswith(".apk")]
+          for a in apks:
+              print(a["name"], a["size"])
+          pick = [a for a in apks if "release" in a["name"] and "debug" not in a["name"]] or apks
+          open("apk-url.txt", "w").write(pick[0]["browser_download_url"])
+          open("apk-name.txt", "w").write(r["tag_name"] + " " + pick[0]["name"])
+          PY
+          cat apk-name.txt
+          case "$(cat apk-url.txt)" in https://github.com/jellyfin/jellyfin-androidtv/releases/download/*) ;; *) echo "unexpected download address"; exit 1;; esac
+          curl -fsSL -o jellyfin.apk "$(cat apk-url.txt)"
+          ls -la jellyfin.apk
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/lib/node_modules || true
+          df -h $HOME
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Set up the pretend TV
+        run: |
+          SDK=$ANDROID_HOME
+          export PATH=$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --list 2>/dev/null | grep -E "system-images;android-3[0-9];(android-tv|google-tv);x86" | awk '{print $1}' | sort -u > images.txt
+          cat images.txt
+          img=""
+          for w in "android-36;android-tv;x86_64" "android-36;google-tv;x86_64" "android-34;android-tv;x86" "android-34;google-tv;x86"; do
+            if grep -qx "system-images;$w" images.txt; then img="system-images;$w"; break; fi
+          done
+          echo "Using $img"
+          sdkmanager "emulator" "platform-tools" "$img" >/dev/null
+          mkdir -p "$HOME/avd"
+          echo "ANDROID_AVD_HOME=$HOME/avd" >> $GITHUB_ENV
+          export ANDROID_AVD_HOME="$HOME/avd"
+          echo no | avdmanager create avd -n look -k "$img" -d tv_1080p -p "$HOME/avd/look.avd" --force
+          printf 'hw.ramSize=4096\ndisk.dataPartition.size=4G\nhw.keyboard=yes\n' >> "$HOME/avd/look.avd/config.ini"
+      - name: Walk Jellyfin's app
+        run: |
+          SDK=$ANDROID_HOME
+          export PATH=$SDK/emulator:$SDK/platform-tools:$PATH
+          adb kill-server || true
+          mkdir -p ~/.android
+          [ -f ~/.android/adbkey ] || adb keygen ~/.android/adbkey
+          export ADB_VENDOR_KEYS=~/.android/adbkey
+          adb start-server
+          booted=0
+          for attempt in 1 2 3; do
+            nohup emulator -avd look -no-window -no-audio -no-boot-anim -gpu swangle_indirect -no-snapshot -wipe-data -camera-back none >> emulator.log 2>&1 &
+            timeout 240 adb wait-for-device || true
+            for i in $(seq 1 100); do
+              if [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then booted=1; break; fi
+              if timeout 5 adb devices | grep -q unauthorized; then adb kill-server; adb start-server; fi
+              sleep 3
+            done
+            [ $booted = 1 ] && break
+            echo "The pretend TV did not start (attempt $attempt), retrying"
+            adb emu kill || true; pkill -f qemu-system || true; sleep 5
+          done
+          [ $booted = 1 ] || { tail -50 emulator.log; exit 1; }
+          sleep 45
+          timeout 120 adb wait-for-device || true
+          adb shell input keyevent 82 || true
+          timeout 300 adb install -r -g jellyfin.apk
+          mkdir -p results/jellyfin
+          cp apk-name.txt results/jellyfin/VERSION.txt
+          timeout 2700 python3 tools/audit/jellyfin_look.py results/jellyfin || echo "the robot stopped with $?"
+      - name: Turn the clips into frame sheets and shrink the pictures
+        if: always()
+        run: |
+          sudo apt-get install -y ffmpeg >/dev/null 2>&1 || true
+          pip install pillow >/dev/null
+          python3 tools/audit/jellyfin_look_frames.py results/jellyfin || true
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+          for p in glob.glob("results/*/*.png"):
+              try:
+                  im = Image.open(p).convert("RGB")
+                  im.thumbnail((1280, 1280))
+                  im.save(p[:-4] + ".jpg", quality=72)
+              except Exception as e:
+                  print(p, e)
+              os.remove(p)
+          PY
+          ls -la results/jellyfin | head -200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: jellyfin-look
+          path: results
+
+  publish:
+    needs: [look]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: jellyfin-look
+          path: results
+      - name: Save results to the jellyfin-look-results branch
+        run: |
+          mkdir -p results
+          cd results
+          git init -q -b jellyfin-look-results
+          git config user.name "look robot"
+          git config user.email "audit@users.noreply.github.com"
+          echo "Run ${{ github.run_id }} on ${{ github.sha }}" > RUN.txt
+          git add -A
+          git commit -qm "Jellyfin look run ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" jellyfin-look-results
