@@ -1926,8 +1926,10 @@
       songs.forEach((x, i) => { if (!used.has(i)) lines.push({ i }); });
     }
     const missing = lines.filter((l) => l.c).length;
+    // Ben 2026-12-16: the catalogue's other songs are all ones you have (or a VHS/sped up/slowed take of one): nothing to ask for
+    const allHere = cat.length > 0 && !missing;
     // Ben 2026-11-16: an album you only have some songs from can ask for the rest (Ben okays other profiles' asks)
-    const rest = total > songs.length && size.id ? { label: missing ? `Ask for the other ${missing}` : B.me.admin ? "Ask for the rest" : "Ask Ben for the rest", icon: "plus", onClick: (e, el) => B.busy(el, async () => {
+    const rest = total > songs.length && size.id && !allHere ? { label: missing ? `Ask for the other ${missing}` : B.me.admin ? "Ask for the rest" : "Ask Ben for the rest", icon: "plus", onClick: (e, el) => B.busy(el, async () => {
       await B.call("POST", "api/music/request", { kind: "album", id: +size.id });
       el.disabled = true;
       return B.me.admin ? `Asked for the rest of ${al.Name}.` : `Asked Ben for the rest of ${al.Name}.`;
@@ -1950,7 +1952,7 @@
       title: al.Name,
       color: MUSIC,
       cover: { url: cover(al, 900), ratio: 1 },
-      info: [songs.length === 1 ? "Single" : "Album", al.AlbumArtist, al.ProductionYear, total > songs.length ? `You have ${songs.length} of ${total} songs` : `${songs.length} songs`, songs.length ? B.len(mins) : ""],
+      info: [songs.length === 1 ? "Single" : "Album", al.AlbumArtist, al.ProductionYear, total > songs.length && !allHere ? `You have ${songs.length} of ${total} songs` : `${songs.length} songs`, songs.length ? B.len(mins) : ""],
       buttons: [
         { label: "Play", icon: "play", off: none, onClick: () => playAll(false) },
         { label: "Shuffle", icon: "shuffle", off: none, onClick: () => playAll(true) },

@@ -1720,15 +1720,59 @@ def _jellyfin_have(text):
     return out
 
 
+# Ben 2026-12-16 ("I already have this song" about MILLION DOLLAR BABY (VHS)): a sped up, slowed, VHS, lo-fi,
+# instrumental or a cappella take of a song you already have counts as having it. Remixes and live takes don't
+# (those are often really wanted).
+OTHER_TAKE = re.compile(
+    r"\b(vhs|sped[\s-]*up|speed[\s-]*up|slowed|reverb|nightcore|8d|lo-?fi|instrumental|a\s*cappella|acapella|super\s*slowed|tiktok)\b",
+    re.I,
+)
+
+
+def _base_title(title):
+    """The song's name without an other-take part, like 'Song (VHS)' or 'Song - Sped Up' -> 'song' (norm'd);
+    '' when it has no such part"""
+    t = str(title or "")
+    cut = re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", lambda m: "" if OTHER_TAKE.search(m.group(0)) else m.group(0), t)
+    cut = re.sub(r"\s+-\s+(.*)$", lambda m: "" if OTHER_TAKE.search(m.group(1)) else m.group(0), cut)
+    if cut.strip() == t.strip():
+        return ""
+    return norm(cut)
+
+
 def _owned(song, have):
-    """Is this catalogue song already in Music? Same artist and the same take of the song"""
+    """Is this catalogue song already in Music? Same artist and the same take of the song (or a sped up/slowed/
+    VHS/instrumental take of a song that's in Music)"""
     title = norm(song.get("title"))
     if not title:
         return False
+    base = _base_title(song.get("title"))
     for who in {norm(main_artist(song.get("artist"))), norm(song.get("artist"))}:
-        if (who, title) in have:
+        if (who, title) in have or (base and (who, base) in have):
             return True
     return False
+
+
+def _album_all_owned(album_id, artist="", title=""):
+    """Every song of this catalogue album is already in Music (so asking for it would only get them again).
+    False when that can't be told (the catalogue or Tower's music folder didn't answer)."""
+    try:
+        tracks = (deezer(f"/album/{album_id}/tracks", limit=200) or {}).get("data") or []
+    except Exception:  # noqa: BLE001 - can't tell: let the ask go ahead as always
+        return False
+    if not tracks:
+        return False
+    try:
+        have = set(_have_songs())
+    except OSError:
+        return False
+    have |= _jellyfin_have(title)
+    for t in tracks:
+        one = _song(t)
+        one["artist"] = one["artist"] or artist
+        if not _owned(one, have):
+            return False
+    return True
 
 
 def _mark_asked(out, extra_have=None):
@@ -1896,6 +1940,9 @@ def ask(kind, deezer_id, playlist=None, quiet=False, who=None, user=None, wait=T
         }
     else:
         a = deezer(f"/album/{deezer_id}")
+        if not quiet and _album_all_owned(deezer_id, (a.get("artist") or {}).get("name") or "", a.get("title") or ""):
+            # Ben 2026-12-16: Noel could ask for an album whose every song he already had; albums never got this check
+            raise MusicError(409, f"You already have every song on {a.get('title') or 'that album'}.")
         r = {
             "title": a.get("title") or "",
             "artist": (a.get("artist") or {}).get("name") or "",
@@ -2327,6 +2374,12 @@ def _worker():
         except Exception as e:
             log(f"Trying this week problem: {e!r}")
         try:
+            if time.time() - _owned_wait_at[0] > 600:
+                _owned_wait_at[0] = time.time()
+                _drop_owned_waiting()
+        except Exception as e:
+            log(f"already-have check problem: {e!r}")
+        try:
             _lb_tick()
         except Exception as e:
             log(f"ListenBrainz problem: {e!r}")
@@ -2339,6 +2392,35 @@ def _worker():
                 _artist_photos_nightly()
         except Exception as e:
             log(f"artist photos problem: {e!r}")
+
+
+_owned_wait_at = [0.0]
+
+
+def _drop_owned_waiting():
+    """Asks still waiting for Ben's yes for songs or albums that are already in Music (asked before that was
+    checked, or it arrived since) go away by themselves, so Ben never has to say yes or no to them
+    (Ben 2026-12-16: Noel's ask for MILLION DOLLAR BABY). Each one is looked at once an hour at most."""
+    with _lock:
+        waiting = [r for r in _state["requests"] if r["state"] == "waiting_ben" and not r.get("trying") and not r.get("parent")
+                   and time.time() - (r.get("owned_checked") or 0) > 3600]
+    try:
+        have = set(_have_songs())
+    except OSError:
+        return
+    for r in waiting:
+        r["owned_checked"] = time.time()
+        if r["kind"] == "song":
+            owned = _owned({"title": r.get("full_title") or r.get("title"), "artist": r.get("artist")}, have | _jellyfin_have(r.get("title")))
+        else:
+            owned = _album_all_owned(r.get("deezer"), r.get("artist") or "", r.get("title") or "")
+        if owned:
+            with _lock:
+                if r in _state["requests"] and r["state"] == "waiting_ben":
+                    _state["requests"].remove(r)
+            log(f"{r.get('who') or 'someone'}'s ask for {r['kind']} {r['artist']} - {r['title']} dropped: already in Music")
+    with _lock:
+        _save()
 
 
 def _tick():

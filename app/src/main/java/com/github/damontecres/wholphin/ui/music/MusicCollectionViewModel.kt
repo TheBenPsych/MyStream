@@ -214,7 +214,14 @@ class MusicCollectionViewModel
                     // Music redesign 3: the songs it doesn't have show greyed in their place, with a preview and Ask
                     if (total > songs.size && askId != null) {
                         val catalogue = benflixMusic.album(askId).second
-                        _state.update { it.copy(albumLines = albumLines(it.songs, catalogue)) }
+                        val lines = albumLines(_state.value.songs, catalogue)
+                        if (catalogue.isNotEmpty() && lines.isEmpty()) {
+                            // Ben 2026-12-16: every other song is one you have (or a VHS/sped up/slowed take of one):
+                            // nothing to ask for, so no "Ask for the rest" and no "You have 1 of 2 songs"
+                            _state.update { it.copy(albumTotal = null, albumAskId = null, albumLines = emptyList()) }
+                        } else {
+                            _state.update { it.copy(albumLines = lines) }
+                        }
                     }
                 } catch (ex: CancellationException) {
                     throw ex
