@@ -281,6 +281,7 @@ try:  # The Lobby: a 3D room to walk around in and watch together (who's where, 
     import benflix_lobby as lobby
     lobby.ARCADE_FILE = os.path.join(SAVES, ".benflix", "arcade-wallets.json")  # Tidepool Arcade tickets/tokens per account
     lobby.BOWL_FILE = os.path.join(SAVES, ".benflix", "bowl-stats.json")  # Bayside Bowl best game, strikes, shoes per account
+    lobby.SKATE_FILE = os.path.join(SAVES, ".benflix", "skate-stats.json")  # Low Tide Skate Park best combo, challenges, speed per account
 except ImportError:
     lobby = None
 

@@ -9,9 +9,12 @@
      games, the old Boardwalk cabinets and claw, Retro Row and the Starlite Diner. Tickets and tokens are kept on Tower.
    - Bayside Bowl (web/bowl.html + js/bowl.js, opened 2026-12-16): 8 bowling lanes with real ball and pin physics, shoes,
      house balls and a snack bar, in its own building at the fairground. Your best game and strikes are kept on Tower.
+   - Low Tide Skate Park (web/skate.html + js/skate.js, opened 2026-12-16): a fenced night-time concrete park with real
+     skate physics (bowl, quarter pipes, mini ramp, rails, ledges, stairs), through the gate at the Boardwalk's east end.
+     Your best combo, finished challenges and speed are kept on Tower.
    Since batch 2 (2026-12-04) everyone walks between them on their own (doors), and the host can still bring everyone
    somewhere from the gear button. The old Living room, Home theater and Rooftop rooms (and their TV) are gone.
-   All five pages load at the start (behind the start card) so walking through a door never stops to load.
+   All six pages load at the start (behind the start card) so walking through a door never stops to load.
 
    - Tower's room helper (server/benflix_lobby.py) keeps who's where, the chat, the 4 screens (Cinema 1-3 and the
      dock-in), popcorn and games. Each browser sends its spot about 8 times a second and gets the people in the same place back.
@@ -24,13 +27,13 @@
 
 (() => {
   const L = (B.lobby = {});
-  const ROOM_NAMES = { boardwalk: "Boardwalk", cinema: "Glowfin Cinema", lounge: "Harbor Lounge", arcade: "Tidepool Arcade", bowl: "Bayside Bowl" };
+  const ROOM_NAMES = { boardwalk: "Boardwalk", cinema: "Glowfin Cinema", lounge: "Harbor Lounge", arcade: "Tidepool Arcade", bowl: "Bayside Bowl", skate: "Low Tide Skate Park" };
   const PLACES = Object.keys(ROOM_NAMES);
   const SCREEN_KEYS = ["1", "2", "3", "dock"];
   const SCREEN_NAMES = { 1: "Screen 1", 2: "Screen 2", 3: "Screen 3", dock: "Dock-in" };
   const SCREEN_LONG = { 1: "Screen 1 · recliners", 2: "Screen 2", 3: "Screen 3", dock: "Dock-in at the marina" };
   // each place is drawn by its own page in a frame over the Lobby
-  const FRAMED = { boardwalk: { src: "web/boardwalk.html", api: "GF_BOARDWALK" }, cinema: { src: "web/cinema.html", api: "GF_CINEMA" }, lounge: { src: "web/lounge.html", api: "GF_LOUNGE" }, arcade: { src: "web/arcade.html", api: "GF_ARCADE" }, bowl: { src: "web/bowl.html", api: "GF_BOWL" } };
+  const FRAMED = { boardwalk: { src: "web/boardwalk.html", api: "GF_BOARDWALK" }, cinema: { src: "web/cinema.html", api: "GF_CINEMA" }, lounge: { src: "web/lounge.html", api: "GF_LOUNGE" }, arcade: { src: "web/arcade.html", api: "GF_ARCADE" }, bowl: { src: "web/bowl.html", api: "GF_BOWL" }, skate: { src: "web/skate.html", api: "GF_SKATE" } };
   const STYLE_NAMES = { pebble: "Pebble", facet: "Usher", glow: "Headphones" };
   const KIDS_RATINGS = ["G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG", "APPROVED"];
   L.kidsOk = (rating) => KIDS_RATINGS.includes(String(rating || "").toUpperCase());
@@ -74,7 +77,7 @@
   B.route(/^\/lobby$/, async (m, nav) => {
     if (!L.allowed()) return notHere();
     B.page().innerHTML = B.top("Lobby") + `<div class="lb-list"><div class="h1">The Lobby</div>
-      <p class="sub">3D places where everyone walks around together: the Boardwalk, where everyone arrives (ice cream, fairground and a dock-in movie screen at the marina), the Glowfin Cinema, with 3 screens that play your movies, a poster wall and popcorn to throw, the Harbor Lounge, a boathouse on the water full of games, the Tidepool Arcade, with skee ball, coin pushers and tickets you keep, and Bayside Bowl, 8 bowling lanes at the fairground.</p>
+      <p class="sub">3D places where everyone walks around together: the Boardwalk, where everyone arrives (ice cream, fairground and a dock-in movie screen at the marina), the Glowfin Cinema, with 3 screens that play your movies, a poster wall and popcorn to throw, the Harbor Lounge, a boathouse on the water full of games, the Tidepool Arcade, with skee ball, coin pushers and tickets you keep, Bayside Bowl, 8 bowling lanes at the fairground, and Low Tide Skate Park, a lit concrete skate park past the east end.</p>
       <div id="lbOpen">${B.spinner()}</div></div>`;
     B.wireTop();
     const got = await api("GET", "list");
@@ -134,7 +137,7 @@
         <div class="lb-start" id="lbStart"><div class="lb-card-in">
           <div class="lb-big" id="lbStartTitle">${esc(first.host ? "Your lobby" : first.host_name + "'s lobby")} · code ${esc(code)}</div>
           <div class="lb-load" aria-hidden="true"><i id="lbLoadBar"></i></div>
-          <p class="dim" id="lbLoadText">Getting the Boardwalk, the Cinema, the Lounge, the Arcade and the Bowl ready…</p>
+          <p class="dim" id="lbLoadText">Getting the Boardwalk, the Cinema, the Lounge, the Arcade, the Bowl and the Skate Park ready…</p>
           <button class="btn white" id="lbEnter" disabled>Walk in</button>
           <div class="lb-keys"><span><kbd>W A S D</kbd>walk</span><span><kbd>Mouse</kbd>look</span><span><kbd>Shift</kbd>hurry</span><span><kbd>E</kbd>use, sit, go through doors</span><span><kbd>F</kbd>fill the screen (sitting)</span><span><kbd>Space</kbd>pause the movie (sitting)</span><span><kbd>Enter</kbd>chat</span><span><kbd>1 2 3</kbd>wave, clap, laugh</span><span><kbd>Esc</kbd>free the mouse</span><span><kbd>G</kbd>games (in the Cinema)</span></div>
         </div></div>
@@ -184,6 +187,8 @@
       wallet: (w) => (w ? api("POST", "wallet", w) : api("GET", "wallet")),
       // Bayside Bowl: best game, strikes, shoes and ball, kept on Tower for your Jellyfin account
       bowl: (s) => (s ? api("POST", "bowl", s) : api("GET", "bowl")),
+      // Low Tide Skate Park: best combo, finished challenges and speed, kept on Tower for your Jellyfin account
+      skate: (s) => (s ? api("POST", "skate", s) : api("GET", "skate")),
     };
     const hostFor = (k) => Object.assign(Object.create(common), {
       ready: () => {
@@ -195,7 +200,7 @@
         pushScreens(); loadProgress();
       },
     });
-    window.GF_BOARDWALK_HOST = hostFor("boardwalk"); window.GF_CINEMA_HOST = hostFor("cinema"); window.GF_LOUNGE_HOST = hostFor("lounge"); window.GF_ARCADE_HOST = hostFor("arcade"); window.GF_BOWL_HOST = hostFor("bowl");
+    window.GF_BOARDWALK_HOST = hostFor("boardwalk"); window.GF_CINEMA_HOST = hostFor("cinema"); window.GF_LOUNGE_HOST = hostFor("lounge"); window.GF_ARCADE_HOST = hostFor("arcade"); window.GF_BOWL_HOST = hostFor("bowl"); window.GF_SKATE_HOST = hostFor("skate");
     PLACES.forEach((k) => {
       const el = document.createElement("iframe");
       el.className = "lb-cine" + (k === place ? "" : " off"); el.title = ROOM_NAMES[k]; el.setAttribute("allow", "fullscreen; autoplay");
@@ -204,12 +209,12 @@
       FR[k] = { el, ready: false };
     });
     // a place counts as loaded once its page has drawn everything once (the Boardwalk's own loading screen, the Cinema's movie part)
-    const loaded = (k) => { const f = FR[k]; if (!f || !f.ready) return false; try { const w = f.el.contentWindow; return k === "boardwalk" ? !!w.BW_READY : k === "cinema" ? !!(w.GF_CINEMA && w.GF_CINEMA.setScreens) : k === "arcade" ? !!w.AR_READY : k === "bowl" ? !!w.BB_READY : true; } catch (e) { return false; } };
+    const loaded = (k) => { const f = FR[k]; if (!f || !f.ready) return false; try { const w = f.el.contentWindow; return k === "boardwalk" ? !!w.BW_READY : k === "cinema" ? !!(w.GF_CINEMA && w.GF_CINEMA.setScreens) : k === "arcade" ? !!w.AR_READY : k === "bowl" ? !!w.BB_READY : k === "skate" ? !!w.SK_READY : true; } catch (e) { return false; } };
     function loadProgress() {
       if (started) return;
       const n = PLACES.filter(loaded).length, here = loaded(place);
       $("#lbLoadBar").style.width = Math.round((n / PLACES.length) * 100) + "%";
-      $("#lbLoadText").textContent = n === PLACES.length ? "Everything is ready." : `Getting the Boardwalk, the Cinema, the Lounge, the Arcade and the Bowl ready (${n} of ${PLACES.length})…`;
+      $("#lbLoadText").textContent = n === PLACES.length ? "Everything is ready." : `Getting the Boardwalk, the Cinema, the Lounge, the Arcade, the Bowl and the Skate Park ready (${n} of ${PLACES.length})…`;
       const btn = $("#lbEnter"); btn.disabled = !here; if (here && !btn.dataset.on) { btn.dataset.on = "1"; btn.focus(); }
     }
     const loadTimer = setInterval(loadProgress, 400);
@@ -647,7 +652,7 @@
       cleanups.forEach((f) => f());
       letGo(); unload();
       PLACES.forEach((k) => { if (FR[k]) FR[k].el.remove(); });
-      delete window.GF_CINEMA_HOST; delete window.GF_LOUNGE_HOST; delete window.GF_BOARDWALK_HOST; delete window.GF_ARCADE_HOST; delete window.GF_BOWL_HOST;
+      delete window.GF_CINEMA_HOST; delete window.GF_LOUNGE_HOST; delete window.GF_BOARDWALK_HOST; delete window.GF_ARCADE_HOST; delete window.GF_BOWL_HOST; delete window.GF_SKATE_HOST;
       if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
       api("POST", code + "/leave").catch(() => {});
     });

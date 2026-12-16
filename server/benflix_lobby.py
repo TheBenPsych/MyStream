@@ -28,7 +28,7 @@ MAX_LOBBIES = 6
 GONE_AFTER = 12  # seconds without hearing from a browser = that person left
 CLOSE_AFTER = 15 * 60  # an empty lobby closes after this long
 CHAT_KEEP = 60
-PLACES = ("boardwalk", "cinema", "lounge", "arcade", "bowl")  # (the Tidepool Arcade joined 2026-12-06, Bayside Bowl 2026-12-16) where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
+PLACES = ("boardwalk", "cinema", "lounge", "arcade", "bowl", "skate")  # (the Tidepool Arcade joined 2026-12-06, Bayside Bowl and Low Tide Skate Park 2026-12-16) where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
 SCREEN_KEYS = ("1", "2", "3", "dock")  # the Cinema's 3 screens and the dock-in screen at the marina
 SCREEN_NAMES = {"1": "Screen 1", "2": "Screen 2", "3": "Screen 3", "dock": "the dock-in screen"}
 POP_KEEP = 40
@@ -172,6 +172,63 @@ def bowl_stats(method, read_json, user_id):
                 os.replace(tmp, BOWL_FILE)
             except OSError:
                 raise LobbyError(500, "Tower couldn't save your bowling just now.")
+        return 200, {"ok": True}
+
+
+# ---------- Low Tide Skate Park (opened 2026-12-16) ----------
+# Each Jellyfin account's best combo, which of the 7 park challenges are done and the speed they like, in one small file
+# like the bowling stats. The games helper sets SKATE_FILE; by itself it stays in memory.
+SKATE_FILE = None
+_skaters = None
+SKATE_CHALLENGES = ("skate", "coping", "rail", "stairs", "swell", "spin", "combo")
+
+
+def _skate_load():
+    global _skaters
+    if _skaters is None:
+        _skaters = {}
+        if SKATE_FILE:
+            try:
+                with open(SKATE_FILE, encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    _skaters = d
+            except (OSError, ValueError):
+                pass
+    return _skaters
+
+
+def _clean_skate(body):
+    chal = body.get("chal") if isinstance(body.get("chal"), list) else []
+    return {
+        "best": int(_num(body.get("best"), 0, 100_000_000)),
+        "chal": [c for c in SKATE_CHALLENGES if c in chal],
+        "speed": body.get("speed") if body.get("speed") in ("chill", "fast", "turbo") else "fast",
+        "at": int(time.time()),
+    }
+
+
+def skate_stats(method, read_json, user_id):
+    """GET: this person's skate park best combo, challenges and speed (new skaters start at nothing). POST: save them."""
+    if not user_id:
+        raise LobbyError(401, "Sign in again to keep your skating.")
+    with _wallet_lock:
+        ss = _skate_load()
+        if method == "GET":
+            return 200, {"stats": ss.get(user_id) or {"best": 0, "chal": [], "speed": "fast"}}
+        body = read_json() or {}
+        if not isinstance(body, dict):
+            raise LobbyError(400, "Those aren't skating scores.")
+        ss[user_id] = _clean_skate(body)
+        if SKATE_FILE:
+            try:
+                os.makedirs(os.path.dirname(SKATE_FILE), exist_ok=True)
+                tmp = SKATE_FILE + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(ss, f)
+                os.replace(tmp, SKATE_FILE)
+            except OSError:
+                raise LobbyError(500, "Tower couldn't save your skating just now.")
         return 200, {"ok": True}
 
 
@@ -484,6 +541,8 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
         return wallet(method, read_json, user_id)
     if parts == ["bowl"] and method in ("GET", "POST"):
         return bowl_stats(method, read_json, user_id)
+    if parts == ["skate"] and method in ("GET", "POST"):
+        return skate_stats(method, read_json, user_id)
     if len(parts) != 2:
         raise LobbyError(404, "Not found")
     code, what = parts
@@ -581,7 +640,7 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 raise LobbyError(403, "Only the host can change the lobby.")
             if body.get("room") in ROOMS and body["room"] != lob["room"]:
                 lob["room"] = body["room"]
-                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk', arcade='Tidepool Arcade', bowl='Bayside Bowl')[body['room']]}")
+                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk', arcade='Tidepool Arcade', bowl='Bayside Bowl', skate='Low Tide Skate Park')[body['room']]}")
             if "anyone_remote" in body:
                 lob["anyone_remote"] = bool(body["anyone_remote"])
             if "popcorn" in body:
