@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.util
 
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ fun rememberCoverRowSpec(
 }
 
 /** Wrap a row of covers in this and it moves the J1 way on a TV. [lead] must be the row's own start padding. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CoverRowMotion(
     lead: Dp = BenflixSpace.tvEdge,
