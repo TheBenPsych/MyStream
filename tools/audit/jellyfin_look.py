@@ -139,6 +139,7 @@ def launch():
 
 def sign_in():
     done = set()
+    tries = 0
     for i in range(30):
         root = shot(f"signin-{i}")
         if at_home(root):
@@ -166,6 +167,24 @@ def sign_in():
             time.sleep(1)
             if len(todo) == 1:
                 key("ENTER", wait=6)
+            continue
+        who = find(root, rf"^{USER}$")
+        if who is not None:
+            # The name under a round picture on "Who's watching?": the picture above it is the button
+            tries += 1
+            x1, y1, x2, y2 = bounds(who)
+            if tries % 3 == 1:
+                log("pressing the picture above the name")
+                sh(f"input tap {(x1 + x2) // 2} {max(y1 - 130, 0)}")
+            elif tries % 3 == 2:
+                log("walking to the picture with the arrows")
+                key("DPAD_UP", 2, wait=0.5)
+                key("DPAD_LEFT", 3, wait=0.5)
+                key("DPAD_CENTER")
+            else:
+                log("pressing the name")
+                tap(who)
+            time.sleep(7)
             continue
         for rx in [rf"^{USER}$", r"Enter server address|Add server|Enter.*address|manual", r"^(Sign in|Log in|Login|Connect|Continue|Next|OK|Accept|Allow|Got it|Done|Skip)$"]:
             n = find(root, rx)
