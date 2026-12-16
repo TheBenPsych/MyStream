@@ -78,6 +78,24 @@ private fun hintFor(
     }
 
 /**
+ * Jellyfin feel S1 (Ben 2026-12-16): a small line picture before each group, in the side menu's style, so a group
+ * is found by its shape before its words are read.
+ */
+private fun iconFor(
+    @StringRes title: Int,
+): BenflixIcon =
+    when (title) {
+        R.string.benflix_settings_profile -> BenflixIcon.PERSON
+        R.string.benflix_settings_watching -> BenflixIcon.PLAY
+        R.string.benflix_settings_picture -> BenflixIcon.TV
+        R.string.benflix_settings_look -> BenflixIcon.LOOK
+        R.string.benflix_settings_parental -> BenflixIcon.PEOPLE
+        R.string.benflix_settings_phone -> BenflixIcon.PHONE
+        R.string.benflix_settings_advanced -> BenflixIcon.GEAR
+        else -> BenflixIcon.HELP
+    }
+
+/**
  * Glowfin (S1): the 8 groups in Ben's order (You, Watching, Picture and sound, Look, Family, Phones and TVs,
  * Help, Behind the scenes), built from the same lists the settings search uses, so nothing can go missing.
  */
@@ -183,6 +201,7 @@ fun BenflixSettingsPage(
                     sections.forEachIndexed { index, section ->
                         GlowfinListRow(
                             label = stringResource(section.title),
+                            icon = iconFor(section.title),
                             selected = query.isBlank() && index == selected,
                             labelColor = if (section.adminOnly) GlowfinAdminYellow else Glowfin.Text,
                             note =
@@ -236,6 +255,7 @@ fun BenflixSettingsPage(
                 sections.forEachIndexed { index, section ->
                     GlowfinListRow(
                         label = stringResource(section.title),
+                        icon = iconFor(section.title),
                         selected = false,
                         labelColor = if (section.adminOnly) GlowfinAdminYellow else Glowfin.Text,
                         supporting = stringResource(section.hint),

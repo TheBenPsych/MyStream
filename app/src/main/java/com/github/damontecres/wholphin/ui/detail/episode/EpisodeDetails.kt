@@ -320,7 +320,7 @@ fun EpisodeDetailsContent(
                                     EpisodeCard(
                                         episode = next,
                                         number = next.data.indexNumber?.let { "E$it" },
-                                        width = if (scope.wide) 210.dp else 200.dp,
+                                        width = if (scope.wide) com.github.damontecres.wholphin.ui.door.WIDE_CARD_WIDTH else 200.dp,
                                         onClick = { openEpisode(next) },
                                         onLongClick = null,
                                         onFocus = {},

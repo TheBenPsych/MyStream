@@ -2124,7 +2124,7 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
    Name top left, the glow progress line cut into chapters, then Back 10, Pause, Ahead 10, Next episode on the
    left and labelled round Subtitles, Audio, Episodes, Settings and Volume on the right. */
 .player .topline .tt { font-family: "Glowfin Lexend", sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
-.player .topline .rating { color: #D6D9EC; font-size: 16px; margin-top: 2px; }
+.player .topline .rating { color: #DEDEDE; font-size: 16px; margin-top: 2px; }
 .player .topline .rating:empty { display: none; }
 .player .shadeB { height: 300px; background: linear-gradient(rgba(var(--nightrgb),0), rgba(var(--nightrgb),.92)); }
 .player .shadeT { background: linear-gradient(rgba(var(--nightrgb),.8), rgba(var(--nightrgb),0)); }
@@ -2140,14 +2140,14 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
 .player .bar .track u { background: rgba(255,255,255,.28); }
 .player .bar .track b { background: var(--glow); background: linear-gradient(90deg, var(--violet), var(--blue) 60%, var(--aqua)); }
 .player .bar .tick { position: absolute; top: 50%; width: 3px; height: 11px; margin: -5.5px 0 0 -1.5px; border-radius: var(--r-s); background: rgba(255,255,255,.7); pointer-events: none; }
-.player .bar .knob { top: 50%; width: 16px; height: 16px; margin-top: -8px; z-index: 1; box-shadow: 0 0 0 3px #05060D, 0 0 0 6px var(--aqua), 0 0 18px 4px rgba(var(--violetrgb),.6); }
-.player .times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 15px; color: #D6D9EC; font-variant-numeric: tabular-nums; }
+.player .bar .knob { top: 50%; width: 16px; height: 16px; margin-top: -8px; z-index: 1; box-shadow: 0 0 0 3px #000, 0 0 0 6px var(--aqua), 0 0 18px 4px rgba(var(--violetrgb),.6); }
+.player .times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 15px; color: #DEDEDE; font-variant-numeric: tabular-nums; }
 .player .row2 { gap: 12px; margin-top: 8px; align-items: flex-start; }
 /* P1 bottom row: chapter name on the left, Back 10 / Pause / Ahead 10 / Next in the middle, the labelled
    buttons, volume and the small extras on the right. Every button stays at every size. */
 .player .row2.p1row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; margin-top: 8px; align-items: flex-start; }
 .player .row2 .p1l { height: 60px; display: flex; align-items: center; min-width: 0; margin-top: -6px; }
-.player .row2 .chap2 { font-size: 15px; color: #D6D9EC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player .row2 .chap2 { font-size: 15px; color: #DEDEDE; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player .row2 .p1c, .player .row2 .p1r { display: flex; align-items: flex-start; gap: 12px; }
 .player .row2 .p1r { justify-content: flex-end; }
 .player .controls.p1 > .chap { display: none; }
@@ -2165,17 +2165,17 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
 .player .pbtn.play svg.i { width: 30px; height: 30px; }
 .player .pbtn:hover, .player .pbtn:focus-visible { outline: none; background: #fff; color: var(--night); box-shadow: 0 0 0 3px var(--aqua), 0 0 18px 3px rgba(var(--violetrgb),.5); }
 .player .pbtn.lab { position: relative; width: 48px; height: 48px; margin-bottom: 22px; }
-.player .pbtn.lab em, .player .vlab > em { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 13px; color: #D6D9EC; white-space: nowrap; pointer-events: none; }
+.player .pbtn.lab em, .player .vlab > em { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 13px; color: #DEDEDE; white-space: nowrap; pointer-events: none; }
 .player .vlab { position: relative; display: inline-flex; flex: none; }
 .player .vlab > em { left: 24px; }
 .player .extra { display: flex; gap: 8px; margin-left: 6px; padding-left: 14px; border-left: 1px solid rgba(255,255,255,.16); }
 .player .extra .pbtn { width: 40px; height: 40px; background: none; font-weight: 700; }
 .player .extra .pbtn svg.i { width: 22px; height: 22px; }
-.player .keytip { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); display: flex; gap: 18px; padding: 10px 18px; border-radius: var(--r-pill); background: rgba(18,21,42,.94); border: 1px solid var(--edge); font-size: 14px; color: #D6D9EC; z-index: 5; pointer-events: none; }
+.player .keytip { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); display: flex; gap: 18px; padding: 10px 18px; border-radius: var(--r-pill); background: rgba(18,21,42,.94); border: 1px solid var(--edge); font-size: 14px; color: #DEDEDE; z-index: 5; pointer-events: none; }
 .player .keytip span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .player .keytip kbd { font: inherit; font-weight: 700; color: var(--snow); background: var(--raise); border: 1px solid var(--edge); border-radius: var(--r-s); padding: 2px 8px; }
 .player .panel { background: rgba(18,21,42,.97); border-left-color: var(--edge); }
-.player .skip { box-shadow: 0 0 0 3px #05060D, 0 0 0 6px var(--aqua), 0 0 22px 4px rgba(var(--violetrgb),.5); }
+.player .skip { box-shadow: 0 0 0 3px #000, 0 0 0 6px var(--aqua), 0 0 22px 4px rgba(var(--violetrgb),.5); }
 .player .upnext { background: rgba(18,21,42,.96); border-color: var(--edge); }
 @media (max-width: 900px) {
   .player .topline, .player .controls { padding: 0 14px; }
@@ -2204,9 +2204,9 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
 .player .controls.p4 { bottom: 20px; }
 .player .p4 .tline { display: flex; align-items: baseline; gap: 12px; padding: 0 4px 2px; min-width: 0; }
 .player .p4 .tline .tt { font-family: "Glowfin Lexend", sans-serif; font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.player .p4 .tline .st { color: #D6D9EC; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
-.player .p4 .tline .ends { color: #D6D9EC; font-size: 15px; white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; }
-.player .p4 .srow { display: flex; align-items: center; gap: 14px; font-size: 15px; color: #D6D9EC; font-variant-numeric: tabular-nums; }
+.player .p4 .tline .st { color: #DEDEDE; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.player .p4 .tline .ends { color: #DEDEDE; font-size: 15px; white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; }
+.player .p4 .srow { display: flex; align-items: center; gap: 14px; font-size: 15px; color: #DEDEDE; font-variant-numeric: tabular-nums; }
 .player .p4 .srow .bar { flex: 1; min-width: 0; }
 .player .p4 .row2.p1row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; margin-top: 4px; align-items: center; }
 .player .p4 .row2 .p1l, .player .p4 .row2 .p1c, .player .p4 .row2 .p1r { display: flex; align-items: center; gap: 12px; height: auto; margin-top: 0; }
@@ -2217,7 +2217,7 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
 .player .shadeT { height: 110px; }
 .player .panel .pvol { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; }
 .player .panel .pvol input { flex: 1; accent-color: var(--aqua); }
-.player .panel .pvol b { font-size: 14px; color: #D6D9EC; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.player .panel .pvol b { font-size: 14px; color: #DEDEDE; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 1599px) {
   .player .p4 .row2.p1row { display: grid; }
   .player .p4 .row2 .p1l { display: flex; }
@@ -2249,6 +2249,11 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
 .split nav a.on { background: var(--raise); font-weight: 600; }
 .split nav a.on::before, .split nav a:hover::before, .split nav a:focus-visible::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--aqua); border-radius: var(--r-c) 0 0 var(--r-c); }
 .split nav a.admin { color: var(--check); }
+/* Jellyfin feel S1 (Ben 2026-12-16): a small line picture before each Settings group */
+.split nav a svg.seti { margin-right: 12px; opacity: .8; }
+.split nav a.on svg.seti, .split nav a:hover svg.seti, .split nav a:focus-visible svg.seti { opacity: 1; }
+/* the short line under the open group stays under its words, past the picture */
+html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px); }
 .split main { padding-top: 18px; }
 .split h2 { font-family: "Glowfin Lexend", sans-serif; font-weight: 600; font-size: var(--fs-5); }
 .setrow { background: none; padding: 13px 16px; margin-bottom: 2px; border-radius: var(--r-c); }
@@ -3043,17 +3048,17 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 .player .p4 .nl4 .pbtn.lab + .pbtn.lab { margin-left: 0; }
 .player .p4 .nl4 .pbtn.play { width: 56px; height: 56px; margin-top: -4px; background: #fff; color: var(--night); border-color: transparent; }
 .player .p4 .nl4 .pbtn.play em { top: 62px; color: #fff; font-weight: 600; }
-.player .p4 .nl4 .pbtn:hover, .player .p4 .nl4 .pbtn:focus-visible { background: #fff; color: var(--night); box-shadow: 0 0 0 2.5px #05060D, 0 0 0 5px var(--aqua); }
+.player .p4 .nl4 .pbtn:hover, .player .p4 .nl4 .pbtn:focus-visible { background: #fff; color: var(--night); box-shadow: 0 0 0 2.5px #000, 0 0 0 5px var(--aqua); }
 .player .p4 .nl4 .pbtn:disabled:hover { background: rgba(255,255,255,.12); color: inherit; box-shadow: none; }
 .player .p4 .tline { flex-direction: column; align-items: flex-start; gap: 4px; }
 .player .p4 .tline .plogo { max-height: 56px; max-width: min(320px, 40vw); object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 8px rgba(0,0,0,.6)); }
 .player .p4 .tline .plogo + .tt { display: none; }
-.player .p4 .tline .st { flex: none; max-width: 100%; color: #E6E8F5; font-weight: 600; }
+.player .p4 .tline .st { flex: none; max-width: 100%; color: #EAEAEA; font-weight: 600; }
 .player .p4 .srow { display: grid; grid-template-columns: 1fr 1fr; row-gap: 6px; }
 .player .p4 .srow #pTime { grid-row: 1; grid-column: 1; }
 .player .p4 .srow #pLeft { grid-row: 1; grid-column: 2; justify-self: end; }
 .player .p4 .srow .bar { grid-row: 2; grid-column: 1 / -1; }
-.player .pends { position: absolute; top: 34px; right: 48px; color: #D6D9EC; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0,0,0,.6); opacity: 0; transition: opacity var(--t-slow); pointer-events: none; }
+.player .pends { position: absolute; top: 34px; right: 48px; color: #DEDEDE; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0,0,0,.6); opacity: 0; transition: opacity var(--t-slow); pointer-events: none; }
 .player.ui .pends { opacity: 1; }
 @media (max-width: 600px) {
   .player .p4 .row2.p1row.nl4 { grid-template-columns: 1fr; }
@@ -3405,25 +3410,27 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
   .bg-face img { aspect-ratio: 1; }
 }
 
+/* Jellyfin feel X2 (Ben 2026-12-16): every colour in the player is plain black or a plain grey now. The strip
+   behind the controls and the small words had the faint blue of the old night-blue look. */
 /* ---------- Simple player (Ben approved 2026-11-27): two rows only, low on the screen. The bar with the two times
    on its line; then one row with the name on the left, Play in the middle of the screen and Subtitles to Settings
    on the right. Plain white icons with no names and no circles; only the one you're on turns solid white. A plain
    white bar cut into chapters by small gaps, on a dark strip that is solid behind the controls. No blur. */
 .player .controls.p4 { bottom: 10px; }
-.player .shadeB { height: 190px; background: linear-gradient(rgba(6,7,14,0), rgba(6,7,14,.9) 40%, #06070E 52%); }
+.player .shadeB { height: 190px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.9) 40%, #000 52%); }
 .player .p4 .srow { display: flex; align-items: center; gap: 14px; font-weight: 600; color: #fff; }
 .player .p4 .srow .bar { flex: 1; min-width: 0; height: 24px; }
 .player .p4 .srow, .player .p4 .srow:hover { background: none; cursor: default; }
 .player .bar .track { background: rgba(255,255,255,.28); }
 .player .bar .track u { background: rgba(255,255,255,.3); }
 .player .bar .track b { background: #fff; }
-.player .bar .tick { width: 4px; height: 9px; margin: -4.5px 0 0 -2px; border-radius: 0; background: #06070E; }
-.player .bar .knob { box-shadow: 0 0 0 1px rgba(6,7,14,.35); }
+.player .bar .tick { width: 4px; height: 9px; margin: -4.5px 0 0 -2px; border-radius: 0; background: #000; }
+.player .bar .knob { box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
 .player .bar .hovert { bottom: 28px; background: #fff; color: var(--night); font-weight: 700; border-radius: var(--r-pill); padding: 4px 12px; white-space: nowrap; }
 .player .p4 .row2.p1row.sp1 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 0; }
 .player .p4 .sp1 .p1l { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-width: 0; padding-left: 4px; }
 .player .p4 .sp1 .p1l .tt { max-width: 100%; font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player .p4 .sp1 .p1l .st { max-width: 100%; font-size: 14px; font-weight: 500; color: #B4B8D0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player .p4 .sp1 .p1l .st { max-width: 100%; font-size: 14px; font-weight: 500; color: #BABABA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player .p4 .sp1 .p1c { justify-content: center; gap: 10px; }
 .player .p4 .sp1 .p1r { justify-content: flex-end; gap: 10px; }
 .player .p4 .sp1 .pbtn { background: none; border: 0; box-shadow: none; color: #fff; }

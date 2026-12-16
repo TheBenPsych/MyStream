@@ -15,16 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.ui.formatDuration
+import com.github.damontecres.wholphin.ui.books.clockTime
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import org.jellyfin.sdk.model.api.TrickplayInfo
-import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun TrickplayPreview(
@@ -65,9 +63,8 @@ fun TrickplayPreview(
                 }
             }
         }
-        val resources = LocalResources.current
         val seekProgressSec = seekProgressMs / 1000L
-        val seekText = remember(seekProgressSec) { resources.formatDuration(seekProgressSec.seconds) }
+        val seekText = remember(seekProgressSec) { clockTime(seekProgressSec) }
         Text(
             text = seekText,
             color = MaterialTheme.colorScheme.onSurface,

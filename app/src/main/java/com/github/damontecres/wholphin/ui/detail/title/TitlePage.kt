@@ -132,6 +132,12 @@ class TitleTab(
     val info: Boolean = false,
     /** Calm title pages: false when the tab brings its own scrolling list (Watch order) */
     val scrolls: Boolean = true,
+    /**
+     * Jellyfin feel E1 (Ben 2026-12-16): the tab opens with one short line of words and then a row of pictures
+     * with words about the lit one under it (Episodes). On a TV the row slides up to just under the tab line while
+     * the remote is on it, so those words have room above the bottom of the screen.
+     */
+    val pinFirstRow: Boolean = false,
     val content: @Composable (TitleTabScope) -> Unit,
 )
 

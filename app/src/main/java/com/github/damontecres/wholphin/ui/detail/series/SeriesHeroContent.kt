@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,7 +29,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,9 +68,11 @@ import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitlePosterRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
+import com.github.damontecres.wholphin.ui.detail.title.endsAtWords
 import com.github.damontecres.wholphin.ui.detail.title.logoChoiceItem
 import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
 import com.github.damontecres.wholphin.ui.detail.title.titleDetails
+import com.github.damontecres.wholphin.ui.door.WIDE_CARD_WIDTH
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.door.progress
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
@@ -193,7 +196,7 @@ fun SeriesHeroContent(
         buildList {
             if (state.inlineEpisodes.isNotEmpty()) {
                 add(
-                    TitleTab("Episodes", heading = false) { scope ->
+                    TitleTab("Episodes", heading = false, pinFirstRow = true) { scope ->
                         EpisodesSection(
                             seasons = state.seasons,
                             seasonIndex = state.inlineSeasonIndex,
@@ -457,7 +460,10 @@ private fun EpisodesSection(
         }
     val startIndex = remember(shownEpisodes) { shownEpisodes.indexOfFirst { !it.played }.coerceAtLeast(0) }
     val rowState = androidx.compose.runtime.key(seasonIndex, group) { rememberLazyListState(initialFirstVisibleItemIndex = startIndex) }
-    val cardWidth = if (big) 260.dp else 196.dp
+    // Jellyfin feel E2 (Ben 2026-12-16): episode pictures as wide as Keep watching and Up next, one wide size everywhere
+    val cardWidth = if (big) 260.dp else WIDE_CARD_WIDTH
+    // E1: true while the remote is on the row of episodes
+    var inRow by remember { mutableStateOf(false) }
     // Down from the tabs lands on the season you're on (the line remembers it)
     val seasonRow = rememberLazyListState(initialFirstVisibleItemIndex = (seasonIndex - 1).coerceAtLeast(0))
     val selectedSeason = remember { FocusRequester() }
@@ -473,7 +479,9 @@ private fun EpisodesSection(
                 Modifier
                     .padding(bottom = if (wide) 8.dp else 10.dp)
                     .tabLineDown(if (wide) episodesRow else null)
-                    .focusRestorer(selectedSeason),
+                    .focusRestorer(selectedSeason)
+                    // E1: the row slides up over this line while the remote is on it; no sliver of it is left showing
+                    .graphicsLayer { alpha = if (wide && inRow) 0f else 1f },
         ) {
             itemsIndexed(seasons, key = { index, _ -> "season-$index" }) { index, season ->
                 val selected = index == seasonIndex
@@ -519,7 +527,7 @@ private fun EpisodesSection(
                     state = rowState,
                     contentPadding = PaddingValues(horizontal = side),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.focusRequester(episodesRow),
+                    modifier = Modifier.focusRequester(episodesRow).onFocusChanged { inRow = it.hasFocus },
                 ) {
                     itemsIndexed(shownEpisodes, key = { _, it -> it.id.toString() }) { _, ep ->
                         EpisodeCard(
@@ -534,33 +542,26 @@ private fun EpisodesSection(
                     }
                 }
             }
-            // One line under the row: the episode the remote is on
-            val shown = focused
-            Box(Modifier.height(26.dp).padding(start = side, end = side, top = 6.dp)) {
-                if (shown != null) {
-                    val text =
-                        remember(shown, offset) {
-                            androidx.compose.ui.text.buildAnnotatedString {
-                                withStyle(
-                                    androidx.compose.ui.text
-                                        .SpanStyle(color = Color.White, fontWeight = FontWeight.Medium),
-                                ) {
-                                    append(listOfNotNull(episodeNumber(shown, offset), shown.name).joinToString(" · "))
-                                }
-                                val more = listOfNotNull(runtimeWords(shown), shown.data.overview?.takeIf { it.isNotBlank() })
-                                if (more.isNotEmpty()) append(" · " + more.joinToString(" · "))
-                            }
-                        }
-                    Text(
-                        text = text,
-                        color = BenflixColors.Soft,
-                        fontSize = BenflixType.small,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 900.dp),
-                    )
-                }
-            }
+            // Jellyfin feel E1 (Ben 2026-12-16): under the row, the episode the remote is on gets a line of facts
+            // (number, name, length, the day it aired, when it would end) and then its story. Two lines of story
+            // fit above the bottom of a TV with the E2 pictures, three on a taller screen, one on the big Kids
+            // page. The space is always kept, so nothing moves when the words change, and the words only show
+            // while the remote is on the row.
+            LitEpisodeWords(
+                episode = focused,
+                number = focused?.let { episodeNumber(it, offset) },
+                storyLines =
+                    when {
+                        big -> 1
+                        LocalConfiguration.current.screenHeightDp >= TALL_SCREEN -> 3
+                        else -> 2
+                    },
+                modifier =
+                    Modifier
+                        .padding(start = side, end = side, top = 4.dp)
+                        .widthIn(max = 900.dp)
+                        .graphicsLayer { alpha = if (inRow) 1f else 0f },
+            )
         } else {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -576,6 +577,61 @@ private fun EpisodesSection(
                 }
             }
         }
+    }
+}
+
+/** A screen at least this tall (dp) has room for a third line of the lit episode's story */
+private const val TALL_SCREEN = 600
+
+/** E1: "E1 · Earthfall · 31m · Jun 16, 2010 · Ends 9:42 PM", then the story of the episode the remote is on */
+@Composable
+private fun LitEpisodeWords(
+    episode: BaseItem?,
+    number: String?,
+    storyLines: Int,
+    modifier: Modifier = Modifier,
+) {
+    val ends = endsAtWords(episode)
+    val facts =
+        remember(episode, number, ends) {
+            androidx.compose.ui.text.buildAnnotatedString {
+                if (episode == null) return@buildAnnotatedString
+                withStyle(
+                    androidx.compose.ui.text
+                        .SpanStyle(color = Color.White, fontWeight = FontWeight.Medium),
+                ) {
+                    append(listOfNotNull(number, episode.name).joinToString(" · "))
+                }
+                val aired =
+                    episode.data.premiereDay?.format(
+                        java.time.format.DateTimeFormatter
+                            .ofPattern("MMM d, yyyy", java.util.Locale.getDefault()),
+                    )
+                val more = listOfNotNull(runtimeWords(episode), aired, ends)
+                if (more.isNotEmpty()) append(" · " + more.joinToString(" · "))
+            }
+        }
+    Column(modifier) {
+        Text(
+            text = facts,
+            color = BenflixColors.Soft,
+            fontSize = BenflixType.small,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text =
+                episode
+                    ?.data
+                    ?.overview
+                    ?.takeIf { it.isNotBlank() }
+                    .orEmpty(),
+            color = BenflixColors.Soft,
+            fontSize = BenflixType.small,
+            minLines = storyLines,
+            maxLines = storyLines,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

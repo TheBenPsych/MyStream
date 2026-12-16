@@ -154,6 +154,15 @@ enum class BenflixIcon(
     MIC("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z", "M5 11a7 7 0 0 0 14 0M12 18v3"),
     SPACE("M4 10v5h16v-5"),
     BACKSPACE("M9 5h11v14H9l-6-7z", "M12 9l5 6M17 9l-5 6"),
+
+    // Jellyfin feel S1 (Ben 2026-12-16): the small pictures before the Settings groups that had none
+    PEOPLE(
+        "M5 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0z",
+        "M2.5 19.5a6 6 0 0 1 12 0",
+        "M15.5 5.4a3 3 0 0 1 0 5.7",
+        "M17.5 14.3a5.5 5.5 0 0 1 4 5.2",
+    ),
+    LOOK("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0z", "M12 3v18", "M12 8h8M12 12h9M12 16h8"),
     ;
 
     /** Built once per icon */
