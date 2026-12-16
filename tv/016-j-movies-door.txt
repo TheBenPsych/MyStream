@@ -1,0 +1,21 @@
+  [164,128][1044,201] The Boy in the Plastic Bubble
+  [164,209][354,244] 1976 · 1h 33m
+  [176,255][218,290] PG
+  [300,252][347,292] 5.7
+  [424,300][627,335] 1 h 17 min left
+  [164,347][1164,432] Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria and virus, his food is specially prepared, and his only human contact comes in the form of gloved hands. The movie follows his life into a teenager.
+  [164,512][470,562] Keep watching
+  [672,736][1035,771] The Great Train Robbery
+  [672,771][810,806] 6 min left
+* [164,578][628,838] 
+  [184,736][608,771] The Boy in the Plastic Bubble
+  [184,771][387,806] 1 h 17 min left
+  [164,60][294,100] For you
+  [354,60][521,100] All movies
+  [581,60][761,100] Collections
+  [821,60][937,100] Genres
+  [997,60][1200,100] Famous lists
+  [1260,60][1378,100] My List
+  [1668,49][1773,112] 3:10
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo

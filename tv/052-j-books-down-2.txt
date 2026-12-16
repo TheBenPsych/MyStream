@@ -1,0 +1,7 @@
+  [649,508][1403,583] Books can't reach Tower
+  [506,603][1546,688] Try again in a moment. If it keeps happening, ask Ben to check Tower.
+* [879,720][1174,816] 
+  [975,748][1134,788] Try again
+  [1672,49][1773,112] 3:15
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo

@@ -1,0 +1,85 @@
+{
+ "mode": "phone",
+ "steps": [
+  {
+   "step": "start-0",
+   "shot": 1,
+   "focused": null,
+   "focus_box": null,
+   "covered": [],
+   "small": [],
+   "texts": [
+    "Looking for your server\u2026",
+    "Checking your home Wi-Fi"
+   ]
+  },
+  {
+   "step": "start-1",
+   "shot": 2,
+   "focused": "",
+   "focus_box": "[73,462][1007,580]",
+   "covered": [],
+   "small": [],
+   "texts": [
+    "What's your server address?",
+    "Like 192.168.1.105:8096 or myserver.duckdns.org",
+    "Next"
+   ]
+  },
+  {
+   "step": "start-2",
+   "shot": 3,
+   "focused": "",
+   "focus_box": "[73,462][1007,580]",
+   "covered": [],
+   "small": [],
+   "texts": [
+    "What's your server address?",
+    "Like 192.168.1.105:8096 or myserver.duckdns.org",
+    "Next"
+   ]
+  },
+  {
+   "step": "after-sign-in",
+   "shot": 21,
+   "focused": "Try now",
+   "focus_box": "[63,1415][1017,1541]",
+   "covered": [],
+   "small": [],
+   "texts": [
+    "Glowfin",
+    "Glow",
+    "fin",
+    "The server is taking a nap, or being worked on",
+    "Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up.",
+    "Checking again in 15 seconds",
+    "Watch my downloads",
+    "Try now"
+   ]
+  },
+  {
+   "step": "never-got-to-home",
+   "shot": 22,
+   "focused": "Try now",
+   "focus_box": "[63,1415][1017,1541]",
+   "covered": [],
+   "small": [],
+   "texts": [
+    "Glowfin",
+    "Glow",
+    "fin",
+    "The server is taking a nap, or being worked on",
+    "Nothing is wrong with your phone. Glowfin will keep checking and bring you back as soon as it's up.",
+    "Checking again in 1 second",
+    "Watch my downloads",
+    "Try now"
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "type": "robot",
+   "text": "never got to Home"
+  }
+ ]
+}

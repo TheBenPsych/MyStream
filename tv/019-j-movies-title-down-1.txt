@@ -1,0 +1,33 @@
+  [164,72][824,228] The Great Train Robbery
+  [164,250][631,290] 1903 · 12m · Western · Crime
+  [206,302][252,342] 7.0
+  [322,302][382,342] 100
+  [422,305][463,340] SD
+  [499,305][595,340] Stereo
+  [244,390][376,430] Resume
+  [392,390][507,430] 6m left
+* [136,510][291,606] 
+  [164,536][263,576] About
+  [164,620][915,795] After the train station clerk is assaulted and left bound and gagged, then the departing train and its passengers robbed, a posse goes in hot pursuit of the fleeing bandits.
+  [164,815][679,850] English     Director Edwin S. Porter
+  [995,620][1112,660] Details
+  [995,668][1187,703] Studio
+  [1187,668][1400,703] Edison Studios
+  [995,711][1187,746] Released
+  [1187,711][1439,746] December 7, 1903
+  [995,754][1187,789] Genres
+  [1187,754][1620,829] Western, Crime, Action, Adventure
+  [995,837][1187,872] Country
+  [1187,837][1554,872] United States of America
+  [164,904][401,944] Cast and crew
+  [164,960][364,1080] Gilbert M. Anderson
+  [408,993][576,1080] 
+  [636,993][804,1080] 
+  [864,993][1032,1080] 
+  [1092,993][1260,1080] 
+  [1320,993][1488,1080] 
+  [1548,993][1716,1080] 
+  [1776,993][1920,1080] 
+  [1668,49][1773,112] 3:10
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo

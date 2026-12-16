@@ -1,0 +1,17 @@
+  [164,43][253,118] Me
+  [1672,49][1773,112] 3:16
+  [1781,73][1824,106] AM
+  [164,152][372,360] demo
+  [420,172][616,257] demo
+  [496,291][699,326] Switch profile
+  [304,444][515,484] My watching
+  [304,488][662,563] Your hours, top shows and streaks
+  [1419,444][1718,484] Help and updates
+  [1419,488][1776,563] Guides and the latest version
+* [722,416][1251,600] 
+  [862,444][998,484] Settings
+  [862,488][1219,563] Picture, sound, subtitles, Home rows
+  [304,656][597,696] Report a problem
+  [304,700][662,775] Send a note about what went wrong
+  [240,854][362,889] Sign out
+  [38,1002][94,1058] demo

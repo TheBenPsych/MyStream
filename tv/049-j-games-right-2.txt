@@ -1,0 +1,22 @@
+  [164,190][674,260] Who's that actor?
+  [164,272][772,307] Movie puzzle · Plays with remote or phone
+  [164,319][909,354] A zoomed-in photo zooms out until you know them.
+  [164,408][450,458] Movie puzzles
+  [444,478][684,838] Quote it
+  [716,478][956,838] Who played them?
+  [988,478][1228,838] 60-second blitz
+  [1260,478][1500,838] Which season?
+  [1532,478][1772,838] Guess the movie
+  [1804,478][1888,838] Higher or Lower
+* [172,478][412,838] 
+  [172,478][412,838] Who's that actor?
+  [164,60][294,100] For you
+  [354,60][556,100] Ember Road
+  [616,60][834,100] Movie games
+  [894,60][1040,100] Consoles
+  [1100,60][1190,100] Party
+  [1250,60][1337,100] Table
+  [1397,60][1507,100] Scores
+  [1669,49][1773,112] 3:14
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo

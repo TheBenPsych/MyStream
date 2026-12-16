@@ -1,0 +1,38 @@
+  [164,72][824,228] The Great Train Robbery
+  [164,250][631,290] 1903 · 12m · Western · Crime
+  [206,302][252,342] 7.0
+  [322,302][382,342] 100
+  [422,305][463,340] SD
+  [499,305][595,340] Stereo
+* [164,362][543,458] 
+  [244,390][376,430] Resume
+  [392,390][507,430] 6m left
+  [164,536][263,576] About
+  [164,652][401,692] Cast and crew
+  [164,708][364,908] Gilbert M. Anderson
+  [164,928][364,997] Gilbert M. Anderson
+  [164,997][364,1032] Bandit / Shot Passenger / Tenderfoot Dancer (uncredited)
+  [408,741][576,875] 
+  [392,928][592,997] John Manus Dougherty Sr.
+  [392,997][592,1032] Bandit (uncredited)
+  [636,741][804,875] 
+  [620,928][820,997] Frank Hanaway
+  [620,997][820,1032] Bandit (uncredited)
+  [864,741][1032,875] 
+  [848,928][1048,997] Adam Charles Hayman
+  [848,997][1048,1032] Bandit (uncredited)
+  [1092,741][1260,875] 
+  [1076,928][1276,997] Robert Milasch
+  [1076,997][1276,1032] Trainman / Bandit (uncredited)
+  [1320,741][1488,875] 
+  [1305,928][1503,997] Marie Murray
+  [1304,997][1504,1032] Dance-Hall Dancer (uncredited)
+  [1548,741][1716,875] 
+  [1551,928][1714,997] Mary Snow
+  [1532,997][1732,1032] Little Girl (uncredited)
+  [1776,741][1920,875] 
+  [1775,928][1920,997] A.C. Abadie
+  [1760,997][1920,1032] Sheriff (uncredited)
+  [1668,49][1773,112] 3:10
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo

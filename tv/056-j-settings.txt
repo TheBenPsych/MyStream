@@ -1,0 +1,28 @@
+  [1672,49][1773,112] 3:16
+  [1781,73][1824,106] AM
+  [164,188][417,263] Settings
+  [220,317][433,355] Find a setting
+  [164,515][322,555] Watching
+  [164,603][467,643] Picture and sound
+  [164,691][246,731] Look
+  [164,779][277,819] Family
+  [164,867][429,907] Phones and TVs
+  [164,955][242,995] Help
+* [136,399][684,495] 
+  [164,427][226,467] You
+  [812,192][928,267] You
+  [840,355][1131,395] Profile protection
+  [1701,355][1788,395] None
+  [840,451][1077,491] Profile picture
+  [1619,451][1788,491] Automatic
+  [840,547][1065,587] Profile colour
+  [1724,547][1788,587] Red
+  [840,643][1101,683] Things you love
+  [840,739][1041,779] Hide genres
+  [1579,739][1788,779] None hidden
+  [840,835][1004,875] Anime list
+  [840,931][1245,971] User interface language
+  [1411,931][1788,971] English (United States)
+  [840,1027][1370,1067] Ask Who's watching again after
+  [1611,1027][1788,1067] 30 minutes
+  [38,1002][94,1058] demo
