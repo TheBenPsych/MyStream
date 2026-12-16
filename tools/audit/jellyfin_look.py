@@ -160,6 +160,8 @@ def sign_in():
             time.sleep(1.5)
             if "pass" in what:
                 log("password box: left empty")
+            elif (n.get("text") or "").strip().lower() == USER.lower():
+                log("the name box already has the name: left as it is")
             elif "user" in what or ("name" in what and "server" not in what):
                 sh(f"input text '{USER}'")
             else:
@@ -168,7 +170,7 @@ def sign_in():
             if len(todo) == 1:
                 key("ENTER", wait=6)
             continue
-        who = find(root, rf"^{USER}$")
+        who = find(root, rf"^{USER}$") if find(root, r"Who.s watching") is not None else None
         if who is not None:
             # The name under a round picture on "Who's watching?": the picture above it is the button
             tries += 1
@@ -186,7 +188,7 @@ def sign_in():
                 tap(who)
             time.sleep(7)
             continue
-        for rx in [rf"^{USER}$", r"Enter server address|Add server|Enter.*address|manual", r"^(Sign in|Log in|Login|Connect|Continue|Next|OK|Accept|Allow|Got it|Done|Skip)$"]:
+        for rx in [r"^Use a password$", rf"^{USER}$", r"Enter server address|Add server|Enter.*address|manual", r"^(Sign in|Log in|Login|Connect|Continue|Next|OK|Accept|Allow|Got it|Done|Skip)$"]:
             n = find(root, rx)
             if n is not None:
                 log(f"pressing {said(n)!r}")
