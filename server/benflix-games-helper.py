@@ -4765,6 +4765,7 @@ if __name__ == "__main__":
         if extras is not None:
             keeper.job("extras", "Sort specials and bonus videos from finished packs, look for missing story specials", "Every 10 minutes", extras, "sort_round", run=lambda: extras.sort_round(True))
             keeper.add_card("specialsbonus", extras.card, extras.card_do)
+            keeper.add_card("missing", extras.missing_card, extras.missing_do)
         if famous is not None:
             keeper.job("famous", "Gather the Famous lists (IMDb Top 250, Oscars, Emmys)", "Every week", famous, "gather", run=lambda: famous.gather(True))
         if arrivals is not None:

@@ -86,6 +86,8 @@ PAGES.addons = (el) => cardPage("addons", el);
 PAGES.animemovies = (el) => cardPage("animemovies", el);
 PAGES.onepace = (el) => cardPage("onepace", el);
 PAGES.specialsbonus = (el) => cardPage("specialsbonus", el);
+// Ben 2026-12-15: Sonarr's missing list split in two, real episodes first and specials apart (benflix_extras.py)
+PAGES.missing = (el) => cardPage("missing", el);
 // Idea Box 30 (benflix_nightwatch.py): which drive each title is on, night updates, skipped release groups
 PAGES.drivemap = (el) => cardPage("drivemap", el);
 PAGES.updates = (el) => cardPage("updates", el);
@@ -108,7 +110,7 @@ PAGES.health = (el) => {
 // Redesign 2 (Server and Settings, approved sv2-glance): the five sections sit on the doors' side menu
 // (js/doors.js draws it). Overview puts the answer first; Tools are grouped by job in five tiles.
 const TOOL_GROUPS = [
-  { id: "tlib", label: "Library", icon: "film", line: "The library checkup, posters and better copies", subs: [["tidy", "Checkup"], ["animemovies", "Anime movies"], ["onepace", "One Pace"], ["specialsbonus", "Specials & bonus"], ["groups", "Skipped groups"], ["posters", "Fix posters"], ["find", "Find copies"], ["playtest", "Play test"]] },
+  { id: "tlib", label: "Library", icon: "film", line: "The library checkup, posters and better copies", subs: [["missing", "Missing episodes"], ["tidy", "Checkup"], ["animemovies", "Anime movies"], ["onepace", "One Pace"], ["specialsbonus", "Specials & bonus"], ["groups", "Skipped groups"], ["posters", "Fix posters"], ["find", "Find copies"], ["playtest", "Play test"]] },
   { id: "tdl", label: "Downloads", icon: "dl", line: "What's downloading, and stuck ones", subs: [["downloads", "Downloads"]] },
   { id: "tppl", label: "People", icon: "user", line: "Messages, Glowfin versions, Kids ratings and Kids games", subs: [["messages", "Messages"], ["versions", "Versions"], ["kidsratings", "Kids ratings"], ["kidsgames", "Kids games"]] },
   { id: "tfix", label: "Playback fixes", icon: "play", line: "Tidy track names, games that didn't start, converting", subs: [["devicecheck", "Check this browser"], ["tracks", "Track names"], ["gameproblems", "Games that didn't start"], ["convert", "Converting"], ["tvready", "TV sound and subtitles"]] },
@@ -125,6 +127,7 @@ const SECTIONS = [
 ];
 // Server redesign (Ben 2026-11-28): every tool is a tile on Tools with a short line, and opens on its own page
 const TOOL_LINES = {
+  missing: "Real episodes you still need, specials kept apart",
   tidy: "Missing episodes, weak copies and other gaps", animemovies: "Anime movies into their shows", onepace: "Sort One Pace into its seasons",
   specialsbonus: "Specials and bonus videos for shows", posters: "Missing, blurry or wrong-shaped posters", find: "Look for better copies", playtest: "Night-time play test", groups: "Uploaders skipped after two bad copies",
   drivemap: "If a drive dies, what was on it", updates: "Tower's apps update one at a time", unstick: "An app that stops answering gets a restart", dockerspace: "Old app versions and big logs, cleared at night",
@@ -226,6 +229,7 @@ B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
 // ---------- Tools: a row of tool tiles per group (Server redesign, Ben 2026-11-28) ----------
 PAGES.all = (el) => {
   const tileHtml = (id, name, dot, words) => `<a class="srv-tooltile" href="#/server/tools/${id}" data-tool="${id}"><span class="ti">${B.I(groupOf(id).icon || "server")}</span><b>${esc(name)}</b><span class="st">${dot != null ? `<span class="dot ${dot}"></span>` : ""}${esc(words)}</span></a>`;
+  let miss = null;
   const draw = (t, waiting) => {
     const st = {};
     if (t) {
@@ -236,13 +240,14 @@ PAGES.all = (el) => {
       st.drives = (t.drives_bad || []).length ? ["warn", `${t.drives_bad.length} with warning signs`] : ["", "No warning signs"];
       st.setup = waiting ? ["warn", "Needs the setup command"] : ["", "Up to date"];
     }
+    if (miss && typeof miss.count === "number") st.missing = miss.count ? ["warn", `${miss.count} missing`] : ["", "Nothing missing"];
     el.innerHTML = TOOL_ROWS.map((g) => `<h3 class="srv-rowname">${esc(groupName(g))}</h3><div class="srv-toolrow">${g.subs.map(([id, name]) => {
       const s = st[id];
       return tileHtml(id, name, s ? s[0] : null, s ? s[1] : TOOL_LINES[id] || "");
     }).join("")}</div>`).join("");
   };
   draw(null, null);
-  Promise.all([tower(false).catch(() => null), setupNeed()]).then(([t, waiting]) => { if (current === "all") draw(t, waiting); });
+  Promise.all([tower(false).catch(() => null), setupNeed(), call("GET", "api/admin/card/missing").catch(() => null)]).then(([t, waiting, m]) => { miss = m; if (current === "all") draw(t, waiting); });
 };
 
 // ---------- Tools > Tower > Setup command ----------
