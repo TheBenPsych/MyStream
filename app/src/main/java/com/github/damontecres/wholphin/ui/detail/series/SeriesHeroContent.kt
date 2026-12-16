@@ -77,6 +77,9 @@ import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.glowFocus
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.PersonKind
 
@@ -510,22 +513,25 @@ private fun EpisodesSection(
             }
         }
         if (wide) {
-            LazyRow(
-                state = rowState,
-                contentPadding = PaddingValues(horizontal = side),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.focusRequester(episodesRow),
-            ) {
-                itemsIndexed(shownEpisodes, key = { _, it -> it.id.toString() }) { _, ep ->
-                    EpisodeCard(
-                        episode = ep,
-                        number = episodeNumber(ep, offset),
-                        width = cardWidth,
-                        onClick = { onPlay(ep) },
-                        onLongClick = onHold?.let { hold -> { hold(ep) } },
-                        onFocus = { focused = ep },
-                        lit = focused?.id == ep.id,
-                    )
+            // Jellyfin feel J1: the lit episode stays on the left line and the row slides under it, like every row of covers
+            CoverRowMotion(side) {
+                LazyRow(
+                    state = rowState,
+                    contentPadding = PaddingValues(horizontal = side),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.focusRequester(episodesRow),
+                ) {
+                    itemsIndexed(shownEpisodes, key = { _, it -> it.id.toString() }) { _, ep ->
+                        EpisodeCard(
+                            episode = ep,
+                            number = episodeNumber(ep, offset),
+                            width = cardWidth,
+                            onClick = { onPlay(ep) },
+                            onLongClick = onHold?.let { hold -> { hold(ep) } },
+                            onFocus = { focused = ep },
+                            lit = focused?.id == ep.id,
+                        )
+                    }
                 }
             }
             // One line under the row: the episode the remote is on
@@ -639,8 +645,9 @@ private fun seasonSeen(season: BaseItem): Float? {
 }
 
 /**
- * A wide episode picture with "E5 · Name" under it (calm T4): white outline for the remote and nothing grows,
- * an aqua line for how far you are and a small round tick when watched.
+ * A wide episode picture with "E5 · Name" under it (calm T4), an aqua line for how far you are and a small round
+ * tick when watched. Jellyfin feel J3 (Ben 2026-12-15): on the calm look it is lit the same way as every cover and
+ * wide card (the frame, shadow and small lift fade on together); this row had been missed.
  */
 @Composable
 internal fun EpisodeCard(
@@ -664,10 +671,11 @@ internal fun EpisodeCard(
                     containerColor = BenflixColors.Raised,
                     focusedContainerColor = BenflixColors.Raised,
                 ),
-            border = doorFocusBorder(shape),
+            border = if (GlowfinTheme.calm) ClickableSurfaceDefaults.border() else doorFocusBorder(shape),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             modifier =
                 Modifier
+                    .then(if (GlowfinTheme.calm) Modifier.glowFocus(shape) else Modifier)
                     .size(width, width * 9f / 16f)
                     .onFocusChanged { if (it.isFocused) onFocus() },
         ) { EpisodePictureInside(episode, width) }
