@@ -3,7 +3,7 @@ Benflix Lobby: a 3D room in web Benflix where the family walks around together, 
 big TV in step, plays pool and chats (designed 2026-11-13, thread "Design a 3D watch-together lobby").
 
 This file is Tower's "room helper". It keeps things in memory (the one thing saved to disk is each person's Tidepool
-Arcade wallet, see "The arcade wallet" below):
+Arcade wallet and Bayside Bowl stats, see "The arcade wallet" and "Bayside Bowl stats" below):
 - Who is in each lobby and where they are standing (every browser sends its spot about 8 times a second
   and gets everyone else's back in the same answer).
 - The chat (the last 60 lines).
@@ -28,7 +28,7 @@ MAX_LOBBIES = 6
 GONE_AFTER = 12  # seconds without hearing from a browser = that person left
 CLOSE_AFTER = 15 * 60  # an empty lobby closes after this long
 CHAT_KEEP = 60
-PLACES = ("boardwalk", "cinema", "lounge", "arcade")  # (the Tidepool Arcade joined 2026-12-06) where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
+PLACES = ("boardwalk", "cinema", "lounge", "arcade", "bowl")  # (the Tidepool Arcade joined 2026-12-06, Bayside Bowl 2026-12-16) where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
 SCREEN_KEYS = ("1", "2", "3", "dock")  # the Cinema's 3 screens and the dock-in screen at the marina
 SCREEN_NAMES = {"1": "Screen 1", "2": "Screen 2", "3": "Screen 3", "dock": "the dock-in screen"}
 POP_KEEP = 40
@@ -110,6 +110,68 @@ def wallet(method, read_json, user_id):
                 os.replace(tmp, ARCADE_FILE)
             except OSError:
                 raise LobbyError(500, "Tower couldn't save your tickets just now.")
+        return 200, {"ok": True}
+
+
+# ---------- Bayside Bowl stats (opened 2026-12-16) ----------
+# Each Jellyfin account's best game, games played, strikes, spares, turkeys, last 10 scores, rented shoes and house ball,
+# saved in one small file like the arcade wallet. The games helper sets BOWL_FILE; by itself it stays in memory.
+BOWL_FILE = None
+_bowlers = None
+
+
+def _bowl_load():
+    global _bowlers
+    if _bowlers is None:
+        _bowlers = {}
+        if BOWL_FILE:
+            try:
+                with open(BOWL_FILE, encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    _bowlers = d
+            except (OSError, ValueError):
+                pass
+    return _bowlers
+
+
+def _clean_bowl(body):
+    hist = body.get("hist") if isinstance(body.get("hist"), list) else []
+    return {
+        "best": int(_num(body.get("best"), 0, 300)),
+        "games": int(_num(body.get("games"), 0, 1_000_000)),
+        "strikes": int(_num(body.get("strikes"), 0, 100_000_000)),
+        "spares": int(_num(body.get("spares"), 0, 100_000_000)),
+        "turkeys": int(_num(body.get("turkeys"), 0, 100_000_000)),
+        "hist": [int(_num(v, 0, 300)) for v in hist[-10:]],
+        "shoes": int(_num(body.get("shoes"), -1, 20, -1)),
+        "lb": int(_num(body.get("lb"), 6, 16, 12)),
+        "ball": int(_num(body.get("ball"), 0, 20)),
+        "at": int(time.time()),
+    }
+
+
+def bowl_stats(method, read_json, user_id):
+    """GET: this person's Bayside Bowl stats (new bowlers start at nothing). POST: save them."""
+    if not user_id:
+        raise LobbyError(401, "Sign in again to keep your bowling.")
+    with _wallet_lock:
+        bs = _bowl_load()
+        if method == "GET":
+            return 200, {"stats": bs.get(user_id) or {"best": 0, "games": 0, "strikes": 0, "spares": 0, "turkeys": 0, "hist": [], "shoes": -1, "lb": 12, "ball": 0}}
+        body = read_json() or {}
+        if not isinstance(body, dict):
+            raise LobbyError(400, "Those aren't bowling stats.")
+        bs[user_id] = _clean_bowl(body)
+        if BOWL_FILE:
+            try:
+                os.makedirs(os.path.dirname(BOWL_FILE), exist_ok=True)
+                tmp = BOWL_FILE + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(bs, f)
+                os.replace(tmp, BOWL_FILE)
+            except OSError:
+                raise LobbyError(500, "Tower couldn't save your bowling just now.")
         return 200, {"ok": True}
 
 
@@ -420,6 +482,8 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
             return 200, _summary(lob, user_id)
     if parts == ["wallet"] and method in ("GET", "POST"):
         return wallet(method, read_json, user_id)
+    if parts == ["bowl"] and method in ("GET", "POST"):
+        return bowl_stats(method, read_json, user_id)
     if len(parts) != 2:
         raise LobbyError(404, "Not found")
     code, what = parts
@@ -517,7 +581,7 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 raise LobbyError(403, "Only the host can change the lobby.")
             if body.get("room") in ROOMS and body["room"] != lob["room"]:
                 lob["room"] = body["room"]
-                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk', arcade='Tidepool Arcade')[body['room']]}")
+                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk', arcade='Tidepool Arcade', bowl='Bayside Bowl')[body['room']]}")
             if "anyone_remote" in body:
                 lob["anyone_remote"] = bool(body["anyone_remote"])
             if "popcorn" in body:

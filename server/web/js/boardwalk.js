@@ -981,6 +981,39 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     // trees and lawn beyond the west fence
   }
 
+  // ---------- Bayside Bowl (Lobby round, 2026-12-16): x -76..-67, y -25.4..-15, doors at x -71.5 facing the midway ----------
+  const BOWLPIN = new T.Group();
+  { const X1 = -76, X2 = -67, YF = -15, YB = -25.4, H = 6.2, DX = -71.5;
+    const wallT = tex(512, 256, (g) => { g.fillStyle = "#16707a"; g.fillRect(0, 0, 512, 256); for (let x = 0; x < 512; x += 32) { g.fillStyle = "rgba(255,255,255,.06)"; g.fillRect(x, 0, 14, 256); g.fillStyle = "rgba(0,0,0,.14)"; g.fillRect(x + 28, 0, 4, 256); } }, [3, 2]);
+    box(X1, YB, X2, YF, 0, H, new T.MeshLambertMaterial({ map: wallT }), { solid: 1 });
+    box(X1 - 0.2, YB - 0.2, X2 + 0.2, YF + 0.2, H, H + 0.3, lam("#15161c"));
+    box(X1, YF, X2, YF + 0.12, 4.2, H, lam("#efe6cf"));                                    // cream sign band
+    neon("BAYSIDE BOWL", "#ff5f8a", (X1 + X2) / 2, YF + 0.16, 5.2, 8.4, 1.5, { size: 150 });
+    box(X1, YF, X2, YF + 0.14, 0, 0.35, lam("#0e3c44"));                                    // kick plate
+    // glass doors with the lanes glowing behind them, and two big windows that show the alley inside
+    box(DX - 1.35, YF, DX + 1.35, YF + 0.18, 0, 2.75, lam("#15161c"));
+    box(DX - 1.2, YF + 0.1, DX + 1.2, YF + 0.22, 0, 2.6, glow("#9fe8ff")); box(DX - 0.03, YF + 0.2, DX + 0.03, YF + 0.25, 0, 2.6, lam("#15161c"));
+    const laneT = tex(512, 256, (g) => { g.fillStyle = "#12202a"; g.fillRect(0, 0, 512, 256); const gr = g.createLinearGradient(0, 40, 0, 256); gr.addColorStop(0, "#5a4632"); gr.addColorStop(1, "#d8a868");
+      for (let k = 0; k < 4; k++) { const x0 = 40 + k * 116; g.fillStyle = gr; g.beginPath(); g.moveTo(x0 + 34, 70); g.lineTo(x0 + 66, 70); g.lineTo(x0 + 100, 256); g.lineTo(x0, 256); g.fill();
+        g.fillStyle = "#ffffff"; [[50, 72], [44, 80], [56, 80]].forEach(([px, py]) => g.fillRect(x0 + px - 2, py - 10, 4, 10)); g.fillStyle = "#3fe0c8"; g.fillRect(x0 + 18, 40, 64, 18); }
+      g.fillStyle = "rgba(255,95,138,.9)"; g.fillRect(0, 0, 512, 10); });
+    [[X1 + 0.6, DX - 1.7], [DX + 1.7, X2 - 0.6]].forEach(([a, b]) => { box(a - 0.12, YF, b + 0.12, YF + 0.16, 0.75, 3.15, lam("#efe6cf")); plate(laneT, (a + b) / 2, YF + 0.17, 1.95, b - a, 2.2); });
+    // striped awning over the doors
+    const awT = tex(256, 32, (g) => { for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? "#f4f1e8" : "#d8344f"; g.fillRect(k * 32, 0, 32, 32); } });
+    box(DX - 1.8, YF, DX + 1.8, YF + 1.3, 2.9, 3.05, new T.MeshLambertMaterial({ map: awT }));
+    [DX - 1.7, DX + 1.7].forEach((x) => cyl(x, YF + 1.22, 0, 2.95, 0.05, 0.05, "#d6d2c4", 8, { solid: 1 }));
+    // the door board (what's inside, who's in there), like the arcade's
+    const t = textTex([["", 92, "#ffffff", 800, 0.3]], { w: 1024, h: 340, bg: "#0b0d1a" });
+    [DX - 4.15, DX - 2.65].forEach((x) => cyl(x, YF + 1.6, 0, 2.25, 0.05, 0.05, "#2b3138", 8)); plate(t, DX - 3.4, YF + 1.63, 1.75, 1.65, 0.55); box(DX - 4.25, YF + 1.53, DX - 2.55, YF + 1.6, 1.44, 2.06, lam("#0b0d1a")); SOL.push([DX - 4.3, YF + 1.5, DX - 2.5, YF + 1.7]);
+    DOORS.push({ x: DX, y: YF, name: "Bayside Bowl", what: "8 lanes, shoes, snack bar", key: "bowl", t });
+    // a giant pin turning slowly on the roof
+    const prof = [[0, 0], [0.26, 0], [0.38, 0.25], [0.5, 0.6], [0.53, 0.95], [0.46, 1.4], [0.27, 1.85], [0.2, 2.05], [0.24, 2.35], [0.28, 2.75], [0.2, 3.05], [0, 3.2]];
+    const pin = new T.Mesh(new T.LatheGeometry(prof.map(([a, b]) => new T.Vector2(a, b)), 20), lam("#f6f3ea", "#3a3a3a")); BOWLPIN.add(pin);
+    [2.12, 2.3].forEach((y) => { const r = new T.Mesh(new T.CylinderGeometry(0.235, 0.235, 0.09, 20), lam("#d8344f", "#40101a")); r.position.y = y; BOWLPIN.add(r); });
+    BOWLPIN.position.set(WX(DX), H + 0.42, WZ(YF - 2.6)); BOWLPIN.scale.setScalar(1.55); BOWLPIN.userData.dyn = true; scene.add(BOWLPIN);
+    cyl(DX, YF - 2.6, H + 0.3, H + 0.42, 1.0, 1.0, "#15161c", 16);
+    npc({ col: NPC_COLS[2], x: DX + 2.6, y: YF + 1.4, yaw: 0, say: ["Lane 5 is open!", "Rent shoes inside", "I bowled a turkey!"] });
+  }
   // ---------- booths and food stands ----------
   // local frame: front of the booth faces local +z, 4.2 wide, 2.6 deep
   function booth(x, y, face, name, col, kind, i) {
@@ -1695,10 +1728,11 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     { key: "tailor", label: "Fin Tailor", sub: "change your look", x: 129, y: 1.6 },
     { key: "cabinBen", label: "My cabin", sub: "your own room", x: 146.6, y: 1.6 },
     { key: "fair", label: "The Fairground", sub: "rides, booths, snacks", x: -20, y: 5.5 },
+    { key: "bowl", label: "Bayside Bowl", sub: "8 lanes, shoes, snack bar", x: -71.5, y: -13.4 },
     { key: "fountain", label: "The fountain", sub: "back to the start", x: 80, y: 10.2 },
   ];
   { const px = 75.0, py = 4.0; cyl(px, py, 0, 4.4, 0.1, 0.1, "#2b3138", 8, { solid: 1 }); cyl(px, py, 4.4, 4.7, 0.2, 0.02, "#d6a84a", 8);
-    const arrows = [["◀  Glowfin Cinema", "#ff6f8f", 3.9, -1], ["◀  Warehouse · Fairground", "#9fd3ff", 3.3, -1], ["Lounge · Arcade  ▶", "#3FE0E8", 2.7, 1], ["Fin Tailor · Cabins  ▶", "#d48cff", 2.1, 1], ["Rooftop Golf  ▶", "#ffd84a", 1.5, 1]];
+    const arrows = [["◀  Glowfin Cinema", "#ff6f8f", 3.9, -1], ["◀  Warehouse · Fair · Bowl", "#9fd3ff", 3.3, -1], ["Lounge · Arcade  ▶", "#3FE0E8", 2.7, 1], ["Fin Tailor · Cabins  ▶", "#d48cff", 2.1, 1], ["Rooftop Golf  ▶", "#ffd84a", 1.5, 1]];
     arrows.forEach(([s, c, z, dir]) => { const t = textTex([[s, 96, c, 800, 0.5]], { w: 1024, h: 180, bg: "#14151a", border: c, bw: 8 }); plate(t, px + dir * 1.05, py + 0.06, z, 2.1, 0.37, {}); plate(t, px + dir * 1.05, py - 0.06, z, 2.1, 0.37, { ry: Math.PI }); });
     // map board
     const mx = 86.2, my = 3.3;
@@ -1966,7 +2000,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   function enterDoor(d) {
     if (entering) return;
     entering = { d, t0: performance.now() };
-    const msg = { lounge: "Opening the Harbor Lounge…", cinema: "Opening the Glowfin Cinema…", warehouse: "Opening the Big Crate Warehouse…", golf: "Going up to hole 1…", tailor: "Opening the Fin Tailor…" }[d.key] || `Opening ${d.name}…`;
+    const msg = { bowl: "Opening Bayside Bowl…", lounge: "Opening the Harbor Lounge…", cinema: "Opening the Glowfin Cinema…", warehouse: "Opening the Big Crate Warehouse…", golf: "Going up to hole 1…", tailor: "Opening the Fin Tailor…" }[d.key] || `Opening ${d.name}…`;
     toast(msg + "", 2600);
   }
   function sit(b) { P.sit = b; P.x = b.x; P.y = b.y; P.eye = b.eye || 1.15; P.yaw = b.yaw != null ? b.yaw : Math.PI; P.pitch = b.pitch || 0.02; toast(b.msg || "Sitting on the bench. E or Esc to stand up.", 2600); }
@@ -3041,7 +3075,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     FLAGS.forEach((f, i) => { f.rotation.y = Math.sin(t * 2 + i) * 0.35; });
     fountFrame(t, dt);
     if (MARQ.im && (Math.floor(t * 6) !== MARQ.k)) { MARQ.k = Math.floor(t * 6); const c = new T.Color(); for (let i = 0; i < MARQ.n; i++) { c.set(((Math.floor(i / 2) + MARQ.k) % 3) ? "#ffe6a0" : "#6b4a20"); MARQ.im.setColorAt(i, c); } MARQ.im.instanceColor.needsUpdate = true; }
-    realFrame(dt);
+    realFrame(dt); BOWLPIN.rotation.y += dt * 0.6;
     PEOPLE.forEach((p) => { if (p.path) { p.t += dt * (p.sp || 1); const L = p.path[1][0] - p.path[0][0], ph = (p.t * 1.0) % (2 * L), x = ph < L ? p.path[0][0] + ph : p.path[1][0] - (ph - L); p.x = x; p.g.position.set(WX(x), Math.abs(Math.sin(p.t * 6)) * 0.02, WZ(p.y + (p.off || 0))); poseWalk(p.g, p.t * 6, 0.6); p.g.rotation.y = ph < L ? Math.PI / 2 : -Math.PI / 2; } });
     trailFrame(t);
     // the door you're walking into: fill its sign's loading bar, then say what would happen
@@ -3269,7 +3303,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   }
   // walking into the Cinema, the Lounge or the Tidepool Arcade takes you in (everyone walks on their own since batch 2, 2026-12-04;
   // the arcade opened 2026-12-06)
-  const OPEN_PLACES = { cinema: 1, lounge: 1, arcade: 1 };
+  const OPEN_PLACES = { cinema: 1, lounge: 1, arcade: 1, bowl: 1 }; // Bayside Bowl opened 2026-12-16
   function doorDone(d) {
     const h = lobbyHost();
     if (OPEN_PLACES[d.key] && (h.go || h.room)) { (h.go || h.room)(d.key); return; }
@@ -3288,7 +3322,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     // the 4 screens (Cinema 1-3 and the dock-in): the dock-in screen draws its own, the Cinema door's board lists them all
     setScreens: (map) => dockSetScreens(map),
     // who is in which place (the Lounge's and the Arcade's door signs show who's inside)
-    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge" || d.key === "arcade") paintDoor(d); }); },
+    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge" || d.key === "arcade" || d.key === "bowl") paintDoor(d); }); },
     // coming back out of the Cinema, the Lounge or the Arcade: you're standing outside its door, facing the sea
     arrive(from) { if (P.sit) stand(); const d = DOORS.find((q) => q.key === from); if (d) { P.x = d.x; P.y = d.y + 2.4; P.yaw = Math.PI; P.pitch = -0.02; } },
     onFull() {},
