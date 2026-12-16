@@ -195,7 +195,7 @@
   function railY(y1, y2, x) { for (let y = y1; y <= y2 + 0.01; y += 2) box(x - 0.06, y - 0.06, x + 0.06, y + 0.06, 0, 1.05, railM); box(x - 0.07, y1, x + 0.07, y2, 1.0, 1.1, railM); box(x - 0.03, y1, x + 0.03, y2, 0.55, 0.6, railM); SOL.push([x - 0.1, y1, x + 0.1, y2]); }
   { const pts = [], caps = []; const runX = (x1, x2, y) => { for (let x = x1 + 0.25; x < x2; x += 0.25) if (Math.abs(((x - x1) % 2)) > 0.1 && Math.abs(((x - x1) % 2) - 2) > 0.1) pts.push([x, y]); for (let x = x1; x <= x2 + 0.01; x += 2) caps.push([x, y]); };
     const runY = (y1, y2, x) => { for (let y = y1 + 0.25; y < y2; y += 0.25) if (Math.abs(((y - y1) % 2)) > 0.1 && Math.abs(((y - y1) % 2) - 2) > 0.1) pts.push([x, y]); for (let y = y1; y <= y2 + 0.01; y += 2) caps.push([x, y]); };
-    runX(0, 146, 13.9); runX(154, 178, 13.9); runY(13.9, 29.2, 146.1); runY(30.8, 42, 146.1); runY(13.9, 42, 153.9); runY(12.8, 13.9, 0.1); runY(0, 13.9, 177.9); runX(146.1, 153.9, 43.9);
+    runX(0, 146, 13.9); runX(154, 178, 13.9); runY(13.9, 29.2, 146.1); runY(30.8, 42, 146.1); runY(13.9, 42, 153.9); runY(12.8, 13.9, 0.1); runY(0, 4.6, 177.9); runY(7.4, 13.9, 177.9); runX(146.1, 153.9, 43.9);
     const bm = new T.InstancedMesh(new T.BoxGeometry(0.03, 0.4, 0.03), railM, pts.length), d = new T.Object3D(); pts.forEach(([x, y], i) => { d.position.set(WX(x), 0.8, WZ(y)); d.updateMatrix(); bm.setMatrixAt(i, d.matrix); }); scene.add(bm);
     const cm = new T.InstancedMesh(new T.SphereGeometry(0.075, 10, 8), lam("#e9e2cf"), caps.length); caps.forEach(([x, y], i) => { d.position.set(WX(x), 1.17, WZ(y)); d.updateMatrix(); cm.setMatrixAt(i, d.matrix); }); scene.add(cm); }
   railX(0, 146, 13.9); railX(154, 178, 13.9); railY(13.9, 29.2, 146.1); railY(30.8, 42, 146.1); railY(13.9, 42, 153.9);
@@ -208,7 +208,7 @@
     [[0.06, 1.0], [0.06, 0.1]].forEach(([h, y]) => { const b = new T.Mesh(new T.BoxGeometry(0.06, h, 1.45), gm); b.position.set(0, y, -0.78); lf.add(b); });
     [0.05, 0.78, 1.5].forEach((z) => { const b = new T.Mesh(new T.BoxGeometry(0.06, 0.96, 0.06), gm); b.position.set(0, 0.55, -z); lf.add(b); });
     for (let z = 0.3; z < 1.45; z += 0.24) { const b = new T.Mesh(new T.BoxGeometry(0.03, 0.86, 0.03), gm); b.position.set(0, 0.55, -z); lf.add(b); }
-    [0.3, 0.85].forEach((y) => { const h = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.12, 8), lam("#8a8f98")); h.position.set(-0.08, y, 0); lf.add(h); }); SOL.push([146.2, 27.7, 146.4, 29.2]); } railY(0, 4.0, 0.1); railY(12.8, 13.9, 0.1); railY(0, 13.9, 177.9); railX(146.1, 153.9, 43.9);
+    [0.3, 0.85].forEach((y) => { const h = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.12, 8), lam("#8a8f98")); h.position.set(-0.08, y, 0); lf.add(h); }); SOL.push([146.2, 27.7, 146.4, 29.2]); } railY(0, 4.0, 0.1); railY(12.8, 13.9, 0.1); railY(0, 4.6, 177.9); railY(7.4, 13.9, 177.9); railX(146.1, 153.9, 43.9);
 
 function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.InstancedMesh(new T.CylinderGeometry(r, r, 1, 4, 1, true), new T.MeshLambertMaterial({ color: col }), n), up = new T.Vector3(0, 1, 0), d = new T.Vector3(), q = new T.Quaternion(), mx = new T.Matrix4(), sc = new T.Vector3(), mid = new T.Vector3(); for (let i = 0; i < n; i++) { const a = wire[i * 2], b = wire[i * 2 + 1]; d.subVectors(b, a); const L = d.length() || 0.001; q.setFromUnitVectors(up, d.normalize()); mid.addVectors(a, b).multiplyScalar(0.5); sc.set(1, L, 1); mx.compose(mid, q, sc); m.setMatrixAt(i, mx); } return m; }
   // ---------- lamps and string lights ----------
@@ -1014,6 +1014,23 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     cyl(DX, YF - 2.6, H + 0.3, H + 0.42, 1.0, 1.0, "#15161c", 16);
     npc({ col: NPC_COLS[2], x: DX + 2.6, y: YF + 1.4, yaw: 0, say: ["Lane 5 is open!", "Rent shoes inside", "I bowled a turkey!"] });
   }
+  // ---------- Low Tide Skate Park gate (Lobby round, 2026-12-16): east end rail, y 4.6..7.4, steps down to the beach ----------
+  { const GX = 177.9, Y1 = 4.6, Y2 = 7.4, gm = lam("#15161c");
+    [Y1, Y2].forEach((y) => { box(GX - 0.16, y - 0.16, GX + 0.16, y + 0.16, 0, 3.6, gm, { solid: 1 }); const c = new T.Mesh(new T.SphereGeometry(0.16, 10, 8), glow("#ffdca0")); c.position.set(WX(GX), 3.78, WZ(y)); G.add(c); });
+    box(GX - 0.2, Y1 - 0.5, GX + 0.2, Y2 + 0.5, 3.2, 3.6, gm);
+    box(GX - 0.12, Y1 - 0.9, GX + 0.12, Y2 + 0.9, 3.6, 4.75, lam("#0b0d1a"));
+    neon("LOW TIDE", "#3fe0e8", GX - 0.14, (Y1 + Y2) / 2, 4.36, 3.6, 0.72, { ry: -Math.PI / 2, size: 170 });
+    neon("SKATE PARK", "#ff7a6b", GX - 0.14, (Y1 + Y2) / 2, 3.88, 3.2, 0.42, { ry: -Math.PI / 2, size: 150 });
+    neon("LOW TIDE SKATE PARK", "#3fe0e8", GX + 0.14, (Y1 + Y2) / 2, 4.17, 4.4, 0.6, { ry: Math.PI / 2, size: 120 });
+    // steps down to the sand and a lit path off along the beach
+    for (let k = 0; k < 4; k++) box(GX + 0.1 + k * 0.45, Y1 + 0.1, GX + 0.55 + k * 0.45, Y2 - 0.1, -0.6, -0.12 - k * 0.14, lam("#8a6a48"));
+    [[181.5, Y1 - 0.4], [181.5, Y2 + 0.4], [186.5, Y1 - 0.2], [186.5, Y2 + 0.6]].forEach(([x, y]) => { cyl(x, y, -0.6, 0.6, 0.05, 0.05, "#2b2018", 6); const t = new T.Mesh(new T.SphereGeometry(0.12, 8, 6), glow("#ffb877")); t.position.set(WX(x), 0.72, WZ(y)); G.add(t); });
+    // the door board (what's inside, who's in there) on two posts by the rail, facing back along the Boardwalk
+    const t = textTex([["", 92, "#ffffff", 800, 0.3]], { w: 1024, h: 340, bg: "#0b0d1a" });
+    [8.4, 9.9].forEach((y) => cyl(177.45, y, 0, 2.25, 0.05, 0.05, "#2b3138", 8)); plate(t, 177.4, 9.15, 1.75, 1.65, 0.55, { ry: -Math.PI / 2 }); box(177.43, 8.3, 177.5, 10.0, 1.44, 2.06, lam("#0b0d1a")); SOL.push([177.3, 8.3, 177.6, 10.0]);
+    DOORS.push({ x: 176.4, y: 5.0, name: "Low Tide Skate Park", what: "a big bowl, ramps, rails, challenges", key: "skate", t });
+    plight("#7fe8ff", 0.7, 10, 176.4, 6.0, 3.4);
+  }
   // ---------- booths and food stands ----------
   // local frame: front of the booth faces local +z, 4.2 wide, 2.6 deep
   function booth(x, y, face, name, col, kind, i) {
@@ -1729,10 +1746,11 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     { key: "cabinBen", label: "My cabin", sub: "your own room", x: 146.6, y: 1.6 },
     { key: "fair", label: "The Fairground", sub: "rides, booths, snacks", x: -20, y: 5.5 },
     { key: "bowl", label: "Bayside Bowl", sub: "8 lanes, shoes, snack bar", x: -71.5, y: -13.4 },
+    { key: "skate", label: "Low Tide Skate Park", sub: "a big bowl, ramps, rails", x: 175.6, y: 6.0 },
     { key: "fountain", label: "The fountain", sub: "back to the start", x: 80, y: 10.2 },
   ];
   { const px = 75.0, py = 4.0; cyl(px, py, 0, 4.4, 0.1, 0.1, "#2b3138", 8, { solid: 1 }); cyl(px, py, 4.4, 4.7, 0.2, 0.02, "#d6a84a", 8);
-    const arrows = [["◀  Glowfin Cinema", "#ff6f8f", 3.9, -1], ["◀  Warehouse · Fair · Bowl", "#9fd3ff", 3.3, -1], ["Lounge · Arcade  ▶", "#3FE0E8", 2.7, 1], ["Fin Tailor · Cabins  ▶", "#d48cff", 2.1, 1], ["Rooftop Golf  ▶", "#ffd84a", 1.5, 1]];
+    const arrows = [["◀  Glowfin Cinema", "#ff6f8f", 3.9, -1], ["◀  Warehouse · Fair · Bowl", "#9fd3ff", 3.3, -1], ["Lounge · Arcade  ▶", "#3FE0E8", 2.7, 1], ["Cabins · Skate Park  ▶", "#d48cff", 2.1, 1], ["Rooftop Golf  ▶", "#ffd84a", 1.5, 1]];
     arrows.forEach(([s, c, z, dir]) => { const t = textTex([[s, 96, c, 800, 0.5]], { w: 1024, h: 180, bg: "#14151a", border: c, bw: 8 }); plate(t, px + dir * 1.05, py + 0.06, z, 2.1, 0.37, {}); plate(t, px + dir * 1.05, py - 0.06, z, 2.1, 0.37, { ry: Math.PI }); });
     // map board
     const mx = 86.2, my = 3.3;
@@ -2000,7 +2018,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   function enterDoor(d) {
     if (entering) return;
     entering = { d, t0: performance.now() };
-    const msg = { bowl: "Opening Bayside Bowl…", lounge: "Opening the Harbor Lounge…", cinema: "Opening the Glowfin Cinema…", warehouse: "Opening the Big Crate Warehouse…", golf: "Going up to hole 1…", tailor: "Opening the Fin Tailor…" }[d.key] || `Opening ${d.name}…`;
+    const msg = { skate: "Opening the Low Tide Skate Park…", bowl: "Opening Bayside Bowl…", lounge: "Opening the Harbor Lounge…", cinema: "Opening the Glowfin Cinema…", warehouse: "Opening the Big Crate Warehouse…", golf: "Going up to hole 1…", tailor: "Opening the Fin Tailor…" }[d.key] || `Opening ${d.name}…`;
     toast(msg + "", 2600);
   }
   function sit(b) { P.sit = b; P.x = b.x; P.y = b.y; P.eye = b.eye || 1.15; P.yaw = b.yaw != null ? b.yaw : Math.PI; P.pitch = b.pitch || 0.02; toast(b.msg || "Sitting on the bench. E or Esc to stand up.", 2600); }
@@ -3303,7 +3321,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   }
   // walking into the Cinema, the Lounge or the Tidepool Arcade takes you in (everyone walks on their own since batch 2, 2026-12-04;
   // the arcade opened 2026-12-06)
-  const OPEN_PLACES = { cinema: 1, lounge: 1, arcade: 1, bowl: 1 }; // Bayside Bowl opened 2026-12-16
+  const OPEN_PLACES = { cinema: 1, lounge: 1, arcade: 1, bowl: 1, skate: 1 }; // Bayside Bowl and Low Tide Skate Park opened 2026-12-16
   function doorDone(d) {
     const h = lobbyHost();
     if (OPEN_PLACES[d.key] && (h.go || h.room)) { (h.go || h.room)(d.key); return; }
@@ -3322,9 +3340,9 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     // the 4 screens (Cinema 1-3 and the dock-in): the dock-in screen draws its own, the Cinema door's board lists them all
     setScreens: (map) => dockSetScreens(map),
     // who is in which place (the Lounge's and the Arcade's door signs show who's inside)
-    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge" || d.key === "arcade" || d.key === "bowl") paintDoor(d); }); },
+    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge" || d.key === "arcade" || d.key === "bowl" || d.key === "skate") paintDoor(d); }); },
     // coming back out of the Cinema, the Lounge or the Arcade: you're standing outside its door, facing the sea
-    arrive(from) { if (P.sit) stand(); const d = DOORS.find((q) => q.key === from); if (d) { P.x = d.x; P.y = d.y + 2.4; P.yaw = Math.PI; P.pitch = -0.02; } },
+    arrive(from) { if (P.sit) stand(); const d = DOORS.find((q) => q.key === from); if (d && d.key === "skate") { P.x = 175.2; P.y = 6.0; P.yaw = Math.PI / 2; P.pitch = -0.02; } else if (d) { P.x = d.x; P.y = d.y + 2.4; P.yaw = Math.PI; P.pitch = -0.02; } },
     onFull() {},
     setGame() {}, hint() {}, // Hide and seek and Tag are played in the Cinema
     begin() {
