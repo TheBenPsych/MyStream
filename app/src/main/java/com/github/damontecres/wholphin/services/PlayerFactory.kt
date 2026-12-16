@@ -40,6 +40,7 @@ import com.github.damontecres.wholphin.preferences.MediaExtensionStatus
 import com.github.damontecres.wholphin.preferences.PlayerBackend
 import com.github.damontecres.wholphin.preferences.get
 import com.github.damontecres.wholphin.services.hilt.AuthOkHttpClient
+import com.github.damontecres.wholphin.ui.playback.OwnDolbyDecoder
 import com.github.damontecres.wholphin.ui.playback.StereoMixdown
 import com.github.damontecres.wholphin.util.BitstreamFilter
 import com.github.damontecres.wholphin.util.BitstreamFilteringCodecAdapterFactory
@@ -301,25 +302,7 @@ class PlayerFactory
         private fun createTrackSelector(
             tunneling: Boolean? = null,
             disableAudioOffload: Boolean = false,
-        ) = DefaultTrackSelector(context).apply {
-            val offloadMode =
-                if (disableAudioOffload) {
-                    AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
-                } else {
-                    AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
-                }
-            setParameters(
-                buildUponParameters()
-                    .apply {
-                        tunneling?.let { setTunnelingEnabled(tunneling) }
-                    }.setAudioOffloadPreferences(
-                        AudioOffloadPreferences
-                            .Builder()
-                            .setAudioOffloadMode(offloadMode)
-                            .build(),
-                    ),
-            )
-        }
+        ) = glowfinTrackSelector(context, tunneling, disableAudioOffload)
 
         fun createMediaSession(player: Player) =
             MediaSession
@@ -327,6 +310,39 @@ class PlayerFactory
                 .setCallback(TrustAllControllersCallback)
                 .build()
     }
+
+/**
+ * The part of the player that picks which picture, sound and subtitles play.
+ *
+ * Glowfin (Ben 2026-12-15, "make it work consistently like Jellyfin does"): like Jellyfin's own app, it picks
+ * the sound again when what the TV or soundbar can play changes (a soundbar switched on or off, or dropping
+ * out of Dolby mode after a pause). Without this the player kept sending Dolby to something that no longer
+ * took it, which is silence.
+ */
+@OptIn(UnstableApi::class)
+internal fun glowfinTrackSelector(
+    context: Context,
+    tunneling: Boolean? = null,
+    disableAudioOffload: Boolean = false,
+) = DefaultTrackSelector(context).apply {
+    val offloadMode =
+        if (disableAudioOffload) {
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+        } else {
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+        }
+    setParameters(
+        buildUponParameters()
+            .apply {
+                tunneling?.let { setTunnelingEnabled(tunneling) }
+            }.setAudioOffloadPreferences(
+                AudioOffloadPreferences
+                    .Builder()
+                    .setAudioOffloadMode(offloadMode)
+                    .build(),
+            ).setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true),
+    )
+}
 
 /**
  * Since media3 1.11, untrusted controllers (e.g. Google Home's Cast bridge, `com.google.android.apps.mediashell`)
@@ -431,9 +447,10 @@ class WholphinRenderersFactory(
     }
 
     /**
-     * Benflix: with surround passthrough off (see SurroundPassthrough), the sound output is told
-     * it can only play plain sound, so Dolby/DTS is turned into plain sound by the TV's decoder
-     * or Benflix's own (ffmpeg) instead of being handed to the TV's sound chip as-is.
+     * Glowfin: the sound output is set up the way Jellyfin's app does it (see SurroundPassthrough): it asks the
+     * TV what it can play directly and hands Dolby/DTS over untouched when it can. With "Surround to soundbar"
+     * switched off, the sound output is told it can only play plain sound, so Dolby/DTS is always turned into
+     * plain sound by Glowfin's own decoder (see [OwnDolbyDecoder]) and mixed to two speakers.
      */
     override fun buildAudioSink(
         context: Context,
@@ -478,6 +495,37 @@ class WholphinRenderersFactory(
             // Surround is mixed to two speakers here, not left to the TV or soundbar
             .setAudioProcessors(StereoMixdown.processors())
             .build()
+    }
+
+    /**
+     * Glowfin: Dolby sound that has to be turned into plain sound on this device goes through Glowfin's own
+     * decoder, not the device's (see [OwnDolbyDecoder]: one TV's Dolby decoder gave slow, deep, robotic sound).
+     * Sending Dolby untouched to a soundbar (Surround to soundbar on) needs no decoder and works as before, and so
+     * does everything when Glowfin's own decoder isn't there (extra decoders switched off in Settings).
+     */
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        val ownDolby = OwnDolbyDecoder()
+        val start = out.size
+        super.buildAudioRenderers(
+            context,
+            extensionRendererMode,
+            ownDolby.selector(mediaCodecSelector),
+            enableDecoderFallback,
+            audioSink,
+            eventHandler,
+            eventListener,
+            out,
+        )
+        ownDolby.learn(out.subList(start, out.size))
     }
 
     /**
