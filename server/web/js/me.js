@@ -119,7 +119,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     ["People and their limits", "people family kids limits", "#/settings/family"], ["Reset this browser", "reset behind", "#/settings/behind"],
     ["Server: Who's watching now", "watching streams stop", "#/server/watching/now"], ["Server: People and accounts", "users add person account", "#/server/people/people"],
     ["Server: Library checkup", "checkup tidy unwatched biggest", "#/server/tools/tidy"], ["Server: Fix posters", "poster pictures art", "#/server/tools/posters"],
-    ["Server: Find copies", "find better copy missing episodes", "#/server/tools/find"], ["Server: Downloads", "download stuck sonarr radarr", "#/server/tools/downloads"],
+    ["Server: Missing episodes", "missing episodes sonarr wanted specials", "#/server/tools/missing"], ["Server: Find copies", "find better copy missing episodes", "#/server/tools/find"], ["Server: Downloads", "download stuck sonarr radarr", "#/server/tools/downloads"],
     ["Server: Messages", "message note send", "#/server/tools/messages"], ["Server: Glowfin versions", "versions update out of date", "#/server/tools/versions"],
     ["Server: Track names", "track names audio subtitle labels", "#/server/tools/tracks"], ["Server: Setup command", "setup command tower helper terminal", "#/server/tools/setup"],
     ["Server: Apps on Tower", "apps docker restart", "#/server/tools/apps"], ["Server: Jobs and restart", "jobs chores restart jellyfin tasks", "#/server/tools/chores"],

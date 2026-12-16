@@ -1801,7 +1801,7 @@ def check(sort=True):
         if sort:
             if qbit is not None:
                 steps += [sort_round, _hunts]
-            steps += [shift_round, story_round]
+            steps += [shift_round, story_round, _missing_note]
         first = None
         for step in steps:
             try:
@@ -1896,6 +1896,180 @@ def _special_rows(key, lab):
             bits.append("Best guess")
         rows.append({"light": "ok" if n == guess else "off", "t": f"Special {n} · {sp.get('title') or ''}".strip(" ·"), "s": " · ".join(bits), "acts": [{"label": "This one", "do": f"pick:{key}:{n}"}]})
     return rows
+
+
+# ---------------------------------------------------------------- Missing episodes card (Ben 2026-12-15, picks 1 + 2)
+# Since story specials are hunted on every show, Sonarr's Wanted > Missing mixes Season 0 in with the real
+# episodes and can't hide it. This card reads the same list and splits it: real episodes first, specials apart.
+# A special nobody has shared after HARD_DAYS of looking goes into "Hard to find": still ticked, so a new upload
+# is still grabbed, but it stops counting as "being found".
+
+HARD_DAYS = 30
+MISSING_EVERY = 600  # the card re-reads Sonarr at most every 10 minutes (Look again clears it)
+_missing_open = set()  # "hard" when the Hard to find list is open
+
+
+STORY_START = time.mktime((2026, 12, 7, 0, 0, 0, 0, 0, -1))  # Story specials only first ticked specials on every show
+
+
+def _aired(rec):
+    try:
+        return time.mktime(time.strptime(str(rec.get("airDateUtc") or "")[:10], "%Y-%m-%d"))
+    except ValueError:
+        return 0.0
+
+
+def _missing_note():
+    """Every 10 minutes: remember when each special first showed up as missing (for Hard to find)"""
+    if _ready():
+        _missing_split()
+
+
+def _wanted_missing():
+    """Every aired, ticked, not-here episode Sonarr knows, as Sonarr's Wanted > Missing has them"""
+
+    def fetch():
+        out, page = [], 1
+        while page <= 40:
+            got = _arr("GET", f"/api/v3/wanted/missing?page={page}&pageSize=500&monitored=true&includeSeries=true&sortKey=airDateUtc&sortDirection=descending") or {}
+            recs = got.get("records") or []
+            out += recs
+            if len(out) >= int(got.get("totalRecords") or 0) or not recs:
+                break
+            page += 1
+        return out
+
+    return _cached("missing", "all", MISSING_EVERY, fetch)
+
+
+def _ep_words(nums):
+    """[3, 4, 5, 6, 9] -> "E3 to E6, E9" """
+    nums = sorted(set(nums))
+    runs, start = [], None
+    for i, n in enumerate(nums):
+        if start is None:
+            start = n
+        if i + 1 == len(nums) or nums[i + 1] != n + 1:
+            runs.append(f"E{start}" if start == n else (f"E{start}, E{n}" if n == start + 1 else f"E{start} to E{n}"))
+            start = None
+    return ", ".join(runs)
+
+
+def _missing_split():
+    """-> (real: [{show, sid, seasons{season: [eps]}, ids, newest}], specials: {sid: {show, ids, hard}}, hard count)"""
+    recs = _wanted_missing()
+    now = time.time()
+    with _lock:
+        since = _state.setdefault("missing_since", {})
+        before = len(since)
+        seen = set()
+        for r in recs:
+            if r.get("seasonNumber") == 0 and r.get("id"):
+                k = str(r["id"])
+                seen.add(k)
+                if k not in since:
+                    # Specials ticked by the first Story specials check (2026-12-07) count from then, not from today
+                    since[k] = min(now, max(STORY_START, _aired(r)))
+        gone = [k for k in since if k not in seen]
+        for k in gone:
+            since.pop(k, None)  # found, or unticked: forget it
+        changed = gone or len(since) != before
+        since = dict(since)
+    if changed:
+        _save()
+    real, sp = {}, {}
+    for r in recs:
+        ser = r.get("series") or {}
+        sid = r.get("seriesId")
+        show = ser.get("title") or f"Show {sid}"
+        if r.get("seasonNumber") == 0:
+            d = sp.setdefault(sid, {"show": show, "ids": [], "hard": []})
+            d["ids"].append(r.get("id"))
+            if now - float(since.get(str(r.get("id")), now)) >= HARD_DAYS * DAY:
+                d["hard"].append(r.get("episodeNumber"))
+            continue
+        d = real.setdefault(sid, {"show": show, "sid": sid, "seasons": {}, "ids": [], "newest": ""})
+        d["seasons"].setdefault(int(r.get("seasonNumber") or 0), []).append(int(r.get("episodeNumber") or 0))
+        d["ids"].append(r.get("id"))
+        d["newest"] = max(d["newest"], str(r.get("airDateUtc") or ""))
+    order = sorted(real.values(), key=lambda x: x["newest"], reverse=True)
+    return order, sp, sum(len(d["hard"]) for d in sp.values())
+
+
+def missing_counts():
+    """{"real": n, "shows": n, "specials": n, "hard": n} for tiles; None when Sonarr can't be read"""
+    try:
+        real, sp, hard = _missing_split()
+    except Exception:  # noqa: BLE001
+        return None
+    return {"real": sum(len(d["ids"]) for d in real), "shows": len(real), "specials": sum(len(d["ids"]) for d in sp.values()), "hard": hard}
+
+
+def missing_card():
+    if not _ready():
+        return {"title": "Missing episodes", "level": "warn", "headline": "Sonarr isn't connected yet", "reason": "Run the Glowfin setup command once.", "acts": [], "rows": []}
+    try:
+        real, sp, hard = _missing_split()
+    except Exception as e:  # noqa: BLE001
+        return {"title": "Missing episodes", "level": "bad", "headline": "Couldn't read Sonarr's missing list", "reason": str(e), "acts": [{"label": "Try again", "do": "refresh"}], "rows": []}
+    n_real = sum(len(d["ids"]) for d in real)
+    n_sp = sum(len(d["ids"]) for d in sp.values())
+    rows = [{"light": "warn" if n_real else "ok", "t": f"Episodes you still need · {n_real}",
+             "s": "Aired, regular seasons only. Newest first." if n_real else "Every aired episode of every show is here.", "acts": []}]
+    for d in real[:60]:
+        where = "; ".join(f"S{season} {_ep_words(eps)}" for season, eps in sorted(d["seasons"].items()))
+        rows.append({"light": "warn", "t": d["show"], "s": where, "acts": [{"label": "Look again", "do": f"look:{d['sid']}"}]})
+    if len(real) > 60:
+        rows.append({"light": "off", "t": f"{len(real) - 60} more shows", "s": "The newest gaps come first.", "acts": []})
+    finding = n_sp - hard
+    rows.append({"light": "off", "t": f"Specials being found · {finding} in {sum(1 for d in sp.values() if len(d['ids']) > len(d['hard']))} shows",
+                 "s": "Story specials Glowfin is hunting. Nothing to do; they fill in on their own.", "acts": []})
+    if hard:
+        open_ = "hard" in _missing_open
+        rows.append({"light": "off", "t": f"Hard to find · {hard}", "s": f"Nobody has shared these in {HARD_DAYS}+ days. They stay ticked, so a new upload is still grabbed.",
+                     "acts": [{"label": "Hide list" if open_ else "Show list", "do": "hard:close" if open_ else "hard:open"}]})
+        if open_:
+            for d in sorted((d for d in sp.values() if d["hard"]), key=lambda x: str(x["show"])):
+                rows.append({"light": "off", "t": d["show"], "s": "Specials " + ", ".join(str(n) for n in sorted(d["hard"])), "acts": []})
+    if n_real:
+        level, headline = "warn", f"{n_real} episode{'s' if n_real != 1 else ''} missing in {len(real)} show{'s' if len(real) != 1 else ''}"
+    else:
+        level, headline = "ok", "No real episodes missing"
+    return {
+        "title": "Missing episodes",
+        "intro": "Sonarr's Wanted list, split in two: the real episodes you still need, and the specials Glowfin is hunting by itself.",
+        "level": level,
+        "headline": headline,
+        "reason": f"{n_sp} special{'s' if n_sp != 1 else ''} kept apart below.",
+        "acts": [{"label": "Look again for all", "do": "lookall"}] if n_real else [],
+        "rows": rows,
+        "count": n_real,
+    }
+
+
+def missing_do(do):
+    kind, _, rest = do.partition(":")
+    if kind == "refresh":
+        _cache.pop(("missing", "all"), None)
+        return "Reading Sonarr again."
+    if kind == "hard":
+        (_missing_open.add if rest == "open" else _missing_open.discard)("hard")
+        return "Here are the hard to find specials." if rest == "open" else "Closed the list."
+    real, _sp, _h = _missing_split()
+    if kind == "look":
+        d = next((x for x in real if str(x["sid"]) == rest), None)
+        if not d:
+            return "That show has nothing missing now."
+        _arr("POST", "/api/v3/command", {"name": "EpisodeSearch", "episodeIds": d["ids"]})
+        _cache.pop(("missing", "all"), None)
+        return f"Sonarr is looking for {len(d['ids'])} episode{'s' if len(d['ids']) != 1 else ''} of {d['show']}."
+    if kind == "lookall":
+        ids = [i for d in real for i in d["ids"]]
+        for i in range(0, len(ids), 200):
+            _arr("POST", "/api/v3/command", {"name": "EpisodeSearch", "episodeIds": ids[i:i + 200]})
+        _cache.pop(("missing", "all"), None)
+        return f"Sonarr is looking for {len(ids)} episodes."
+    return "Glowfin didn't understand that button."
 
 
 def card():
