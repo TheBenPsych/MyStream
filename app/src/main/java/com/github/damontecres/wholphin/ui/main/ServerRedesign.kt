@@ -71,6 +71,7 @@ enum class ServerTool(
     val card: String? = null,
 ) {
     SCAN(ServerSection.TOOLS, ServerToolGroup.LIBRARY, "Scan for new stuff", "Look for new movies and shows now", BenflixIcon.REFRESH),
+
     // Ben 2026-12-15: Sonarr's missing list split in two, real episodes first and specials apart
     MISSING(
         ServerSection.TOOLS,
