@@ -1,0 +1,12 @@
+  [1228,72][1332,96] TextView  SETTINGS
+  [1228,100][1351,135] TextView  Playback
+  [1308,199][1464,232] TextView  Video player
+  [1308,303][1467,336] TextView  Photo player
+  [1308,407][1405,440] TextView  Next up
+  [1308,503][1520,536] TextView  Inactivity prompt
+  [1308,544][1396,569] TextView  Disabled
+  [1308,633][1405,666] TextView  Prerolls
+  [1308,737][1418,770] TextView  Subtitles
+* [1204,809][1872,905] View  
+  [1308,841][1516,874] TextView  Media segments
+  [1308,945][1711,978] TextView  Advanced playback preferences

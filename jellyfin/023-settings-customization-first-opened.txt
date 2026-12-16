@@ -1,0 +1,9 @@
+  [1228,72][1293,96] TextView  LOGIN
+  [1228,100][1464,135] TextView  Automatic sign in
+  [1228,191][1320,224] TextView  Disable
+  [1228,232][1538,257] TextView  Always show the sign in screen
+* [1204,289][1872,403] View  
+  [1228,313][1468,346] TextView  Most recently used
+  [1228,354][1495,379] TextView  Use the last active account
+  [1228,435][1399,470] TextView  Stable Demo
+  [1308,534][1379,567] TextView  demo

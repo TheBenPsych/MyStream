@@ -1,0 +1,10 @@
+  [96,54][383,136] ImageView  Jellyfin
+  [1540,74][1582,116] View  Help
+  [1638,74][1680,116] View  Preferences
+  [1748,72][1824,119] TextView  4:11
+  [54,190][944,244] TextView welcome_title Welcome to Jellyfin!
+  [54,260][944,298] TextView welcome_content Connect to your server to get started.
+* [54,322][944,392] Button enter_server_address Enter server address
+  [976,190][1866,244] TextView discovery_title Discovered servers
+  [976,308][1866,934] TextView discovery_none_found No servers found on local network.
+  [1478,946][1866,984] TextView app_version jellyfin-androidtv 0.20.2 release

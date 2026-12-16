@@ -1,0 +1,11 @@
+  [1228,72][1376,96] TextView  PREFERENCES
+  [1228,100][1395,135] TextView  Screensaver
+  [1228,191][1522,224] TextView  Use in-app screensaver
+  [1228,232][1739,257] TextView  Show the Jellyfin screensaver while the app is open
+  [1228,313][1515,346] TextView  Start screensaver after
+  [1228,354][1328,379] TextView  5 minutes
+* [1204,411][1872,525] View  
+  [1228,435][1458,468] TextView  Require age rating
+  [1228,476][1640,501] TextView  Only showing items with an age rating set
+  [1228,557][1486,590] TextView  Maximum age rating
+  [1228,598][1353,623] TextView  Up to age 13

@@ -1,0 +1,7 @@
+settings-move: 213 frames at 30 a second
+  move 1: starts 1500 ms, screen keeps changing for 33 ms, biggest change 1.5
+  move 2: starts 2400 ms, screen keeps changing for 33 ms, biggest change 1.4
+  move 3: starts 3466 ms, screen keeps changing for 33 ms, biggest change 1.4
+  move 4: starts 4366 ms, screen keeps changing for 33 ms, biggest change 1.6
+  move 5: starts 5300 ms, screen keeps changing for 33 ms, biggest change 1.4
+  move 6: starts 6200 ms, screen keeps changing for 33 ms, biggest change 1.5

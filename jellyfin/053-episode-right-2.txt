@@ -1,0 +1,15 @@
+  [112,736][184,832] ImageView button Pause
+  [248,736][344,832] ImageView button Rewind
+  [408,736][504,832] ImageView button Fast Forward
+  [1605,794][1808,832] TextView  Ends at 4:40 AM
+* [112,832][1808,888] SeekBar playback_progress 
+  [88,888][184,984] ImageView button Skip Next
+  [248,888][344,984] ImageView button Playback speed
+  [408,888][504,984] ImageView button Quality profile
+  [568,888][664,984] ImageView button Zoom
+  [1650,904][1708,937] TextView current_time 11:35
+  [1724,904][1734,937] TextView separate_time /
+  [1750,904][1808,937] TextView total_time 31:46
+  [80,40][1702,126] TextView item_title Pioneer One
+  [1702,54][1824,108] TextView clock 4:19
+  [80,126][548,180] TextView item_subtitle S1:E3 — Alone in the Night

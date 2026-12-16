@@ -1,0 +1,5 @@
+settings-inner-list: 212 frames at 30 a second
+  move 1: starts 1500 ms, screen keeps changing for 33 ms, biggest change 1.7
+  move 2: starts 4266 ms, screen keeps changing for 33 ms, biggest change 1.6
+  move 3: starts 5166 ms, screen keeps changing for 33 ms, biggest change 1.7
+  move 4: starts 6100 ms, screen keeps changing for 33 ms, biggest change 1.7

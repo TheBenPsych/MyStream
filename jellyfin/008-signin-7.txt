@@ -1,0 +1,15 @@
+  [102,60][172,130] View  Switch account
+  [838,79][913,112] TextView  Home
+  [993,79][1081,112] TextView  Search
+  [1670,74][1712,116] View  Preferences
+  [1748,72][1824,119] TextView  4:12
+  [112,190][265,244] TextView row_header My media
+  [0,244][1920,636] GridView row_content My media
+* [78,253][594,603] ComposeView  
+  [87,561][178,594] TextView  Movies
+  [584,544][649,572] TextView  Music
+  [1048,544][1137,572] TextView  Playlists
+  [1512,544][1583,572] TextView  Shows
+  [112,636][403,690] TextView row_header Continue watching
+  [0,690][1920,1080] GridView row_content Continue watching
+  [120,1022][304,1050] TextView  The Great Train Robbery

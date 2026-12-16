@@ -1,0 +1,13 @@
+  [1228,72][1332,96] TextView  SETTINGS
+  [1228,100][1303,135] TextView  Login
+* [1204,167][1872,281] View  
+  [1228,191][1448,224] TextView  Automatic sign in
+  [1228,232][1418,257] TextView  Most recently used
+  [1228,313][1441,346] TextView  Sort accounts by
+  [1228,354][1418,379] TextView  Most recently used
+  [1228,435][1443,470] TextView  Manage servers
+  [1308,526][1467,559] TextView  Stable Demo
+  [1308,567][1620,592] TextView  https://demo.jellyfin.org/stable
+  [1228,648][1362,683] TextView  Advanced
+  [1228,739][1558,772] TextView  Always ask for credentials
+  [1228,780][1652,805] TextView  Enabling this function disables auto sign in

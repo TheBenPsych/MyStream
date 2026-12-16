@@ -1,0 +1,6 @@
+season-open: 111 frames at 30 a second
+  move 1: starts 1633 ms, screen keeps changing for 33 ms, biggest change 32.9
+  move 2: starts 2333 ms, screen keeps changing for 33 ms, biggest change 6.7
+  move 3: starts 2966 ms, screen keeps changing for 66 ms, biggest change 10.4
+  move 4: starts 3166 ms, screen keeps changing for 200 ms, biggest change 2.0
+  move 5: starts 3533 ms, screen keeps changing for 33 ms, biggest change 1.0

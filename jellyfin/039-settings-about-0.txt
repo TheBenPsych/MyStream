@@ -1,0 +1,7 @@
+  [1228,72][1332,96] TextView  SETTINGS
+  [1228,100][1438,135] TextView  Crash reporting
+* [1204,167][1872,281] View  
+  [1228,191][1583,224] TextView  Send crash reports to server
+  [1228,232][1718,257] TextView  Crash reports will be sent to your last used server
+  [1228,313][1381,346] TextView  Include logs
+  [1228,354][1597,379] TextView  Logs will be included in crash reports

@@ -1,0 +1,5 @@
+settings-close-open: 90 frames at 30 a second
+  move 1: starts 1900 ms, screen keeps changing for 33 ms, biggest change 9.7
+  move 2: starts 2066 ms, screen keeps changing for 266 ms, biggest change 4.9
+  move 3: starts 2466 ms, screen keeps changing for 33 ms, biggest change 1.2
+  move 4: starts 2766 ms, screen keeps changing for 33 ms, biggest change 15.8

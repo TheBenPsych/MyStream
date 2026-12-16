@@ -1,0 +1,10 @@
+  [96,54][864,171] TextView title Please sign in
+  [96,179][864,217] TextView subtitle Connecting to Stable Demo
+  [96,249][222,287] TextView username_label Username
+  [96,303][864,384] EditText username demo
+  [96,416][219,454] TextView password_label Password
+* [96,470][864,551] EditText password 
+  [96,583][272,653] Button confirm Sign in
+  [96,972][270,1010] TextView  Other options:
+  [286,956][584,1026] Button use_quickconnect Use Quick Connect
+  [600,956][776,1026] Button cancel Cancel

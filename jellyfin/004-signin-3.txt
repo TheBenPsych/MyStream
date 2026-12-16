@@ -1,0 +1,17 @@
+  [96,54][383,136] ImageView  Jellyfin
+  [1540,74][1582,116] View  Help
+  [1638,74][1680,116] View  Preferences
+  [1748,72][1824,119] TextView  4:11
+  [54,190][1866,244] TextView title Who's watching?
+  [140,496][212,529] TextView  demo
+  [476,566][761,668] Button add_user_button Add account
+  [889,582][1049,615] TextView  Stable Demo
+  [889,624][1219,652] TextView  https://demo.jellyfin.org/stable
+  [1348,624][1412,652] TextView  12.4.0
+  [460,684][1460,820] TextView login_disclaimer This server is a demo instance provided by the Jellyfin project for testing and evaluation.
+ Please have a look around and try it out.
+
+THIS SERVER IS RESET DAILY AT 06:00 Eastern Time; any progress/changes are lost.
+
+This server contains only media that is: released under a Free Culture license; in the Public Domain of the United States of America and/or Canada; provided with explicit permission of the copyright holder; or, used with a good-faith presumption of one of the above.
+Please contact the Jellyfin team via the methods in https://jellyfin.org/contact if you have any concerns.

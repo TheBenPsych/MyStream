@@ -1,0 +1,7 @@
+* [112,832][1808,888] SeekBar playback_progress 
+  [1650,904][1708,937] TextView current_time 10:45
+  [1724,904][1734,937] TextView separate_time /
+  [1750,904][1808,937] TextView total_time 31:46
+  [80,40][1702,126] TextView item_title Pioneer One
+  [1702,54][1824,108] TextView clock 4:20
+  [80,126][548,180] TextView item_subtitle S1:E3 — Alone in the Night

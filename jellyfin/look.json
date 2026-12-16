@@ -1,0 +1,422 @@
+{
+ "steps": [
+  "version: versionName=0.20.2",
+  "001 signin-0: focus [54,322][944,392] | Jellyfin | Help | Preferences | 4:11 | Welcome to Jellyfin! | Connect to your server to get started. | Enter server address | Discovered servers | No servers found on local network. | jellyfin-androidtv 0.20.2 release",
+  "pressing 'Enter server address'",
+  "002 signin-1: focus [96,257][960,338] | Enter server address | Please enter the server address (IP or domain/machine name) | Connect",
+  "003 signin-2: focus None | Jellyfin | Help | Preferences | 4:11 | Who's watching? | demo | Add account | Stable Demo | https://demo.jellyfin.org/stable | 12.4.0 | This server is a demo instance provided by the Jellyfin project for testing and evaluation.\n Please have a look around and t",
+  "pressing the picture above the name",
+  "004 signin-3: focus None | Jellyfin | Help | Preferences | 4:11 | Who's watching? | demo | Add account | Stable Demo | https://demo.jellyfin.org/stable | 12.4.0 | This server is a demo instance provided by the Jellyfin project for testing and evaluation.\n Please have a look around and t",
+  "walking to the picture with the arrows",
+  "005 signin-4: focus None | Please sign in | Connecting to Stable Demo | 1. Open the Jellyfin app on your phone or webbrowser, and sign in with your account | 2. Open the user menu and go to the Quick Connect page | 3. Enter the following code: | 817 855 | Other options: | Use a password",
+  "pressing 'Use a password'",
+  "006 signin-5: focus [96,470][864,551] | Please sign in | Connecting to Stable Demo | Username | demo | Password | Sign in | Other options: | Use Quick Connect | Cancel",
+  "the name box already has the name: left as it is",
+  "007 signin-6: focus [96,470][864,551] | Please sign in | Connecting to Stable Demo | Username | demo | Password | Sign in | Other options: | Use Quick Connect | Cancel",
+  "password box: left empty",
+  "008 signin-7: focus [78,253][594,603] | Switch account | Home | Search | Preferences | 4:12 | My media | My media | Movies | Music | Playlists | Shows | Continue watching | Continue watching | The Great Train Robbery",
+  "== settings",
+  "009 settings-0: focus None | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "010 settings-down-1: focus [1204,200][1872,296] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "011 settings-down-2: focus [1204,304][1872,400] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "012 settings-down-3: focus [1204,408][1872,504] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "013 settings-down-4: focus [1204,512][1872,608] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "014 settings-down-5: focus [1204,616][1872,712] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "filmed settings-move: DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_UP DPAD_UP DPAD_UP",
+  "filmed settings-close-open: BACK",
+  "015 settings-login-0: focus [1204,200][1872,296] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "016 settings-login-down-2: focus [1204,408][1872,504] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "017 settings-login-down-4: focus [1204,616][1872,712] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "018 settings-login-down-6: focus [1204,720][1872,816] | JELLYFIN | Settings | Change the app to your own liking | Login | Customization | Screensaver | Playback | Crash reporting | About",
+  "filmed settings-enter-group: DPAD_CENTER BACK DPAD_CENTER",
+  "019 settings-customization-0: focus [1204,167][1872,281] | SETTINGS | Login | Automatic sign in | Most recently used | Sort accounts by | Most recently used | Manage servers | Stable Demo | https://demo.jellyfin.org/stable | Advanced | Always ask for credentials | Enabling this function disables auto sign in",
+  "020 settings-customization-down-2: focus [1204,502][1872,616] | SETTINGS | Login | Automatic sign in | Most recently used | Sort accounts by | Most recently used | Manage servers | Stable Demo | https://demo.jellyfin.org/stable | Advanced | Always ask for credentials | Enabling this function disables auto sign in",
+  "021 settings-customization-down-4: focus [1204,715][1872,829] | SETTINGS | Login | Automatic sign in | Most recently used | Sort accounts by | Most recently used | Manage servers | Stable Demo | https://demo.jellyfin.org/stable | Advanced | Always ask for credentials | Enabling this function disables auto sign in",
+  "022 settings-customization-down-6: focus [1204,715][1872,829] | SETTINGS | Login | Automatic sign in | Most recently used | Sort accounts by | Most recently used | Manage servers | Stable Demo | https://demo.jellyfin.org/stable | Advanced | Always ask for credentials | Enabling this function disables auto sign in",
+  "023 settings-customization-first-opened: focus [1204,289][1872,403] | LOGIN | Automatic sign in | Disable | Always show the sign in screen | Most recently used | Use the last active account | Stable Demo | demo",
+  "024 settings-customization-first-opened-down-2: focus [1204,502][1872,598] | LOGIN | Automatic sign in | Disable | Always show the sign in screen | Most recently used | Use the last active account | Stable Demo | demo",
+  "025 settings-screensaver-0: focus [1204,167][1872,281] | SETTINGS | Customization | App theme | Dark (Default) | Show clock | Always | Show watched indicators | Always | Show backdrops | Backdrop with blur | Prefer series thumbnails | Use series thumbnails when displaying episodes | Integrate with Android TV home | ",
+  "026 settings-screensaver-down-2: focus [1204,343][1872,457] | Customization | App theme | Dark (Default) | Show clock | Always | Show watched indicators | Always | Show backdrops | Backdrop with blur | Prefer series thumbnails | Use series thumbnails when displaying episodes | Integrate with Android TV home | Show Jellyf",
+  "027 settings-screensaver-down-4: focus [1204,469][1872,583] | Dark (Default) | Show clock | Always | Show watched indicators | Always | Show backdrops | Backdrop with blur | Prefer series thumbnails | Use series thumbnails when displaying episodes | Integrate with Android TV home | Show Jellyfin channels and recommendati",
+  "028 settings-screensaver-down-6: focus [1204,832][1872,928] | Dark (Default) | Show clock | Always | Show watched indicators | Always | Show backdrops | Backdrop with blur | Prefer series thumbnails | Use series thumbnails when displaying episodes | Integrate with Android TV home | Show Jellyfin channels and recommendati",
+  "029 settings-playback-0: focus [1204,167][1872,281] | PREFERENCES | Screensaver | Use in-app screensaver | Show the Jellyfin screensaver while the app is open | Start screensaver after | 5 minutes | Require age rating | Only showing items with an age rating set | Maximum age rating | Up to age 13",
+  "030 settings-playback-down-2: focus [1204,411][1872,525] | PREFERENCES | Screensaver | Use in-app screensaver | Show the Jellyfin screensaver while the app is open | Start screensaver after | 5 minutes | Require age rating | Only showing items with an age rating set | Maximum age rating | Up to age 13",
+  "031 settings-playback-down-4: focus [1204,533][1872,647] | PREFERENCES | Screensaver | Use in-app screensaver | Show the Jellyfin screensaver while the app is open | Start screensaver after | 5 minutes | Require age rating | Only showing items with an age rating set | Maximum age rating | Up to age 13",
+  "032 settings-playback-down-6: focus [1204,533][1872,647] | PREFERENCES | Screensaver | Use in-app screensaver | Show the Jellyfin screensaver while the app is open | Start screensaver after | 5 minutes | Require age rating | Only showing items with an age rating set | Maximum age rating | Up to age 13",
+  "033 settings-playback-first-opened: focus [1204,167][1872,281] | PREFERENCES | Screensaver | Use in-app screensaver | Show the Jellyfin screensaver while the app is open | Start screensaver after | 5 minutes | Require age rating | Only showing items with an age rating set | Maximum age rating | Up to age 13",
+  "034 settings-playback-first-opened-down-2: focus [1204,411][1872,525] | PREFERENCES | Screensaver | Use in-app screensaver | Show the Jellyfin screensaver while the app is open | Start screensaver after | 5 minutes | Require age rating | Only showing items with an age rating set | Maximum age rating | Up to age 13",
+  "filmed settings-inner-list: DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_UP DPAD_UP DPAD_UP",
+  "035 settings-crash-reporting-0: focus [1204,167][1872,263] | SETTINGS | Playback | Video player | Photo player | Next up | Inactivity prompt | Disabled | Prerolls | Subtitles | Media segments | Advanced playback preferences",
+  "036 settings-crash-reporting-down-2: focus [1204,375][1872,471] | SETTINGS | Playback | Video player | Photo player | Next up | Inactivity prompt | Disabled | Prerolls | Subtitles | Media segments | Advanced playback preferences",
+  "037 settings-crash-reporting-down-4: focus [1204,601][1872,697] | SETTINGS | Playback | Video player | Photo player | Next up | Inactivity prompt | Disabled | Prerolls | Subtitles | Media segments | Advanced playback preferences",
+  "038 settings-crash-reporting-down-6: focus [1204,809][1872,905] | SETTINGS | Playback | Video player | Photo player | Next up | Inactivity prompt | Disabled | Prerolls | Subtitles | Media segments | Advanced playback preferences",
+  "039 settings-about-0: focus [1204,167][1872,281] | SETTINGS | Crash reporting | Send crash reports to server | Crash reports will be sent to your last used server | Include logs | Logs will be included in crash reports",
+  "040 settings-about-down-2: focus [1204,289][1872,403] | SETTINGS | Crash reporting | Send crash reports to server | Crash reports will be sent to your last used server | Include logs | Logs will be included in crash reports",
+  "041 settings-about-down-4: focus [1204,289][1872,403] | SETTINGS | Crash reporting | Send crash reports to server | Crash reports will be sent to your last used server | Include logs | Logs will be included in crash reports",
+  "042 settings-about-down-6: focus [1204,289][1872,403] | SETTINGS | Crash reporting | Send crash reports to server | Crash reports will be sent to your last used server | Include logs | Logs will be included in crash reports",
+  "== season, episode, player",
+  "043 show-on-season-card: focus [77,330][609,726] | ENDS | 4:53 AM | Play next up | Play next up | Play all | Play all | Shuffle all | Shuffle all | Watched | Watched | Favorite | Favorite | Next up | Next up | Pioneer One S1 E3 | Alone in the Night | Pioneer One S1 E4 | Triangular Diplomacy | Pioneer One S1 E5",
+  "filmed season-open: DPAD_CENTER",
+  "044 season-0: focus [340,688][510,833] | Alone in the Night | Community rating | 4.0 | S1:E3 | Mar 28, 2011 | 480p | SDR | AAC | STEREO | DIRECTED BY | Unknown | RUNS | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cos",
+  "045 season-down-1: focus [80,580][571,952] | DIRECTED BY | Unknown | RUNS | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | 32m | ENDS | 4:39 AM | Resume from 11:11 | Resume from 11:",
+  "046 season-down-2: focus [80,580][571,952] | DIRECTED BY | Unknown | RUNS | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | 32m | ENDS | 4:39 AM | Resume from 11:11 | Resume from 11:",
+  "047 season-down-3: focus [80,580][571,952] | DIRECTED BY | Unknown | RUNS | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | 32m | ENDS | 4:39 AM | Resume from 11:11 | Resume from 11:",
+  "048 season-down-4: focus [80,580][571,952] | DIRECTED BY | Unknown | RUNS | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | 32m | ENDS | 4:39 AM | Resume from 11:11 | Resume from 11:",
+  "049 season-down-5: focus [80,580][571,952] | DIRECTED BY | Unknown | RUNS | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | 32m | ENDS | 4:39 AM | Resume from 11:11 | Resume from 11:",
+  "050 season-right-2: focus [966,580][1457,952] | DIRECTED BY | Unknown | RUNS | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | 32m | ENDS | 4:39 AM | Resume from 11:11 | Resume from 11:",
+  "filmed season-move: DPAD_DOWN DPAD_DOWN DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_LEFT DPAD_LEFT",
+  "051 episode-0: focus None | ",
+  "052 episode-right-1: focus None | ",
+  "053 episode-right-2: focus [112,832][1808,888] | Pause | Rewind | Fast Forward | Ends at 4:40 AM | Skip Next | Playback speed | Quality profile | Zoom | 11:35 | / | 31:46 | Pioneer One | 4:19 | S1:E3 \u2014 Alone in the Night",
+  "054 episode-right-3: focus None | ",
+  "055 episode-down-1: focus [112,832][1808,888] | 10:45 | / | 31:46 | Pioneer One | 4:20 | S1:E3 \u2014 Alone in the Night",
+  "056 episode-down-2: focus [112,832][1808,888] | 10:45 | / | 31:46 | Pioneer One | 4:20 | S1:E3 \u2014 Alone in the Night",
+  "no Play on this page",
+  "done"
+ ],
+ "focus": [
+  {
+   "shot": 1,
+   "step": "signin-0",
+   "box": "[54,322][944,392]"
+  },
+  {
+   "shot": 2,
+   "step": "signin-1",
+   "box": "[96,257][960,338]"
+  },
+  {
+   "shot": 3,
+   "step": "signin-2",
+   "box": null
+  },
+  {
+   "shot": 4,
+   "step": "signin-3",
+   "box": null
+  },
+  {
+   "shot": 5,
+   "step": "signin-4",
+   "box": null
+  },
+  {
+   "shot": 6,
+   "step": "signin-5",
+   "box": "[96,470][864,551]"
+  },
+  {
+   "shot": 7,
+   "step": "signin-6",
+   "box": "[96,470][864,551]"
+  },
+  {
+   "shot": 8,
+   "step": "signin-7",
+   "box": "[78,253][594,603]"
+  },
+  {
+   "shot": 9,
+   "step": "settings-0",
+   "box": null
+  },
+  {
+   "shot": 10,
+   "step": "settings-down-1",
+   "box": "[1204,200][1872,296]"
+  },
+  {
+   "shot": 11,
+   "step": "settings-down-2",
+   "box": "[1204,304][1872,400]"
+  },
+  {
+   "shot": 12,
+   "step": "settings-down-3",
+   "box": "[1204,408][1872,504]"
+  },
+  {
+   "shot": 13,
+   "step": "settings-down-4",
+   "box": "[1204,512][1872,608]"
+  },
+  {
+   "shot": 14,
+   "step": "settings-down-5",
+   "box": "[1204,616][1872,712]"
+  },
+  {
+   "shot": 15,
+   "step": "settings-login-0",
+   "box": "[1204,200][1872,296]"
+  },
+  {
+   "shot": 16,
+   "step": "settings-login-down-2",
+   "box": "[1204,408][1872,504]"
+  },
+  {
+   "shot": 17,
+   "step": "settings-login-down-4",
+   "box": "[1204,616][1872,712]"
+  },
+  {
+   "shot": 18,
+   "step": "settings-login-down-6",
+   "box": "[1204,720][1872,816]"
+  },
+  {
+   "shot": 19,
+   "step": "settings-customization-0",
+   "box": "[1204,167][1872,281]"
+  },
+  {
+   "shot": 20,
+   "step": "settings-customization-down-2",
+   "box": "[1204,502][1872,616]"
+  },
+  {
+   "shot": 21,
+   "step": "settings-customization-down-4",
+   "box": "[1204,715][1872,829]"
+  },
+  {
+   "shot": 22,
+   "step": "settings-customization-down-6",
+   "box": "[1204,715][1872,829]"
+  },
+  {
+   "shot": 23,
+   "step": "settings-customization-first-opened",
+   "box": "[1204,289][1872,403]"
+  },
+  {
+   "shot": 24,
+   "step": "settings-customization-first-opened-down-2",
+   "box": "[1204,502][1872,598]"
+  },
+  {
+   "shot": 25,
+   "step": "settings-screensaver-0",
+   "box": "[1204,167][1872,281]"
+  },
+  {
+   "shot": 26,
+   "step": "settings-screensaver-down-2",
+   "box": "[1204,343][1872,457]"
+  },
+  {
+   "shot": 27,
+   "step": "settings-screensaver-down-4",
+   "box": "[1204,469][1872,583]"
+  },
+  {
+   "shot": 28,
+   "step": "settings-screensaver-down-6",
+   "box": "[1204,832][1872,928]"
+  },
+  {
+   "shot": 29,
+   "step": "settings-playback-0",
+   "box": "[1204,167][1872,281]"
+  },
+  {
+   "shot": 30,
+   "step": "settings-playback-down-2",
+   "box": "[1204,411][1872,525]"
+  },
+  {
+   "shot": 31,
+   "step": "settings-playback-down-4",
+   "box": "[1204,533][1872,647]"
+  },
+  {
+   "shot": 32,
+   "step": "settings-playback-down-6",
+   "box": "[1204,533][1872,647]"
+  },
+  {
+   "shot": 33,
+   "step": "settings-playback-first-opened",
+   "box": "[1204,167][1872,281]"
+  },
+  {
+   "shot": 34,
+   "step": "settings-playback-first-opened-down-2",
+   "box": "[1204,411][1872,525]"
+  },
+  {
+   "shot": 35,
+   "step": "settings-crash-reporting-0",
+   "box": "[1204,167][1872,263]"
+  },
+  {
+   "shot": 36,
+   "step": "settings-crash-reporting-down-2",
+   "box": "[1204,375][1872,471]"
+  },
+  {
+   "shot": 37,
+   "step": "settings-crash-reporting-down-4",
+   "box": "[1204,601][1872,697]"
+  },
+  {
+   "shot": 38,
+   "step": "settings-crash-reporting-down-6",
+   "box": "[1204,809][1872,905]"
+  },
+  {
+   "shot": 39,
+   "step": "settings-about-0",
+   "box": "[1204,167][1872,281]"
+  },
+  {
+   "shot": 40,
+   "step": "settings-about-down-2",
+   "box": "[1204,289][1872,403]"
+  },
+  {
+   "shot": 41,
+   "step": "settings-about-down-4",
+   "box": "[1204,289][1872,403]"
+  },
+  {
+   "shot": 42,
+   "step": "settings-about-down-6",
+   "box": "[1204,289][1872,403]"
+  },
+  {
+   "shot": 43,
+   "step": "show-on-season-card",
+   "box": "[77,330][609,726]"
+  },
+  {
+   "shot": 44,
+   "step": "season-0",
+   "box": "[340,688][510,833]"
+  },
+  {
+   "shot": 45,
+   "step": "season-down-1",
+   "box": "[80,580][571,952]"
+  },
+  {
+   "shot": 46,
+   "step": "season-down-2",
+   "box": "[80,580][571,952]"
+  },
+  {
+   "shot": 47,
+   "step": "season-down-3",
+   "box": "[80,580][571,952]"
+  },
+  {
+   "shot": 48,
+   "step": "season-down-4",
+   "box": "[80,580][571,952]"
+  },
+  {
+   "shot": 49,
+   "step": "season-down-5",
+   "box": "[80,580][571,952]"
+  },
+  {
+   "shot": 50,
+   "step": "season-right-2",
+   "box": "[966,580][1457,952]"
+  },
+  {
+   "shot": 51,
+   "step": "episode-0",
+   "box": null
+  },
+  {
+   "shot": 52,
+   "step": "episode-right-1",
+   "box": null
+  },
+  {
+   "shot": 53,
+   "step": "episode-right-2",
+   "box": "[112,832][1808,888]"
+  },
+  {
+   "shot": 54,
+   "step": "episode-right-3",
+   "box": null
+  },
+  {
+   "shot": 55,
+   "step": "episode-down-1",
+   "box": "[112,832][1808,888]"
+  },
+  {
+   "shot": 56,
+   "step": "episode-down-2",
+   "box": "[112,832][1808,888]"
+  }
+ ],
+ "films": [
+  {
+   "name": "settings-move",
+   "keys": [
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_UP",
+    "DPAD_UP",
+    "DPAD_UP"
+   ],
+   "gap": 0.9
+  },
+  {
+   "name": "settings-close-open",
+   "keys": [
+    "BACK"
+   ],
+   "gap": 2.0
+  },
+  {
+   "name": "settings-enter-group",
+   "keys": [
+    "DPAD_CENTER",
+    "BACK",
+    "DPAD_CENTER"
+   ],
+   "gap": 1.8
+  },
+  {
+   "name": "settings-inner-list",
+   "keys": [
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_UP",
+    "DPAD_UP",
+    "DPAD_UP"
+   ],
+   "gap": 0.9
+  },
+  {
+   "name": "season-open",
+   "keys": [
+    "DPAD_CENTER"
+   ],
+   "gap": 3.0
+  },
+  {
+   "name": "season-move",
+   "keys": [
+    "DPAD_DOWN",
+    "DPAD_DOWN",
+    "DPAD_UP",
+    "DPAD_UP",
+    "DPAD_RIGHT",
+    "DPAD_RIGHT",
+    "DPAD_LEFT",
+    "DPAD_LEFT"
+   ],
+   "gap": 0.9
+  }
+ ]
+}

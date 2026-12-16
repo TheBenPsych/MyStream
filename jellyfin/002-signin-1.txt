@@ -1,0 +1,4 @@
+  [96,54][960,171] TextView title Enter server address
+  [96,203][960,241] TextView address_label Please enter the server address (IP or domain/machine name)
+* [96,257][960,338] EditText address 
+  [96,370][272,440] Button confirm Connect

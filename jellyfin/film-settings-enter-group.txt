@@ -1,0 +1,7 @@
+settings-enter-group: 190 frames at 30 a second
+  move 1: starts 2033 ms, screen keeps changing for 166 ms, biggest change 2.9
+  move 2: starts 2600 ms, screen keeps changing for 33 ms, biggest change 0.9
+  move 3: starts 3533 ms, screen keeps changing for 33 ms, biggest change 1.0
+  move 4: starts 3800 ms, screen keeps changing for 33 ms, biggest change 2.9
+  move 5: starts 5633 ms, screen keeps changing for 166 ms, biggest change 3.0
+  move 6: starts 6166 ms, screen keeps changing for 33 ms, biggest change 0.8

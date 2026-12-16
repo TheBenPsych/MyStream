@@ -1,0 +1,10 @@
+  [1228,72][1323,96] TextView  JELLYFIN
+  [1228,100][1339,135] TextView  Settings
+  [1228,143][1561,168] TextView  Change the app to your own liking
+  [1308,232][1378,265] TextView  Login
+  [1308,336][1489,369] TextView  Customization
+  [1308,440][1464,473] TextView  Screensaver
+  [1308,544][1423,577] TextView  Playback
+* [1204,616][1872,712] View  
+  [1308,648][1503,681] TextView  Crash reporting
+  [1308,752][1384,785] TextView  About

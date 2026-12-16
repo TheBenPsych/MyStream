@@ -1,0 +1,16 @@
+  [1228,48][1424,67] TextView  Customization
+  [1228,123][1365,156] TextView  App theme
+  [1228,164][1369,189] TextView  Dark (Default)
+  [1228,245][1373,278] TextView  Show clock
+  [1228,286][1301,311] TextView  Always
+* [1204,343][1872,457] View  
+  [1228,367][1544,400] TextView  Show watched indicators
+  [1228,408][1301,433] TextView  Always
+  [1228,489][1438,522] TextView  Show backdrops
+  [1228,530][1413,555] TextView  Backdrop with blur
+  [1228,611][1535,644] TextView  Prefer series thumbnails
+  [1228,652][1709,677] TextView  Use series thumbnails when displaying episodes
+  [1228,733][1628,766] TextView  Integrate with Android TV home
+  [1228,774][1768,827] TextView  Show Jellyfin channels and recommendations on the Android TV home screen
+  [1228,883][1354,918] TextView  Browsing
+  [1308,982][1417,1015] TextView  Libraries

@@ -1,0 +1,30 @@
+  [0,37][300,75] TextView infoTitle3 ENDS
+  [0,75][300,113] TextView infoValue3 4:53 AM
+  [355,133][495,213] ImageView imageButton Play next up
+  [340,217][510,250] TextView label Play next up
+  [525,133][665,213] ImageView imageButton Play all
+  [510,217][680,250] TextView label Play all
+  [695,133][835,213] ImageView imageButton Shuffle all
+  [680,217][850,250] TextView label Shuffle all
+  [865,133][1005,213] ImageView imageButton Watched
+  [850,217][1020,250] TextView label Watched
+  [1035,133][1175,213] ImageView imageButton Favorite
+  [1020,217][1190,250] TextView label Favorite
+  [112,270][234,324] TextView row_header Next up
+  [0,324][1920,756] GridView row_content Next up
+* [77,330][609,726] ComposeView  
+  [86,647][314,680] TextView  Pioneer One S1 E3
+  [86,688][270,717] TextView  Alone in the Night
+  [598,632][795,660] TextView  Pioneer One S1 E4
+  [598,668][787,692] TextView  Triangular Diplomacy
+  [1076,632][1273,660] TextView  Pioneer One S1 E5
+  [1076,668][1183,692] TextView  Sea Change
+  [1554,632][1751,660] TextView  Pioneer One S1 E6
+  [1554,668][1704,692] TextView  War of the World
+  [112,776][246,830] TextView row_header Seasons
+  [0,830][1920,1080] GridView row_content Seasons
+  [274,866][287,891] TextView  4
+  [0,0][0,0] TextView  Season 1
+  [0,0][0,0] TextView  6 episodes
+  [1620,54][1702,136] ImageButton home Home
+  [1702,68][1824,122] TextView clock 4:18

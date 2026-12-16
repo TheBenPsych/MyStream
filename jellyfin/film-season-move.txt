@@ -1,0 +1,2 @@
+season-move: 317 frames at 30 a second
+  move 1: starts 3366 ms, screen keeps changing for 400 ms, biggest change 34.0
