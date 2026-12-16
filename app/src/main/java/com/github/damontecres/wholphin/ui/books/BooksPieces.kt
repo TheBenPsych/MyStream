@@ -283,7 +283,7 @@ fun hoursMinutes(seconds: Int): String {
     }
 }
 
-/** "1:02:05" or "12:05" for the audiobook player */
+/** "1:02:05" or "12:05" for the audiobook player, and (Jellyfin feel X1) the times at the ends of the video player's bar */
 fun clockTime(seconds: Long): String {
     val s = seconds.coerceAtLeast(0)
     val h = s / 3600

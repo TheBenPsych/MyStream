@@ -193,6 +193,9 @@ private fun Modifier.aquaBar(on: Boolean): Modifier =
 val SIDE_LIST_START = BenflixSpace.tvEdge - 14.dp
 val SIDE_LIST_WORDS = 14.dp
 
+/** S1: how big the small picture before a list row's words is */
+private val LIST_ICON = 18.dp
+
 /** For the heading above the TV's left list: its own 8 dp plus this puts it on the left line too */
 fun Modifier.sideListHeading(): Modifier = padding(start = SIDE_LIST_WORDS - 8.dp)
 
@@ -252,6 +255,8 @@ fun GlowfinListRow(
     supporting: String? = null,
     chevron: Boolean = false,
     onFocused: () -> Unit = {},
+    /** Jellyfin feel S1: a small line picture before the words (the Settings groups) */
+    icon: BenflixIcon? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val isTv = rememberIsTv()
@@ -304,6 +309,14 @@ fun GlowfinListRow(
                     .fillMaxWidth()
                     .padding(start = if (isTv) SIDE_LIST_WORDS else 18.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon.vector,
+                    contentDescription = null,
+                    tint = wordColor,
+                    modifier = Modifier.padding(end = 12.dp).size(LIST_ICON),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

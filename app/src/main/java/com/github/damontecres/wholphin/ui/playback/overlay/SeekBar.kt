@@ -384,7 +384,7 @@ private fun SeekBarDisplay(
                 // The dot: plain white, with a thin dark edge so it shows on the white line
                 val knob = Offset(x = playedTo, y = yOffset)
                 val knobRadius = size.height / 2 + 3.5.dp.toPx()
-                drawCircle(color = Color(0x5906070E), radius = knobRadius + 1.dp.toPx(), center = knob)
+                drawCircle(color = Color(0x59000000), radius = knobRadius + 1.dp.toPx(), center = knob)
                 drawCircle(color = Color.White, radius = knobRadius, center = knob)
             },
         )

@@ -1,6 +1,8 @@
 package com.github.damontecres.wholphin.ui.detail.title
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +51,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -72,6 +75,7 @@ import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.FirstRowPinBringIntoViewSpec
 import kotlinx.coroutines.delay
 
 /*
@@ -116,6 +120,17 @@ private val CALM_LINE_UNDER_TOP = 245.dp
 private val CALM_TABS_TOP = 262.dp
 private val CALM_BODY_TOP = 310.dp
 
+/**
+ * Jellyfin feel E1: how far a tab that pins its first row may slide up into the gap under the tab line, where the
+ * top of that tab's content counts as its opening line of words (the season line) and where its first row of
+ * pictures can still be, and how far under the tab line the lit row then rests (room for its lift).
+ */
+private val CALM_BODY_LIFT = 14.dp
+private val PIN_TOP_LINE = 40.dp
+private val PIN_FIRST_ROW = 120.dp
+private val PIN_SPACE = 10.dp
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun WideRowsTitlePage(
     title: String,
@@ -302,9 +317,12 @@ internal fun WideRowsTitlePage(
                 modifier = Modifier.padding(start = side - 14.dp, end = side, top = CALM_TABS_TOP),
                 down = tabBody,
             )
+            // E1: a tab that pins its first row may slide it up into the gap under the tab line
+            val pins = sections.getOrNull(tab)?.let { it.scrolls && it.pinFirstRow } == true
+            val lift = if (pins) CALM_BODY_LIFT else 0.dp
             Box(
                 Modifier
-                    .padding(top = CALM_BODY_TOP)
+                    .padding(top = CALM_BODY_TOP - lift)
                     .fillMaxSize()
                     .focusRequester(tabBody),
             ) {
@@ -313,12 +331,36 @@ internal fun WideRowsTitlePage(
                     if (section != null) {
                         val scope = TitleTabScope(side = side, wide = true)
                         if (section.scrolls) {
-                            Column(
-                                Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(bottom = 24.dp),
-                            ) { section.content(scope) }
+                            val scroll = rememberScrollState()
+                            val usual = LocalBringIntoViewSpec.current
+                            val density = LocalDensity.current
+                            val spec =
+                                if (pins) {
+                                    remember(scroll, usual, density) {
+                                        with(density) {
+                                            FirstRowPinBringIntoViewSpec(
+                                                scrolled = { scroll.value },
+                                                usual = usual,
+                                                topPx = PIN_TOP_LINE.toPx(),
+                                                rowPx = PIN_FIRST_ROW.toPx(),
+                                                spacePx = PIN_SPACE.toPx(),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    usual
+                                }
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+                                Column(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(scroll)
+                                        .padding(top = lift, bottom = if (pins) 64.dp else 24.dp),
+                                ) {
+                                    // The rows inside slide sideways the way they always did
+                                    CompositionLocalProvider(LocalBringIntoViewSpec provides usual) { section.content(scope) }
+                                }
+                            }
                         } else {
                             Box(Modifier.fillMaxSize()) { section.content(scope) }
                         }

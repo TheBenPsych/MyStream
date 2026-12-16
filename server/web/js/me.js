@@ -84,12 +84,12 @@ const GROUPS = [
   { id: "you", label: "You", icon: "user", line: "Follows you on every TV, phone and browser" },
   { id: "watching", label: "Watching", icon: "play", line: "Follows you on every TV, phone and browser" },
   { id: "picture", label: "Picture and sound", icon: "tv", line: "Only this browser" },
-  { id: "look", label: "Look", icon: "gear", line: "Only this browser" },
-  { id: "family", label: "Family", icon: "heart", line: "Follows you", adminOnly: true },
+  { id: "look", label: "Look", icon: "look", line: "Only this browser" },
+  { id: "family", label: "Family", icon: "people", line: "Follows you", adminOnly: true },
   { id: "devices", label: "Phones and TVs", icon: "phone", line: "Sign in a TV or phone with a code" },
   { id: "install", label: "Install Glowfin", icon: "dl", line: "Only this computer" },
   { id: "help", label: "Help", icon: "help", line: "" },
-  { id: "behind", label: "Behind the scenes", icon: "key", line: "Main profile only", adminOnly: true },
+  { id: "behind", label: "Behind the scenes", icon: "gear", line: "Main profile only", adminOnly: true },
 ];
 // Glowfin (S1): the setting's name, its current choice in aqua on the right, and one explaining line while it's lit
 const setRow = (t, s, control, id) => `<div class="setrow" data-title="${esc(t)}" ${id ? `id="${id}"` : ""}><div class="grow"><div class="t">${esc(t)}</div>${s ? `<div class="s">${esc(s)}</div>` : ""}</div>${control}</div>`;
@@ -104,7 +104,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   const groups = GROUPS.filter((g) => !g.adminOnly || B.me.admin);
   const g = groups.find((x) => x.id === m[1]) || groups[0];
   B.page().innerHTML = B.top("Settings", null, { solid: true }) + `<div class="split">
-    <nav><div class="splith">Settings</div><input class="field navsearch" id="setSearch" placeholder="Find a setting" autocomplete="off"><div class="find-hits" id="findHits"></div>${groups.map((x) => `<a href="#/settings/${x.id}" class="${x === g ? "on" : ""}${x.id === "behind" ? " admin" : ""}">${esc(x.label)}</a>`).join("")}</nav>
+    <nav><div class="splith">Settings</div><input class="field navsearch" id="setSearch" placeholder="Find a setting" autocomplete="off"><div class="find-hits" id="findHits"></div>${groups.map((x) => `<a href="#/settings/${x.id}" class="wi${x === g ? " on" : ""}${x.id === "behind" ? " admin" : ""}">${B.I(x.icon, "seti")}${esc(x.label)}</a>`).join("")}</nav>
     <main><h2>${esc(g.label)}</h2>${g.line ? `<div class="group-line" style="margin-top:4px">${esc(g.line)}</div>` : ""}<div id="sp">${B.spinner()}</div></main></div>`;
   B.wireTop();
   // Approved ss-family + ss-q-find: "Find a setting" lists matches as you type. For Ben it also finds Server tools.

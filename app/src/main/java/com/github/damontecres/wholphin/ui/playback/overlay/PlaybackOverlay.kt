@@ -360,13 +360,17 @@ private val TOP_SHADE
 /** How much taller than the controls the dark strip is (the part above them is its fade) */
 private const val STRIP_OVER_CONTROLS = 1.9f
 
-/** The dark strip behind the controls: clear at its top, nearly solid 40% down and solid from halfway */
+/**
+ * The dark strip behind the controls: clear at its top, nearly solid 40% down and solid from halfway.
+ * Jellyfin feel X2 (Ben 2026-12-16): plain black, so it is one with the black bars beside a narrow picture
+ * (it had the faint blue of the old night-blue look).
+ */
 private val BOTTOM_STRIP =
     Brush.verticalGradient(
-        0f to Color(0x0006070E),
-        .4f to Color(0xE606070E),
-        .5f to Color(0xFF06070E),
-        1f to Color(0xFF06070E),
+        0f to Color(0x00000000),
+        .4f to Color(0xE6000000),
+        .5f to Color(0xFF000000),
+        1f to Color(0xFF000000),
     )
 
 /**

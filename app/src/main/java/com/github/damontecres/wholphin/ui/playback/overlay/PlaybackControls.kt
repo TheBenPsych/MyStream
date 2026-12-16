@@ -55,7 +55,6 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -81,11 +80,11 @@ import com.github.damontecres.wholphin.services.SkipFix
 import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
+import com.github.damontecres.wholphin.ui.books.clockTime
 import com.github.damontecres.wholphin.ui.components.Button
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
 import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.components.centreShiftY
-import com.github.damontecres.wholphin.ui.formatDuration
 import com.github.damontecres.wholphin.ui.formatTime
 import com.github.damontecres.wholphin.ui.playback.ControllerViewState
 import com.github.damontecres.wholphin.ui.playback.PlaybackDialogType
@@ -106,7 +105,6 @@ import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.extensions.ticks
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import com.github.damontecres.wholphin.ui.theme.Button as TvButton
 
 /**
@@ -598,7 +596,7 @@ private fun PlayerNameBlock(
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                color = Color(0xFFB4B8D0),
+                color = PlayerQuietWords,
                 fontSize = if (compact) 13.sp else 14.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -644,7 +642,7 @@ internal fun Modifier.playerGlowRing(
         for (i in 1..4) {
             shape(gap + ring + glow * i / 4f, Glowfin.Violet.copy(alpha = .3f * (1f - (i - 1) / 4f)), glow / 4f + 1f)
         }
-        shape(gap / 2f, Color(0xFF05060D), gap)
+        shape(gap / 2f, Color.Black, gap)
         shape(gap + ring / 2f, Glowfin.Aqua, ring)
     }
 
@@ -789,7 +787,6 @@ fun SeekBar(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     chapters: List<Chapter> = emptyList(),
 ) {
-    val resources = LocalResources.current
     var bufferedProgress by remember(player) { mutableFloatStateOf(player.bufferedPosition.toFloat() / player.duration) }
     var position by remember(player) { mutableLongStateOf(player.currentPosition) }
     var progress by remember(player) { mutableFloatStateOf(player.currentPosition.toFloat() / player.duration) }
@@ -812,7 +809,7 @@ fun SeekBar(
             modifier = modifier,
         ) {
             Text(
-                text = remember(positionSec) { resources.formatDuration(positionSec.seconds) },
+                text = remember(positionSec) { clockTime(positionSec) },
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge.merge(TimeSlotStyle),
                 fontWeight = FontWeight.SemiBold,
@@ -841,7 +838,7 @@ fun SeekBar(
             Text(
                 text =
                     remember(remainingSec) {
-                        if (remainingSec < 0) "" else "−${resources.formatDuration(remainingSec.seconds)}"
+                        if (remainingSec < 0) "" else "−${clockTime(remainingSec)}"
                     },
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge.merge(TimeSlotStyle),
@@ -858,8 +855,12 @@ fun SeekBar(
 /**
  * The room each of the two times takes at the ends of the bar (wider once the video is an hour or more, as the
  * times get longer). The scene strip above the bar uses it too, to stay lined up with the dot.
+ *
+ * Jellyfin feel X1 (Ben 2026-12-16): the times are clock numbers now ("5:30", "−1:02:05"), like Jellyfin's players
+ * and Glowfin's own browser player, instead of words ("5m 30s") that changed shape as they counted. They are
+ * shorter, so the room is smaller.
  */
-internal fun playerTimeSlotWidth(durationMs: Long): Dp = if (durationMs >= 3_600_000L) 112.dp else 84.dp
+internal fun playerTimeSlotWidth(durationMs: Long): Dp = if (durationMs >= 3_600_000L) 84.dp else 64.dp
 
 /**
  * "Ends at 10:14 PM" under the player's clock (new look). Worked out from the time left and the play speed,
@@ -896,7 +897,7 @@ fun PlayerEndsAt(
     ends?.let {
         Text(
             text = it,
-            color = Color(0xFFD6D9EC),
+            color = PlayerSoftWords,
             fontSize = BenflixType.body,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -907,6 +908,13 @@ fun PlayerEndsAt(
 
 /** Same-width digits, so "1" and "8" take the same room */
 private val TimeSlotStyle = TextStyle(fontFeatureSettings = "tnum")
+
+/**
+ * Jellyfin feel X2 (Ben 2026-12-16): the player's small words are plain greys. They had the faint blue of the old
+ * night-blue look, which the rest of Glowfin lost when it turned charcoal.
+ */
+private val PlayerQuietWords = Color(0xFFBABABA)
+private val PlayerSoftWords = Color(0xFFDEDEDE)
 
 @Composable
 fun SeekTimecodes(
@@ -923,14 +931,13 @@ fun SeekTimecodes(
             modifier = modifier,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            val resources = LocalResources.current
             val positionSec = positionMs / 1000
             val remainingSec = (durationMs - positionMs) / 1000
             val positionText =
-                remember(positionSec) { resources.formatDuration(positionSec.seconds) }
+                remember(positionSec) { clockTime(positionSec) }
             val remainingText =
                 remember(remainingSec, endsAtSpeed) {
-                    val left = "−${resources.formatDuration(remainingSec.seconds)}"
+                    val left = "−${clockTime(remainingSec)}"
                     if (endsAtSpeed == null || remainingSec < 0) {
                         left
                     } else {
