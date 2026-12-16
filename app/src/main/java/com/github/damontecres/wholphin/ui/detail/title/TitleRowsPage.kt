@@ -110,6 +110,9 @@ private val CALM_INFO_TOP = 124.dp
 private val CALM_SCORE_TOP = 150.dp
 private val CALM_BUTTONS_TOP = 184.dp
 private val CALM_LINE_TOP = 232.dp
+
+/** Jellyfin feel T1: where the quiet line sits when the small buttons carry a word under them */
+private val CALM_LINE_UNDER_TOP = 245.dp
 private val CALM_TABS_TOP = 262.dp
 private val CALM_BODY_TOP = 310.dp
 
@@ -200,36 +203,61 @@ internal fun WideRowsTitlePage(
                 QualityChips()
             }
         }
-        // The buttons
+        // The buttons. Jellyfin feel T1 (Ben 2026-12-16): every small button has its word under it, like Jellyfin's
+        // own TV app, so you can read what each one does without moving to it. A small button no longer widens when
+        // the remote lands on it, so the row never shifts. (The bigger buttons already show their words inside.)
+        val wordsUnder = !big
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (wordsUnder) Alignment.Top else Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier =
                 Modifier
                     .padding(start = side, top = CALM_BUTTONS_TOP)
-                    .height(42.dp)
+                    .then(if (wordsUnder) Modifier.padding(top = 1.dp) else Modifier.height(42.dp))
                     .focusRestorer(firstButton),
         ) {
             buttons.forEachIndexed { index, b ->
-                CalmTitleButton(
-                    button = b,
-                    primary = index == 0,
-                    big = big,
-                    // A1: the main button is bright white only while nothing else on the page has the remote
-                    lit = index == 0 && (focusedButton == null || focusedButton == 0),
-                    // Finish F5 (Ben 2026-12-15): Resume says the time left and shows how far you are inside the
-                    // button, the same as on phones (it sat on a line of its own under the buttons)
-                    noteInside = index == 0,
-                    showProgress = index == 0,
-                    onFocus = {
-                        if (it) {
-                            focusedButton = index
-                        } else if (focusedButton == index) {
-                            focusedButton = null
-                        }
-                    },
-                    modifier = if (index == 0) Modifier.focusRequester(firstButton) else Modifier,
-                )
+                val under = wordsUnder && index > 0
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = if (under) Modifier.widthIn(min = 48.dp) else Modifier,
+                ) {
+                    CalmTitleButton(
+                        button = b,
+                        primary = index == 0,
+                        big = big,
+                        // A1: the main button is bright white only while nothing else on the page has the remote
+                        lit = index == 0 && (focusedButton == null || focusedButton == 0),
+                        // Finish F5 (Ben 2026-12-15): Resume says the time left and shows how far you are inside the
+                        // button, the same as on phones (it sat on a line of its own under the buttons)
+                        noteInside = index == 0,
+                        showProgress = index == 0,
+                        wordUnder = under,
+                        onFocus = {
+                            if (it) {
+                                focusedButton = index
+                            } else if (focusedButton == index) {
+                                focusedButton = null
+                            }
+                        },
+                        modifier = if (index == 0) Modifier.focusRequester(firstButton) else Modifier,
+                    )
+                    if (under) {
+                        Text(
+                            text = b.label,
+                            color = if (focusedButton == index) BenflixColors.Text else BenflixColors.Soft,
+                            fontSize = BenflixType.tag,
+                            lineHeight = BenflixType.tag * 1.2f,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier =
+                                Modifier
+                                    .padding(top = 2.dp)
+                                    .widthIn(max = 104.dp)
+                                    .alpha(if (b.off != null) .42f else 1f),
+                        )
+                    }
+                }
             }
         }
         // One quiet line: how far you are (aqua), or why the button the remote is on is greyed out
@@ -246,7 +274,10 @@ internal fun WideRowsTitlePage(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(start = side, end = side, top = CALM_LINE_TOP).height(20.dp),
+            modifier =
+                Modifier
+                    .padding(start = side, end = side, top = if (wordsUnder) CALM_LINE_UNDER_TOP else CALM_LINE_TOP)
+                    .height(if (wordsUnder) 18.dp else 20.dp),
         ) {
             val progress = main?.progress
             if (progress != null && !inside && (focused == null || focused === main)) CalmProgressBar(progress, 110.dp)
@@ -341,6 +372,8 @@ internal fun CalmTitleButton(
     showProgress: Boolean = false,
     /** Finish F5: a button with progress also says its note ("25m left") inside, after its name */
     noteInside: Boolean = false,
+    /** Jellyfin feel T1: the page writes this button's word under it, so it stays an icon when the remote is on it */
+    wordUnder: Boolean = false,
 ) {
     var hasFocus by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Pill
@@ -353,7 +386,7 @@ internal fun CalmTitleButton(
             else -> BenflixColors.Raised
         }
     val content = if (primary) BenflixColors.OnFocusFill else BenflixColors.Text
-    val showWords = primary || big || hasFocus || fill
+    val showWords = primary || big || fill || (hasFocus && !wordUnder)
     Surface(
         onClick = { if (off != null) onOffTap(off) else button.onClick() },
         shape = ClickableSurfaceDefaults.shape(shape),

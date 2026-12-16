@@ -336,7 +336,10 @@ internal fun DoorInfo(
     }
 }
 
-/** The name on the describing top: semi-bold, 2 lines at most, a little smaller when it's long (Ben's H8 rule) */
+/**
+ * The name on the describing top: 2 lines at most, a little smaller when it's long (Ben's H8 rule). Set light since
+ * Jellyfin feel T3 (Ben 2026-12-16).
+ */
 @Composable
 internal fun DoorName(
     name: String,
@@ -348,7 +351,7 @@ internal fun DoorName(
         text = name,
         color = BenflixColors.Text,
         fontSize = if (easy) size * 1.1f else size,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = com.github.damontecres.wholphin.ui.theme.BenflixWeight.BigName,
         lineHeight = size * 1.1f,
         style = LocalTextStyle.current.copy(shadow = edge),
         maxLines = 2,

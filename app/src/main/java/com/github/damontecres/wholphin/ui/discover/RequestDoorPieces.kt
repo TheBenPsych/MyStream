@@ -42,10 +42,11 @@ import com.github.damontecres.wholphin.services.CantFindBlocked
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.door.POSTER_RATIO
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.coverBorder
+import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
@@ -163,10 +164,11 @@ fun RequestPoster(
                     focusedContainerColor = BenflixColors.Raised,
                     pressedContainerColor = BenflixColors.Raised,
                 ),
-            border = doorFocusBorder(POSTER_SHAPE),
+            border = coverBorder(POSTER_SHAPE),
             scale = coverScale(),
             modifier =
                 Modifier
+                    .coverLift(POSTER_SHAPE)
                     .size(width, height)
                     .onFocusChanged { if (it.isFocused) onFocus() },
         ) {

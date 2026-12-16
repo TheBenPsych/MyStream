@@ -270,10 +270,15 @@ fun EpisodeDetailsContent(
             dto.parentIndexNumber?.let { "S$it" },
             dto.indexNumber?.let { "E$it" },
         ).joinToString(" ")
+    // Jellyfin feel T2 (Ben 2026-12-16): when it would finish if you pressed Play now (TV)
+    val ends =
+        com.github.damontecres.wholphin.ui.detail.title
+            .endsAtWords(ep)
     val info =
         listOfNotNull(
             number.takeIf { it.isNotBlank() },
             dto.runTimeTicks?.ticks?.let(::lengthText),
+            ends,
             dto.premiereDay?.let { "Aired ${formatDate(it)}" },
         ).joinToString(" · ")
     val buttons =

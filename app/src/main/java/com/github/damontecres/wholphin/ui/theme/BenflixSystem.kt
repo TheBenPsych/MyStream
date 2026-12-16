@@ -61,6 +61,12 @@ object BenflixWeight {
     /** Names, page names and row names */
     val Name = FontWeight.SemiBold
 
+    /**
+     * Jellyfin feel T3 (Ben 2026-12-16): the one big name on a title page and at the top of Home, Movies and Shows
+     * is set light, like Jellyfin's thin large titles. Lexend stays. Kids and the other looks keep the heavy name.
+     */
+    val BigName: FontWeight get() = if (GlowfinTheme.calm) FontWeight.Normal else FontWeight.SemiBold
+
     /** Buttons, tabs, labels and anything else you press or glance at */
     val Press = FontWeight.Medium
 
@@ -95,10 +101,11 @@ object BenflixMotion {
 
     /**
      * Jellyfin feel J2 (Ben 2026-12-15): how soft the glide is when a row or page slides to the cover you moved
-     * to. 500 settles in about a quarter of a second. Higher is quicker (3000 was the old snap); if the glide ever
-     * stutters on the TCL, raise this instead of leaving it choppy.
+     * to. Higher is quicker: 500 settled in about a quarter of a second, 3000 was the old snap. Jellyfin feel M4
+     * (Ben 2026-12-16): 1300 settles in about 150 thousandths of a second, which is what Jellyfin's own TV app
+     * measured at. If the glide ever stutters on the TCL, raise this instead of leaving it choppy.
      */
-    const val GLIDE_STIFFNESS = 500f
+    const val GLIDE_STIFFNESS = 1300f
 
     /** Jellyfin feel J3 + K1: how long a highlight takes to fade on or off */
     const val LIGHT_MS = 130

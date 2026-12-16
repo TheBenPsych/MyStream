@@ -42,6 +42,7 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.enableMarquee
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.theme.coverCardBorder
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.UUID
@@ -102,22 +103,24 @@ fun PersonCard(
         modifier = modifier,
     ) {
         Card(
-            modifier = Modifier.glowFocus(androidx.compose.foundation.shape.CircleShape),
+            modifier = Modifier.glowFocus(androidx.compose.foundation.shape.CircleShape, cover = true),
             onClick = onClick,
             onLongClick = onLongClick,
             interactionSource = interactionSource,
             shape = CardDefaults.shape(CircleShape),
             border =
-                CardDefaults.border(
-                    focusedBorder =
-                        Border(
-                            border =
-                                BorderStroke(
-                                    width = 3.dp,
-                                    color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Focus,
-                                ),
-                            shape = CircleShape,
-                        ),
+                coverCardBorder(
+                    CardDefaults.border(
+                        focusedBorder =
+                            Border(
+                                border =
+                                    BorderStroke(
+                                        width = 3.dp,
+                                        color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Focus,
+                                    ),
+                                shape = CircleShape,
+                            ),
+                    ),
                 ),
             colors =
                 CardDefaults.colors(

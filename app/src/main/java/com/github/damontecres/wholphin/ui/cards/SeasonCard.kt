@@ -29,6 +29,7 @@ import com.github.damontecres.wholphin.services.subOnlyFor
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
+import com.github.damontecres.wholphin.ui.theme.coverCardBorder
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -163,7 +164,7 @@ fun SeasonCard(
         Card(
             modifier =
                 Modifier
-                    .glowFocus()
+                    .glowFocus(cover = true)
                     .size(imageWidth, imageHeight)
                     .aspectRatio(aspectRationToUse),
             onClick = onClick,
@@ -175,7 +176,7 @@ fun SeasonCard(
                 ),
             scale = CardDefaults.scale(focusedScale = 1f),
             shape = CardDefaults.shape(Cards.focusShape),
-            border = Cards.focusBorder(),
+            border = coverCardBorder(Cards.focusBorder()),
         ) {
             Box(
                 modifier =

@@ -44,12 +44,13 @@ import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.door.CoverDoorTop
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
 import com.github.damontecres.wholphin.ui.door.coverTopHeight
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.coverBorder
+import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
@@ -261,10 +262,11 @@ private fun RqCover(
                         focusedContainerColor = BenflixColors.Raised,
                         pressedContainerColor = BenflixColors.Raised,
                     ),
-                border = doorFocusBorder(shape),
+                border = coverBorder(shape),
                 scale = coverScale(),
                 modifier =
                     Modifier
+                        .coverLift(shape)
                         .size(width, if (c.round) width else width / ratio)
                         .onFocusChanged { if (it.isFocused) onFocus(c) },
             ) {

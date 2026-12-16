@@ -64,6 +64,14 @@ data class ThemeLook(
     val tabs: TabStyle = TabStyle.Pill,
     /** How much the one lit card grows (1 = not at all). Never in lite mode. */
     val grow: Float = 1f,
+    /** How much a lit picture cover grows (posters, wide cards, episode pictures). 0 = the same as [grow]. */
+    val coverGrow: Float = 0f,
+    /**
+     * Jellyfin feel M3 (Ben 2026-12-16): false = a lit picture cover shows no white frame, like Jellyfin's own TV
+     * app. The lift and the shadow under it are what say "you are here". Lite mode has no lift, so it always keeps
+     * the frame. Buttons, tiles and list lines keep their white highlight on every look.
+     */
+    val coverFrame: Boolean = true,
     /** A filled circle behind the watched tick (none = Glowfin's plain white tick) */
     val tickFill: Color? = null,
     /** A dark track behind a part-watched line, so the whole bottom edge reads as one bar */
@@ -94,6 +102,9 @@ data class ThemeLook(
  * Tabs' Glass style (Ben 2026-12-07): clear glass pills with a brighter glass "lens" on the open tab.
  */
 enum class TabStyle { Pill, Underline, Glass }
+
+/** How much this look's lit picture cover grows: its own amount, or the same as every other card */
+val ThemeLook.coverLiftBy: Float get() = if (coverGrow > 0f) coverGrow else grow
 
 enum class ListStyle { Card, Plain }
 
@@ -131,7 +142,7 @@ val BluePurpleLook =
 /**
  * Calm Glowfin (Ben 2026-12-02, calm redesign batch 1): a pure black page, dark grey panels and buttons, white and
  * soft grey words, and aqua only for progress, the tab you're on and small dots. The thing the remote is on is
- * white (a white outline on posters, a white fill on buttons), with a plain shadow and no glow. Nothing grows.
+ * white (a lifted poster with a plain shadow, a white fill on buttons), and there is no glow.
  */
 val CalmLook =
     ThemeLook(
@@ -166,8 +177,13 @@ val CalmLook =
         button = RoundedCornerShape(8.dp),
         halo = false,
         tabs = TabStyle.Underline,
-        // Jellyfin feel J3 (Ben 2026-12-15): the one lit cover lifts a little (never in Lite mode)
+        // Jellyfin feel J3 (Ben 2026-12-15): the one lit card lifts a little (never in Lite mode)
         grow = 1.06f,
+        // Jellyfin feel M2 + M3 (Ben 2026-12-16): a lit picture cover has no white frame and lifts as far as
+        // Jellyfin's does. Ben: "As long as the animation is pronounced enough like Jellyfin, you should know where
+        // you are". The bigger cover fills the room its frame used to take, so it still touches nothing beside it.
+        coverGrow = 1.15f,
+        coverFrame = false,
         flatBackdrop = false,
         calm = true,
     )
@@ -185,6 +201,9 @@ val GlassLook =
         button = RoundedCornerShape(percent = 50),
         tabs = TabStyle.Glass,
         grow = 1.06f,
+        // Glass keeps its white rim and shine on the lit cover: that rim is the look
+        coverGrow = 0f,
+        coverFrame = true,
         glass = true,
     )
 

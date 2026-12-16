@@ -68,6 +68,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.launch
+import org.jellyfin.sdk.model.extensions.ticks
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
@@ -272,6 +273,11 @@ fun TitleGrid(
         if (boxSetLine && isTv) {
             // Calm M5: the box set the remote is on, and how many of it you've watched, in one line above the grid
             BoxSetLine(lit)
+        } else if (isTv && shown.isNotEmpty()) {
+            // Jellyfin feel G1 (Ben 2026-12-16): one line above the grid names the cover the remote is on, like
+            // Jellyfin's own TV app. Covers still have no names under them. The lit cover is only looked up inside
+            // the line, so moving about redraws that one line of words and nothing else.
+            LitTitleLine { lit }
         }
         if (shown.isEmpty()) {
             Text(
@@ -338,7 +344,7 @@ fun TitleGrid(
                                         showName = !isTv,
                                         onClick = { onClick(entry.item) },
                                         stripes = isTv,
-                                        onFocus = if (boxSetLine) ({ lit = entry.item }) else null,
+                                        onFocus = if (boxSetLine || isTv) ({ lit = entry.item }) else null,
                                         modifier = if (index == firstTitle) Modifier.focusRequester(first) else Modifier,
                                     )
                                 }
@@ -692,6 +698,45 @@ private fun BoxSetLine(item: BaseItem?) {
             Text(text = it, color = BenflixColors.Soft, fontSize = BenflixType.small, maxLines = 1)
         }
     }
+}
+
+/**
+ * Jellyfin feel G1 (Ben 2026-12-16): the cover the remote is on, by name, with its year, length and score, in one
+ * line above the grid. Always the same height, so the grid never moves.
+ */
+@Composable
+private fun LitTitleLine(lit: () -> BaseItem?) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().height(28.dp).padding(start = 4.dp, end = 16.dp),
+    ) {
+        val item = lit() ?: return@Row
+        Text(
+            text = item.title.orEmpty(),
+            color = BenflixColors.Text,
+            fontSize = BenflixType.body,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        val facts = remember(item.id) { litFacts(item) }
+        if (facts.isNotBlank()) {
+            Text(text = facts, color = BenflixColors.Soft, fontSize = BenflixType.small, maxLines = 1)
+        }
+    }
+}
+
+/** "2016 · 2h 4m · ★ 6.7" for the cover the remote is on (whatever of it is known) */
+private fun litFacts(item: BaseItem): String {
+    val d = item.data
+    val length =
+        d.runTimeTicks
+            ?.takeIf { d.type == org.jellyfin.sdk.model.api.BaseItemKind.MOVIE && it > 0 }
+            ?.let { lengthText(it.ticks) }
+    val score = d.communityRating?.takeIf { it > 0f }?.let { "\u2605 %.1f".format(it) }
+    return listOfNotNull(d.productionYear?.toString(), length, score).joinToString(" · ")
 }
 
 /** "3 movies · 2 watched" for a box set (just "3 movies" when nothing is watched yet) */

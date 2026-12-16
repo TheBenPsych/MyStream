@@ -287,7 +287,10 @@ fun MovieHeroContent(
         originalTitle = dto.originalTitle,
         accent = BenflixColors.Movies,
         picture = TitlePicture.Backdrop(movie),
-        info = remember(movie) { movieInfo(movie) },
+        info =
+            com.github.damontecres.wholphin.ui.detail.title.endsAtWords(movie).let { ends ->
+                remember(movie, ends) { movieInfo(movie, ends) }
+            },
         rating = if (easy) null else dto.officialRating,
         infoExtra =
             if (part != null && collection != null) {
@@ -433,11 +436,16 @@ fun MovieHeroContent(
 }
 
 /** "2024 · 2h 46m · Sci-fi · Adventure" (the age rating has its own small box) */
-private fun movieInfo(movie: BaseItem): String {
+private fun movieInfo(
+    movie: BaseItem,
+    /** Jellyfin feel T2: "Ends 9:42 PM" (TV), right after the length */
+    ends: String? = null,
+): String {
     val d = movie.data
     return listOfNotNull(
         d.productionYear?.toString(),
         d.runTimeTicks?.ticks?.let(::lengthText),
+        ends,
         d.genres
             ?.take(2)
             ?.takeIf { it.isNotEmpty() }

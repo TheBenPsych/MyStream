@@ -52,6 +52,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.theme.coverCardBorder
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import kotlinx.coroutines.delay
 
@@ -95,7 +96,7 @@ fun DiscoverItemCard(
         Card(
             modifier =
                 Modifier
-                    .glowFocus()
+                    .glowFocus(cover = true)
                     .size(width, Dp.Unspecified)
                     .aspectRatio(AspectRatios.TALL),
             onClick = onClick,
@@ -112,17 +113,19 @@ fun DiscoverItemCard(
                 ),
             scale = CardDefaults.scale(focusedScale = 1f),
             border =
-                CardDefaults.border(
-                    focusedBorder =
-                        androidx.tv.material3.Border(
-                            border =
-                                androidx.compose.foundation.BorderStroke(
-                                    3.dp,
-                                    com.github.damontecres.wholphin.ui.theme.BenflixColors.Focus,
-                                ),
-                            shape =
-                                BenflixShapes.Card,
-                        ),
+                coverCardBorder(
+                    CardDefaults.border(
+                        focusedBorder =
+                            androidx.tv.material3.Border(
+                                border =
+                                    androidx.compose.foundation.BorderStroke(
+                                        3.dp,
+                                        com.github.damontecres.wholphin.ui.theme.BenflixColors.Focus,
+                                    ),
+                                shape =
+                                    BenflixShapes.Card,
+                            ),
+                    ),
                 ),
         ) {
             Box(

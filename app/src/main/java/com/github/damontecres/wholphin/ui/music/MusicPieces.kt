@@ -60,12 +60,13 @@ import com.github.damontecres.wholphin.ui.components.BenflixHeartFilled
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.components.BenflixPlayFilled
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.coverBorder
+import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -227,10 +228,11 @@ fun MusicCardFrame(
             onLongClick = onLongClick,
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = musicSurfaceColors(),
-            border = doorFocusBorder(shape),
+            border = coverBorder(shape),
             scale = coverScale(),
             modifier =
                 Modifier
+                    .coverLift(shape)
                     .size(size)
                     .onFocusChanged { if (it.isFocused) onFocus?.invoke() },
         ) {

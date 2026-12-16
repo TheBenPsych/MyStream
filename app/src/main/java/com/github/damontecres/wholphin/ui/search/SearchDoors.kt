@@ -70,6 +70,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.coverBorder
+import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -1126,10 +1128,10 @@ private fun ResultPosterCard(
                     focusedContainerColor = BenflixColors.Raised,
                     focusedContentColor = BenflixColors.Text,
                 ),
-            border = doorFocusBorder(shape),
+            border = coverBorder(shape),
             // Smooth on weak TVs: no grow animation, just the focus ring
             scale = coverScale(),
-            modifier = modifier.size(width = w, height = h),
+            modifier = modifier.coverLift(shape).size(width = w, height = h),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 if (line is ResultLine.Game) {
