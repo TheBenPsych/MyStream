@@ -67,6 +67,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
+import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -355,14 +357,14 @@ internal fun CalmTitleButton(
     Surface(
         onClick = { if (off != null) onOffTap(off) else button.onClick() },
         shape = ClickableSurfaceDefaults.shape(shape),
+        // Jellyfin feel K1 (Ben 2026-12-15): the white fill fades on and off instead of snapping
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = container,
-                contentColor = content,
-                focusedContainerColor = BenflixColors.FocusFill,
-                focusedContentColor = BenflixColors.OnFocusFill,
-                pressedContainerColor = BenflixColors.FocusFill,
-                pressedContentColor = BenflixColors.OnFocusFill,
+            fadingSurfaceColors(
+                amount = lightAmount(hasFocus),
+                container = container,
+                content = content,
+                litContainer = BenflixColors.FocusFill,
+                litContent = BenflixColors.OnFocusFill,
             ),
         border = doorFocusBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),

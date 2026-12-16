@@ -66,6 +66,7 @@ import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.services.TowerNotReadyException
 import com.github.damontecres.wholphin.ui.components.GlowRanked
 import com.github.damontecres.wholphin.ui.components.LoadingPage
+import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.discover.findAnimeInRequests
 import com.github.damontecres.wholphin.ui.detail.discover.searchNameFor
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
@@ -75,6 +76,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -820,25 +822,27 @@ private fun AnimeRow(
 
             else -> {
                 val list = shown.distinctBy { it.id }.let { if (spec.ranked) it.take(10) else it }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                ) {
-                    itemsIndexed(list, key = { _, c -> "an-${spec.key}-${c.id}" }) { index, card ->
-                        val poster: @Composable () -> Unit = {
-                            AnimeCardPoster(
-                                card = card,
-                                width = width,
-                                rank = null,
-                                dub = dubWord(card, dubs),
-                                busy = opening == card.id,
-                                onClick = { if (isTv) viewModel.openOrAsk(card, onMenu) else viewModel.open(card) },
-                                onLongClick = { viewModel.open(card, onMenu) },
-                                onFocus = { onFocus(card) },
-                            )
+                CoverRowMotion(if (spec.ranked) rankedLead(16.dp, width * 1.5f) else 16.dp) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                    ) {
+                        itemsIndexed(list, key = { _, c -> "an-${spec.key}-${c.id}" }) { index, card ->
+                            val poster: @Composable () -> Unit = {
+                                AnimeCardPoster(
+                                    card = card,
+                                    width = width,
+                                    rank = null,
+                                    dub = dubWord(card, dubs),
+                                    busy = opening == card.id,
+                                    onClick = { if (isTv) viewModel.openOrAsk(card, onMenu) else viewModel.open(card) },
+                                    onLongClick = { viewModel.open(card, onMenu) },
+                                    onFocus = { onFocus(card) },
+                                )
+                            }
+                            // Glowfin Top 10 rule: each number fully beside its poster
+                            if (spec.ranked) GlowRanked(rank = index + 1, posterHeight = width * 1.5f) { poster() } else poster()
                         }
-                        // Glowfin Top 10 rule: each number fully beside its poster
-                        if (spec.ranked) GlowRanked(rank = index + 1, posterHeight = width * 1.5f) { poster() } else poster()
                     }
                 }
             }
@@ -941,30 +945,32 @@ private fun AnimeWeekRow(
             }
 
             else -> {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                ) {
-                    items(list, key = { "wk-${it.card.id}-${it.episode}" }) { a ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AnimeCardPoster(
-                                card = a.card,
-                                width = width,
-                                rank = null,
-                                dub = dubWord(a.card, dubs),
-                                busy = opening == a.card.id,
-                                onClick = { if (isTv) viewModel.openOrAsk(a.card, onMenu) else viewModel.open(a.card) },
-                                onLongClick = { viewModel.open(a.card, onAsk) },
-                                onFocus = { onFocus(a.card) },
-                                caption = whenOf(a),
-                            )
-                            if (!isTv) {
-                                Button(
-                                    onClick = { viewModel.open(a.card, onAsk) },
-                                    scale = ButtonDefaults.scale(focusedScale = 1f),
-                                    colors = ButtonDefaults.colors(containerColor = Color.White, contentColor = Color.Black),
-                                    modifier = Modifier.width(width),
-                                ) { Text("Ask", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                CoverRowMotion(16.dp) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                    ) {
+                        items(list, key = { "wk-${it.card.id}-${it.episode}" }) { a ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                AnimeCardPoster(
+                                    card = a.card,
+                                    width = width,
+                                    rank = null,
+                                    dub = dubWord(a.card, dubs),
+                                    busy = opening == a.card.id,
+                                    onClick = { if (isTv) viewModel.openOrAsk(a.card, onMenu) else viewModel.open(a.card) },
+                                    onLongClick = { viewModel.open(a.card, onAsk) },
+                                    onFocus = { onFocus(a.card) },
+                                    caption = whenOf(a),
+                                )
+                                if (!isTv) {
+                                    Button(
+                                        onClick = { viewModel.open(a.card, onAsk) },
+                                        scale = ButtonDefaults.scale(focusedScale = 1f),
+                                        colors = ButtonDefaults.colors(containerColor = Color.White, contentColor = Color.Black),
+                                        modifier = Modifier.width(width),
+                                    ) { Text("Ask", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                }
                             }
                         }
                     }

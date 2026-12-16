@@ -30,6 +30,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -90,62 +91,64 @@ fun <T> ItemRow(
     ) {
         ItemRowTitle(title)
 
-        LazyRow(
-            state = state,
-            horizontalArrangement = Arrangement.spacedBy(horizontalPadding),
-            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .focusGroup()
-                    .focusRestorer(firstFocus)
-                    .focusRequester(focusRequester),
-        ) {
-            itemsIndexed(items, key = { index, _ -> keys.getOrElse(index) { "i$index" } }) { index, item ->
-                val cardModifier =
-                    remember(index, position) {
-                        if (index == position) {
-                            Modifier.focusRequester(firstFocus)
-                        } else {
-                            Modifier
-                        }
-                    }
-
-                val onClick =
-                    remember(index, item) {
-                        {
-                            position = index
-                            if (item != null) currentOnClickItem(index, item)
-                        }
-                    }
-
-                val onLongClick =
-                    remember(index, item) {
-                        {
-                            position = index
-                            if (item != null) currentOnLongClickItem(index, item)
-                        }
-                    }
-
-                cardContent.invoke(
-                    index,
-                    item,
-                    cardModifier,
-                    onClick,
-                    onLongClick,
-                )
-            }
-            if (showViewMore) {
-                item {
+        CoverRowMotion(horizontalPadding) {
+            LazyRow(
+                state = state,
+                horizontalArrangement = Arrangement.spacedBy(horizontalPadding),
+                contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .focusGroup()
+                        .focusRestorer(firstFocus)
+                        .focusRequester(focusRequester),
+            ) {
+                itemsIndexed(items, key = { index, _ -> keys.getOrElse(index) { "i$index" } }) { index, item ->
                     val cardModifier =
-                        remember(items.size, position) {
-                            if (position == items.size) {
+                        remember(index, position) {
+                            if (index == position) {
                                 Modifier.focusRequester(firstFocus)
                             } else {
                                 Modifier
                             }
                         }
-                    viewMoreCardContent.invoke(cardModifier)
+
+                    val onClick =
+                        remember(index, item) {
+                            {
+                                position = index
+                                if (item != null) currentOnClickItem(index, item)
+                            }
+                        }
+
+                    val onLongClick =
+                        remember(index, item) {
+                            {
+                                position = index
+                                if (item != null) currentOnLongClickItem(index, item)
+                            }
+                        }
+
+                    cardContent.invoke(
+                        index,
+                        item,
+                        cardModifier,
+                        onClick,
+                        onLongClick,
+                    )
+                }
+                if (showViewMore) {
+                    item {
+                        val cardModifier =
+                            remember(items.size, position) {
+                                if (position == items.size) {
+                                    Modifier.focusRequester(firstFocus)
+                                } else {
+                                    Modifier
+                                }
+                            }
+                        viewMoreCardContent.invoke(cardModifier)
+                    }
                 }
             }
         }

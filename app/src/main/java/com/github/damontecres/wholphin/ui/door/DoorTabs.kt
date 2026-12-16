@@ -9,13 +9,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -38,6 +42,8 @@ import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.TabStyle
+import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
+import com.github.damontecres.wholphin.ui.theme.lightAmount
 
 /**
  * Calm M1 (Ben 2026-12-02): on the calm look these are plain words (see [UnderlineTab]).
@@ -196,13 +202,16 @@ private fun UnderlineTab(
     val calm = GlowfinTheme.calm
     val shape = if (calm) BenflixShapes.Pill else BenflixShapes.Small
     val line = if (calm) Color.White else GlowfinTheme.look.accent
+    // Jellyfin feel K1 (Ben 2026-12-15): the white pill fades on and off instead of snapping
+    var lit by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor =
+            fadingSurfaceColors(
+                amount = lightAmount(lit),
+                container = Color.Transparent,
+                content =
                     if (selected) {
                         Glowfin.Text
                     } else if (calm) {
@@ -210,14 +219,12 @@ private fun UnderlineTab(
                     } else {
                         Glowfin.Dim
                     },
-                focusedContainerColor = BenflixColors.FocusFill,
-                focusedContentColor = BenflixColors.OnFocusFill,
-                pressedContainerColor = BenflixColors.FocusFill,
-                pressedContentColor = BenflixColors.OnFocusFill,
+                litContainer = BenflixColors.FocusFill,
+                litContent = BenflixColors.OnFocusFill,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
-            modifier.drawBehind {
+            modifier.onFocusChanged { lit = it.isFocused }.drawBehind {
                 if (selected && calm) {
                     // A short line under the word only
                     val thick = 2.5.dp.toPx()

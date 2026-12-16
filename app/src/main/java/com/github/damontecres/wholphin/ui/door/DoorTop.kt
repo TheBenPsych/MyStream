@@ -545,15 +545,19 @@ private val GLOWFIN_TINT =
     )
 
 /**
- * Calm H6 (Ben 2026-12-02): plain black behind the words, clear on the right. No colour of its own and no dark band
+ * Calm H6 (Ben 2026-12-02): the plain page colour behind the words, clear on the right. No colour of its own and no dark band
  * along the very top.
  */
-private val CALM_LEFT =
-    Brush.horizontalGradient(
-        0f to Color.Black.copy(alpha = .88f),
-        .3f to Color.Black.copy(alpha = .66f),
-        .62f to Color.Transparent,
-    )
+private val CALM_LEFT: Brush
+    get() {
+        // Jellyfin feel C1: the page colour (charcoal), so the shade melts into the page under the picture
+        val page = Glowfin.Ink
+        return Brush.horizontalGradient(
+            0f to page.copy(alpha = .88f),
+            .3f to page.copy(alpha = .66f),
+            .62f to Color.Transparent,
+        )
+    }
 
 /** Picture up and right: how tall the picture box is (share of the page), its shape, and the widest it may get */
 private const val ART_BOX_SHARE = .58f

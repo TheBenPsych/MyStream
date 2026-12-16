@@ -44,6 +44,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 
 /** Book covers are a little taller than wide (2 by 3), like a paperback */
@@ -113,7 +114,7 @@ fun BookCard(
                     pressedContainerColor = Color.Transparent,
                 ),
             border = doorFocusBorder(BenflixShapes.Card),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            scale = coverScale(),
             modifier =
                 Modifier
                     .glowFocus()

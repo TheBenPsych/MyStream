@@ -40,6 +40,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.ui.components.GlowRanked
+import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.door.CoverDoorTop
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
 import com.github.damontecres.wholphin.ui.door.coverTopHeight
@@ -49,6 +50,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.coverScale
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlinx.coroutines.delay
@@ -224,12 +227,14 @@ private fun CoverRowView(
                 )
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
-            itemsIndexed(row.cards, key = { i, c -> "${row.key}-$i-${c.key}" }) { i, c ->
-                if (row.ranked && i < 10) {
-                    GlowRanked(rank = i + 1, posterHeight = width / ratio) { RqCover(c, width, ratio, onFocus) }
-                } else {
-                    RqCover(c, width, ratio, onFocus)
+        CoverRowMotion(if (row.ranked) rankedLead(16.dp, width / ratio) else 16.dp) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                itemsIndexed(row.cards, key = { i, c -> "${row.key}-$i-${c.key}" }) { i, c ->
+                    if (row.ranked && i < 10) {
+                        GlowRanked(rank = i + 1, posterHeight = width / ratio) { RqCover(c, width, ratio, onFocus) }
+                    } else {
+                        RqCover(c, width, ratio, onFocus)
+                    }
                 }
             }
         }
@@ -257,7 +262,7 @@ private fun RqCover(
                         pressedContainerColor = BenflixColors.Raised,
                     ),
                 border = doorFocusBorder(shape),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                scale = coverScale(),
                 modifier =
                     Modifier
                         .size(width, if (c.round) width else width / ratio)

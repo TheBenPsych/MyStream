@@ -47,8 +47,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BenflixWeight
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
-import com.github.damontecres.wholphin.ui.theme.calmShadow
 import com.github.damontecres.wholphin.ui.theme.focusStripes
+import com.github.damontecres.wholphin.ui.theme.glowFocus
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -132,12 +132,13 @@ fun DoorWideCard(
                 focusedContainerColor = BenflixColors.Raised,
                 pressedContainerColor = BenflixColors.Raised,
             ),
-        border = doorFocusBorder(shape),
+        // Jellyfin feel J3: on the calm look the frame, shadow and small lift fade on together (see DoorPoster)
+        border = if (GlowfinTheme.calm) ClickableSurfaceDefaults.border() else doorFocusBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier
                 .playButtonPlays(item)
-                .calmShadow(shape) { focused }
+                .then(if (GlowfinTheme.calm) Modifier.glowFocus(shape) else Modifier)
                 .onPlaced { place.coordinates = it }
                 .size(width, height)
                 .then(if (stripes) Modifier.focusStripes { focused } else Modifier)

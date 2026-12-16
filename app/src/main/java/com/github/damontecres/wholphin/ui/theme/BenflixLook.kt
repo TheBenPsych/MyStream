@@ -12,6 +12,12 @@ object BenflixColors {
     /** The dark background everything sits on */
     val Tray: Color get() = KidsLook.palette?.tray ?: Glowfin.Ink
 
+    /**
+     * A whole page that used to be plain black (Downloads, the PIN page, Settings behind its lists): the page
+     * colour on the calm look (charcoal since Jellyfin feel C1), still black on every other theme
+     */
+    val PlainPage: Color get() = if (GlowfinTheme.calm) Glowfin.Ink else Color.Black
+
     /** Main words */
     val Text: Color get() = KidsLook.palette?.text ?: Glowfin.Text
 

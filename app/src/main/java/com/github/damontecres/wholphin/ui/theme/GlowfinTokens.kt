@@ -1,6 +1,10 @@
 package com.github.damontecres.wholphin.ui.theme
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,6 +33,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.services.LiteMode
+import com.github.damontecres.wholphin.ui.util.FastScroll
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Glowfin's base look (Ben's "Still Water" pick, Nov 2026): one deep night-blue background, the logo's
@@ -126,6 +133,14 @@ private class GlowFocusNode(
     DrawModifierNode,
     CompositionLocalConsumerModifierNode {
     private var focused by mutableStateOf(false)
+
+    /**
+     * Jellyfin feel J3 (Ben 2026-12-15): how lit this card is, 0 to 1. The frame, the shadow and the small lift fade
+     * on and off over [BenflixMotion.LIGHT_MS] instead of snapping. Only read while drawing, so the fade redraws
+     * this one card and nothing else. Lite mode and a held arrow skip the fade.
+     */
+    private var light by mutableFloatStateOf(0f)
+    private var fade: Job? = null
     private var lite = false
     private var lit: LitShapes? = null
     private var frame: Pair<Size, Outline>? = null
@@ -146,29 +161,50 @@ private class GlowFocusNode(
         invalidateDraw()
     }
 
+    override fun onDetach() {
+        fade?.cancel()
+        fade = null
+        focused = false
+        light = 0f
+    }
+
     override fun onFocusEvent(focusState: FocusState) {
-        if (focused != focusState.hasFocus) focused = focusState.hasFocus
+        val now = focusState.hasFocus
+        if (focused == now) return
+        focused = now
+        val to = if (now) 1f else 0f
+        fade?.cancel()
+        if (lite || FastScroll.held.value || !isAttached) {
+            light = to
+            return
+        }
+        fade =
+            coroutineScope.launch {
+                animate(light, to, animationSpec = tween(BenflixMotion.LIGHT_MS, easing = LinearEasing)) { v, _ -> light = v }
+            }
     }
 
     override fun ContentDrawScope.draw() {
-        val on = focused
-        // A theme may grow the one lit card a little (Classic, Glass). Never in lite mode.
-        val grow = if (lite) 1f else GlowfinTheme.pieces.grow
-        if (on && grow != 1f) {
+        val amount = light
+        // A theme may grow the one lit card a little (Glowfin, Classic, Glass). Never in lite mode.
+        // A big card (a banner, a wide tile) only lifts as far as a cover does, so it never pushes into its neighbours
+        val grow = if (lite) 1f else minOf(GlowfinTheme.pieces.grow, 1f + GROW_MAX.toPx() / size.maxDimension.coerceAtLeast(1f))
+        if (amount > 0f && grow != 1f) {
             val content = this
-            scale(grow) { paint(content, true) }
+            scale(1f + (grow - 1f) * amount) { paint(content, amount) }
         } else {
-            paint(this, on)
+            paint(this, amount)
         }
     }
 
     private fun DrawScope.paint(
         content: ContentDrawScope,
-        on: Boolean,
+        amount: Float,
     ) {
+        val on = amount > 0f
         val kids = KidsLook.on
         val look = GlowfinTheme.look
-        if (on && !kids && look.calm) calmShadow(this, shape, layoutDirection)
+        if (on && !kids && look.calm) calmShadow(this, shape, layoutDirection, amount)
         content.drawContent()
         val frameColor = if (kids) null else look.frame
         if (!on && frameColor != null) {
@@ -188,13 +224,13 @@ private class GlowFocusNode(
         val gapPx = if (look.calm && !kids) CalmRingGap.toPx() * 2f else 0f
         val shapes = lit?.takeIf { it.size == size && it.gapPx == gapPx } ?: litShapes(gapPx).also { lit = it }
         // Glass (Ben 2026-12-07): the shine across the lit card's top corner, painted inside its own shape
-        if (!kids && look.glass) drawOutline(shapes.inside, shapes.shine)
+        if (!kids && look.glass) drawOutline(shapes.inside, shapes.shine, alpha = amount)
         // Calm C1: calm Kids gets just the white ring, no glow
         if ((kids && !KidsLook.calmKids) || look.halo) {
             val halo = BenflixColors.Focus
             val steps = shapes.halo.size
             shapes.halo.forEachIndexed { index, (out, outline) ->
-                val a = GLOW_ALPHA * (1f - index.toFloat() / steps)
+                val a = GLOW_ALPHA * (1f - index.toFloat() / steps) * amount
                 translate(-out, -out) {
                     drawOutline(outline, halo.copy(alpha = a), style = Stroke(width = shapes.stroke))
                 }
@@ -205,11 +241,11 @@ private class GlowFocusNode(
             // A theme's hard edge (Neon): two plain bars just outside the ring, right and bottom
             val far = EDGE_WIDTH.toPx()
             val ringPx = shapes.ringPx
-            drawRect(edge, topLeft = Offset(size.width + ringPx, far), size = Size(far, size.height + ringPx))
-            drawRect(edge, topLeft = Offset(far, size.height + ringPx), size = Size(size.width + ringPx, far))
+            drawRect(edge, topLeft = Offset(size.width + ringPx, far), size = Size(far, size.height + ringPx), alpha = amount)
+            drawRect(edge, topLeft = Offset(far, size.height + ringPx), size = Size(size.width + ringPx, far), alpha = amount)
         }
         translate(-(shapes.ringPx + gapPx) / 2f, -(shapes.ringPx + gapPx) / 2f) {
-            drawOutline(shapes.ring, BenflixColors.Outline, style = Stroke(width = shapes.ringPx))
+            drawOutline(shapes.ring, BenflixColors.Outline, alpha = amount, style = Stroke(width = shapes.ringPx))
         }
     }
 
@@ -246,6 +282,9 @@ private val HALO_MAX = 6.dp
 private val FRAME_WIDTH = 1.5.dp
 private val EDGE_WIDTH = 4.dp
 
+/** The most a lit card may grow along its longer side (both ends together) */
+private val GROW_MAX = 12.dp
+
 /**
  * Calm look (Ben 2026-12-02, H2): a plain dark shadow under the lit card, painted as a few soft outlines below it.
  * No blur and nothing that keeps running, so it costs the TCL almost nothing. Call it before drawing the card.
@@ -254,17 +293,19 @@ fun calmShadow(
     scope: androidx.compose.ui.graphics.drawscope.DrawScope,
     shape: Shape,
     layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+    /** Jellyfin feel J3: 0 to 1 while the shadow fades on or off */
+    strength: Float = 1f,
 ) = with(scope) {
     val drop = CALM_SHADOW_DROP.toPx()
     CALM_SHADOW_STEPS.forEach { (grow, alpha) ->
         val g = grow.dp.toPx()
         val o = shape.createOutline(Size(size.width + g * 2, size.height + g * 2), layoutDirection, this)
-        translate(-g, -g + drop) { drawOutline(o, Color.Black.copy(alpha = alpha)) }
+        translate(-g, -g + drop) { drawOutline(o, Color.Black.copy(alpha = alpha * strength)) }
     }
     // Calm C2 (Ben 2026-12-03): the thin black gap between the card and its white ring, so the ring reads on any poster
     val gap = CalmRingGap.toPx()
     val band = shape.createOutline(Size(size.width + gap * 2, size.height + gap * 2), layoutDirection, this)
-    translate(-gap, -gap) { drawOutline(band, Color.Black) }
+    translate(-gap, -gap) { drawOutline(band, Color.Black, alpha = strength) }
 }
 
 /** Each soft step of the shadow: how far past the card (dp) and how dark */

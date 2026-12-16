@@ -39,12 +39,15 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.services.CantFindBlocked
+import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.door.POSTER_RATIO
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.coverScale
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 
 /*
@@ -83,34 +86,36 @@ fun RequestDoorRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = SIDE_ROW, end = SIDE_ROW, bottom = 8.dp),
         )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = SIDE_ROW),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.focusRestorer(first),
-        ) {
-            itemsIndexed(items, key = { _, it -> it.requestKey() }) { index, item ->
-                // Phones have nothing to focus, so details (scores) load as posters come on screen
-                if (!isTv) LaunchedEffect(item.requestKey()) { onFocus(item) }
-                val poster: @Composable (Modifier) -> Unit = { m ->
-                    RequestPoster(
-                        item = item,
-                        width = if (isTv) 120.dp else 104.dp,
-                        showName = !isTv || namesOnTv,
-                        subtitle = subtitleFor(item),
-                        cornerNote = cornerNoteFor(item),
-                        onClick = { onClick(item) },
-                        onLongClick = { onLongClick(item) },
-                        onFocus = { onFocus(item) },
-                        modifier = m.then(if (index == 0) Modifier.focusRequester(first) else Modifier),
-                    )
+        CoverRowMotion(if (ranked) rankedLead(SIDE_ROW, 120.dp / POSTER_RATIO) else SIDE_ROW) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = SIDE_ROW),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.focusRestorer(first),
+            ) {
+                itemsIndexed(items, key = { _, it -> it.requestKey() }) { index, item ->
+                    // Phones have nothing to focus, so details (scores) load as posters come on screen
+                    if (!isTv) LaunchedEffect(item.requestKey()) { onFocus(item) }
+                    val poster: @Composable (Modifier) -> Unit = { m ->
+                        RequestPoster(
+                            item = item,
+                            width = if (isTv) 120.dp else 104.dp,
+                            showName = !isTv || namesOnTv,
+                            subtitle = subtitleFor(item),
+                            cornerNote = cornerNoteFor(item),
+                            onClick = { onClick(item) },
+                            onLongClick = { onLongClick(item) },
+                            onFocus = { onFocus(item) },
+                            modifier = m.then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+                        )
+                    }
+                    if (ranked) {
+                        RankedPoster(index + 1, if (isTv) 120.dp else 104.dp, poster)
+                    } else {
+                        poster(Modifier)
+                    }
                 }
-                if (ranked) {
-                    RankedPoster(index + 1, if (isTv) 120.dp else 104.dp, poster)
-                } else {
-                    poster(Modifier)
-                }
+                trailing?.invoke(this)
             }
-            trailing?.invoke(this)
         }
     }
 }
@@ -159,7 +164,7 @@ fun RequestPoster(
                     pressedContainerColor = BenflixColors.Raised,
                 ),
             border = doorFocusBorder(POSTER_SHAPE),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            scale = coverScale(),
             modifier =
                 Modifier
                     .size(width, height)

@@ -71,8 +71,10 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -358,17 +360,22 @@ internal fun CoverRow(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
         Box(Modifier.padding(start = edge)) { ShelfTitle(title) }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = edge, vertical = 4.dp)) {
-            // The index too, so the same book twice in one row (older Tower helpers) can't crash the page
-            itemsIndexed(items, key = { i, c -> "$title-$i-" + c.key }) { _, c ->
-                AskCover(
-                    c,
-                    if (wide) 124.dp else 100.dp,
-                    ranked,
-                    onClick = { onOpen(c) },
-                    onLongClick = onAsk?.let { { it(c) } },
-                    modifier = if (onFocus != null) Modifier.onFocusChanged { if (it.hasFocus) onFocus(c) } else Modifier,
-                )
+        CoverRowMotion(edge) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(horizontal = edge, vertical = 4.dp),
+            ) {
+                // The index too, so the same book twice in one row (older Tower helpers) can't crash the page
+                itemsIndexed(items, key = { i, c -> "$title-$i-" + c.key }) { _, c ->
+                    AskCover(
+                        c,
+                        if (wide) 124.dp else 100.dp,
+                        ranked,
+                        onClick = { onOpen(c) },
+                        onLongClick = onAsk?.let { { it(c) } },
+                        modifier = if (onFocus != null) Modifier.onFocusChanged { if (it.hasFocus) onFocus(c) } else Modifier,
+                    )
+                }
             }
         }
     }
@@ -391,7 +398,7 @@ private fun AskCover(
                 shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
                 border = doorFocusBorder(BenflixShapes.Card),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                scale = coverScale(),
                 modifier = Modifier.width(width).aspectRatio(BOOK_RATIO),
             ) {
                 BookCoverImage(c.cover, c.name, Modifier.fillMaxSize(), audio = c.audioOnly)
@@ -1109,64 +1116,69 @@ private fun SeriesLine(
                 )
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = edge, vertical = 4.dp)) {
-            itemsIndexed(a.series, key = { i, b -> "s-$i-" + b.key }) { _, b ->
-                val w = if (wide) 108.dp else 88.dp
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.width(w)) {
-                    Box {
-                        Surface(
-                            onClick = { viewModel.openSeriesBook(b) },
-                            shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
-                            colors =
-                                ClickableSurfaceDefaults.colors(
-                                    containerColor = Color.Transparent,
-                                    focusedContainerColor = Color.Transparent,
-                                ),
-                            border = doorFocusBorder(BenflixShapes.Card),
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                            modifier = Modifier.width(w).aspectRatio(BOOK_RATIO),
-                        ) {
-                            BookCoverImage(b.cover, b.name, Modifier.fillMaxSize())
+        CoverRowMotion(edge) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(horizontal = edge, vertical = 4.dp),
+            ) {
+                itemsIndexed(a.series, key = { i, b -> "s-$i-" + b.key }) { _, b ->
+                    val w = if (wide) 108.dp else 88.dp
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.width(w)) {
+                        Box {
+                            Surface(
+                                onClick = { viewModel.openSeriesBook(b) },
+                                shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
+                                colors =
+                                    ClickableSurfaceDefaults.colors(
+                                        containerColor = Color.Transparent,
+                                        focusedContainerColor = Color.Transparent,
+                                    ),
+                                border = doorFocusBorder(BenflixShapes.Card),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                                modifier = Modifier.width(w).aspectRatio(BOOK_RATIO),
+                            ) {
+                                BookCoverImage(b.cover, b.name, Modifier.fillMaxSize())
+                            }
+                            if (b.have != null) {
+                                Text(
+                                    "✓",
+                                    color = BenflixColors.OnBooks,
+                                    fontSize = BenflixType.small,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(26.dp)
+                                            .background(BenflixColors.Books, BenflixShapes.Pill)
+                                            .padding(top = 2.dp, start = 7.dp),
+                                )
+                            }
                         }
-                        if (b.have != null) {
-                            Text(
-                                "✓",
-                                color = BenflixColors.OnBooks,
-                                fontSize = BenflixType.small,
-                                fontWeight = FontWeight.Medium,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(6.dp)
-                                        .size(26.dp)
-                                        .background(BenflixColors.Books, BenflixShapes.Pill)
-                                        .padding(top = 2.dp, start = 7.dp),
-                            )
-                        }
-                    }
-                    Text(
-                        "${b.pos}. ${b.name}",
-                        color = if (b.isThis) BenflixColors.Books else BenflixColors.Text,
-                        fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val line =
-                        when {
-                            b.have != null -> "On Glowfin"
-                            b.asked != null -> b.asked
-                            b.isThis -> "This book"
-                            else -> null
-                        }
-                    line?.let {
                         Text(
-                            it,
-                            color = if (b.have != null || b.asked != null) BenflixColors.Books else BenflixColors.Muted,
+                            "${b.pos}. ${b.name}",
+                            color = if (b.isThis) BenflixColors.Books else BenflixColors.Text,
                             fontSize = BenflixType.tag,
-                            maxLines = 1,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        val line =
+                            when {
+                                b.have != null -> "On Glowfin"
+                                b.asked != null -> b.asked
+                                b.isThis -> "This book"
+                                else -> null
+                            }
+                        line?.let {
+                            Text(
+                                it,
+                                color = if (b.have != null || b.asked != null) BenflixColors.Books else BenflixColors.Muted,
+                                fontSize = BenflixType.tag,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

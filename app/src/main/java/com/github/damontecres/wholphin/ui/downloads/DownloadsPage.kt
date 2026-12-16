@@ -302,7 +302,7 @@ fun DownloadsPage(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color.Black),
+                .background(BenflixColors.PlainPage),
     ) {
         Text(
             text = stringResource(R.string.downloads_title),

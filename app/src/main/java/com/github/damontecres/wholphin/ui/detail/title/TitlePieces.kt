@@ -24,6 +24,7 @@ import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.MalFacts
 import com.github.damontecres.wholphin.services.MalScores
 import com.github.damontecres.wholphin.ui.cards.PersonCard
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -42,12 +43,19 @@ fun TitleCastRow(
     val list = remember(people) { people.distinctBy { it.id } }
     if (list.isEmpty()) return
     // Phones too (overhaul 2026-11-20): one sideways row. The old three-across grid ran for pages on a big cast.
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = scope.side),
-        horizontalArrangement = Arrangement.spacedBy(if (scope.wide) 14.dp else 10.dp),
-    ) {
-        itemsIndexed(list, key = { _, it -> it.id.toString() }) { _, p ->
-            PersonCard(person = p, onClick = { onClick(p) }, onLongClick = {}, modifier = Modifier.width(if (scope.wide) 100.dp else 88.dp))
+    CoverRowMotion(scope.side) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = scope.side),
+            horizontalArrangement = Arrangement.spacedBy(if (scope.wide) 14.dp else 10.dp),
+        ) {
+            itemsIndexed(list, key = { _, it -> it.id.toString() }) { _, p ->
+                PersonCard(
+                    person = p,
+                    onClick = { onClick(p) },
+                    onLongClick = {},
+                    modifier = Modifier.width(if (scope.wide) 100.dp else 88.dp),
+                )
+            }
         }
     }
 }

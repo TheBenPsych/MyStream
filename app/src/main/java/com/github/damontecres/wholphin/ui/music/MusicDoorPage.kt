@@ -84,6 +84,7 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.onFirstUserMove
+import com.github.damontecres.wholphin.ui.util.rememberCoverRowSpec
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -392,7 +393,8 @@ fun MusicDoorPage(
                     ) {
                         rows.forEachIndexed { rowIndex, row ->
                             item(key = row.key) {
-                                CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
+                                // Jellyfin feel J1: the highlight stays on the row's left line
+                                CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, side(wide))) {
                                     // Design check (Ben 2026-11-24): on TV a row that has scrolled partly up under
                                     // the top is hidden, so no thin strip of covers shows above the row you're on
                                     val underTop by remember(row.key) {

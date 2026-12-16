@@ -90,6 +90,15 @@ fun GlowRankNumber(
 /** The same width for every number's box (wide enough for "10" once squeezed), from the poster's height */
 fun rankBoxWidth(posterHeight: Dp): Dp = posterHeight * RANK_BOX_SHARE
 
+/**
+ * Jellyfin feel J1: where a Top 10 poster rests in its row. The number sits to the poster's left, so the poster
+ * rests one number box further in than [pad] (the row's start padding) and its number is never slid out of view.
+ */
+fun rankedLead(
+    pad: Dp,
+    posterHeight: Dp,
+): Dp = pad + rankBoxWidth(posterHeight) + RankGap
+
 /** The number stands nearly the poster's full height */
 private const val RANK_HEIGHT_SHARE = 0.92f
 
