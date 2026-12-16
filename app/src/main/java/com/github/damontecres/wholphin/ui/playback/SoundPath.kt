@@ -5,6 +5,7 @@ package com.github.damontecres.wholphin.ui.playback
 import androidx.annotation.OptIn
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
 
 /**
@@ -82,6 +83,8 @@ object SoundPath {
     }
 
     fun output(config: AudioSink.AudioTrackConfig) {
+        // Dolby handed to the TV or soundbar untouched: no decoder is used at all
+        if (!Util.isEncodingLinearPcm(config.encoding)) decoder = "none (sent as it is)"
         output =
             "encoding=${config.encoding} channels=${Integer.bitCount(config.channelConfig)} ${config.sampleRate}Hz" +
             (if (config.tunneling) " tunneling" else "") + (if (config.offload) " offload" else "")
