@@ -2,6 +2,7 @@
 
 package com.github.damontecres.wholphin.ui.playback
 
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -29,15 +30,30 @@ import timber.log.Timber
  * only used when Glowfin's own one isn't there or can't play that kind. Dolby sent untouched to a soundbar
  * (Surround to soundbar on) needs no decoder at all, so that is not changed.
  */
-class OwnDolbyDecoder {
-    /** The kinds of Dolby sound Glowfin's own decoder can play on this device, found by [learn] */
+class OwnDolbyDecoder(
+    /**
+     * True on the player's own working thread. The sound output may only ever be asked things there: asking
+     * it from the app's main thread made the player refuse every video in 1.0.879 ("accessed on multiple
+     * threads"), because Glowfin's own decoder asks the sound output before it answers.
+     */
+    private val onPlayerThread: () -> Boolean = {
+        val looper = Looper.myLooper()
+        looper != null && looper != Looper.getMainLooper()
+    },
+) {
+    /** The kinds of Dolby sound Glowfin's own decoder can play on this device; null until it has been asked */
     @Volatile
-    internal var ownCanPlay: Set<String> = emptySet()
+    internal var ownCanPlay: Set<String>? = null
+
+    /** The sound parts the player was built with. Kept only; nothing is asked of them until the player does */
+    @Volatile
+    private var renderers: List<Renderer> = emptyList()
 
     /** Hands out the device's decoders as before, except none for Dolby sound that Glowfin decodes itself */
     fun selector(base: MediaCodecSelector): MediaCodecSelector =
         MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-            if (skipDeviceDecoder(mimeType, requiresSecureDecoder, ownCanPlay)) {
+            // Only Dolby sound makes it look at Glowfin's own decoder at all
+            if (mimeType in DOLBY && skipDeviceDecoder(mimeType, requiresSecureDecoder, known())) {
                 emptyList()
             } else {
                 base.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
@@ -45,30 +61,46 @@ class OwnDolbyDecoder {
         }
 
     /**
-     * Looks at the sound parts the player was just built with: is there one of Glowfin's own (not one that
-     * uses the device's decoders) that plays Dolby? Only then are the device's Dolby decoders left out.
+     * Remembers the sound parts the player was just built with. It must not ask them anything here: this
+     * runs on the app's main thread, and the sound output behind them belongs to the player's thread.
      */
-    fun learn(renderers: List<Renderer>) {
-        ownCanPlay =
-            DOLBY
-                .filter { mimeType ->
-                    val probe =
-                        Format
-                            .Builder()
-                            .setSampleMimeType(mimeType)
-                            .setChannelCount(6)
-                            .setSampleRate(48_000)
-                            .build()
-                    renderers.any { renderer ->
-                        renderer !is MediaCodecRenderer &&
-                            runCatching {
-                                RendererCapabilities.getFormatSupport(renderer.capabilities.supportsFormat(probe)) ==
-                                    C.FORMAT_HANDLED
-                            }.getOrDefault(false)
-                    }
-                }.toSet()
-        Timber.i("Dolby sound decoded by Glowfin's own decoder: %s", ownCanPlay.ifEmpty { "none (the device's is used)" })
+    fun built(renderers: List<Renderer>) {
+        this.renderers = renderers.toList()
     }
+
+    /**
+     * What Glowfin's own decoder plays, found the first time the player itself asks for a decoder (on its
+     * own thread). Anywhere else the device's decoders are simply offered as before.
+     */
+    private fun known(): Set<String> {
+        ownCanPlay?.let { return it }
+        val parts = renderers
+        if (parts.isEmpty() || !onPlayerThread()) return emptySet()
+        return look(parts).also {
+            ownCanPlay = it
+            Timber.i("Dolby sound decoded by Glowfin's own decoder: %s", it.ifEmpty { "none (the device's is used)" })
+        }
+    }
+
+    /** Is there a sound part of Glowfin's own (not one that uses the device's decoders) that plays Dolby? */
+    private fun look(renderers: List<Renderer>): Set<String> =
+        DOLBY
+            .filter { mimeType ->
+                val probe =
+                    Format
+                        .Builder()
+                        .setSampleMimeType(mimeType)
+                        .setChannelCount(6)
+                        .setSampleRate(48_000)
+                        .build()
+                renderers.any { renderer ->
+                    renderer !is MediaCodecRenderer &&
+                        runCatching {
+                            RendererCapabilities.getFormatSupport(renderer.capabilities.supportsFormat(probe)) ==
+                                C.FORMAT_HANDLED
+                        }.getOrDefault(false)
+                }
+            }.toSet()
 
     companion object {
         /** Dolby Digital, Dolby Digital Plus, and Dolby Digital Plus with Atmos */
