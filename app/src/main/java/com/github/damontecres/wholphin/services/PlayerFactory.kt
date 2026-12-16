@@ -525,7 +525,8 @@ class WholphinRenderersFactory(
             eventListener,
             out,
         )
-        ownDolby.learn(out.subList(start, out.size))
+        // Only remembered here. Asking the sound parts anything on this thread stops every video (1.0.879)
+        ownDolby.built(out.subList(start, out.size))
     }
 
     /**
