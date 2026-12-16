@@ -4,7 +4,7 @@ The "look at Jellyfin's own app" robot (Ben 2026-12-15: make Glowfin feel more l
 
 Installs nothing itself: the workflow puts the official Jellyfin for Android TV app on a pretend TV. This
 script signs in to the public demo server, walks the everyday areas with the remote (Home, a title page,
-the top bar, Search, Settings, the Movies grid, a show and its episodes), pictures every step with a list
+the top bar, Search, Settings, the Movies grid, a show, its episode list and the player), pictures every step with a list
 of what is on screen and where the highlight is, and films short clips of the highlight moving so the
 movement can be measured frame by frame.
 
@@ -304,32 +304,66 @@ def search():
     shot("search-results-right")
 
 
-def settings():
-    key("DPAD_UP", 4, wait=0.8)
+SETTINGS_ROOT_RX = r"^Customi[sz]ation$"
+
+
+def open_settings():
+    """Settings is a small panel that opens from the cog at the top right. BACK closes it."""
+    key("DPAD_UP", 5, wait=0.7)
     root = dump()
-    n = find(root, r"^Settings|Preferences")
+    n = find(root, r"^Preferences$|^Settings$")
     if n is None:
         log("no Settings on the top bar")
-        return
+        return False
     tap(n)
-    time.sleep(4)
-    film("settings-open-again", ["BACK", "DPAD_CENTER"], gap=2.5)
+    time.sleep(3.5)
+    return find(dump(), SETTINGS_ROOT_RX) is not None
+
+
+def settings():
+    if not open_settings():
+        shot("settings-not-open")
+        return
     shot("settings-0")
     for i in range(1, 6):
-        key("DPAD_DOWN")
+        key("DPAD_DOWN", wait=0.8)
         shot(f"settings-down-{i}")
-    key("DPAD_UP", 4, wait=0.6)
-    key("DPAD_CENTER", wait=3)
-    shot("settings-inside-0")
-    for i in range(1, 4):
-        key("DPAD_DOWN")
-        shot(f"settings-inside-down-{i}")
-    film("settings-list", ["DPAD_DOWN"] * 3 + ["DPAD_UP"] * 3)
-    key("DPAD_CENTER", wait=3)
-    shot("settings-inside-pressed")
+    key("DPAD_UP", 5, wait=0.5)
+    film("settings-move", ["DPAD_DOWN"] * 3 + ["DPAD_UP"] * 3)
+    film("settings-close-open", ["BACK"], gap=2.0)
+    # Every group, opened fresh from Home so one wrong turn cannot spoil the next
+    for idx, word in enumerate(["login", "customization", "screensaver", "playback", "crash-reporting", "about"]):
+        if time.time() > DEADLINE:
+            return
+        go_home()
+        if not open_settings():
+            log(f"Settings did not open for {word}")
+            continue
+        key("DPAD_DOWN", idx, wait=0.6)
+        if word == "customization":
+            film("settings-enter-group", ["DPAD_CENTER", "BACK", "DPAD_CENTER"], gap=1.8)
+        else:
+            key("DPAD_CENTER", wait=3)
+        shot(f"settings-{word}-0")
+        for i in (1, 2, 3, 4, 5, 6):
+            key("DPAD_DOWN", wait=0.7)
+            if i % 2 == 0:
+                shot(f"settings-{word}-down-{i}")
+        deep = 2
+        if word in ("customization", "playback"):
+            key("DPAD_UP", 6, wait=0.4)
+            key("DPAD_CENTER", wait=3)
+            shot(f"settings-{word}-first-opened")
+            key("DPAD_DOWN", 2, wait=0.7)
+            shot(f"settings-{word}-first-opened-down-2")
+            if word == "playback":
+                film("settings-inner-list", ["DPAD_DOWN"] * 3 + ["DPAD_UP"] * 3)
+            deep = 3
+        # Exactly as many BACKs as pages opened: one more at Home would leave the app
+        key("BACK", deep, wait=1.5)
 
 
-def library(word, deep):
+def open_library(word):
     root = dump()
     n = find(root, rf"^{word}$")
     if n is None:
@@ -341,11 +375,76 @@ def library(word, deep):
                 break
     if n is None:
         log(f"no {word} card on Home")
-        return
+        return False
     tap(n)
     time.sleep(6)
     if at_home(dump()):
         key("DPAD_CENTER", wait=6)
+    return not at_home(dump())
+
+
+def season_episode_player():
+    """Shows > the first show > Season 1 > an episode > Play: the episode list, an episode's page, the player."""
+    if not open_library("Shows"):
+        return
+    key("DPAD_CENTER", wait=6)
+    root = dump()
+    if find(root, r"^Seasons$") is None and find(root, r"Play next up|Play all") is None:
+        log("not on a show's page")
+        shot("season-lost")
+        return
+    key("DPAD_DOWN", wait=1.2)
+    shot("show-on-season-card")
+    film("season-open", ["DPAD_CENTER"], gap=3.0)
+    time.sleep(3)
+    shot("season-0")
+    for i in range(1, 6):
+        key("DPAD_DOWN")
+        shot(f"season-down-{i}")
+    key("DPAD_RIGHT", 2)
+    shot("season-right-2")
+    key("DPAD_LEFT", 2, wait=0.6)
+    film("season-move", ["DPAD_DOWN"] * 2 + ["DPAD_UP"] * 2 + ["DPAD_RIGHT"] * 2 + ["DPAD_LEFT"] * 2)
+    key("DPAD_CENTER", wait=6)
+    shot("episode-0")
+    for i in range(1, 4):
+        key("DPAD_RIGHT")
+        shot(f"episode-right-{i}")
+    key("DPAD_LEFT", 3, wait=0.6)
+    for i in range(1, 3):
+        key("DPAD_DOWN")
+        shot(f"episode-down-{i}")
+    key("DPAD_UP", 3, wait=0.8)
+    root = dump()
+    n = find(root, r"^(Play|Resume.*|Play from beginning)$")
+    if n is None:
+        log("no Play on this page")
+        return
+    log(f"playing with {said(n)!r}")
+    key("DPAD_CENTER", wait=14)
+    shot("player-0")
+    key("DPAD_CENTER", wait=0.6)
+    shot("player-controls")
+    key("DPAD_CENTER", wait=0.8)
+    key("DPAD_DOWN", wait=0.6)
+    shot("player-controls-down")
+    key("DPAD_RIGHT", wait=0.6)
+    shot("player-controls-right")
+    key("DPAD_RIGHT", wait=0.6)
+    shot("player-controls-right-2")
+    key("DPAD_CENTER", wait=1.5)
+    shot("player-menu-opened")
+    key("BACK", wait=1.5)
+    film("player-controls-show", ["DPAD_CENTER", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_LEFT", "DPAD_DOWN", "DPAD_UP"], gap=0.9)
+    time.sleep(6)
+    shot("player-after-wait")
+    key("BACK", 2, wait=2.0)
+    shot("player-left")
+
+
+def library(word, deep):
+    if not open_library(word):
+        return
     shot(f"{word}-grid-0")
     for i in range(1, 4):
         key("DPAD_RIGHT")
@@ -382,13 +481,17 @@ def main():
         shot("stuck")
         return 1
     time.sleep(4)
-    part("home rows", home_rows)
-    part("title page", title_page)
-    part("top bar", top_bar)
-    part("search", search)
-    part("settings", settings)
-    part("movies", lambda: library("Movies", False))
-    part("shows", lambda: library("Shows", True))
+    todo = os.environ.get("JELLYFIN_LOOK_PARTS", "new").split(",")
+    if "new" in todo or "all" in todo:
+        part("settings", settings)
+        part("season, episode, player", season_episode_player)
+    if "all" in todo:
+        part("home rows", home_rows)
+        part("title page", title_page)
+        part("top bar", top_bar)
+        part("search", search)
+        part("movies", lambda: library("Movies", False))
+        part("shows", lambda: library("Shows", True))
     log("done")
     return 0
 
