@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,27 +13,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
@@ -52,10 +43,11 @@ import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 
 /*
- * Server page redesign (Ben 2026-11-28, "drastically improve, it's overly dense"): the places are tabs along the
- * top, Overview answers "is everything OK?" in big words with five glance tiles, Tools is a row of tiles per group
- * (like Home) and each tool opens on its own page, and Health's cards sit in a grid. Every tool from before is
- * still here; only where it lives changed. Plain colours and outlines only (no blur), so it stays smooth on weak TVs.
+ * Server page redesign (Ben 2026-11-28, "drastically improve, it's overly dense"): the front page answers "is
+ * everything OK?" in big words with five glance tiles, and each tool opens on its own page. Since 2026-12-16 the way
+ * to them is one list of headings like Jellyfin's dashboard (ServerDash.kt) instead of tabs, tile rows and Health's
+ * grid. Every tool from before is still here; only where it lives changed. Plain colours and outlines only (no blur),
+ * so it stays smooth on weak TVs.
  */
 
 /**
@@ -386,12 +378,16 @@ internal data class GlanceTile(
 
 /** Overview's five tiles: five across on TV and wide screens, two across on phones */
 @Composable
-internal fun ServerGlanceTiles(tiles: List<GlanceTile>) {
+internal fun ServerGlanceTiles(
+    tiles: List<GlanceTile>,
+    /** The TV's Dashboard sits beside the list, so each tile is its number and name only (the lines would be cut) */
+    short: Boolean = false,
+) {
     val isTv = rememberIsTv()
     val wide = isTv || LocalConfiguration.current.screenWidthDp >= WIDE_DP
     if (wide) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
-            tiles.forEach { GlanceTileCard(it, Modifier.weight(1f)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(if (short) 6.dp else 14.dp), modifier = Modifier.fillMaxWidth()) {
+            tiles.forEach { GlanceTileCard(if (short) it.copy(line = "") else it, Modifier.weight(1f)) }
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -426,7 +422,15 @@ private fun GlanceTileCard(
                 focusedContentColor = BenflixColors.OnFocusFill,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.glowFocus(shape, spread = 8.dp).heightIn(min = if (isTv) 116.dp else 96.dp),
+        modifier =
+            modifier.glowFocus(shape, spread = 8.dp).heightIn(
+                min =
+                    when {
+                        tile.line.isEmpty() -> 84.dp
+                        isTv -> 116.dp
+                        else -> 96.dp
+                    },
+            ),
     ) {
         val ink = LocalContentColor.current
         val onWhite = ink != Glowfin.Text
@@ -452,14 +456,16 @@ private fun GlanceTileCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            Spacer(Modifier.height(if (isTv) 8.dp else 4.dp))
-            Text(
-                text = tile.line,
-                fontSize = BenflixType.tag,
-                color = tile.lineLight?.let { lightOn(it, onWhite) } ?: ink.copy(alpha = .85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (tile.line.isNotEmpty()) {
+                Spacer(Modifier.height(if (isTv) 8.dp else 4.dp))
+                Text(
+                    text = tile.line,
+                    fontSize = BenflixType.tag,
+                    color = tile.lineLight?.let { lightOn(it, onWhite) } ?: ink.copy(alpha = .85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -486,7 +492,15 @@ private fun CalmNumber(
                 focusedContentColor = Glowfin.Ink,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.heightIn(min = if (isTv) 96.dp else 84.dp),
+        modifier =
+            modifier.heightIn(
+                min =
+                    when {
+                        tile.line.isEmpty() -> 72.dp
+                        isTv -> 96.dp
+                        else -> 84.dp
+                    },
+            ),
     ) {
         val ink = LocalContentColor.current
         val onWhite = ink != Glowfin.Text
@@ -520,13 +534,15 @@ private fun CalmNumber(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = tile.line,
-                fontSize = BenflixType.tag,
-                color = if (onWhite) ink.copy(alpha = .7f) else BenflixColors.Soft,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (tile.line.isNotEmpty()) {
+                Text(
+                    text = tile.line,
+                    fontSize = BenflixType.tag,
+                    color = if (onWhite) ink.copy(alpha = .7f) else BenflixColors.Soft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -535,7 +551,7 @@ private fun CalmNumber(
 private fun calmProblem(light: Light?): Light? = light?.takeIf { it == Light.WARN || it == Light.BAD }
 
 /** The traffic-light colours read badly on a white (lit) tile, so they get darker there */
-private fun lightOn(
+internal fun lightOn(
     light: Light,
     onWhite: Boolean,
 ) = if (!onWhite) {
@@ -655,229 +671,30 @@ private fun NeedRow(need: NeedLine) {
     }
 }
 
-/** Tools: one row of tiles per group, like Home's rows */
-internal fun LazyListScope.toolRowItems(
-    status: (ServerTool) -> ToolStatus,
-    rowStates: (ServerToolGroup) -> LazyListState,
-    tileFocus: (ServerTool) -> FocusRequester,
-    onOpen: (ServerTool) -> Unit,
-) {
-    ServerTool.rows.forEach { group ->
-        item(key = "row-title-${group.name}") { ServerRowName(if (group == ServerToolGroup.FIXES) "Playback" else group.title) }
-        item(key = "row-${group.name}") {
-            val isTv = rememberIsTv()
-            LazyRow(
-                state = rowStates(group),
-                horizontalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp),
-                // Room for the focus ring around the first and last tiles
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                items(ServerTool.inGroup(group), key = { it.name }) { tool ->
-                    ToolTile(tool, status(tool), onClick = { onOpen(tool) }, modifier = Modifier.focusRequester(tileFocus(tool)))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToolTile(
-    tool: ServerTool,
-    status: ToolStatus,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    width: Dp? = null,
-) {
-    val isTv = rememberIsTv()
-    val shape = BenflixShapes.Card
-    // Calm K7 (Ben 2026-12-02): every tool is a word in its group (no tiles or icons), a dot only for problems
-    val calm = GlowfinTheme.calm
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (calm) Color.Transparent else Glowfin.Raise,
-                contentColor = Glowfin.Text,
-                focusedContainerColor = if (calm) Color.White else BenflixColors.FocusFill,
-                focusedContentColor = if (calm) Glowfin.Ink else BenflixColors.OnFocusFill,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier =
-            modifier
-                .then(if (calm) Modifier else Modifier.glowFocus(shape, spread = 6.dp))
-                .width(width ?: if (isTv) 196.dp else 156.dp)
-                .height(
-                    if (calm) {
-                        62.dp
-                    } else if (isTv) {
-                        104.dp
-                    } else {
-                        100.dp
-                    },
-                ),
-    ) {
-        val ink = LocalContentColor.current
-        val onWhite = ink != Glowfin.Text
-        Column(Modifier.padding(horizontal = 14.dp, vertical = if (calm) 9.dp else 12.dp)) {
-            if (!calm) {
-                BenflixIconImage(tool.icon, color = if (onWhite) Glowfin.Blue else Glowfin.Aqua, size = 22.dp)
-                Spacer(Modifier.height(6.dp))
-            }
-            Text(
-                text = tool.shownTitle(),
-                fontSize = if (isTv) BenflixType.body else 15.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                (if (calm) calmProblem(status.light) else status.light)?.let {
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(lightOn(it, onWhite)),
-                    )
-                    Spacer(Modifier.width(7.dp))
-                }
-                Text(
-                    text = status.words,
-                    fontSize = BenflixType.tag,
-                    color = if (calm && !onWhite) BenflixColors.Soft else ink.copy(alpha = .8f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-/** Health: its six cards in a grid (three across on TV, two on phones), each opens on its own page */
-@Composable
-internal fun HealthCardGrid(
-    status: (ServerTool) -> ToolStatus,
-    tileFocus: (ServerTool) -> FocusRequester,
-    onOpen: (ServerTool) -> Unit,
-    viewModel: TowerCardsViewModel =
-        androidx.hilt.lifecycle.viewmodel.compose
-            .hiltViewModel(),
-) {
-    LaunchedEffect(Unit) { ServerTool.health.forEach { tool -> tool.card?.let { viewModel.load(it) } } }
-    // Read so the grid redraws when Tower answers
-    val cards by viewModel.cards.collectAsStateWithLifecycle()
-    val isTv = rememberIsTv()
-    val perRow = if (isTv || LocalConfiguration.current.screenWidthDp >= WIDE_DP) 3 else 2
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        ServerTool.health.chunked(perRow).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
-                row.forEach { tool ->
-                    HealthCard(
-                        tool,
-                        status(tool),
-                        tool.card?.let { cards[it] } == null,
-                        { onOpen(tool) },
-                        Modifier.weight(1f).focusRequester(tileFocus(tool)),
-                    )
-                }
-                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HealthCard(
-    tool: ServerTool,
-    status: ToolStatus,
-    loading: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    val isTv = rememberIsTv()
-    val shape = BenflixShapes.Panel
-    // Calm K9 (Ben 2026-12-02): plain dark cards, one big answer each, a white card for the remote, colour only for problems
-    val calm = GlowfinTheme.calm
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (calm) Glowfin.Deep else Glowfin.Raise,
-                contentColor = Glowfin.Text,
-                focusedContainerColor = if (calm) Color.White else BenflixColors.FocusFill,
-                focusedContentColor = if (calm) Glowfin.Ink else BenflixColors.OnFocusFill,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.then(if (calm) Modifier else Modifier.glowFocus(shape, spread = 8.dp)).height(if (isTv) 150.dp else 140.dp),
-    ) {
-        val ink = LocalContentColor.current
-        val onWhite = ink != Glowfin.Text
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Text(
-                text = tool.shownTitle(),
-                fontSize = if (isTv) BenflixType.rowName else 17.sp,
-                fontFamily = GlowfinDisplayFont,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val word =
-                when {
-                    loading -> {
-                        "Asking Tower…"
-                    }
-
-                    else -> {
-                        when (status.light) {
-                            Light.GOOD -> "OK"
-                            Light.WARN -> "Check"
-                            Light.BAD -> "Problem"
-                            else -> "No answer yet"
-                        }
-                    }
-                }
-            Text(
-                text = word,
-                fontSize = BenflixType.lead,
-                fontWeight = FontWeight.SemiBold,
-                color =
-                    (if (calm) calmProblem(status.light) else status.light)?.takeIf { !loading }?.let { lightOn(it, onWhite) }
-                        ?: if (calm) ink else ink.copy(alpha = .7f),
-                maxLines = 1,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Text(
-                text = status.words,
-                fontSize = BenflixType.small,
-                color = ink.copy(alpha = .8f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-    }
-}
-
 /** The top of one open tool: where it lives, its name big, what it does, and the way back */
 @Composable
 internal fun ToolPageHeader(
     tool: ServerTool,
     onBack: () -> Unit,
 ) {
+    val where = if (tool.group == null) "Server · Health" else ServerGroup.of(tool).title
+    ServerPageHeader(where, tool.shownTitle(), tool.line, onBack)
+}
+
+/** The top of one open page (a tool, or a part like Right now): its heading, its name big, its line, the way back */
+@Composable
+internal fun ServerPageHeader(
+    where: String,
+    title: String,
+    line: String?,
+    onBack: () -> Unit,
+) {
     val isTv = rememberIsTv()
-    val where =
-        when {
-            tool.section == ServerSection.HEALTH -> "Health"
-            tool.group == ServerToolGroup.FIXES -> "Tools · Playback"
-            else -> "Tools · " + (tool.group?.title ?: "")
-        }
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(text = where, fontSize = BenflixType.small, color = BenflixColors.Muted, maxLines = 1)
             Text(
-                text = tool.shownTitle(),
+                text = title,
                 fontSize = if (isTv) BenflixType.pageTitle else 24.sp,
                 fontFamily = GlowfinDisplayFont,
                 fontWeight = FontWeight.SemiBold,
@@ -885,16 +702,18 @@ internal fun ToolPageHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = tool.line,
-                fontSize = BenflixType.small,
-                color = BenflixColors.Muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (line != null) {
+                Text(
+                    text = line,
+                    fontSize = BenflixType.small,
+                    color = BenflixColors.Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
-        SmallButton(if (tool.section == ServerSection.HEALTH) "All of Health" else "All tools", onClick = onBack)
+        SmallButton("Back", onClick = onBack)
     }
 }
 
