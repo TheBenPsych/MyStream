@@ -40,6 +40,7 @@ import com.github.damontecres.wholphin.preferences.MediaExtensionStatus
 import com.github.damontecres.wholphin.preferences.PlayerBackend
 import com.github.damontecres.wholphin.preferences.get
 import com.github.damontecres.wholphin.services.hilt.AuthOkHttpClient
+import com.github.damontecres.wholphin.ui.playback.OwnDolbyDecoder
 import com.github.damontecres.wholphin.ui.playback.StereoMixdown
 import com.github.damontecres.wholphin.util.BitstreamFilter
 import com.github.damontecres.wholphin.util.BitstreamFilteringCodecAdapterFactory
@@ -478,6 +479,37 @@ class WholphinRenderersFactory(
             // Surround is mixed to two speakers here, not left to the TV or soundbar
             .setAudioProcessors(StereoMixdown.processors())
             .build()
+    }
+
+    /**
+     * Glowfin: Dolby sound that has to be turned into plain sound on this device goes through Glowfin's own
+     * decoder, not the device's (see [OwnDolbyDecoder]: one TV's Dolby decoder gave slow, deep, robotic sound).
+     * Sending Dolby untouched to a soundbar (Surround to soundbar on) needs no decoder and works as before, and so
+     * does everything when Glowfin's own decoder isn't there (extra decoders switched off in Settings).
+     */
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        val ownDolby = OwnDolbyDecoder()
+        val start = out.size
+        super.buildAudioRenderers(
+            context,
+            extensionRendererMode,
+            ownDolby.selector(mediaCodecSelector),
+            enableDecoderFallback,
+            audioSink,
+            eventHandler,
+            eventListener,
+            out,
+        )
+        ownDolby.learn(out.subList(start, out.size))
     }
 
     /**

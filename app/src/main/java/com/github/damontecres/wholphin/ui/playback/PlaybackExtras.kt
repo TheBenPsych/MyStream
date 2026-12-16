@@ -219,6 +219,7 @@ internal fun PlaybackViewModel.benflixStartChecks(
     firstReadyAt = 0L
     bufferingSince = 0L
     AutoProblems.nowPlaying = item.name ?: ""
+    SoundPath.newVideo()
     startPositionMs = positionMs.coerceAtLeast(0L)
     bufferTimes.clear()
     // Glowfin (Ben 2026-12-08): an update was still going in behind the video. Android readies the new code on

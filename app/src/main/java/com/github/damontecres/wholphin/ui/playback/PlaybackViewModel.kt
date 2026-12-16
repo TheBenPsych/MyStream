@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.session.MediaSession
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.ItemPlaybackDao
@@ -2733,7 +2734,32 @@ class PlaybackViewModel
             initializationDurationMs: Long,
         ) {
             Timber.d("decoder: onAudioDecoderInitialized: decoder=$decoderName")
+            SoundPath.decoder(decoderName)
             updateDecoder(decoderName, MediaType.AUDIO)
+        }
+
+        /** Glowfin: what the sound output was opened with, kept for problem reports (see [SoundPath]) */
+        override fun onAudioTrackInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            audioTrackConfig: AudioSink.AudioTrackConfig,
+        ) {
+            SoundPath.output(audioTrackConfig)
+            Timber.i("Sound path: %s", SoundPath.report())
+        }
+
+        /**
+         * Glowfin: the sound output found the sound off its time stamps. Once or twice is harmless; again and
+         * again means the sound is playing wrong (slow and robotic on Ben's Living Room TV, 2026-12-15), so
+         * Tower is told once per video, with the decoder's name. Nothing is restarted here.
+         */
+        override fun onAudioSinkError(
+            eventTime: AnalyticsListener.EventTime,
+            audioSinkError: Exception,
+        ) {
+            if (SoundPath.sinkError(audioSinkError)) {
+                Timber.w("Sound keeps coming off its time stamps: %s", SoundPath.report())
+                AutoProblems.note(AutoProblems.FAIL, "Sound keeps coming off its time stamps: ${SoundPath.report()}")
+            }
         }
 
         override fun onAudioInputFormatChanged(
@@ -2741,6 +2767,7 @@ class PlaybackViewModel
             format: Format,
             decoderReuseEvaluation: DecoderReuseEvaluation?,
         ) {
+            SoundPath.input(format)
             decoderReuseEvaluation?.let { decoder ->
                 if (decoder.result != DecoderReuseEvaluation.REUSE_RESULT_NO) {
                     Timber.d("decoder: onAudioInputFormatChanged: decoder=${decoder.decoderName}")
