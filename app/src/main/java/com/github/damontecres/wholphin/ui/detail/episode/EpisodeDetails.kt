@@ -306,19 +306,21 @@ fun EpisodeDetailsContent(
                 add(
                     TitleTab("Next episodes") { scope ->
                         val list = remember(nextEpisodes) { nextEpisodes.distinctBy { it.id } }
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = scope.side),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            items(list, key = { it.id.toString() }) { next ->
-                                EpisodeCard(
-                                    episode = next,
-                                    number = next.data.indexNumber?.let { "E$it" },
-                                    width = if (scope.wide) 210.dp else 200.dp,
-                                    onClick = { openEpisode(next) },
-                                    onLongClick = null,
-                                    onFocus = {},
-                                )
+                        com.github.damontecres.wholphin.ui.util.CoverRowMotion(scope.side) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = scope.side),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                items(list, key = { it.id.toString() }) { next ->
+                                    EpisodeCard(
+                                        episode = next,
+                                        number = next.data.indexNumber?.let { "E$it" },
+                                        width = if (scope.wide) 210.dp else 200.dp,
+                                        onClick = { openEpisode(next) },
+                                        onLongClick = null,
+                                        onFocus = {},
+                                    )
+                                }
                             }
                         }
                     },

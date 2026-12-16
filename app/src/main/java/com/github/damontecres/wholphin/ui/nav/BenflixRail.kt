@@ -512,11 +512,20 @@ fun BenflixRail(
         }
         // The strip's own soft fade (Ben 2026-11-22): ink 70% to 25% behind the icons, then it melts into the art
         // with no hard edge. Opening the menu just stretches the very same fade wider, with a soft edge.
+        // Seen on the robot's TV pictures (2026-12-16): Settings, Help and Me have no art under the menu, and since
+        // they sit on the shared left line this fade lay over the start of their white lit line and greyed it.
+        // On those plain pages there is nothing to melt into, so the tucked fade is left out.
+        val plainPage =
+            com.github.damontecres.wholphin.ui.touch
+                .rememberIsTv() &&
+                !model.alwaysOpen &&
+                model.destination.setsOwnLeftLine()
         Box(
             Modifier
                 .fillMaxHeight()
                 .width(RAIL_OPEN * scale + FADE_EDGE_OPEN * scale)
                 .drawBehind {
+                    if (plainPage) return@drawBehind
                     // Side menu A: the whisper of a fade stays the same open or closed (the page slides away from it)
                     val f = if (model.alwaysOpen) fade.value else 0f
                     val keep = 1f

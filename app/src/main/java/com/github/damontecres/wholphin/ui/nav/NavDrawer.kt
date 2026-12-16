@@ -1167,7 +1167,7 @@ private fun pageStart(
     else -> PAGE_START
 }
 
-private fun Destination.setsOwnLeftLine() =
+internal fun Destination.setsOwnLeftLine() =
     this is Destination.Me ||
         this is Destination.UpdateApp ||
         (this is Destination.Settings && screen == PreferenceScreenOption.BASIC)
