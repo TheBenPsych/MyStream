@@ -1,5 +1,5 @@
-/* Benflix web: the Server page (main profile only). Same five sections as the TV's Server page:
-   Overview, Watching, Library, People and Tools. Everything the old Tools website did lives here. */
+/* Benflix web: the Server page (main profile only). Laid out like Jellyfin's dashboard (Ben 2026-12-16): one list
+   down the left with every page in it, and the Dashboard first. Everything the old Tools website did lives here. */
 "use strict";
 
 const call = (m, p, b) => B.call(m, p, b);
@@ -123,7 +123,7 @@ const SECTIONS = [
   { id: "library", label: "Library", subs: [["library", "Library"]] },
   { id: "people", label: "People", subs: [["people", "People"]] },
   { id: "health", label: "Health", subs: [["health", "Health"]] },
-  { id: "tools", label: "Tools", subs: [["all", "All tools"]].concat(TOOL_GROUPS.flatMap((t) => t.subs)) },
+  { id: "tools", label: "Tools", subs: TOOL_GROUPS.flatMap((t) => t.subs) },
 ];
 // Server redesign (Ben 2026-11-28): every tool is a tile on Tools with a short line, and opens on its own page
 const TOOL_LINES = {
@@ -138,13 +138,29 @@ const TOOL_LINES = {
   backup: "A copy of Glowfin's settings", away: "Can people reach Tower from outside", addons: "Add-ons and their updates", livetv: "The free Live TV lists",
   booklists: "Lists and keys for Books", webversion: "This browser Glowfin", jellyfin: "These stay in Jellyfin",
 };
-const groupName = (g) => (g.id === "tfix" ? "Playback" : g.label);
-// The order of the rows on Tools (Playback before People, like the TV)
-const TOOL_ROWS = ["tlib", "tdl", "tfix", "tppl", "ttower"].map((id) => TOOL_GROUPS.find((g) => g.id === id));
+// Server like Jellyfin's dashboard (Ben 2026-12-16, D1): one list down the left, under six small headings, with
+// every page in it by name. Each line is [section, page, name]; the addresses (#/server/section/page) did not change.
+const toolLine = (id) => ["tools", id, (TOOL_GROUPS.flatMap((t) => t.subs).find(([x]) => x === id) || [id, id])[1]];
+const NAV = [
+  { label: "Server", items: [["overview", "overview", "Dashboard"], ["overview", "week", "This week"], ["overview", "problems", "Problems"], ["health", "health", "Health"]] },
+  { label: "Watching", items: [["watching", "now", "Right now"], ["watching", "activity", "Activity"]] },
+  { label: "People", items: [["people", "people", "People"]].concat(["messages", "versions", "kidsratings", "kidsgames"].map(toolLine)) },
+  { label: "Library", items: [["library", "library", "Library"]].concat(["downloads", "missing", "tidy", "posters", "find", "specialsbonus", "animemovies", "onepace", "groups", "playtest"].map(toolLine)) },
+  { label: "Playback", items: ["devicecheck", "tracks", "convert", "tvready", "gameproblems"].map(toolLine) },
+  { label: "Tower", items: TOOL_GROUPS.find((g) => g.id === "ttower").subs.map(([id]) => toolLine(id)) },
+];
+// D4 "Find a tool": extra words a page answers to, besides its name and its short line
+const FIND_WORDS = {
+  overview: "dashboard home front status scan restart", week: "week report summary", problems: "problems reports errors log", health: "health crash heat parts memory power black box",
+  now: "watching now streams playing pause", activity: "activity hours who watched", people: "people users accounts passwords limits screens", library: "library scan folders space movies shows",
+  downloads: "downloads stuck sonarr radarr", apps: "apps docker restart", unstick: "stuck apps restart", chores: "jobs chores restart jellyfin tasks", backup: "backup safety copy",
+  away: "away outside internet remote", versions: "versions update out of date", setup: "setup command terminal helper", drives: "drives disks smart", posters: "posters pictures art",
+};
+const NAV_GROUP = {};
+NAV.forEach((g) => g.items.forEach(([, id]) => { NAV_GROUP[id] = g.label; }));
 const SUB_HOME = {};
 SECTIONS.forEach((s) => s.subs.forEach(([id]) => { SUB_HOME[id] = s.id; }));
 const go = (sub) => B.go(`#/server/${SUB_HOME[sub] || "overview"}/${sub}`);
-const groupOf = (sub) => TOOL_GROUPS.find((t) => t.subs.some(([id]) => id === sub)) || TOOL_GROUPS[0];
 
 // Approved ss-p-setup: Tower's helper says which setup it came from (/health "setup"; older ones don't say = 0).
 // Bump this with SETUP_VERSION in benflix-games-helper.py and SETUP_NEEDED in the app's TowerSetupCheck.kt.
@@ -200,55 +216,86 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+// The list keeps its place while you move between pages (the whole page is drawn again on every move)
+let navScroll = 0;
 B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
   if (!B.me.admin) return B.go("#/home");
-  const sec = SECTIONS.find((s) => s.id === m[1]) || SECTIONS[0];
+  let sec = SECTIONS.find((s) => s.id === m[1]) || SECTIONS[0];
+  // An old link to the Tools tab or its tile page lands on the Dashboard
+  if (sec.id === "tools" && !sec.subs.find(([id]) => id === m[2])) sec = SECTIONS[0];
   const sub = sec.subs.find(([id]) => id === m[2]) ? m[2] : sec.subs[0][0];
-  const group = sec.id === "tools" && sub !== "all" ? groupOf(sub) : null;
-  const chips = sec.id === "tools" ? [] : sec.subs;
-  const label = group ? (group.subs.find(([id]) => id === sub) || [sub, sub])[1] : "";
-  // Server redesign (Ben 2026-11-28): the sections are tabs along the top and the page gets the whole width.
-  // A tool opens on its own page, with the way back to all the tools.
-  B.page().innerHTML = B.top("Server", null, { solid: true }) + `<div class="srv-page"><nav class="srv-tabs">${SECTIONS.map((x) => `<a href="#/server/${x.id}" class="${x === sec ? "on" : ""}">${esc(x.label)}</a>`).join("")}</nav><main class="srv">
-      ${group ? `<div class="srv-toolhead"><div class="grow"><div class="crumb">Tools · ${esc(groupName(group))}</div><h2>${esc(label)}</h2><div class="s">${esc(TOOL_LINES[sub] || "")}</div></div><a class="btn small" href="#/server/tools/all">All tools</a></div>` : ""}
-      ${chips.length > 1 ? `<div class="tabs srv-subs">${chips.map(([id, name]) => `<a class="chip ${id === sub ? "on" : ""}" href="#/server/${sec.id}/${id}">${esc(name)}</a>`).join("")}</div>` : ""}
+  const home = sub === "overview";
+  const label = (NAV.flatMap((g) => g.items).find(([, id]) => id === sub) || [0, 0, sub])[2];
+  const words = (id, name) => `${name} ${TOOL_LINES[id] || ""} ${FIND_WORDS[id] || ""}`.toLowerCase();
+  // D1: the list on the left never moves, and every page is one click away. The page on the right is the same as before.
+  B.page().innerHTML = B.top("Server", null, { solid: true }) + `<div class="srv-page srv-dash ${home ? "home" : ""}">
+    <nav class="srv-nav" aria-label="Server pages"><input class="field srv-find" type="search" placeholder="Find a tool" aria-label="Find a tool" autocomplete="off">
+      ${NAV.map((g) => `<div class="navg"><div class="navh">${esc(g.label)}</div>${g.items.map(([s, id, name]) => `<a href="#/server/${s}/${id}" data-nav="${id}" data-find="${esc(words(id, name))}" class="${id === sub ? "on" : ""}"><span class="nm">${esc(name)}</span></a>`).join("")}</div>`).join("")}
+      <div class="navnone" hidden>No tool by that name</div></nav>
+    <main class="srv">
+      ${home ? "" : `<a class="srv-back" href="#/server">${B.I("left")}Server</a><div class="srv-toolhead"><div class="grow"><div class="crumb">${esc(NAV_GROUP[sub] || "")}</div><h2>${esc(label)}</h2>${TOOL_LINES[sub] ? `<div class="s">${esc(TOOL_LINES[sub])}</div>` : ""}</div></div>`}
       <div id="main" class="subpage"></div></main>
   </div>`;
   B.wireTop();
   current = sub;
   B.onLeave(() => { current = null; });
+  const nav = $(".srv-nav"), find = $(".srv-find");
+  nav.scrollTop = navScroll;
+  const on = nav.querySelector("a.on");
+  if (on && (on.offsetTop < nav.scrollTop + 60 || on.offsetTop > nav.scrollTop + nav.clientHeight - 60)) nav.scrollTop = Math.max(0, on.offsetTop - nav.clientHeight / 2);
+  nav.addEventListener("scroll", () => { navScroll = nav.scrollTop; }, { passive: true });
+  // D4: typing narrows the list; Enter opens the first one left
+  find.addEventListener("input", () => {
+    const q = find.value.trim().toLowerCase();
+    let any = false;
+    nav.querySelectorAll(".navg").forEach((g) => {
+      let shown = 0;
+      g.querySelectorAll("a").forEach((a) => { const hit = !q || a.dataset.find.includes(q); a.hidden = !hit; if (hit) shown++; });
+      g.hidden = !shown; any = any || shown > 0;
+    });
+    nav.querySelector(".navnone").hidden = any;
+  });
+  find.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    const first = nav.querySelector(".navg:not([hidden]) a:not([hidden])");
+    if (first && find.value.trim()) location.hash = first.getAttribute("href");
+  });
   PAGES[sub]($("#main"));
-  // Health gets a dot when a part needs a look or Tower just crashed
-  tower(false).then((t) => {
-    const l = t && t.health && t.health.level;
-    const a = document.querySelector('.srv-tabs a[href="#/server/health"]');
-    if (a && (l === "warn" || l === "bad") && !a.querySelector(".dot")) a.insertAdjacentHTML("beforeend", ` <span class="dot ${l}" aria-label="needs a look"></span>`);
-  }).catch(() => {});
+  navBadges(false);
+  every(30000, () => navBadges(true));
 });
 
-// ---------- Tools: a row of tool tiles per group (Server redesign, Ben 2026-11-28) ----------
-PAGES.all = (el) => {
-  const tileHtml = (id, name, dot, words) => `<a class="srv-tooltile" href="#/server/tools/${id}" data-tool="${id}"><span class="ti">${B.I(groupOf(id).icon || "server")}</span><b>${esc(name)}</b><span class="st">${dot != null ? `<span class="dot ${dot}"></span>` : ""}${esc(words)}</span></a>`;
-  let miss = null;
-  const draw = (t, waiting) => {
+// ---------- D2: a dot or a number beside any page in the list that needs you ----------
+let navSeen = null, navSeenAt = 0;
+async function navBadges(fresh) {
+  if (fresh || !navSeen || Date.now() - navSeenAt > 30000) {
+    const [t, waiting, miss, sessions, old] = await Promise.all([
+      tower(false).catch(() => null), setupNeed(), call("GET", "api/admin/card/missing").catch(() => null),
+      jf("GET", "/Sessions?activeWithinSeconds=960").catch(() => null), oldVersions().catch(() => null),
+    ]);
     const st = {};
     if (t) {
       const stuck = (t.downloads || []).filter((d) => d.stuck).length, going = (t.downloads || []).length;
-      st.downloads = stuck ? ["warn", `${going} going · ${stuck} stuck`] : ["", going ? `${going} going` : "Nothing downloading"];
+      if (stuck) st.downloads = ["warn", `${stuck} stuck`]; else if (going) st.downloads = ["", String(going)];
       const down = (t.apps || []).filter((a) => (a.problem ?? !a.ok) && a.status !== "Never started");
-      if (t.apps) st.apps = down.length ? ["bad", down.length === 1 ? `${down[0].nice} isn't running` : `${down.length} not running`] : ["", "All running"];
-      st.drives = (t.drives_bad || []).length ? ["warn", `${t.drives_bad.length} with warning signs`] : ["", "No warning signs"];
-      st.setup = waiting ? ["warn", "Needs the setup command"] : ["", "Up to date"];
+      if (down.length) st.apps = ["bad", `${down.length} not running`];
+      if ((t.drives_bad || []).length) st.drives = ["warn", t.drives_bad.length === 1 ? "1 warning" : `${t.drives_bad.length} warnings`];
+      const l = t.health && t.health.level;
+      if (l === "warn" || l === "bad") st.health = [l, "Needs a look"];
     }
-    if (miss && typeof miss.count === "number") st.missing = miss.count ? ["warn", `${miss.count} missing`] : ["", "Nothing missing"];
-    el.innerHTML = TOOL_ROWS.map((g) => `<h3 class="srv-rowname">${esc(groupName(g))}</h3><div class="srv-toolrow">${g.subs.map(([id, name]) => {
-      const s = st[id];
-      return tileHtml(id, name, s ? s[0] : null, s ? s[1] : TOOL_LINES[id] || "");
-    }).join("")}</div>`).join("");
-  };
-  draw(null, null);
-  Promise.all([tower(false).catch(() => null), setupNeed(), call("GET", "api/admin/card/missing").catch(() => null)]).then(([t, waiting, m]) => { miss = m; if (current === "all") draw(t, waiting); });
-};
+    if (waiting) st.setup = ["warn", "Needs running"];
+    if (miss && miss.count) st.missing = ["", String(miss.count)];
+    const watching = (Array.isArray(sessions) ? sessions : []).filter((s) => s.NowPlayingItem).length;
+    if (watching) st.now = ["", String(watching)];
+    if (old) st.versions = ["warn", old === 1 ? "1 needs an update" : `${old} need an update`];
+    navSeen = st; navSeenAt = Date.now();
+  }
+  document.querySelectorAll(".srv-nav a[data-nav]").forEach((a) => {
+    const b = navSeen[a.dataset.nav], had = a.querySelector(".nb");
+    if (had) had.remove();
+    if (b) a.insertAdjacentHTML("beforeend", `<span class="nb">${b[0] ? `<span class="dot ${b[0]}"></span>` : ""}${esc(b[1])}</span>`);
+  });
+}
 
 // ---------- Tools > Tower > Setup command ----------
 PAGES.setup = (el) => {
@@ -266,14 +313,15 @@ PAGES.setup = (el) => {
   });
 };
 
-// ---------- Overview (approved sv2-glance): the big line, Needs you and Watching now, then the tools ----------
+// ---------- Dashboard (approved sv2-glance, then D3 of Ben 2026-12-16): the big line, the three things pressed
+// most, the glance tiles, Needs you, then Watching now and Latest side by side ----------
 PAGES.overview = (el) => {
   el.innerHTML = `<div id="ov">${loading()}</div>`;
   let setupWaiting = null;
   setupNeed().then((w) => { setupWaiting = w; });
   const draw = async (fresh) => {
     try {
-      const [t, sessions, info, reqs, signs, tryCard, harborNow, fixCard] = await Promise.all([
+      const [t, sessions, info, reqs, signs, tryCard, harborNow, fixCard, log] = await Promise.all([
         tower(fresh).catch((e) => ({ problems: [B.say(e)] })),
         jf("GET", "/Sessions?activeWithinSeconds=960").catch(() => null),
         jf("GET", "/System/Info").catch(() => null),
@@ -284,6 +332,8 @@ PAGES.overview = (el) => {
         call("GET", "api/admin/harbor/glance" + (fresh ? "?fresh=1" : "")).catch(() => null),
         // Batch list 1 (E2): Not right + Report a problem, ready to send to Claude
         call("GET", "api/admin/card/fixlist").catch(() => null),
+        // D3 "Latest": the newest few lines of Jellyfin's own activity list
+        jf("GET", "/System/ActivityLog/Entries?startIndex=0&limit=4").catch(() => null),
       ]);
       const hb = harborNow && harborNow.linked ? harborNow : null;
       if (current !== "overview") return;
@@ -327,6 +377,8 @@ PAGES.overview = (el) => {
       const who = [...new Set(watching.map((s) => s.UserName || "Someone"))].join(", ");
       let html = problemsNote(t.problems);
       html += `<div class="srv-status ${level}"><span class="big-dot"></span><div class="grow"><div class="h">${esc(headline)}</div><div class="r">${esc([reason, info ? `${info.ServerName} · Jellyfin ${info.Version}` : ""].filter(Boolean).join(" · "))}</div></div></div>`;
+      // D3: the three things pressed most, which used to be a few clicks deeper
+      html += `<div class="srv-quick"><button class="btn small white" data-quick="scan">Scan the library</button><button class="btn small" data-quick="restart">Restart Jellyfin</button><button class="btn small" data-setup="copy">Copy the setup command</button></div>`;
       if (hb) {
         const a = hbAlerts[0];
         if (a) html += `<div class="srv-hb-alert ${a.level === "red" ? "bad" : "warn"}">${B.I("server")}<div class="grow"><b>${esc(a.title)}</b> ${esc(a.text || "")}</div>${hbAlerts.length > 1 ? `<span class="dim">+${hbAlerts.length - 1} more</span>` : ""}</div>`;
@@ -352,6 +404,19 @@ PAGES.overview = (el) => {
       const coming = (hb && hb.coming) || [];
       const eta = (s) => { const m = Math.ceil(s / 60); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.floor(m / 1440)} day${m >= 2880 ? "s" : ""}`; };
       if (coming.length) html += `<h3 class="srv-rowname">Coming in <small>${coming.length === 1 ? "1 thing" : coming.length + " things"}</small></h3><div class="srv-coming">${coming.map((c) => `<div class="srv-come"><div class="t">${esc(c.name)}</div><div class="bar"><i class="${c.stuck ? "warn" : ""}" style="width:${Math.max(2, Math.round(c.progress * 100))}%"></i></div><div class="s ${c.stuck ? "warn" : ""}">${c.stuck ? `Stuck at ${Math.round(c.progress * 100)}%` : c.eta ? `${eta(c.eta)} left` : `${Math.round(c.progress * 100)}%`}</div></div>`).join("")}</div>`;
+      // D3: who is watching and what just happened, side by side
+      const leftWords = (s) => {
+        const pos = s.PlayState && s.PlayState.PositionTicks, len = s.NowPlayingItem.RunTimeTicks;
+        const left = pos != null && len > pos ? Math.round((len - pos) / TICKS_PER_MIN) : null;
+        return left == null ? "" : left < 1 ? "almost done" : left < 60 ? `${left} min left` : `${Math.floor(left / 60)} h ${left % 60} min left`;
+      };
+      const nowRows = watching.slice(0, 4).map((s) => {
+        const it = s.NowPlayingItem, title = it.Type === "Episode" ? [it.SeriesName, it.Name].filter(Boolean).join(" · ") : it.Name;
+        return `<a class="item" href="#/server/watching/now"><div class="grow"><div class="t">${esc(s.UserName || "Someone")} · ${esc(title)}</div><div class="s">${esc([s.DeviceName, s.PlayState && s.PlayState.IsPaused ? "paused" : "", leftWords(s)].filter(Boolean).join(" · "))}</div></div></a>`;
+      }).join("");
+      const logRows = ((log && log.Items) || []).slice(0, 4).map((e) => `<div class="item"><div class="grow"><div class="t">${esc(e.Name)}</div><div class="s">${esc(when(e.Date))}</div></div></div>`).join("");
+      html += `<div class="srv-two"><div><h3 class="srv-rowname">Watching now</h3><div class="list">${nowRows || `<div class="empty">Nobody is watching right now.</div>`}</div></div>
+        <div><h3 class="srv-rowname">Latest</h3><div class="list">${logRows || `<div class="empty">Nothing yet.</div>`}</div></div></div>`;
       // Test drive (Batch list 1, E1; replaced the "Try these" list): one new thing at a time, Works / Not right / Skip
       if (tryCard && (tryCard.rows || []).length) html += `<section class="srv-card" id="tryCard" style="margin:16px 0"><h3>Test drive${tryCard.count ? ` <span class="cnt">${tryCard.count}</span>` : ""}</h3><div class="s dim" style="margin:-4px 0 4px">${esc(tryCard.intro || "")}</div>${cardHtml("try", tryCard)}</section>`;
       // Fix list for Claude (E2): Send to Claude opens a ready-made GitHub note
@@ -363,6 +428,13 @@ PAGES.overview = (el) => {
   };
   el.onclick = async (e) => {
     const r = e.target.closest("[data-rq]"), d = e.target.closest("[data-replace]"), sg = e.target.closest("[data-sign]"), hbq = e.target.closest("[data-hb]");
+    const qk = e.target.closest("[data-quick]");
+    if (qk && qk.dataset.quick === "scan") { busy(qk, async () => { await jf("POST", "/Library/Refresh"); return "Scanning every library. New things show up as they're found."; }); return; }
+    if (qk) {
+      if (!await B.ask("Restart Jellyfin now? Everyone watching is cut off for about a minute.")) return;
+      busy(qk, async () => { await jf("POST", "/System/Restart"); return "Jellyfin is restarting. Give it a minute."; });
+      return;
+    }
     if (hbq) {
       const yes = !!hbq.dataset.yes;
       B.busy(hbq, async () => {
@@ -1301,6 +1373,32 @@ async function messagePeople(ids, text) {
   return live ? `Popped up on ${live} screen${live === 1 ? "" : "s"} now. Anyone else sees it the next time they open Glowfin.` : "Saved. They'll see it the next time they open Glowfin.";
 }
 
+// Who is on which Glowfin version, most behind first (the Versions page and the dot beside it in the list)
+function versionRows(devs, rel) {
+  const latest = verParts(rel && rel.name);
+  const known = [];
+  String((rel && rel.body) || "").replace(/<!-- app-change:([^|]+)\|/g, (_, v) => { const p = verParts(v); if (p && !known.some((k) => !verCmp(k, p))) known.push(p); return ""; });
+  if (latest && !known.some((k) => !verCmp(k, latest))) known.push(latest);
+  const oldest = known.reduce((a, b) => (a && verCmp(a, b) < 0 ? a : b), null);
+  const seen = new Set();
+  return (((devs && devs.Items) || devs || []))
+    .filter((d) => { const id = String(d.Id || ""); return (id.startsWith("benflix-") || /^(benflix|glowfin)$/i.test(d.AppName || "")) && !id.startsWith("benflix-web-"); })
+    .filter((d) => { const k = d.Id + "|" + d.LastUserId; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map((d) => {
+      const v = verParts(d.AppVersion);
+      let behind = null, plus = false;
+      if (v && latest) {
+        behind = verCmp(latest, v) <= 0 ? 0 : Math.max(1, known.filter((k) => verCmp(k, v) > 0).length);
+        plus = behind > 0 && !!oldest && verCmp(v, oldest) < 0;
+      }
+      return { id: d.LastUserId, user: d.LastUserName || "Someone", device: d.CustomName || d.Name || "A device", version: d.AppVersion, seen: d.DateLastActivity, behind, plus };
+    })
+    .sort((a, b) => (b.behind || 0) - (a.behind || 0) || new Date(b.seen || 0) - new Date(a.seen || 0));
+}
+const oldVersions = async () => {
+  const [devs, rel] = await Promise.all([jf("GET", "/Devices"), B.release().catch(() => null)]);
+  return versionRows(devs, rel).filter((r) => r.behind > 0).length;
+};
 PAGES.versions = (el) => {
   el.innerHTML = `<h2>Glowfin versions</h2><p class="sub">The Glowfin version on each TV and phone the last time it connected. Message anyone who's out of date, or everyone after a big change.</p><div id="vr">${loading()}</div>`;
   let rows = [];
@@ -1312,24 +1410,7 @@ PAGES.versions = (el) => {
       ]);
       if (current !== "versions") return;
       const latest = verParts(rel && rel.name);
-      const known = [];
-      String((rel && rel.body) || "").replace(/<!-- app-change:([^|]+)\|/g, (_, v) => { const p = verParts(v); if (p && !known.some((k) => !verCmp(k, p))) known.push(p); return ""; });
-      if (latest && !known.some((k) => !verCmp(k, latest))) known.push(latest);
-      const oldest = known.reduce((a, b) => (a && verCmp(a, b) < 0 ? a : b), null);
-      const seen = new Set();
-      rows = (((devs && devs.Items) || devs || []))
-        .filter((d) => { const id = String(d.Id || ""); return (id.startsWith("benflix-") || /^(benflix|glowfin)$/i.test(d.AppName || "")) && !id.startsWith("benflix-web-"); })
-        .filter((d) => { const k = d.Id + "|" + d.LastUserId; if (seen.has(k)) return false; seen.add(k); return true; })
-        .map((d) => {
-          const v = verParts(d.AppVersion);
-          let behind = null, plus = false;
-          if (v && latest) {
-            behind = verCmp(latest, v) <= 0 ? 0 : Math.max(1, known.filter((k) => verCmp(k, v) > 0).length);
-            plus = behind > 0 && !!oldest && verCmp(v, oldest) < 0;
-          }
-          return { id: d.LastUserId, user: d.LastUserName || "Someone", device: d.CustomName || d.Name || "A device", version: d.AppVersion, seen: d.DateLastActivity, behind, plus };
-        })
-        .sort((a, b) => (b.behind || 0) - (a.behind || 0) || new Date(b.seen || 0) - new Date(a.seen || 0));
+      rows = versionRows(devs, rel);
       const old = rows.filter((r) => r.behind > 0);
       const behindText = (r) => r.behind == null ? "Can't tell if it's up to date" : !r.behind ? "Up to date" : `${r.behind}${r.plus ? "+" : ""} update${r.behind === 1 && !r.plus ? "" : "s"} behind`;
       const dot = (r) => r.behind == null ? "off" : !r.behind ? "" : (r.behind >= 10 || r.plus) ? "bad" : "warn";

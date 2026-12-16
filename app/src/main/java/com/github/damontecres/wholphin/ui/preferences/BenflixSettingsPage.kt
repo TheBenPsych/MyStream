@@ -293,11 +293,15 @@ fun BenflixSettingsPage(
     }
 }
 
-/** Approved ss-family: the "Find a setting" box at the top of the list (for Ben it also finds Server tools) */
+/**
+ * Approved ss-family: the "Find a setting" box at the top of the list (for Ben it also finds Server tools).
+ * The Server page uses it too, with its own [hint] ("Find a tool").
+ */
 @Composable
-private fun FindBox(
+internal fun FindBox(
     query: String,
     onClick: () -> Unit,
+    hint: String? = null,
 ) {
     val shape = BenflixShapes.Pill
     androidx.tv.material3.Surface(
@@ -337,7 +341,7 @@ private fun FindBox(
             Icon(imageVector = BenflixIcon.SEARCH.vector, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                text = query.ifBlank { stringResource(R.string.benflix_settings_search) },
+                text = query.ifBlank { hint ?: stringResource(R.string.benflix_settings_search) },
                 fontSize = 15.sp,
                 color = if (query.isBlank()) Glowfin.Dim else Glowfin.Text,
                 maxLines = 1,

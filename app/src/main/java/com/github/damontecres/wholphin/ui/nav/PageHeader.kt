@@ -127,6 +127,9 @@ fun BenflixPageHeader(
             // Glowfin new look: Movies, Shows and Anime put their see-through tab pills in this row instead of the name
             if (it is HeaderStart.Title && destination.tabsInHeader()) {
                 HeaderStart.Empty
+            } else if (it is HeaderStart.Title && !showBack && destination is Destination.ServerStatus) {
+                // TV: the Server page's own list says "Server" on top, like Settings
+                HeaderStart.Empty
             } else if (it is HeaderStart.Back && !showBack) {
                 HeaderStart.Empty
             } else {
