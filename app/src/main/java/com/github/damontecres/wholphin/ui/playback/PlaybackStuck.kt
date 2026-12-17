@@ -200,6 +200,9 @@ internal fun PlaybackViewModel.watchForStuckPlayer(): Job =
             val stack = playbackThreadStack(exo)
             decoderLooks = if (inDecoder(stack)) decoderLooks + 1 else 0
             val live = playback.item.type == BaseItemKind.TV_CHANNEL
+            // Glowfin (Ben 2026-12-17): loading on and on in the last seconds (Tower stuck on a damaged end) finishes
+            // the video. Before, a converted copy stuck there loaded for ever on a black screen
+            if (now - loadingSince >= NEAR_END_STUCK_MS && finishNearEndInstead("Kept loading")) return@launch
             val converted = playback.playMethod == PlayMethod.TRANSCODE
             val driveWaking = playbackPrep?.isWaking(playback.item.id) == true
             if (saidWhyAt != loadingSince && state.value.notice == null) {

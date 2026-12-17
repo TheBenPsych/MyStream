@@ -1430,6 +1430,16 @@ class PlaybackViewModel
             trackBuffering(playbackState)
             if (playbackState == Player.STATE_ENDED) {
                 Timber.v("Playback state is STATE_ENDED")
+                onVideoFinished()
+            }
+        }
+
+        /**
+         * The video is over: Up next, the next one in the watch order, or back to the page. Also called when a
+         * damaged last bit of a file can't be played (see [finishNearEndInstead]), so the episode still finishes.
+         */
+        internal fun onVideoFinished() {
+            run {
                 viewModelScope.launchIO { forgetTracksWhenFinished() }
                 viewModelScope.launchDefault {
                     when (val nextItem = state.value.nextItem()) {
@@ -2264,7 +2274,7 @@ class PlaybackViewModel
          * Benflix: when someone moves on to the next episode (Next during the credits, or
          * autoplay), the one they were watching counts as watched, so it leaves Continue watching
          */
-        private suspend fun markLeavingEpisodeWatched() {
+        internal suspend fun markLeavingEpisodeWatched() {
             if (!this::currentItem.isInitialized) return
             val leaving = currentItem as? PlaylistItem.Media ?: return
             if (leaving.item.type != BaseItemKind.EPISODE) return
@@ -2415,6 +2425,9 @@ class PlaybackViewModel
                 fallBackFromAutoMpv()
                 return
             }
+            // Glowfin (Ben 2026-12-17, One Pace S19 E18): a broken last few seconds finish the video, instead of
+            // Tower repackaging and converting the same broken bit and getting stuck on it
+            if (finishNearEndInstead("Playback error ${error.errorCodeName}")) return
             viewModelScope.launch(WholphinDispatchers.Main + ExceptionHandler()) {
                 state.value.currentPlayback?.let {
                     val itemNow = it.item.id
