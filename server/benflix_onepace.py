@@ -1266,6 +1266,62 @@ def undo_last():
     return f"Put back {back} file(s) where they were before the last Sort." + (f" Couldn't put back: {'; '.join(problems[:5])}" if problems else "")
 
 
+def bad_copy(arc, num):
+    """Player > Fix a problem > This copy is bad, for a One Pace episode (Ben 2026-12-17, S19 E18 showed coloured
+    blocks and froze in its last 25 seconds). Sonarr doesn't know One Pace, so this does it: checks the file against
+    One Pace's official release, and when it differs (damaged on Tower), moves it to Replaced and asks qBittorrent
+    for a fresh copy. Torrents are checked piece by piece, so a file that already matches the release exactly would
+    only download the same bytes again: then nothing is deleted and the answer says so. -> message"""
+    try:
+        arc, num = int(arc), int(num)
+    except (TypeError, ValueError):
+        return "Which One Pace episode?"
+    key = _key(arc, num)
+    path = _have().get(key)
+    if not path:
+        return "This One Pace episode isn't on Tower any more. Get it from the One Pace card (Server > Tools > Library)."
+    data = _load_data()
+    a = data["arcs"].get(arc) or {}
+    ep = next((e for e in a.get("episodes") or [] if str(e.get("episode")) == str(num)), None) or {}
+    std, ext = str(ep.get("standard") or "").upper(), str(ep.get("extended") or "").upper()
+    with _lock:
+        mine = dict((_state.get("files") or {}).get(key) or {})
+    extended = bool(mine.get("extended")) if mine else " (Extended)" in os.path.basename(path)
+    label = f"{a.get('title') or 'Arc ' + str(arc)} {num}"
+    try:
+        crc = _file_crc(path)
+    except OSError as e:
+        crc = None
+        log(f"bad copy: couldn't read {os.path.basename(path)} ({e})")
+    if crc and crc in {c for c in (std, ext) if c}:
+        log(f"bad copy: {label} matches the official release ({crc}), kept")
+        return (f"This copy of {label} is exactly One Pace's own release (checked), so a new download would be the same "
+                "file. The glitch is in that release or in the TV. Ben got a note.")
+    want = _want(data, arc, num, ext if extended and ext else "", std)
+    if not get or not want:
+        return f"Tower can't download {label} by itself. Get it from onepace.net and drop it in Media/One Pace Drop."
+    with _lock:
+        if _status["busy"]:
+            return "One Pace is being sorted right now. Try again in a minute."
+    _retire(path)
+    with _lock:
+        (_state.get("files") or {}).pop(key, None)
+    _save()
+    try:
+        _tell_jellyfin()
+    except Exception as _qe:  # noqa: BLE001
+        _quiet.noted("onepace:bad_copy", _qe)
+    try:
+        with _lock:
+            st = _state
+        started = get.start_downloads([want], st, _save)
+    except get.GetError as e:
+        return f"Moved the bad copy of {label} to Replaced, but couldn't start the new download: {e}"
+    log(f"bad copy: {label} ({crc or 'unread'}) moved to Replaced, fresh copy asked for")
+    return (f"Tower moved the bad copy of {label} aside and is downloading a fresh one. {started} "
+            "(Server > Tools > Library > One Pace).")
+
+
 def card_do(do):
     if do == "undo":
         with _lock:

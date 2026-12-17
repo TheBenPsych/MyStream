@@ -1985,10 +1985,19 @@ class Handler(BaseHTTPRequestHandler):
                 item_id = str(self.read_json().get("id") or "")
                 if not re.fullmatch(r"[0-9a-fA-F-]{32,36}", item_id):
                     raise HelperError(400, "Which movie or episode?")
-                status, raw, _ = jellyfin_call("GET", f"/Users/{user_id}/Items/{item_id}?Fields=ProviderIds", token)
+                status, raw, _ = jellyfin_call("GET", f"/Users/{user_id}/Items/{item_id}?Fields=ProviderIds,Path", token)
                 if status != 200:
                     raise HelperError(404, "That isn't on Glowfin any more.")
                 item = json.loads(raw or b"{}")
+                # One Pace isn't in Sonarr: its own sorter fetches a fresh copy (Ben 2026-12-17)
+                if (
+                    item.get("Type") == "Episode"
+                    and onepace is not None
+                    and (item.get("SeriesName") == "One Pace" or "/One Pace/" in str(item.get("Path") or ""))
+                ):
+                    _names_who = _names.get(user_id, "") or user_id
+                    print(f"bad copy: {_names_who} asked for a new One Pace copy", flush=True)
+                    return self.send(200, {"message": onepace.bad_copy(item.get("ParentIndexNumber"), item.get("IndexNumber"))})
                 info = {"type": item.get("Type"), "tmdb": (item.get("ProviderIds") or {}).get("Tmdb"), "name": item.get("Name")}
                 if item.get("Type") == "Episode":
                     info.update({"season": item.get("ParentIndexNumber"), "episode": item.get("IndexNumber"), "name": item.get("SeriesName")})
