@@ -969,9 +969,16 @@ B.yoursTab = async (nav) => {
 // ---------- Manage (Ben only, 2026-11-21): every request from everyone, sorted by what needs doing ----------
 // Five boxes (Needs you, On its way, Stuck, Ready, Said no) pick the list below. Filters by person and by kind,
 // tick several to answer at once, Stop on anything that already had a yes, Changed my mind on anything Ben said no to.
-const MG_LANES = [["needs", "Needs you", "Say yes or no"], ["way", "On its way", "Tower is getting these"], ["stuck", "Stuck", "Looking for 5 days or more"], ["ready", "Ready", "Arrived"], ["no", "Said no", "You turned these down"]];
+// Ben 2026-12-17: a sixth box, Auto-yes, lists every request Tower said yes to by itself, newest first, so he can check them
+const MG_LANES = [["needs", "Needs you", "Say yes or no"], ["way", "On its way", "Tower is getting these"], ["stuck", "Stuck", "Looking for 5 days or more"], ["ready", "Ready", "Arrived"], ["no", "Said no", "You turned these down"], ["auto", "Auto-yes", "Tower said yes for you"]];
 const MG_KINDS = ["Movies", "Shows", "Anime", "Music", "Books"];
 const MG_STUCK_DAYS = 5;
+const mgTime = (at) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const mgDay = (at) => {
+  const d = new Date(at), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
+  const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  return same(d, t) ? "Today" : same(d, y) ? "Yesterday" : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" });
+};
 const mgAgo = (at) => {
   if (!at) return "";
   const d = Math.floor((Date.now() - at) / 86400000);
@@ -1016,10 +1023,11 @@ B.manageTab = async (nav) => {
   const saveReason = (key, reason) => (reason ? B.call("POST", "api/asks/reason", { key, reason }).then(() => { B.reasons[key] = reason; }).catch(() => {}) : null);
   const load = async () => {
     const me = await B.seerrMe();
-    const [sr, mus, bks] = await Promise.all([
+    const [sr, mus, bks, auto] = await Promise.all([
       me && me.active ? seerr(`/request?take=100&skip=0&sort=added`).catch(() => null) : null,
       B.call("GET", "api/music/status").catch(() => null),
       B.call("GET", "api/books/requests").catch(() => null),
+      B.call("GET", "api/asks/auto").catch(() => null),
     ]);
     const [named] = await Promise.all([B.seerrNamed(sr), B.loadReasons()]);
     const out = [];
@@ -1065,6 +1073,23 @@ B.manageTab = async (nav) => {
       (bks.waiting || []).forEach((r) => add(r, true));
       [].concat(bks.mine || [], bks.others || []).forEach((r) => add(r, false));
     }
+    // Auto-yes: Tower's own log of what it said yes to. Each line shows where that request is now when it's still in
+    // Seerr's list, and the same request in the other boxes gets a small Auto-yes mark.
+    ((auto && auto.items) || []).forEach((a) => {
+      if (!a || !a.id || !a.at) return;
+      const base = out.find((r) => r.key === "seerr:" + a.id);
+      const at = a.at * 1000, seasons = a.seasons || [];
+      if (base) base.auto = at;
+      out.push(Object.assign({}, base || {}, {
+        key: "auto:" + a.id, src: "seerr", id: a.id, lane: "auto", autoAt: at, base: base ? base.lane : "",
+        title: (base && base.title) || a.title || "Name not found",
+        who: (base && base.who) || a.who || "Someone",
+        kind: base ? base.kind : a.anime ? "Anime" : a.type === "movie" ? "Movies" : "Shows",
+        what: base ? base.what : a.type === "movie" ? "Movie" : seasons.length === 1 ? "Season " + seasons[0] : seasons.length ? seasons.length + " seasons" : "Show",
+        cover: (base && base.cover) || (a.poster ? tmdbImg(a.poster, "w185") : ""), type: a.type, tmdb: a.tmdb,
+        pill: base ? base.pill : { k: "auto", w: "Auto-yes" }, said: true, why: "",
+      }));
+    });
     all = out;
     Array.from(ticks).forEach((k) => { if (!all.some((r) => r.key === k && r.lane === "needs")) ticks.delete(k); });
   };
@@ -1075,11 +1100,12 @@ B.manageTab = async (nav) => {
     if (r.lane === "way") return `<button class="btn small mg-no" data-mg="stop">Stop</button>${open}`;
     if (r.lane === "stuck") return `${r.src !== "music" || r.retry ? `<button class="btn small white" data-mg="again">Look again</button>` : ""}<button class="btn small mg-no" data-mg="stop">Stop</button>${open}`;
     if (r.lane === "no") return `${r.src === "seerr" ? `<button class="btn small" data-mg="undo">Changed my mind</button>` : ""}${open}`;
+    if (r.lane === "auto") return `${r.base === "way" || r.base === "stuck" ? `<button class="btn small mg-no" data-mg="stop">Stop</button>` : ""}${open}`;
     return open;
   };
   const line = (r) => `<div class="item" data-key="${esc(r.key)}">${picking && r.lane === "needs" ? `<button class="mg-tick ${ticks.has(r.key) ? "on" : ""}" data-mg="tick" role="checkbox" aria-checked="${ticks.has(r.key)}" aria-label="Pick ${esc(r.title)}">${ticks.has(r.key) ? "✓" : ""}</button>` : ""}
     <div class="rqthumb ${r.square ? "sq" : ""}" style="${r.cover ? `background-image:url('${esc(r.cover)}')` : ""}"></div>
-    <div class="grow"><div class="t">${esc(r.title)}</div><div class="mg-meta">${B.picHtml({ name: r.who })}<b>${esc(r.who)}</b><span>${esc([r.what, mgAgo(r.at)].filter(Boolean).map((x) => "· " + x).join(" "))}</span>${B.rqPillHtml(r.pill)}</div>
+    <div class="grow"><div class="t">${esc(r.title)}</div><div class="mg-meta">${B.picHtml({ name: r.who })}<b>${esc(r.who)}</b><span>${esc([r.what, r.autoAt ? "" : mgAgo(r.at)].filter(Boolean).map((x) => "· " + x).join(" "))}</span>${r.autoAt ? `<span class="mg-when">· Tower said yes ${esc(mgTime(r.autoAt))}</span>` : ""}${B.rqPillHtml(r.pill)}${r.auto && lane !== "auto" ? B.rqPillHtml({ k: "auto", w: "Auto-yes" }) : ""}</div>
     ${r.why || holds[r.key] ? `<div class="mg-why">${esc(r.why || holds[r.key])}</div>` : ""}</div>
     <div class="acts">${acts(r)}</div></div>`;
   // Glowfin new look (Ben approved 2026-11-22): the request you're on fills the right side with its art, who asked
@@ -1089,10 +1115,11 @@ B.manageTab = async (nav) => {
     const box = $("#mgSide");
     if (!box) return;
     if (!r) { box.innerHTML = ""; return; }
-    const tagK = { needs: "wt", way: "ow", stuck: "bad", ready: "ok", no: "bad" }[r.lane];
-    const tagW = r.lane === "needs" ? `${r.who} ${mgAgo(r.at) || "asked"}` : r.pill ? r.pill.w : "";
+    const tagK = r.autoAt || r.auto ? "auto" : { needs: "wt", way: "ow", stuck: "bad", ready: "ok", no: "bad" }[r.lane];
+    const autoAt = r.autoAt || r.auto;
+    const tagW = autoAt ? `Auto-yes · ${mgDay(autoAt)} ${mgTime(autoAt)}` : r.lane === "needs" ? `${r.who} ${mgAgo(r.at) || "asked"}` : r.pill ? r.pill.w : "";
     const why = r.why || holds[r.key] || (r.lane === "stuck" && r.src === "seerr" ? "Why: no copies found yet. Tower keeps looking." : "");
-    const whoLine = r.lane === "needs" ? "" : [r.who + " " + (mgAgo(r.at) || "asked"), r.said ? "you said yes" : ""].filter(Boolean).join(" · ");
+    const whoLine = r.lane === "needs" ? "" : [r.who + " " + (mgAgo(r.at) || "asked"), autoAt ? "Tower said yes for you" : r.said ? "you said yes" : "", r.lane === "auto" && r.pill ? "now " + r.pill.w : ""].filter(Boolean).join(" · ");
     box.innerHTML = `<div class="mg-art" style="${r.art || r.cover ? `background-image:url('${esc(r.art || r.cover)}')` : ""}"></div>
       <h2>${esc(r.title)}</h2><p class="mg-facts">${esc([r.what, r.year].filter(Boolean).join(" · "))}</p>
       <span class="rqtag ${tagK}">${esc(tagW)}</span>${why ? `<p class="mg-sidewhy">${esc(why.startsWith("Why") ? why : "Why: " + why)}</p>` : ""}
@@ -1100,6 +1127,7 @@ B.manageTab = async (nav) => {
   };
   const draw = () => {
     const vis = shown(), list = vis.filter((r) => r.lane === lane);
+    if (lane === "auto") list.sort((a, b) => b.autoAt - a.autoAt);
     const people = Array.from(new Set(all.map((r) => r.who))).sort((a, b) => a.localeCompare(b));
     const openOf = (n) => all.filter((r) => r.who === n && (r.lane === "needs" || r.lane === "way" || r.lane === "stuck")).length;
     const kinds = MG_KINDS.filter((k) => all.some((r) => r.kind === k));
@@ -1107,12 +1135,12 @@ B.manageTab = async (nav) => {
     const bulk = lane !== "needs" || needs.length < 2 ? ""
       : picking ? `<div class="mg-bulk"><span>${ticks.size} picked</span><span class="sp"></span><button class="btn small white" data-mg="yesall" ${ticks.size ? "" : "disabled"}>Yes to ${ticks.size || "…"}</button><button class="btn small mg-no" data-mg="noall" ${ticks.size ? "" : "disabled"}>No to ${ticks.size || "…"}</button><button class="btn small" data-mg="pickall">Pick all</button><button class="btn small" data-mg="pickoff">Done picking</button></div>`
         : `<div class="mg-bar"><button class="btn small" data-mg="everyyes">Yes to all ${needs.length}</button><button class="btn small" data-mg="pickon">Pick several</button></div>`;
-    const empty = { needs: "Nobody is waiting on you right now.", way: "Nothing is on its way right now.", stuck: "Nothing is stuck. Good.", ready: "Nothing has arrived yet.", no: "You haven't said no to anything." }[lane];
+    const empty = { needs: "Nobody is waiting on you right now.", way: "Nothing is on its way right now.", stuck: "Nothing is stuck. Good.", ready: "Nothing has arrived yet.", no: "You haven't said no to anything.", auto: "Tower hasn't said yes to anything for you yet. Switch it on for someone with Auto-yes ›." }[lane];
     rows.innerHTML = `<div class="wrap"><div class="mg-tiles">${MG_LANES.map(([k, t, sub]) => `<button class="mg-tile ${k} ${k === lane ? "on" : ""}" data-lane="${k}" aria-pressed="${k === lane}"><b>${vis.filter((r) => r.lane === k).length}</b><span>${t}</span><small>${sub}</small></button>`).join("")}</div>
       <div class="mg-bar mg-filters"><button class="mg-face all ${who ? "" : "on"}" data-who="">Everyone</button>${people.map((n) => `<button class="mg-face ${who === n ? "on" : ""}" data-who="${esc(n)}">${B.picHtml({ name: n })}${esc(n)} <i>${openOf(n)}</i></button>`).join("")}
         ${kinds.length > 1 ? `<span class="mg-sep"></span><button class="chip ${kind ? "" : "on"}" data-kind="">All</button>${kinds.map((k) => `<button class="chip ${kind === k ? "on" : ""}" data-kind="${k}">${k}</button>`).join("")}` : ""}
         <span class="sp"></span><button class="chip" data-autoyes>Auto-yes ›</button></div>
-      ${bulk}<div class="mg-split"><div class="list mg-list">${list.map(line).join("") || `<div class="item"><div class="grow dim">${esc(who || kind ? "Nothing here with these filters." : empty)}</div></div>`}</div><aside class="mg-side" id="mgSide"></aside></div></div>`;
+      ${bulk}<div class="mg-split"><div class="list mg-list">${(lane === "auto" ? list.map((r, i) => (i === 0 || mgDay(r.autoAt) !== mgDay(list[i - 1].autoAt) ? `<div class="mg-day">${esc(mgDay(r.autoAt))}</div>` : "") + line(r)) : list.map(line)).join("") || `<div class="item"><div class="grow dim">${esc(who || kind ? "Nothing here with these filters." : empty)}</div></div>`}</div><aside class="mg-side" id="mgSide"></aside></div></div>`;
     side(list.find((r) => r.key === onKey) || list[0]);
     // Stuck rows say why (Radarr / Sonarr, at home only); the line arrives a moment after the row
     if (lane === "stuck") list.filter((r) => r.src === "seerr" && r.tmdb && !(r.key in holds)).slice(0, 12).forEach((r) => {

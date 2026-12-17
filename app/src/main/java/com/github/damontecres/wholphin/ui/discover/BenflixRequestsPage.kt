@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -2826,6 +2827,9 @@ private fun RequestList(
     val manage = !mineOnly && viewModel.isAdmin
     val manageVm: ManageViewModel = hiltViewModel()
     val holds by manageVm.holds.collectAsState()
+    val autoLog by manageVm.auto.collectAsState()
+    LaunchedEffect(manage, all) { if (manage) manageVm.loadAuto() }
+    val autoAt = remember(autoLog) { autoLog.associate { it.id to it.at } }
     var lane by rememberSaveable { mutableStateOf(ManageLane.NEEDS) }
     var who by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
@@ -2987,8 +2991,21 @@ private fun RequestList(
     // Glowfin new look (Ben approved 2026-11-22): on a TV the request you're on fills the right side
     var focusKey by remember { mutableStateOf<String?>(null) }
     val declineReasons by DeclineWhy.reasons.collectAsState()
-    val laneRows = if (manage) boardEntries.filter { it.manageLane(it.isNotFound()) == lane } else emptyList()
+    val laneRows =
+        when {
+            !manage -> emptyList()
+            lane == ManageLane.AUTO -> boardEntries.filter { it.request.id in autoAt }.sortedByDescending { autoAt[it.request.id] }
+            else -> boardEntries.filter { it.manageLane(it.isNotFound()) == lane }
+        }
     val laneLines = if (manage) boardLines.filter { it.manageLane() == lane } else emptyList()
+    // Auto-yes lines whose request has left the list the app loaded: shown from Tower's own log
+    val autoOnly =
+        if (manage) {
+            val loaded = list.orEmpty().mapNotNull { it.request.id }.toSet()
+            autoLog.filter { it.id !in loaded && (who == null || it.who == who) && (kind == null || it.kind == kind) }
+        } else {
+            emptyList()
+        }
     val shown =
         if (!manage || !isTv) {
             null
@@ -2998,7 +3015,8 @@ private fun RequestList(
             val entry = onRow.takeIf { onLine == null }
             if (entry != null) {
                 entry.manageShown(
-                    lane = lane,
+                    lane = if (lane == ManageLane.AUTO) entry.manageLane(entry.isNotFound()) else lane,
+                    autoAt = autoAt[entry.request.id],
                     cantFind = if (entry.available) null else entry.cantFindKey()?.let { cantFind[it] },
                     hold =
                         entry.request.media
@@ -3053,8 +3071,12 @@ private fun RequestList(
                 item(key = "manage-tiles") {
                     val counts =
                         ManageLane.entries.associateWith { l ->
-                            boardEntries.count { it.manageLane(it.isNotFound()) == l } + boardLines.count { it.manageLane() == l } +
-                                if (l == ManageLane.STUCK && who == null && kind == null) extras.size else 0
+                            if (l == ManageLane.AUTO) {
+                                boardEntries.count { it.request.id in autoAt } + autoOnly.size
+                            } else {
+                                boardEntries.count { it.manageLane(it.isNotFound()) == l } + boardLines.count { it.manageLane() == l } +
+                                    if (l == ManageLane.STUCK && who == null && kind == null) extras.size else 0
+                            }
                         }
                     ManageTiles(
                         counts = counts,
@@ -3162,7 +3184,7 @@ private fun RequestList(
                     }
                     // "Couldn't find it" cards whose request Seerr has dropped stay here for good
                     val oldCards = if (lane == ManageLane.STUCK && who == null && kind == null) extras else emptyList()
-                    if (rows.isEmpty() && lines.isEmpty() && oldCards.isEmpty()) {
+                    if (rows.isEmpty() && lines.isEmpty() && oldCards.isEmpty() && (lane != ManageLane.AUTO || autoOnly.isEmpty())) {
                         item(key = "manage-empty") {
                             Text(
                                 text = if (who != null || kind != null) "Nothing here with these filters." else lane.empty,
@@ -3172,92 +3194,110 @@ private fun RequestList(
                             )
                         }
                     }
-                    items(rows, key = { "manage-${it.request.id ?: it.hashCode()}" }) { entry ->
-                        val tickKey = "seerr-${entry.request.id}"
-                        val notFound = if (entry.available) null else entry.cantFindKey()?.let { cantFind[it] }
-                        val approved = !entry.available && entry.status == RequestStatus.APPROVED
-                        val tmdb = entry.request.media?.tmdbId
-                        val holdKind = if (entry.item?.type == SeerrItemType.MOVIE) "movie" else "tv"
-                        val requestId = entry.request.id
-                        val changedMind: (() -> Unit)? =
-                            if (entry.status == RequestStatus.DECLINED && requestId != null) {
-                                ({ manageVm.undo(requestId) { viewModel.loadRequests(mineOnly) } })
-                            } else {
-                                null
+                    itemsIndexed(rows, key = { _, it -> "manage-${it.request.id ?: it.hashCode()}" }) { index, entry ->
+                        Column {
+                            val tickKey = "seerr-${entry.request.id}"
+                            val saidAt = autoAt[entry.request.id]
+                            if (lane == ManageLane.AUTO && saidAt != null) {
+                                val before = rows.getOrNull(index - 1)?.let { autoAt[it.request.id] }
+                                if (before == null || autoYesDay(before) != autoYesDay(saidAt)) AutoYesDayLine(saidAt)
                             }
-                        if (lane == ManageLane.STUCK && approved && tmdb != null) {
-                            LaunchedEffect(tmdb) { manageVm.loadHold(holdKind, tmdb) }
+                            val notFound = if (entry.available) null else entry.cantFindKey()?.let { cantFind[it] }
+                            val approved = !entry.available && entry.status == RequestStatus.APPROVED
+                            val tmdb = entry.request.media?.tmdbId
+                            val holdKind = if (entry.item?.type == SeerrItemType.MOVIE) "movie" else "tv"
+                            val requestId = entry.request.id
+                            val changedMind: (() -> Unit)? =
+                                if (entry.status == RequestStatus.DECLINED && requestId != null) {
+                                    ({ manageVm.undo(requestId) { viewModel.loadRequests(mineOnly) } })
+                                } else {
+                                    null
+                                }
+                            if (lane == ManageLane.STUCK && approved && tmdb != null) {
+                                LaunchedEffect(tmdb) { manageVm.loadHold(holdKind, tmdb) }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier =
+                                    Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .onFocusChanged { if (it.hasFocus) focusKey = tickKey },
+                            ) {
+                                if (picking && entry.status == RequestStatus.PENDING) {
+                                    ManageTick(on = tickKey in ticks, onClick = {
+                                        ticks =
+                                            if (tickKey in
+                                                ticks
+                                            ) {
+                                                ticks - tickKey
+                                            } else {
+                                                ticks + tickKey
+                                            }
+                                    })
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    RequestRow(
+                                        entry = entry,
+                                        lookYourself = false,
+                                        showWho = true,
+                                        canAnswer = entry.status == RequestStatus.PENDING && !entry.available,
+                                        onOpen = { entry.item?.let { viewModel.navigationManager.navigateTo(it.destination) } },
+                                        onAnswer = { viewModel.answer(entry, it) },
+                                        cantFind = notFound,
+                                        isAdminList = true,
+                                        onCantFind =
+                                            if (lane == ManageLane.STUCK && approved &&
+                                                notFound == null
+                                            ) {
+                                                ({ cantFindFor = entry })
+                                            } else {
+                                                null
+                                            },
+                                        onUndoCantFind =
+                                            if (!entry.available && notFound != null) {
+                                                (
+                                                    {
+                                                        viewModel.undoCantFind(
+                                                            entry,
+                                                        )
+                                                    }
+                                                )
+                                            } else {
+                                                null
+                                            },
+                                        holdLine =
+                                            if (lane == ManageLane.STUCK &&
+                                                tmdb != null
+                                            ) {
+                                                holds["$holdKind:$tmdb"]?.takeIf { it.isNotBlank() }
+                                            } else {
+                                                null
+                                            },
+                                        onLookAgain =
+                                            if (lane == ManageLane.STUCK && approved &&
+                                                tmdb != null
+                                            ) {
+                                                ({ manageVm.again(holdKind, tmdb) })
+                                            } else {
+                                                null
+                                            },
+                                        onStop = if (approved) ({ stopFor = entry }) else null,
+                                        onChangedMind = changedMind,
+                                        slim = isTv,
+                                    )
+                                }
+                            }
+                            // Ben 2026-12-17: the time Tower said yes in the Auto-yes box, a small mark in the others
+                            if (saidAt != null) AutoYesMark(saidAt, full = lane == ManageLane.AUTO)
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .onFocusChanged { if (it.hasFocus) focusKey = tickKey },
-                        ) {
-                            if (picking && entry.status == RequestStatus.PENDING) {
-                                ManageTick(on = tickKey in ticks, onClick = {
-                                    ticks =
-                                        if (tickKey in
-                                            ticks
-                                        ) {
-                                            ticks - tickKey
-                                        } else {
-                                            ticks + tickKey
-                                        }
-                                })
-                            }
-                            Box(Modifier.weight(1f)) {
-                                RequestRow(
-                                    entry = entry,
-                                    lookYourself = false,
-                                    showWho = true,
-                                    canAnswer = entry.status == RequestStatus.PENDING && !entry.available,
-                                    onOpen = { entry.item?.let { viewModel.navigationManager.navigateTo(it.destination) } },
-                                    onAnswer = { viewModel.answer(entry, it) },
-                                    cantFind = notFound,
-                                    isAdminList = true,
-                                    onCantFind =
-                                        if (lane == ManageLane.STUCK && approved &&
-                                            notFound == null
-                                        ) {
-                                            ({ cantFindFor = entry })
-                                        } else {
-                                            null
-                                        },
-                                    onUndoCantFind =
-                                        if (!entry.available && notFound != null) {
-                                            (
-                                                {
-                                                    viewModel.undoCantFind(
-                                                        entry,
-                                                    )
-                                                }
-                                            )
-                                        } else {
-                                            null
-                                        },
-                                    holdLine =
-                                        if (lane == ManageLane.STUCK &&
-                                            tmdb != null
-                                        ) {
-                                            holds["$holdKind:$tmdb"]?.takeIf { it.isNotBlank() }
-                                        } else {
-                                            null
-                                        },
-                                    onLookAgain =
-                                        if (lane == ManageLane.STUCK && approved &&
-                                            tmdb != null
-                                        ) {
-                                            ({ manageVm.again(holdKind, tmdb) })
-                                        } else {
-                                            null
-                                        },
-                                    onStop = if (approved) ({ stopFor = entry }) else null,
-                                    onChangedMind = changedMind,
-                                    slim = isTv,
-                                )
+                    }
+                    if (lane == ManageLane.AUTO) {
+                        itemsIndexed(autoOnly, key = { _, it -> "manage-auto-${it.id}" }) { index, a ->
+                            val before = autoOnly.getOrNull(index - 1)?.at ?: rows.lastOrNull()?.let { autoAt[it.request.id] }
+                            Column {
+                                if (before == null || autoYesDay(before) != autoYesDay(a.at)) AutoYesDayLine(a.at)
+                                AutoYesOnlyRow(a)
                             }
                         }
                     }
@@ -3710,6 +3750,7 @@ private val SLIM_ROW = Color(0x6B0B0D1A)
 /** What the TV Manage board's right side says about a movie or show request */
 internal fun RequestEntry.manageShown(
     lane: ManageLane,
+    autoAt: Long? = null,
     cantFind: CantFindEntry?,
     hold: String?,
     declined: String?,
@@ -3723,6 +3764,7 @@ internal fun RequestEntry.manageShown(
             ManageLane.STUCK -> RqTag(RqTagKind.PROBLEM, if (cantFind != null) "Couldn't find it" else "Stuck $days days")
             ManageLane.READY -> RqTag(RqTagKind.HERE, "Here now")
             ManageLane.NO -> RqTag(RqTagKind.PROBLEM, "You said no")
+            ManageLane.AUTO -> RqTag(RqTagKind.ON_WAY, "Auto-yes")
         }
     val why =
         when (lane) {
@@ -3745,7 +3787,12 @@ internal fun RequestEntry.manageShown(
         if (lane == ManageLane.NEEDS) {
             null
         } else {
-            asked + if (status == RequestStatus.APPROVED || status == RequestStatus.COMPLETED || available) " · you said yes" else ""
+            asked +
+                when {
+                    autoAt != null -> " · Tower said yes for you ${autoYesDay(autoAt)} ${autoYesTime(autoAt)}"
+                    status == RequestStatus.APPROVED || status == RequestStatus.COMPLETED || available -> " · you said yes"
+                    else -> ""
+                }
         }
     val facts =
         listOfNotNull(

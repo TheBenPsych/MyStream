@@ -2317,7 +2317,7 @@ html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px)
 .rqwho .pic.rqface { width: 26px; height: 26px; flex: none; border-radius: 50%; overflow: hidden; }
 .rqwho .pic.rqface svg { display: block; width: 100%; height: 100%; }
 /* Manage (Ben, 2026-11-21): five count boxes, person and kind filters, slim rows with the buttons that fit each row */
-.mg-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 2px 0 14px; }
+.mg-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 2px 0 14px; }
 .mg-tile { text-align: left; background: var(--pg2); border: 2px solid transparent; border-radius: var(--r-p); padding: 12px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--ink); }
 .mg-tile b { font-size: var(--fs-5); line-height: 1.05; font-weight: 800; }
 .mg-tile span { font-weight: 700; font-size: var(--fs-3); }
@@ -2325,6 +2325,13 @@ html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px)
 .mg-tile.on { border-color: var(--ink); background: var(--pg3); }
 .mg-tile:hover { background: var(--pg3); }
 .mg-tile.way b { color: #7AA7FF; } .mg-tile.stuck b { color: #F2B544; } .mg-tile.ready b { color: #5BD18B; } .mg-tile.no b { color: #FF8A8A; }
+/* Auto-yes (Ben 2026-12-17): the sixth box, its day headings, the time Tower said yes and the small mark */
+.mg-tile.auto b { color: var(--aqua); }
+.mg-day { color: var(--ink3); font-size: var(--fs-2); font-weight: 700; margin: 14px 0 6px; }
+.mg-day:first-child { margin-top: 0; }
+.mg-when { color: var(--aqua); font-weight: 600; }
+.rqpill.p-auto { color: var(--aqua); background: rgba(var(--aquargb), .16); }
+.mg-side .rqtag.auto { background: rgba(var(--aquargb), .14); border-color: rgba(var(--aquargb), .6); color: var(--ink); }
 .mg-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
 .mg-bar .sp, .mg-bulk .sp { flex: 1; }
 .mg-face { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 4px 13px 4px 4px; font-weight: 600; font-size: var(--fs-2); color: var(--ink2); background: none; white-space: nowrap; cursor: pointer; }
