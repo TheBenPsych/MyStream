@@ -640,6 +640,8 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   };
   // Real video still to come after the credits (more than 15 s), so they aren't the end of the episode
   const sceneAfter = (outro, T) => !!outro && T > 0 && outro.end < T - 15;
+  // Ben 2026-12-17 (E3): past 97% counts as watched, same as Tower sets on Jellyfin (was Jellyfin's 90%)
+  const WATCHED_AT = 0.97;
   let towerTries = 0;
   const fromTower = () => B.call("GET", `api/skips/${plain(it.Id)}`).then((r) => {
     useTower(r);
@@ -687,6 +689,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     return nextAsk;
   };
   const autoNext = settings.autoplay !== false && (isEp || autoplayCount < 3);
+  // Seconds until this episode's credits end (or the video, with no credits time or a scene after them)
+  const untilEnd = () => {
+    const T = total(), o = tidySegments(segments, T).find((s) => s.type === "Outro");
+    const end = o && !sceneAfter(o, T) && v.currentTime < o.end ? Math.min(o.end, T) : T;
+    return end - v.currentTime;
+  };
   const showUpNext = async () => {
     nextShown = true;
     const n = await findNext();
@@ -701,7 +709,9 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     // the screen (its picture, name, length, story). Watch credits brings the video back to full size.
     const mins = n.RunTimeTicks ? Math.round(n.RunTimeTicks / B.TICKS / 60) : 0;
     const ends = mins ? ` · Ends at ${B.clock(new Date(Date.now() + mins * 60000))}` : "";
-    $("#pl").classList.add("endscr");
+    // Ben 2026-12-17 (E2): an episode stays full size while it still plays (lots of anime play the ending song over
+    // the last scene, which Tower can't tell from credits). It shrinks once the video has ended.
+    if (!isEp || untilEnd() <= 0) $("#pl").classList.add("endscr");
     box.innerHTML = `<div class="endart" style="background-image:url('${B.thumb(n, 1280)}')"></div><div class="endwords">
       <div class="endhead">${n === holidayNext ? "Up next in the holiday row" : n === orderNext ? "Next in the watch order" : isEp ? "Next episode" : "Watch next"}</div>
       <div class="endname">${esc(n.Type === "Episode" ? `S${n.ParentIndexNumber} E${n.IndexNumber} · ${n.Name}` : n.Name)}</div>
@@ -711,13 +721,18 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       <div class="row"><button class="btn white" id="nPlay">${I("play")} Play now</button><button class="btn" id="nStay">Watch credits</button></div></div>`;
     $("#nPlay").onclick = () => { sessionStorage.setItem("benflix.autoplays", "0"); goNext(n); };
     $("#nStay").onclick = () => { box.classList.add("hidden"); $("#pl").classList.remove("endscr"); clearInterval(cd); upNextBack = null; };
-    let left = wait, cd = null;
+    let left = isEp ? Math.max(1, Math.ceil(untilEnd())) : wait, cd = null;
+    const cdTotal = left;
     // Bug batch 2 (P2): going back to before the credits (you skipped too far, then pressed left) closes this
     // screen and stops its countdown. Before, the countdown ran on and the next one started mid-episode.
     upNextBack = () => { upNextBack = null; clearInterval(cd); box.classList.add("hidden"); $("#pl").classList.remove("endscr"); nextShown = false; };
     if (autoNext) {
-      requestAnimationFrame(() => { const b = $("#cdBar"); if (b) { b.style.transition = `width ${wait}s linear`; b.style.width = "0%"; } });
-      cd = setInterval(() => { if (v.paused) return; if (--left <= 0) { clearInterval(cd); sessionStorage.setItem("benflix.autoplays", String(autoplayCount + 1)); goNext(n); } }, 1000);
+      // Ben 2026-12-17 (E2): an episode's countdown runs to the end of its credits (or of the video), so the next
+      // one never starts over the last scene. Movies keep their 20 seconds.
+      const bar = () => { const b = $("#cdBar"); if (b) b.style.width = `${Math.max(0, (left / cdTotal) * 100)}%`; };
+      if (isEp) requestAnimationFrame(bar);
+      else requestAnimationFrame(() => { const b = $("#cdBar"); if (b) { b.style.transition = `width ${wait}s linear`; b.style.width = "0%"; } });
+      cd = setInterval(() => { if (v.paused) return; left = isEp ? Math.ceil(untilEnd()) : left - 1; if (isEp) bar(); if (left <= 0) { clearInterval(cd); sessionStorage.setItem("benflix.autoplays", String(autoplayCount + 1)); goNext(n); } }, 1000);
       B.onLeave(() => clearInterval(cd));
     }
   };
@@ -822,7 +837,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const copyToAlso = (posTicks, len) => {
     const people = alsoOk ? B.alsoFor : [];
     if (!people.length || posTicks <= 0) return;
-    const finished = len > 0 && posTicks / B.TICKS >= len * 0.9;
+    const finished = len > 0 && posTicks / B.TICKS >= len * WATCHED_AT;
     people.forEach((x) => {
       const done = finished
         ? B.jf("POST", `/UserPlayedItems/${it.Id}?userId=${enc(x.id)}`)
@@ -1083,8 +1098,9 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const len = v.duration > 0 ? v.duration : dur;
     // Batch list 1 (A1): stopped while the end credits roll = watched, so it leaves Continue watching
     const credits = len > 0 ? tidySegments(segments, len).find((s) => s.type === "Outro") : null;
-    const inCredits = !!credits && v.currentTime >= credits.start && v.currentTime / len < 0.9;
-    if (len > 0 && (inCredits || v.currentTime / len >= 0.9)) forgetKept();
+    // Ben 2026-12-17 (E4): not when a scene comes after the credits: then the spot is kept, so the scene isn't lost
+    const inCredits = !!credits && !sceneAfter(credits, len) && v.currentTime >= credits.start && v.currentTime / len < WATCHED_AT;
+    if (len > 0 && (inCredits || v.currentTime / len >= WATCHED_AT)) forgetKept();
     const saving = report("/Stopped", { PositionTicks: pos })
       .then(() => inCredits && B.me && B.jf("POST", `/UserPlayedItems/${it.Id}?userId=${B.uid()}`).catch(() => B.jf("POST", `/Users/${B.uid()}/PlayedItems/${it.Id}`)).catch(() => {}));
     saving.then(() => copyToAlso(inCredits ? Math.round(len * B.TICKS) : pos, len));

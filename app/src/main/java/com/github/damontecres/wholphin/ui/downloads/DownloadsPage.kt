@@ -63,6 +63,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.Dialog
+import com.github.damontecres.wholphin.util.WATCHED_PERCENT
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import javax.inject.Inject
@@ -944,14 +945,15 @@ fun LocalPlayer(
         onDispose {
             val pos = player.currentPosition
             val duration = player.duration
-            // Finished (or nearly)? Start from the beginning next time
-            val finished = duration > 0 && pos > duration - 60_000
+            // Finished (or nearly)? Start from the beginning next time. Ben 2026-12-17 (E3): 97% like Tower, not
+            // "the last minute" (an anime episode with no ending song still has story then)
+            val finished = duration > 0 && pos >= duration * WATCHED_PERCENT / 100
             if (finished) service.markWatched(item.itemId)
             service.savePosition(item.itemId, if (finished) 0L else pos)
             // Batch list 1 (A2): Tower hears it too, now or once the phone is back online
             if (pos > 0 || finished) {
                 com.github.damontecres.wholphin.services.WatchProgressQueue.instance
-                    ?.add(item.userId, item.itemId, pos, finished || (duration > 0 && pos >= duration * 9 / 10))
+                    ?.add(item.userId, item.itemId, pos, finished)
             }
             player.release()
             if (before != null) activity.requestedOrientation = before

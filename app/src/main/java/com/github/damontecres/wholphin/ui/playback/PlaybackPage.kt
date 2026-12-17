@@ -291,7 +291,16 @@ fun PlaybackPageContent(
     var watchCredits by remember { mutableStateOf(false) }
     val endOfferId = state.nextUp?.id ?: state.movieNext?.id
     LaunchedEffect(endOfferId) { watchCredits = false }
-    val endScreen = endOfferId != null && !watchCredits && !controllerViewState.controlsVisible
+    // Ben 2026-12-17 (E2): an episode stays full size until it is really over (end of its credits, or of the video
+    // when it has none), since lots of anime play the ending song over the last scene
+    val episodeLeftMs by produceState(0L, endOfferId) {
+        while (endOfferId != null) {
+            value = viewModel.msUntilEpisodeEnds() ?: 0L
+            delay(500L)
+        }
+        value = 0L
+    }
+    val endScreen = endOfferId != null && !watchCredits && !controllerViewState.controlsVisible && episodeLeftMs <= 0L
 
     var skipIndicatorDuration by remember { mutableLongStateOf(0L) }
     com.github.damontecres.wholphin.util.PlayerBarTiming(
@@ -1191,12 +1200,16 @@ fun PlaybackPageContent(
                 // Benflix redesign: a 20 second countdown, then the next movie starts by itself
                 // (not at bedtime, and not after 3 movies in a row with nobody pressing anything)
                 val autoPlay = remember(it.id) { viewModel.shouldAutoPlayNextUp() && BenflixAutoplayChain.allowed() }
-                var movieTimeLeft by remember(it.id) { mutableLongStateOf(MOVIE_COUNTDOWN_SECONDS) }
+                // Ben 2026-12-17 (E1): after an episode (watch order or holiday row), the countdown runs to the end of
+                // its credits or of the video, so it never starts the next one over the last seconds of the story
+                val movieCountdown =
+                    remember(it.id) { (viewModel.msUntilEpisodeEnds()?.let(::secondsUp) ?: MOVIE_COUNTDOWN_SECONDS).coerceAtLeast(1L) }
+                var movieTimeLeft by remember(it.id) { mutableLongStateOf(movieCountdown) }
                 if (autoPlay) {
                     LaunchedEffect(it.id) {
                         while (movieTimeLeft > 0) {
                             delay(1.seconds)
-                            movieTimeLeft--
+                            movieTimeLeft = viewModel.msUntilEpisodeEnds()?.let(::secondsUp) ?: (movieTimeLeft - 1)
                         }
                         viewModel.autoPlayMovieNext()
                     }
@@ -1215,7 +1228,7 @@ fun PlaybackPageContent(
                                 viewModel.playMovieNext()
                             },
                             timeLeft = if (autoPlay) movieTimeLeft.seconds else null,
-                            totalCountdown = if (autoPlay) MOVIE_COUNTDOWN_SECONDS.seconds else null,
+                            totalCountdown = if (autoPlay) movieCountdown.seconds else null,
                             runtime = it.data.runTimeTicks?.ticks,
                             heading = stringResource(R.string.player_watch_next),
                             buttonText = stringResource(R.string.player_play_this),
@@ -1235,7 +1248,7 @@ fun PlaybackPageContent(
                             viewModel.playMovieNext()
                         },
                         timeLeft = if (autoPlay) movieTimeLeft.seconds else null,
-                        totalCountdown = if (autoPlay) MOVIE_COUNTDOWN_SECONDS.seconds else null,
+                        totalCountdown = if (autoPlay) movieCountdown.seconds else null,
                         runtime = it.data.runTimeTicks?.ticks,
                         heading = stringResource(R.string.player_watch_next),
                         buttonText = stringResource(R.string.player_play_this),
@@ -1274,11 +1287,14 @@ fun PlaybackPageContent(
         ) {
             state.nextUp?.let {
                 var autoPlayEnabled by remember { mutableStateOf(viewModel.shouldAutoPlayNextUp()) }
-                var timeLeft by remember {
-                    mutableLongStateOf(
-                        preferences.appPreferences.playbackPreferences.autoPlayNextDelaySeconds,
-                    )
-                }
+                // Ben 2026-12-17 (E2): an episode's countdown runs to the end of its credits (the ending song can play
+                // over the last scene); anything else keeps the delay from Settings
+                val nextCountdown =
+                    remember {
+                        viewModel.msUntilEpisodeEnds()?.let(::secondsUp)
+                            ?: preferences.appPreferences.playbackPreferences.autoPlayNextDelaySeconds
+                    }.coerceAtLeast(1L)
+                var timeLeft by remember { mutableLongStateOf(nextCountdown) }
                 BackHandler(timeLeft > 0 && autoPlayEnabled) {
                     timeLeft = -1
                     autoPlayEnabled = false
@@ -1288,7 +1304,7 @@ fun PlaybackPageContent(
                     LaunchedEffect(Unit) {
                         while (timeLeft > 0) {
                             delay(1.seconds)
-                            timeLeft--
+                            timeLeft = viewModel.msUntilEpisodeEnds()?.let(::secondsUp) ?: (timeLeft - 1)
                         }
                         if (timeLeft == 0L && autoPlayEnabled) {
                             // Counted so Kids profiles stop after 3 in a row with no button pressed
@@ -1315,7 +1331,7 @@ fun PlaybackPageContent(
                             },
                             timeLeft = if (autoPlayEnabled) timeLeft.seconds else null,
                             runtime = it.data.runTimeTicks?.ticks,
-                            totalCountdown = preferences.appPreferences.playbackPreferences.autoPlayNextDelaySeconds.seconds,
+                            totalCountdown = nextCountdown.seconds,
                             // Benflix: no "Watch credits" once the credits were skipped or the episode ended
                             onWatchCredits =
                                 if (state.noCreditsLeft) {
@@ -1347,7 +1363,7 @@ fun PlaybackPageContent(
                         },
                         timeLeft = if (autoPlayEnabled) timeLeft.seconds else null,
                         runtime = it.data.runTimeTicks?.ticks,
-                        totalCountdown = preferences.appPreferences.playbackPreferences.autoPlayNextDelaySeconds.seconds,
+                        totalCountdown = nextCountdown.seconds,
                         // Benflix: no "Watch credits" once the credits were skipped or the episode ended
                         onWatchCredits =
                             if (state.noCreditsLeft) {
@@ -1564,6 +1580,9 @@ private const val DOUBLE_TAP_SEEK_MS = 10_000L
 
 /** Benflix redesign: seconds before the next movie starts by itself */
 private const val MOVIE_COUNTDOWN_SECONDS = 20L
+
+/** Whole seconds left, rounded up (0 only when nothing is left) */
+private fun secondsUp(ms: Long): Long = (ms + 999L) / 1000L
 
 /** How far up (part of the screen height) subtitles move while the player bar shows, until its height is known */
 private const val SUBTITLE_LIFT_CONTROLS = .3f
