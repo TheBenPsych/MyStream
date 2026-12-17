@@ -453,9 +453,9 @@ B.pickNextEpisode = (eps) => {
   list.forEach((e, i) => { if ((e.UserData || {}).Played) last = i; });
   const re = B.rewatchIndex(list, last);
   if (re >= 0) return ((list[re].UserData || {}).PlaybackPositionTicks || 0) > 0 ? list[re] : list[re + 1] || null;
-  const after = list.slice(last + 1);
-  if (!after.length) return null;
-  return after.filter((e) => ((e.UserData || {}).PlaybackPositionTicks || 0) > 0).pop() || after[0];
+  // R1 (Ben 2026-12-17): the first episode after the last watched one. A saved spot further ahead (opened by mistake
+  // once) used to win ("Resume E9" after finishing E5); a spot only wins when it was played most recently (above)
+  return list[last + 1] || null;
 };
 B.watchedEp = (it) => !!it && it.Type === "Episode" && !!(it.UserData || {}).Played;
 B.nextEpisode = (seriesId, fields) => B.get(`/Shows/${seriesId}/Episodes?userId=${B.uid()}&IsMissing=false&EnableUserData=true${fields ? `&Fields=${fields},SpecialEpisodeNumbers&ImageTypeLimit=1` : "&Fields=SpecialEpisodeNumbers&EnableImages=false"}`)
@@ -484,10 +484,18 @@ B.fixNextUp = async (items, fields) => {
 };
 // Keep watching: an episode marked watched isn't "in progress" (old leftover progress), except the one you went back
 // to and are part way through rewatching (the pick above for its show)
+// R1 (Ben 2026-12-17): an unwatched episode with a stray spot (opened by mistake, further ahead than where you are) is
+// left out too: each show's card is the episode B.nextEpisode picks. Kept when the show couldn't be checked.
 B.keepResume = async (items) => {
   items = items || [];
-  if (!items.some(B.watchedEp)) return items;
-  const ok = await Promise.all(items.map((it) => (!B.watchedEp(it) ? true : it.SeriesId ? B.nextEpisode(it.SeriesId).then((ep) => !!ep && ep.Id === it.Id) : false)));
+  if (!items.some((it) => it.Type === "Episode")) return items;
+  const pickOf = {};
+  const pick = (id) => pickOf[id] || (pickOf[id] = B.nextEpisode(id));
+  const ok = await Promise.all(items.map((it) => {
+    if (it.Type !== "Episode") return true;
+    if (!it.SeriesId) return !B.watchedEp(it);
+    return pick(it.SeriesId).then((ep) => (B.watchedEp(it) ? !!ep && ep.Id === it.Id : !ep || ep.Id === it.Id));
+  }));
   return items.filter((_, i) => ok[i]);
 };
 // Play button on a show: the episode above, else Jellyfin's next up, else the first episode

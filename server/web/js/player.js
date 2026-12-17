@@ -668,6 +668,9 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     B.call("GET", `api/watchorder/after?item=${encodeURIComponent(it.Id)}`).catch(() => null),
     new Promise((r) => setTimeout(() => r(null), 8000)),
   ]) : Promise.resolve(null);
+  // The whole show's episodes, asked once for Up next and Previous (Q2, R2)
+  let showEpsAsk = null;
+  const showEps = () => showEpsAsk || (showEpsAsk = B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&IsMissing=false&EnableUserData=true&Fields=Overview,SpecialEpisodeNumbers`).catch((e) => { showEpsAsk = null; throw e; }));
   const findNext = () => {
     if (!nextAsk) nextAsk = (async () => {
       holidayNext = B.holidayNext ? await B.holidayNext(it).catch(() => null) : null;
@@ -683,7 +686,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       if (isEp) {
         // Q2 (Ben 2026-12-17): the same order as the show page and the TV (seasons in order, specials where they
         // aired), not Jellyfin's raw order, which left most specials at the very end
-        const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&IsMissing=false&EnableUserData=true&Fields=Overview,SpecialEpisodeNumbers`);
+        const r = await showEps();
         const all = B.storyOrder((r.Items || []).filter((x) => x.LocationType !== "Virtual" && (x.ParentIndexNumber !== 0 || B.isMovieSpecial(x) || x.Id === it.Id)));
         const at = all.findIndex((x) => x.Id === it.Id);
         const list = (at < 0 ? [] : all.slice(at + 1)).slice(0, 12);
@@ -764,8 +767,10 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   // Previous episode (clean-up, Ben 2026-11-18): the episode before in the show, dimmed on the first one
   let prevEp = null;
   if (isEp && it.SeriesId) {
-    B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&AdjacentTo=${it.Id}`).then((r) => {
-      const list = (r.Items || []).filter((x) => x.Id === it.Id || (x.ParentIndexNumber || 0) !== 0);
+    // R2 (Ben 2026-12-17): the same story order as Up next and the show page (specials where they aired, movie-length
+    // ones kept), not Jellyfin's neighbours with every special dropped
+    showEps().then((r) => {
+      const list = B.storyOrder((r.Items || []).filter((x) => x.LocationType !== "Virtual" && (x.ParentIndexNumber !== 0 || B.isMovieSpecial(x) || x.Id === it.Id)));
       const i = list.findIndex((x) => x.Id === it.Id);
       prevEp = i > 0 ? list[i - 1] : null;
       const b = $("#pPv"); if (b && prevEp) b.disabled = false;

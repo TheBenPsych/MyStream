@@ -55,6 +55,21 @@ class NextEpisodeTest {
     }
 
     @Test
+    fun straySpotFurtherAheadDoesNotWin() {
+        // R1 (Ben 2026-12-17): finished E5 today, E9 was opened by mistake last week: next is E6, not "Resume E9"
+        val eps =
+            (1..12).map { n ->
+                when {
+                    n == 5 -> ep(1, n, played = true, lastPlayed = today)
+                    n < 5 -> ep(1, n, played = true, lastPlayed = lastWeek)
+                    n == 9 -> ep(1, n, ticks = 3_000_000_000L, lastPlayed = lastWeek)
+                    else -> ep(1, n)
+                }
+            }
+        assertEquals("S1E6", NextEpisode.choose(eps)?.name)
+    }
+
+    @Test
     fun nextSeasonAndSpecialsLeftOut() {
         val eps = listOf(ep(0, 1), ep(2, 1), ep(1, 2, played = true), ep(1, 1, played = true))
         assertEquals("S2E1", NextEpisode.choose(eps)?.name)

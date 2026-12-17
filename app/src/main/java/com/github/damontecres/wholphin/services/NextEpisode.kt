@@ -26,8 +26,8 @@ import java.util.concurrent.ConcurrentHashMap
  * still has a little saved progress (or was opened again by mistake) can win over the real next
  * one ("Resume S6 E7" when E7 to E23 are all watched). This goes by episode order instead:
  * - find the last watched episode (short specials left out; movie-length ones count, in story order)
- * - if an episode after it is part way through, resume that one
- * - otherwise play the first unwatched episode after it
+ * - if the episode played most recently is part way through, resume that one
+ * - otherwise play the first episode after it (R1, Ben 2026-12-17: a stray spot further ahead never wins)
  * Nothing watched yet: the first episode. Everything watched: null (callers keep Jellyfin's answer).
  *
  * Rewatching (Ben 2026-12-04): when the episode you played most recently sits before the furthest one you've
@@ -155,9 +155,10 @@ object NextEpisode {
             // Part way through the episode you went back to: resume it; finished it: the one right after
             return if ((current.userData?.playbackPositionTicks ?: 0L) > 0L) current else eps.getOrNull(at + 1)
         }
-        val after = eps.drop(lastWatched + 1)
-        if (after.isEmpty()) return null
-        return after.lastOrNull { (it.userData?.playbackPositionTicks ?: 0L) > 0L } ?: after.first()
+        // R1 (Ben 2026-12-17): the first unwatched episode after the last watched one. A saved spot further ahead (an
+        // episode opened by mistake once) used to win here ("Resume E9" after finishing E5); a spot only wins when
+        // it's the episode played most recently (above)
+        return eps.getOrNull(lastWatched + 1)
     }
 
     /** An episode marked watched that Jellyfin still offers as "resume" or "next up" */
@@ -285,26 +286,27 @@ object NextEpisode {
     /**
      * Continue watching: an episode marked watched normally isn't "in progress" (old leftover progress), except the
      * one you went back to and are part way through rewatching ([choose] picks it for its show).
+     * R1 (Ben 2026-12-17): an unwatched episode with a stray spot (opened by mistake, further ahead than where you are)
+     * is left out too: each show's card is the episode [choose] picks. Kept when the show couldn't be checked.
      */
     suspend fun keepResume(
         api: ApiClient,
         items: List<BaseItemDto>,
         userId: UUID? = null,
     ): List<BaseItemDto> {
-        if (items.none { isWatchedEpisode(it) }) return items
-        // Speed batch 8 (H1): all the rewatched shows are checked at once
+        if (items.none { it.type == BaseItemKind.EPISODE }) return items
+        // Speed batch 8 (H1): all the shows are checked at once
         val limit = Semaphore(AT_ONCE)
-        val ids = items.filter { isWatchedEpisode(it) }.mapNotNull { it.seriesId }.distinct()
+        val ids = items.filter { it.type == BaseItemKind.EPISODE }.mapNotNull { it.seriesId }.distinct()
         val picks = coroutineScope { ids.map { async { findShared(api, it, userId, null, limit) } }.awaitAll() }
         val pickOf = ids.zip(picks).toMap()
         return items.filter { item ->
             val seriesId = item.seriesId
-            if (!isWatchedEpisode(item)) {
-                true
-            } else if (seriesId == null) {
-                false
-            } else {
-                pickOf[seriesId]?.id == item.id
+            val pick = seriesId?.let { pickOf[it] }
+            when {
+                item.type != BaseItemKind.EPISODE -> true
+                isWatchedEpisode(item) -> pick?.id == item.id
+                else -> pick == null || pick.id == item.id
             }
         }
     }
