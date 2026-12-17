@@ -772,9 +772,14 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const T = total();
     // Ben 2026-12-10: with a scene after the credits, Up next waits for the end of the video (the end of the
     // video then plays the next one, like the TV and phone) instead of counting down over that scene
-    if (!nextShown && T > 60 && ((outro && t >= outro.start && !sceneAfter(outro, T)) || (!outro && T - t < (isEp ? 25 : 60)))) showUpNext();
+    // Ben 2026-12-17 (Overlord S4 E10): an episode with no credits time is played to the very end. Lots of anime
+    // have no ending song, so the last 25 seconds are still the show; Up next popped up over them. Now the end of
+    // the video plays the next one (or shows Up next with autoplay off), like the TV and phone. Movies keep the
+    // last minute, since a movie with no credits time almost always ends in credits.
+    const nearEnd = !outro && !isEp && T - t < 60;
+    if (!nextShown && T > 60 && ((outro && t >= outro.start && !sceneAfter(outro, T)) || nearEnd)) showUpNext();
     // (2 seconds of slack, so a tiny step back at the very start of the credits doesn't flick the screen away)
-    else if (upNextBack && T > 60 && (outro ? t < outro.start - 2 : T - t > (isEp ? 25 : 60) + 2)) upNextBack();
+    else if (upNextBack && T > 60 && (outro ? t < outro.start - 2 : T - t > (isEp ? 3 : 62))) upNextBack();
   });
   // A scene after the credits kept Up next back, so with autoplay off it shows now instead of leaving
   v.addEventListener("ended", async () => {
