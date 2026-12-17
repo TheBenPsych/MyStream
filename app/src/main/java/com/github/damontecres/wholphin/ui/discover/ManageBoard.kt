@@ -518,7 +518,7 @@ class ManageViewModel
         private val _auto = MutableStateFlow<List<AutoYes>>(emptyList())
 
         /** What Tower said yes to by itself, newest first */
-        val auto: StateFlow<List<AutoYes>> = _auto
+        internal val auto: StateFlow<List<AutoYes>> = _auto
 
         fun loadAuto() {
             viewModelScope.launch {
