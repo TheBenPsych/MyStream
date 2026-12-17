@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.discover
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +73,43 @@ internal enum class ManageLane(
     STUCK("Stuck", "Looking for 5 days or more", Color(0xFFF2B544), "Nothing is stuck. Good."),
     READY("Ready", "Arrived", Color(0xFF5BD18B), "Nothing has arrived yet."),
     NO("Said no", "You turned these down", Color(0xFFFF8A8A), "You haven't said no to anything."),
+
+    // Ben 2026-12-17: every request Tower said yes to by itself (Auto-yes), newest first, so he can check them
+    AUTO("Auto-yes", "Tower said yes for you", Glowfin.Aqua, "Tower hasn't said yes to anything for you yet."),
 }
+
+/** One request Tower said yes to by itself, from Tower's own log (kept a year) */
+internal data class AutoYes(
+    val id: Int,
+    /** When Tower said yes, in milliseconds */
+    val at: Long,
+    val title: String,
+    val who: String,
+    val kind: String,
+    val what: String,
+)
+
+/** "Today", "Yesterday" or "Dec 14" */
+internal fun autoYesDay(at: Long): String {
+    val day = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    val today = java.time.LocalDate.now()
+    return when (day) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else ->
+            day.format(
+                java.time.format.DateTimeFormatter.ofPattern(if (day.year == today.year) "MMM d" else "MMM d, yyyy"),
+            )
+    }
+}
+
+/** "9:02 AM" */
+internal fun autoYesTime(at: Long): String =
+    java.time.Instant
+        .ofEpochMilli(at)
+        .atZone(java.time.ZoneId.systemDefault())
+        .toLocalTime()
+        .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
 
 /** Days of looking before a request counts as stuck */
 internal const val MANAGE_STUCK_DAYS = 5L
@@ -463,6 +500,48 @@ class ManageViewModel
         private val helper: GameLibraryClient,
         @param:ApplicationContext private val context: Context,
     ) : ViewModel() {
+        private val _auto = MutableStateFlow<List<AutoYes>>(emptyList())
+
+        /** What Tower said yes to by itself, newest first */
+        val auto: StateFlow<List<AutoYes>> = _auto
+
+        fun loadAuto() {
+            viewModelScope.launch {
+                try {
+                    val items = helper.getJson("/api/asks/auto").optJSONArray("items") ?: return@launch
+                    _auto.value =
+                        (0 until items.length())
+                            .mapNotNull { i ->
+                                val o = items.optJSONObject(i) ?: return@mapNotNull null
+                                val id = o.optInt("id", 0).takeIf { it > 0 } ?: return@mapNotNull null
+                                val at = (o.optDouble("at", 0.0) * 1000).toLong().takeIf { it > 0 } ?: return@mapNotNull null
+                                val movie = o.optString("type") == "movie"
+                                val seasons = o.optJSONArray("seasons")
+                                val n = seasons?.length() ?: 0
+                                AutoYes(
+                                    id = id,
+                                    at = at,
+                                    title = o.optString("title").ifBlank { "Name not found" },
+                                    who = o.optString("who").ifBlank { "Someone" },
+                                    kind = if (o.optBoolean("anime")) "Anime" else if (movie) "Movies" else "Shows",
+                                    what =
+                                        when {
+                                            movie -> "Movie"
+                                            n == 1 -> "Season ${seasons?.optInt(0)}"
+                                            n > 1 -> "$n seasons"
+                                            else -> "Show"
+                                        },
+                                )
+                            }.sortedByDescending { it.at }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    // An older Tower without the list: the box just stays empty
+                    Timber.d(ex, "Manage: no Auto-yes list")
+                }
+            }
+        }
+
         private val _holds = MutableStateFlow<Map<String, String>>(emptyMap())
 
         /** "movie:123" -> "14 copies found, all filmed in a cinema." (only answers at home) */
@@ -546,3 +625,57 @@ class ManageViewModel
             }
         }
     }
+
+/** "Today", "Yesterday", "Dec 14" above the Auto-yes lines of that day */
+@Composable
+internal fun AutoYesDayLine(at: Long) {
+    Text(
+        text = autoYesDay(at),
+        fontSize = BenflixType.small,
+        fontWeight = FontWeight.SemiBold,
+        color = Glowfin.Dim,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
+    )
+}
+
+/**
+ * Under a request Tower said yes to by itself: the time in the Auto-yes box ("Tower said yes 9:02 AM"),
+ * a small "Auto-yes" mark in the other boxes
+ */
+@Composable
+internal fun AutoYesMark(
+    at: Long,
+    full: Boolean,
+) {
+    Text(
+        text = if (full) "Tower said yes ${autoYesTime(at)}" else "Auto-yes · ${autoYesDay(at)} ${autoYesTime(at)}",
+        fontSize = BenflixType.tag,
+        fontWeight = FontWeight.SemiBold,
+        color = Glowfin.Aqua,
+        maxLines = 1,
+        modifier = Modifier.padding(start = 28.dp, end = 16.dp, top = 4.dp),
+    )
+}
+
+/** An Auto-yes line whose request has left Seerr's list: only what Tower wrote down when it said yes */
+@Composable
+internal fun AutoYesOnlyRow(a: AutoYes) {
+    Column(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .focusable()
+            .clip(BenflixShapes.Card)
+            .background(Glowfin.Raise)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(a.title, fontSize = BenflixType.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = "${a.who} · ${a.what} · Tower said yes ${autoYesTime(a.at)}",
+            fontSize = BenflixType.small,
+            color = Glowfin.Dim,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

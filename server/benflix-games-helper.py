@@ -4012,6 +4012,7 @@ def _doctor_retry_failed(link, state):
 #    week that Ben picks. Never Kids (Kids isn't in the family list). Everything past the number waits for Ben.
 ASKS_FILE = os.path.join(SAVES, ".benflix", "asks.json")
 ASKS_WEEK_S = 7 * 86400
+ASKS_AUTO_KEEP_S = 365 * 86400  # Ben 2026-12-17: a year of auto-yes's to look back on (was 5 weeks)
 _asks_lock = threading.Lock()
 
 
@@ -4098,6 +4099,8 @@ def asks_route(method, path, token, user_id, is_admin, is_kids, read_json):
             state["reasons"] = {k: v for k, v in state["reasons"].items() if time.time() - v.get("at", 0) < 365 * 86400}
             _asks_save(state)
         return {"ok": True}
+    if path == "/api/asks/auto" and method == "GET":
+        return _asks_auto_list(token)
     if path == "/api/asks/trust" and method == "GET":
         people = [p for p in family_people(token) if not p.get("admin")]
         with _asks_lock:
@@ -4248,6 +4251,42 @@ def _asks_undo(link, rid):
     return {"ok": True, "message": "Back to a yes. Tower starts looking now."}
 
 
+def _asks_auto_about(link, req):
+    """What an auto-yes was for, saved at the moment Tower says yes (Ben 2026-12-17: the Auto-yes list in Manage
+    must stay right after Seerr's own request list moves on)"""
+    media = req.get("media") or {}
+    kind = "movie" if req.get("type") == "movie" else "tv"
+    tmdb = media.get("tmdbId")
+    out = {"type": kind, "tmdb": tmdb,
+           "seasons": [x.get("seasonNumber") for x in (req.get("seasons") or []) if isinstance(x.get("seasonNumber"), int)]}
+    if tmdb:
+        try:
+            info = _seerr(link, "GET", f"/{kind}/{tmdb}") or {}
+            out["title"] = str(info.get("title") or info.get("name") or "")[:200]
+            out["poster"] = str(info.get("posterPath") or "")[:200]
+            kw = " ".join(str(k.get("name") or "") for k in ((info.get("keywords") or []))).lower()
+            out["anime"] = kind == "tv" and "anime" in kw
+        except Exception as _qe:
+            _quiet.noted("helper:_asks_auto_about", _qe)
+    return out
+
+
+def _asks_auto_list(token):
+    """Every request Tower said yes to by itself, newest first (Ben only)"""
+    with _asks_lock:
+        auto = list(_asks_load()["auto"])
+    try:
+        names = {_asks_plain(p["id"]): p["name"] for p in family_people(token)}
+    except Exception:
+        names = {}
+    items = []
+    for a in sorted(auto, key=lambda a: -a.get("at", 0)):
+        item = {k: a.get(k) for k in ("id", "at", "type", "tmdb", "title", "poster", "seasons", "anime")}
+        item["who"] = names.get(a.get("user"), "")
+        items.append(item)
+    return {"items": items}
+
+
 def _asks_auto_yes(link, token):
     """Says yes to waiting movie and show requests from trusted people who still have some left this week"""
     with _asks_lock:
@@ -4270,13 +4309,14 @@ def _asks_auto_yes(link, token):
             _doctor_log(f"auto-yes for request {req.get('id')} didn't work ({e})")
             continue
         entry = {"user": uid, "at": now, "id": req.get("id")}
+        entry.update(_asks_auto_about(link, req))
         state["auto"].append(entry)
         added.append(entry)
         _doctor_log(f"auto-yes for request {req.get('id')}")
     if added:
         with _asks_lock:
             fresh = _asks_load()
-            fresh["auto"] = [a for a in fresh["auto"] + added if now - a.get("at", 0) < 5 * ASKS_WEEK_S]
+            fresh["auto"] = [a for a in fresh["auto"] + added if now - a.get("at", 0) < ASKS_AUTO_KEEP_S][-2000:]
             _asks_save(fresh)
 
 
