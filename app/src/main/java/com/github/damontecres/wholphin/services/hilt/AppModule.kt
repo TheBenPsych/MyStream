@@ -113,6 +113,8 @@ object AppModule {
                 addInterceptor(com.github.damontecres.wholphin.services.HiddenGenres.interceptor)
                 // Benflix: notice when the server is down ("taking a nap")
                 addInterceptor(com.github.damontecres.wholphin.services.ServerNap.interceptor)
+                // Glowfin: a show missing only specials still counts as here in Seerr's answers (Ben 2026-12-17)
+                addInterceptor(com.github.damontecres.wholphin.services.SeerrSpecialsFix.interceptor)
             }.build()
 
     @AuthOkHttpClient
