@@ -47,6 +47,18 @@ class CreditsEndTest {
     }
 
     @Test
+    fun `a next time preview after the credits is not a scene`() {
+        val length = 1420 * sec
+        val credits = seg(MediaSegmentType.OUTRO, 1290, 1390)
+        val byChapter = listOf(0L to "Part A", 1290 * sec to "Ending", 1390 * sec to "Preview")
+        assertFalse(CreditsEnd.hasContentAfter(credits, length, chapters = byChapter))
+        val byTime = listOf(credits, seg(MediaSegmentType.PREVIEW, 1391, 1420))
+        assertFalse(CreditsEnd.hasContentAfter(credits, length, segments = byTime))
+        val epilogue = listOf(0L to "Part A", 1290 * sec to "Ending", 1390 * sec to "Epilogue")
+        assertTrue(CreditsEnd.hasContentAfter(credits, length, chapters = epilogue))
+    }
+
+    @Test
     fun `a plain numbered chapter inside the credits doesn't end them`() {
         val credits = seg(MediaSegmentType.OUTRO, 1290, 1420)
         listOf("Chapter 12", "12", "00:22:00", "", null).forEach { name ->

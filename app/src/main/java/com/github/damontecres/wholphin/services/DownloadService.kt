@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.json.JSONObject
@@ -41,6 +42,17 @@ data class DownloadedItem(
     val runtimeMs: Long = 0L,
     /** The lighter copy Tower makes on the fly ("Smaller" download size) */
     val smaller: Boolean = false,
+    /** Q3 (Ben 2026-12-17): an episode's show, season and number, so the next downloaded episode plays after it */
+    val seriesId: UUID? = null,
+    val season: Int? = null,
+    val episode: Int? = null,
+)
+
+/** Q3: an intro, recap or credits time kept with a download, so the offline player can skip them */
+data class LocalSkip(
+    val type: org.jellyfin.sdk.model.api.MediaSegmentType,
+    val startMs: Long,
+    val endMs: Long,
 )
 
 sealed interface DownloadStatus {
@@ -68,6 +80,7 @@ class DownloadService
         @param:ApplicationContext private val context: Context,
         private val api: ApiClient,
         private val serverRepository: ServerRepository,
+        private val skipsService: BenflixSkipsService,
     ) {
         private val prefs = context.getSharedPreferences("benflix_downloads", Context.MODE_PRIVATE)
         private val manager get() = context.getSystemService(DownloadManager::class.java)
@@ -208,8 +221,12 @@ class DownloadService
                     albumId = item.data.albumId,
                     runtimeMs = (item.data.runTimeTicks ?: 0L) / 10_000L,
                     smaller = small,
+                    seriesId = item.data.seriesId.takeIf { item.type == BaseItemKind.EPISODE },
+                    season = item.data.parentIndexNumber.takeIf { item.type == BaseItemKind.EPISODE },
+                    episode = item.data.indexNumber.takeIf { item.type == BaseItemKind.EPISODE },
                 )
             save(listOf(downloaded) + _items.value)
+            if (!music) withContext(WholphinDispatchers.IO) { keepSkips(item) }
             // Keep a picture to show in the list, even without internet
             withContext(WholphinDispatchers.IO) {
                 try {
@@ -283,6 +300,7 @@ class DownloadService
             prefs.edit {
                 remove(positionKey(itemId))
                 remove(watchedKey(itemId))
+                remove(skipsKey(itemId))
             }
             save(_items.value.filterNot { it.itemId == itemId })
         }
@@ -296,6 +314,68 @@ class DownloadService
         ) = prefs.edit { putLong(positionKey(itemId), positionMs) }
 
         private fun positionKey(itemId: UUID) = "pos_$itemId"
+
+        /**
+         * Q3 (Ben 2026-12-17): Tower's intro, recap and credits times (or the server's, when Tower can't be reached),
+         * kept while there's internet, so a downloaded episode can skip them and knows where its credits are offline
+         */
+        private suspend fun keepSkips(item: BaseItem) {
+            val segments =
+                try {
+                    skipsService.skipsFor(item.id)?.segments?.takeIf { it.isNotEmpty() }
+                        ?: api.mediaSegmentsApi
+                            .getItemSegments(item.id)
+                            .content.items
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Could not keep the skip times for a download")
+                    return
+                }
+            val tidied = BenflixSkipsService.tidy(segments, item.data.runTimeTicks ?: 0L)
+            val kept =
+                org.json.JSONArray(
+                    tidied
+                        .filter { it.endTicks > it.startTicks }
+                        .map {
+                            JSONObject()
+                                .put("type", it.type.serialName)
+                                .put("start", it.startTicks / 10_000L)
+                                .put("end", it.endTicks / 10_000L)
+                        },
+                )
+            prefs.edit { putString(skipsKey(item.id), kept.toString()) }
+        }
+
+        /** The skip times kept with a download (empty when none were found) */
+        fun skips(itemId: UUID): List<LocalSkip> =
+            try {
+                val array = org.json.JSONArray(prefs.getString(skipsKey(itemId), "[]"))
+                (0 until array.length()).mapNotNull { i ->
+                    val o = array.getJSONObject(i)
+                    val type =
+                        org.jellyfin.sdk.model.api.MediaSegmentType.entries
+                            .firstOrNull { it.serialName == o.optString("type") } ?: return@mapNotNull null
+                    LocalSkip(type, o.optLong("start"), o.optLong("end"))
+                }
+            } catch (ex: Exception) {
+                emptyList()
+            }
+
+        private fun skipsKey(itemId: UUID) = "skips_$itemId"
+
+        /** Q3: the next episode of the same show that is downloaded and ready, for this profile, or null */
+        fun nextDownloaded(item: DownloadedItem): DownloadedItem? {
+            val series = item.seriesId ?: return null
+            val season = item.season ?: return null
+            val episode = item.episode ?: return null
+            return visibleItems(_items.value)
+                .filter {
+                    it.seriesId == series && it.season != null && it.episode != null && it.season > 0 &&
+                        (it.season > season || (it.season == season && it.episode > episode)) &&
+                        status(it) == DownloadStatus.Done
+                }.minWithOrNull(compareBy({ it.season }, { it.episode }))
+        }
 
         private fun save(list: List<DownloadedItem>) {
             _items.value = list
@@ -318,6 +398,9 @@ class DownloadService
                                     .put("albumId", it.albumId?.toString() ?: "")
                                     .put("runtimeMs", it.runtimeMs)
                                     .put("smaller", it.smaller)
+                                    .put("seriesId", it.seriesId?.toString() ?: "")
+                                    .put("season", it.season ?: -1)
+                                    .put("episode", it.episode ?: -1)
                             },
                         ).toString(),
                 )
@@ -342,6 +425,9 @@ class DownloadService
                         albumId = o.optString("albumId").ifBlank { null }?.let(UUID::fromString),
                         runtimeMs = o.optLong("runtimeMs"),
                         smaller = o.optBoolean("smaller"),
+                        seriesId = o.optString("seriesId").ifBlank { null }?.let(UUID::fromString),
+                        season = o.optInt("season", -1).takeIf { it >= 0 },
+                        episode = o.optInt("episode", -1).takeIf { it >= 0 },
                     )
                 }
             } catch (ex: Exception) {

@@ -2020,7 +2020,7 @@ class PlaybackViewModel
                                     tidied
                                         .filter {
                                             it.type == MediaSegmentType.OUTRO && it.itemId == itemId &&
-                                                !CreditsEnd.hasContentAfter(it, lengthTicks)
+                                                !CreditsEnd.hasContentAfter(it, lengthTicks, tidied, fileChapters)
                                         }.minByOrNull { it.startTicks }
                                 // E2: where they end, so an episode's Up next countdown runs to there
                                 creditsEndMs = credits?.endTicks?.div(10_000L) ?: -1L
@@ -2055,7 +2055,7 @@ class PlaybackViewModel
                                 // the episode, so nothing offers the next one while they roll
                                 val sceneAfter =
                                     currentSegment.type == MediaSegmentType.OUTRO &&
-                                        CreditsEnd.hasContentAfter(currentSegment, lengthTicks)
+                                        CreditsEnd.hasContentAfter(currentSegment, lengthTicks, tidied, fileChapters)
                                 if (currentSegment.type == MediaSegmentType.OUTRO && !sceneAfter) outroReached = true
 
                                 if (currentSegment.type == MediaSegmentType.OUTRO && hasAfterCreditsScene) {

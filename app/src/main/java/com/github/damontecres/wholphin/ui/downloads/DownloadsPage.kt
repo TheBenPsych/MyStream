@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,15 +49,18 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.services.CreditsEnd
 import com.github.damontecres.wholphin.services.DownloadService
 import com.github.damontecres.wholphin.services.DownloadStatus
 import com.github.damontecres.wholphin.services.DownloadedItem
+import com.github.damontecres.wholphin.services.LocalSkip
 import com.github.damontecres.wholphin.services.MusicService
 import com.github.damontecres.wholphin.services.NowPlayingStatus
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.music.MusicButton
+import com.github.damontecres.wholphin.ui.skipStringRes
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -66,6 +70,8 @@ import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.util.WATCHED_PERCENT
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
+import org.jellyfin.sdk.model.api.MediaSegmentDto
+import org.jellyfin.sdk.model.api.MediaSegmentType
 import javax.inject.Inject
 
 @HiltViewModel
@@ -254,7 +260,7 @@ fun DownloadButton(
             modifier = Modifier.padding(start = 8.dp),
         )
     }
-    playing?.let { LocalPlayer(it, service) { playing = null } }
+    playing?.let { LocalPlayer(it, service, onNext = { next -> playing = next }) { playing = null } }
 }
 
 /**
@@ -689,7 +695,7 @@ fun DownloadsPage(
             },
         )
     }
-    playing?.let { LocalPlayer(it, service) { playing = null } }
+    playing?.let { LocalPlayer(it, service, onNext = { next -> playing = next }) { playing = null } }
     openBook?.let { b ->
         // A saved book over Downloads (works with no internet): Back comes back here
         Dialog(
@@ -916,11 +922,16 @@ private fun BookDownloads(
     }
 }
 
-/** Plays a downloaded file full screen, sideways, picking up where you left off */
+/**
+ * Plays a downloaded file full screen, sideways, picking up where you left off.
+ * Q3 (Ben 2026-12-17): it uses the skip times kept with the download (Skip intro, Skip credits), stopping in the
+ * credits counts as watched (unless a scene comes after them), and the next downloaded episode plays at the end.
+ */
 @Composable
 fun LocalPlayer(
     item: DownloadedItem,
     service: DownloadService,
+    onNext: (DownloadedItem) -> Unit = {},
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -938,6 +949,48 @@ fun LocalPlayer(
                 playWhenReady = true
             }
         }
+    val skips = remember(item.itemId) { service.skips(item.itemId) }
+
+    // The credits, unless a scene (not just a "next time" preview) comes after them
+    fun credits(): LocalSkip? {
+        val outro = skips.firstOrNull { it.type == MediaSegmentType.OUTRO } ?: return null
+        val lengthMs = player.duration.takeIf { it > 0 } ?: item.runtimeMs
+        val asSegments =
+            skips.map {
+                MediaSegmentDto(
+                    id = java.util.UUID(0L, it.startMs),
+                    itemId = item.itemId,
+                    type = it.type,
+                    startTicks = it.startMs * 10_000L,
+                    endTicks = it.endMs * 10_000L,
+                )
+            }
+        val outroSeg = asSegments.first { it.type == MediaSegmentType.OUTRO }
+        return outro.takeUnless { CreditsEnd.hasContentAfter(outroSeg, lengthMs * 10_000L, asSegments) }
+    }
+    var skipNow by remember(item.itemId) { mutableStateOf<LocalSkip?>(null) }
+    LaunchedEffect(item.itemId) {
+        while (true) {
+            val at = player.currentPosition
+            skipNow =
+                skips.firstOrNull {
+                    it.type in LOCAL_SKIP_TYPES && at >= it.startMs && at < it.endMs - 1_000L
+                }
+            delay(500L)
+        }
+    }
+    DisposableEffect(item.itemId) {
+        val ended =
+            object : androidx.media3.common.Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState != androidx.media3.common.Player.STATE_ENDED) return
+                    val next = service.nextDownloaded(item)
+                    if (next != null) onNext(next) else onClose()
+                }
+            }
+        player.addListener(ended)
+        onDispose { player.removeListener(ended) }
+    }
     DisposableEffect(item.itemId) {
         val activity = context as? Activity
         val before = activity?.requestedOrientation
@@ -947,7 +1000,8 @@ fun LocalPlayer(
             val duration = player.duration
             // Finished (or nearly)? Start from the beginning next time. Ben 2026-12-17 (E3): 97% like Tower, not
             // "the last minute" (an anime episode with no ending song still has story then)
-            val finished = duration > 0 && pos >= duration * WATCHED_PERCENT / 100
+            val inCredits = credits()?.let { pos >= it.startMs } == true
+            val finished = duration > 0 && (inCredits || pos >= duration * WATCHED_PERCENT / 100)
             if (finished) service.markWatched(item.itemId)
             service.savePosition(item.itemId, if (finished) 0L else pos)
             // Batch list 1 (A2): Tower hears it too, now or once the phone is back online
@@ -977,6 +1031,8 @@ fun LocalPlayer(
                         keepScreenOn = true
                     }
                 },
+                // Q3: the next downloaded episode brings a new player
+                update = { view -> if (view.player !== player) view.player = player },
                 modifier = Modifier.fillMaxSize(),
             )
             Text(
@@ -991,6 +1047,23 @@ fun LocalPlayer(
                         .padding(20.dp)
                         .size(28.dp),
             )
+            skipNow?.let { skip ->
+                Text(
+                    text = stringResource(skip.type.skipStringRes),
+                    fontSize = BenflixType.body,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(horizontal = 24.dp, vertical = 72.dp)
+                            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(50))
+                            .clickable {
+                                player.seekTo(skip.endMs)
+                                skipNow = null
+                            }.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 }
@@ -1065,3 +1138,6 @@ internal fun sizeWords(bytes: Long): String =
     } else {
         "${bytes / 1_000_000L} MB"
     }
+
+/** The kinds the offline player offers to skip */
+private val LOCAL_SKIP_TYPES = setOf(MediaSegmentType.INTRO, MediaSegmentType.RECAP, MediaSegmentType.OUTRO)

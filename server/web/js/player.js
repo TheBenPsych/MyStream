@@ -639,7 +639,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     return cut < Infinity ? { ...s, end: cut } : s;
   };
   // Real video still to come after the credits (more than 15 s), so they aren't the end of the episode
-  const sceneAfter = (outro, T) => !!outro && T > 0 && outro.end < T - 15;
+  // Q1 (Ben 2026-12-17): a "next time" preview right after the credits isn't a scene, so Up next still shows in the
+  // credits and the next episode starts where the preview begins. Same as the TV and phone (CreditsEnd.kt).
+  const PREVIEW_NAMES = /\b(preview|next time|next episode|yokoku)\b|予告|次回/i;
+  const previewAfter = (outro) => segments.some((s) => s.type === "Preview" && Math.abs(s.start - outro.end) <= 5) ||
+    chapters.some((c) => Math.abs(c.StartPositionTicks / B.TICKS - outro.end) <= 3 && PREVIEW_NAMES.test(c.Name || ""));
+  const sceneAfter = (outro, T) => !!outro && T > 0 && outro.end < T - 15 && !previewAfter(outro);
   // Ben 2026-12-17 (E3): past 97% counts as watched, same as Tower sets on Jellyfin (was Jellyfin's 90%)
   const WATCHED_AT = 0.97;
   let towerTries = 0;
@@ -676,8 +681,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         if (after.piece.ask && ["missing", "some", "soon"].includes(after.piece.state) && !B.me.kids) orderAsk = after.piece;
       }
       if (isEp) {
-        const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&StartItemId=${it.Id}&Limit=12&Fields=Overview`);
-        const list = (r.Items || []).filter((x) => x.Id !== it.Id);
+        // Q2 (Ben 2026-12-17): the same order as the show page and the TV (seasons in order, specials where they
+        // aired), not Jellyfin's raw order, which left most specials at the very end
+        const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&IsMissing=false&EnableUserData=true&Fields=Overview,SpecialEpisodeNumbers`);
+        const all = B.storyOrder((r.Items || []).filter((x) => x.LocationType !== "Virtual" && (x.ParentIndexNumber !== 0 || B.isMovieSpecial(x) || x.Id === it.Id)));
+        const at = all.findIndex((x) => x.Id === it.Id);
+        const list = (at < 0 ? [] : all.slice(at + 1)).slice(0, 12);
         // Skip filler (an anime show's page): Up next jumps over filler episodes of that show
         const n = list.find((x) => !(B.story && B.story.skipThis(it.SeriesId, x))) || list[0];
         return n || null;
