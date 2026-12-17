@@ -79,7 +79,7 @@ internal enum class ManageLane(
 }
 
 /** One request Tower said yes to by itself, from Tower's own log (kept a year) */
-internal data class AutoYes(
+data class AutoYes(
     val id: Int,
     /** When Tower said yes, in milliseconds */
     val at: Long,
@@ -518,7 +518,7 @@ class ManageViewModel
         private val _auto = MutableStateFlow<List<AutoYes>>(emptyList())
 
         /** What Tower said yes to by itself, newest first */
-        internal val auto: StateFlow<List<AutoYes>> = _auto
+        val auto: StateFlow<List<AutoYes>> = _auto
 
         fun loadAuto() {
             viewModelScope.launch {
