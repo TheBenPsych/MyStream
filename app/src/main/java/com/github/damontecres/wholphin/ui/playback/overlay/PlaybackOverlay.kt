@@ -150,10 +150,9 @@ fun PlaybackOverlay(
             exit = fadeOut(BenflixMotion.exit()),
             modifier = Modifier.matchParentSize(),
         ) {
-            // Simple player (Ben 2026-11-27): a dark strip behind the controls that is solid by the time it
-            // reaches them, so styled anime subtitles (which never move) can't show through the buttons. It is
-            // sized from the controls' real height, with a short fade above. A soft shade at the top sits behind
-            // the clock. Plain gradients, no blur.
+            // Simple player (Ben 2026-11-27): a soft dark shade behind the controls, sized from their real
+            // height. Ben 2026-12-17: it is see-through all the way down (no solid black), so subtitles stay
+            // readable while paused. A soft shade at the top sits behind the clock. Plain gradients, no blur.
             val stripHeight = if (controllerHeight > 0.dp) controllerHeight * STRIP_OVER_CONTROLS else 160.dp
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(
@@ -361,16 +360,17 @@ private val TOP_SHADE
 private const val STRIP_OVER_CONTROLS = 1.9f
 
 /**
- * The dark strip behind the controls: clear at its top, nearly solid 40% down and solid from halfway.
- * Jellyfin feel X2 (Ben 2026-12-16): plain black, so it is one with the black bars beside a narrow picture
- * (it had the faint blue of the old night-blue look).
+ * The dark shade behind the controls: clear at its top, growing to see-through black at the bottom.
+ * Ben 2026-12-17: it used to turn solid black halfway down, which hid subtitles completely while paused
+ * (you want to read the line you jumped back to). Now it never goes past 60% dark, so subtitles under the
+ * controls still show, and the white buttons still read over bright pictures.
+ * Jellyfin feel X2 (Ben 2026-12-16): plain black, no blue tint.
  */
 private val BOTTOM_STRIP =
     Brush.verticalGradient(
         0f to Color(0x00000000),
-        .4f to Color(0xE6000000),
-        .5f to Color(0xFF000000),
-        1f to Color(0xFF000000),
+        .45f to Color(0x59000000),
+        1f to Color(0x99000000),
     )
 
 /**
