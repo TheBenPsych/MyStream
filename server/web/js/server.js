@@ -70,7 +70,7 @@ function cardPage(name, el, into) {
   };
   box.addEventListener("click", (e) => {
     const b = e.target.closest("[data-card]"), cp = e.target.closest("[data-copy]");
-    if (cp) { navigator.clipboard.writeText(cp.dataset.copy).then(() => B.toast("Copied. Paste it to Claude."), () => B.toast("Couldn't copy. Tell Claude which ones are not right.")); return; }
+    if (cp) { B.copy(cp.dataset.copy); return; }
     if (!b || b.dataset.card !== name) return;
     e.stopPropagation();
     busy(b, async () => { const r = await call("POST", `api/admin/card/${name}/do`, { do: b.dataset.do }); setTimeout(draw, 600); setTimeout(draw, 4000); return (r && r.message) || "Done."; });
@@ -210,7 +210,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-setup]");
   if (!b) return;
   if (b.dataset.setup === "copy") {
-    try { await navigator.clipboard.writeText(SETUP_COMMAND); b.textContent = "Copied"; } catch (err) { B.toast("Couldn't copy. Select the command and copy it by hand."); }
+    if (await B.copy(SETUP_COMMAND, "Copied.")) b.textContent = "Copied";
   } else {
     B.ask("Where do I paste it?", `Open Unraid in your browser (http://${location.hostname.match(/^[\d.]+$/) ? location.hostname : "tower"}), click the Terminal button (the >_ icon at the top right), paste the command, and press Enter. It takes about a minute, and Glowfin keeps working while it runs.`, "OK", "Close");
   }
@@ -445,7 +445,7 @@ PAGES.overview = (el) => {
       return;
     }
     const tc = e.target.closest("[data-card]"), cp = e.target.closest("[data-copy]");
-    if (cp) { navigator.clipboard.writeText(cp.dataset.copy).then(() => B.toast("Copied. Paste it to Claude."), () => B.toast("Couldn't copy. Tell Claude which ones are not right.")); return; }
+    if (cp) { B.copy(cp.dataset.copy); return; }
     if (tc) { B.busy(tc, async () => { const a = await call("POST", `api/admin/card/${tc.dataset.card}/do`, { do: tc.dataset.do }); draw(false); return (a && a.message) || "Done."; }); return; }
     if (sg) {
       const out = !!sg.dataset.out;

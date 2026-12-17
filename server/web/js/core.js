@@ -1116,6 +1116,36 @@ B.toast = (text, ms) => {
   t.textContent = text; t.classList.remove("hidden");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), ms || 3000);
 };
+// Copy words for the person (Ben 2026-12-17: "Copy the fix list" did nothing). Tower is opened over plain http
+// on the home network, where browsers hide navigator.clipboard, so pressing Copy threw an error and nothing
+// happened. Try the clipboard, then the old select-and-copy way, and if both fail show the words in a pop-up,
+// already selected, to copy by hand. Resolves true when it was copied.
+B.copy = async (text, doneWords) => {
+  text = String(text || "");
+  let ok = false;
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; } } catch (e) { ok = false; }
+  if (!ok) {
+    const box = document.createElement("textarea");
+    box.value = text; box.setAttribute("readonly", "");
+    box.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
+    const had = document.activeElement;
+    document.body.appendChild(box); box.focus(); box.select();
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    box.remove();
+    if (had && had.focus) had.focus();
+  }
+  if (ok) { B.toast(doneWords || "Copied. Paste it to Claude."); return true; }
+  B.closeAll();
+  B.shade();
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.innerHTML = `<h3>Copy it by hand</h3><p>This browser didn't let Glowfin copy. The words are selected below: press Ctrl+C (or hold and pick Copy on a phone).</p><textarea class="field" readonly style="min-height:180px;width:100%"></textarea><div class="acts"><button class="btn white" data-ok>Done</button></div>`;
+  const ta = m.querySelector("textarea"); ta.value = text;
+  m.querySelector("[data-ok]").onclick = () => B.closeAll();
+  document.body.appendChild(m);
+  ta.focus(); ta.select();
+  return false;
+};
 // Tap on the shoulder: a small card under the top bar on the right for 7 seconds, with a thin timer line.
 // It never takes the keyboard's focus; clicking it opens it. One at a time, oldest first.
 const cornerQueue = [];
