@@ -2,7 +2,21 @@
    through the Jellyfin Enhanced plugin on the server, the same way the TV and phone app does. */
 "use strict";
 
-const seerr = (path, method, body) => B.jf(method || "GET", "/JellyfinEnhanced/jellyseerr" + path, body);
+// Ben 2026-12-17: Tower turns on Seerr's special episodes switch, so Seerr counts Season 0 too and every show
+// missing a special read as "partly here" (Missing episodes). A show counts as here when every real season is;
+// Season 0 keeps its own status for the Specials choice. Same as the app's SeerrSpecialsFix.
+const specialsFix = (x) => {
+  if (Array.isArray(x)) { x.forEach(specialsFix); return x; }
+  if (!x || typeof x !== "object") return x;
+  Object.values(x).forEach(specialsFix);
+  if (x.mediaType === "tv" && Array.isArray(x.seasons)) {
+    const real = x.seasons.filter((s) => s && s.seasonNumber > 0);
+    if (real.length) ["status", "status4k"].forEach((k) => { if (x[k] === 4 && real.every((s) => s[k] === 5)) x[k] = 5; });
+  }
+  return x;
+};
+B.specialsFix = specialsFix;
+const seerr = (path, method, body) => B.jf(method || "GET", "/JellyfinEnhanced/jellyseerr" + path, body).then((r) => (!method || method === "GET" ? specialsFix(r) : r));
 B.seerr = seerr;
 // One Seerr search page is only 20 names, so a short name like "Human" can push the right show off it.
 // Read the first 3 pages together and put exact name matches first.

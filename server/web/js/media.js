@@ -219,7 +219,7 @@ B.trending = async (type, onlyAnime) => {
   const want = type === "Movie" ? "movie" : "tv";
   let ids = [];
   try {
-    const pages = await B.cached("trend-week", 1800000, () => Promise.all([1, 2, 3, 4, 5].map((p) => B.get(`/JellyfinEnhanced/jellyseerr/discover/trending?page=${p}`).catch(() => null))));
+    const pages = await B.cached("trend-week", 1800000, () => Promise.all([1, 2, 3, 4, 5].map((p) => B.get(`/JellyfinEnhanced/jellyseerr/discover/trending?page=${p}`).then((r) => (B.specialsFix ? B.specialsFix(r) : r)).catch(() => null))));
     pages.forEach((p) => ((p && p.results) || []).forEach((r) => {
       if (r.mediaType !== want) return;
       const id = r.mediaInfo && (r.mediaInfo.jellyfinMediaId || r.mediaInfo.jellyfinMediaId4k);
@@ -370,7 +370,7 @@ B.trendingMissing = async (kind) => {
     const path = (k) => (anime ? `/discover/${k}/genre/16?page=1` : `/discover/${k}?page=1&sortBy=popularity.desc`);
     const lists = await Promise.all(kinds.map((k) => B.cached("trendmiss-" + (anime ? "anime-" : "") + k, 1800000, async () => {
       const pages = anime ? [path(k), path(k).replace("page=1", "page=2")] : [path(k)];
-      const got = await Promise.all(pages.map((u) => B.get("/JellyfinEnhanced/jellyseerr" + u).catch(() => null)));
+      const got = await Promise.all(pages.map((u) => B.get("/JellyfinEnhanced/jellyseerr" + u).then((r) => (B.specialsFix ? B.specialsFix(r) : r)).catch(() => null)));
       return { results: got.flatMap((p) => (p && p.results) || []) };
     })));
     const per = lists.map((p, i) => ((p && p.results) || []).filter((r) => {
