@@ -12,7 +12,10 @@ class SeerrSpecialsFixTest {
     private fun media(
         status: Int,
         vararg seasons: Pair<Int, Int>,
-    ) = """{"mediaType":"tv","status":$status,"seasons":[${seasons.joinToString(",") { "{\"seasonNumber\":${it.first},\"status\":${it.second}}" }}]}"""
+    ): String {
+        val list = seasons.map { (n, st) -> "{\"seasonNumber\":$n,\"status\":$st}" }
+        return """{"mediaType":"tv","status":$status,"seasons":[${list.joinToString(",")}]}"""
+    }
 
     private fun statusOf(text: String) =
         Json
@@ -38,7 +41,12 @@ class SeerrSpecialsFixTest {
     @Test
     fun specialsSeasonKeepsItsOwnStatus() {
         val fixed = SeerrSpecialsFix.fix(media(4, 0 to 4, 1 to 5))
-        val s0 = Json.parseToJsonElement(fixed).jsonObject["seasons"]!!.jsonArray[0].jsonObject
+        val s0 =
+            Json
+                .parseToJsonElement(fixed)
+                .jsonObject["seasons"]!!
+                .jsonArray[0]
+                .jsonObject
         assertEquals(4, s0["status"]!!.jsonPrimitive.int)
     }
 
