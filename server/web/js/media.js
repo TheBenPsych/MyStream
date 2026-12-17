@@ -1125,9 +1125,10 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     scores: B.tpStrip(scores),
     strip: B.tpStrip([maker]),
     tabs: [
-      // Calm (batch 5): the seasons are plain words on one line, the episode groups of a long season at its end
-      { name: "Episodes", id: "tpEpisodes", keep: true, html: `<div class="seasons" id="seasons">${seasons.map((s) => `<button class="chip ${s.Id === seasonId ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-season="${s.Id}" ${seasonSeen(s).say ? `title="${seasonSeen(s).say}"` : ""}>${esc(s.IndexNumber === 0 ? "Specials" : s.Name)}${seasonSeen(s).pct ? `<i class="seen"><i style="width:${seasonSeen(s).pct}%"></i></i>` : ""}</button>`).join("")}${calm ? `<span class="tp-gsep" aria-hidden="true"></span><span class="tp-groups" id="groups"></span>` : ""}</div>
-        ${calm ? "" : `<div class="seasons" id="groups"></div>`}<div id="eps">${B.spinner("list")}</div><div id="story"></div>${calm ? "" : `<div id="bonus"></div>`}` },
+      // Calm (batch 5): the seasons are plain words on one line. Ben 2026-12-17: no 1-25 / 26-50 episode groups on
+      // long seasons any more, every episode of the season is in the row
+      { name: "Episodes", id: "tpEpisodes", keep: true, html: `<div class="seasons" id="seasons">${seasons.map((s) => `<button class="chip ${s.Id === seasonId ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-season="${s.Id}" ${seasonSeen(s).say ? `title="${seasonSeen(s).say}"` : ""}>${esc(s.IndexNumber === 0 ? "Specials" : s.Name)}${seasonSeen(s).pct ? `<i class="seen"><i style="width:${seasonSeen(s).pct}%"></i></i>` : ""}</button>`).join("")}</div>
+        <div id="eps">${B.spinner("list")}</div><div id="story"></div>${calm ? "" : `<div id="bonus"></div>`}` },
       { name: "Watch order", id: "tpWatch", html: "" },
       { name: "Bonus", id: "tpBonus", html: `<div id="bonus"></div>`, skip: !calm },
       { name: "Cast", id: "tpCast", html: B.peopleRow(it), under: "tpOverview" },
@@ -1159,7 +1160,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     B.me.admin ? { label: "Pick a poster", icon: "swap", youOnly: true, onClick: () => B.fixItem(it) } : null,
     B.me.admin && !B.me.kids && B.kidsChoice ? { label: "Kids profile", icon: "star", youOnly: true, onClick: () => B.kidsChoice(it) } : null,
   ]);
-  let episodes = [], group = 0;
+  let episodes = [];
   const story = { filler: null };
   // Glowfin Specials & bonus (Ben 2026-11-27): Tower's label for each special (story / extra / skippable)
   const spLabels = {};
@@ -1168,9 +1169,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const spTag = (e) => ({ story: "SPECIAL · STORY", nice: "SPECIAL · EXTRA", skip: "SPECIAL · SKIPPABLE" })[spLabels[e.IndexNumber]] || "SPECIAL";
   const drawEps = () => {
     const now = Date.now();
-    const list = episodes.length > 50 ? episodes.slice(group * 25, group * 25 + 25) : episodes;
-    $("#groups").innerHTML = episodes.length > 50 ? Array.from({ length: Math.ceil(episodes.length / 25) }, (_, i) => `<button class="chip ${calm ? "tp-gw " : ""}${i === group ? "on" : ""}" style="--accent:${DOORS.shows.color}" data-group="${i}">${i * 25 + 1}–${Math.min(episodes.length, i * 25 + 25)}</button>`).join("") : "";
-    $("#eps").innerHTML = B.row("Episodes", list.map((e) => {
+    $("#eps").innerHTML = B.row("Episodes", episodes.map((e) => {
       const soon = e.PremiereDate && new Date(e.PremiereDate) > now && e.LocationType === "Virtual";
       const special = e.ParentIndexNumber === 0, movie = B.isMovieSpecial(e);
       // Anime: Canon / Mixed / Filler from Anime Filler List (through Tower)
@@ -1188,8 +1187,6 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const loadSeason = async (sid) => {
     $("#eps").innerHTML = B.spinner("list");
     episodes = await q(`/Shows/${it.Id}/Episodes?userId=${u}&SeasonId=${sid}&Fields=Overview,PremiereDate,RunTimeTicks,DateCreated,UserData&EnableImages=true`);
-    group = 0;
-    if (focus) { const i = episodes.findIndex((e) => e.Id === focus.Id); if (i >= 0 && episodes.length > 50) group = Math.floor(i / 25); }
     if (B.alive(nav)) drawEps();
   };
   $("#seasons").onclick = (e) => {
@@ -1197,7 +1194,6 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     $$("#seasons .chip").forEach((c) => c.classList.toggle("on", c === b));
     loadSeason(b.dataset.season);
   };
-  $("#groups").onclick = (e) => { const b = e.target.closest("[data-group]"); if (!b) return; group = +b.dataset.group; drawEps(); };
   // Right-click an episode: Mark watched, Mark all before as watched, Play from start
   $("#eps").addEventListener("contextmenu", (e) => {
     const c = e.target.closest(".wide[data-id]"); if (!c) return;
