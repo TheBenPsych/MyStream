@@ -484,6 +484,8 @@ def analyze(eps):
         c = _cluster(credits)
         if c:
             result["credits"] = [round(c[0], 2), round(c[1], 2), c[2]]
+        if result:
+            result["len"] = round(ep["len"], 2)  # S1: lets "far from the usual place" be measured from the end
         found[ep["id"]] = result
     return found
 
@@ -611,6 +613,31 @@ def season_job(info):
     # Fixes made on this show reach this season too
     if (_fixes()["episodes"] or {}) and any(v.get("series") == series_id for v in _fixes()["episodes"].values()):
         _enqueue("fix", f"fix-{series_id}", {"series": series_id, "token": token, "user": user_id}, 1)
+
+
+# S1 (Ben 2026-12-17): anime often play the opening song over the story (a long cold open, a finale's big moment) or
+# the ending song over the last scene. The sound still matches the other episodes, so it looked "sure" and was
+# skipped by itself. A song found this far from where the season's intros (or credits, counted from the end) usually
+# are only gets the Skip button.
+USUAL_OFF = 90
+
+
+def _usual(episodes):
+    """The season's usual intro start and credits start counted from the end (medians of the sure ones), or None"""
+    intros = sorted(v["intro"][0] for v in episodes.values() if (v.get("intro") or [0, 0, 0])[2] >= 2)
+    ends = sorted(v["len"] - v["credits"][0] for v in episodes.values() if v.get("len") and (v.get("credits") or [0, 0, 0])[2] >= 2)
+    return {
+        "intro": intros[len(intros) // 2] if len(intros) >= 3 else None,
+        "credits": ends[len(ends) // 2] if len(ends) >= 3 else None,
+    }
+
+
+def _off_usual(name, start, length, usual):
+    want = usual.get(name)
+    if want is None:
+        return False
+    at = start if name == "intro" else (length - start if length > 0 else None)
+    return at is not None and abs(at - want) > USUAL_OFF
 
 
 def _season_fresh(season_id, eps_keys=None):
@@ -843,10 +870,14 @@ def answer(item_id, token, user_id, is_admin):
             saved = None  # The file was swapped for a new one
         if saved:
             mine = saved.get("episodes", {}).get(eid) or {}
+            usual = _usual(saved.get("episodes", {}))
             for name, kind in (("intro", "Intro"), ("credits", "Outro")):
                 if name in mine:
                     s, e, n = mine[name]
-                    cands[kind].append((s, e, "benflix", n >= 2))
+                    odd = _off_usual(name, s, length, usual)
+                    if odd and n >= 2:
+                        log(f"{name} at {s:.0f}s is far from this season's usual place: Skip button only")
+                    cands[kind].append((s, e, "benflix", n >= 2 and not odd))
         elif tools_ok():
             ready = False
             _enqueue("season", f"season-{season_id}", {"series": series_id, "season": season_id, "token": token, "user": user_id}, 0)
