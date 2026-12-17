@@ -294,7 +294,7 @@
       (needs.length ? `<div class="list">${needs.map(rowHtml).join("")}</div>` : "") +
       `<details style="margin-top:12px"><summary class="btn small">${fine.filter((l) => l.verdict === "good").length} things are fine</summary><div class="list">${fine.map(rowHtml).join("")}</div></details>` +
       `<details style="margin-top:12px"><summary class="btn small">Show report</summary><pre style="white-space:pre-wrap;font-size:12px;margin-top:8px">${esc(me.text)}</pre></details>`;
-    el.querySelector("#dcCopy").onclick = () => navigator.clipboard.writeText(me.text).then(() => B.toast("Copied. Paste it to Claude."), () => B.toast("Couldn't copy. Open Show report and copy it from there."));
+    el.querySelector("#dcCopy").onclick = () => B.copy(me.text);
     el.querySelector("#dcAgain").onclick = () => check(me.long, el);
     el.querySelector("#dcDone").onclick = () => drawStart(el);
   }
@@ -308,7 +308,7 @@
     el.onclick = (e) => {
       const b = e.target.closest("[data-dc]");
       if (!b) return;
-      if (b.dataset.dc === "copy") { navigator.clipboard.writeText((lastSaved() || {}).text || "").then(() => B.toast("Copied. Paste it to Claude.")); return; }
+      if (b.dataset.dc === "copy") { B.copy((lastSaved() || {}).text || ""); return; }
       el.onclick = null;
       check(b.dataset.dc === "long", el);
     };
