@@ -744,6 +744,7 @@ def _move_one(row, token, why):
         "movie": row["movie"],
         "show": row["show"],
         "tvdb": row["tvdb"],
+        "tmdb": row["tmdb"],
         "series": series["id"],
         "ep": row["ep"],
         "ep_id": row["ep_id"],
@@ -766,9 +767,39 @@ def _move_one(row, token, why):
     return f"Moved {row['movie']} into {row['show']}, {row.get('where') or 'Specials'}."
 
 
+def _movie_id_now(saved):
+    """Gap check S7 (Ben 2026-12-17): the movie's number in whatever app does movies TODAY. A note or row keeps
+    the number from when it was written, and Harbor numbers movies differently from Radarr, so an old number
+    could point at another movie after the move. Looked up fresh by TMDB id; None when it isn't found."""
+    tmdb = saved.get("tmdb")
+    try:
+        _cache.pop(("radarr", "movies"), None)
+        m = _radarr_by_tmdb().get(int(tmdb)) if tmdb else None
+    except Exception as e:  # noqa: BLE001
+        log(f"couldn't look up {saved.get('movie')} by its TMDB id: {e}")
+        return None
+    return (m or {}).get("id")
+
+
+def _show_ids_now(note):
+    """Gap check S7, the show side: the show's and episode's numbers in whatever app does shows TODAY, found by
+    TheTVDB id and the special's number. Falls back to the saved numbers when the show can't be looked up."""
+    sid, eid = note.get("series"), note.get("ep_id")
+    try:
+        s = _series_by_tvdb().get(note.get("tvdb"))
+        if not s or s.get("id") == sid:
+            return sid, eid
+        sid = s["id"]
+        ep = next((e for e in _episodes(sid) if e.get("seasonNumber") == 0 and e.get("episodeNumber") == note.get("ep")), None)
+        return sid, (ep or {}).get("id") or eid
+    except Exception as e:  # noqa: BLE001
+        log(f"couldn't look up {note.get('show')} by its TheTVDB id: {e}")
+        return sid, eid
+
+
 def _after_move(note, token, back):
     """Tells Radarr, Sonarr and Jellyfin about a move"""
-    rid = note.get("radarr")
+    rid = _movie_id_now(note)
     if rid:
         try:
             m = _arr("radarr", "GET", f"/api/v3/movie/{rid}")
@@ -779,7 +810,7 @@ def _after_move(note, token, back):
         except Exception as e:  # noqa: BLE001
             log(f"Radarr didn't take the change for {note.get('movie')}: {e}")
     try:
-        _arr("sonarr", "POST", "/api/v3/command", {"name": "RescanSeries", "seriesId": note["series"]})
+        _arr("sonarr", "POST", "/api/v3/command", {"name": "RescanSeries", "seriesId": _show_ids_now(note)[0]})
     except Exception as e:  # noqa: BLE001
         log(f"Sonarr didn't rescan {note.get('show')}: {e}")
     updates = []
@@ -799,7 +830,7 @@ def _drop_double(row, token):
     (only that file) and stops watching for it, so the Specials copy is the one left."""
     if row["file"] in _playing_paths(token):
         return f"{row['movie']} is playing right now. Try again when it's done."
-    rid = row.get("radarr")
+    rid = _movie_id_now(row)
     m = _arr("radarr", "GET", f"/api/v3/movie/{rid}") if rid else None
     mf = (m or {}).get("movieFile") or {}
     if not m or not mf.get("id"):
@@ -835,7 +866,7 @@ def _undo(tmdb, token):
             os.remove(note["nfo"])
     except OSError as _qe:
         _quiet.noted("specials:_undo", _qe)
-    _after_move(note, token, back=True)
+    _after_move(dict(note, tmdb=note.get("tmdb") or tmdb), token, back=True)
     with _lock:
         _state["moves"].pop(tmdb, None)
         keep = set(_state.get("keep", []))
@@ -851,6 +882,8 @@ def _undo(tmdb, token):
 
 
 def _episode_in_jellyfin(note, token):
+    note = dict(note)
+    note["series"], note["ep_id"] = _show_ids_now(note)
     series = next((s for s in _series_all() if s.get("id") == note["series"]), None)
     if not series:
         return None, "Sonarr doesn't have the show any more."
@@ -909,6 +942,7 @@ def _fix(tmdb, token):
     with _lock:
         note = dict((_state.get("moves") or {}).get(tmdb) or {})
     if note:
+        note["series"], note["ep_id"] = _show_ids_now(note)
         eps = _episodes(note["series"])
         ep = next((e for e in eps if e.get("id") == note.get("ep_id")), None)
         series = next((s for s in _series_all() if s.get("id") == note["series"]), {})

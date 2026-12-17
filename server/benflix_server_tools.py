@@ -500,7 +500,7 @@ def _follow_lidarr(apps):
         music.lidarr_moved(*music._LIDARR_OLD)
 
 
-# Every call the fixers make, tried on Harbor without changing anything (GETs only). name -> path builder.
+# The calls the fixers make that only read, tried on Harbor (the changing ones are in _LINK_WRITE_TESTS). name -> path builder.
 _LINK_TESTS = {
     "radarr": [
         ("Is it there", lambda s: "/api/v3/system/status"),
@@ -548,6 +548,51 @@ _LINK_TESTS = {
 }
 
 
+# Gap check S4 (Ben 2026-12-17): the calls that CHANGE something, tried in a way that changes nothing (empty
+# lists, or number 0 that no title has). Any answer that isn't "no such address", "method not allowed",
+# "not built" or a crash means Harbor knows the call. name -> (method, path, body).
+_LINK_WRITE_TESTS = {
+    "radarr": [
+        ("Search again", "POST", "/api/v3/command", {"name": "MoviesSearch", "movieIds": []}),
+        ("Sort a finished download", "POST", "/api/v3/command", {"name": "ManualImport", "files": [], "importMode": "auto"}),
+        ("Mark a bad copy", "POST", "/api/v3/history/failed/0", None),
+        ("Remove a file", "DELETE", "/api/v3/moviefile/0", None),
+        ("Remove a download", "DELETE", "/api/v3/queue/0?removeFromClient=false&blocklist=false", None),
+    ],
+    "sonarr": [
+        ("Search again", "POST", "/api/v3/command", {"name": "EpisodeSearch", "episodeIds": []}),
+        ("Sort a finished download", "POST", "/api/v3/command", {"name": "ManualImport", "files": [], "importMode": "auto"}),
+        ("Files of a finished download", "GET", "/api/v3/manualimport?downloadId=none&seriesId=0&filterExistingFiles=true", None),
+        ("Watch or stop watching episodes", "PUT", "/api/v3/episode/monitor", {"episodeIds": [], "monitored": True}),
+        ("Mark a bad copy", "POST", "/api/v3/history/failed/0", None),
+        ("Remove a file", "DELETE", "/api/v3/episodefile/0", None),
+        ("Remove a download", "DELETE", "/api/v3/queue/0?removeFromClient=false&blocklist=false", None),
+    ],
+}
+
+
+def _try_write(url, key, method, body, timeout=30):
+    """True when the app knows the call. 404 for number 0, or a 400 for an empty list, still means it does."""
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={"X-Api-Key": key, "Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout):
+            return True, ""
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 404, 409, 422):
+            try:
+                text = e.read(2000).decode("utf-8", "replace").lower()
+            except Exception:  # noqa: BLE001
+                text = ""
+            # a bare 404 page for an address nobody answers is not "no such movie"
+            if e.code == 404 and "404 page not found" in text:
+                return False, "no such call"
+            return True, ""
+        return False, f"answered {e.code}"
+    except (urllib.error.URLError, OSError):
+        return False, "no answer"
+
+
 def _try_get(url, key, timeout=20):
     req = urllib.request.Request(url, headers={"X-Api-Key": key, "Accept": "application/json"})
     try:
@@ -586,7 +631,12 @@ def link_test():
             ok, _, why = _try_get(url + path(seeds), key, 60)
             good += 1 if ok else 0
             row["checks"].append({"app": app, "name": name, "ok": ok, "note": why})
-        row["ok"] = good == len(tests)
+        writes = _LINK_WRITE_TESTS.get(app) or []
+        for name, method, path, body in writes:
+            ok, why = _try_write(url + path, key, method, body)
+            good += 1 if ok else 0
+            row["checks"].append({"app": app, "name": name, "ok": ok, "note": why})
+        row["ok"] = good == len(tests) + len(writes)
         out[app] = row
     return {"apps": out, "ran": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
 
