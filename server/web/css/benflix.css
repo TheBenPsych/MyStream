@@ -3417,7 +3417,9 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
    on the right. Plain white icons with no names and no circles; only the one you're on turns solid white. A plain
    white bar cut into chapters by small gaps, on a dark strip that is solid behind the controls. No blur. */
 .player .controls.p4 { bottom: 10px; }
-.player .shadeB { height: 190px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.9) 40%, #000 52%); }
+/* Ben 2026-12-17: the shade under the controls never turns solid black any more (it hid subtitles while
+   paused, when you want to read the line you jumped back to). See-through all the way, at most 60% dark. */
+.player .shadeB { height: 190px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.35) 45%, rgba(0,0,0,.6)); }
 .player .p4 .srow { display: flex; align-items: center; gap: 14px; font-weight: 600; color: #fff; }
 .player .p4 .srow .bar { flex: 1; min-width: 0; height: 24px; }
 .player .p4 .srow, .player .p4 .srow:hover { background: none; cursor: default; }
