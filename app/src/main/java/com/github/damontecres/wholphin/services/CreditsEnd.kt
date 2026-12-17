@@ -65,9 +65,34 @@ object CreditsEnd {
         }
     }
 
-    /** True when real video comes after these credits, so they aren't the end of the episode */
+    /** "Next time" previews: "Preview", "Next Episode", "Yokoku" (予告), "次回" */
+    private val PREVIEW_NAMES = Regex("""\b(preview|next time|next episode|yokoku)\b|予告|次回""", RegexOption.IGNORE_CASE)
+
+    /** How close (5 s) a preview has to start to the end of the credits to be "right after" them */
+    private const val PREVIEW_NEAR_TICKS = 50_000_000L
+
+    /**
+     * True when real video comes after these credits, so they aren't the end of the episode.
+     * Q1 (Ben 2026-12-17): a "next time" preview right after the credits (a Preview skip time, or a chapter named like
+     * one) isn't a scene: Up next still shows in the credits and the next episode starts where the preview begins.
+     */
     fun hasContentAfter(
         outro: MediaSegmentDto,
         lengthTicks: Long,
-    ): Boolean = lengthTicks > 0 && outro.endTicks < lengthTicks - CONTENT_AFTER_TICKS
+        segments: List<MediaSegmentDto> = emptyList(),
+        chapters: List<Pair<Long, String?>> = emptyList(),
+    ): Boolean =
+        lengthTicks > 0 &&
+            outro.endTicks < lengthTicks - CONTENT_AFTER_TICKS &&
+            !previewAfter(outro, segments, chapters)
+
+    private fun previewAfter(
+        outro: MediaSegmentDto,
+        segments: List<MediaSegmentDto>,
+        chapters: List<Pair<Long, String?>>,
+    ): Boolean =
+        segments.any { it.type == MediaSegmentType.PREVIEW && kotlin.math.abs(it.startTicks - outro.endTicks) <= PREVIEW_NEAR_TICKS } ||
+            chapters.any { (start, name) ->
+                kotlin.math.abs(start - outro.endTicks) <= PREVIEW_NEAR_TICKS && PREVIEW_NAMES.containsMatchIn(name.orEmpty())
+            }
 }

@@ -137,12 +137,12 @@ class TrackActivityPlaybackListener(
         BenflixWatchTime.instance?.flush(watchUser)
         val position = player.currentPosition.milliseconds
         val durationMs = player.duration
-        // Benflix (A1): stopped while the end credits roll = watched (90% and up already counts)
+        // Benflix (A1): stopped while the end credits roll = watched (97% and up already counts, see WATCHED_PERCENT)
         val creditsAt = creditsStartMs
         val inCredits =
             creditsAt > 0 && durationMs > 0 &&
                 position.inWholeMilliseconds >= creditsAt &&
-                position.inWholeMilliseconds < durationMs * 9 / 10
+                position.inWholeMilliseconds < durationMs * WATCHED_PERCENT / 100
         val countedMs = if (inCredits) durationMs else position.inWholeMilliseconds
         // Benflix: a finished anime episode gets ticked off on AniList (if the person signed in)
         getState.invoke()?.let { state ->
@@ -181,7 +181,7 @@ class TrackActivityPlaybackListener(
                                     queue.currentUserId(),
                                     state.itemId,
                                     position.inWholeMilliseconds,
-                                    inCredits || (durationMs > 0 && position.inWholeMilliseconds >= durationMs * 9 / 10),
+                                    inCredits || (durationMs > 0 && position.inWholeMilliseconds >= durationMs * WATCHED_PERCENT / 100),
                                 )
                             }
                         }
@@ -309,3 +309,10 @@ data class PlaybackItemState(
         liveStreamId = playback.liveStreamId,
     )
 }
+
+/**
+ * Ben 2026-12-17 (E3): past this much of a video it counts as watched. Tower sets Jellyfin's own "watched" line to
+ * the same 97% (benflix_keeper RESUME_MAX_PCT); it used to be Jellyfin's 90%, which marked an anime episode with no
+ * ending song watched with 2 minutes of story left. Stopping in the credits still counts as watched.
+ */
+const val WATCHED_PERCENT = 97L

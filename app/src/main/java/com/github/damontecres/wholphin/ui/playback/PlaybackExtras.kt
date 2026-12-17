@@ -108,6 +108,7 @@ internal fun PlaybackViewModel.findPreviousEpisode(item: BaseItemDto) {
 internal fun PlaybackViewModel.watchForMovieNext(item: BaseItem) {
     movieNextJob?.cancel()
     outroReached = false
+    creditsEndMs = -1L
     mutableState.update { it.copy(movieNext = null) }
     // Ben 2026-12-02: played from the holiday row, so the next title in that row comes next (movies and episodes)
     val holidayNext =

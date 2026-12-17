@@ -413,7 +413,7 @@ class AniListSync
             private const val QUEUE = "queue"
             private const val KEY = "benflix_anilist_token"
             private const val KEY_NAME = "benflix_anilist_name"
-            private const val DONE_FRACTION = 0.8
+            private const val DONE_FRACTION = 0.97 // Ben 2026-12-17 (E3): same line as Jellyfin's "watched"; credits count anyway
             private const val MAX_SEASONS = 12
 
             /** Set when the app starts, for the player to report finished episodes */

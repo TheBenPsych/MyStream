@@ -639,7 +639,14 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     return cut < Infinity ? { ...s, end: cut } : s;
   };
   // Real video still to come after the credits (more than 15 s), so they aren't the end of the episode
-  const sceneAfter = (outro, T) => !!outro && T > 0 && outro.end < T - 15;
+  // Q1 (Ben 2026-12-17): a "next time" preview right after the credits isn't a scene, so Up next still shows in the
+  // credits and the next episode starts where the preview begins. Same as the TV and phone (CreditsEnd.kt).
+  const PREVIEW_NAMES = /\b(preview|next time|next episode|yokoku)\b|予告|次回/i;
+  const previewAfter = (outro) => segments.some((s) => s.type === "Preview" && Math.abs(s.start - outro.end) <= 5) ||
+    chapters.some((c) => Math.abs(c.StartPositionTicks / B.TICKS - outro.end) <= 3 && PREVIEW_NAMES.test(c.Name || ""));
+  const sceneAfter = (outro, T) => !!outro && T > 0 && outro.end < T - 15 && !previewAfter(outro);
+  // Ben 2026-12-17 (E3): past 97% counts as watched, same as Tower sets on Jellyfin (was Jellyfin's 90%)
+  const WATCHED_AT = 0.97;
   let towerTries = 0;
   const fromTower = () => B.call("GET", `api/skips/${plain(it.Id)}`).then((r) => {
     useTower(r);
@@ -661,6 +668,9 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     B.call("GET", `api/watchorder/after?item=${encodeURIComponent(it.Id)}`).catch(() => null),
     new Promise((r) => setTimeout(() => r(null), 8000)),
   ]) : Promise.resolve(null);
+  // The whole show's episodes, asked once for Up next and Previous (Q2, R2)
+  let showEpsAsk = null;
+  const showEps = () => showEpsAsk || (showEpsAsk = B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&IsMissing=false&EnableUserData=true&Fields=Overview,SpecialEpisodeNumbers`).catch((e) => { showEpsAsk = null; throw e; }));
   const findNext = () => {
     if (!nextAsk) nextAsk = (async () => {
       holidayNext = B.holidayNext ? await B.holidayNext(it).catch(() => null) : null;
@@ -674,8 +684,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         if (after.piece.ask && ["missing", "some", "soon"].includes(after.piece.state) && !B.me.kids) orderAsk = after.piece;
       }
       if (isEp) {
-        const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&StartItemId=${it.Id}&Limit=12&Fields=Overview`);
-        const list = (r.Items || []).filter((x) => x.Id !== it.Id);
+        // Q2 (Ben 2026-12-17): the same order as the show page and the TV (seasons in order, specials where they
+        // aired), not Jellyfin's raw order, which left most specials at the very end
+        const r = await showEps();
+        const all = B.storyOrder((r.Items || []).filter((x) => x.LocationType !== "Virtual" && (x.ParentIndexNumber !== 0 || B.isMovieSpecial(x) || x.Id === it.Id)));
+        const at = all.findIndex((x) => x.Id === it.Id);
+        const list = (at < 0 ? [] : all.slice(at + 1)).slice(0, 12);
         // Skip filler (an anime show's page): Up next jumps over filler episodes of that show
         const n = list.find((x) => !(B.story && B.story.skipThis(it.SeriesId, x))) || list[0];
         return n || null;
@@ -687,6 +701,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     return nextAsk;
   };
   const autoNext = settings.autoplay !== false && (isEp || autoplayCount < 3);
+  // Seconds until this episode's credits end (or the video, with no credits time or a scene after them)
+  const untilEnd = () => {
+    const T = total(), o = tidySegments(segments, T).find((s) => s.type === "Outro");
+    const end = o && !sceneAfter(o, T) && v.currentTime < o.end ? Math.min(o.end, T) : T;
+    return end - v.currentTime;
+  };
   const showUpNext = async () => {
     nextShown = true;
     const n = await findNext();
@@ -701,7 +721,9 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     // the screen (its picture, name, length, story). Watch credits brings the video back to full size.
     const mins = n.RunTimeTicks ? Math.round(n.RunTimeTicks / B.TICKS / 60) : 0;
     const ends = mins ? ` · Ends at ${B.clock(new Date(Date.now() + mins * 60000))}` : "";
-    $("#pl").classList.add("endscr");
+    // Ben 2026-12-17 (E2): an episode stays full size while it still plays (lots of anime play the ending song over
+    // the last scene, which Tower can't tell from credits). It shrinks once the video has ended.
+    if (!isEp || untilEnd() <= 0) $("#pl").classList.add("endscr");
     box.innerHTML = `<div class="endart" style="background-image:url('${B.thumb(n, 1280)}')"></div><div class="endwords">
       <div class="endhead">${n === holidayNext ? "Up next in the holiday row" : n === orderNext ? "Next in the watch order" : isEp ? "Next episode" : "Watch next"}</div>
       <div class="endname">${esc(n.Type === "Episode" ? `S${n.ParentIndexNumber} E${n.IndexNumber} · ${n.Name}` : n.Name)}</div>
@@ -711,13 +733,18 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       <div class="row"><button class="btn white" id="nPlay">${I("play")} Play now</button><button class="btn" id="nStay">Watch credits</button></div></div>`;
     $("#nPlay").onclick = () => { sessionStorage.setItem("benflix.autoplays", "0"); goNext(n); };
     $("#nStay").onclick = () => { box.classList.add("hidden"); $("#pl").classList.remove("endscr"); clearInterval(cd); upNextBack = null; };
-    let left = wait, cd = null;
+    let left = isEp ? Math.max(1, Math.ceil(untilEnd())) : wait, cd = null;
+    const cdTotal = left;
     // Bug batch 2 (P2): going back to before the credits (you skipped too far, then pressed left) closes this
     // screen and stops its countdown. Before, the countdown ran on and the next one started mid-episode.
     upNextBack = () => { upNextBack = null; clearInterval(cd); box.classList.add("hidden"); $("#pl").classList.remove("endscr"); nextShown = false; };
     if (autoNext) {
-      requestAnimationFrame(() => { const b = $("#cdBar"); if (b) { b.style.transition = `width ${wait}s linear`; b.style.width = "0%"; } });
-      cd = setInterval(() => { if (v.paused) return; if (--left <= 0) { clearInterval(cd); sessionStorage.setItem("benflix.autoplays", String(autoplayCount + 1)); goNext(n); } }, 1000);
+      // Ben 2026-12-17 (E2): an episode's countdown runs to the end of its credits (or of the video), so the next
+      // one never starts over the last scene. Movies keep their 20 seconds.
+      const bar = () => { const b = $("#cdBar"); if (b) b.style.width = `${Math.max(0, (left / cdTotal) * 100)}%`; };
+      if (isEp) requestAnimationFrame(bar);
+      else requestAnimationFrame(() => { const b = $("#cdBar"); if (b) { b.style.transition = `width ${wait}s linear`; b.style.width = "0%"; } });
+      cd = setInterval(() => { if (v.paused) return; left = isEp ? Math.ceil(untilEnd()) : left - 1; if (isEp) bar(); if (left <= 0) { clearInterval(cd); sessionStorage.setItem("benflix.autoplays", String(autoplayCount + 1)); goNext(n); } }, 1000);
       B.onLeave(() => clearInterval(cd));
     }
   };
@@ -740,8 +767,10 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   // Previous episode (clean-up, Ben 2026-11-18): the episode before in the show, dimmed on the first one
   let prevEp = null;
   if (isEp && it.SeriesId) {
-    B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&AdjacentTo=${it.Id}`).then((r) => {
-      const list = (r.Items || []).filter((x) => x.Id === it.Id || (x.ParentIndexNumber || 0) !== 0);
+    // R2 (Ben 2026-12-17): the same story order as Up next and the show page (specials where they aired, movie-length
+    // ones kept), not Jellyfin's neighbours with every special dropped
+    showEps().then((r) => {
+      const list = B.storyOrder((r.Items || []).filter((x) => x.LocationType !== "Virtual" && (x.ParentIndexNumber !== 0 || B.isMovieSpecial(x) || x.Id === it.Id)));
       const i = list.findIndex((x) => x.Id === it.Id);
       prevEp = i > 0 ? list[i - 1] : null;
       const b = $("#pPv"); if (b && prevEp) b.disabled = false;
@@ -772,9 +801,14 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const T = total();
     // Ben 2026-12-10: with a scene after the credits, Up next waits for the end of the video (the end of the
     // video then plays the next one, like the TV and phone) instead of counting down over that scene
-    if (!nextShown && T > 60 && ((outro && t >= outro.start && !sceneAfter(outro, T)) || (!outro && T - t < (isEp ? 25 : 60)))) showUpNext();
+    // Ben 2026-12-17 (Overlord S4 E10): an episode with no credits time is played to the very end. Lots of anime
+    // have no ending song, so the last 25 seconds are still the show; Up next popped up over them. Now the end of
+    // the video plays the next one (or shows Up next with autoplay off), like the TV and phone. Movies keep the
+    // last minute, since a movie with no credits time almost always ends in credits.
+    const nearEnd = !outro && !isEp && T - t < 60;
+    if (!nextShown && T > 60 && ((outro && t >= outro.start && !sceneAfter(outro, T)) || nearEnd)) showUpNext();
     // (2 seconds of slack, so a tiny step back at the very start of the credits doesn't flick the screen away)
-    else if (upNextBack && T > 60 && (outro ? t < outro.start - 2 : T - t > (isEp ? 25 : 60) + 2)) upNextBack();
+    else if (upNextBack && T > 60 && (outro ? t < outro.start - 2 : T - t > (isEp ? 3 : 62))) upNextBack();
   });
   // A scene after the credits kept Up next back, so with autoplay off it shows now instead of leaving
   v.addEventListener("ended", async () => {
@@ -817,7 +851,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const copyToAlso = (posTicks, len) => {
     const people = alsoOk ? B.alsoFor : [];
     if (!people.length || posTicks <= 0) return;
-    const finished = len > 0 && posTicks / B.TICKS >= len * 0.9;
+    const finished = len > 0 && posTicks / B.TICKS >= len * WATCHED_AT;
     people.forEach((x) => {
       const done = finished
         ? B.jf("POST", `/UserPlayedItems/${it.Id}?userId=${enc(x.id)}`)
@@ -1078,8 +1112,9 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const len = v.duration > 0 ? v.duration : dur;
     // Batch list 1 (A1): stopped while the end credits roll = watched, so it leaves Continue watching
     const credits = len > 0 ? tidySegments(segments, len).find((s) => s.type === "Outro") : null;
-    const inCredits = !!credits && v.currentTime >= credits.start && v.currentTime / len < 0.9;
-    if (len > 0 && (inCredits || v.currentTime / len >= 0.9)) forgetKept();
+    // Ben 2026-12-17 (E4): not when a scene comes after the credits: then the spot is kept, so the scene isn't lost
+    const inCredits = !!credits && !sceneAfter(credits, len) && v.currentTime >= credits.start && v.currentTime / len < WATCHED_AT;
+    if (len > 0 && (inCredits || v.currentTime / len >= WATCHED_AT)) forgetKept();
     const saving = report("/Stopped", { PositionTicks: pos })
       .then(() => inCredits && B.me && B.jf("POST", `/UserPlayedItems/${it.Id}?userId=${B.uid()}`).catch(() => B.jf("POST", `/Users/${B.uid()}/PlayedItems/${it.Id}`)).catch(() => {}));
     saving.then(() => copyToAlso(inCredits ? Math.round(len * B.TICKS) : pos, len));

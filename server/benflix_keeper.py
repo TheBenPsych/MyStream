@@ -1504,6 +1504,33 @@ def _speed_settings():
 
 CACHE_SIZE = 20000
 
+# Ben 2026-12-17 (E3): Jellyfin's saved-spot rules are made for movies. Out of the box it saves no spot in the
+# first 5% (the first ~70 s of an anime episode), counts anything past 90% as watched (2 minutes of story left in
+# an episode with no ending song) and never saves a spot on videos under 5 minutes. Glowfin's players already
+# count "stopped in the credits" as watched, so the end can be much later.
+RESUME_MIN_PCT, RESUME_MAX_PCT, RESUME_MIN_SECONDS = 1, 97, 60
+
+
+def _resume_settings():
+    """E3, done once: Jellyfin saves a spot after 1%, counts watched at 97% and saves spots on videos over a minute.
+    Remembered in resumeset.json, so a value Ben changes back on Jellyfin's pages stays as he set it."""
+    if _read("resumeset.json", {}).get("done") or not _jellyfin or not _admin.get("token"):
+        return
+    conf = _jf("GET", "/System/Configuration")
+    if not isinstance(conf, dict) or "MaxResumePct" not in conf:
+        return
+    changed = []
+    for key, want, later in (("MinResumePct", RESUME_MIN_PCT, False), ("MaxResumePct", RESUME_MAX_PCT, True),
+                             ("MinResumeDurationSeconds", RESUME_MIN_SECONDS, False)):
+        now = int(conf.get(key) or 0)
+        if (now < want) if later else (now > want):
+            conf[key] = want
+            changed.append(f"{key} {now} -> {want}")
+    if changed:
+        _jf("POST", "/System/Configuration", conf)
+        log("Jellyfin saved-spot settings set: " + ", ".join(changed))
+    _write("resumeset.json", {"done": True, "at": time.time(), "changed": changed})
+
 
 def _nightly():
     time.sleep(300)
@@ -1513,6 +1540,10 @@ def _nightly():
             _speed_settings()
         except CardError as _qe:
             _quiet.noted("keeper:_speed_settings", _qe)
+        try:
+            _resume_settings()
+        except CardError as _qe:
+            _quiet.noted("keeper:_resume_settings", _qe)
         now = time.localtime()
         if 5 <= now.tm_hour < 6 and done_day != now.tm_yday:
             done_day = now.tm_yday

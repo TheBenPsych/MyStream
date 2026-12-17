@@ -1528,6 +1528,27 @@ class PlaybackViewModel
 
         /** Benflix: the credits segment of this item has started */
         @Volatile internal var outroReached = false
+
+        /** Where this item's credits end (ms), or -1 with no credits time or a scene after them */
+        @Volatile internal var creditsEndMs = -1L
+
+        /**
+         * Ben 2026-12-17 (E1, E2): how long until this episode is really over: the end of its credits, or the end of
+         * the video when it has no credits time (lots of anime have no ending song, or play it over the last scene).
+         * The Up next and Watch next countdowns of an episode run to this, so the next one never starts over the
+         * story, and the video stays full size until then. Null for anything but an episode (movies keep their
+         * countdown). Main thread only (reads the player).
+         */
+        fun msUntilEpisodeEnds(): Long? {
+            if (currentSeriesId() == null) return null
+            val duration = player.duration
+            if (duration <= 0) return null
+            val position = player.currentPosition
+            val credits = creditsEndMs
+            val end = if (credits in (position + 1)..duration) credits else duration
+            return (end - position).coerceAtLeast(0L)
+        }
+
         internal var movieNextJob: Job? = null
 
         /** Ben 2026-12-02: the Up next title is the next one in the holiday row (null when it isn't) */
@@ -1993,13 +2014,20 @@ class PlaybackViewModel
                             // Benflix (A1): tell the activity listener where the end credits start, so
                             // stopping during them counts as watched (tidy keeps credits in the last quarter)
                             if (!towerPending && lengthTicks > 0) {
-                                tidied
-                                    .filter { it.type == MediaSegmentType.OUTRO && it.itemId == itemId }
-                                    .minOfOrNull { it.startTicks }
-                                    ?.let { startTicks ->
-                                        val startMs = startTicks / 10_000L
-                                        onMain { activityListener?.creditsStartAt(itemId, startMs) }
-                                    }
+                                // Ben 2026-12-17 (E4): not when a scene comes after the credits, so stopping in them
+                                // keeps the spot and the scene isn't lost
+                                val credits =
+                                    tidied
+                                        .filter {
+                                            it.type == MediaSegmentType.OUTRO && it.itemId == itemId &&
+                                                !CreditsEnd.hasContentAfter(it, lengthTicks, tidied, fileChapters)
+                                        }.minByOrNull { it.startTicks }
+                                // E2: where they end, so an episode's Up next countdown runs to there
+                                creditsEndMs = credits?.endTicks?.div(10_000L) ?: -1L
+                                credits?.startTicks?.let { startTicks ->
+                                    val startMs = startTicks / 10_000L
+                                    onMain { activityListener?.creditsStartAt(itemId, startMs) }
+                                }
                             }
                             // Benflix: an intro is never "Skip credits" (credits only near the end)
                             val currentSegment =
@@ -2027,7 +2055,7 @@ class PlaybackViewModel
                                 // the episode, so nothing offers the next one while they roll
                                 val sceneAfter =
                                     currentSegment.type == MediaSegmentType.OUTRO &&
-                                        CreditsEnd.hasContentAfter(currentSegment, lengthTicks)
+                                        CreditsEnd.hasContentAfter(currentSegment, lengthTicks, tidied, fileChapters)
                                 if (currentSegment.type == MediaSegmentType.OUTRO && !sceneAfter) outroReached = true
 
                                 if (currentSegment.type == MediaSegmentType.OUTRO && hasAfterCreditsScene) {
