@@ -427,8 +427,8 @@ fun SeriesHeroContent(
 /**
  * Calm T4/T5/T8 (Ben 2026-12-02): the season line, then the episodes.
  * TV: seasons as plain words (white for the one you're on, a thin line under each for how much you've watched,
- * aqua part way, grey when finished). Very long seasons put their episode groups at the END of the same line,
- * after a thin divider, so the episode row sits in exactly the same spot on every show (T5 round 2). One row of
+ * aqua part way, grey when finished). Every episode of the season is in one row, however long the season is
+ * (Ben 2026-12-17 took the 1-25 / 26-50 groups out). One row of
  * episode pictures (outline for the remote, nothing grows, round tick when watched), and one line under it for
  * the episode the remote is on: name, length and the start of its story.
  * Phones and upright tablets: the same season line you swipe, then the episodes as a list, a picture each.
@@ -450,16 +450,10 @@ private fun EpisodesSection(
     val all = remember(episodes) { episodes.distinctBy { it.id } }
     // Some anime seasons already count on from the season before (S2 starts at E25): no "#" then
     val offset = remember(all, numberOffset) { numberOffset?.takeIf { all.firstOrNull { !it.isSpecial() }?.data?.indexNumber == 1 } }
-    // Long seasons (more than 50 episodes) get groups: 1-25, 26-50, ... at the end of the season line
-    val groups = remember(all) { if (all.size > LONG_SEASON) all.indices.chunked(GROUP_SIZE) else emptyList() }
-    val firstUnwatched = remember(all) { all.indexOfFirst { !it.played }.coerceAtLeast(0) }
-    var group by remember(seasonIndex, all.size) { mutableStateOf(if (groups.isEmpty()) 0 else firstUnwatched / GROUP_SIZE) }
-    val shownEpisodes =
-        remember(all, group, groups) {
-            if (groups.isEmpty()) all else groups.getOrNull(group)?.map { all[it] }.orEmpty()
-        }
+    // Ben 2026-12-17: no 1-25 / 26-50 groups on long seasons any more, every episode of the season is in the list
+    val shownEpisodes = all
     val startIndex = remember(shownEpisodes) { shownEpisodes.indexOfFirst { !it.played }.coerceAtLeast(0) }
-    val rowState = androidx.compose.runtime.key(seasonIndex, group) { rememberLazyListState(initialFirstVisibleItemIndex = startIndex) }
+    val rowState = androidx.compose.runtime.key(seasonIndex) { rememberLazyListState(initialFirstVisibleItemIndex = startIndex) }
     // Jellyfin feel E2 (Ben 2026-12-16): episode pictures as wide as Keep watching and Up next, one wide size everywhere
     val cardWidth = if (big) 260.dp else WIDE_CARD_WIDTH
     // E1: true while the remote is on the row of episodes
@@ -494,30 +488,6 @@ private fun EpisodesSection(
                     onClick = { onPickSeason(index) },
                     modifier = if (selected) Modifier.focusRequester(selectedSeason) else Modifier,
                 )
-            }
-            if (groups.isNotEmpty()) {
-                item(key = "divider") {
-                    Box(
-                        Modifier
-                            .padding(horizontal = 10.dp)
-                            .size(width = 1.dp, height = 16.dp)
-                            .background(BenflixColors.Line),
-                    )
-                }
-                itemsIndexed(groups, key = { index, _ -> "group-$index" }) { index, range ->
-                    // The episode numbers on the cards, so a season that counts on (E26 to E75) isn't labelled 1-25
-                    val numbers = range.mapNotNull { i -> all[i].takeIf { !it.isSpecial() }?.data?.indexNumber }
-                    val from = numbers.minOrNull() ?: (range.first() + 1)
-                    val to = numbers.maxOrNull() ?: (range.last() + 1)
-                    CalmWordTab(
-                        text = "$from–$to",
-                        selected = index == group,
-                        wide = wide,
-                        small = true,
-                        underline = false,
-                        onClick = { group = index },
-                    )
-                }
             }
         }
         if (wide) {
@@ -922,12 +892,6 @@ private fun ShowProgress.words(): String? {
     val count = if (episodesLeft == 1) "1 episode left" else "$episodesLeft episodes left"
     return listOfNotNull(count, time).joinToString(" · ")
 }
-
-/** Seasons with more than this many episodes get group chips */
-private const val LONG_SEASON = 50
-
-/** Episodes per group chip */
-private const val GROUP_SIZE = 25
 
 /** A special Jellyfin shows inside a season (where it aired) */
 private fun BaseItem.isSpecial(): Boolean = data.parentIndexNumber == 0

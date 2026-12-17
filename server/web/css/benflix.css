@@ -3855,10 +3855,6 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
 .tp-calm #seasons .chip .seen i { background: var(--aqua); }
 .tp-calm #seasons .chip.on .seen { display: none; }
 .tp-calm #seasons .chip:focus-visible { outline: 0; background: #fff; color: #000; border-radius: var(--r-c); padding: 6px 10px 10px; margin: 0 -10px; box-shadow: none; }
-.tp-calm .tp-gsep { flex: none; width: 1px; height: 20px; background: var(--line); }
-.tp-calm .tp-gsep:has(+ .tp-groups:empty) { display: none; }
-.tp-calm .tp-groups { display: contents; }
-.tp-calm #seasons .chip.tp-gw { font-size: var(--fs-3); }
 @media (hover: hover) and (pointer: fine) { .tp-calm #seasons .chip:hover { color: var(--ink); } }
 
 /* Calm Watch order: a numbered list with where you are, "X of Y watched · next" on top */
