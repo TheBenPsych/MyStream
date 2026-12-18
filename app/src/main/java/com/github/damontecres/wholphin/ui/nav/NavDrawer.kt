@@ -697,6 +697,8 @@ fun NavDrawer(
                 if (at >= 0) all.subList(0, at + 1) else all
             }
         }
+    // The spot lit in the menu and the phone bar: this page's, or the page it was opened from (Ben 2026-12-18)
+    val litAs = remember(stack) { litMenuFor(destination, stack) }
     val goPlace: (BenflixDoor, String) -> Unit = { door, key ->
         val frame =
             com.github.damontecres.wholphin.ui.door.DoorPlaces
@@ -907,7 +909,7 @@ fun NavDrawer(
                 if (destination !is Destination.NowPlaying && destination !is Destination.AudiobookPlayer) {
                     PhoneBottomBar(
                         tabs = tabs,
-                        selected = if (moreOpen) TAB_MORE else phoneTabFor(destination, tabs),
+                        selected = if (moreOpen) TAB_MORE else phoneTabFor(litAs, tabs),
                         moreDot = updateAlert && !kids,
                         onTab = { tab ->
                             when {
@@ -973,6 +975,7 @@ fun NavDrawer(
     val railModel =
         RailModel(
             destination = destination,
+            litAs = litAs,
             doors = railDoors,
             showSearch = !kids,
             showRequests = !kids,

@@ -92,6 +92,28 @@ fun Destination.door(): BenflixDoor? =
         else -> null
     }
 
+/** The pages that light a spot of their own in the side menu (and the phone bar) */
+fun Destination.lightsMenu(): Boolean =
+    door() != null ||
+        this is Destination.Home ||
+        this is Destination.Search ||
+        this is Destination.Requests ||
+        this is Destination.Me
+
+/**
+ * Ben 2026-12-18 ("why when looking at an anime show does it move the left menu from Anime to Shows?"): a page
+ * with no spot of its own (a show, a movie, a person, an episode) keeps lit the spot you opened it from, so an
+ * anime show opened from Anime keeps Anime lit (and the phone bar doesn't jump to More). [stack] is the pages up to
+ * and including this one.
+ */
+fun litMenuFor(
+    destination: Destination,
+    stack: List<Destination>,
+): Destination {
+    if (destination.lightsMenu()) return destination
+    return stack.dropLast(1).lastOrNull { it.lightsMenu() } ?: destination
+}
+
 /**
  * Movie, show and Requests title pages draw their own full-screen picture. The app's shared picture
  * behind every page must stay off there, or it shows a second copy of the picture behind the top bar.

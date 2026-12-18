@@ -73,23 +73,50 @@
   };
   // Which door the page you're on belongs to (title pages count too, so the right icon stays lit)
   const doorOf = (hash) => {
-    if (/^#\/(movies$|grid\/movies|browse\/movies|movie\/)/.test(hash)) return "movies";
-    if (/^#\/(shows$|grid\/shows|browse\/shows|show\/|season\/)/.test(hash)) return "shows";
-    if (/^#\/live/.test(hash)) return "live";
-    if (/^#\/(games$|console\/|game\/|bgame\/)/.test(hash)) return "games";
-    if (/^#\/(music$|msearch|mlibrary|mthemes\/|songs$|liked$|mgrid\/|album\/|artist\/|playlist\/|mix\/|song\/|queue)/.test(hash)) return "music";
-    if (/^#\/(books(\?|$)|book\/)/.test(hash)) return "books";
+    if (/^#\/(movies$|grid\/movies|browse\/movies|movie\/|collection\/|famous\/movies)/.test(hash)) return "movies";
+    if (/^#\/(shows$|grid\/shows|browse\/shows|show\/|season\/|famous\/shows)/.test(hash)) return "shows";
+    // Ben 2026-12-18: a Live TV channel you're watching keeps Live TV lit
+    if (/^#\/(live|watch\/)/.test(hash)) return "live";
+    if (/^#\/(games$|games\?|console\/|game\/|bgame\/)/.test(hash)) return "games";
+    if (/^#\/(music$|msearch|mlibrary|mthemes\/|songs$|liked$|mgrid\/|album\/|artist\/|playlist\/|mix\/|song\/|queue|upnext$)/.test(hash)) return "music";
+    if (/^#\/(books(\?|\/|$)|book\/)/.test(hash)) return "books";
     return null;
   };
-  const spotOf = (hash) => {
+  // Ben 2026-12-18 ("why does an anime show move the menu from Anime to Shows?"): an anime show or anime movie
+  // belongs to Anime, wherever you opened it from. The anime list is usually already kept (Home and the doors ask
+  // for it); when it isn't, it's asked for once and the menu repaints when it's back.
+  const animeAsked = {};
+  const isAnimeTitle = (hash) => {
+    const m = /^#\/(show|movie)\/([\w-]+)/.exec(hash);
+    if (!m || !B.animeIds) return false;
+    const type = m[1] === "movie" ? "Movie" : "Series";
+    const kept = B.cache && B.cache["animeIds-" + type];
+    if (kept && kept.v && kept.v.has) return kept.v.has(m[2]);
+    // Asked at most once a minute, so a Tower that can't answer isn't asked on every repaint
+    if (Date.now() - (animeAsked[type] || 0) > 60000) {
+      animeAsked[type] = Date.now();
+      B.animeIds(type).then(() => { if (rail) paint(); }, () => {});
+    }
+    return false;
+  };
+  const spotOfHash = (hash) => {
     if (/^#\/home/.test(hash)) return "home";
     if (/^#\/(anime$|browse\/anime)/.test(hash) || /^#\/grid\/(shows|movies)\?(.*&)?anime=only/.test(hash)) return "anime";
+    if (isAnimeTitle(hash)) return "anime";
     // Ben 2026-11-18: your page and everything it opens light up your picture
-    if (/^#\/(me|settings|server|help|mine|lobby)(\/|\?|$)/.test(hash)) return "me";
+    if (/^#\/(me|settings|server|help|mine|lobby|history|downloads)(\/|\?|$)/.test(hash)) return "me";
     if (/^#\/search/.test(hash)) return "search";
-    if (/^#\/requests/.test(hash)) return "requests";
+    // Asking for something (a movie, show, book or manga page from Requests) stays on Requests
+    if (/^#\/(requests|ask\/|studio\/|bookask|bookgenre\/|mangaask\/)/.test(hash)) return "requests";
     if (/^#\/more$/.test(hash)) return "more";
     return doorOf(hash) || "";
+  };
+  // Pages that belong to no one door (a person's page) keep lit the spot you came from, so the menu doesn't go dark
+  let lastSpot = "";
+  const spotOf = (hash) => {
+    const s = spotOfHash(hash);
+    if (s) lastSpot = s;
+    return s || (/^#\/person\//.test(hash) ? lastSpot : "");
   };
 
   // ---------- the rail ----------
