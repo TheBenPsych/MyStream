@@ -238,6 +238,8 @@ class RailControl {
 /** Everything the rail shows and does */
 class RailModel(
     val destination: Destination,
+    /** The page whose spot is lit: this one, or the one it was opened from (see [litMenuFor]) */
+    val litAs: Destination = destination,
     val doors: List<BenflixDoor>,
     val showSearch: Boolean,
     val showRequests: Boolean,
@@ -366,9 +368,9 @@ fun BenflixRail(
     val railWidth = if (wide) RAIL_OPEN * scale else RAIL_TUCKED * scale
     val doorFocus = remember(model.doors) { model.doors.associateWith { FocusRequester() } }
     val spotFocus = remember { Spot.entries.associateWith { FocusRequester() } }
-    val current = model.destination.door()
+    val current = model.litAs.door()
     val currentSpot =
-        when (model.destination) {
+        when (model.litAs) {
             is Destination.Home -> Spot.HOME
             is Destination.Search -> if (model.showSearch) Spot.SEARCH else null
             is Destination.Requests -> if (model.showRequests) Spot.REQUESTS else null
