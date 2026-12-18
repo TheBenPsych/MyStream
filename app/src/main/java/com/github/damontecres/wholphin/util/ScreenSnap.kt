@@ -12,6 +12,7 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -25,6 +26,10 @@ import kotlin.coroutines.resume
  * The playing video sits in its own layer (a SurfaceView), so it is copied in separately and the page drawn over it.
  */
 object ScreenSnap {
+    /** Report this page (R2): the name of the last title lit on screen (the one behind the page's picture) */
+    @Volatile
+    var litTitle: String? = null
+
     private const val MAX_WIDTH = 1280
     private const val QUALITY = 70
 
@@ -59,6 +64,62 @@ object ScreenSnap {
                 }
             },
         )
+    }
+
+    /**
+     * Report this page (R1, Ben 2026-12-18): the picture taken the moment the profile menu was asked for, before the
+     * menu covers the page. Report this page uses it when it's fresh; otherwise it takes a new one.
+     */
+    class Held(
+        val at: Long,
+        val where: String,
+        val picture: ByteArray?,
+    )
+
+    @Volatile
+    private var held: Held? = null
+
+    /** Takes the picture now (waiting [waitMs] at most for the screen), then shrinks it in the background */
+    suspend fun hold(
+        where: String,
+        waitMs: Long = 600L,
+    ) {
+        val at = System.currentTimeMillis()
+        held = Held(at, where, null)
+        val bitmap =
+            try {
+                withTimeoutOrNull(waitMs) { withContext(WholphinDispatchers.Main) { take() } }
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Couldn't take a picture of the screen")
+                null
+            } ?: return
+        kotlinx.coroutines.CoroutineScope(WholphinDispatchers.IO).launch {
+            runCatching { shrink(bitmap) }.getOrNull()?.let { pic ->
+                if (held?.at == at) held = Held(at, where, pic)
+            }
+        }
+    }
+
+    /** The place and picture kept in the last [maxAgeMs], used once */
+    fun takeHeld(maxAgeMs: Long = 10 * 60_000L): Held? {
+        val h = held ?: return null
+        held = null
+        return h.takeIf { System.currentTimeMillis() - h.at <= maxAgeMs }
+    }
+
+    private fun shrink(bitmap: Bitmap): ByteArray {
+        val scaled =
+            if (bitmap.width > MAX_WIDTH) {
+                Bitmap.createScaledBitmap(bitmap, MAX_WIDTH, bitmap.height * MAX_WIDTH / bitmap.width, true)
+            } else {
+                bitmap
+            }
+        return ByteArrayOutputStream().use { out ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, QUALITY, out)
+            out.toByteArray()
+        }
     }
 
     /** The screen as a JPEG, or null when it can't be taken */

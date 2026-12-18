@@ -75,6 +75,8 @@ vendor/cannon.min.js
 vendor/three.LICENSE.txt
 vendor/three.min.js
 vendor/three-extras.js
+vendor/modern-screenshot.LICENSE.txt
+vendor/modern-screenshot.min.js
 fonts/subtitle_atkinson_bold.ttf
 fonts/subtitle_atkinson_bolditalic.ttf
 fonts/atkinson_hyperlegible.LICENSE.txt

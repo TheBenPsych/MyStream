@@ -64,6 +64,12 @@ html.kids .logo .kt { display: inline-block; }
 .top .right { margin-left: auto; display: flex; align-items: center; gap: 18px; }
 .clock { font-size: var(--fs-5); font-weight: 700; color: var(--ink); letter-spacing: -.01em; white-space: nowrap; }
 .clock small { font-size: var(--fs-2); font-weight: 600; color: var(--ink3); margin-left: 4px; }
+/* Report this page (R3, Ben 2026-12-18): a small flag by the clock on every page */
+.rflag { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid var(--line); color: var(--ink2); border-radius: var(--r-pill); padding: 4px 12px; font: inherit; font-size: var(--fs-2); cursor: pointer; }
+.rflag svg { width: 16px; height: 16px; }
+.rflag:hover, .rflag:focus-visible { color: var(--ink); border-color: var(--ink3); }
+html.touch .rflag span, .rflag.small span { display: none; }
+@media (max-width: 760px) { .rflag span { display: none; } }
 .circle { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--pg3); cursor: pointer; color: var(--ink); padding: 0; }
 .circle:hover { background: var(--pg4); }
 .me { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink3); position: relative; }

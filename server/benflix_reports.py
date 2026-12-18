@@ -21,7 +21,7 @@ except ImportError:  # the setup command hasn't copied it to Tower yet
         noted = staticmethod(lambda where, err=None: None)
 
 DIRS = ("/skips/reports", "/saves/.benflix/reports", "/tmp/benflix-reports")
-KEEP = 40
+KEEP = 100  # Report this page (R5, Ben 2026-12-18): the list keeps 100 reports
 MAX_PICTURE = 1_500_000
 MAX_LOG = 60_000
 
@@ -82,6 +82,17 @@ def _tidy():
 
 def has_picture(at):
     return bool(_dir) and os.path.exists(os.path.join(_dir, f"{int(at)}.jpg"))
+
+
+def picture_bytes(at):
+    """The report's picture, for the fix list file (Report this page, R5)"""
+    if not _dir:
+        return None
+    try:
+        with open(os.path.join(_dir, f"{int(at)}.jpg"), "rb") as f:
+            return f.read()
+    except (OSError, ValueError):
+        return None
 
 
 def log_lines(at, limit=8):

@@ -61,12 +61,15 @@ class BenflixProblems
             itemId: UUID?,
             title: String,
             problem: String,
+            where: String = "",
+            heldPicture: ByteArray? = null,
         ) = withContext(WholphinDispatchers.IO) {
             val user = serverRepository.currentUser ?: return@withContext
             val device = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
             val at = System.currentTimeMillis()
-            // Batch list 2 (I1): the screen as it is now, before anything else changes it
-            val picture = ScreenSnap.jpeg()
+            // Batch list 2 (I1): the screen as it is now, before anything else changes it.
+            // Report this page (R1): the picture taken as the menu opened, when there is one.
+            val picture = heldPicture ?: ScreenSnap.jpeg()
             val line =
                 listOf(
                     at.toString(),
@@ -74,6 +77,8 @@ class BenflixProblems
                     clean(title),
                     clean(problem),
                     clean(device),
+                    // Report this page (R2): where it was sent from
+                    clean(where),
                 ).joinToString(FIELD)
             displayPreferencesService.updateDisplayPreferences(user.id) {
                 val old = get(KEY).orEmpty().split(LINE).filter { it.isNotBlank() }
@@ -193,7 +198,7 @@ class BenflixProblems
             private const val FIXED_KEY = "benflix.fixed"
             private const val FIELD = "|"
             private const val LINE = "\n"
-            private const val MAX_PER_PERSON = 10
+            private const val MAX_PER_PERSON = 100 // Report this page (R5): the list keeps 100
             private const val LOG_LINES = 400
 
             /** The choices on the "What's wrong?" list */
@@ -226,11 +231,19 @@ class ReportProblemViewModel
             itemId: UUID?,
             title: String,
             problem: String,
+            where: String = "",
+            heldPicture: ByteArray? = null,
         ) {
             ioScope.launch {
                 try {
-                    problems.report(itemId, title, problem)
-                    showToast(context, "Thanks! Ben got a fix request for $title", Toast.LENGTH_LONG)
+                    problems.report(itemId, title, problem, where, heldPicture)
+                    if (where.isNotBlank()) {
+                        // Report this page (R4): back on the page, ready for the next one
+                        val n = ReportsToday.add()
+                        showToast(context, "Sent. $n on today's list. Open the menu on the next page that's off.", Toast.LENGTH_LONG)
+                    } else {
+                        showToast(context, "Thanks! Ben got a fix request for $title", Toast.LENGTH_LONG)
+                    }
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -240,3 +253,23 @@ class ReportProblemViewModel
             }
         }
     }
+
+/** Report this page (R4): how many reports this device sent today */
+object ReportsToday {
+    private var day = ""
+    private var count = 0
+
+    @Synchronized
+    fun add(): Int {
+        val today =
+            java.time.LocalDate
+                .now()
+                .toString()
+        if (today != day) {
+            day = today
+            count = 0
+        }
+        count++
+        return count
+    }
+}

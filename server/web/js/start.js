@@ -479,12 +479,26 @@ B.signOut = async () => {
   B.go("#/who");
 };
 
-// Report a problem: pick what's wrong; it lands on the Server page's Problems list
-B.report = (item) => {
-  const kinds = ["No sound", "Keeps stopping to load", "Subtitles are wrong", "Will not play", "Something else"];
-  const what = item || B.lastPlayed || null;
-  const panel = B.side(`<h3>Report a problem</h3><p class="dim">Pick what's wrong. ${what ? `It's about <b>${esc(what.title)}</b>.` : ""} Ben gets it on the Server page.</p>
-    ${kinds.map((k) => `<button class="opt" data-k="${esc(k)}">${esc(k)}</button>`).join("")}`);
+// Report a problem: pick what's wrong; it lands on the Server page's Fix list.
+// Report this page (Ben 2026-12-18, R2 R3 R4): opened from anywhere (the Report flag by the clock, Shift+R, the Me
+// page), it takes the picture first, before its own panel covers the page, and says where you were: the page,
+// tab and the cover under the mouse or keys. After Send you're straight back on the page, to report the next one.
+const PAGE_KINDS = ["Looks wrong", "A button does nothing", "Wrong name, picture or info", "Slow to move", "Won't play", "Something else"];
+const PLAY_KINDS = ["No sound", "Keeps stopping to load", "Subtitles are wrong", "Will not play", "Something else"];
+B.report = async (item) => {
+  if (!B.me || $(".side.rp")) return;
+  const at = Date.now();
+  const where = B.whereNow ? B.whereNow() : "";
+  const playing = !!document.querySelector("video") && /^#\/play/.test(location.hash);
+  const what = item || (playing ? B.lastPlayed : null) || null;
+  const kinds = what ? PLAY_KINDS : PAGE_KINDS;
+  // The picture before anything covers the page (a short wait at most)
+  const pic = B.reportPicture ? await B.reportPicture() : null;
+  const today = B.reportsToday ? B.reportsToday() : 0;
+  const panel = B.side(`<h3>Report this page</h3><p class="dim">${where ? `On <b>${esc(where)}</b>. ` : ""}${what ? `It's about <b>${esc(what.title)}</b>. ` : ""}${pic ? "A picture of the page goes with it. " : ""}It goes on the Fix list.</p>
+    ${kinds.map((k) => `<button class="opt" data-k="${esc(k)}">${esc(k)}</button>`).join("")}
+    ${today ? `<p class="dim" style="margin-top:12px">${today} on today's list so far.</p>` : ""}`);
+  panel.classList.add("rp");
   panel.onclick = async (e) => {
     const b = e.target.closest("[data-k]"); if (!b) return;
     let problem = b.dataset.k;
@@ -495,15 +509,17 @@ B.report = (item) => {
     }
     B.closeAll();
     B.busy(null, async () => {
-      const at = Date.now();
-      B.sendReportExtras(at); // Batch list 2 (I1): a picture and the last minute of the log go to Tower too
-      const line = [at, what ? what.id : "", (what ? what.title : "Glowfin web").replace(/[|\n]/g, " "), problem.replace(/[|\n]/g, " "), "Web browser"].join("|");
+      B.sendReportExtras(at, pic); // Batch list 2 (I1): the picture and the last minute of the log go to Tower too
+      const clean = (x) => String(x || "").replace(/[|\n]/g, " ");
+      const line = [at, what ? what.id : "", clean(what ? what.title : where || "Glowfin web"), clean(problem), /Mobi/.test(navigator.userAgent) ? "Phone browser" : "Web browser", clean(where)].join("|");
       await B.savePrefs((c) => {
         const lines = String(c["benflix.problems"] || "").split("\n").filter(Boolean);
         lines.push(line);
-        c["benflix.problems"] = lines.slice(-20).join("\n");
+        c["benflix.problems"] = lines.slice(-100).join("\n");
       });
-      return "Sent. Thanks for telling Ben.";
+      if (B.reportsToday) B.reportsToday(1);
+      const n = B.reportsToday ? B.reportsToday() : 1;
+      return `Sent. ${n} on today's list. Press Shift+R or Report on the next page that's off.`;
     });
   };
 };

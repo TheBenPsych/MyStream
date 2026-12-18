@@ -970,7 +970,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     B.savePrefs((c) => {
       const lines = String(c["benflix.problems"] || "").split("\n").filter(Boolean);
       lines.push([Date.now(), it.Id, String(title || it.Name || "").replace(/[|\n]/g, " "), "This copy is bad", "Web browser"].join("|"));
-      c["benflix.problems"] = lines.slice(-20).join("\n");
+      c["benflix.problems"] = lines.slice(-100).join("\n");
     }).catch(() => {});
     try {
       const r = await B.call("POST", "api/bad-copy", { id: it.Id });
