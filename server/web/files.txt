@@ -21,6 +21,7 @@ boardwalk.html
 arcade.html
 bowl.html
 skate.html
+warehouse.html
 js/ask.js
 js/books.js
 js/core.js
@@ -43,6 +44,7 @@ js/boardwalk.js
 js/arcade.js
 js/bowl.js
 js/skate.js
+js/warehouse.js
 js/me.js
 js/media.js
 js/music.js

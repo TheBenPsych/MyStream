@@ -285,7 +285,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     plate(textTex([["BIG CRATE", 230, "#ffffff", 800, 0.36], ["WAREHOUSE", 150, "#ffd84a", 800, 0.78]], { w: 1024, h: 512, bg: "#c8202c" }), 20, 0.1, 8.6, 10, 5);
     box(14, 0, 26, 0.3, 0, 4.4, lam("#3d4a5a")); for (let z = 0.3; z < 4.4; z += 0.3) box(14.2, 0.29, 25.8, 0.33, z, z + 0.05, lam("#2c3644"));
     doors(29.5, 2.6, 2.6, "#9fd3ff", true); plight("#bfe4ff", 1.2, 10, 29.5, 3, 3.2);
-    DOORS.push({ x: 29.5, y: 0.6, name: "Big Crate Warehouse", what: "Hide and seek · prop hunt · cart race", key: "warehouse", t: doorSign(29.5, 4.0, "Big Crate Warehouse", "hide and seek · prop hunt · cart race", "Leo is inside") });
+    DOORS.push({ x: 29.5, y: 0.6, name: "Big Crate Warehouse", what: "Hide and seek · prop hunt · kart race", key: "warehouse", t: doorSign(29.5, 4.0, "Big Crate Warehouse", "hide and seek · prop hunt · kart race", "Leo is inside") });
     // round 16: the stack now really stacks: two crates side by side, the third sits across both of them (it hung in mid-air before)
     { const crT = tex(128, 128, (g) => { g.fillStyle = "#a57a4a"; g.fillRect(0, 0, 128, 128); for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? "rgba(60,30,0,.16)" : "rgba(255,230,180,.08)"; g.fillRect(0, k * 21, 128, 20); } g.strokeStyle = "#6a4a2a"; g.lineWidth = 10; g.strokeRect(5, 5, 118, 118); g.beginPath(); g.moveTo(8, 8); g.lineTo(120, 120); g.stroke(); }), crM = new T.MeshLambertMaterial({ map: crT });
       [9, 10.05].forEach((x) => box(x - 0.5, 0.2, x + 0.5, 1.2, 0, 1.0, crM, { solid: 1 })); const top = box(9.15, 0.3, 9.95, 1.1, 1.0, 1.8, crM); top.rotation.y = 0.12; }
@@ -1740,7 +1740,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     { key: "lounge", label: "Harbor Lounge", sub: "pool, games, cards, jukebox", x: 100, y: 1.6 },
     { key: "arcade", label: "Tidepool Arcade", sub: "skee ball, coin pushers, prizes", x: 118.5, y: 1.6 },
     { key: "cinema", label: "Glowfin Cinema", sub: "movies, poster wall, hide and seek", x: 60, y: 1.6 },
-    { key: "warehouse", label: "Big Crate Warehouse", sub: "prop hunt, cart race", x: 29.5, y: 1.6 },
+    { key: "warehouse", label: "Big Crate Warehouse", sub: "hide and seek, kart race", x: 29.5, y: 1.6 },
     { key: "golf", label: "Rooftop Golf", sub: "lift in the lighthouse", x: 150, y: 36.4 },
     { key: "tailor", label: "Fin Tailor", sub: "change your look", x: 129, y: 1.6 },
     { key: "cabinBen", label: "My cabin", sub: "your own room", x: 146.6, y: 1.6 },
@@ -1785,7 +1785,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     d.t.needsUpdate = true;
   }
   const insideOf = () => "";
-  DOORS.forEach((d) => { if (d.key === "warehouse") d.what = "hide and seek, prop hunt, cart race"; });
+  DOORS.forEach((d) => { if (d.key === "warehouse") d.what = "hide and seek, prop hunt, kart race"; });
 
   // ---------- walking ----------
 
@@ -2194,7 +2194,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   // ---------- a short guided tour ----------
   let tour = null;
   const TOUR = [[80, 11, 0.4, "The fountain: everyone starts here. The Usher and the map are right behind it."], [60, 7, 0.0, "The Glowfin Cinema. Movies, the poster wall and hide and seek."], [36, 10.5, -1.2, "Benches all along the water."],
-    [29.5, 6, 0.0, "The Big Crate Warehouse. Prop hunt and cart races."], [100, 7, 0.0, "The Harbor Lounge. Pool, darts, cards and the jukebox."], [129, 7, 0.0, "The Fin Tailor, to change how you look."], [155, 7, 0.2, "The cabins. One each, yours to decorate."], [150, 20, Math.PI, "The pier and the lighthouse. The lift goes up to Rooftop Golf."], [4, 10, Math.PI / 2, "The fairground past the end: a Ferris wheel, a carousel and game booths."], [80, 12.5, Math.PI, "And the view. Enjoy the walk!"]];
+    [29.5, 6, 0.0, "The Big Crate Warehouse. Hide and seek, prop hunt and kart races."], [100, 7, 0.0, "The Harbor Lounge. Pool, darts, cards and the jukebox."], [129, 7, 0.0, "The Fin Tailor, to change how you look."], [155, 7, 0.2, "The cabins. One each, yours to decorate."], [150, 20, Math.PI, "The pier and the lighthouse. The lift goes up to Rooftop Golf."], [4, 10, Math.PI / 2, "The fairground past the end: a Ferris wheel, a carousel and game booths."], [80, 12.5, Math.PI, "And the view. Enjoy the walk!"]];
   function startTour() { stand(); tour = { i: 0, t: 0 }; toast(TOUR[0][3], 4000); }
   function tourFrame(dt) {
     if (!tour) return; const [tx, ty, tyaw, line] = TOUR[tour.i];
@@ -3321,7 +3321,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
   }
   // walking into the Cinema, the Lounge or the Tidepool Arcade takes you in (everyone walks on their own since batch 2, 2026-12-04;
   // the arcade opened 2026-12-06)
-  const OPEN_PLACES = { cinema: 1, lounge: 1, arcade: 1, bowl: 1, skate: 1 }; // Bayside Bowl and Low Tide Skate Park opened 2026-12-16
+  const OPEN_PLACES = { cinema: 1, lounge: 1, arcade: 1, bowl: 1, skate: 1, warehouse: 1 }; // Bayside Bowl and Low Tide Skate Park opened 2026-12-16, the Big Crate Warehouse 2026-12-18
   function doorDone(d) {
     const h = lobbyHost();
     if (OPEN_PLACES[d.key] && (h.go || h.room)) { (h.go || h.room)(d.key); return; }
@@ -3340,7 +3340,7 @@ function wireMesh(wire, r, col) { const n = wire.length >> 1, m = new T.Instance
     // the 4 screens (Cinema 1-3 and the dock-in): the dock-in screen draws its own, the Cinema door's board lists them all
     setScreens: (map) => dockSetScreens(map),
     // who is in which place (the Lounge's and the Arcade's door signs show who's inside)
-    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge" || d.key === "arcade" || d.key === "bowl" || d.key === "skate") paintDoor(d); }); },
+    setPlaces(pl) { const k = JSON.stringify(pl || {}); if (k === BW_PLACES_KEY) return; BW_PLACES_KEY = k; window.BW_PLACES = pl || {}; DOORS.forEach((d) => { if (d.key === "lounge" || d.key === "arcade" || d.key === "bowl" || d.key === "skate" || d.key === "warehouse") paintDoor(d); }); },
     // coming back out of the Cinema, the Lounge or the Arcade: you're standing outside its door, facing the sea
     arrive(from) { if (P.sit) stand(); const d = DOORS.find((q) => q.key === from); if (d && d.key === "skate") { P.x = 175.2; P.y = 6.0; P.yaw = Math.PI / 2; P.pitch = -0.02; } else if (d) { P.x = d.x; P.y = d.y + 2.4; P.yaw = Math.PI; P.pitch = -0.02; } },
     onFull() {},
