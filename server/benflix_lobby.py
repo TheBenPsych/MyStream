@@ -28,7 +28,7 @@ MAX_LOBBIES = 6
 GONE_AFTER = 12  # seconds without hearing from a browser = that person left
 CLOSE_AFTER = 15 * 60  # an empty lobby closes after this long
 CHAT_KEEP = 60
-PLACES = ("boardwalk", "cinema", "lounge", "arcade", "bowl", "skate")  # (the Tidepool Arcade joined 2026-12-06, Bayside Bowl and Low Tide Skate Park 2026-12-16) where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
+PLACES = ("boardwalk", "cinema", "lounge", "arcade", "bowl", "skate", "warehouse")  # (the Tidepool Arcade joined 2026-12-06, Bayside Bowl and Low Tide Skate Park 2026-12-16, the Big Crate Warehouse 2026-12-18) where each person is walking right now (batch 2, 2026-12-04: everyone walks in on their own)
 SCREEN_KEYS = ("1", "2", "3", "dock")  # the Cinema's 3 screens and the dock-in screen at the marina
 SCREEN_NAMES = {"1": "Screen 1", "2": "Screen 2", "3": "Screen 3", "dock": "the dock-in screen"}
 POP_KEEP = 40
@@ -229,6 +229,64 @@ def skate_stats(method, read_json, user_id):
                 os.replace(tmp, SKATE_FILE)
             except OSError:
                 raise LobbyError(500, "Tower couldn't save your skating just now.")
+        return 200, {"ok": True}
+
+
+# ---------- Big Crate Warehouse (opened 2026-12-18) ----------
+# Each Jellyfin account's games played, wins in hide and seek, prop hunt and the kart race, and best kart lap (in
+# thousandths of a second, 0 = none yet), in one small file like the skating. The games helper sets WAREHOUSE_FILE.
+WAREHOUSE_FILE = None
+_shoppers = None
+WAREHOUSE_NEW = {"games": 0, "hs": 0, "ph": 0, "race": 0, "lap": 0}
+
+
+def _warehouse_load():
+    global _shoppers
+    if _shoppers is None:
+        _shoppers = {}
+        if WAREHOUSE_FILE:
+            try:
+                with open(WAREHOUSE_FILE, encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    _shoppers = d
+            except (OSError, ValueError):
+                pass
+    return _shoppers
+
+
+def _clean_warehouse(body):
+    return {
+        "games": int(_num(body.get("games"), 0, 10_000_000)),
+        "hs": int(_num(body.get("hs"), 0, 10_000_000)),
+        "ph": int(_num(body.get("ph"), 0, 10_000_000)),
+        "race": int(_num(body.get("race"), 0, 10_000_000)),
+        "lap": int(_num(body.get("lap"), 0, 3_600_000)),
+        "at": int(time.time()),
+    }
+
+
+def warehouse_stats(method, read_json, user_id):
+    """GET: this person's warehouse games, wins and best kart lap (new players start at nothing). POST: save them."""
+    if not user_id:
+        raise LobbyError(401, "Sign in again to keep your warehouse wins.")
+    with _wallet_lock:
+        ss = _warehouse_load()
+        if method == "GET":
+            return 200, {"stats": ss.get(user_id) or dict(WAREHOUSE_NEW)}
+        body = read_json() or {}
+        if not isinstance(body, dict):
+            raise LobbyError(400, "Those aren't warehouse results.")
+        ss[user_id] = _clean_warehouse(body)
+        if WAREHOUSE_FILE:
+            try:
+                os.makedirs(os.path.dirname(WAREHOUSE_FILE), exist_ok=True)
+                tmp = WAREHOUSE_FILE + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(ss, f)
+                os.replace(tmp, WAREHOUSE_FILE)
+            except OSError:
+                raise LobbyError(500, "Tower couldn't save your warehouse wins just now.")
         return 200, {"ok": True}
 
 
@@ -543,6 +601,8 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
         return bowl_stats(method, read_json, user_id)
     if parts == ["skate"] and method in ("GET", "POST"):
         return skate_stats(method, read_json, user_id)
+    if parts == ["warehouse"] and method in ("GET", "POST"):
+        return warehouse_stats(method, read_json, user_id)
     if len(parts) != 2:
         raise LobbyError(404, "Not found")
     code, what = parts
@@ -640,7 +700,7 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 raise LobbyError(403, "Only the host can change the lobby.")
             if body.get("room") in ROOMS and body["room"] != lob["room"]:
                 lob["room"] = body["room"]
-                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk', arcade='Tidepool Arcade', bowl='Bayside Bowl', skate='Low Tide Skate Park')[body['room']]}")
+                _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk', arcade='Tidepool Arcade', bowl='Bayside Bowl', skate='Low Tide Skate Park', warehouse='Big Crate Warehouse')[body['room']]}")
             if "anyone_remote" in body:
                 lob["anyone_remote"] = bool(body["anyone_remote"])
             if "popcorn" in body:
