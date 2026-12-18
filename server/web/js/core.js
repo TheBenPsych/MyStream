@@ -915,7 +915,9 @@ B.render = async () => {
     if (m) {
       window.scrollTo(0, 0);
       B.placeName = "";
+      if (B.me) B.subDub().catch(() => {});
       try { await fn(m, nav); } catch (e) { if (nav === B.nav) B.fail(e); }
+      if (nav === B.nav && B.sd && Object.keys(B.sd).length) B.paintSubDub(document);
       if (nav === B.nav) B.where(hash);
       const spot = spots[hash];
       if (spot && spot.y > 0 && Date.now() - spot.at < 6e5 && nav === B.nav) {
@@ -1411,6 +1413,7 @@ B.posterCard = (it, opts) => {
       ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
       ${ud.Played && !opts.noTick ? `<span class="tick">${I("check")}</span>` : ""}
       ${opts.chip ? `<span class="relchip${opts.chip === "Today" ? " today" : ""}">${esc(opts.chip)}</span>` : ""}
+      ${opts.chip ? "" : B.sdTagHtml(B.sdTag(it))}
       ${newCount ? `<span class="newp">${newCount > 9 ? "9+ NEW" : newCount > 1 ? newCount + " NEW" : "NEW"}</span>` : opts.markNew && B.isNew(it) && !ud.Played ? `<span class="newp">NEW</span>` : ""}
     </div>
     <div class="cap"><span class="nm">${esc(it.Type === "Episode" ? it.SeriesName : it.Name)}</span><small>${esc(opts.sub || year)}</small></div>
@@ -1834,6 +1837,104 @@ B.libs = async (kind) => {
   return v.filter((l) => l.CollectionType === type);
 };
 B.isAnimeLib = (l) => /anime/i.test(l.Name);
+
+// Sub and dub (Ben 2026-12-18, D1-D7): Tower reads every anime episode and movie's sound and subtitle tracks once
+// (benflix_subdub.py) and keeps one list, the same one the TV and phone read. B.sd holds it once it has arrived:
+// id (no dashes) -> { v: "DS" (D = English voices, S = Japanese with subtitles), d, n, s: { season: [dubbed, all] } }
+B.sd = {};
+B.subDub = () => B.cached("subdub", 600000, async () => {
+  let d = null;
+  try { d = await B.call("GET", "api/anime/subdub"); if (d && d.items && Object.keys(d.items).length) B.keptWrite("subdub", d.items); } catch (e) {}
+  const items = (d && d.items && Object.keys(d.items).length ? d.items : B.keptRead("subdub")) || {};
+  B.sd = items;
+  B.paintSubDub(document);
+  return items;
+});
+// The list, waiting at most a moment for it (a page never waits long on Tower for this)
+B.subDubSoon = (ms) => Promise.race([B.subDub().catch(() => B.sd), new Promise((r) => setTimeout(() => r(B.sd), ms || 1500))]);
+B.sdKey = (id) => String(id || "").replace(/-/g, "").toLowerCase();
+B.sdInfo = (id) => B.sd[B.sdKey(id)] || null;
+B.sdDub = (x) => !!x && x.v.includes("D");
+B.sdSub = (x) => !!x && x.v.includes("S");
+// "SUB | DUB", "DUB" or "SUB" for the facts line; "DUB" or "SUB" for a cover's corner (D2)
+B.sdLabel = (x) => (B.sdDub(x) && B.sdSub(x) ? "SUB | DUB" : B.sdDub(x) ? "DUB" : B.sdSub(x) ? "SUB" : "");
+B.sdTag = (it) => {
+  if (!it || (it.Type !== "Series" && it.Type !== "Movie")) return "";
+  const x = B.sdInfo(it.Id);
+  return B.sdDub(x) ? "DUB" : B.sdSub(x) ? "SUB" : "";
+};
+B.sdTagHtml = (tag) => (tag ? `<span class="sdtag${tag === "SUB" ? " sub" : ""}">${tag}</span>` : "");
+// Covers drawn before the list arrived get their tags once it does
+B.paintSubDub = (root) => {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll(".poster[data-id]:not(.kw)").forEach((c) => {
+    if (c.querySelector(".sdtag, .relchip")) return;
+    const tag = B.sdTag(B.items[c.dataset.id]);
+    const im = c.querySelector(".im");
+    if (tag && im) im.insertAdjacentHTML("beforeend", B.sdTagHtml(tag));
+  });
+};
+// D4: "English dub: Seasons 1 to 4, all 52 episodes" and "Japanese with subtitles"
+B.sdLines = (x, show) => {
+  if (!x) return [];
+  const out = [];
+  const seasonWords = (nums) => {
+    if (nums.length === 1) return `Season ${nums[0]}`;
+    const r = [];
+    nums.forEach((n) => { const l = r[r.length - 1]; if (l && n === l[1] + 1) l[1] = n; else r.push([n, n]); });
+    return "Seasons " + r.map(([a, b]) => (a === b ? `${a}` : `${a} to ${b}`)).join(", ");
+  };
+  if (!show) {
+    if (B.sdDub(x)) out.push("English dub");
+    if (B.sdSub(x)) out.push("Japanese with subtitles");
+    return out;
+  }
+  if (B.sdDub(x)) {
+    const s = x.s || {}, keys = Object.keys(s).map(Number).filter((n) => !isNaN(n)).sort((a, b) => a - b);
+    const full = keys.filter((k) => s[k][0] > 0), behind = keys.filter((k) => s[k][0] === 0 && s[k][1] > 0);
+    const n = x.n || 0, d = x.d || 0;
+    const where = keys.length > 1 && full.length ? seasonWords(full) : "";
+    const count = !n ? "" : d === n ? (n === 1 ? "1 episode" : `all ${n} episodes`) : `${d} of ${n} episodes`;
+    out.push("English dub: " + ([where, count].filter(Boolean).join(", ") || "yes"));
+    if (d < n && behind.length && keys.length > 1) out.push(`${seasonWords(behind)} ${behind.length === 1 ? "has" : "have"} no English voices yet`);
+  }
+  if (B.sdSub(x)) out.push("Japanese with subtitles");
+  return out;
+};
+// D5: which voices Play starts with, per show or movie, kept on the person's account in the same place the TV and
+// phone keep it (their "benflix.extras.v1" settings, "dub": { "<id with dashes>": "DUB" or "SUB" })
+const EXTRAS = "benflix.extras.v1";
+const dashed = (id) => { const h = B.sdKey(id); return h.length === 32 ? `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` : h; };
+B.dubChoices = () => B.cached("dub-choices", 60000, () => B.prefs().then((p) => {
+  try { return JSON.parse(((p && p.CustomPrefs) || {})[EXTRAS] || "{}").dub || {}; } catch (e) { return {}; }
+}).catch(() => ({})));
+B.dubMode = async (id) => (await B.dubChoices())[dashed(id)] || null;
+B.setDubMode = async (id, mode) => {
+  await B.savePrefs((c) => {
+    let x = {};
+    try { x = JSON.parse(c[EXTRAS] || "{}") || {}; } catch (e) {}
+    x.dub = Object.assign({}, x.dub || {}, { [dashed(id)]: mode });
+    c[EXTRAS] = JSON.stringify(x);
+  });
+  delete B.cache["dub-choices"];
+};
+// D5: the Sub / Dub button beside Play on a title page that has both; pressing it switches and saves
+B.voicesButton = (id, mode, x) => {
+  if (!(B.sdDub(x) && B.sdSub(x)) || (B.me && B.me.kids)) return null;
+  const note = (m) => (m === "DUB" ? "Plays English voices. Press to switch to Japanese with subtitles." : "Plays Japanese voices with English subtitles. Press to switch to English voices.");
+  const b = { id: "bVoices", label: mode === "DUB" ? "Dub" : "Sub", icon: "audio", note: note(mode) };
+  b.onClick = (e, el) => {
+    mode = mode === "DUB" ? "SUB" : "DUB";
+    b.label = mode === "DUB" ? "Dub" : "Sub"; b.note = note(mode);
+    const span = el.querySelector("span"); if (span) span.textContent = b.label;
+    const play = document.querySelector(".tp .btns [data-tpb='0'] span");
+    if (play) play.textContent = play.textContent.replace(/ · (Dub|Sub)$/, "") + (mode === "DUB" ? " · Dub" : " · Sub");
+    const why = document.getElementById("tpWhy"); if (why) why.textContent = b.note;
+    B.setDubMode(id, mode).catch((err) => B.toast && B.toast("Couldn't save that: " + B.say(err)));
+  };
+  return b;
+};
+B.voicesPlayWords = (x, mode) => (B.sdDub(x) && B.sdSub(x) ? (mode === "DUB" ? " · Dub" : " · Sub") : "");
 B.isStandLib = (l) => /stand/i.test(l.Name);
 
 // Profile settings that follow the person (the same keys the TV and phone app use)

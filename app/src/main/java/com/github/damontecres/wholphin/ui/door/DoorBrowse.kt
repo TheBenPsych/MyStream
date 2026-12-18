@@ -171,6 +171,8 @@ private fun AllTitlesPage(
     }
     val items = loaded ?: return LoadingPage(modifier.fillMaxSize(), shape = LoadingShape.WALL)
     val anime = door == BenflixDoor.ANIME
+    // Sub and dub D1: the Voices pick reads Tower's list
+    if (anime) LaunchedEffect(Unit) { viewModel.ensureSubDub() }
     TitleGrid(
         title =
             when {
@@ -194,6 +196,7 @@ private fun AllTitlesPage(
         // Ben 2026-11-18: Anime's Shows and Movies tabs use the same big cards as its For you rows
         bigCards = anime,
         inTab = inTab,
+        voices = anime,
     )
 }
 

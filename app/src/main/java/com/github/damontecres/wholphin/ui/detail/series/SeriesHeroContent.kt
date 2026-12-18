@@ -129,7 +129,17 @@ fun SeriesHeroContent(
     var showMore by remember { mutableStateOf(false) }
     var showRate by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf<BaseItem?>(null) }
-    val anime = state.subDub != null
+    // Sub and dub (Ben 2026-12-18): Tower's one list says which voices this show has (D4) and the Sub / Dub
+    // button beside Play picks which ones it starts with (D5)
+    val subDubInfo =
+        com.github.damontecres.wholphin.ui.components
+            .rememberSubDub(series.id)
+    val voiceMode =
+        com.github.damontecres.wholphin.ui.components
+            .rememberVoicesMode(series.data)
+    val anime = state.subDub != null || subDubInfo != null
+    // D6: a partly dubbed show works out its SUB ONLY episodes as the page opens (not only once About is reached)
+    if (subDubInfo?.partial == true && !easy) LoadSubOnlyTags(series)
     // Glowfin Watch order (Ben 2026-11-28): the whole anime franchise in order, with Ask buttons
     val watchQuery =
         remember(series.id) {
@@ -155,7 +165,10 @@ fun SeriesHeroContent(
         buildList {
             add(
                 TitleButton(
-                    label = state.nextUpLabel ?: "Play",
+                    label =
+                        (state.nextUpLabel ?: "Play") +
+                            com.github.damontecres.wholphin.ui.components
+                                .voicesPlayWords(subDubInfo, voiceMode.value),
                     icon = BenflixIcon.PLAY,
                     onClick = actions.playNext,
                     note = state.progress?.words(),
@@ -163,6 +176,12 @@ fun SeriesHeroContent(
                     progress = state.progress?.takeIf { it.started }?.let { showSeen(series) },
                 ),
             )
+            if (!easy && subDubInfo?.dub == true && subDubInfo.sub) {
+                add(
+                    com.github.damontecres.wholphin.ui.components
+                        .voicesButton(series.id, voiceMode),
+                )
+            }
             if (state.inlineEpisodes.isNotEmpty()) {
                 add(TitleButton(label = "Episodes", icon = BenflixIcon.LIST, onClick = {}, opensTab = "Episodes"))
             }
@@ -297,7 +316,12 @@ fun SeriesHeroContent(
         originalTitle = series.data.originalTitle,
         accent = BenflixColors.Shows,
         picture = TitlePicture.Backdrop(series),
-        info = remember(series, state.seasons.size, state.subDub) { showMeta(series, state) },
+        info =
+            remember(series, state.seasons.size, state.subDub, subDubInfo) {
+                showMeta(series, state.copy(subDub = subDubInfo?.label ?: state.subDub))
+            },
+        // D4: "English dub: Seasons 1 to 4, all 52 episodes · Japanese with subtitles" under the buttons
+        statusLine = if (easy) null else subDubInfo?.lines(show = true)?.joinToString(" · ")?.takeIf { it.isNotBlank() },
         rating = if (easy) null else series.data.officialRating,
         buttons = buttons,
         tabs = tabs,
@@ -650,7 +674,14 @@ private fun EpisodeListRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                runtimeWords(episode)?.let {
+                // Sub and dub D6: "Sub only" on episodes the dub hasn't reached
+                val subOnly =
+                    com.github.damontecres.wholphin.services
+                        .subOnlyFor(episode)
+                listOfNotNull(
+                    runtimeWords(episode),
+                    if (subOnly) "Sub only" else null,
+                ).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
                     Text(text = it, color = BenflixColors.Soft, fontSize = BenflixType.tag, modifier = Modifier.padding(top = 3.dp))
                 }
             }
@@ -798,6 +829,24 @@ private fun EpisodePictureInside(
                         .align(Alignment.TopStart)
                         .padding(6.dp)
                         .background(Color(0xB0000000), BenflixShapes.Small)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+        if (!episode.isSpecial() &&
+            com.github.damontecres.wholphin.services
+                .subOnlyFor(episode)
+        ) {
+            // Sub and dub D6 (Ben 2026-12-18): in a partly dubbed show, episodes the dub hasn't reached
+            Text(
+                text = "SUB ONLY",
+                color = BenflixColors.Soft,
+                fontSize = BenflixType.tag,
+                fontWeight = FontWeight.SemiBold,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .background(BenflixColors.Tray.copy(alpha = .85f), BenflixShapes.Small)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }

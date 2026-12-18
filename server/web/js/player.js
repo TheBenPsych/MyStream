@@ -249,6 +249,17 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     playSession = info.PlaySessionId;
     await keptAsk;
     if (!here() || turn !== loadTurn) return;
+    // Sub and dub (Ben 2026-12-18, D5): the Sub / Dub switch on the title page (and the TV and phone's) picks the voices
+    // Play starts with for this show or movie. Dub = an English sound track; Sub = the other voices, and the subtitle
+    // pick below then finds the English subtitles for them.
+    if (audioIndex == null && B.dubMode) {
+      const mode = await B.dubMode(it.SeriesId || it.Id).catch(() => null);
+      if (!here() || turn !== loadTurn) return;
+      const sounds = (source.MediaStreams || []).filter((s) => s.Type === "Audio");
+      const english = (s) => ["eng", "en", "english"].includes(String(s.Language || "").toLowerCase());
+      const pick = mode === "DUB" ? sounds.find(english) : mode === "SUB" ? sounds.find((s) => /^(jpn|ja|japanese)$/i.test(s.Language || "")) || sounds.find((s) => s.Language && !english(s)) : null;
+      if (pick && sounds.some(english) && sounds.some((s) => !english(s))) audioIndex = pick.Index;
+    }
     if (audioIndex == null && kept && kept.a) {
       // The sound picked earlier for this show or movie (same language, the same named track when there is one)
       const sounds = (source.MediaStreams || []).filter((s) => s.Type === "Audio");

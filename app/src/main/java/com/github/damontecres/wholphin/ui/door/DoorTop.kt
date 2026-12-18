@@ -294,7 +294,7 @@ internal fun DoorInfo(
     val edge = if (brightArt) WORD_EDGE else SOFT_EDGE
     Column(verticalArrangement = Arrangement.spacedBy(gap), modifier = modifier) {
         DoorName(name, easy = easy, edge = edge)
-        val facts = remember(item) { doorFacts(item) }
+        val facts = remember(item, com.github.damontecres.wholphin.services.AnimeSubDub.items) { doorFacts(item) }
         if (facts.isNotEmpty()) {
             Text(
                 text = facts,
@@ -498,6 +498,10 @@ internal fun doorFacts(item: BaseItem): String {
                     ?.let(::lengthText),
                 d.childCount?.takeIf { item.type == BaseItemKind.SERIES && it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" },
                 d.genres?.firstOrNull(),
+                // Sub and dub D2 (Ben 2026-12-18): "SUB | DUB" for the anime cover the remote is on
+                com.github.damontecres.wholphin.services.AnimeSubDub
+                    .infoFor(item.id)
+                    ?.label,
             )
         }
     return parts.filter { it.isNotBlank() }.joinToString(" · ")

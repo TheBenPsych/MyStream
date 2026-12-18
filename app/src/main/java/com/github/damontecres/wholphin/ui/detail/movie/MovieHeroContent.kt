@@ -137,11 +137,22 @@ fun MovieHeroContent(
     var ratePick by remember(movie.id) { mutableStateOf<Pair<Boolean?, Boolean>?>(null) }
     val likes = ratePick.let { if (it != null) it.first else dto.userData?.likes }
     val loved = ratePick?.second ?: movie.favorite
+    // Sub and dub (Ben 2026-12-18): Tower's list says which voices this anime movie has (D4), and the Sub / Dub
+    // button beside Play picks which ones it starts with (D5)
+    val subDubInfo =
+        com.github.damontecres.wholphin.ui.components
+            .rememberSubDub(movie.id)
+    val voiceMode =
+        com.github.damontecres.wholphin.ui.components
+            .rememberVoicesMode(dto)
     val buttons =
         buildList {
             add(
                 TitleButton(
-                    label = if (canResume) "Resume" else "Play",
+                    label =
+                        (if (canResume) "Resume" else "Play") +
+                            com.github.damontecres.wholphin.ui.components
+                                .voicesPlayWords(subDubInfo, voiceMode.value),
                     icon = BenflixIcon.PLAY,
                     onClick = { actions.play(if (canResume) resume else Duration.ZERO) },
                     note = left?.let { "${lengthText(it)} left" },
@@ -150,6 +161,12 @@ fun MovieHeroContent(
             )
             // Glowfin Kids (K1): just Play, big and round. No trailer, My List, rating or More.
             if (easy) return@buildList
+            if (subDubInfo?.dub == true && subDubInfo.sub) {
+                add(
+                    com.github.damontecres.wholphin.ui.components
+                        .voicesButton(movie.id, voiceMode),
+                )
+            }
             if (cuts.size > 1 && chosenCut != null && actions.pickCut != null) {
                 add(
                     TitleButton(
@@ -289,8 +306,13 @@ fun MovieHeroContent(
         picture = TitlePicture.Backdrop(movie),
         info =
             com.github.damontecres.wholphin.ui.detail.title.endsAtWords(movie).let { ends ->
-                remember(movie, ends) { movieInfo(movie, ends) }
+                remember(movie, ends, subDubInfo) {
+                    // D4: "SUB | DUB" on anime movies too
+                    listOfNotNull(movieInfo(movie, ends), subDubInfo?.label).filter { it.isNotBlank() }.joinToString(" · ")
+                }
             },
+        // D4: "English dub · Japanese with subtitles" under the buttons
+        statusLine = if (easy) null else subDubInfo?.lines(show = false)?.joinToString(" · ")?.takeIf { it.isNotBlank() },
         rating = if (easy) null else dto.officialRating,
         infoExtra =
             if (part != null && collection != null) {
