@@ -831,12 +831,82 @@ def _reports():
             f = line.split("|")
             if len(f) < 5 or not f[0].isdigit():
                 continue
-            out.append({"ms": f[0], "at": int(f[0]) / 1000, "title": _private_out(f[2]), "problem": _private_out(f[3]), "device": _private_out(f[4])})
+            # Report this page (R2, Ben 2026-12-18): a 6th field says where it was sent from (page, tab, lit item)
+            where = _private_out(f[5]) if len(f) > 5 else ""
+            out.append({"ms": f[0], "at": int(f[0]) / 1000, "title": _private_out(f[2]), "problem": _private_out(f[3]), "device": _private_out(f[4]), "where": where})
     return sorted(out, key=lambda r: -r["at"])
 
 
+# Report this page (R6): "Clear what's sent" hides the reports sent so far, so the next list only has new ones.
+# They can be put back for 30 days.
+FIX_SENT = "fix-sent.json"
+FIX_SENT_DAYS = 30
+
+
+def _fix_sent():
+    s = _read(FIX_SENT, {}) or {}
+    if s.get("at") and time.time() - float(s["at"]) > FIX_SENT_DAYS * 86400:
+        return {}
+    return s
+
+
+def _fix_do(do):
+    if do == "clear":
+        reports = _reports()
+        if not reports:
+            return "Nothing to clear."
+        _write(FIX_SENT, {"before": max(int(r["ms"]) for r in reports), "at": time.time(), "count": len([r for r in reports if int(r["ms"]) > int(_fix_sent().get("before") or 0)])})
+        return "Cleared. New reports start a fresh list."
+    if do == "unclear":
+        _write(FIX_SENT, {})
+        return "Put back."
+    raise CardError(400, "Glowfin didn't understand that button.")
+
+
+def _report_where(r):
+    """Where a report came from, for a row: "Shows › Overlord › Episodes (lit S4 E10)" or the title"""
+    return r["where"] or r["title"]
+
+
+def _fix_file():
+    """Report this page (R5): the whole fix list as one web page, every picture inside it, to drop into Claude"""
+    import base64
+    import html as _h
+
+    try:
+        import benflix_reports as _attached
+    except ImportError:
+        _attached = None
+    before = int(_fix_sent().get("before") or 0)
+    reports = [r for r in _reports() if int(r["ms"]) > before]
+    card = _fix_card()
+    day = time.strftime("%b %d, %Y")
+    items = []
+    for r in reports[:100]:
+        when = time.strftime("%b %d, %I:%M %p", time.localtime(r["at"]))
+        pic = ""
+        if _attached is not None:
+            data = _attached.picture_bytes(r["ms"]) if hasattr(_attached, "picture_bytes") else None
+            if data:
+                pic = f'<img src="data:image/jpeg;base64,{base64.b64encode(data).decode()}" alt="Picture of the screen">'
+            logs = [_private_out(x)[:240] for x in _attached.log_lines(r["ms"], limit=20)]
+        else:
+            logs = []
+        where = f" · {_h.escape(r['where'])}" if r["where"] and r["where"] != r["title"] else ""
+        log = f"<pre>{_h.escape(chr(10).join(logs))}</pre>" if logs else ""
+        items.append(f'<section>{pic}<div><h2>{_h.escape(r["problem"])} · {_h.escape(r["title"])}{where}</h2><p>{_h.escape(r["device"])} · {_h.escape(when)} · report {r["ms"]}</p>{log}</div></section>')
+    rest = _h.escape(card.get("copy") or "")
+    page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Glowfin fix list {day}</title>
+<style>body{{font:15px/1.5 system-ui,sans-serif;margin:24px;color:#1b1b1b;background:#f6f6f4}}h1{{margin:0}}section{{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid #ccc}}img{{width:100%;border-radius:6px}}h2{{font-size:17px;margin:0 0 4px}}p{{margin:0;color:#555}}pre{{white-space:pre-wrap;font-size:12px;background:#eee;padding:8px;border-radius:6px}}@media(max-width:700px){{section{{grid-template-columns:1fr}}}}</style></head>
+<body><h1>Glowfin fix list · {day}</h1><p>{len(reports)} report{'' if len(reports) == 1 else 's'} with pictures. Names, addresses and folders are left out.</p>
+{''.join(items)}<h2 style="margin-top:24px">The whole list as text</h2><pre>{rest}</pre></body></html>"""
+    return {"name": f"glowfin-fix-list-{time.strftime('%Y-%m-%d')}.html", "html": page}
+
+
 def _fix_card():
-    reports = _reports()
+    sent = _fix_sent()
+    before = int(sent.get("before") or 0)
+    reports = [r for r in _reports() if int(r["ms"]) > before]
     marks = _read("try-marks.json", {})
     wrong = [i for i in _try_list() if (marks.get(i["id"]) or {}).get("mark") == "bad"]
     rows = []
@@ -847,10 +917,11 @@ def _fix_card():
         import benflix_reports as _attached
     except ImportError:
         _attached = None
-    for r in reports[:30]:
+    for r in reports[:100]:
         day = time.strftime("%b %d", time.localtime(r["at"]))
-        lines.append(f"- {r['problem']} · {r['title']} (on {r['device']}, {day})")
-        row = {"light": "warn", "t": f"{r['problem']} · {r['title']}", "s": f"On {r['device']}, {day}", "acts": []}
+        where = f" · on {r['where']}" if r["where"] and r["where"] != r["title"] else ""
+        lines.append(f"- {r['problem']} · {r['title']}{where} ({r['device']}, {day}, report {r['ms']})")
+        row = {"light": "warn", "t": f"{r['problem']} · {_report_where(r)}", "s": f"On {r['device']}, {day}", "acts": []}
         if _attached is not None:
             if _attached.has_picture(r["ms"]):
                 row["pic"] = f"api/report/picture/{r['ms']}.jpg"
@@ -875,10 +946,19 @@ def _fix_card():
         "intro": "Everything marked Not right, every Report a problem and Tower's repeating small problems, in one list Claude can read. Names, addresses and folders are left out.",
         "level": "warn" if n else "ok",
         "headline": f"{n} thing{'' if n == 1 else 's'} to fix" if n else "Nothing to fix",
-        "reason": "On a phone or computer, press Send to Claude: it opens a ready-made note on GitHub, press Submit. Claude reads it from there." if n else "",
+        "reason": "On a computer, press Save as a file and drop the file into Claude: it has every picture. Send to Claude sends the words only, from any phone or computer." if n else "",
         "acts": [],
         "rows": rows[:12],
     }
+    if reports:
+        card["acts"].append({"do": "clear", "label": "Clear what's sent"})
+    elif sent.get("before"):
+        cnt = int(sent.get("count") or 0)
+        card["reason"] = f"{cnt or 'The'} report{'' if cnt == 1 else 's'} sent on {time.strftime('%b %d', time.localtime(float(sent.get('at') or 0)))} are kept for {FIX_SENT_DAYS} days."
+        card["acts"].append({"do": "unclear", "label": "Put them back"})
+    if reports:
+        card["file"] = "api/admin/card/fixlist/file"
+        card["file_label"] = "Save as a file"
     if n:
         title = f"Fix list from Glowfin ({n} thing{'' if n == 1 else 's'}, {time.strftime('%b %d')})"
         card["copy"] = text
@@ -1447,6 +1527,8 @@ def admin_route(method, path, read_json, token=None):
     try:
         if method == "GET" and len(parts) == 4:
             return 200, CARDS[name]()
+        if method == "GET" and len(parts) == 5 and name == "fixlist" and parts[4] == "file":
+            return 200, _fix_file()
         if method == "POST" and len(parts) == 5 and parts[4] == "do":
             do = str((read_json() or {}).get("do") or "")
             if name == "jobs" and do.startswith("run:"):
@@ -1459,6 +1541,8 @@ def admin_route(method, path, read_json, token=None):
                 return 200, {"message": _addons_do(do)}
             if name == "convert":
                 return 200, {"message": _convert_do(do)}
+            if name == "fixlist":
+                return 200, {"message": _fix_do(do)}
             if name in _EXTRA_DO:
                 try:
                     return 200, {"message": _EXTRA_DO[name](do)}

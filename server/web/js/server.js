@@ -55,8 +55,22 @@ function cardHtml(name, c, opts) {
   const copy = c.copy ? `<button class="btn small" data-copy="${esc(c.copy)}">${esc(c.copy_label || "Copy the list for Claude")}</button>` : ""
   // A card can carry one web address to open (the Fix list's "Send to Claude"), always in a new tab
   const open = c.url && /^https:\/\//.test(c.url) ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(c.url)}">${esc(c.url_label || "Open")}</a>` : "";
-  const banner = opts.plain ? "" : `<div class="srv-banner ${c.level === "ok" ? "" : c.level === "bad" ? "bad" : "warn"}"${c.level === "off" ? ' style="background:var(--pg2);border-color:var(--line);--c:#5A5E6B"' : ""}><div class="h"><span class="big-dot"></span>${esc(c.headline || "")}</div>${c.reason ? `<div class="r">${esc(c.reason)}</div>` : ""}${(c.acts || []).length || copy || open ? `<div class="pills">${cardActs(name, c.acts, true)}${open}${copy}</div>` : ""}</div>`;
+  // Report this page (R5, Ben 2026-12-18): the Fix list saves as one file with every picture, to drop into Claude
+  const file = c.file && /^api\/admin\/card\/[a-z]+\/file$/.test(c.file) ? `<button class="btn small white" data-file="${esc(c.file)}">${esc(c.file_label || "Save as a file")}</button>` : "";
+  const banner = opts.plain ? "" : `<div class="srv-banner ${c.level === "ok" ? "" : c.level === "bad" ? "bad" : "warn"}"${c.level === "off" ? ' style="background:var(--pg2);border-color:var(--line);--c:#5A5E6B"' : ""}><div class="h"><span class="big-dot"></span>${esc(c.headline || "")}</div>${c.reason ? `<div class="r">${esc(c.reason)}</div>` : ""}${(c.acts || []).length || copy || open || file ? `<div class="pills">${file}${open}${copy}${cardActs(name, c.acts, !file)}</div>` : ""}</div>`;
   return banner + (list ? `<div class="list">${list}</div>` : "");
+}
+// Save as a file: Tower makes the page, the browser saves it (Downloads folder)
+function saveCardFile(btn) {
+  B.busy(btn, async () => {
+    const f = await call("GET", btn.dataset.file);
+    const url = URL.createObjectURL(new Blob([f.html], { type: "text/html" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = f.name || "glowfin-fix-list.html";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return `Saved ${a.download} in your Downloads. Drop it into Claude, then press Clear what's sent.`;
+  });
 }
 // One page for a card: loads it, redraws after a button, and again every 20 seconds while it's open
 function cardPage(name, el, into) {
@@ -71,6 +85,8 @@ function cardPage(name, el, into) {
   box.addEventListener("click", (e) => {
     const b = e.target.closest("[data-card]"), cp = e.target.closest("[data-copy]");
     if (cp) { B.copy(cp.dataset.copy); return; }
+    const fl = e.target.closest("[data-file]");
+    if (fl) { saveCardFile(fl); return; }
     if (!b || b.dataset.card !== name) return;
     e.stopPropagation();
     busy(b, async () => { const r = await call("POST", `api/admin/card/${name}/do`, { do: b.dataset.do }); setTimeout(draw, 600); setTimeout(draw, 4000); return (r && r.message) || "Done."; });
@@ -446,6 +462,8 @@ PAGES.overview = (el) => {
     }
     const tc = e.target.closest("[data-card]"), cp = e.target.closest("[data-copy]");
     if (cp) { B.copy(cp.dataset.copy); return; }
+    const fl = e.target.closest("[data-file]");
+    if (fl) { saveCardFile(fl); return; }
     if (tc) { B.busy(tc, async () => { const a = await call("POST", `api/admin/card/${tc.dataset.card}/do`, { do: tc.dataset.do }); draw(false); return (a && a.message) || "Done."; }); return; }
     if (sg) {
       const out = !!sg.dataset.out;
@@ -1275,7 +1293,7 @@ PAGES.problems = (el) => {
           const p = await getPrefs(u.Id);
           return String((p.CustomPrefs || {})["benflix.problems"] || "").split("\n").filter(Boolean).map((line) => {
             const f = line.split("|"); if (f.length < 5) return null;
-            return { at: +f[0], raw: f[0], userId: u.Id, user: u.Name, itemId: f[1], title: f[2], problem: f[3], device: f[4] };
+            return { at: +f[0], raw: f[0], userId: u.Id, user: u.Name, itemId: f[1], title: f[2], problem: f[3], device: f[4], where: f[5] || "" };
           }).filter(Boolean);
         } catch (err) { return []; }
       }));

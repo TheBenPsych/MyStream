@@ -548,6 +548,18 @@ fun NavDrawer(
                 showMenu = false
                 viewModel.navigationManager.navigateTo(d)
             }
+            // Report this page (R1, Ben 2026-12-18): first in the menu, with the picture already taken
+            add(
+                ProfileMenuItem(
+                    icon = com.github.damontecres.wholphin.ui.components.BenflixIcon.FLAG,
+                    title = "Report this page",
+                    line = "Picture already taken",
+                    onClick = {
+                        showMenu = false
+                        showReport = true
+                    },
+                ),
+            )
             // Requests has its own spot on the rail and in the phone's More sheet, so it's not repeated here
             add(
                 ProfileMenuItem(
@@ -600,17 +612,6 @@ fun NavDrawer(
             )
             add(
                 ProfileMenuItem(
-                    icon = com.github.damontecres.wholphin.ui.components.BenflixIcon.FLAG,
-                    title = "Report a problem",
-                    line = "Send a note about what went wrong",
-                    onClick = {
-                        showMenu = false
-                        showReport = true
-                    },
-                ),
-            )
-            add(
-                ProfileMenuItem(
                     icon = com.github.damontecres.wholphin.ui.components.BenflixIcon.SIGN_OUT,
                     title = "Sign out",
                     onClick = {
@@ -638,14 +639,18 @@ fun NavDrawer(
     if (showReport) {
         com.github.damontecres.wholphin.ui.components.DialogPopup(
             showDialog = true,
-            title = "Report a problem",
+            title = "Report this page",
             dialogItems =
                 APP_PROBLEMS.map { problem ->
                     com.github.damontecres.wholphin.ui.components.DialogItem(
                         headlineContent = { androidx.tv.material3.Text(problem) },
                         onClick = {
                             showReport = false
-                            reportViewModel.report(null, "Glowfin app", problem)
+                            val held =
+                                com.github.damontecres.wholphin.util.ScreenSnap
+                                    .takeHeld()
+                            val where = held?.where ?: reportWhere(destination)
+                            reportViewModel.report(null, where, problem, where, held?.picture)
                         },
                     )
                 },
@@ -727,10 +732,20 @@ fun NavDrawer(
                 onSwitchProfile = onSwitchProfile,
             )
         }
-    val openMe = {
+    val snapScope = androidx.compose.runtime.rememberCoroutineScope()
+    val openMe: () -> Unit = {
         menuViewModel.load()
         MeFocus.picks++
-        if (destination !is Destination.Me) viewModel.navigationManager.navigateTo(Destination.Me)
+        if (destination !is Destination.Me) {
+            // Report this page (R1 R2, Ben 2026-12-18): the picture and the place are kept before the Me page opens,
+            // so Report this page there is about the page you came from
+            val from = reportWhere(destination)
+            snapScope.launch {
+                com.github.damontecres.wholphin.util.ScreenSnap
+                    .hold(where = from)
+                viewModel.navigationManager.navigateTo(Destination.Me)
+            }
+        }
     }
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     // Phones turned sideways and tablets use the TV layout, with the rail always open (approved ix-sideways)
@@ -1128,15 +1143,106 @@ fun NavDrawer(
     }
 }
 
-/** "Report a problem" from the profile menu, about the app itself */
+/** "Report this page" from the profile menu (Ben 2026-12-18, R2): reasons that fit any page */
 internal val APP_PROBLEMS =
     listOf(
-        "Something won't play",
-        "The app is slow",
+        "Looks wrong",
+        "A button does nothing",
+        "Wrong name, picture or info",
+        "Slow to move",
+        "Won't play",
         "The app closed by itself",
-        "Something looks wrong",
         "Something else",
     )
+
+/**
+ * Report this page (R2): where the report was sent from, in words, with the title lit on screen.
+ * "Movies (lit: Dune)", "Show page (lit: Overlord S4 E10 ...)", "Settings: Look".
+ */
+internal fun reportWhere(destination: Destination): String {
+    val page =
+        when (destination) {
+            is Destination.Home -> {
+                "Home"
+            }
+
+            is Destination.MoviesDoor -> {
+                "Movies"
+            }
+
+            is Destination.ShowsDoor -> {
+                "Shows"
+            }
+
+            is Destination.AnimeDoor -> {
+                "Anime"
+            }
+
+            is Destination.MusicDoor -> {
+                "Music"
+            }
+
+            is Destination.BooksDoor -> {
+                "Books"
+            }
+
+            is Destination.Games -> {
+                "Games"
+            }
+
+            is Destination.Channels -> {
+                "Live TV"
+            }
+
+            is Destination.Requests -> {
+                "Requests"
+            }
+
+            is Destination.Search -> {
+                if (destination.requests) "Requests search" else "Search"
+            }
+
+            is Destination.SeriesOverview -> {
+                "Show page"
+            }
+
+            is Destination.MediaItem -> {
+                "Title page"
+            }
+
+            is Destination.Settings -> {
+                "Settings: ${destination.screen.name.lowercase().replace('_', ' ')}"
+            }
+
+            is Destination.Me -> {
+                "Me"
+            }
+
+            is Destination.MyBenflix -> {
+                "My watching"
+            }
+
+            is Destination.ServerStatus -> {
+                "Server"
+            }
+
+            is Destination.UpdateApp -> {
+                "Help and updates"
+            }
+
+            else -> {
+                destination::class
+                    .simpleName
+                    .orEmpty()
+                    .replace(Regex("([a-z])([A-Z])"), "$1 $2")
+                    .ifBlank { "Glowfin app" }
+            }
+        }
+    val lit =
+        com.github.damontecres.wholphin.util.ScreenSnap.litTitle
+            ?.takeIf { it.isNotBlank() && destination !is Destination.Settings && destination !is Destination.ServerStatus }
+    return if (lit != null) "$page (lit: $lit)" else page
+}
 
 /** Holding Menu: Android repeats the key while held; this many repeats is about half a second */
 private const val MENU_HOLD_REPEATS = 10

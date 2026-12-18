@@ -316,9 +316,10 @@ B.lastMinuteLog = () => {
   const lines = logRing.filter((x) => x.at >= since).map((x) => x.line);
   return [`page ${location.hash.split("?")[0]} · ${navigator.userAgent}`].concat(lines.length ? lines : logRing.slice(-40).map((x) => x.line)).join("\n");
 };
-// The picture sent with a report: the playing video's frame when there is one (a browser can't take a picture of
-// the whole page without asking)
-B.reportPicture = async () => {
+// The picture sent with a report: the playing video's frame when a video plays. Report this page (R3, Ben
+// 2026-12-18): otherwise the page itself, drawn by the small modern-screenshot library (loaded the first time),
+// so the browser doesn't ask for permission. Covers from another address may come out grey. 4 s at most.
+const videoPicture = async () => {
   const v = document.querySelector("video");
   if (!v || !v.videoWidth || v.readyState < 2) return null;
   try {
@@ -328,14 +329,74 @@ B.reportPicture = async () => {
     return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.7));
   } catch (e) { return null; } // a video from another address can't be read
 };
-B.sendReportExtras = async (at) => {
+let shotLib = null;
+const loadShotLib = () => shotLib || (shotLib = new Promise((done, fail) => {
+  if (window.modernScreenshot) return done(window.modernScreenshot);
+  const s = document.createElement("script");
+  s.src = "web/vendor/modern-screenshot.min.js";
+  s.onload = () => (window.modernScreenshot ? done(window.modernScreenshot) : fail(new Error("no library")));
+  s.onerror = () => { shotLib = null; fail(new Error("library didn't load")); };
+  document.head.appendChild(s);
+}));
+const pagePicture = async () => {
+  const lib = await loadShotLib();
+  const scale = Math.min(1, 1280 / Math.max(1, window.innerWidth));
+  const blob = await lib.domToBlob(document.body, {
+    type: "image/jpeg", quality: 0.7, scale, width: window.innerWidth, height: window.innerHeight,
+    backgroundColor: getComputedStyle(document.body).backgroundColor || "#000",
+    style: { transform: `translate(${-window.scrollX}px, ${-window.scrollY}px)` },
+    filter: (n) => !(n.classList && (n.classList.contains("shade") || n.id === "toast")),
+    timeout: 3000,
+  });
+  return blob && blob.size ? blob : null;
+};
+B.reportPicture = async () => {
+  const vid = await videoPicture();
+  if (vid) return vid;
+  try { return await Promise.race([pagePicture(), new Promise((r) => setTimeout(() => r(null), 4000))]); } catch (e) { return null; }
+};
+B.sendReportExtras = async (at, picture) => {
   if (!B.me) return;
-  const pic = await B.reportPicture();
+  const pic = picture === undefined ? await B.reportPicture() : picture;
   if (pic) {
     fetch(`api/report/picture?at=${at}`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "Content-Type": "image/jpeg" }, body: pic }).catch(() => {});
   }
   B.call("POST", "api/report/log", { at, log: B.lastMinuteLog() }).catch(() => {});
 };
+// Report this page (R2): where you are, in words: the page trail, the tab and the cover under the mouse or keys
+B.whereNow = () => {
+  const parts = [];
+  try { JSON.parse(sessionStorage.getItem("benflix.trail") || "[]").forEach((t) => t && t.n && parts.push(t.n)); } catch (e) {}
+  if (!parts.length && B.placeName) parts.push(B.placeName);
+  const tabs = B.tabsFor ? B.tabsFor(location.hash) : null;
+  const tab = tabs && B.PAGE_TABS && B.PAGE_TABS[tabs.page] && B.PAGE_TABS[tabs.page][tabs.on];
+  if (tab && parts[parts.length - 1] !== tab[0]) parts.push(tab[0]);
+  if (!parts.length) parts.push(location.hash.split("?")[0].replace(/^#\//, "") || "Home");
+  const t = document.activeElement;
+  const hovered = Array.from(document.querySelectorAll(":hover")).reverse().map((x) => x.closest && x.closest("[data-id]")).find(Boolean);
+  const card = (t && t.closest && t.closest("[data-id]")) || hovered;
+  const it = card && B.items && B.items[card.dataset.id];
+  const lit = it ? (it.Type === "Episode" && it.ParentIndexNumber != null ? `S${it.ParentIndexNumber} E${it.IndexNumber} ${it.Name || ""}` : it.Name) : "";
+  return parts.slice(-4).join(" › ") + (lit ? ` (lit: ${String(lit).trim()})` : "");
+};
+// Report this page (R4): how many reports this browser sent today
+B.reportsToday = (add) => {
+  const day = new Date().toDateString();
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem("benflix.reportsToday") || "{}"); } catch (e) {}
+  if (s.day !== day) s = { day, n: 0 };
+  if (add) { s.n += add; try { localStorage.setItem("benflix.reportsToday", JSON.stringify(s)); } catch (e) {} }
+  return s.n;
+};
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#rflag") && B.report) B.report(); });
+// Report this page (R3): Shift+R anywhere you aren't typing
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "R" || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !B.me) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  e.preventDefault();
+  if (B.report) B.report();
+});
 B.call = async (method, path, body, opts) => {
   body = reqForBody(method, path, body);
   const who = (opts && opts.profile) || B.me;
@@ -1007,6 +1068,7 @@ B.top = (place, color, opts) => {
   return `<header class="top ${opts.solid ? "solid" : ""}">
     <div class="hstart">${place ? `<span class="place" style="color:${color || "var(--ink)"}">${esc(place)}</span>` : ""}${B.me && B.me.kids ? '<span class="pbadge">Kids</span>' : ""}</div>
     <div class="right">
+      ${B.me && !B.me.kids ? `<button type="button" class="rflag" id="rflag" title="Report this page (Shift+R)" aria-label="Report this page">${I("flag")}<span>Report</span></button>` : ""}
       <span class="clock" id="clock">${esc(t[0])}<small>${esc(t[1] || "")}</small></span>
     </div>
   </header>${B.pageTabs ? B.pageTabs(location.hash) : ""}`;

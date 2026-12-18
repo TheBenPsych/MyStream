@@ -63,6 +63,17 @@ class BackdropService
             item: BaseItem,
             strongGlow: Boolean = false,
         ) = withContext(WholphinDispatchers.IO) {
+            // Report this page (R2): remember what's lit, so a report can say it
+            com.github.damontecres.wholphin.util.ScreenSnap.litTitle =
+                if (item.type == BaseItemKind.EPISODE) {
+                    listOfNotNull(
+                        item.data.seriesName,
+                        "S${item.data.parentIndexNumber ?: "?"} E${item.indexNumber ?: "?"}",
+                        item.name,
+                    ).joinToString(" ")
+                } else {
+                    item.name
+                }
             val imageUrl =
                 if (item.type == BaseItemKind.GENRE) {
                     item.imageUrlOverride
