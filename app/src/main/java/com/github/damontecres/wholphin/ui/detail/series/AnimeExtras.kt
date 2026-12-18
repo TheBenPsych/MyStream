@@ -443,6 +443,12 @@ private fun animeExtras(series: BaseItem): AnimeExtrasViewModel {
     return viewModel
 }
 
+/** Sub and dub (D6): loads which episodes the dub hasn't reached, so episode cards can say SUB ONLY */
+@Composable
+fun LoadSubOnlyTags(series: BaseItem) {
+    animeExtras(series)
+}
+
 /** The next episode countdown and dub line, under an anime show's or movie's title */
 @Composable
 fun AnimeFacts(
