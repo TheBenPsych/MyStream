@@ -433,8 +433,10 @@
   const lenWords = (m) => (m % 60 === 0 && m >= 60 ? (m === 60 ? "1 hour" : `${m / 60} hours`) : `${m} minutes`);
   X.parseWords = (text) => {
     const w = String(text || "").toLowerCase().replace(/’/g, "'").replace(/[^a-z0-9' -]/g, " ").split(/\s+/).filter(Boolean);
-    const q = { genres: [], types: [], anime: false, years: null, max: null, min: null, newest: false, rest: [], labels: [] };
-    if (w.length < 2) return null;
+    const q = { genres: [], types: [], anime: false, years: null, max: null, min: null, newest: false, rest: [], labels: [], voices: null };
+    // Sub and dub (Ben 2026-12-18, D7): "dubbed", "dub", "english dub", "subbed", "sub only" find anime by their voices
+    const DUB = ["dub", "dubbed", "dubs"], SUB = ["subbed", "subtitled", "subs"];
+    if (w.length < 2 && !(w.length === 1 && (DUB.includes(w[0]) || SUB.includes(w[0])))) return null;
     const now = new Date().getFullYear();
     for (let i = 0; i < w.length; i++) {
       const x = w[i], next = w[i + 1];
@@ -459,13 +461,16 @@
       if (["new", "newest", "recent", "latest"].includes(x)) { q.newest = true; q.years = [now - 2, now]; q.labels.push("new"); continue; }
       if (["old", "classic", "classics"].includes(x)) { q.years = [1920, 1979]; q.labels.push("older"); continue; }
       if (x === "anime" || x === "animes") { q.anime = true; q.labels.push("Anime"); continue; }
+      if (x === "english" && DUB.includes(next)) continue;
+      if (DUB.includes(x) && !q.voices) { q.voices = "dub"; q.anime = true; q.labels.push("English voices"); continue; }
+      if ((SUB.includes(x) || (x === "sub" && next === "only")) && !q.voices) { q.voices = "sub"; q.anime = true; q.labels.push("Sub only"); if (x === "sub") i++; continue; }
       if (["movie", "movies", "film", "films"].includes(x)) { if (!q.types.includes("Movie")) q.types.push("Movie"); continue; }
       if (["show", "shows", "series", "tv"].includes(x) && !(x === "show" && next === "me")) { if (!q.types.includes("Series")) q.types.push("Series"); continue; }
       if (x === "sci" && next === "fi") { q.genres.push("Science Fiction"); i++; continue; }
       const g = GENRE_WORDS[x];
       if (g) { if (!q.genres.includes(g)) q.genres.push(g); } else if (!FILLER.has(x)) q.rest.push(x);
     }
-    const understood = q.genres.length || q.types.length || q.anime || q.years || q.max || q.min || q.newest;
+    const understood = q.genres.length || q.types.length || q.anime || q.years || q.max || q.min || q.newest || q.voices;
     if (!understood) return null;
     const typeLabel = q.types.length === 1 ? (q.types[0] === "Movie" ? "Movies" : "Shows") : null;
     q.label = [...q.genres, ...(typeLabel ? [typeLabel] : []), ...q.labels].join(" · ");
@@ -480,24 +485,31 @@
       if (!parents.length) return [];
     }
     let person = null;
-    if (q.rest.length >= 2) {
+    // With dub or sub words, the other words are the title's name ("one piece dubbed")
+    const titleWords = q.voices && q.rest.length ? q.rest.join(" ") : "";
+    if (q.voices) await B.subDubSoon(3000);
+    if (q.rest.length >= 2 && !titleWords) {
       const name = q.rest.join(" ");
       const ps = ((await B.get(`/Persons?userId=${u}&searchTerm=${enc(name)}&Limit=3`).catch(() => ({}))).Items || []);
       const hit = ps.find((x) => (x.Name || "").toLowerCase() === name);
       person = hit ? hit.Id : null;
     }
-    const tags = !person && q.rest.length ? [...new Set(q.rest.flatMap((t) => [t, t.replace(/s$/, ""), t.charAt(0).toUpperCase() + t.slice(1)]))] : null;
+    const tags = !person && !titleWords && q.rest.length ? [...new Set(q.rest.flatMap((t) => [t, t.replace(/s$/, ""), t.charAt(0).toUpperCase() + t.slice(1)]))] : null;
     const years = q.years ? Array.from({ length: q.years[1] - q.years[0] + 1 }, (_, n) => q.years[0] + n).join(",") : "";
     const sort = q.newest ? "SortBy=PremiereDate&SortOrder=Descending" : "SortBy=CommunityRating,SortName&SortOrder=Descending,Ascending";
     const out = [];
     for (const parent of parents) {
-      const url = `/Items?userId=${u}&Recursive=true&IncludeItemTypes=${types}${parent ? `&ParentId=${parent}` : ""}${q.genres.length ? `&Genres=${enc(q.genres.join("|"))}` : ""}${years ? `&Years=${years}` : ""}${person ? `&PersonIds=${person}` : ""}${tags ? `&Tags=${enc(tags.join("|"))}` : ""}&${sort}&Limit=60&Fields=${B.FIELDS}`;
+      const url = `/Items?userId=${u}&Recursive=true&IncludeItemTypes=${types}${parent ? `&ParentId=${parent}` : ""}${q.genres.length ? `&Genres=${enc(q.genres.join("|"))}` : ""}${years ? `&Years=${years}` : ""}${person ? `&PersonIds=${person}` : ""}${tags ? `&Tags=${enc(tags.join("|"))}` : ""}${titleWords ? `&searchTerm=${enc(titleWords)}` : ""}&${sort}&Limit=${q.voices ? 400 : 60}&Fields=${B.FIELDS}`;
       out.push(...(((await B.get(url).catch(() => ({}))).Items) || []));
     }
     const seen = new Set();
     return B.keep(out.filter((x) => {
       if (seen.has(x.Id)) return false;
       seen.add(x.Id);
+      if (q.voices) {
+        const v = B.sdInfo(x.Id);
+        if (q.voices === "dub" ? !B.sdDub(v) : !v || B.sdDub(v)) return false;
+      }
       if ((q.max || q.min) && x.Type === "Movie") {
         const mins = B.minutes(x.RunTimeTicks);
         if (!mins || (q.max && mins > q.max) || (q.min && mins < q.min)) return false;

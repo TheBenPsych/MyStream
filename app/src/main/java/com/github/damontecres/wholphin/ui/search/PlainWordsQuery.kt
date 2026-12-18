@@ -31,10 +31,15 @@ data class PlainWordsQuery(
     val rest: List<String> = emptyList(),
     /** What was understood, in plain words, like "Comedy · 1990s · Movies · under 2 hours" */
     val label: String = "",
+    /** Sub and dub D7 (Ben 2026-12-18): "dubbed", "dub", "english dub", "subbed", "sub only" */
+    val voices: com.github.damontecres.wholphin.services.VoicesFilter? = null,
 ) {
     /** True when at least one filter was understood (so it is worth searching this way) */
     val understood: Boolean
-        get() = genres.isNotEmpty() || types.isNotEmpty() || anime || years != null || maxMinutes != null || minMinutes != null || newest
+        get() =
+            genres.isNotEmpty() || types.isNotEmpty() || anime || voices != null || years != null || maxMinutes != null ||
+                minMinutes != null ||
+                newest
 
     companion object {
         private val GENRE_WORDS =
@@ -81,6 +86,8 @@ data class PlainWordsQuery(
         private val MOVIE_WORDS = setOf("movie", "movies", "film", "films")
         private val SHOW_WORDS = setOf("show", "shows", "series", "tv")
         private val ANIME_WORDS = setOf("anime", "animes")
+        private val DUB_WORDS = setOf("dub", "dubbed", "dubs")
+        private val SUB_WORDS = setOf("subbed", "subtitled", "subs")
         private val NEW_WORDS = setOf("new", "newest", "recent", "latest")
         private val OLD_WORDS = setOf("old", "classic", "classics")
         private val FILLER =
@@ -147,10 +154,12 @@ data class PlainWordsQuery(
                     .split(Regex("\\s+"))
                     .filter { it.isNotBlank() }
                     .toMutableList()
-            if (words.size < 2) return PlainWordsQuery()
+            // One word is a title search, except "dubbed" or "subbed" on its own (Sub and dub D7)
+            if (words.size < 2 && words.none { it in DUB_WORDS || it in SUB_WORDS }) return PlainWordsQuery()
             val genres = mutableListOf<String>()
             val types = mutableListOf<BaseItemKind>()
             var anime = false
+            var voices: com.github.damontecres.wholphin.services.VoicesFilter? = null
             var years: IntRange? = null
             var maxMinutes: Int? = null
             var minMinutes: Int? = null
@@ -229,9 +238,27 @@ data class PlainWordsQuery(
                     continue
                 }
                 if (w in ANIME_WORDS) {
+                    if (!anime) labels += "Anime"
                     anime = true
-                    labels += "Anime"
                     i++
+                    continue
+                }
+                // Sub and dub D7: "dubbed isekai", "english dub one piece", "subbed movies", "sub only"
+                if (w in DUB_WORDS || (w == "english" && next in DUB_WORDS)) {
+                    voices = com.github.damontecres.wholphin.services.VoicesFilter.DUBBED
+                    if (!anime) labels += "Anime"
+                    anime = true
+                    labels += "English voices"
+                    i += if (w == "english") 2 else 1
+                    continue
+                }
+                if (w in SUB_WORDS || (w == "sub" && next == "only")) {
+                    voices = com.github.damontecres.wholphin.services.VoicesFilter.SUB_ONLY
+                    if (!anime) labels += "Anime"
+                    anime = true
+                    labels += "Sub only"
+                    i += if (w == "sub") 2 else 1
+                    if (words.getOrNull(i) == "only") i++
                     continue
                 }
                 if (w in MOVIE_WORDS) {
@@ -264,7 +291,7 @@ data class PlainWordsQuery(
                     else -> null
                 }
             val label = (genres + listOfNotNull(typeLabel) + labels).joinToString(" · ")
-            return PlainWordsQuery(genres, types, anime, years, maxMinutes, minMinutes, newest, rest, label)
+            return PlainWordsQuery(genres, types, anime, years, maxMinutes, minMinutes, newest, rest, label, voices)
         }
 
         private fun lengthWords(minutes: Int): String =
@@ -295,8 +322,10 @@ data class PlainWordsQuery(
                         listOf(null)
                     }
                 // Left-over words: an actor ("with tom hanks") or a topic ("dragons")
+                // Sub and dub D7: "dub one piece" looks the left-over words up as a title too
+                val titleWords = if (query.voices != null && query.rest.isNotEmpty()) query.rest.joinToString(" ") else null
                 val personId =
-                    if (query.rest.size >= 2) {
+                    if (query.rest.size >= 2 && titleWords == null) {
                         val name = query.rest.joinToString(" ")
                         api.personsApi
                             .getPersons(searchTerm = name, limit = 3)
@@ -351,6 +380,33 @@ data class PlainWordsQuery(
                                         (query.minMinutes == null || minutes >= query.minMinutes)
                                 )
                         lengthOk
+                    }.let { found ->
+                        // Sub and dub D7: the left-over words as a title ("dub one piece"), before the topic matches
+                        if (titleWords == null) {
+                            found
+                        } else {
+                            parents.flatMap { parent ->
+                                api.itemsApi
+                                    .getItems(
+                                        GetItemsRequest(
+                                            userId = userId,
+                                            parentId = parent,
+                                            recursive = true,
+                                            includeItemTypes = types,
+                                            searchTerm = titleWords,
+                                            fields = SlimItemFields,
+                                            limit = LIMIT,
+                                            enableTotalRecordCount = false,
+                                        ),
+                                    ).content.items
+                            } + found
+                        }
+                    }.filter { dto ->
+                        query.voices == null ||
+                            query.voices.keeps(
+                                com.github.damontecres.wholphin.services.AnimeSubDub
+                                    .infoFor(dto.id),
+                            )
                     }.distinctBy { it.id }
                     .take(LIMIT)
                     .map { BaseItem(it, false) }

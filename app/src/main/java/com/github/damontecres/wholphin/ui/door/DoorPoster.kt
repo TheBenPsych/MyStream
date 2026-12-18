@@ -37,6 +37,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.services.AnimeSubDub
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.cards.doorColor
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
@@ -306,6 +307,23 @@ fun DoorPoster(
                                         if (today) com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua else Color(0xE00B0D1A),
                                         BenflixShapes.Small,
                                     ).padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    }
+                    // Sub and dub D2 (Ben 2026-12-18): a small dark DUB or SUB tag in an anime cover's bottom-left corner
+                    val voicesTag = if (dateChip == null) AnimeSubDub.tagFor(item) else null
+                    if (voicesTag != null) {
+                        Text(
+                            text = voicesTag,
+                            color = if (voicesTag == "DUB") BenflixColors.Text else BenflixColors.Soft,
+                            fontSize = BenflixType.tag,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(start = 6.dp, bottom = if (progress != null) 16.dp else 6.dp)
+                                    .background(BenflixColors.Tray.copy(alpha = 0.85f), BenflixShapes.Small)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
                         )
                     }
                     if (progress != null) {

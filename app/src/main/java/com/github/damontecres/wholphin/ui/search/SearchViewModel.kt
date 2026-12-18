@@ -90,6 +90,7 @@ class SearchViewModel
         private val bookShelf: com.github.damontecres.wholphin.services.BenflixBooks,
         private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
         private val cantFind: com.github.damontecres.wholphin.services.BenflixCantFind,
+        private val subDub: com.github.damontecres.wholphin.services.AnimeSubDub,
     ) : ViewModel(),
         ContextMenuProvider {
         /** Benflix: recent searches are kept per account */
@@ -712,6 +713,8 @@ class SearchViewModel
                         val wordsJob =
                             async {
                                 if (!words.understood) return@async emptyList()
+                                // Sub and dub D7: "dubbed" and "subbed" read Tower's sub and dub list
+                                if (words.voices != null) subDub.ensure()
                                 quietly("plain words") { PlainWordsQuery.search(api, serverRepository.currentUser?.id, words) }
                             }
                         val byScore = compareBy<BaseItem> { SearchRelevance.score(it, query) }

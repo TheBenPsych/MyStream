@@ -283,7 +283,10 @@ internal fun WideRowsTitlePage(
         val line =
             when {
                 focused != null && focused !== main -> focused.off ?: focused.note
-                inside -> null
+
+                // Sub and dub D4: the voices line shows here when Resume carries its own time left
+                inside -> statusLine
+
                 else -> main?.note ?: statusLine
             }
         Row(

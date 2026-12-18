@@ -118,6 +118,11 @@ try:  # Watch order on every title page (anime MAL first, movie series, ready-ma
 except ImportError:
     watchorder = None
 
+try:  # Sub and dub for every anime show and movie, one list for the app and the browser (benflix_subdub.py, 2026-12-18)
+    import benflix_subdub as subdub
+except ImportError:
+    subdub = None
+
 try:  # Specials and bonus videos for shows: labels, pack hunting and sorting, in benflix_extras.py
     import benflix_extras as extras
 except ImportError:
@@ -1904,6 +1909,12 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/anime/voices":
                 # Performance check 2026-12-12 (Z3): which episodes of an anime have English voices, worked out here
                 return self.send(200, anime_voices(query, token, user_id))
+            if path == "/api/anime/subdub":
+                # Ben 2026-12-18 (D1-D7): which anime have English voices (dub) and which have Japanese with subtitles (sub)
+                if subdub is None:
+                    raise HelperError(503, "Sub and dub isn't on the server yet. It arrives with Tower's next hourly update.")
+                status, answer = subdub.route(method, path)
+                return self.send(status, answer)
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
                 return self.send(200, anime_tmdb(query))
@@ -4783,6 +4794,11 @@ if __name__ == "__main__":
             _seerr_link,
             _seerr,
             specials,
+        )
+    if subdub is not None:
+        subdub.start(
+            jellyfin_call,
+            lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
         )
     if onepace is not None:
         onepace.start(

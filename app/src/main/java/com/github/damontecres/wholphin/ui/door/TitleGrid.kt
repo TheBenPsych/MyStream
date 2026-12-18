@@ -145,6 +145,8 @@ fun TitleGrid(
     emptyText: String? = null,
     /** Calm M5: Collections says the lit box set's name and how many above the grid */
     boxSetLine: Boolean = false,
+    /** Sub and dub D1 (Ben 2026-12-18): Anime's Shows and Movies tabs get the Voices pick (All, Dubbed, Sub only) */
+    voices: Boolean = false,
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -164,15 +166,31 @@ fun TitleGrid(
             WatchingFilter.entries.firstOrNull { it.name == prefs.getString("$rememberKey-watching", null) } ?: WatchingFilter.ALL,
         )
     }
+    var voicesPick by remember(rememberKey) {
+        mutableStateOf(
+            com.github.damontecres.wholphin.services.VoicesFilter.entries
+                .firstOrNull { it.name == prefs.getString("$rememberKey-voices", null) }
+                ?: com.github.damontecres.wholphin.services.VoicesFilter.ALL,
+        )
+    }
+    val subDub = if (voices) com.github.damontecres.wholphin.services.AnimeSubDub.items else emptyMap()
     var search by rememberSaveable { mutableStateOf("") }
     var pickSort by remember { mutableStateOf(false) }
     val save = { key: String, value: String -> prefs.edit { putString("$rememberKey-$key", value) } }
 
     val shown =
-        remember(items, animeIds, sort, anime, watching, search) {
+        remember(items, animeIds, sort, anime, watching, search, voicesPick, subDub) {
             items
                 .asSequence()
                 .filter {
+                    !voices ||
+                        voicesPick.keeps(
+                            subDub[
+                                com.github.damontecres.wholphin.services.AnimeSubDub
+                                    .key(it.id),
+                            ],
+                        )
+                }.filter {
                     when (anime) {
                         AnimeFilter.ALL -> true
                         AnimeFilter.ONLY -> it.id in animeIds
@@ -207,6 +225,28 @@ fun TitleGrid(
     // Back from a title: the remote goes back to the poster that was opened, not to the top of the grid
     LaunchedEffect(Unit) { if (isTv && items.isNotEmpty() && !ReturnSpot.settle()) first.tryRequestFocus() }
 
+    // D1: the Voices words; on TV they sit in the tool line, on phones on their own line under it
+    val voicesWords: @Composable () -> Unit = {
+        // D1: three words, the one picked stays bright; remembered per person
+        Text(
+            text = "Voices",
+            color = BenflixColors.Soft,
+            fontSize = BenflixType.small,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 10.dp, end = 2.dp),
+        )
+        com.github.damontecres.wholphin.services.VoicesFilter.entries.forEach { option ->
+            ToolWord(
+                label = option.label,
+                on = voicesPick == option,
+                onClick = {
+                    voicesPick = option
+                    save("voices", option.name)
+                    scope.launch { gridState.scrollToItem(0) }
+                },
+            )
+        }
+    }
     // The poster the remote is on (Collections says its name and how many above the grid)
     var lit by remember { mutableStateOf<BaseItem?>(null) }
     Column(modifier = modifier.fillMaxSize()) {
@@ -233,6 +273,7 @@ fun TitleGrid(
         ) {
             SearchWord(value = search, onValueChange = { search = it })
             ToolWord(label = "${sort.label} \u25BE", onClick = { pickSort = true })
+            if (voices && isTv) voicesWords()
             if (animeIds.isNotEmpty()) {
                 ToolWord(
                     label = anime.label,
@@ -269,6 +310,9 @@ fun TitleGrid(
                 maxLines = 1,
                 modifier = Modifier.padding(end = 16.dp),
             )
+        }
+        if (voices && !isTv) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) { voicesWords() }
         }
         if (boxSetLine && isTv) {
             // Calm M5: the box set the remote is on, and how many of it you've watched, in one line above the grid

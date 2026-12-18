@@ -550,6 +550,16 @@ B.route(/^\/anime$/, async (m, nav) => {
     becauseRow("Series", (id) => showIds.has(id)).catch(() => null).then((b) => (b ? B.row(`Because you watched ${b.name}`, b.items.map((it) => B.posterCard(it))) : "")),
     fromLibs(showLibs, "Series", "Random", "&IsPlayed=false&MinCommunityRating=7.5").then((gems) => B.row("Hidden gem anime", gems.map((it) => B.posterCard(it)))),
     films.then((l) => B.row("Anime movies", l.slice(0, 20).map((it) => B.posterCard(it)), { seeAll: "#/grid/movies?anime=only&title=Anime%20movies" })),
+    // Sub and dub (Ben 2026-12-18, D3): anime with English voices, a fresh mix each day, ones you haven't seen first
+    B.subDubSoon(4000).then(async (sd) => {
+      const day = Math.floor(Date.now() / 86400000);
+      const mix = (k) => { let h = day; for (const c of k) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
+      const ids = Object.keys(sd || {}).filter((k) => B.sdDub(sd[k])).sort((x, y) => mix(x) - mix(y)).slice(0, 60);
+      if (!ids.length) return "";
+      const items = await q(`/Items?userId=${u}&Ids=${ids.join(",")}&Fields=${F}`).catch(() => []);
+      const fresh = items.filter((it) => !(it.UserData || {}).Played), seen = items.filter((it) => (it.UserData || {}).Played);
+      return B.row("Dubbed anime", fresh.concat(seen).slice(0, 20).map((it) => B.posterCard(it)), { seeAll: "#/grid/shows?anime=only&voices=dub&title=Dubbed%20anime" });
+    }).catch(() => ""),
     Promise.all([fromLibs(showLibs, "Series", "DateCreated"), films])
       .then(([freshShows, l]) => B.row("Recently added", freshShows.concat(l).sort(newestFirst("DateCreated")).slice(0, 20).map((it) => B.posterCard(it, { markNew: true })))),
     B.me.kids ? "" : B.trendingMissing("anime").then((missing) => B.row("Trending, not on Glowfin", missingCards(missing))),
@@ -648,7 +658,12 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
     sort: B.q("sort") || (B.q("title") ? (doorKey === "movies" ? "added" : "episode") : saved.sort || (doorKey === "movies" ? "added" : "episode")),
     genre: B.q("genre") || "", studio: B.q("studio") || "", anime: B.q("anime") || (B.q("title") ? "all" : saved.anime || "all"),
     watched: "all", text: "", mine: B.q("mine") === "1", tag: B.q("tag") || "",
+    voices: B.q("voices") || saved.voices || "all",
   };
+  // Sub and dub (Ben 2026-12-18, D1): the Anime Shows and Movies tabs get a Voices pick (All / Dubbed / Sub only),
+  // remembered per profile. It reads Tower's one sub and dub list (the same one the TV and phone read).
+  const voicesOn = st.anime === "only" && type !== "BoxSet";
+  if (!voicesOn) st.voices = "all";
   if (B.q("q")) st.text = B.q("q");
   B.page().innerHTML = B.top(door.name, door.color) + `<div class="wrap" style="padding-bottom:0"><div class="h1${tabH()}">${esc(title)}</div></div>
     <div class="gridbar" style="--accent:${door.color}">
@@ -656,6 +671,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       ${type === "BoxSet" ? "" : `<button class="chip ${st.genre ? "on" : ""}" id="gGenre">${esc(st.genre || "Genre")}</button>
       ${B.q("anime") ? "" : `<button class="chip ${st.anime !== "all" ? "on" : ""}" id="gAnime"></button>`}
       ${doorKey === "shows" ? `<button class="chip" id="gWatched"></button>` : ""}`}
+      ${voicesOn ? `<span class="gvoices" id="gVoices"><span class="dim">Voices</span>${[["all", "All"], ["dub", "Dubbed"], ["sub", "Sub only"]].map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join("")}</span>` : ""}
       <input class="search-in" id="gText" placeholder="Search ${esc(door.name.toLowerCase())}" value="${esc(st.text)}">
       <span class="gcount" id="gCount"></span>
     </div>
@@ -674,10 +690,11 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
     if ($("#gAnime")) { $("#gAnime").textContent = labels[st.anime]; $("#gAnime").classList.toggle("on", st.anime !== "all"); }
     if ($("#gWatched")) { $("#gWatched").textContent = wlabels[st.watched]; $("#gWatched").classList.toggle("on", st.watched !== "all"); }
     if ($("#gGenre")) { $("#gGenre").textContent = st.genre || "Genre"; $("#gGenre").classList.toggle("on", !!st.genre); }
+    document.querySelectorAll("#gVoices [data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === st.voices));
   };
   if (!SORTS[doorKey].some((s) => s[0] === st.sort)) st.sort = SORTS[doorKey][0][0];
   paintChips();
-  const remember = () => { if (!B.q("title")) B.setWebSetting("grid-" + doorKey, { sort: st.sort, anime: st.anime }); };
+  const remember = () => { if (!B.q("title")) B.setWebSetting("grid-" + doorKey, { sort: st.sort, anime: st.anime, voices: voicesOn ? st.voices : saved.voices }); };
 
   // My List also holds titles that aren't on Glowfin yet (2026-11-21): a row on top with where each ask is.
   // When one arrives Tower puts it on the real My List by itself.
@@ -737,6 +754,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
     shown = all.filter((it) =>
       (!st.genre || (it.Genres || []).includes(st.genre)) &&
       (st.anime === "all" || (st.anime === "only" ? it._anime : !it._anime)) &&
+      (st.voices === "all" || (() => { const x = B.sdInfo(it.Id); return st.voices === "dub" ? B.sdDub(x) : !!x && !B.sdDub(x); })()) &&
       (!text || (it.Name || "").toLowerCase().includes(text)) &&
       (st.watched === "all" || (() => {
         const ud = it.UserData || {};
@@ -807,6 +825,11 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   $("#gSort").onclick = (e) => B.dropdown(e.currentTarget, SORTS[doorKey].map(([v, l]) => ({ value: v, label: l })), st.sort, (v) => { st.sort = v; remember(); paintChips(); draw(); });
   if ($("#gGenre")) $("#gGenre").onclick = (e) => B.dropdown(e.currentTarget, [{ value: "", label: "Every genre" }, ...genres.map((g) => ({ value: g, label: g }))], st.genre, (v) => { st.genre = v; paintChips(); draw(); });
   if ($("#gAnime")) $("#gAnime").onclick = () => { st.anime = { all: "only", only: "hide", hide: "all" }[st.anime]; remember(); paintChips(); draw(); };
+  if ($("#gVoices")) {
+    $("#gVoices").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; st.voices = b.dataset.v; remember(); paintChips(); draw(); };
+    // The list may still be on its way: draw again once it is here, so Dubbed and Sub only fill in
+    if (!Object.keys(B.sd).length) B.subDub().then(() => { if (B.alive(nav) && st.voices !== "all") draw(); }).catch(() => {});
+  }
   if ($("#gWatched")) $("#gWatched").onclick = () => { st.watched = { all: "notstarted", notstarted: "watching", watching: "finished", finished: "all" }[st.watched]; paintChips(); draw(); };
   let tt;
   $("#gText").oninput = (e) => { clearTimeout(tt); tt = setTimeout(() => { st.text = e.target.value; draw(); }, 200); };
@@ -929,6 +952,11 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
   let cutId = null; try { cutId = localStorage.getItem("glowfin.cut." + it.Id); } catch (e) {}
   const cut = cuts.find((x) => x.Id === cutId) || cuts[0];
   const cutQ = cuts.length > 1 && cut ? `source=${enc(cut.Id)}` : "";
+  // Sub and dub (Ben 2026-12-18, D4 + D5): SUB | DUB in the facts line, which voices it has, and a Sub / Dub switch
+  if (!Object.keys(B.sd).length) await B.subDubSoon(1500);
+  const sd = B.sdInfo(it.Id);
+  const sdMode = B.sdDub(sd) && B.sdSub(sd) ? (await B.dubMode(it.Id)) || "SUB" : null;
+  if (!B.alive(nav)) return;
   const tp = B.titlePage({
     title: it.Name,
     original: it.OriginalTitle,
@@ -940,9 +968,11 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
     picture: B.backdrop(it, 1920),
     rating: it.OfficialRating,
     // Jellyfin feel T2 (Ben 2026-12-16): when the film would finish if you pressed Play now (from where you are)
-    info: [it.ProductionYear, len ? B.len(len) : "", len > 1 && !(B.me && B.me.kids) ? { endsIn: resume ? Math.max(1, B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks)) : len } : "", (it.Genres || []).slice(0, 2).join(" · ")],
+    info: [it.ProductionYear, len ? B.len(len) : "", len > 1 && !(B.me && B.me.kids) ? { endsIn: resume ? Math.max(1, B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks)) : len } : "", (it.Genres || []).slice(0, 2).join(" · "), B.sdLabel(sd)],
+    status: B.sdLines(sd, false).join(" · "),
     buttons: [
-      { label: resume ? "Resume" : "Play", icon: "play", href: `#/play/${it.Id}${resume ? "?resume=1" : ""}${cutQ ? (resume ? "&" : "?") + cutQ : ""}`, note: resume ? `${B.len(B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks))} left` : "", left: resume ? `${B.len(B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks))} left` : "", pct: resume ? ud.PlayedPercentage || 0 : 0 },
+      { label: (resume ? "Resume" : "Play") + B.voicesPlayWords(sd, sdMode), icon: "play", href: `#/play/${it.Id}${resume ? "?resume=1" : ""}${cutQ ? (resume ? "&" : "?") + cutQ : ""}`, note: resume ? `${B.len(B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks))} left` : "", left: resume ? `${B.len(B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks))} left` : "", pct: resume ? ud.PlayedPercentage || 0 : 0 },
+      sdMode ? B.voicesButton(it.Id, sdMode, sd) : null,
       cuts.length > 1 && !B.me.kids ? { label: B.cutName(cut), icon: "film", note: `${cuts.length} cuts of this movie`, onClick: () => B.pickCut(it, cuts, cut) } : null,
       { label: "Trailer", icon: "trailer", off: hasTrailer ? "" : "No trailer for this one yet", onClick: () => B.trailer(it) },
       { id: "bList", label: "My List", icon: ud.IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
@@ -1101,6 +1131,12 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const scores = B.me.kids ? [] : [it.CommunityRating ? ["IMDb", (+it.CommunityRating).toFixed(1)] : null, it.CriticRating ? ["Rotten Tomatoes", Math.round(it.CriticRating) + "%"] : null];
   const plainBits = bits.filter((x) => !String(x).startsWith("<"));
   const calm = B.calmLayout();
+  // Sub and dub (Ben 2026-12-18, D4 + D5): SUB | DUB in the facts line, which seasons have English voices, and a
+  // Sub / Dub switch beside Play (saved per show on your account, the same choice the TV and phone use)
+  if (!Object.keys(B.sd).length) await B.subDubSoon(1500);
+  const sd = B.sdInfo(it.Id);
+  const sdMode = B.sdDub(sd) && B.sdSub(sd) ? (await B.dubMode(it.Id)) || "SUB" : null;
+  if (!B.alive(nav)) return;
   const tp = B.titlePage({
     title: it.Name,
     original: it.OriginalTitle,
@@ -1110,9 +1146,11 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     tagline: (it.Taglines || [])[0],
     picture: B.backdrop(it, 1920),
     rating: it.OfficialRating,
-    info: [...plainBits.map(String), (it.Genres || [])[0]],
+    info: [...plainBits.map(String), (it.Genres || [])[0], B.sdLabel(sd)],
+    status: B.sdLines(sd, true).join(" · "),
     buttons: [
-      target ? { label: resumeLabel, icon: "play", href: `#/play/${target.Id}?resume=1`, note: timeLeft, left: timeLeft, pct: resuming ? target.UserData.PlayedPercentage || 0 : 0 } : { label: "Play", icon: "play", off: "No episodes on Glowfin yet" },
+      target ? { label: resumeLabel + B.voicesPlayWords(sd, sdMode), icon: "play", href: `#/play/${target.Id}?resume=1`, note: timeLeft, left: timeLeft, pct: resuming ? target.UserData.PlayedPercentage || 0 : 0 } : { label: "Play", icon: "play", off: "No episodes on Glowfin yet" },
+      sdMode && target ? B.voicesButton(it.Id, sdMode, sd) : null,
       { label: "Trailer", icon: "trailer", off: hasTrailer ? "" : "No trailer for this one yet", onClick: () => B.trailer(it) },
       { id: "bList", label: "My List", icon: ud.IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
       { label: "More", icon: "more", id: "bMore" },
@@ -1166,6 +1204,13 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const spLabels = {};
   B.call("GET", `api/extras/show?${(it.ProviderIds || {}).Tvdb ? "tvdb=" + it.ProviderIds.Tvdb : "tmdb=" + ((it.ProviderIds || {}).Tmdb || "")}`)
     .then((x) => { Object.assign(spLabels, (x && x.labels) || {}); if (Object.keys(spLabels).length && B.alive(nav) && episodes.length) drawEps(); }).catch(() => {});
+  // Sub and dub (Ben 2026-12-18, D6): in a show that is only partly dubbed, episodes the dub hasn't reached say SUB ONLY
+  const voiceOf = {};
+  if (sd && B.sdDub(sd) && sd.n && sd.d < sd.n) {
+    B.call("GET", `api/anime/voices?series=${B.sdKey(it.Id)}`)
+      .then((x) => { Object.assign(voiceOf, (x && x.eps) || {}); if (B.alive(nav) && episodes.length) drawEps(); }).catch(() => {});
+  }
+  const subOnly = (e) => e.ParentIndexNumber !== 0 && voiceOf[B.sdKey(e.Id)] === "A";
   const spTag = (e) => ({ story: "SPECIAL · STORY", nice: "SPECIAL · EXTRA", skip: "SPECIAL · SKIPPABLE" })[spLabels[e.IndexNumber]] || "SPECIAL";
   const drawEps = () => {
     const now = Date.now();
@@ -1174,8 +1219,8 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
       const special = e.ParentIndexNumber === 0, movie = B.isMovieSpecial(e);
       // Anime: Canon / Mixed / Filler from Anime Filler List (through Tower)
       const kind = !special && story.filler ? story.filler[`${e.ParentIndexNumber}x${e.IndexNumber}`] : "";
-      const sub = soon ? `Coming ${B.day(e.PremiereDate)}` : [special ? (movie ? "Movie" : "Special") : `E${e.IndexNumber}`, e.RunTimeTicks ? B.len(B.minutes(e.RunTimeTicks)) : "", B.isNew(e) && !(e.UserData || {}).Played ? "New" : ""].filter(Boolean).join(" · ");
-      return B.wideCard(e, { href: `#/play/${e.Id}?resume=1`, title: `${special ? "" : e.IndexNumber + ". "}${e.Name}`, sub, story: true, soon, tag: special ? (movie ? "MOVIE" : spTag(e)) : kind === "filler" ? "FILLER" : kind === "mixed" ? "MIXED" : "" });
+      const sub = soon ? `Coming ${B.day(e.PremiereDate)}` : [special ? (movie ? "Movie" : "Special") : `E${e.IndexNumber}`, e.RunTimeTicks ? B.len(B.minutes(e.RunTimeTicks)) : "", B.isNew(e) && !(e.UserData || {}).Played ? "New" : "", subOnly(e) ? "Sub only" : ""].filter(Boolean).join(" · ");
+      return B.wideCard(e, { href: `#/play/${e.Id}?resume=1`, title: `${special ? "" : e.IndexNumber + ". "}${e.Name}`, sub, story: true, soon, tag: special ? (movie ? "MOVIE" : spTag(e)) : kind === "filler" ? "FILLER" : kind === "mixed" ? "MIXED" : subOnly(e) ? "SUB ONLY" : "" });
     }), { id: "epRow" });
     const t = focus && $(`#epRow [data-id="${CSS.escape(focus.Id)}"]`);
     // V2 (Ben 2026-12-14): slide only the rows to your episode and season, never the page. scrollIntoView moved the

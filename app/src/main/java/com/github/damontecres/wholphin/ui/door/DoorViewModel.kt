@@ -115,6 +115,8 @@ class DoorViewModel
         @param:dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
         val navigationManager: NavigationManager,
         private val detailsPrefetch: com.github.damontecres.wholphin.services.DetailsPrefetch,
+        private val subDub: com.github.damontecres.wholphin.services.AnimeSubDub,
+        private val dubIndex: com.github.damontecres.wholphin.services.AnimeDubIndex,
     ) : ViewModel() {
         private val _state = MutableStateFlow(DoorPageState())
         val state: StateFlow<DoorPageState> = _state
@@ -343,6 +345,8 @@ class DoorViewModel
                                 ?: diskCache.read(snapKey, DoorSnapshot.serializer(), SNAPSHOT_MAX_AGE_MS)
                         if (saved != null && saved.rows.isNotEmpty()) show(saved)
                     }
+                    // Sub and dub (Ben 2026-12-18, D2): the DUB / SUB tags on anime covers come from Tower's one list
+                    viewModelScope.launchIO { ensureSubDub() }
                     when (door) {
                         BenflixDoor.MOVIES -> loadMovies(userId)
                         BenflixDoor.SHOWS -> loadShows(userId)
@@ -728,6 +732,67 @@ class DoorViewModel
         ) = aniListLibraries.warm(libs.ofKind(LibraryKind.ANIME_SHOWS) + libs.ofKind(LibraryKind.ANIME_MOVIES), userId)
 
         /**
+         * Sub and dub (Ben 2026-12-18): Tower's list of which anime have English voices and which are Japanese with
+         * subtitles. Backup (fallbacks rule): when Tower has no list yet, this device works it out from each show's
+         * first episode, as it used to.
+         */
+        suspend fun ensureSubDub() {
+            subDub.ensure()
+            if (com.github.damontecres.wholphin.services.AnimeSubDub.items
+                    .isNotEmpty()
+            ) {
+                return
+            }
+            val userId = serverRepository.currentUser?.id ?: return
+            try {
+                val libs = libraries()
+                libs.ofKind(LibraryKind.ANIME_SHOWS).forEach { subDub.fillFrom(dubIndex.index(it, userId, shows = true)) }
+                libs.ofKind(LibraryKind.ANIME_MOVIES).forEach { subDub.fillFrom(dubIndex.index(it, userId, shows = false)) }
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                timber.log.Timber.w(ex, "Could not work out sub and dub on this device")
+            }
+        }
+
+        /** D3: every dubbed anime show and movie, the ones you haven't finished first, in a new order each day */
+        private suspend fun dubbedAnime(
+            userId: UUID,
+            limit: Int,
+        ): List<BaseItem> {
+            ensureSubDub()
+            val libs = libraries()
+            val all =
+                data.fromLibrary(
+                    userId,
+                    libs.ofKind(LibraryKind.ANIME_SHOWS),
+                    BaseItemKind.SERIES,
+                    sortBy = ItemSortBy.SORT_NAME,
+                    limit = FULL,
+                ) +
+                    data.fromLibrary(
+                        userId,
+                        libs.ofKind(LibraryKind.ANIME_MOVIES),
+                        BaseItemKind.MOVIE,
+                        sortBy = ItemSortBy.SORT_NAME,
+                        limit = FULL,
+                    )
+            val day =
+                java.time.LocalDate
+                    .now()
+                    .toEpochDay()
+            return all
+                .filter {
+                    com.github.damontecres.wholphin.services.AnimeSubDub
+                        .infoFor(it.id)
+                        ?.dub == true
+                }.distinctBy { it.id }
+                .shuffled(java.util.Random(day))
+                .sortedBy { it.data.userData?.played == true }
+                .take(limit)
+        }
+
+        /**
          * Glowfin Anime, For you (ui-7, Ben's pick A): Continue watching, Airing this season, Top 10 anime,
          * Because you watched, Hidden gem anime, Anime movies, Recently added, Trending not on Glowfin. Anime shows and movies together.
          */
@@ -786,6 +851,12 @@ class DoorViewModel
                     val dislikes = disliked.await()
                     val items = data.newest(userId, movies, BaseItemKind.MOVIE).filter { it.id !in dislikes }
                     putOrRemove(order, DoorRowData(ANIME_MOVIES, "Anime movies", items, seeAll = true))
+                }
+                launch {
+                    // D3 (Ben 2026-12-18): dubbed shows and movies mixed, ones you haven't finished first
+                    val dislikes = disliked.await()
+                    val items = dubbedAnime(userId, DoorDataService.ROW + 10).filter { it.id !in dislikes }.take(DoorDataService.ROW)
+                    putOrRemove(order, DoorRowData(DUBBED, "Dubbed anime", items, seeAll = true))
                 }
                 launch {
                     val dislikes = disliked.await()
@@ -1090,6 +1161,10 @@ class DoorViewModel
                     data.newest(userId, libs.ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE, limit = FULL)
                 }
 
+                DUBBED -> {
+                    dubbedAnime(userId, FULL)
+                }
+
                 ANIME -> {
                     data.fromLibrary(userId, anime, type, sortBy = ItemSortBy.SORT_NAME, limit = FULL).sortedBy { it.sortName }
                 }
@@ -1128,6 +1203,9 @@ class DoorViewModel
             const val MORE_GENRE = "moregenre"
             const val ANIME = "anime"
             const val STAND_UP = "standup"
+
+            /** Sub and dub D3 (Ben 2026-12-18): the Anime page's Dubbed anime row */
+            const val DUBBED = "dubbed"
             const val NEXT_UP = "nextup"
 
             /** Ben 2026-11-24: this year's releases, newest first, right under Top 10 on Home, Movies, Shows and Anime */
@@ -1156,7 +1234,7 @@ class DoorViewModel
             private const val SNAPSHOT_FORMAT = 2
 
             /** Rows that come out different every time; a refresh keeps the copy already on screen */
-            private val SHUFFLED = setOf(BECAUSE, MORE_GENRE, ANIME, STAND_UP, GEMS, WATCH_AGAIN)
+            private val SHUFFLED = setOf(BECAUSE, MORE_GENRE, ANIME, STAND_UP, GEMS, WATCH_AGAIN, DUBBED)
 
             /** The doors' snapshots in memory, for this run of the app */
             private val memory = java.util.concurrent.ConcurrentHashMap<String, DoorSnapshot>()

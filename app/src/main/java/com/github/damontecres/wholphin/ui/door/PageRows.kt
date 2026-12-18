@@ -83,6 +83,7 @@ object PageRows {
                     DoorViewModel.BECAUSE to "Because you watched…",
                     DoorViewModel.GEMS to "Hidden gem anime",
                     DoorViewModel.ANIME_MOVIES to "Anime movies",
+                    DoorViewModel.DUBBED to "Dubbed anime",
                     DoorViewModel.NEW to "Recently added",
                     DoorViewModel.TRENDING_MISSING to "Trending, not on Glowfin",
                 )
