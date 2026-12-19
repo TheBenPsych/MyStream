@@ -2384,6 +2384,13 @@ def _worker():
         except Exception as e:
             log(f"ListenBrainz problem: {e!r}")
         try:
+            # Hearts are noted before the daily spare-copy check moves anything, and put back after
+            if time.time() - _hearts_at[0] > 600:
+                _hearts_at[0] = time.time()
+                _hearts_tick()
+        except Exception as e:
+            log(f"heart keeper problem: {e!r}")
+        try:
             _doubles_daily()
         except Exception as e:
             log(f"doubles check problem: {e!r}")
@@ -4538,6 +4545,137 @@ def _artist_doubles(mode, say, undo):
             log(f"couldn't tell Jellyfin about the doubles: {e!r}")
         _have_reset()
     return count
+
+
+# ---------- Heart keeper: likes follow a song when its file moves ----------
+# Ben 2026-12-19: "I have liked many but only see 2 songs". A heart lives on one Jellyfin item, and an item is one
+# file. When Tower moves or swaps a song's file (the daily spare-copy check keeps the other copy, the tidy-up sorts
+# or renames it, a copy becomes an mp3, Trying this week keeps it, Harbor upgrades it), Jellyfin makes a new item and
+# the heart stays behind on the old one. So every few minutes Tower notes each profile's hearts (artist, song name,
+# length); when a hearted song is gone from Jellyfin, the same song in its new place gets the heart back.
+# A heart someone takes off themselves is forgotten: the song is still there, just not liked.
+HEARTS_FILE = "hearts.json"
+HEART_LOST_KEEP = 14 * 86400  # a song that's gone stays looked for this long (a drive can be away for a while)
+HEART_RETRY = 3600  # a lost song is looked for again at most once an hour
+HEART_LOOKS = 60  # at most this many lost songs are looked for per profile each time
+_hearts_at = [0.0]
+
+
+def _heart_entry(it):
+    """What a hearted song is, without its item id: artist, song name and length"""
+    artist = it.get("AlbumArtist") or ((it.get("Artists") or [""])[0]) or ""
+    return {
+        "a": norm(main_artist(artist)),
+        "t": norm(clean_title(it.get("Name") or "", artist)),
+        "s": round((it.get("RunTimeTicks") or 0) / 1e7),
+        "n": it.get("Name") or "",
+    }
+
+
+def _heart_same(e, it):
+    f = _heart_entry(it)
+    if not e.get("t") or f["t"] != e["t"] or f["a"] != e.get("a"):
+        return False
+    return not (e.get("s") and f["s"]) or abs(f["s"] - e["s"]) <= 3
+
+
+def _heart_find(uid, e):
+    """The same song somewhere in Jellyfin now, or None"""
+    tried = []
+    for term in (e.get("n"), e.get("t")):
+        if not term or term in tried:
+            continue
+        tried.append(term)
+        q = urllib.parse.urlencode({"IncludeItemTypes": "Audio", "Recursive": "true", "SearchTerm": term, "Fields": "Path", "EnableImages": "false", "EnableUserData": "true", "Limit": 50})
+        j = _jellyfin("GET", f"/Users/{uid}/Items?{q}")
+        if j is None:
+            return None
+        hit = next((x for x in j.get("Items") or [] if x.get("Id") and _heart_same(e, x)), None)
+        if hit:
+            return hit
+    return None
+
+
+def _heart_put(uid, item_id):
+    if _jellyfin("POST", f"/UserFavoriteItems/{item_id}?userId={uid}") is not None:
+        return True
+    return _jellyfin("POST", f"/Users/{uid}/FavoriteItems/{item_id}") is not None
+
+
+def _hearts_user(uid, mine, now):
+    """One profile: note new hearts, forget hearts taken off, put lost hearts back. Returns True when changed."""
+    q = urllib.parse.urlencode({"IncludeItemTypes": "Audio", "Recursive": "true", "Filters": "IsFavorite", "Fields": "Path", "EnableImages": "false", "EnableUserData": "false", "Limit": 20000})
+    j = _jellyfin("GET", f"/Users/{uid}/Items?{q}")
+    if j is None:
+        return False  # Jellyfin didn't answer: nothing is forgotten this time
+    liked = {x["Id"]: x for x in j.get("Items") or [] if x.get("Id")}
+    changed = False
+    for iid, it in liked.items():
+        e = _heart_entry(it)
+        if {k: v for k, v in (mine.get(iid) or {}).items() if k in e} != e:
+            mine[iid] = e
+            changed = True
+    missing = [iid for iid in mine if iid not in liked]
+    if not missing:
+        return changed
+    # Songs that are still in Jellyfin had their heart taken off on purpose
+    still = set()
+    for i in range(0, len(missing), 100):
+        q = urllib.parse.urlencode({"Ids": ",".join(missing[i:i + 100]), "Recursive": "true", "EnableImages": "false", "EnableUserData": "false"})
+        r = _jellyfin("GET", f"/Users/{uid}/Items?{q}")
+        if r is None:
+            return changed
+        still.update(x.get("Id") for x in r.get("Items") or [])
+    looks = 0
+    for iid in missing:
+        e = mine[iid]
+        if iid in still:
+            mine.pop(iid)
+            changed = True
+            continue
+        e.setdefault("lost", now)
+        if now - e["lost"] > HEART_LOST_KEEP:
+            log(f"Hearts: gave up on {e.get('n') or iid} (not in Glowfin for {HEART_LOST_KEEP // 86400} days)")
+            mine.pop(iid)
+            changed = True
+            continue
+        if now - (e.get("tried") or 0) < HEART_RETRY or looks >= HEART_LOOKS:
+            continue
+        looks += 1
+        e["tried"] = now
+        changed = True
+        hit = _heart_find(uid, e)
+        if not hit:
+            continue
+        if not (hit.get("UserData") or {}).get("IsFavorite") and not _heart_put(uid, hit["Id"]):
+            continue
+        mine.pop(iid)
+        mine[hit["Id"]] = _heart_entry(hit)
+        log(f"Hearts: put the heart back on {hit.get('Name')} (its file moved)")
+    return changed
+
+
+def _hearts_tick():
+    """Every 10 minutes, for every profile"""
+    if not _state["admin"].get("token"):
+        return
+    users = _jellyfin("GET", "/Users")
+    if not isinstance(users, list):
+        return
+    book = _read(HEARTS_FILE) or {}
+    now = time.time()
+    changed = False
+    for u in users:
+        uid = (u or {}).get("Id")
+        if not uid or (u.get("Policy") or {}).get("IsDisabled"):
+            continue
+        mine = book.setdefault(uid, {})
+        try:
+            changed = _hearts_user(uid, mine, now) or changed
+        except Exception as _qe:  # noqa: BLE001
+            _quiet.noted("music:_hearts_tick", _qe)
+    if changed:
+        _write(HEARTS_FILE, book)
 
 
 def _doubles_daily():
