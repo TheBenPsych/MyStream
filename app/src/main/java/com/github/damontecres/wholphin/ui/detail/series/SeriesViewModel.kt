@@ -568,14 +568,14 @@ class SeriesViewModel
             return EpisodeList.Success(seasonId, pager, initialIndex)
         }
 
-        /**
-         * Netflix-style episode list on the show page: load the episodes of the season at [index]
-         */
         /** The episode row starts on the episode whose card opened the page (holiday row, Search, Keep watching) */
         fun landOn(episodeId: UUID?) {
             if (episodeId != null) _state.update { it.copy(landEpisodeId = episodeId) }
         }
 
+        /**
+         * Netflix-style episode list on the show page: load the episodes of the season at [index]
+         */
         fun showSeasonEpisodes(index: Int) {
             val season = state.value.seasons.getOrNull(index) ?: return
             _state.update { it.copy(inlineSeasonIndex = index) }
