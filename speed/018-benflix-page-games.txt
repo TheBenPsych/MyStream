@@ -1,0 +1,22 @@
+  [164,170][454,260] Quote it
+  [164,272][772,307] Movie puzzle · Plays with remote or phone
+  [164,319][936,354] A famous line from a movie or show. Where's it from?
+  [164,408][450,458] Movie puzzles
+  [164,478][248,838] Who's that actor?
+  [280,478][520,838] Quote it
+  [552,478][792,838] Who played them?
+  [824,478][1064,838] 60-second blitz
+  [1096,478][1336,838] Which season?
+  [1368,478][1608,838] Guess the movie
+  [1640,478][1880,838] Higher or Lower
+  [354,60][556,100] Ember Road
+  [616,60][834,100] Movie games
+  [894,60][1040,100] Consoles
+  [1100,60][1190,100] Party
+  [1250,60][1337,100] Table
+  [1397,60][1507,100] Scores
+* [136,32][322,128] 
+  [164,60][294,100] For you
+  [1647,49][1773,112] 12:19
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo

@@ -1,0 +1,63 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 458433 Realtime: 458433
+
+** MEMINFO in pid 5630 [com.thebenpsych.benflix] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    18068    18036        0        0    21264    36212    20972    11907
+  Dalvik Heap     9587     9488        0        0    17264    13702     6851     6851
+ Dalvik Other     4754     3000        0        0     7200                           
+        Stack      768      768        0        0      780                           
+       Ashmem        9        0        0        0      564                           
+    Other dev       22        0       20        0      272                           
+     .so mmap     2087      284        4        0    43352                           
+    .jar mmap     1424        0       60        0    34892                           
+    .apk mmap      800        0       92        0     2964                           
+    .ttf mmap       76        0        0        0      416                           
+    .dex mmap    18882        4    18872        0    19648                           
+    .oat mmap      474        0        0        0    14552                           
+    .art mmap     1047      684        0        0    27076                           
+   Other mmap      410        8      188        0     3304                           
+      Unknown      514      512        0        0     1096                           
+        TOTAL    58922    32784    19236        0   194644    49914    27823    18758
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    10172                          44340
+         Native Heap:    18036                          21264
+                Code:    19336                         119356
+               Stack:      768                            780
+            Graphics:        0                              0
+       Private Other:     3708
+              System:     6902
+             Unknown:                                    8904
+ 
+           TOTAL PSS:    58922            TOTAL RSS:   194644      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:       19         ViewRootImpl:        2
+         AppContexts:        5           Activities:        1
+              Assets:       18        AssetManagers:        0
+       Local Binders:       69        Proxy Binders:       81
+       Parcel memory:        9         Parcel count:       37
+    Death Recipients:        0             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:      634
+  PAGECACHE_OVERFLOW:      359          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      140             13     4    77     1  /data/user/0/com.thebenpsych.benflix/databases/wholphin
+         4        8                    0     0     0    (attached) temp
+         4      140             24    14    31     1  /data/user/0/com.thebenpsych.benflix/databases/wholphin (1)
+         4      104             14    68   181     1  /data/user/0/com.thebenpsych.benflix/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             22    11    24     1  /data/user/0/com.thebenpsych.benflix/no_backup/androidx.work.workdb (1)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             18           112           130  /data/user/0/com.thebenpsych.benflix/databases/wholphin
+             79           209           288  /data/user/0/com.thebenpsych.benflix/no_backup/androidx.work.workdb

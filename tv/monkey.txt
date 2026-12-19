@@ -1,0 +1,2 @@
+left the app after ~700 presses: topResumedActivity=ActivityRecord{137103093 u0 com.google.android.tvlauncher/.MainActivity t5}
+done: 1500 presses, 1 relaunches

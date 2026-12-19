@@ -1,0 +1,75 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen start-0: Looking for your server\u2026 | Checking your home Wi-Fi",
+  "screen start-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-2: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-3: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-4: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen start-5: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t |",
+  "sign-in screen: Pioneer One | 2010 \u00b7 38m | NR | 6.2 | S1 \u00b7 E2 \u201cThe Man From Mars\u201d \u00b7 34 min left | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the validity of the Mars story. Can he convince the government to mount a manned mission to Mars? Agent in charge Tom Taylor (James Rich) faces pressure",
+  "signed in",
+  "screen after-login: Pioneer One | 2010 \u00b7 38m | NR | 6.2 | S1 \u00b7 E2 \u201cThe Man From Mars\u201d \u00b7 34 min left | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the validity of the Mars story. Can he convince the government to mount a manned mission to Mars? Agent in charge Tom Taylor (James Rich) faces pressure",
+  "welcome setup: didn't open (this account already did it)",
+  "screen home: Pioneer One | 2010 \u00b7 38m | NR | 6.2 | S1 \u00b7 E2 \u201cThe Man From Mars\u201d \u00b7 34 min left | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the validity of the Mars story. Can he convince the government to mount a manned mission to Mars? Agent in charge Tom Taylor (James Rich) faces pressure",
+  "monkey test",
+  "screen after-monkey: \uf130 | Speak to search.... | Press back to cancel",
+  "screen login-1: Glowfin | Glow | fin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone",
+  "signed in",
+  "focus sweep 'home': 5 buttons, 2 never focused",
+  "screen home-after-sweep: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "could not find '^Games$'",
+  "could not find 'My (?:Benflix|Glowfin)'",
+  "Ember Road: no Games page found",
+  "could not find '^Movies$'",
+  "could not find '^Shows$'",
+  "could not find '^Live TV$'",
+  "could not find '^Games$'",
+  "could not find '^Search$'",
+  "opening 'The Boy in the Plastic Bubble' for the play check",
+  "screen details: The Boy in the Plastic Bubble | 1976 \u00b7 1h 33m \u00b7 Ends 1:56 AM \u00b7 TV Movie \u00b7 Drama | PG | 5.7 | SD | Stereo | Play | Trailer | My List | Rate | More | About | Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is",
+  "focus sweep 'details': 4 buttons, 2 never focused",
+  "screen details-trailer: Glow | fin | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "could not find '^Play$|^Resume$'",
+  "could not find '^Settings$'",
+  "screen settings: King Lear | 1953 \u00b7 1h 22m \u00b7 Ends 1:39 AM \u00b7 TV Movie \u00b7 History | 8.0 | SD | Stereo | Play | Trailer | My List | Rate | More | About | In this abridged television production, Lear vows revenge against his conniving daughters after they try to take swift control of his power. | Director Andrew McCullou"
+ ],
+ "timings": {
+  "cold start (ms, first frame)": 606,
+  "home doors visible (s)": 1.9,
+  "details page (s)": 2.0
+ },
+ "unreachable": {
+  "home": [
+   "Pioneer One",
+   "demo"
+  ],
+  "details": [
+   "More",
+   "demo"
+  ]
+ },
+ "problems": [],
+ "welcome": "not shown",
+ "home_texts": [
+  "King Lear",
+  "1953 \u00b7 1h 22m",
+  "8.0",
+  "1 h 14 min left",
+  "In this abridged television production, Lear vows revenge against his conniving daughters after they try to take swift control of his power.",
+  "Keep watching",
+  "Sahara",
+  "1 h 17 min left",
+  "The Great Train Robbery",
+  "10 min left",
+  "King Lear",
+  "1 h 14 min left",
+  "Up next",
+  "Pioneer One",
+  "12:18",
+  "AM",
+  "demo"
+ ]
+}

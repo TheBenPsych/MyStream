@@ -1,0 +1,35 @@
+  [164,138][515,228] King Lear
+  [164,250][965,290] 1953 · 1h 22m · Ends 1:39 AM · TV Movie · History
+  [206,302][256,342] 8.0
+  [296,305][337,340] SD
+  [373,305][469,340] Stereo
+* [164,362][354,458] 
+  [244,390][318,430] Play
+  [376,454][468,489] Trailer
+  [490,454][594,489] My List
+  [628,454][696,489] Rate
+  [742,454][814,489] More
+  [164,536][263,576] About
+  [164,620][915,795] In this abridged television production, Lear vows revenge against his conniving daughters after they try to take swift control of his power.
+  [164,815][588,850] Director Andrew McCullough
+  [995,620][1112,660] Details
+  [995,668][1187,703] Studio
+  [1187,668][1245,703] CBS
+  [995,711][1187,746] Released
+  [1187,711][1426,746] October 18, 1953
+  [995,754][1187,789] Genres
+  [1187,754][1557,789] TV Movie, History, Drama
+  [995,797][1187,832] Country
+  [1187,797][1554,832] United States of America
+  [164,882][401,922] Cast and crew
+  [164,938][364,1080] Orson Welles
+  [408,971][576,1080] 
+  [636,971][804,1080] 
+  [864,971][1032,1080] 
+  [1076,938][1276,1080] David J. Stewart
+  [1320,971][1488,1080] 
+  [1548,971][1716,1080] 
+  [1776,971][1920,1080] 
+  [1648,49][1773,112] 12:27
+  [1781,73][1824,106] AM
+  [38,1002][94,1058] demo
