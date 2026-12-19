@@ -796,7 +796,7 @@ internal fun DoorRow(
                     DoorWideCard(
                         item = item,
                         onClick = {
-                            holidayChain(row, item)
+                            holidayPick(row, item)
                             onClick(item)
                         },
                         onFocus = {
@@ -839,7 +839,7 @@ internal fun DoorRow(
                         width = posterWidth,
                         showName = showName,
                         onClick = {
-                            holidayChain(row, item)
+                            holidayPick(row, item)
                             onClick(item)
                         },
                         onFocus = {
@@ -871,6 +871,21 @@ private fun holidayChain(
     item: BaseItem,
 ) {
     if (row.key == DoorViewModel.HOLIDAY) HolidayQueue.choose(row.items, item) else HolidayQueue.clear()
+}
+
+/**
+ * Ben 2026-12-19: pressing a show's Christmas special in the holiday row opens the show on that episode: the episode
+ * row starts on it and Play plays it (not the show's next episode)
+ */
+private fun holidayPick(
+    row: DoorRowData,
+    item: BaseItem,
+) {
+    holidayChain(row, item)
+    if (row.key == DoorViewModel.HOLIDAY && item.type == org.jellyfin.sdk.model.api.BaseItemKind.EPISODE) {
+        com.github.damontecres.wholphin.services.ClickedEpisode
+            .pin(item.data)
+    }
 }
 
 /** "1h 52m" */

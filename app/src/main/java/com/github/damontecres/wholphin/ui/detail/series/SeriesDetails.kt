@@ -56,9 +56,11 @@ fun SeriesDetails(
     val context = LocalContext.current
 
     remember(startEpisodeId) {
-        com.github.damontecres.wholphin.services.ClickedEpisode
-            .take(startEpisodeId)
-            ?.let(viewModel::startFrom)
+        val clicked = com.github.damontecres.wholphin.services.ClickedEpisode
+        // Ben 2026-12-19: the episode row starts on the episode you picked, and a holiday-row episode is what Play plays
+        viewModel.landOn(startEpisodeId)
+        clicked.takePinned(startEpisodeId)?.let(viewModel::pinStart)
+            ?: clicked.take(startEpisodeId)?.let(viewModel::startFrom)
     }
     val state by viewModel.state.collectAsState()
     val playlistState by playlistViewModel.playlistState.collectAsState()

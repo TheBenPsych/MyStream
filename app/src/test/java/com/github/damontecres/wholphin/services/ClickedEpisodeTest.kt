@@ -53,6 +53,16 @@ class ClickedEpisodeTest {
     }
 
     @Test
+    fun holidayRowEpisodeIsPinnedOnceEvenWhenWatched() {
+        // Ben 2026-12-19: a watched Christmas special picked in the holiday row still opens on that episode
+        val special = ep(0, 3, played = true)
+        ClickedEpisode.pin(special)
+        assertEquals(special.id, ClickedEpisode.takePinned(special.id)?.id)
+        assertNull(ClickedEpisode.takePinned(special.id))
+        assertEquals("Play Episode 3", ClickedEpisode.playLabel(special))
+    }
+
+    @Test
     fun onlyEpisodesPartWayThroughAreRemembered() {
         val fresh = ep(3, 1)
         val done = ep(1, 2, played = true, ticks = 100L)
