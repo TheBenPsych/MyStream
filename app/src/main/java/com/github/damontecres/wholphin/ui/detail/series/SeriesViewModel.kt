@@ -796,7 +796,9 @@ class SeriesViewModel
             nextUpReady = episode
             ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label) } }
             if (nextUpChecked) {
-                state.value.series.successValue?.let { series -> viewModelScope.launchIO { prepareNextUp(episode, series.data) } }
+                state.value.series
+                    .successValue
+                    ?.let { series -> viewModelScope.launchIO { prepareNextUp(episode, series.data) } }
             }
         }
 
