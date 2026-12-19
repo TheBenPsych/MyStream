@@ -795,10 +795,9 @@ class SeriesViewModel
             pinnedEpisode = episode
             nextUpReady = episode
             ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label) } }
-            if (nextUpChecked) {
-                state.value.series
-                    .successValue
-                    ?.let { series -> viewModelScope.launchIO { prepareNextUp(episode, series.data) } }
+            val series = state.value.series.successValue
+            if (nextUpChecked && series != null) {
+                viewModelScope.launchIO { prepareNextUp(episode, series.data) }
             }
         }
 
