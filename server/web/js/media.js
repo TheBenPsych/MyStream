@@ -1106,20 +1106,25 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   B.items[it.Id] = it;
   const ud = it.UserData || {};
   const wantEp = B.q("ep"), wantSeason = B.q("season");
+  // Ben 2026-12-19: a show's Christmas special picked in the holiday row (&pick=1) opens on that episode, watched or
+  // not, and Play plays it instead of the show's next episode
+  const picked = !!wantEp && B.q("pick") === "1";
   // The episode in the address (?ep=, from the card you clicked) only picks which season row opens, and only while it's
   // still unwatched. Play always follows where you really are in the show, so coming back or refreshing never sticks
   // on the episode you first landed on.
   let landed = wantEp ? await B.get(`/Users/${u}/Items/${wantEp}?Fields=${B.FIELDS}`).catch(() => null) : null;
   // A watched episode only counts while it still has a saved spot (one you went back to and stopped part way)
-  if (landed && (landed.UserData || {}).Played && !((landed.UserData || {}).PlaybackPositionTicks > 0)) landed = null;
+  if (landed && !picked && (landed.UserData || {}).Played && !((landed.UserData || {}).PlaybackPositionTicks > 0)) landed = null;
   // Ben 2026-12-09: a Keep watching card opens its show on the episode you're part way through, so Play resumes that
   // episode at your spot (like the TV and phone app's card), unless the show has a different part way episode you
   // played more recently
   const partWay = (e) => !!e && ((e.UserData || {}).PlaybackPositionTicks || 0) > 0;
   const playedAt = (e) => String(((e && e.UserData) || {}).LastPlayedDate || "");
-  const target = partWay(landed) && !(partWay(nextUp) && nextUp.Id !== landed.Id && playedAt(nextUp) > playedAt(landed)) ? landed : nextUp || landed;
+  const target = picked && landed ? landed : partWay(landed) && !(partWay(nextUp) && nextUp.Id !== landed.Id && playedAt(nextUp) > playedAt(landed)) ? landed : nextUp || landed;
   const focus = landed || target;
   if (wantEp && !landed && B.alive(nav)) history.replaceState(null, "", `#/show/${m[1]}${wantSeason ? `?season=${wantSeason}` : ""}`);
+  // The pick counts once: coming back or refreshing follows where you really are in the show again
+  else if (picked && B.alive(nav)) history.replaceState(null, "", `#/show/${m[1]}?ep=${wantEp}`);
   const seasonId = wantSeason || (focus && focus.SeasonId) || (seasons.find((s) => s.IndexNumber > 0) || seasons[0] || {}).Id;
   const resuming = partWay(target);
   const resumeLabel = target ? `${resuming ? "Resume" : "Play"} ${target.ParentIndexNumber === 0 ? String(target.Name || "the movie").slice(0, 28) : `S${target.ParentIndexNumber} E${target.IndexNumber}`}` : "Play";

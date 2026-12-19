@@ -420,6 +420,7 @@ class SeriesViewModel
                 // (Continue watching) must not be wiped (Ben 2026-12-07: the button said plain "Play")
                 if (returning) {
                     nextUpReady = null
+                    pinnedEpisode = null
                     // Back from a video: the shared episode list (Z2) is out of date, so it is asked for once more
                     ShowEpisodes.forget(seriesId)
                     // Coming back from the player, which may still be reporting "stopped"
@@ -565,6 +566,11 @@ class SeriesViewModel
                 }
             Timber.v("Loaded ${pager.size} episodes for season $seasonId, initialIndex=$initialIndex")
             return EpisodeList.Success(seasonId, pager, initialIndex)
+        }
+
+        /** The episode row starts on the episode whose card opened the page (holiday row, Search, Keep watching) */
+        fun landOn(episodeId: UUID?) {
+            if (episodeId != null) _state.update { it.copy(landEpisodeId = episodeId) }
         }
 
         /**
@@ -747,6 +753,9 @@ class SeriesViewModel
         /** The lookup of the next episode under way (Play waits for it instead of asking again) */
         @Volatile private var nextUpJob: Deferred<BaseItemDto?>? = null
 
+        /** Ben 2026-12-19: the episode picked on its own (holiday row), which Play names instead of the next one */
+        @Volatile private var pinnedEpisode: BaseItemDto? = null
+
         /** The page has its own answer, so a card's episode no longer applies */
         @Volatile private var nextUpChecked = false
 
@@ -756,7 +765,9 @@ class SeriesViewModel
         ): Deferred<BaseItemDto?> =
             viewModelScope.async(ExceptionHandler() + WholphinDispatchers.IO) {
                 if (wait > 0) delay(wait)
-                val found = findNextUp()
+                val looked = findNextUp()
+                // Ben 2026-12-19: an episode picked from the holiday row stays the one Play names
+                val found = pinnedEpisode ?: looked
                 if (found != null) {
                     nextUpChecked = true
                     prepareNextUp(found, series)
@@ -773,6 +784,21 @@ class SeriesViewModel
             if (nextUpChecked || episode.seriesId != seriesId) return
             nextUpReady = episode
             ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label) } }
+        }
+
+        /**
+         * Ben 2026-12-19: an episode picked on its own (a Christmas special in the holiday row) opened the page, so Play
+         * names and plays that episode whatever the show's next episode is, until you come back from watching
+         */
+        fun pinStart(episode: BaseItemDto) {
+            if (episode.seriesId != seriesId) return
+            pinnedEpisode = episode
+            nextUpReady = episode
+            ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label) } }
+            val series = state.value.series.successValue
+            if (nextUpChecked && series != null) {
+                viewModelScope.launchIO { prepareNextUp(episode, series.data) }
+            }
         }
 
         /** Keep the next episode ready to play, and read SUB / DUB from it on anime */
@@ -1218,6 +1244,8 @@ data class SeriesState(
     val chosenStreams: ChosenStreams? = null,
     val inlineSeasonIndex: Int = -1,
     val inlineEpisodes: List<BaseItem> = emptyList(),
+    /** Ben 2026-12-19: the episode card that opened the page; the episode row starts on it */
+    val landEpisodeId: UUID? = null,
     /** Benflix: how much is left to watch, and the first episode for Rewatch */
     val progress: ShowProgress? = null,
     /** Benflix: the Jellyfin user is an admin (shows "Wrong match? Fix it") */

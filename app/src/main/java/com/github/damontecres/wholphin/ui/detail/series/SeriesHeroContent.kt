@@ -220,6 +220,7 @@ fun SeriesHeroContent(
                             seasons = state.seasons,
                             seasonIndex = state.inlineSeasonIndex,
                             episodes = state.inlineEpisodes,
+                            landId = state.landEpisodeId,
                             // Anime: "S3 E12 · #57", counting every episode of the seasons before
                             numberOffset = if (anime) animeOffset(state.seasons, state.inlineSeasonIndex) else null,
                             side = scope.side,
@@ -462,6 +463,8 @@ private fun EpisodesSection(
     seasons: List<BaseItem?>,
     seasonIndex: Int,
     episodes: List<BaseItem>,
+    /** Ben 2026-12-19: the episode whose card opened the page; the row starts on it when it's in this season */
+    landId: java.util.UUID?,
     numberOffset: Int?,
     side: Dp,
     big: Boolean,
@@ -476,7 +479,11 @@ private fun EpisodesSection(
     val offset = remember(all, numberOffset) { numberOffset?.takeIf { all.firstOrNull { !it.isSpecial() }?.data?.indexNumber == 1 } }
     // Ben 2026-12-17: no 1-25 / 26-50 groups on long seasons any more, every episode of the season is in the list
     val shownEpisodes = all
-    val startIndex = remember(shownEpisodes) { shownEpisodes.indexOfFirst { !it.played }.coerceAtLeast(0) }
+    val startIndex =
+        remember(shownEpisodes, landId) {
+            shownEpisodes.indexOfFirst { it.id == landId }.takeIf { it >= 0 }
+                ?: shownEpisodes.indexOfFirst { !it.played }.coerceAtLeast(0)
+        }
     val rowState = androidx.compose.runtime.key(seasonIndex) { rememberLazyListState(initialFirstVisibleItemIndex = startIndex) }
     // Jellyfin feel E2 (Ben 2026-12-16): episode pictures as wide as Keep watching and Up next, one wide size everywhere
     val cardWidth = if (big) 260.dp else WIDE_CARD_WIDTH

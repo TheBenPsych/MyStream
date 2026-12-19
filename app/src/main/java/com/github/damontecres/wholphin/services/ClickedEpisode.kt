@@ -23,6 +23,23 @@ object ClickedEpisode {
         }
     }
 
+    private val pinned = LinkedHashMap<UUID, BaseItemDto>()
+
+    /**
+     * Ben 2026-12-19: a card that stands for one episode on its own (a Christmas special in the holiday row) is about
+     * to open its show's page: Play names that episode, watched or not, instead of the show's next episode
+     */
+    fun pin(episode: BaseItemDto) {
+        synchronized(clicked) {
+            pinned.remove(episode.id)
+            pinned[episode.id] = episode
+            while (pinned.size > KEEP) pinned.remove(pinned.keys.first())
+        }
+    }
+
+    /** The pinned episode for [episodeId], used once (the page that opens takes it) */
+    fun takePinned(episodeId: UUID?): BaseItemDto? = episodeId?.let { synchronized(clicked) { pinned.remove(it) } }
+
     /** The episode remembered for [episodeId] (the one in the show page's address), if any */
     fun take(episodeId: UUID?): BaseItemDto? = episodeId?.let { synchronized(clicked) { clicked[it] } }
 
@@ -44,5 +61,9 @@ object ClickedEpisode {
         return (if ((episode.userData?.playbackPositionTicks ?: 0L) > 0L) "Resume " else "Play ") + where
     }
 
-    internal fun clear() = synchronized(clicked) { clicked.clear() }
+    internal fun clear() =
+        synchronized(clicked) {
+            clicked.clear()
+            pinned.clear()
+        }
 }
