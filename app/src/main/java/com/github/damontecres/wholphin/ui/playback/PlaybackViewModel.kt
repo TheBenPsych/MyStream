@@ -45,6 +45,7 @@ import com.github.damontecres.wholphin.services.AutoProblems
 import com.github.damontecres.wholphin.services.BenflixBedtime
 import com.github.damontecres.wholphin.services.BenflixKidsLog
 import com.github.damontecres.wholphin.services.BenflixMobileData
+import com.github.damontecres.wholphin.services.BenflixOriginAudio
 import com.github.damontecres.wholphin.services.BenflixScreenTime
 import com.github.damontecres.wholphin.services.BenflixSkipsService
 import com.github.damontecres.wholphin.services.CreditsEnd
@@ -697,6 +698,8 @@ class PlaybackViewModel
 
                 val subtitleStreams = mediaSource?.let { getSubtitleStreams(mediaSource) }.orEmpty()
                 val audioStreams = mediaSource?.let { getAudioStreams(mediaSource) }.orEmpty()
+                // Ben 2026-12-20: which country the show was made in decides if it starts in English
+                BenflixOriginAudio.remember(api, base)
                 val audioResult =
                     mediaSource?.let {
                         streamChoiceService
@@ -903,6 +906,7 @@ class PlaybackViewModel
                         itemPlaybackDao.getItem(user, base.id)?.takeIf { it.sourceId != null }
                     }
                 val mediaSource = streamChoiceService.chooseSource(base, itemPlayback) ?: return
+                BenflixOriginAudio.remember(api, base)
                 val audioStream =
                     streamChoiceService
                         .chooseAudioStream(

@@ -60,7 +60,7 @@ if (location.protocol === "http:" && location.port === "8097") {
     .catch(() => {});
 }
 const fileUrl = (url) => (jfDirect ? jfDirect + url : streamUrl(url));
-const playItemPath = (u, id) => `/Users/${u}/Items/${id}?Fields=${B.FIELDS},Chapters,MediaSources,People,Trickplay`;
+const playItemPath = (u, id) => `/Users/${u}/Items/${id}?Fields=${B.FIELDS},Chapters,MediaSources,People,Trickplay,ProductionLocations`;
 // Batch list 2 (F1): during the credits, fetch the next episode and read the start of its file (wakes Tower's
 // sleeping drive), so it starts the moment the countdown ends
 let readyNext = null;
@@ -122,6 +122,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const keptAsk = audioIndex == null || subIndex == null
     ? B.prefs(TRACKS).then((pr) => { try { kept = JSON.parse(((pr && pr.CustomPrefs) || {})[trackKey] || "null"); } catch (e) {} }).catch(() => {})
     : Promise.resolve();
+  // Ben 2026-12-20 (BoJack Horseman started in Italian): which country the title was made in and the person's own
+  // Audio language, asked at the same time as the kept tracks, so a US show starts in English (see below)
+  const originAsk = audioIndex == null ? Promise.all([
+    isEp && it.SeriesId ? B.get(`/Users/${u}/Items/${it.SeriesId}?Fields=ProductionLocations,Genres,Path`).catch(() => null) : Promise.resolve(it),
+    B.get(`/Users/${u}`).catch(() => null),
+  ]) : Promise.resolve([null, null]);
   const saveKept = () => B.savePrefs((c) => { c[trackKey] = kept ? JSON.stringify(kept) : null; }, TRACKS).catch(() => {});
   const keepTrack = (kind) => {
     const streams = (source && source.MediaStreams) || [];
@@ -273,6 +279,28 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         const same = subs.find((s) => (s.Language || "") === kept.s.l && !!s.IsForced === kept.s.f && (s.DisplayTitle || "") === kept.s.t)
           || subs.find((s) => (s.Language || "") === kept.s.l && !!s.IsForced === kept.s.f);
         if (same) subIndex = same.Index;
+      }
+    }
+    if (audioIndex == null) {
+      // Ben 2026-12-20: a show or movie made in the US (or another English-speaking country) starts in English, even
+      // when the file marks another language as its default. Not for anime (Japanese voices), not when the person set
+      // their own Audio language, and a title known to come from a non-English country keeps its own voices.
+      const [show, user] = await originAsk;
+      if (!here() || turn !== loadTurn) return;
+      const owner = show || it;
+      const anime = [it, owner].some((x) => x && (/anime/i.test(x.Path || "") || (x.Genres || []).some((g) => /^anime$/i.test(g))))
+        || (source.Path && /anime/i.test(source.Path));
+      const ownLang = user && user.Configuration && user.Configuration.AudioLanguagePreference;
+      const countries = ((it.ProductionLocations && it.ProductionLocations.length ? it.ProductionLocations : owner && owner.ProductionLocations) || []);
+      const englishLand = /^(united states( of america)?|usa?|united kingdom|uk|great britain|england|scotland|wales|canada|australia|ireland|new zealand)$/i;
+      const madeElsewhere = countries.length > 0 && !countries.some((c) => englishLand.test(String(c).trim()));
+      if (!anime && !ownLang && !madeElsewhere) {
+        const sideTrack = (s) => /commentary|comment|audio[ -]description|descriptive|described|visually impaired|(^|[^a-z])ad([^a-z]|$)/i.test(`${s.Title || ""} ${s.DisplayTitle || ""}`);
+        const isEng = (s) => /^(eng|en|english)$/i.test(s.Language || "");
+        const sounds = (source.MediaStreams || []).filter((s) => s.Type === "Audio" && !sideTrack(s));
+        const def = sounds.find((s) => s.Index === source.DefaultAudioStreamIndex) || sounds.find((s) => s.IsDefault) || sounds[0];
+        const eng = sounds.filter(isEng).sort((a, b) => (b.IsDefault ? 1 : 0) - (a.IsDefault ? 1 : 0) || (b.Channels || 0) - (a.Channels || 0))[0];
+        if (def && eng && !isEng(def)) audioIndex = eng.Index;
       }
     }
     if (audioIndex == null) {
