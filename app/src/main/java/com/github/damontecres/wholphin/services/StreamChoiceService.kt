@@ -193,6 +193,17 @@ class StreamChoiceService
             if (itemPlayback?.audioIndexEnabled != true && stc.isEmpty() && BenflixAnimeTracks.isAnime(item)) {
                 BenflixAnimeTracks.japaneseAudio(candidates)?.let { return it with StreamChoiceReason.UserPreferences }
             }
+            // Benflix (Ben 2026-12-20): a US (English-speaking) show or movie starts in English even when the file
+            // marks another language as the default, unless this person picked a sound language themselves
+            if (itemPlayback?.audioIndexEnabled != true &&
+                stc.isEmpty() &&
+                !BenflixAnimeTracks.isAnime(item) &&
+                getPreferredLanguage(MediaStreamType.AUDIO, prefs, userConfig).isNullOrBlank()
+            ) {
+                BenflixOriginAudio
+                    .englishStart(item, BenflixSideAudio.mainTracks(candidates))
+                    ?.let { return it with StreamChoiceReason.UserPreferences }
+            }
             return chooseAudioStream(candidates, itemPlayback, stc, prefs)
         }
 
