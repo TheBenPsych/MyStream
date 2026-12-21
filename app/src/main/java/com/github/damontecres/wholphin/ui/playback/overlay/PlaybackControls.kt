@@ -163,6 +163,12 @@ sealed interface PlaybackAction {
     /** Benflix "Fix a problem" (Idea Box 29): This copy is bad, Tower throws the file away and finds a new one */
     data object BadCopy : PlaybackAction
 
+    /** Full check 3O: always skip this show's intro (or credits), on or off, from the player's Settings */
+    data class AlwaysSkip(
+        val intro: Boolean,
+        val on: Boolean,
+    ) : PlaybackAction
+
     /** Benflix "Fix a problem": Report a problem, with what's wrong */
     data class ReportProblem(
         val problem: String,

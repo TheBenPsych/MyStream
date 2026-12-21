@@ -401,12 +401,15 @@
   audio.addEventListener("pause", draw);
   setInterval(() => { if (!audio.paused && M.current()) report("/Progress"); }, 10000);
   window.addEventListener("pagehide", () => { if (M.current() && !audio.paused) report("/Stopped"); });
-  if ("mediaSession" in navigator) {
+  // Media keys and the lock screen. A video borrows them while it plays (B.videoKeys) and gives them back after
+  M.mediaKeys = () => {
+    if (!("mediaSession" in navigator)) return;
     navigator.mediaSession.setActionHandler("previoustrack", () => M.prev());
     navigator.mediaSession.setActionHandler("nexttrack", () => M.next());
-    navigator.mediaSession.setActionHandler("play", () => audio.play());
+    navigator.mediaSession.setActionHandler("play", () => { if (M.current()) audio.play(); });
     navigator.mediaSession.setActionHandler("pause", () => audio.pause());
-  }
+  };
+  M.mediaKeys();
 
   // ---------- likes ----------
   const checkLiked = async (s) => {

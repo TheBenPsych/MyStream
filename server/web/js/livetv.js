@@ -354,7 +354,7 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
     g.onclick = (e) => { const b = e.target.closest("[data-go]"); if (b) B.go(`#/watch/${b.dataset.go}`); };
     const cur = $(".sideguide .on"); if (cur) cur.scrollIntoView({ block: "center" });
   };
-  const full = () => (document.fullscreenElement ? document.exitFullscreen() : pl.requestFullscreen().catch(() => {}));
+  const full = () => B.fullScreen(v);
   // Pause live TV: it picks up where you left off (as far back as the channel keeps), like the TV app
   const pause = () => {
     if (v.paused) { v.play().catch(() => {}); $("#pPause").innerHTML = I("pause"); $("#pPause").title = "Pause (space)"; }
@@ -412,8 +412,10 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
     poke();
   };
   document.addEventListener("keydown", keys);
+  B.videoKeys(v, { title: c.Name, artist: "Live TV", art: logo(c, 512), next: () => zap(1), prev: () => zap(-1) });
   B.onLeave(() => {
     document.removeEventListener("keydown", keys);
+    B.videoKeys(null);
     if (hls) hls.destroy();
     v.removeAttribute("src"); try { v.load(); } catch (e) {}
     const src = info && (info.MediaSources || [])[0];

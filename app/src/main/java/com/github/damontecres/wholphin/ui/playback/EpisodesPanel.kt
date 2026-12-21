@@ -74,6 +74,8 @@ data class PlayerEpisodesState(
     val seasonId: UUID? = null,
     val episodes: List<BaseItem> = emptyList(),
     val loading: Boolean = true,
+    /** Tower didn't answer, so the panel says so instead of staying empty */
+    val failed: Boolean = false,
 )
 
 /**
@@ -96,6 +98,7 @@ class PlayerEpisodesViewModel
             val seriesId = episode.data.seriesId ?: return
             if (loadedFor == episode.id) return
             loadedFor = episode.id
+            _state.update { it.copy(loading = true, failed = false) }
             viewModelScope.launch(WholphinDispatchers.IO) {
                 try {
                     val seasons =
@@ -112,7 +115,8 @@ class PlayerEpisodesViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Couldn't load the seasons for the Episodes panel")
-                    _state.update { it.copy(loading = false) }
+                    loadedFor = null
+                    _state.update { it.copy(loading = false, failed = true) }
                 }
             }
         }
@@ -121,8 +125,8 @@ class PlayerEpisodesViewModel
             seriesId: UUID,
             seasonId: UUID,
         ) {
-            if (_state.value.seasonId == seasonId) return
-            _state.update { it.copy(seasonId = seasonId, episodes = emptyList(), loading = true) }
+            if (_state.value.seasonId == seasonId && !_state.value.failed) return
+            _state.update { it.copy(seasonId = seasonId, episodes = emptyList(), loading = true, failed = false) }
             viewModelScope.launch(WholphinDispatchers.IO) { loadSeason(seriesId, seasonId) }
         }
 
@@ -150,7 +154,8 @@ class PlayerEpisodesViewModel
                 throw ex
             } catch (ex: Exception) {
                 Timber.w(ex, "Couldn't load the episodes for the Episodes panel")
-                _state.update { it.copy(loading = false) }
+                loadedFor = null
+                if (_state.value.seasonId == seasonId) _state.update { it.copy(loading = false, failed = true) }
             }
         }
 
@@ -198,6 +203,11 @@ fun EpisodesPanel(
         )
         if (state.seasons.size > 1 && seriesId != null) {
             val seasonListState = rememberLazyListState()
+            // Full check 3N: long shows open on the season you're in, not on season 1
+            LaunchedEffect(state.seasons) {
+                val at = state.seasons.indexOfFirst { it.id == state.seasonId }
+                if (at > 0) seasonListState.scrollToItem(at)
+            }
             LazyRow(
                 state = seasonListState,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -242,6 +252,14 @@ fun EpisodesPanel(
                 listState.scrollToItem(startIndex)
                 focusRequester.tryRequestFocus()
             }
+        }
+        if (state.episodes.isEmpty() && !state.loading) {
+            Text(
+                text = if (state.failed) "Couldn't load the episodes. Close this and try again." else "No episodes here yet.",
+                color = BenflixColors.Soft,
+                fontSize = BenflixType.body,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
         }
         LazyRow(
             state = listState,

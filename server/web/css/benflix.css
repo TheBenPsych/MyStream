@@ -4381,3 +4381,95 @@ body.nav-on.rail-push #page .top .right .clock { transform: none; }
 .tp-calm .tp-ov:has(.tp-ovl > .ov:empty):has(.tp-ovl > .tp-strip:empty) .tp-ovr { grid-column: 1; grid-row: 1; }
 /* 2I: the small button you just tapped keeps light words (they went black on the dark page) */
 @media (max-width: 700px) { .tp-calm .btns .btn.big:not([data-tpb="0"]):is(:hover, :focus-visible) { color: var(--ink); } }
+
+/* ---------- Full check, batch 3: the video player (2026-12-21) ---------- */
+/* 3A-3C: messages sit above the player's buttons while those show (one covered Play), and the seek bar follows a finger */
+body:has(.player.ui) #toast { bottom: calc(var(--pctl, 110px) + 12px); }
+.player .bar { touch-action: none; }
+.player video { touch-action: manipulation; }
+/* A video that can't start: what happened, Try again and Back */
+.player .nogo { pointer-events: auto; cursor: default; display: grid; gap: 18px; justify-items: center; max-width: 520px; }
+.player .nogo .t { font-size: var(--fs-4); font-weight: 500; line-height: 1.35; }
+.player .nogo .row { display: flex; gap: 12px; }
+/* 3D: Play is in the middle of the screen again at every size where the buttons fit beside it. The right-hand buttons
+   move closer together on smaller windows, and a finger gets no volume slider (phones have their own buttons). */
+.player .p4 .sp1 .extra { flex: none; }
+@media (hover: none) and (pointer: coarse) { .player .p4 .sp1 .vlab, .player .p4 .sp1 #pKeys { display: none; } }
+@media (max-width: 1309px) and (min-width: 901px) {
+  .player .p4 .sp1 .p1r { gap: 0; }
+  .player .p4 .sp1 .extra { gap: 0; }
+}
+@media (max-width: 1199px) { .player .p4 .sp1 #pKeys { display: none; } }
+@media (max-width: 1099px) and (min-width: 901px) { .player .p4 .sp1 .pbtn.lab:not(.play), .player .p4 .sp1 .vlab .pbtn { width: 42px; } .player .p4 .sp1 .extra .pbtn { width: 36px; } }
+@media (max-width: 1699px) and (min-width: 1000px), (max-width: 960px) and (min-width: 701px) and (hover: none) and (pointer: coarse) {
+  .player .p4 .row2.p1row.sp1 { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+}
+/* Upright phones: the name has its own line above the buttons, and the bar gets the room the times left over */
+@media (max-width: 700px) {
+  .player .p4 .sp1 .p1l { display: flex; grid-column: 1; grid-row: 1; align-items: center; text-align: center; padding: 0; }
+  .player .p4 .sp1 .p1c { grid-row: 2; }
+  .player .p4 .sp1 .p1r { grid-row: 3; }
+  .player .p4 .srow { gap: 10px; }
+  .player .p4 .srow #pTime, .player .p4 .srow #pLeft { min-width: 5ch; }
+}
+/* 3E: the menus are the app's charcoal list, not the old navy box with grey boxes in it: the small words go under the
+   name, the one you picked has a check, and nothing from the player shows through */
+.player .panel { z-index: 8; background: var(--deep); border-left: 0; padding: 26px 18px; }
+.player .panel h3, .player .panel .dim { padding-left: 14px; }
+.player .panel h4 { margin: 18px 0 6px; padding-left: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--ink2); }
+.player .panel .opt { flex-wrap: wrap; gap: 2px 12px; padding: 10px 14px; margin-bottom: 2px; background: none; font-weight: 500; }
+.player .panel .opt small { order: 2; flex: 0 0 100%; margin: 0; color: var(--ink2); font-weight: 400; }
+.player .panel .opt:has(svg) small { padding-left: 34px; }
+.player .panel .opt svg.i { width: 22px; height: 22px; }
+.player .panel .opt.on { box-shadow: none; }
+.player .panel .opt.on::after { content: ""; width: 18px; height: 18px; margin-left: auto; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat; }
+.player .panel .opt:hover, .player .panel .opt:focus-visible { background: #fff; color: #000; box-shadow: none; outline: none; }
+.player .panel .opt:hover small, .player .panel .opt:focus-visible small { color: #444; }
+.player .panel .delay-row { padding: 0 14px; }
+.player .panel .delay-row .opt { padding: 10px 2px; margin: 0; background: var(--raise); justify-content: center; }
+.player .panel .delay-row .opt.on, .player .panel .delay-row .opt:hover, .player .panel .delay-row .opt:focus-visible { background: #fff; color: #000; }
+.player .panel .delay-row .opt.on::after { content: none; }
+.delay-row.five { grid-template-columns: repeat(5, 1fr); }
+.delay-row.five .opt:last-child { grid-column: auto; }
+.player .panel .pvol { padding: 0 14px; }
+.player .keytip { background: var(--deep); border: 0; }
+/* 3G: the Episodes list covers the bottom of the player like on the TV: the show's name, the seasons, the episodes */
+.player .eprow { bottom: 0; z-index: 7; padding: 56px 0 14px; cursor: default; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.9) 56px, rgba(0,0,0,.96)); }
+.player .ephead { display: flex; align-items: center; justify-content: space-between; padding: 0 48px; font-size: var(--fs-4); }
+.player .ephead b { font-weight: 500; }
+.player .epseasons { display: flex; gap: 10px; padding: 10px 48px 4px; overflow-x: auto; scrollbar-width: none; }
+.player .epseasons::-webkit-scrollbar { display: none; }
+.player .epseasons .chip { flex: none; }
+.player .eprow .rowx { margin: 0; padding: 0; }
+.player .eprow .strip { padding: 10px 48px; }
+.player .eprow .epwait { padding: 24px 48px; }
+@media (max-width: 900px) {
+  .player .ephead, .player .epseasons, .player .eprow .strip { padding-left: 16px; padding-right: 16px; }
+}
+/* 3D: Up next in the corner is one low card on a phone (sideways it covered the whole picture and ran off the top) */
+.player .upnext { background: var(--deep); border: 0; }
+@media (max-width: 700px), (max-height: 520px) {
+  .player:not(.endscr) .upnext { flex-direction: row; align-items: center; gap: 14px; width: min(460px, 100%); padding: 12px; }
+  .player:not(.endscr) .upnext .endart { flex: 0 0 132px; align-self: center; }
+  .player:not(.endscr) .upnext .endwords { flex: 1; min-width: 0; gap: 6px; }
+  .player:not(.endscr) .upnext .endname { font-size: var(--fs-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player:not(.endscr) .upnext .row { gap: 8px; }
+  .player:not(.endscr) .upnext .btn { padding: 8px 12px; min-height: 40px; font-size: var(--fs-2); }
+}
+@media (max-height: 520px) {
+  .player .eprow { padding-top: 40px; }
+  .player .eprow .wide { width: 190px; }
+  .player .pause-art { padding-bottom: 110px; }
+  .player .pause-art .t { font-size: var(--fs-5); }
+}
+@media (max-width: 700px) { .player .pause-art { padding: 0 16px 190px; } .player .pause-art .t { font-size: var(--fs-5); } }
+.player:has(#pEps:not(.hidden)) .controls { opacity: 0; pointer-events: none; }
+@media (max-width: 900px) { .player .pends { right: 16px; } .player .panel .delay-row { gap: 6px; } .player .panel .delay-row .opt { font-size: var(--fs-1); } }
+@media (max-width: 480px) {
+  .player:not(.endscr) .upnext .endart { flex-basis: 104px; }
+  .player:not(.endscr) .upnext .btn { padding: 8px 9px; font-size: var(--fs-1); }
+  .player:not(.endscr) .upnext .row { flex-wrap: nowrap; }
+  .player:not(.endscr) .upnext .endwords > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
