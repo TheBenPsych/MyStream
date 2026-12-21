@@ -1049,7 +1049,7 @@ B.where = (hash) => {
   // where-am-I line in the header, in place of the page's name. Phone-sized windows show only Back (full check 2I,
   // Ben 2026-12-21): there the line said the same words again, cut off.
   const top = $(".top");
-  if (!top || trail.length < 2 || /^#\/(home|who|signin|play|game|read)/.test(page)) return;
+  if (!top || trail.length < 2 || /^#\/(home|who|signin|play\/|playgame|playb|game|read)/.test(page)) return;
   const start = $(".hstart", top);
   if (!start) return;
   const steps = B.phoneLayout() ? [] : trail.slice(-4);
@@ -2101,7 +2101,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || !B.me) return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-  if (/^#\/(play|playgame|read)/.test(location.hash)) return;
+  if (/^#\/(play\/|playgame|read)/.test(location.hash)) return;
   const hovered = Array.from(document.querySelectorAll(":hover")).reverse().map((x) => x.closest && x.closest("[data-id]")).find(Boolean);
   const card = (t && t.closest && t.closest("[data-id]")) || hovered;
   if (!card) return;

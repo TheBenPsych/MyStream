@@ -4520,3 +4520,41 @@ html:not(.kids) .tp .btns .btn.off, html:not(.kids) .tp .btns .btn.off:hover, ht
 #rows .wrap .sk-row { padding-left: 0; }
 @media (min-width: 701px) { .mtop.rqctop { margin-left: var(--gutter); margin-right: var(--gutter); } }
 html:not(.kids) .tp .btns .btn.off .i { color: inherit; stroke: currentColor; background: none; }
+
+/* ---------- Full check, batch 5: Music (2026-12-21) ---------- */
+/* 5B: song lists start high on the page. The top of All songs, Liked songs, playlists and mixes took over half the screen */
+@media (min-width: 701px) {
+  .mhero { align-items: center; gap: 28px; margin: 0 0 18px; }
+  .mhero-art, .mhero-art.round { width: min(22vw, 220px); }
+  .mhero-words h1 { font-size: var(--fs-6); margin: 4px 0 6px; }
+  .mhero-btns { margin-top: 14px; }
+}
+/* 5C: playlists wear their drawn covers in Your library. The name is right beside them, so not on them too */
+.qa.plq { position: relative; overflow: hidden; display: block; background: none; }
+.qa.plq .im.plc { width: 100%; height: 100%; aspect-ratio: 1; border-radius: 0; }
+.qa.plq .im.plc > b { display: none; }
+/* 5D: no names under covers (Ben), in Recently added, More by this artist and an artist's albums like everywhere else.
+   Artists keep theirs: a photo doesn't say who it is */
+html.calm:not(.kids) .mpage .mcard:not(.round) .cap, html.calm:not(.kids) .tp .mcard:not(.round) .cap { display: none; }
+/* 5E: charcoal, not the old navy */
+html.calm:not(.kids) .mnp { background: var(--tray); }
+html.calm:not(.kids) .mnp-card { background: var(--pg2); }
+html.calm:not(.kids) .mlib-row:hover, html.calm:not(.kids) .mlib-row:focus-visible { background: var(--pg2); }
+/* 5F: an album's name sits with its facts and buttons (it hung far above them), and no hole above the tabs on a phone */
+@media (min-width: 701px) { .tp .tp-hero.covered:has(.tp-cover.sq) .tp-name { align-self: end; } }
+@media (max-width: 700px) { .tp .tp-why:empty { display: none; } }
+/* 5G: phones. Their own buttons set how loud it is, so no speaker button on a line by itself; songs in the queue can be moved */
+html.touch .np .np-ctl .volw { display: none; }
+@media (max-width: 700px) {
+  .srow .sm[data-up], .srow .sm[data-down] { display: block; }
+  .srow[data-q] .sl { display: none; }
+}
+/* 5H: a finger has no "pointing at": a song you touched stayed white */
+@media (hover: none) {
+  html.calm:not(.kids) .srow:not(.player .srow):hover { background: none; color: inherit; }
+  html.calm:not(.kids) .srow:not(.player .srow):hover .st small, html.calm:not(.kids) .srow:not(.player .srow):hover .sl, html.calm:not(.kids) .srow:not(.player .srow):hover .sn { color: var(--ink2); }
+}
+/* 5B: covers in a grid start on the same line as the heading, and a phone's playlist cover leaves room for songs */
+html.calm:not(.kids) .mpage:not(.mhome) .mcard, html.calm:not(.kids) .tp .mcard { padding: 0; margin-bottom: 0; background: none; }
+@media (max-width: 700px) { .mhero-art { width: 44vw; } }
+html.calm:not(.kids) .mpage:not(.mhome) .strip:has(> .mcard) { gap: 14px; }

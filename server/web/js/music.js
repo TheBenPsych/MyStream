@@ -980,7 +980,8 @@
     const low = String(name || "").toLowerCase();
     let h = 0;
     for (let i = 0; i < low.length; i += 1) h = (h * 31 + low.charCodeAt(i)) >>> 0;
-    const letter = (String(name || "").match(/[\p{L}\p{N}]/u) || ["#"])[0].toUpperCase();
+    // A decade shows itself (2010s and 2020s both showed a 2)
+    const letter = (/\b(?:19|20)(\d0)s\b/.exec(name) || [])[1] || (String(name || "").match(/[\p{L}\p{N}]/u) || ["#"])[0].toUpperCase();
     return [PC.waveColours[h % PC.waveColours.length], `<text x="88" y="44" text-anchor="end" font-weight="700" font-size="54" fill="#fff" fill-opacity=".92">${esc(letter)}</text>${PC.waves}`];
   };
   // o.kind: "liked", "mix" (o.mix = the mix) or a playlist (o.id = its id, for a cover picked by hand)
@@ -1366,6 +1367,12 @@
   };
   // A small square picture for a place (quick picks, Your library, the left side)
   const placeArt = (p, r) => {
+    // Full check 5C: the drawn playlist covers here too, like on the Music page (these were old collages and plain notes)
+    if (B.isCalm() && PC && ["liked", "mix", "playlist"].includes(p.kind)) {
+      const m = p.kind === "mix" ? r.byKey[p.id] : null, it = p.kind === "playlist" ? r.byId[p.id] : null;
+      const name = (m && m.name) || (it && it.Name) || p.name || "Liked songs";
+      return `<span class="qa plq">${B.plCover(name, { kind: p.kind === "playlist" ? "" : p.kind, mix: m, id: p.id })}</span>`;
+    }
     if (p.kind === "liked") return `<span class="qa liked">${I("heart")}</span>`;
     if (p.kind === "songs") return `<span class="qa">${icon("note")}</span>`;
     if (p.kind === "mix") {
@@ -1383,6 +1390,7 @@
   // ---------- Music Home (approved g2-home): greeting, chips, 8 quick picks, shorter rows, one Browse row ----------
   const BROWSE = { decade: "Every decade you have", genre: "Your music by style", mood: "For any moment", lofi: "Hip hop, house, jazz and more", throwback: "Songs from years ago" };
   const browseCard = (group, title, list) => {
+    if (B.isCalm() && PC) return `<a class="mcard mix" href="#/mthemes/${enc(group)}?name=${enc(title)}">${B.plCover(title)}<div class="cap"><span class="nm">${esc(title)}</span></div></a>`;
     const covers = B.mixCovers([...new Set(list.flatMap((t) => t.covers || []))].slice(0, 4));
     const art = covers.map((c) => `<span style="background-image:url('${B.img(c, "Primary", { h: 200 })}')"></span>`).join("");
     return `<a class="mcard mix" href="#/mthemes/${enc(group)}?name=${enc(title)}"><div class="im collage${covers.length ? "" : " empty"}">${covers.length ? art : `<i>${esc(title)}</i>`}<b>${esc(title)}</b></div><div class="cap"><span class="nm">${esc(title)}</span><small>${esc(BROWSE[group] || "")}</small></div></a>`;
@@ -1524,8 +1532,10 @@
   B.route(/^\/mthemes\/(\w+)/, async (m, nav) => {
     if (B.me.kids) return B.go("#/home");
     const title = B.q("name") || THEME_ROWS[m[1]] || "Browse";
+    await B.plCoversReady();
     B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage"><h1 class="mtitle">${esc(title)}</h1><div class="mgrid" id="mg">${B.spinner("wall")}</div></div>`;
     B.wireTop();
+    B.placeName = title; // the where-am-I line says this page's own name (it said "Music" at the end)
     const th = await B.musicThemes().catch(() => ({ themes: [] }));
     if (!B.alive(nav)) return;
     const list = (th.themes || []).filter((t) => t.group === m[1]);
@@ -1544,8 +1554,11 @@
     try { grid = localStorage.getItem("benflix-mlib-grid") === "1"; } catch (e) { /* private window */ }
     B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage"><div class="mlib-head">${tab === "all" ? `<h1 class="mtitle">Your library</h1>` : `<span class="mlib-fill"></span>`}
       ${listsTab ? `<button class="btn" data-l="new">${I("plus")} New playlist</button><a class="btn" href="#/requests?tab=music&mlist=playlist">${I("dl")} Import</a>` : ""}<button class="btn" data-l="view" title="Grid or list"></button></div>
-      <div class="mchips" id="lchips"></div><div class="mlib-sort"><button class="btn small" data-l="sort"></button><span class="dim">Right-click (or hold) to pin up to ${PIN_MAX}</span></div><div id="lbody">${B.spinner("list")}</div></div>`;
+      <div class="mchips" id="lchips"></div><div class="mlib-sort"><button class="btn small" data-l="sort"></button><span class="dim">${B.touchScreen() ? "Hold a line" : "Right-click a line"} to pin it to the top (up to ${PIN_MAX})</span></div><div id="lbody">${B.spinner("list")}</div></div>`;
     B.wireTop();
+    if (tab === "all") B.placeName = "Your library";
+    await B.plCoversReady();
+    if (!B.alive(nav)) return;
     const [pls, mixes, liked, likedAlbums, likedArtists, mine, status] = await Promise.all([
       items(`IncludeItemTypes=Playlist&MediaTypes=Audio&SortBy=DateCreated&SortOrder=Descending&Fields=ChildCount,DateCreated`).catch(() => []),
       B.musicMixes().catch(() => []),
@@ -1757,6 +1770,7 @@
     if (kind === "playlists") await B.plCoversReady();
     B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage"><h1 class="mtitle">${esc(titles[kind] || "Music")}</h1><div class="mgrid" id="mg">${B.spinner("wall")}</div></div>`;
     B.wireTop();
+    B.placeName = titles[kind] || "Music";
     let html = "";
     // Speed batch 5 (E4): albums and artists show the first 100 at once, then the rest are added below
     const inTwo = async (ask, card) => {
@@ -2410,12 +2424,13 @@
       const added = rest.filter((x) => M.added.has(x.s._key)), then = rest.filter((x) => !M.added.has(x.s._key)).slice(0, 100);
       const row = (x, mine) => `<div class="srow" data-q="${x.i}" draggable="true"><span class="sn"><span class="sc" style="background-image:url('${cover(x.s, 80)}')"></span></span><span class="st"><b>${esc(x.s.Name)}</b><small>${esc(artistOf(x.s))}</small></span><span class="sl">${len(x.s.RunTimeTicks)}</span>
         <button class="sm" data-up="${x.i}" title="Move up">${I("up")}</button><button class="sm" data-down="${x.i}" title="Move down">${I("down")}</button><button class="sm" data-rm="${x.i}" title="Take out">${I("x")}</button></div>`;
-      B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage"><h1 class="mtitle">Queue</h1><p class="dim">Drag a song to move it, or use the arrows.</p>
-        ${now ? `<h3 class="msub">Now playing</h3><div class="msongs"><div class="srow now" data-open><span class="sn"><span class="bars"><i></i><i></i><i></i><i></i></span></span><span class="st"><b>${esc(now.Name)}</b><small>${esc(artistOf(now))}</small></span><span class="sl">${len(now.RunTimeTicks)}</span></div></div>` : `<p class="dim">Nothing is playing.</p>`}
+      B.page().innerHTML = B.top("Music", MUSIC) + `<div class="mpage"><h1 class="mtitle">Queue</h1>${rest.length ? `<p class="dim">${B.touchScreen() ? "Use the arrows to move a song." : "Drag a song to move it, or use the arrows."}</p>` : ""}
+        ${now ? `<h3 class="msub">Now playing</h3><div class="msongs"><div class="srow now" data-open><span class="sn"><span class="bars"><i></i><i></i><i></i><i></i></span></span><span class="st"><b>${esc(now.Name)}</b><small>${esc(artistOf(now))}</small></span><span class="sl">${len(now.RunTimeTicks)}</span></div></div>` : B.emptyPage("note", "Nothing is playing", "Play a song or an album and what comes next shows up here.", '<a class="btn white" href="#/music">Go to Music</a>')}
         ${added.length ? `<h3 class="msub">Next in queue</h3><div class="msongs">${added.map((x) => row(x, true)).join("")}</div>` : ""}
         ${then.length ? `<h3 class="msub">${M.thenTitle ? "Next from: " + esc(M.thenTitle) : "Next from your music"}</h3><div class="msongs">${then.map((x) => row(x, false)).join("")}</div>` : now ? `<p class="dim">Nothing waiting. When this song ends, a mix like it starts by itself.</p>` : ""}
       </div>`;
       B.wireTop();
+      B.placeName = "Queue";
       $(".mpage").onclick = onClick;
       // Drag and drop: a song dropped on another takes its place
       let from = null;
