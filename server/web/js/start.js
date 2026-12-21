@@ -47,7 +47,8 @@ B.route(/^\/who$/, async () => {
     const p = B.profiles().find((x) => x.id === b.dataset.id);
     if (!p) return;
     if (p.expired) return B.go(`#/signin?name=${enc(p.name)}`);
-    const open = () => {
+    const open = async () => {
+      if (await B.leavingKids(p) === false) return;
       B.pick(p.id);
       sessionStorage.setItem("benflix.picked", p.id);
       B.doorsGrow = true;
@@ -56,6 +57,70 @@ B.route(/^\/who$/, async () => {
     open();
   };
   $("#addSomeone").onclick = () => B.go("#/signin");
+});
+
+// ---------- leaving Kids ----------
+// Full check 1C (Ben 2026-12-21): going from Kids to a grown-up asks for the parent PIN, when one was set in the app
+// (Settings on a TV or phone). Whoever watched last is kept on this computer, so closing the browser or loading the
+// page again doesn't get around it. Tower checks the PIN. Resolves false to stay on Who's watching.
+B.leavingKids = async (to) => {
+  const last = B.profiles().find((x) => x.id === load("benflix.last"));
+  if (!last || !last.kids || to.kids) return true;
+  const people = B.profiles().filter((x) => !x.kids && !x.expired).map((x) => ({ id: x.id, token: x.token, device: x.device }));
+  const check = (pin) => B.call("POST", "api/web/pin", { people, pin }, { quiet401: true });
+  try {
+    if (!(await check("")).set) return true;
+  } catch (err) {
+    // A Tower that hasn't updated itself yet doesn't know this question: nobody gets locked out
+    if (err.status === 401 || err.status === 404) return true;
+    B.toast(err.message);
+    return false;
+  }
+  return B.askPin("Leaving Kids", "Ask a grown-up to enter the parent PIN", check, () => {
+    B.pick(last.id);
+    sessionStorage.setItem("benflix.picked", last.id);
+    B.go("#/home");
+  });
+};
+// Number keys plus the TV remote's arrows, because a PIN made on a TV can have arrows in it (same as the phone app).
+// [check] gets the PIN and answers {ok}. Resolves true when it's right, false when closed.
+B.askPin = (title, line, check, onStay) => new Promise((done) => {
+  B.closeAll();
+  B.shade(() => done(false));
+  const m = document.createElement("div");
+  m.className = "modal pinpad";
+  m.setAttribute("role", "dialog");
+  m.setAttribute("aria-label", title);
+  const key = (k, words, label) => `<button type="button" class="btn" data-k="${k}"${label ? ` aria-label="${label}"` : ""}>${words}</button>`;
+  m.innerHTML = `<h3>${esc(title)}</h3><p>${esc(line)}</p><div class="dots" aria-live="polite"></div>
+    <div class="keys">${["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => key(k, k)).join("")}${key("DEL", "Delete")}${key("0", "0")}<button type="button" class="btn white" data-k="OK">OK</button></div>
+    <div class="arrows">${key("L", I("left"), "Left")}${key("U", I("up"), "Up")}${key("R", I("right"), "Right")}${key("D", I("down"), "Down")}</div>
+    <button type="button" class="btn stay" data-k="STAY">Stay in Kids</button>`;
+  let pin = "", busy = false;
+  const dots = $(".dots", m);
+  const show = (words) => { dots.textContent = words || (pin ? "\u25CF".repeat(pin.length) : "\u00A0"); };
+  const press = async (k) => {
+    if (busy) return;
+    if (k === "STAY") { B.closeAll(); done(false); onStay(); return; }
+    if (k === "DEL") { pin = pin.slice(0, -1); return show(); }
+    if (k !== "OK") { if (pin.length < 12) pin += k; return show(); }
+    if (!pin) return;
+    busy = true; show("Checking\u2026");
+    let r = null, words = "Wrong PIN. Try again.";
+    try { r = await check(pin); } catch (err) { words = err.message; }
+    busy = false; pin = "";
+    if (!m.isConnected) return;
+    if (r && r.ok) { B.closeAll(); done(true); return; }
+    show(words);
+  };
+  m.onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); };
+  m.onkeydown = (e) => {
+    if (/^[0-9]$/.test(e.key)) press(e.key);
+    else if (e.key === "Backspace") { e.preventDefault(); press("DEL"); }
+  };
+  show();
+  document.body.appendChild(m);
+  $("button", m).focus();
 });
 
 // Ben 2026-11-18: the still "night sea" behind Who's watching and sign-in (same as the TV and phone app).

@@ -26,6 +26,7 @@ import calendar
 import base64
 import gzip
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -35,6 +36,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
@@ -964,6 +966,62 @@ def web_session(auth):
     }
 
 
+# ---------- the parent PIN, when someone leaves Kids in the browser ----------
+# Full check 1C (Ben 2026-12-21). The app saves the PIN (scrambled) in each grown-up's Jellyfin settings, see
+# BenflixParentPin in services/BenflixBedtime.kt. The newest one counts, the same as on a TV.
+PIN_TRIES = 5
+PIN_WAIT = 30
+_pin_wrong = {}  # whose PIN it is -> (wrong tries in a row, when the last one was)
+_pin_lock = threading.Lock()
+
+
+def parent_pin_hash(user_id, pin):
+    """The same scramble as the app's BenflixParentPin.hash (the app writes the user id with dashes)"""
+    return hashlib.sha256(f"benflix:{uuid.UUID(user_id)}:{pin}".encode()).hexdigest()
+
+
+def parent_pin(info):
+    """Is a parent PIN set by any grown-up signed in on this browser, and is [pin] the right one?"""
+    newest, read = None, False
+    people = info.get("people")
+    for who in (people if isinstance(people, list) else [])[:12]:
+        try:
+            user_id, token = str(uuid.UUID(str(who.get("id")))), str(who.get("token") or "")
+        except (AttributeError, ValueError):
+            continue
+        if not re.fullmatch(r"[\w-]{8,128}", token):
+            continue
+        device = "benflix-web-" + re.sub(r"[^\w-]", "", str(who.get("device") or ""))[:60]
+        status, data, _ = jellyfin_call("GET", f"/DisplayPreferences/default?userId={user_id}&client=Wholphin", token=token, device_id=device)
+        if status != 200:
+            continue
+        read = True
+        prefs = json.loads(data).get("CustomPrefs") or {}
+        saved = str(prefs.get("benflix.parentPin") or "").strip()
+        at = str(prefs.get("benflix.parentPinAt") or "")
+        at = int(at) if at.isdigit() else 0
+        # A time with no PIN means it was turned off then
+        if (saved or at) and (newest is None or at > newest[2]):
+            newest = (user_id, saved, at)
+    if not read:
+        raise HelperError(502, "Couldn't check the parent PIN. Try again in a minute.")
+    if newest is None or not newest[1]:
+        return {"set": False, "ok": True}
+    pin = str(info.get("pin") or "")
+    if not pin:
+        return {"set": True, "ok": False}
+    with _pin_lock:
+        wrong, last = _pin_wrong.get(newest[0], (0, 0))
+        left = int(last + PIN_WAIT - time.time()) + 1
+        if wrong >= PIN_TRIES and left > 0:
+            raise HelperError(429, f"Too many tries. Wait {left} seconds.")
+        if hmac.compare_digest(parent_pin_hash(newest[0], pin), newest[1]):
+            _pin_wrong.pop(newest[0], None)
+            return {"set": True, "ok": True}
+        _pin_wrong[newest[0]] = (wrong + 1, time.time())
+    return {"set": True, "ok": False}
+
+
 def load_games():
     games, offset = [], 0
     while True:
@@ -1774,6 +1832,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, f.read(), "text/html; charset=utf-8")
             if method == "POST" and path == "/api/web/login":
                 return self.send(200, web_login(self.read_json()))
+            if method == "POST" and path == "/api/web/pin":
+                return self.send(200, parent_pin(self.read_json()))
             if web is not None and path.startswith("/api/web/qc/"):
                 return self.quick_connect(method, path)
             if method == "GET" and path == "/api/web/version":

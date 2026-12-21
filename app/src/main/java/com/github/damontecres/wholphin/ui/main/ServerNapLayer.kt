@@ -100,6 +100,12 @@ class ServerNapViewModel
 
         suspend fun checkNow() {
             try {
+                // Nobody signed in yet (the app opened on Who's watching): there is no address in use to ask, so look
+                // for the saved server. Without this the nap never ended until the app was closed (full check 1A)
+                if (serverRepository.currentServer == null) {
+                    if (serverRepository.savedServerAwake() != null) ServerNap.awake()
+                    return
+                }
                 // Benflix: first look for the server at every known address (home Wi-Fi, Tower's name, the
                 // internet name), so a phone that just came home isn't stuck retrying the internet address
                 serverRepository.reconnect()
@@ -243,6 +249,7 @@ private fun CalmNap(
         Text(
             "The server is taking a nap, or being worked on",
             fontSize = if (isTv) 24.sp else 20.sp,
+            lineHeight = if (isTv) 31.sp else 26.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
             textAlign = TextAlign.Center,

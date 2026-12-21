@@ -35,6 +35,7 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.services.ServerNap
 import com.github.damontecres.wholphin.services.SetupDestination
 import com.github.damontecres.wholphin.ui.BenflixIntroState
 import com.github.damontecres.wholphin.ui.components.BenflixWordLogo
@@ -46,6 +47,8 @@ import com.github.damontecres.wholphin.ui.serverSupportedMessage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.util.LoadingState
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 @Composable
@@ -61,6 +64,11 @@ fun SwitchUserContent(
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         viewModel.init()
+        // The server was napping while this page loaded: load it again once it's back (full check 1A)
+        ServerNap.down
+            .drop(1)
+            .filter { !it }
+            .collect { viewModel.init() }
     }
 
     val state by viewModel.state.collectAsState()

@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,6 +65,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 /*
@@ -84,6 +86,10 @@ internal object CalmSetup {
 /**
  * A calm button: dark grey, white when the remote is on it. [white] buttons (Next, Try now) stay white and get a
  * thin white ring a little outside them when the remote is on them. Switched off it is a darker grey with dim words.
+ *
+ * [hug] keeps it as wide as its words (always on a TV, and for buttons side by side). Otherwise it fills the width it
+ * gets, which is right for the stacked buttons on a phone. Full check 1B (Ben 2026-12-21): they all used to fill it,
+ * so on Who's watching "Add someone" pushed "Change server" off the screen.
  */
 @Composable
 internal fun CalmButton(
@@ -93,6 +99,7 @@ internal fun CalmButton(
     big: Boolean = false,
     enabled: Boolean = true,
     icon: BenflixIcon? = null,
+    hug: Boolean = rememberIsTv(),
     onClick: () -> Unit,
 ) {
     val shape = CalmSetup.Shape
@@ -124,7 +131,11 @@ internal fun CalmButton(
                     },
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.widthIn(min = if (big) 260.dp else 160.dp).height(height),
+        modifier =
+            modifier
+                .widthIn(min = if (big) 260.dp else 160.dp)
+                .then(if (hug) Modifier.width(IntrinsicSize.Max) else Modifier)
+                .height(height),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

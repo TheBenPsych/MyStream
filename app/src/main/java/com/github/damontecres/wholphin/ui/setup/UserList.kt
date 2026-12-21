@@ -169,8 +169,8 @@ fun UserList(
             ) {
                 if (calm) {
                     // Calm (L1): dark grey buttons, white when the remote is on them
-                    CalmButton(label = "Add someone", onClick = onAddUser)
-                    CalmButton(label = "Change server", onClick = onSwitchServer)
+                    CalmButton(label = "Add someone", hug = true, onClick = onAddUser)
+                    CalmButton(label = "Change server", hug = true, onClick = onSwitchServer)
                 } else {
                     WhoLink(text = "Add someone", onClick = onAddUser)
                     WhoLink(text = "Change server", onClick = onSwitchServer)

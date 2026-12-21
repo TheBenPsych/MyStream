@@ -569,8 +569,13 @@ private fun CalmPinScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(top = 16.dp),
                     ) {
-                        CalmButton(label = "Enter PIN", white = true, modifier = Modifier.focusRequester(enter)) { asking = false }
-                        CalmButton(label = "Stay in ${KidsMode.displayName}", onClick = onStayInKids)
+                        CalmButton(
+                            label = "Enter PIN",
+                            white = true,
+                            hug = true,
+                            modifier = Modifier.focusRequester(enter),
+                        ) { asking = false }
+                        CalmButton(label = "Stay in ${KidsMode.displayName}", hug = true, onClick = onStayInKids)
                     }
                 } else {
                     if (who != null) {

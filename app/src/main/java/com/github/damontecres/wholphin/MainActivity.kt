@@ -5,6 +5,7 @@ package com.github.damontecres.wholphin
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.core.DataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
@@ -388,6 +391,7 @@ class MainActivity : AppCompatActivity() {
                                         true,
                                         accent = appPreferences.benflixPreferences.accent,
                                     ) {
+                                        SystemBarsMatchPage()
                                         com.github.damontecres.wholphin.ui.touch.Haptics.enabled =
                                             !appPreferences.benflixPreferences.hapticsOff
                                         com.github.damontecres.wholphin.ui.playback.BenflixSubtitleFilter.englishOnly =
@@ -925,4 +929,22 @@ private fun BoxScope.TopLayers(navigationManager: NavigationManager) {
     // Benflix: YouTube trailers play in a pop-up inside the app
     com.github.damontecres.wholphin.ui.components
         .YouTubeTrailerLayer()
+}
+
+/**
+ * Full check 1F (Ben 2026-12-21): the strips behind a phone's clock and its Back button match the page in every
+ * theme. Android 15 and newer draw the page behind them already.
+ */
+@Suppress("DEPRECATION")
+@Composable
+private fun SystemBarsMatchPage() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+    val window = androidx.activity.compose.LocalActivity.current?.window ?: return
+    val page =
+        com.github.damontecres.wholphin.ui.theme.BenflixColors.Tray
+            .toArgb()
+    SideEffect {
+        if (window.statusBarColor != page) window.statusBarColor = page
+        if (window.navigationBarColor != page) window.navigationBarColor = page
+    }
 }
