@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -337,7 +338,7 @@ internal fun DoorInfo(
 }
 
 /**
- * The name on the describing top: 2 lines at most, a little smaller when it's long (Ben's H8 rule). Set light since
+ * The name on the describing top: 2 lines at most, smaller when it's long (Ben's H8 rule). Set light since
  * Jellyfin feel T3 (Ben 2026-12-16).
  */
 @Composable
@@ -346,7 +347,15 @@ internal fun DoorName(
     easy: Boolean,
     edge: Shadow = SOFT_EDGE,
 ) {
-    val size = if (name.length > LONG_NAME) NAME_LONG_SIZE else NAME_SIZE
+    val size =
+        when {
+            name.length > LONGER_NAME -> NAME_LONGER_SIZE
+            name.length > LONG_NAME -> NAME_LONG_SIZE
+            else -> NAME_SIZE
+        }
+    // Full check 2L (Ben 2026-12-21): a smaller name still takes the full-size line, so the year, scores and story
+    // under it stay where they are when you move from a short name to a long one
+    val line = with(LocalDensity.current) { (NAME_SIZE * 1.1f).toDp() }
     Text(
         text = name,
         color = BenflixColors.Text,
@@ -356,7 +365,11 @@ internal fun DoorName(
         style = LocalTextStyle.current.copy(shadow = edge),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.widthIn(max = 520.dp),
+        modifier =
+            Modifier
+                .heightIn(min = line)
+                .wrapContentHeight(Alignment.CenterVertically)
+                .widthIn(max = 540.dp),
     )
 }
 
@@ -636,10 +649,12 @@ private const val CALM_DIM = .12f
 private const val MIN_EPISODE_ART_WIDTH = 1280
 private const val CALM_DIM_BRIGHT = .28f
 
-/** The name's size, and the smaller size for names longer than [LONG_NAME] letters (Ben's H8 rule) */
+/** The name's size, and the smaller sizes for names longer than [LONG_NAME] and [LONGER_NAME] letters (Ben's H8 rule) */
 private val NAME_SIZE = 34.sp
 private val NAME_LONG_SIZE = 29.sp
+private val NAME_LONGER_SIZE = 25.sp
 private const val LONG_NAME = 24
+private const val LONGER_NAME = 34
 
 /** The story's soft white and the time-left words' near-white */
 private val STORY = Color(0xFFD8DADD)

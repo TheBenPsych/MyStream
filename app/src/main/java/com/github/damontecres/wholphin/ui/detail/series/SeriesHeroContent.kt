@@ -203,6 +203,19 @@ fun SeriesHeroContent(
                     note = if (series.favorite) "On your list" else null,
                 ),
             )
+            // Full check 2G (Ben 2026-12-21): Rate is a button here too, like on movies (it was tucked inside More)
+            add(
+                TitleButton(
+                    label =
+                        when (likes) {
+                            true -> if (loved) "Loved" else "Liked"
+                            false -> "Not for me"
+                            null -> "Rate"
+                        },
+                    icon = BenflixIcon.THUMB,
+                    onClick = { showRate = true },
+                ),
+            )
             add(TitleButton(label = "More", icon = BenflixIcon.MORE, onClick = { showMore = true }))
         }
     val scores = rememberScoreParts(series)
@@ -366,19 +379,6 @@ fun SeriesHeroContent(
                     )
                     actions.rewatch?.let { add(TitleMoreItem("Watch again from the start", BenflixIcon.PLAY, it)) }
                     add(TitleMoreItem("Shuffle episodes", BenflixIcon.SHUFFLE, actions.shuffle))
-                    if (!easy) {
-                        add(
-                            TitleMoreItem(
-                                when (likes) {
-                                    true -> if (loved) "Rate (you loved it)" else "Rate (you liked it)"
-                                    false -> "Rate (not for you)"
-                                    null -> "Rate"
-                                },
-                                BenflixIcon.THUMB,
-                                { showRate = true },
-                            ),
-                        )
-                    }
                     actions.request?.let { add(TitleMoreItem("Ask for more seasons", BenflixIcon.REQUESTS, it)) }
                     add(logoChoiceItem(context, series.id, nameInstead))
                     actions.pickPoster?.let { add(TitleMoreItem("Pick a poster", BenflixIcon.IMAGE, it, youOnly = true)) }
@@ -489,6 +489,9 @@ private fun EpisodesSection(
     val cardWidth = if (big) 260.dp else WIDE_CARD_WIDTH
     // E1: true while the remote is on the row of episodes
     var inRow by remember { mutableStateOf(false) }
+    // Full check 2F (Ben 2026-12-21): the name shows once, under its picture. Only when it was too long to fit there
+    // does the line under the row say it in full
+    var nameCut by remember(seasonIndex) { mutableStateOf(false) }
     // Down from the tabs lands on the season you're on (the line remembers it)
     val seasonRow = rememberLazyListState(initialFirstVisibleItemIndex = (seasonIndex - 1).coerceAtLeast(0))
     val selectedSeason = remember { FocusRequester() }
@@ -539,6 +542,7 @@ private fun EpisodesSection(
                             onLongClick = onHold?.let { hold -> { hold(ep) } },
                             onFocus = { focused = ep },
                             lit = focused?.id == ep.id,
+                            onLitNameCut = { nameCut = it },
                         )
                     }
                 }
@@ -551,6 +555,7 @@ private fun EpisodesSection(
             LitEpisodeWords(
                 episode = focused,
                 number = focused?.let { episodeNumber(it, offset) },
+                sayName = nameCut,
                 storyLines =
                     when {
                         big -> 1
@@ -584,24 +589,30 @@ private fun EpisodesSection(
 /** A screen at least this tall (dp) has room for a third line of the lit episode's story */
 private const val TALL_SCREEN = 600
 
-/** E1: "E1 · Earthfall · 31m · Jun 16, 2010 · Ends 9:42 PM", then the story of the episode the remote is on */
+/**
+ * E1: "31m · Jun 16, 2010 · Ends 9:42 PM", then the story of the episode the remote is on. [sayName] puts the number
+ * and name first, for a name that was cut off under its picture.
+ */
 @Composable
 private fun LitEpisodeWords(
     episode: BaseItem?,
     number: String?,
+    sayName: Boolean,
     storyLines: Int,
     modifier: Modifier = Modifier,
 ) {
     val ends = endsAtWords(episode)
     val facts =
-        remember(episode, number, ends) {
+        remember(episode, number, ends, sayName) {
             androidx.compose.ui.text.buildAnnotatedString {
                 if (episode == null) return@buildAnnotatedString
-                withStyle(
-                    androidx.compose.ui.text
-                        .SpanStyle(color = Color.White, fontWeight = FontWeight.Medium),
-                ) {
-                    append(listOfNotNull(number, episode.name).joinToString(" · "))
+                if (sayName) {
+                    withStyle(
+                        androidx.compose.ui.text
+                            .SpanStyle(color = Color.White, fontWeight = FontWeight.Medium),
+                    ) {
+                        append(listOfNotNull(number, episode.name).joinToString(" · "))
+                    }
                 }
                 val aired =
                     episode.data.premiereDay?.format(
@@ -609,7 +620,8 @@ private fun LitEpisodeWords(
                             .ofPattern("MMM d, yyyy", java.util.Locale.getDefault()),
                     )
                 val more = listOfNotNull(runtimeWords(episode), aired, ends)
-                if (more.isNotEmpty()) append(" · " + more.joinToString(" · "))
+                if (sayName && more.isNotEmpty()) append(" · ")
+                append(more.joinToString(" · "))
             }
         }
     Column(modifier) {
@@ -722,7 +734,13 @@ internal fun EpisodeCard(
     onLongClick: (() -> Unit)?,
     onFocus: () -> Unit,
     lit: Boolean = false,
+    /** Says whether this card's name was cut off, while it's the lit one */
+    onLitNameCut: ((Boolean) -> Unit)? = null,
 ) {
+    var cut by remember(episode.id) { mutableStateOf(false) }
+    if (lit && onLitNameCut != null) {
+        androidx.compose.runtime.LaunchedEffect(cut) { onLitNameCut(cut) }
+    }
     val upcoming = episode.data.premiereDay?.isAfter(java.time.LocalDate.now()) == true
     val shape = BenflixShapes.Card
     Column(Modifier.width(width)) {
@@ -749,6 +767,7 @@ internal fun EpisodeCard(
             fontSize = BenflixType.small,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { cut = it.hasVisualOverflow },
             modifier = Modifier.padding(top = 7.dp),
         )
         if (upcoming) {

@@ -9,7 +9,7 @@
 "use strict";
 
 (() => {
-  const MAX_BUTTONS = 5;
+  const MAX_BUTTONS = 7;
   // The rows Kids doesn't see on a title page
   const KIDS_HIDE = ["tpCast", "tpChars", "tpAsk", "tpReviews"];
 
@@ -54,7 +54,7 @@
       const cls = `btn big ${i === 0 ? "white" : ""} ${b.off ? "off" : ""}`;
       const attrs = `${b.id ? `id="${b.id}"` : ""} data-tpb="${i}" ${b.off ? `aria-disabled="true"` : ""} ${kids && i > 0 ? "hidden" : ""}`;
       // Resume (Ben's pick): a thin progress line inside the button on every screen (drawn over its bottom edge, so the
-      // button keeps its size); phones also show the time left inside it, where the button is full width anyway
+      // button keeps its size), with the time left inside it
       const inner = `${I(b.icon || "play")} <span>${esc(b.label)}</span>${b.left ? `<span class="tp-left">${esc(b.left)}</span>` : ""}${b.pct ? `<i class="tp-prog"><i style="width:${Math.max(2, Math.min(100, b.pct))}%"></i></i>` : ""}`;
       return b.href && !b.off ? `<a class="${cls}" ${attrs} href="${b.href}">${inner}</a>` : `<button class="${cls}" ${attrs}>${inner}</button>`;
     };
@@ -76,7 +76,7 @@
     B.page().innerHTML = B.top("") + `<div class="details tp ${rows ? "tp-rows" : ""}${calm ? " tp-calm" : ""}" style="--door:${opts.color || "var(--ink)"}">
       <div class="tp-hero ${opts.cover ? "covered" : ""}" style="${opts.picture ? `background-image:url('${opts.picture}')` : ""}">${pic}
         <div class="main">
-          <div class="tp-name">${opts.kicker ? `<span class="tp-kick">${esc(opts.kicker)}</span>` : ""}${opts.logo ? `<img class="tp-logo" id="tpLogo" src="${esc(opts.logo)}" alt="${esc(opts.title || "")}" hidden>` : ""}<h1 class="t">${esc(opts.title || "")}</h1>${opts.original && opts.original !== opts.title ? `<div class="t2">${esc(opts.original)}</div>` : opts.tagline && !kids ? `<div class="t2 tp-tag">${esc(opts.tagline)}</div>` : ""}<i class="tp-line"></i></div>
+          <div class="tp-name">${opts.kicker ? `<span class="tp-kick">${esc(opts.kicker)}</span>` : ""}${opts.logo ? `<img class="tp-logo" id="tpLogo" src="${esc(opts.logo)}" alt="${esc(opts.title || "")}" hidden>` : ""}<h1 class="t${String(opts.title || "").length > 26 ? " long" : ""}">${esc(opts.title || "")}</h1>${opts.original && opts.original !== opts.title ? `<div class="t2">${esc(opts.original)}</div>` : opts.tagline && !kids ? `<div class="t2 tp-tag">${esc(opts.tagline)}</div>` : ""}<i class="tp-line"></i></div>
           <div class="meta">${meta}${opts.infoExtra || ""}</div>
           ${listed && !kids && (opts.rating || opts.scores) ? B.scoreIcons(opts.rating, opts.scores, "tp-icons") : ""}
           ${chips.length ? `<div class="tp-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
@@ -148,8 +148,8 @@
     }
     // Buttons: greyed-out ones say why; the rest run their action
     const why = $("#tpWhy");
-    // Phones show Resume's time left inside the button itself, so the line under the buttons doesn't repeat it
-    const say = (b) => { why.textContent = b ? b.off || (b.left && matchMedia("(max-width: 700px)").matches ? "" : b.note) || opts.status || "" : opts.status || ""; why.classList.toggle("off", !!(b && b.off)); };
+    // Resume shows its time left inside the button itself, so the line under the buttons doesn't repeat it
+    const say = (b) => { why.textContent = b ? b.off || (b.left ? "" : b.note) || opts.status || "" : opts.status || ""; why.classList.toggle("off", !!(b && b.off)); };
     root.addEventListener("click", (e) => {
       const el = e.target.closest("[data-tpb]"); if (!el) return;
       const b = buttons[+el.dataset.tpb];

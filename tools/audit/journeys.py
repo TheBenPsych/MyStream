@@ -118,19 +118,24 @@ def first_poster_tv(downs=0, rights=1):
 
 def first_poster_phone():
     root = d.dump()
-    # a poster: a clickable thing taller than wide, below the top quarter of the screen
-    for n in d.nodes(root):
-        if n.get("clickable") != "true":
-            continue
-        a, b, c, e = d.bounds(n)
-        if b > 500 and (e - b) > (c - a) * 1.2 and (c - a) > 150:
-            name = label(n)
-            d.sh(f"input tap {(a + c) // 2} {(b + e) // 2}")
-            return name
-    return None
+    cards = [(n, d.bounds(n)) for n in d.nodes(root) if n.get("clickable") == "true"]
+    # below the top quarter of the screen, and not under the bottom bar
+    bar = d.find(root, r"^More$")
+    floor = d.bounds(bar)[1] - 40 if bar is not None else 10000
+    cards = [(n, x) for n, x in cards if x[1] > 500 and (x[1] + x[3]) // 2 < floor]
+    # a cover is taller than wide; Keep watching and Up next are wide cards since December 2026
+    tall = [(n, x) for n, x in cards if (x[3] - x[1]) > (x[2] - x[0]) * 1.2 and (x[2] - x[0]) > 150]
+    wide = [(n, x) for n, x in cards if (x[2] - x[0]) > 390 and (x[3] - x[1]) > 220 and (x[2] - x[0]) > (x[3] - x[1]) * 1.3]
+    if not tall and not wide:
+        return None
+    n, (a, b, c, e) = (tall or wide)[0]
+    name = label(n) or "a cover"
+    d.sh(f"input tap {(a + c) // 2} {(b + e) // 2}")
+    return name
 
 
-PLAY_RX = r"^Play$|^Resume$|^Play from start$"
+# "Play", "Resume", and on a show "Play S1 E1" or "Resume S2 E9"
+PLAY_RX = r"^(Play|Resume)( S\d+ ?E\d+)?$|^Play from start$"
 
 
 def press_play():
@@ -168,7 +173,7 @@ def movie_trip(door):
         time.sleep(1.5)
         step(f"{door}-door-scrolled")
         picked = first_poster_phone()
-    t = d.wait_for(r"^Play$|^Resume$|^Episodes$|^Overview$|More like this", 25)
+    t = d.wait_for(PLAY_RX + r"|^Episodes$|^Overview$|More like this", 25)
     root, s = step(f"{door}-title-page", opened=picked, seconds=t)
     if t is None:
         problem("title page didn't open (or has no Play/Overview)", f"{door}: {picked}")
@@ -205,7 +210,7 @@ def movie_trip(door):
         d.key("BACK", wait=2)
         _, s1 = step(f"{door}-player-back-1")
         presses = 1
-        while presses < 4 and d.find(d.dump(), r"^Play$|^Resume$|^Overview$|^Episodes$") is None:
+        while presses < 4 and d.find(d.dump(), PLAY_RX + r"|^Overview$|^Episodes$") is None:
             d.key("BACK", wait=2)
             presses += 1
             step(f"{door}-player-back-{presses}")
@@ -218,6 +223,89 @@ def movie_trip(door):
     # after playing, Continue watching reorders itself, so a moved focus isn't a fault then
     if MODE == "tv" and picked and t is not None and not played and s.get("focused") != picked:
         problem("Back doesn't return to the poster you opened", f"{door}: opened '{picked}', focus came back on '{s.get('focused')}'")
+
+
+def look_around(name):
+    """A few steps down (and across on TV) with a picture each, on whatever page is open"""
+    if MODE == "tv":
+        d.key("DPAD_DOWN", 2, wait=0.8)
+        step(f"{name}-down")
+        d.key("DPAD_RIGHT", 2, wait=0.7)
+        step(f"{name}-right")
+    else:
+        d.sh("input swipe 500 1700 500 800 400")
+        time.sleep(1.5)
+        step(f"{name}-scrolled")
+
+
+def tabs_trip():
+    """The other tabs of Movies, Shows and Anime (All, Collections, Genres), and inside one collection"""
+    for door, tabs in (("Movies", [r"^All( movies)?$", r"^Collections$", r"^Genres"]), ("Shows", [r"^All( shows)?$", r"^Genres"]), ("Anime", [r"^Shows$", r"^Genres"])):
+        for rx in tabs:
+            if d.out_of_time():
+                return
+            # each tab starts from its door, so one that won't open doesn't cost the next
+            if not open_door(door):
+                break
+            word = re.sub(r"[^A-Za-z]", "", rx.split("(")[0])
+            name = f"{door}-{word}"
+            # the tab line is at the top; the bottom bar and the side menu say Shows too
+            hits = [n for n in d.nodes(d.dump()) if re.search(rx, n.get("text") or "", re.I) and 0 < d.bounds(n)[1] < 500]
+            if not hits:
+                problem("could not find the tab", name)
+                continue
+            d.tap(max(hits, key=lambda n: d.bounds(n)[0]) if MODE == "tv" else hits[0])
+            time.sleep(4)
+            step(name)
+            look_around(name)
+            if word != "Collections":
+                continue
+            if MODE == "tv":
+                d.key("DPAD_CENTER", wait=1)
+                picked = "the lit one"
+            else:
+                picked = first_poster_phone()
+            if d.wait_for(r"in order$", 15) is None:
+                # the demo server may have no collections at all
+                step("collection-did-not-open", opened=picked)
+                continue
+            step("collection-page", opened=picked)
+            look_around("collection")
+            d.key("BACK", wait=2)
+            step("collection-back")
+
+
+def title_tabs_trip():
+    """Every tab on a movie's and a show's page (More like this, About, Bonus...), and back up to the buttons"""
+    for door in ("Movies", "Shows"):
+        if d.out_of_time() or not open_door(door):
+            return
+        if MODE == "tv":
+            first_poster_tv()
+            d.key("DPAD_CENTER", wait=1)
+        else:
+            d.sh("input swipe 500 1600 500 1000 400")
+            time.sleep(1.5)
+            first_poster_phone()
+        if d.wait_for(PLAY_RX, 25) is None:
+            problem("title page didn't open (or has no Play)", f"{door}: tabs trip")
+            continue
+        for word in ("Watch order", "Bonus", "More like this", "About"):
+            n = d.find(d.dump(), rf"^{word}$")
+            if n is None:
+                continue
+            d.tap(n)
+            time.sleep(2)
+            name = f"{door}-tab-{word.replace(' ', '')}"
+            step(name)
+            look_around(name)
+            if MODE == "tv":
+                d.key("DPAD_UP", 5, wait=0.5)
+                step(f"{name}-up-again")
+            else:
+                d.sh("input swipe 500 600 500 2000 300")
+                time.sleep(1)
+        d.key("BACK", wait=2)
 
 
 def search_trip():
@@ -425,7 +513,7 @@ def main():
         return
     # Search goes last: on TV the remote can get held on the search box once it has letters in
     # it (Left and Right move the cursor), which used to cost every trip after it.
-    for trip in (home_walk, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), other_doors, profile_and_settings, back_from_home, search_trip):
+    for trip in (home_walk, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), tabs_trip, title_tabs_trip, other_doors, profile_and_settings, back_from_home, search_trip):
         if d.out_of_time():
             break
         try:

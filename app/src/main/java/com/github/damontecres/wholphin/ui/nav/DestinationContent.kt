@@ -318,9 +318,8 @@ fun DestinationContent(
                 BaseItemKind.BOX_SET -> {
                     LaunchedEffect(Unit) { onClearBackdrop.invoke() }
                     CollectionDetails(
-                        preferences = preferences,
                         itemId = destination.itemId,
-                        modifier = modifier,
+                        modifier = modifier.swipeDownToClose(),
                     )
                 }
 

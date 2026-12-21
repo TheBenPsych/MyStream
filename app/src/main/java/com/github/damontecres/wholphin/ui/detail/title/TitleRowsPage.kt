@@ -86,8 +86,8 @@ import kotlinx.coroutines.delay
  *   - the still picture fills the screen and fades to black on the left and at the bottom, like Home
  *   - the full logo (or the name) top left, under it the facts in soft grey, then the scores as icons with the
  *     quiet quality tags
- *   - the buttons (T2): the main one white with its words (A1: it dims to light grey once the remote moves to
- *     another button, so only one thing is ever bright white); the rest are solid dark circles with a line icon,
+ *   - the buttons (T2): the main one white with its words (A1: it goes dark grey once the remote is anywhere
+ *     else, so only one thing is ever bright white); the rest are solid dark circles with a line icon,
  *     their word shows only while the remote is on them
  *   - under the buttons one quiet line with an aqua bar for how far you are ("1,071 episodes left · 378 h")
  *   - plain-word tabs (T3): Episodes, Watch order, Bonus, More like this, About. A tab opens as soon as the
@@ -154,6 +154,11 @@ internal fun WideRowsTitlePage(
     val selectedTab = remember { FocusRequester() }
     val tabBody = remember { FocusRequester() }
     var focusedButton by remember { mutableStateOf<Int?>(null) }
+    // Full check 2B and 2C (Ben 2026-12-21): the page knows when the remote is on the tabs or in the tab's content, so
+    // the main button goes grey then, and the tab's content slides back to its top once you go up again
+    var tabsHaveFocus by remember { mutableStateOf(false) }
+    var bodyHasFocus by remember { mutableStateOf(false) }
+    val onTop = focusedButton != null || tabsHaveFocus
     // The tab you're on is kept by name, so a tab that turns up later (Watch order fills in) doesn't move you
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = sections.indexOfFirst { it.name == picked }.takeIf { it >= 0 } ?: 0
@@ -242,7 +247,7 @@ internal fun WideRowsTitlePage(
                         primary = index == 0,
                         big = big,
                         // A1: the main button is bright white only while nothing else on the page has the remote
-                        lit = index == 0 && (focusedButton == null || focusedButton == 0),
+                        lit = index == 0 && (focusedButton == 0 || (!onTop && !bodyHasFocus)),
                         // Finish F5 (Ben 2026-12-15): Resume says the time left and shows how far you are inside the
                         // button, the same as on phones (it sat on a line of its own under the buttons)
                         noteInside = index == 0,
@@ -317,7 +322,10 @@ internal fun WideRowsTitlePage(
                 onTab = { picked = sections.getOrNull(it)?.name },
                 wide = true,
                 selected = selectedTab,
-                modifier = Modifier.padding(start = side - 14.dp, end = side, top = CALM_TABS_TOP),
+                modifier =
+                    Modifier
+                        .padding(start = side - 14.dp, end = side, top = CALM_TABS_TOP)
+                        .onFocusChanged { tabsHaveFocus = it.hasFocus },
                 down = tabBody,
             )
             // E1: a tab that pins its first row may slide it up into the gap under the tab line
@@ -327,6 +335,7 @@ internal fun WideRowsTitlePage(
                 Modifier
                     .padding(top = CALM_BODY_TOP - lift)
                     .fillMaxSize()
+                    .onFocusChanged { bodyHasFocus = it.hasFocus }
                     .focusRequester(tabBody),
             ) {
                 androidx.compose.runtime.key(sections.getOrNull(tab)?.name) {
@@ -335,6 +344,7 @@ internal fun WideRowsTitlePage(
                         val scope = TitleTabScope(side = side, wide = true)
                         if (section.scrolls) {
                             val scroll = rememberScrollState()
+                            LaunchedEffect(onTop) { if (isTv && onTop) scroll.animateScrollTo(0) }
                             val usual = LocalBringIntoViewSpec.current
                             val density = LocalDensity.current
                             val spec =
@@ -399,8 +409,8 @@ internal fun CalmProgressBar(
 }
 
 /**
- * A calm title page button (T2). The main one is white with its words (light grey while the remote is on another
- * button, A1). The others are solid dark circles with a line icon; the remote on one turns it white and its word
+ * A calm title page button (T2). The main one is white with its words (dark grey while the remote is somewhere
+ * else, A1). The others are solid dark circles with a line icon; the remote on one turns it white and its word
  * shows. Kids (big) keeps the words on every button. Greyed-out buttons fade but can still be reached.
  */
 @Composable
@@ -423,14 +433,14 @@ internal fun CalmTitleButton(
     var hasFocus by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Pill
     val off = button.off
-    val dimWhite = Color(0xFFBFC2C7)
     val container =
         when {
             primary && (lit || hasFocus) -> BenflixColors.FocusFill
-            primary -> dimWhite
+
+            // (Full check 2B, Ben 2026-12-21: dark like the other buttons, it was a light grey that still looked lit)
             else -> BenflixColors.Raised
         }
-    val content = if (primary) BenflixColors.OnFocusFill else BenflixColors.Text
+    val content = if (primary && (lit || hasFocus)) BenflixColors.OnFocusFill else BenflixColors.Text
     val showWords = primary || big || fill || (hasFocus && !wordUnder)
     Surface(
         onClick = { if (off != null) onOffTap(off) else button.onClick() },

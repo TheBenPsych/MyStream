@@ -794,6 +794,8 @@ B.thumb = (it, w) => {
 // ---------- time words ----------
 const TICKS = 10000000;
 B.TICKS = TICKS;
+// "1 season", "2 seasons"
+B.many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 B.minutes = (ticks) => Math.round((ticks || 0) / TICKS / 60);
 B.len = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? (min % 60) + " min" : ""}`.trim() : `${min} min`);
 B.clock = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -1043,18 +1045,19 @@ B.where = (hash) => {
   trail = trail.slice(-6);
   try { sessionStorage.setItem(TRAIL_KEY, JSON.stringify(trail)); } catch (e) {}
   // Navigation redesign (approved pc-back): deeper pages get the named Back button ("‹ Action") and the
-  // where-am-I line in the header, in place of the page's name. Phone-sized windows show the last 2 parts.
+  // where-am-I line in the header, in place of the page's name. Phone-sized windows show only Back (full check 2I,
+  // Ben 2026-12-21): there the line said the same words again, cut off.
   const top = $(".top");
   if (!top || trail.length < 2 || /^#\/(home|who|signin|play|game|read)/.test(page)) return;
   const start = $(".hstart", top);
   if (!start) return;
-  const steps = trail.slice(B.phoneLayout() ? -2 : -4);
+  const steps = B.phoneLayout() ? [] : trail.slice(-4);
   const here = trail.findIndex((t) => t.h === hash);
   const prev = trail[(here >= 0 ? here : trail.length) - 1] || trail[trail.length - 2];
   start.innerHTML = `<button type="button" class="nback" id="nback" title="Back">${I("left")}<span>${esc(prev ? prev.n : "Back")}</span></button>
-    <span class="place where">${steps.map((t, i) => (i === steps.length - 1 || t.h === hash
+    ${steps.length ? `<span class="place where">${steps.map((t, i) => (i === steps.length - 1 || t.h === hash
     ? `<b>${esc(t.n)}</b>`
-    : `<a href="${esc(t.h)}">${esc(t.n)}</a>`)).join('<span class="sep">›</span>')}</span>`;
+    : `<a href="${esc(t.h)}">${esc(t.n)}</a>`)).join('<span class="sep">›</span>')}</span>` : ""}`;
   $("#nback").onclick = () => B.back();
 };
 
@@ -1075,7 +1078,13 @@ B.top = (place, color, opts) => {
     </div>
   </header>${B.pageTabs ? B.pageTabs(location.hash) : ""}`;
 };
-B.wireTop = () => {};
+// Every page calls this once its top is drawn. Full check 2J (Ben 2026-12-21): when the tabs don't all fit (phones), the
+// line slides so the tab you're on is in view (My List was off the side).
+B.wireTop = () => {
+  const line = $("#page > .ptabs"), on = line && $("a.on", line);
+  if (!on || line.scrollWidth <= line.clientWidth) return;
+  line.scrollLeft += on.getBoundingClientRect().left - line.getBoundingClientRect().left - (line.clientWidth - on.offsetWidth) / 2;
+};
 setInterval(() => {
   const c = $("#clock"); if (!c) return;
   const t = B.clock(new Date()).split(" ");

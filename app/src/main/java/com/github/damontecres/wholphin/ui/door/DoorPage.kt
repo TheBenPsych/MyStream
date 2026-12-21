@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -687,6 +688,7 @@ internal fun DoorRow(
     /** Finish B4: how wide a Keep watching or Up next card is here (the TV's size unless the page says) */
     wideWidth: Dp = WIDE_CARD_WIDTH,
 ) {
+    val isTv = rememberIsTv()
     val wideHeight = if (wideWidth == WIDE_CARD_WIDTH) WIDE_CARD_HEIGHT else wideWidth * WIDE_RATIO
     val listState =
         rememberLazyListState(
@@ -696,6 +698,19 @@ internal fun DoorRow(
         )
     LaunchedEffect(scrollKey) {
         if (scrollKey > 0) listState.scrollToItem(focusIndex.coerceIn(0, (row.items.size - 1).coerceAtLeast(0)))
+    }
+    // Full check 2D (Ben 2026-12-21): what you just watched moves to the front of Keep watching, but the row stayed
+    // scrolled where it was, so the card you're on sat half under the side menu. When a row's order changes, it slides
+    // to the card the remote is on.
+    var lastLit by rememberSaveable { mutableStateOf<String?>(null) }
+    val order = remember(row.items) { row.items.map { it.id }.hashCode() }
+    var lastOrder by rememberSaveable { mutableIntStateOf(order) }
+    LaunchedEffect(order) {
+        if (order != lastOrder) {
+            lastOrder = order
+            val lit = row.items.indexOfFirst { it.id.toString() == lastLit }
+            if (isTv && lit >= 0) listState.scrollToItem(lit)
+        }
     }
     // Up and Down come back to the poster you were on in this row (the first one when the row is new to you)
     val spot = rememberRowSpot(startIndex)
@@ -802,6 +817,7 @@ internal fun DoorRow(
                         },
                         onFocus = {
                             holidayChain(row, item)
+                            lastLit = item.id.toString()
                             onFocus(index, item)
                         },
                         modifier = mod,
@@ -819,7 +835,10 @@ internal fun DoorRow(
                             HolidayQueue.clear()
                             onClick(item)
                         },
-                        onFocus = { onFocus(index, item) },
+                        onFocus = {
+                            lastLit = item.id.toString()
+                            onFocus(index, item)
+                        },
                         modifier = mod,
                         stripes = stripes,
                     )
@@ -845,6 +864,7 @@ internal fun DoorRow(
                         },
                         onFocus = {
                             holidayChain(row, item)
+                            lastLit = item.id.toString()
                             onFocus(index, item)
                         },
                         modifier = mod,

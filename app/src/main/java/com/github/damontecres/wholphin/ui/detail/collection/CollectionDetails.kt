@@ -1,72 +1,68 @@
 package com.github.damontecres.wholphin.ui.detail.collection
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.github.damontecres.wholphin.R
-import com.github.damontecres.wholphin.data.filter.FilterValueOption
-import com.github.damontecres.wholphin.data.filter.ItemFilterBy
 import com.github.damontecres.wholphin.data.model.BaseItem
-import com.github.damontecres.wholphin.data.model.GetItemsFilter
-import com.github.damontecres.wholphin.preferences.UserPreferences
-import com.github.damontecres.wholphin.ui.components.ContextMenu
-import com.github.damontecres.wholphin.ui.components.ContextMenuActions
-import com.github.damontecres.wholphin.ui.components.ContextMenuDialog
+import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.ui.components.BenflixIcon
+import com.github.damontecres.wholphin.ui.components.ConfirmDeleteDialog
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
-import com.github.damontecres.wholphin.ui.components.HeaderUtils
-import com.github.damontecres.wholphin.ui.components.HiddenFocusBox
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.LoadingShape
-import com.github.damontecres.wholphin.ui.components.Optional
+import com.github.damontecres.wholphin.ui.components.rememberLogoUrl
 import com.github.damontecres.wholphin.ui.data.AddPlaylistViewModel
-import com.github.damontecres.wholphin.ui.data.ItemDetailsDialog
-import com.github.damontecres.wholphin.ui.data.ItemDetailsDialogInfo
-import com.github.damontecres.wholphin.ui.data.RowColumn
 import com.github.damontecres.wholphin.ui.data.SortAndDirection
 import com.github.damontecres.wholphin.ui.detail.PlaylistDialog
-import com.github.damontecres.wholphin.ui.main.HomePageHeader
+import com.github.damontecres.wholphin.ui.detail.title.TitleButton
+import com.github.damontecres.wholphin.ui.detail.title.TitleEmpty
+import com.github.damontecres.wholphin.ui.detail.title.TitleGrid
+import com.github.damontecres.wholphin.ui.detail.title.TitleMoreItem
+import com.github.damontecres.wholphin.ui.detail.title.TitleMorePanel
+import com.github.damontecres.wholphin.ui.detail.title.TitleOverview
+import com.github.damontecres.wholphin.ui.detail.title.TitlePage
+import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
+import com.github.damontecres.wholphin.ui.detail.title.TitleTab
+import com.github.damontecres.wholphin.ui.detail.title.TitleTabScope
+import com.github.damontecres.wholphin.ui.discover.RequestPoster
+import com.github.damontecres.wholphin.ui.door.DoorPoster
+import com.github.damontecres.wholphin.ui.door.lengthText
 import com.github.damontecres.wholphin.ui.nav.Destination
-import com.github.damontecres.wholphin.ui.theme.BenflixMotion
-import com.github.damontecres.wholphin.ui.tryRequestFocus
-import com.github.damontecres.wholphin.util.HomeRowLoadingState
-import com.github.damontecres.wholphin.util.LoadingState
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.util.CoverRowMotion
+import com.github.damontecres.wholphin.util.DataLoadingState
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
-import timber.log.Timber
+import org.jellyfin.sdk.model.extensions.ticks
+import java.time.LocalDate
 import java.util.UUID
+import kotlin.time.Duration
 
+/**
+ * A collection's page (full check 2E, Ben 2026-12-21): the same page as a movie's. Play goes on where you are,
+ * the covers stand in release order with no words under them, and movies that aren't here yet keep their own spot.
+ */
 @Composable
 fun CollectionDetails(
-    preferences: UserPreferences,
     itemId: UUID,
     modifier: Modifier = Modifier,
     viewModel: CollectionViewModel =
@@ -75,225 +71,107 @@ fun CollectionDetails(
         ),
     playlistViewModel: AddPlaylistViewModel = hiltViewModel(),
 ) {
-    val context = LocalContext.current
     val state by viewModel.state.collectAsState()
+    val kids by KidsMode.active.collectAsState()
+    var showMore by remember { mutableStateOf(false) }
+    var showPlaylists by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
 
-    // Dialogs
-    var showContextMenu by remember { mutableStateOf<ContextMenu?>(null) }
-    var showPlaylistDialog by remember { mutableStateOf<Optional<UUID>>(Optional.absent()) }
-    val playlistState by playlistViewModel.playlistState.collectAsState()
-    var showViewOptionsDialog by remember { mutableStateOf(false) }
-    var overviewDialog by remember { mutableStateOf<ItemDetailsDialogInfo?>(null) }
-
-    fun contextActionsFor(position: RowColumn?) =
-        ContextMenuActions(
-            navigateTo = viewModel::navigateTo,
-            onClickWatch = { itemId, watched ->
-                viewModel.setWatched(itemId, watched, position)
-            },
-            onClickFavorite = { itemId, favorite ->
-                viewModel.setFavorite(itemId, favorite, position)
-            },
-            onClickAddPlaylist = { itemId ->
-                playlistViewModel.loadPlaylists()
-                showPlaylistDialog.makePresent(itemId)
-            },
-            onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
-            onDeleteItem = { viewModel.deleteItem(it, position) },
-            onShowOverview = { overviewDialog = ItemDetailsDialogInfo(it) },
-            onChooseVersion = { _, _ ->
-                // Not supported on this page
-            },
-            onChooseTracks = { result ->
-                // Not supported on this page
-            },
-            onClearChosenStreams = {
-                // Not supported on this page
-            },
-        )
-
-    // Actions
-    val onClickItem =
-        remember {
-            { _: RowColumn, item: BaseItem -> viewModel.navigateTo(item.destination()) }
-        }
-    val onLongClickItem =
-        remember {
-            { position: RowColumn, item: BaseItem ->
-                showContextMenu =
-                    ContextMenu.ForBaseItem(
-                        fromLongClick = true,
-                        item = item,
-                        chosenStreams = null,
-                        showGoTo = true,
-                        showStreamChoices = false,
-                        canDelete = viewModel.canDelete(item, preferences.appPreferences),
-                        canRemoveContinueWatching = false,
-                        canRemoveNextUp = false,
-                        actions = contextActionsFor(position),
-                    )
-            }
-        }
-    val onSortChange =
-        remember {
-            { sort: SortAndDirection -> viewModel.changeSort(sort) }
-        }
-    val onFilterChange =
-        remember {
-            { filter: GetItemsFilter -> viewModel.changeFilter(filter) }
-        }
-    val onClickPlay = { _: RowColumn, item: BaseItem ->
-        viewModel.play(item)
-    }
     LifecycleResumeEffect(itemId) {
         viewModel.onResumePage()
-
         onPauseOrDispose { }
     }
-    val onClickPlayAll =
-        remember(state.items, state.itemFilter) {
-            { shuffle: Boolean ->
-                // Benflix (Idea Box 31, box sets in story order): Play carries on from where you are,
-                // the half-watched part first, else the first part you haven't seen, else part 1
-                val ordered = state.items.filterNotNull().sortedBy { it.data.premiereDate }
-                val startAt =
-                    if (shuffle) {
-                        0
-                    } else {
-                        ordered
-                            .indexOfFirst { (it.data.userData?.playbackPositionTicks ?: 0L) > 0L }
-                            .takeIf { it >= 0 }
-                            ?: ordered.indexOfFirst { it.data.userData?.played != true }.coerceAtLeast(0)
-                    }
-                val dest =
-                    Destination.PlaybackList(
-                        itemId = itemId,
-                        startIndex = startAt,
-                        shuffle = shuffle,
-                        recursive = true,
-                        // Benflix: Play all goes in release order, oldest first
-                        sortAndDirection = SortAndDirection(ItemSortBy.PREMIERE_DATE, SortOrder.ASCENDING),
-                        filter = state.itemFilter,
-                    )
-                viewModel.navigateTo(dest)
+
+    val collection =
+        when (val s = state.loading) {
+            is DataLoadingState.Error -> {
+                ErrorMessage(s, modifier)
+                return
+            }
+
+            DataLoadingState.Loading, DataLoadingState.Pending -> {
+                LoadingPage(modifier, shape = LoadingShape.TITLE)
+                return
+            }
+
+            is DataLoadingState.Success -> {
+                s.data
             }
         }
-    val onClickViewOptions = remember { { showViewOptionsDialog = true } }
 
-    when (val s = state.loadingState) {
-        is LoadingState.Error -> {
-            ErrorMessage(s, modifier)
-        }
+    CollectionPage(
+        collection = collection,
+        state = state,
+        kids = kids,
+        onOpen = viewModel::navigateTo,
+        onMyList = { viewModel.setFavorite(!collection.favorite) },
+        onMore = { showMore = true },
+        modifier = modifier,
+    )
 
-        LoadingState.Loading,
-        LoadingState.Pending,
-        -> {
-            LoadingPage(modifier, shape = LoadingShape.WALL)
-        }
-
-        LoadingState.Success -> {
-            CollectionDetailsContent(
-                preferences = preferences,
-                state = state,
-                onClickItem = onClickItem,
-                onLongClickItem = onLongClickItem,
-                onSortChange = onSortChange,
-                onClickPlay = onClickPlay,
-                onClickPlayAll = onClickPlayAll,
-                onChangeBackdrop = viewModel::updateBackdrop,
-                onFilterChange = onFilterChange,
-                getPossibleFilterValues = viewModel::getPossibleFilterValues,
-                letterPosition = viewModel::letterPosition,
-                onClickViewOptions = onClickViewOptions,
-                modifier = modifier,
-                overviewOnClick = {
-                    val collection = state.collection!!
-                    overviewDialog = ItemDetailsDialogInfo(collection)
-                },
-                favoriteOnClick =
-                    remember {
-                        {
-                            state.collection?.let {
-                                viewModel.setFavorite(it.id, !it.favorite, null)
-                            }
-                        }
-                    },
-                onConfirmDelete =
-                    remember {
-                        {
-                            state.collection?.let {
-                                viewModel.deleteItem(it, null)
-                            }
-                        }
-                    },
-                canDelete =
-                    remember(
-                        state.collection,
-                        preferences.appPreferences.interfacePreferences.enableMediaManagement,
-                    ) {
-                        state.collection?.let {
-                            viewModel.canDelete(it, preferences.appPreferences)
-                        } ?: false
-                    },
-                moreOnClick = {
-                    showContextMenu =
-                        ContextMenu.ForBaseItem(
-                            fromLongClick = false,
-                            item = state.collection!!,
-                            chosenStreams = null,
-                            showGoTo = false,
-                            showStreamChoices = false,
-                            canDelete =
-                                viewModel.canDelete(
-                                    state.collection!!,
-                                    preferences.appPreferences,
-                                ),
-                            canRemoveContinueWatching = false,
-                            canRemoveNextUp = false,
-                            actions = contextActionsFor(null),
+    if (showMore) {
+        val ask = state.canAsk()
+        TitleMorePanel(
+            title = collection.name.orEmpty(),
+            onDismiss = { showMore = false },
+            items =
+                buildList {
+                    add(
+                        TitleMoreItem(
+                            if (collection.played) "Mark all as not watched" else "Mark all as watched",
+                            BenflixIcon.CHECK,
+                            { viewModel.setWatched(!collection.played) },
+                        ),
+                    )
+                    if (ask.isNotEmpty()) {
+                        add(
+                            TitleMoreItem(
+                                if (ask.size == 1) "Ask for the 1 you don't have" else "Ask for the ${ask.size} you don't have",
+                                BenflixIcon.PLUS,
+                                viewModel::askForMissing,
+                            ),
                         )
+                    }
+                    add(
+                        TitleMoreItem(
+                            "Add to a playlist",
+                            BenflixIcon.PLUS,
+                            {
+                                playlistViewModel.loadPlaylists()
+                                showPlaylists = true
+                            },
+                        ),
+                    )
+                    if (state.canDelete) {
+                        add(TitleMoreItem("Delete this collection", BenflixIcon.TRASH, { showDelete = true }, youOnly = true))
+                    }
                 },
-            )
-        }
-    }
-    if (showViewOptionsDialog) {
-        CollectionViewOptionsDialog(
-            viewOptions = state.viewOptions,
-            onDismissRequest = { showViewOptionsDialog = false },
-            onViewOptionsChange = viewModel::changeViewOptions,
         )
     }
-    overviewDialog?.let { info ->
-        ItemDetailsDialog(
-            info = info,
-            showFilePath =
-                viewModel.serverRepository.currentUserDto
-                    ?.policy
-                    ?.isAdministrator == true,
-            onDismissRequest = { overviewDialog = null },
+    if (showDelete) {
+        ConfirmDeleteDialog(
+            itemTitle = collection.name.orEmpty(),
+            onCancel = { showDelete = false },
+            onConfirm = {
+                showDelete = false
+                viewModel.delete()
+            },
         )
     }
-    showContextMenu?.let { contextMenu ->
-        ContextMenuDialog(
-            onDismissRequest = { showContextMenu = null },
-            getMediaSource = null,
-            contextMenu = contextMenu,
-            preferredSubtitleLanguage = null,
-        )
-    }
-    showPlaylistDialog.compose { itemId ->
+    if (showPlaylists) {
+        val playlistState by playlistViewModel.playlistState.collectAsState()
         PlaylistDialog(
             title = stringResource(R.string.add_to_playlist),
             state = playlistState,
-            onDismissRequest = { showPlaylistDialog.makeAbsent() },
+            onDismissRequest = { showPlaylists = false },
             onClick = {
                 playlistViewModel.addToPlaylist(it.id, itemId)
-                showPlaylistDialog.makeAbsent()
+                showPlaylists = false
             },
             createEnabled = true,
             onCreatePlaylist = {
                 playlistViewModel.createPlaylistAndAddItem(it, itemId)
-                showPlaylistDialog.makeAbsent()
+                showPlaylists = false
             },
             onSearch = playlistViewModel::loadPlaylists,
             elevation = 3.dp,
@@ -302,185 +180,253 @@ fun CollectionDetails(
 }
 
 @Composable
-fun CollectionDetailsContent(
-    preferences: UserPreferences,
+private fun CollectionPage(
+    collection: BaseItem,
     state: CollectionState,
-    onClickItem: (RowColumn, BaseItem) -> Unit,
-    onLongClickItem: (RowColumn, BaseItem) -> Unit,
-    onSortChange: (SortAndDirection) -> Unit,
-    onClickPlay: (RowColumn, BaseItem) -> Unit,
-    onClickPlayAll: (Boolean) -> Unit,
-    onChangeBackdrop: (BaseItem) -> Unit,
-    onFilterChange: (GetItemsFilter) -> Unit,
-    getPossibleFilterValues: suspend (ItemFilterBy<*>) -> List<FilterValueOption>,
-    letterPosition: suspend (Char) -> Int,
-    onClickViewOptions: () -> Unit,
-    overviewOnClick: () -> Unit,
-    favoriteOnClick: () -> Unit,
-    onConfirmDelete: () -> Unit,
-    canDelete: Boolean,
-    moreOnClick: () -> Unit,
-    modifier: Modifier,
+    kids: Boolean,
+    onOpen: (Destination) -> Unit,
+    onMyList: () -> Unit,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var itemsContentHasFocus by rememberSaveable { mutableStateOf(false) }
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    val focusRequester = remember { FocusRequester() }
-    val contentFocusRequester = remember { FocusRequester() }
-
-    var focusedItem by remember { mutableStateOf<BaseItem?>(state.collection) }
-    LaunchedEffect(focusedItem) {
-        focusedItem?.let { onChangeBackdrop.invoke(it) }
-    }
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier,
-    ) {
-        SharedTransitionLayout {
-            AnimatedContent(
-                targetState = itemsContentHasFocus,
-                label = "header_transition",
-            ) { targetState ->
-                if (targetState) {
-                    // Show item header
-                    LaunchedEffect(Unit) {
-                        contentFocusRequester.tryRequestFocus()
-                    }
-                    Column(
-                        Modifier.sharedBounds(
-                            rememberSharedContentState(key = "header"),
-                            animatedVisibilityScope = this@AnimatedContent,
-                            enter = slideInVertically { it / 2 } + fadeIn(BenflixMotion.enter()),
-                            exit = slideOutVertically { it / 2 } + fadeOut(BenflixMotion.exit()),
-                        ),
-                    ) {
-                        // This box exists so that there is something focusable above the item content
-                        // allowing focus to move up to restore the collection's header
-                        HiddenFocusBox {
-                            itemsContentHasFocus = false
-                        }
-                        if (state.viewOptions.cardViewOptions.showDetails) {
-                            HomePageHeader(
-                                item = focusedItem,
-                                showLogo = preferences.appPreferences.interfacePreferences.showLogos,
-                                modifier =
-                                    Modifier
-                                        .padding(
-                                            start = HeaderUtils.startPadding,
-                                            top = HeaderUtils.topPadding,
-                                            bottom = 8.dp,
-                                        ).height(HeaderUtils.height),
+    val items = state.items
+    val next = remember(items) { collectionNext(items) }
+    val buttons =
+        buildList {
+            if (next != null) add(playButton(next, state, onOpen))
+            // Glowfin Kids (K1): just Play, big and round
+            if (kids) return@buildList
+            add(
+                TitleButton(
+                    label = "My List",
+                    icon = if (collection.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
+                    onClick = onMyList,
+                    note = if (collection.favorite) "On your list" else null,
+                ),
+            )
+            if (items.size > 1) {
+                add(
+                    TitleButton(
+                        label = "Shuffle",
+                        icon = BenflixIcon.SHUFFLE,
+                        onClick = {
+                            onOpen(
+                                Destination.PlaybackList(
+                                    itemId = collection.id,
+                                    startIndex = 0,
+                                    shuffle = true,
+                                    recursive = true,
+                                    sortAndDirection = SortAndDirection(ItemSortBy.PREMIERE_DATE, SortOrder.ASCENDING),
+                                ),
                             )
-                        }
+                        },
+                    ),
+                )
+            }
+            add(TitleButton(label = "More", icon = BenflixIcon.MORE, onClick = onMore))
+        }
+    // A collection without a wide picture of its own borrows one from the first of its movies that has one
+    val picture =
+        remember(collection, items) {
+            (listOf(collection) + items).firstOrNull { !it.data.backdropImageTags.isNullOrEmpty() } ?: collection
+        }
+    TitlePage(
+        title = collection.name.orEmpty(),
+        accent = BenflixColors.Movies,
+        picture = TitlePicture.Backdrop(picture),
+        info = remember(state) { collectionInfo(state) },
+        buttons = buttons,
+        tabs =
+            listOf(
+                TitleTab(collectionTabName(items)) { scope ->
+                    if (state.parts.isEmpty()) {
+                        TitleEmpty("Nothing in this collection yet.", scope)
+                    } else {
+                        CollectionCovers(scope, state.parts, onOpen)
                     }
-                } else {
-                    // Show collection header
-                    LaunchedEffect(Unit) {
-                        focusRequester.tryRequestFocus()
-                        focusedItem = state.collection
-                    }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier =
-                            Modifier
-                                .sharedBounds(
-                                    rememberSharedContentState(key = "header"),
-                                    animatedVisibilityScope = this@AnimatedContent,
-                                    enter = slideInVertically { -it / 2 } + fadeIn(BenflixMotion.enter()),
-                                    exit = slideOutVertically { -it / 2 } + fadeOut(BenflixMotion.exit()),
-                                ).padding(bottom = 16.dp)
-                                .fillMaxWidth()
-                                .onFocusChanged {
-                                    if (it.hasFocus) {
-                                        onChangeBackdrop.invoke(state.collection!!)
-                                    }
-                                },
-                    ) {
-                        CollectionDetailsHeader(
-                            collection = state.collection!!,
-                            showLogo = preferences.appPreferences.interfacePreferences.showLogos,
-                            logoImageUrl = state.logoImageUrl,
-                            overviewOnClick = overviewOnClick,
-                            bringIntoViewRequester = bringIntoViewRequester,
-                            modifier =
-                                Modifier
-                                    .padding(
-                                        top = HeaderUtils.topPadding,
-                                        bottom = HeaderUtils.bottomPadding,
-                                    ).height(HeaderUtils.height),
-                        )
-                        CollectionButtons(
-                            state = state,
-                            onSortChange = onSortChange,
-                            onClickPlayAll = onClickPlayAll,
-                            onFilterChange = onFilterChange,
-                            getPossibleFilterValues = getPossibleFilterValues,
-                            onClickViewOptions = onClickViewOptions,
-                            favoriteOnClick = favoriteOnClick,
-                            onConfirmDelete = onConfirmDelete,
-                            canDelete = canDelete,
-                            moreOnClick = moreOnClick,
-                            modifier =
-                                Modifier
-                                    .focusRequester(focusRequester)
-                                    .fillMaxWidth(),
-                        )
-                        // Benflix: movies of this collection that aren't on Benflix yet
-                        MissingFromCollection(
-                            collectionId = state.collection!!.id,
-                            modifier = Modifier.padding(start = HeaderUtils.startPadding),
-                        )
-                    }
+                },
+                TitleTab("About", info = true) { scope ->
+                    TitleOverview(
+                        scope = scope,
+                        title = collection.name.orEmpty(),
+                        story = collection.data.overview,
+                        strip = emptyList(),
+                        details = remember(state) { collectionFacts(state) },
+                    )
+                },
+            ),
+        rating = if (kids) null else collection.data.officialRating,
+        big = kids,
+        rows = true,
+        story = collection.data.overview,
+        logoUrl = rememberLogoUrl(collection),
+        modifier = modifier,
+    )
+}
+
+/** Resume or Play the part you're at. After it, Up next goes on to the next part by itself. */
+private fun playButton(
+    next: BaseItem,
+    state: CollectionState,
+    onOpen: (Destination) -> Unit,
+): TitleButton {
+    // A whole show can't be started from here, its own page knows which episode is next
+    if (next.type == BaseItemKind.SERIES) {
+        return TitleButton(
+            label = "Go to ${shortName(next, state)}",
+            icon = BenflixIcon.ARROW,
+            onClick = { onOpen(next.destination()) },
+        )
+    }
+    val resume = next.playbackPosition
+    val canResume = resume.inWholeSeconds > 30 && !next.played
+    val left =
+        next.data.runTimeTicks
+            ?.ticks
+            ?.minus(resume)
+            ?.takeIf { canResume && it.isPositive() }
+    // The first part (or everything seen already) is just "Play"
+    val name = if (canResume || (!next.played && state.items.any { it.played })) " " + shortName(next, state) else ""
+    return TitleButton(
+        label = (if (canResume) "Resume" else "Play") + name,
+        icon = BenflixIcon.PLAY,
+        onClick = { onOpen(Destination.Playback(next.id, if (canResume) resume.inWholeMilliseconds else 0L)) },
+        note = left?.let { "${lengthText(it)} left" },
+        progress =
+            if (canResume) {
+                next.data.userData
+                    ?.playedPercentage
+                    ?.let { (it / 100.0).toFloat() }
+            } else {
+                null
+            },
+    )
+}
+
+/** The name when it fits on a button, else what comes after its colon ("Embers"), else "part 2" */
+private fun shortName(
+    item: BaseItem,
+    state: CollectionState,
+): String {
+    val name = item.name.orEmpty()
+    listOf(name, name.substringAfterLast(": ", ""))
+        .firstOrNull { it.isNotBlank() && it.length <= MAX_BUTTON_NAME }
+        ?.let { return it }
+    return "part ${state.parts.indexOfFirst { it.item?.id == item.id } + 1}"
+}
+
+/** The covers in release order: one row on TV, three across on phones, and never a name under them */
+@Composable
+private fun CollectionCovers(
+    scope: TitleTabScope,
+    parts: List<CollectionPart>,
+    onOpen: (Destination) -> Unit,
+) {
+    val cover: @Composable (CollectionPart, Dp) -> Unit = { part, width ->
+        val item = part.item
+        val missing = part.missing
+        if (item != null) {
+            DoorPoster(item = item, width = width, showName = false, onClick = { onOpen(item.destination()) })
+        } else if (missing != null) {
+            RequestPoster(
+                item = missing,
+                width = width,
+                showName = false,
+                subtitle = null,
+                cornerNote = if (missing.canAskFor()) "Ask for it" else null,
+                onClick = { onOpen(missing.destination) },
+                onLongClick = {},
+                onFocus = {},
+            )
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = if (scope.wide) 16.dp else 20.dp)) {
+        if (scope.wide) {
+            CoverRowMotion(scope.side) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = scope.side),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(parts, key = { _, part -> part.key }) { _, part -> cover(part, 120.dp) }
                 }
             }
-        }
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .onFocusChanged {
-                        if (it.hasFocus) itemsContentHasFocus = true
-                    }.focusProperties {
-                        up = focusRequester
-                    }.focusRequester(contentFocusRequester),
-        ) {
-            if (state.viewOptions.separateTypes) {
-                CollectionRows(
-                    preferences = preferences,
-                    state = state,
-                    onClickItem = onClickItem,
-                    onLongClickItem = onLongClickItem,
-                    onClickPlay = onClickPlay,
-                    modifier = Modifier.fillMaxSize(),
-                    onFocusPosition = { position ->
-//                        Timber.v("onFocusPosition=%s", position)
-                        focusedItem =
-                            position.let {
-                                val key =
-                                    state.separateItems.keys
-                                        .toList()
-                                        .getOrNull(it.row)
-                                (state.separateItems[key] as? HomeRowLoadingState.Success)?.items?.getOrNull(
-                                    it.column,
-                                )
-                            }
-                    },
-                )
-            } else {
-                CollectionMixedGrid(
-                    preferences = preferences,
-                    state = state,
-                    onClickItem = onClickItem,
-                    onLongClickItem = onLongClickItem,
-                    onClickPlay = onClickPlay,
-                    letterPosition = letterPosition,
-                    modifier = Modifier.fillMaxSize(),
-                    onFocusPosition = {
-                        Timber.v("onFocusPosition=%s", it)
-                        focusedItem = state.items.getOrNull(it.column)
-                    },
-                )
-            }
+        } else {
+            TitleGrid(scope, parts.size) { index, width -> cover(parts[index], width) }
         }
     }
 }
+
+private val CollectionPart.key: String get() = item?.id?.toString() ?: "missing-${missing?.id}"
+
+private fun List<BaseItem>.allAre(kind: BaseItemKind) = isNotEmpty() && all { it.type == kind }
+
+/** What the things in it are called: "movie", "show", or "title" when it's a mix */
+private fun collectionWord(
+    items: List<BaseItem>,
+    count: Int,
+): String {
+    val one =
+        when {
+            items.allAre(BaseItemKind.MOVIE) -> "movie"
+            items.allAre(BaseItemKind.SERIES) -> "show"
+            else -> "title"
+        }
+    return if (count == 1) one else one + "s"
+}
+
+private fun collectionTabName(items: List<BaseItem>): String =
+    when {
+        items.allAre(BaseItemKind.MOVIE) -> "Movies in order"
+        items.allAre(BaseItemKind.SERIES) -> "Shows in order"
+        else -> "In order"
+    }
+
+/** "2000 to 2027" (or just "2019" when they're all from one year) */
+internal fun collectionYears(dates: List<LocalDate?>): String? {
+    val years = dates.mapNotNull { it?.year }
+    val first = years.minOrNull() ?: return null
+    val last = years.max()
+    return if (first == last) "$first" else "$first to $last"
+}
+
+private fun collectionLength(items: List<BaseItem>): String? {
+    if (!items.allAre(BaseItemKind.MOVIE)) return null
+    val all = items.fold(Duration.ZERO) { sum, it -> sum + (it.data.runTimeTicks?.ticks ?: Duration.ZERO) }
+    return if (all.inWholeMinutes > 0) lengthText(all) else null
+}
+
+/** "2000 to 2027 · 4 movies, 3 on Glowfin · 1 watched · 4h 30m" */
+private fun collectionInfo(state: CollectionState): String {
+    val total = state.parts.size
+    val here = state.items.size
+    val watched = state.items.count { it.played }
+    return listOfNotNull(
+        collectionYears(state.parts.map { it.date }),
+        "$total ${collectionWord(state.items, total)}" + if (here < total) ", $here on Glowfin" else "",
+        when (watched) {
+            0 -> null
+            here -> "All watched"
+            else -> "$watched watched"
+        },
+        collectionLength(state.items),
+    ).joinToString(" · ")
+}
+
+private fun collectionFacts(state: CollectionState): List<Pair<String, String>> {
+    val here = state.items.size
+    val notHere = state.missing
+    return buildList {
+        collectionYears(state.parts.map { it.date })?.let { add("Years" to it) }
+        add("On Glowfin" to "$here ${collectionWord(state.items, here)}")
+        add("Watched" to "${state.items.count { it.played }} of $here")
+        collectionLength(state.items)?.let { add("All together" to it) }
+        notHere.names { it.isOut() }?.let { add("Not here yet" to it) }
+        notHere.names { !it.isOut() }?.let { add("Not out yet" to it) }
+    }
+}
+
+private fun List<DiscoverItem>.names(which: (DiscoverItem) -> Boolean): String? =
+    filter(which).mapNotNull { it.title }.takeIf { it.isNotEmpty() }?.joinToString(", ")
+
+/** Longer names would push the other buttons off the line */
+private const val MAX_BUTTON_NAME = 20
