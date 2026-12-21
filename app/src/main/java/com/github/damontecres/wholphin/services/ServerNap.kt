@@ -39,7 +39,11 @@ object ServerNap {
             try {
                 val response = chain.proceed(request)
                 // 502-504 come from a proxy in front of the server when the server itself is down
-                if (response.code !in 502..504) noted(true) else if (isCurrentServer(request.url, serverUrl())) noted(false)
+                if (response.code !in 502..504) {
+                    noted(true)
+                } else if (isCurrentServer(request.url, serverUrl())) {
+                    noted(false)
+                }
                 response
             } catch (ex: IOException) {
                 // Not "unknown host": that usually means this device has no internet at all

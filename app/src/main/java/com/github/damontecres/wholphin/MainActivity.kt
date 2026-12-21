@@ -939,7 +939,9 @@ private fun BoxScope.TopLayers(navigationManager: NavigationManager) {
 @Composable
 private fun SystemBarsMatchPage() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
-    val window = androidx.activity.compose.LocalActivity.current?.window ?: return
+    val window =
+        androidx.activity.compose.LocalActivity.current
+            ?.window ?: return
     val page =
         com.github.damontecres.wholphin.ui.theme.BenflixColors.Tray
             .toArgb()
