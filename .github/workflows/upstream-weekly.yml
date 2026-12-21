@@ -111,6 +111,8 @@ jobs:
         if: steps.check.outputs.ok == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
+          # The Wholphin remote is here too, and gh would talk to that project instead
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           git push origin HEAD:main
@@ -125,6 +127,8 @@ jobs:
         if: steps.look.outputs.go == 'yes' && (steps.merge.outputs.ok == 'no' || steps.check.outputs.ok == 'no')
         env:
           GH_TOKEN: ${{ github.token }}
+          # The Wholphin remote is here too, and gh would talk to that project instead
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.look.outputs.tag }}
           CLASHED: ${{ steps.merge.outputs.ok == 'no' }}
         run: |

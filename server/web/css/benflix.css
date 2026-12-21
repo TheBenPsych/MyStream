@@ -3524,11 +3524,8 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 .me-wt { font-size: 16px; color: var(--ink2); margin: 4px 0 10px; }
 @media (max-width: 700px) { .me-tiles { grid-template-columns: 1fr; } }
 
-/* Box sets in story order (Idea Box 31): the part number on each cover, and parts not here yet greyed */
-.poster .im .partno { position: absolute; left: 8px; top: 8px; z-index: 2; min-width: 28px; height: 28px; padding: 0 8px; border-radius: var(--r-pill);
-  background: rgba(0, 0, 0, .72); color: #fff; font: 600 15px/28px Lexend, sans-serif; text-align: center; }
+/* Collections: parts that aren't here yet are greyed */
 .poster.partgone .im .art, .poster.partgone .im .noart { filter: grayscale(1) brightness(.55); }
-.setline { margin: 0 0 12px; }
 
 /* Actor page (Idea Box 31): two lines of their story under the info line, press to read it all */
 .tp .meta .person-bio { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; flex-basis: 100%;
@@ -4329,3 +4326,58 @@ html.calm:not(.kids) .mcard .im.calmpl b.lw { font-size: var(--fs-1); }
 /* T3: the one big name on a title page and at the top of Home, Movies and Shows is set light (the two rules above
    say 400 now). T2: a film's page says when it would end; there is no room for it at phone size. */
 @media (max-width: 760px) { .tp-ends { display: none; } }
+
+/* ---------- Full check, batch 2 (Ben said Yes 2026-12-21) ---------- */
+/* 2I: an empty tab stays hidden on touch screens too (the 44px rule above brought it back) */
+.tp .tp-tab[hidden] { display: none; }
+/* 2F: a tab with only one row in it doesn't say its own name again */
+.rowx h3:empty { display: none; }
+.tp-calm .tp-pane:not(:has(> .rowx ~ .rowx)):not(:has(> .tp-sub:not(:empty))) > .rowx:first-child > h3 { display: none; }
+/* 2H: names keep the tails of g and y, and a long name gets smaller letters instead of being cut */
+.tp-calm .tp-name .t { line-height: 1.2; padding-bottom: .06em; }
+.tp-calm .tp-name .t.long { font-size: var(--fs-6); -webkit-line-clamp: 4; }
+@media (max-width: 700px) {
+  .tp-calm .tp-name .t.long { font-size: var(--fs-5); -webkit-line-clamp: 5; }
+  .tp .btns:has([data-tpb="5"]) { grid-template-columns: repeat(5, 1fr); }
+  .tp .btns:has([data-tpb="6"]) { grid-template-columns: repeat(3, 1fr); }
+}
+/* 2H: the top is only as tall as its words need, so a whole row of episodes fits under it. The small buttons say
+   what they are underneath, like the TV and phone app, and the time left sits inside Resume. */
+@media (min-width: 701px) {
+  .tp-calm .tp-hero { height: auto; min-height: min(50vh, 560px); display: flex; }
+  .tp-calm .main { position: relative; inset: auto; flex: 1; min-width: 0; }
+  .tp-calm .tp-name:has(.t.long) { max-width: min(760px, 60%); }
+  .tp-calm .btns { gap: 14px; margin-bottom: 20px; }
+  .tp-calm .btns .tp-left { display: inline; font-weight: 400; }
+  .tp-calm .btns .btn.big:not([data-tpb="0"]) { padding: 0 14px; min-width: 56px; justify-content: center; }
+  .tp-calm .btns .btn.big:not([data-tpb="0"]) > span:not(.tp-left) { display: block; position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); font-size: var(--fs-1); font-weight: 400; color: var(--ink2); white-space: nowrap; }
+  .tp-calm .tp-why:empty { display: none; }
+  .tp-calm .tp-tabs { margin-top: 6px; }
+}
+/* 2J: at phone size the filters are one line you can swipe, and genres go two in a row */
+.grid.tiles { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+@media (max-width: 760px) {
+  .grid.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid.tiles .tile2 { height: 84px; padding: 12px; }
+  .gridbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .gridbar::-webkit-scrollbar { display: none; }
+  .gridbar > * { flex: none; }
+  .gridbar .gvoices { display: flex; }
+  html.calm:not(.kids) .gridbar .search-in { width: 136px; }
+  .grid-body ~ .letters, .slim { display: none; }
+}
+/* 2K: covers no longer peek out above the filter bar while you scroll */
+body.scrolled #page:has(> .gridbar) > .top { background: var(--tray); }
+/* 2K: All, Dubbed and Sub only don't open a list, so no arrow */
+html.calm:not(.kids) .gridbar .gvoices .chip::after { content: none; }
+/* 2K: with the side menu open, everything at the top right stays put, not only the clock (it covered Report) */
+body.nav-on.rail-push #page .top .right { transform: translateX(calc(var(--nrail) - var(--nopen))); }
+body.nav-on.rail-push #page .top .right .clock { transform: none; }
+/* 2E: what you can do about a part that isn't here ("Ask for it", "Asked for", "Not out yet") at the bottom of its cover */
+.poster .im .partsay { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 3px 9px; border-radius: var(--r-s); background: rgba(0,0,0,.75); color: #fff; font-size: var(--fs-1); font-weight: 500; }
+.poster .im .partsay.ask { background: #fff; color: #000; }
+.poster.partgone .im { box-shadow: inset 0 0 0 1px var(--line); }
+/* 2E: a title with no story starts its Details on the left instead of alone at the right */
+.tp-calm .tp-ov:has(.tp-ovl > .ov:empty):has(.tp-ovl > .tp-strip:empty) .tp-ovr { grid-column: 1; grid-row: 1; }
+/* 2I: the small button you just tapped keeps light words (they went black on the dark page) */
+@media (max-width: 700px) { .tp-calm .btns .btn.big:not([data-tpb="0"]):is(:hover, :focus-visible) { color: var(--ink); } }

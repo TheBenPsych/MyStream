@@ -605,7 +605,7 @@ B.route(/^\/browse\/anime\/genres$/, async (m, nav) => {
     (f.Tags || []).forEach((t) => tags.add(t));
   }
   if (!B.alive(nav)) return;
-  $("#t").innerHTML = `${names.size ? '<div class="grid-head">Genres</div>' : ""}<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${[...names].sort().map((g) => genreTile(`#/grid/shows?anime=only&genre=${enc(g)}&title=${enc(g)}`, g)).join("") || '<div class="empty">Nothing here yet.</div>'}</div>`;
+  $("#t").innerHTML = `${names.size ? '<div class="grid-head">Genres</div>' : ""}<div class="grid tiles">${[...names].sort().map((g) => genreTile(`#/grid/shows?anime=only&genre=${enc(g)}&title=${enc(g)}`, g)).join("") || '<div class="empty">Nothing here yet.</div>'}</div>`;
   if (tags.size) $("#tags").innerHTML = `<div class="grid-head">Tags</div><div class="tagpills">${[...tags].sort((a, b) => a.localeCompare(b)).map((t) => `<a class="tagpill" href="#/grid/shows?anime=only&tag=${enc(t)}&title=${enc(t)}">${esc(t)}</a>`).join("")}</div>`;
   paintGenreArt(nav, "IncludeItemTypes=Series");
 });
@@ -619,7 +619,7 @@ B.route(/^\/browse\/(movies|shows)\/(genres|studios)$/, async (m, nav) => {
   const r = await B.get(`/${m[2] === "genres" ? "Genres" : "Studios"}?userId=${B.uid()}&IncludeItemTypes=${type}&Recursive=true&SortBy=SortName`);
   if (!B.alive(nav)) return;
   const key = m[2] === "genres" ? "genre" : "studio";
-  $("#t").innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${(r.Items || []).map((g) => genreTile(`#/grid/${m[1]}?${key}=${enc(g.Name)}&title=${enc(g.Name)}`, g.Name)).join("") || '<div class="empty">Nothing here yet.</div>'}</div>`;
+  $("#t").innerHTML = `<div class="grid tiles">${(r.Items || []).map((g) => genreTile(`#/grid/${m[1]}?${key}=${enc(g.Name)}&title=${enc(g.Name)}`, g.Name)).join("") || '<div class="empty">Nothing here yet.</div>'}</div>`;
   if (key === "genre") paintGenreArt(nav, `IncludeItemTypes=${type}`);
 });
 
@@ -665,14 +665,16 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   const voicesOn = st.anime === "only" && type !== "BoxSet";
   if (!voicesOn) st.voices = "all";
   if (B.q("q")) st.text = B.q("q");
-  B.page().innerHTML = B.top(door.name, door.color) + `<div class="wrap" style="padding-bottom:0"><div class="h1${tabH()}">${esc(title)}</div></div>
+  // Full check 2K (Ben 2026-12-21): the Anime grids belong to the Anime page, so that's the name at the top
+  const place = st.anime === "only" && B.q("anime") ? "Anime" : door.name;
+  B.page().innerHTML = B.top(place, door.color) + `<div class="wrap" style="padding-bottom:0"><div class="h1${tabH()}">${esc(title)}</div></div>
     <div class="gridbar" style="--accent:${door.color}">
       <button class="chip on" id="gSort"></button>
       ${type === "BoxSet" ? "" : `<button class="chip ${st.genre ? "on" : ""}" id="gGenre">${esc(st.genre || "Genre")}</button>
       ${B.q("anime") ? "" : `<button class="chip ${st.anime !== "all" ? "on" : ""}" id="gAnime"></button>`}
       ${doorKey === "shows" ? `<button class="chip" id="gWatched"></button>` : ""}`}
       ${voicesOn ? `<span class="gvoices" id="gVoices"><span class="dim">Voices</span>${[["all", "All"], ["dub", "Dubbed"], ["sub", "Sub only"]].map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join("")}</span>` : ""}
-      <input class="search-in" id="gText" placeholder="Search ${esc(door.name.toLowerCase())}" value="${esc(st.text)}">
+      <input class="search-in" id="gText" placeholder="Search ${place === "Anime" ? "anime" : esc(door.name.toLowerCase())}" value="${esc(st.text)}">
       <span class="gcount" id="gCount"></span>
     </div>
     <div class="slim" id="slim">&nbsp;</div>
@@ -681,7 +683,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   // under it goes, so the page stops saying it three times and the filters sit right under the tabs. (tabH() only
   // caught a tab whose link was this exact address, and the All movies tab carries extra words in its link.)
   const litTab = $("#page > .ptabs a.on .lg"), bigName = $("#page > .wrap > .h1");
-  if (litTab && bigName && litTab.textContent.trim().toLowerCase() === title.toLowerCase()) bigName.classList.add("tabh");
+  if (bigName && ((litTab && litTab.textContent.trim().toLowerCase() === title.toLowerCase()) || place.toLowerCase() === title.toLowerCase())) bigName.classList.add("tabh");
   B.wireTop();
   const labels = { all: "Anime: All", only: "Anime only", hide: "Hide anime" };
   const wlabels = { all: "All shows", notstarted: "Not started", watching: "Watching", finished: "Finished" };
@@ -811,7 +813,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       $("#slim").innerHTML = `<b>${esc(it.Name)}</b>${box.length ? " · " + esc(box.join(" · ")) : ""}`;
       return;
     }
-    const bits = [it.ProductionYear, it.RunTimeTicks && it.Type === "Movie" ? B.len(B.minutes(it.RunTimeTicks)) : it.ChildCount ? `${it.ChildCount} seasons` : "", it.Status === "Ended" ? "Ended" : it.Status === "Continuing" ? "Airing" : "", (it.Genres || []).slice(0, 2).join(", "), it.CommunityRating ? `${it.CommunityRating.toFixed(1)} IMDb` : ""].filter(Boolean);
+    const bits = [it.ProductionYear, it.RunTimeTicks && it.Type === "Movie" ? B.len(B.minutes(it.RunTimeTicks)) : it.ChildCount ? B.many(it.ChildCount, "season") : "", it.Status === "Ended" ? "Ended" : it.Status === "Continuing" ? "Airing" : "", (it.Genres || []).slice(0, 2).join(", "), it.CommunityRating ? `${it.CommunityRating.toFixed(1)} IMDb` : ""].filter(Boolean);
     $("#slim").innerHTML = `<b>${esc(it.Name)}</b> · ${esc(bits.join(" · "))}`;
   };
   B.page().addEventListener("mouseover", onPoint);
@@ -841,7 +843,7 @@ B.toggleList = async (it, btn) => {
   const on = !(it.UserData && it.UserData.IsFavorite);
   await B.jf(on ? "POST" : "DELETE", `/UserFavoriteItems/${it.Id}?userId=${B.uid()}`).catch(() => B.jf(on ? "POST" : "DELETE", `/Users/${B.uid()}/FavoriteItems/${it.Id}`));
   it.UserData = Object.assign({}, it.UserData, { IsFavorite: on });
-  if (btn) btn.innerHTML = `${I(on ? "check" : "plus")} My List`;
+  if (btn) btn.innerHTML = `${I(on ? "check" : "plus")} <span>My List</span>`;
   B.toast(on ? "Added to My List." : "Taken off My List.");
 };
 // Ben 2026-11-22: the Rate button shows the choice you just made right away (Liked / Loved / Not for me), instead
@@ -1129,7 +1131,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const resuming = partWay(target);
   const resumeLabel = target ? `${resuming ? "Resume" : "Play"} ${target.ParentIndexNumber === 0 ? String(target.Name || "the movie").slice(0, 28) : `S${target.ParentIndexNumber} E${target.IndexNumber}`}` : "Play";
   const timeLeft = resuming && target.RunTimeTicks ? `${B.len(B.minutes(Math.max(0, target.RunTimeTicks - target.UserData.PlaybackPositionTicks)))} left` : "";
-  const bits = [it.ProductionYear ? (it.Status === "Ended" && it.EndDate ? `${it.ProductionYear}–${new Date(it.EndDate).getFullYear()}` : it.ProductionYear) : "", seasons.filter((s) => s.IndexNumber > 0).length ? `${seasons.filter((s) => s.IndexNumber > 0).length} seasons` : "", it.OfficialRating ? `<span class="rate">${esc(it.OfficialRating)}</span>` : "", it.Status === "Ended" ? "Ended" : it.AirDays && it.AirDays.length ? `New episodes on ${it.AirDays[0]}s` : ""].filter(Boolean);
+  const bits = [it.ProductionYear ? (it.Status === "Ended" && it.EndDate ? `${it.ProductionYear}–${new Date(it.EndDate).getFullYear()}` : it.ProductionYear) : "", seasons.filter((s) => s.IndexNumber > 0).length ? B.many(seasons.filter((s) => s.IndexNumber > 0).length, "season") : "", it.OfficialRating ? `<span class="rate">${esc(it.OfficialRating)}</span>` : "", it.Status === "Ended" ? "Ended" : it.AirDays && it.AirDays.length ? `New episodes on ${it.AirDays[0]}s` : ""].filter(Boolean);
   const creators = (it.People || []).filter((p) => p.Type === "Creator").map((p) => p.Name).slice(0, 2);
   const maker = creators.length ? ["Created by", creators.join(", "), true] : it.Studios && it.Studios.length ? ["Network", it.Studios[0].Name, true] : null;
   const hasTrailer = !!(it.LocalTrailerCount || (it.RemoteTrailers || []).length);
@@ -1158,6 +1160,8 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
       sdMode && target ? B.voicesButton(it.Id, sdMode, sd) : null,
       { label: "Trailer", icon: "trailer", off: hasTrailer ? "" : "No trailer for this one yet", onClick: () => B.trailer(it) },
       { id: "bList", label: "My List", icon: ud.IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
+      // Full check 2G (Ben 2026-12-21): Rate stands on a show's page too, like a movie's (it was hidden in More)
+      B.me.kids ? null : B.rateButton(it),
       { label: "More", icon: "more", id: "bMore" },
     ],
     // Glowfin D1: story + scores up top, then rows: seasons and episodes, Cast and crew, More like this, Ask for similar
@@ -1191,11 +1195,8 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const showQuery = showIds.Tmdb ? `tmdb=${encodeURIComponent(showIds.Tmdb)}&kind=tv` : showIds.Tvdb ? `tvdb=${encodeURIComponent(showIds.Tvdb)}` : "";
   if (calm) B.watchOrderCalm($("#tpWatch"), it.Id, showQuery, nav);
   else B.watchOrder($("#tpWatch"), showQuery, nav, true);
-  loadLoved();
   $("#bMore").onclick = () => B.tpMore(it.Name, [
     { label: ud.Played ? "Mark the whole show as not watched" : "Mark the whole show as watched", icon: "check", onClick: () => B.busy(null, async () => { await B.markWatched(it, !ud.Played); B.render(); return "Done."; }) },
-    // Design check (Ben 2026-11-24): shows your choice (Liked / Loved / Not for me) like the movie page
-    B.me.kids ? null : { label: B.rateLabel(it), icon: "thumb", onClick: () => B.rate(it) },
     // Glowfin app for computers: the season showing now, saved to watch with no connection
     B.offline && B.offline.can() ? { label: "Download this season", icon: "dl", onClick: () => { const on = $("#seasons .chip.on"); B.offline.season(it, on ? on.dataset.season : "", on ? on.textContent.trim() : "").catch((err) => B.toast(B.say(err))); } } : null,
     B.me.kids || !target ? null : { label: `Play S${target.ParentIndexNumber} E${target.IndexNumber} on TV`, icon: "tv", onClick: () => B.playOnTv(target) },
@@ -1219,13 +1220,13 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const spTag = (e) => ({ story: "SPECIAL · STORY", nice: "SPECIAL · EXTRA", skip: "SPECIAL · SKIPPABLE" })[spLabels[e.IndexNumber]] || "SPECIAL";
   const drawEps = () => {
     const now = Date.now();
-    $("#eps").innerHTML = B.row("Episodes", episodes.map((e) => {
+    $("#eps").innerHTML = B.row(calm ? "" : "Episodes", episodes.map((e) => {
       const soon = e.PremiereDate && new Date(e.PremiereDate) > now && e.LocationType === "Virtual";
       const special = e.ParentIndexNumber === 0, movie = B.isMovieSpecial(e);
       // Anime: Canon / Mixed / Filler from Anime Filler List (through Tower)
       const kind = !special && story.filler ? story.filler[`${e.ParentIndexNumber}x${e.IndexNumber}`] : "";
-      const sub = soon ? `Coming ${B.day(e.PremiereDate)}` : [special ? (movie ? "Movie" : "Special") : `E${e.IndexNumber}`, e.RunTimeTicks ? B.len(B.minutes(e.RunTimeTicks)) : "", B.isNew(e) && !(e.UserData || {}).Played ? "New" : "", subOnly(e) ? "Sub only" : ""].filter(Boolean).join(" · ");
-      return B.wideCard(e, { href: `#/play/${e.Id}?resume=1`, title: `${special ? "" : e.IndexNumber + ". "}${e.Name}`, sub, story: true, soon, tag: special ? (movie ? "MOVIE" : spTag(e)) : kind === "filler" ? "FILLER" : kind === "mixed" ? "MIXED" : subOnly(e) ? "SUB ONLY" : "" });
+      const sub = soon ? `Coming ${B.day(e.PremiereDate)}` : [special ? (movie ? "Movie" : "Special") : "", e.RunTimeTicks ? B.len(B.minutes(e.RunTimeTicks)) : "", B.isNew(e) && !(e.UserData || {}).Played ? "New" : "", subOnly(e) ? "Sub only" : ""].filter(Boolean).join(" · ");
+      return B.wideCard(e, { href: `#/play/${e.Id}?resume=1`, title: `${special || e.IndexNumber == null ? "" : `E${e.IndexNumber} · `}${e.Name}`, sub, story: true, soon, tag: special ? (movie ? "MOVIE" : spTag(e)) : kind === "filler" ? "FILLER" : kind === "mixed" ? "MIXED" : subOnly(e) ? "SUB ONLY" : "" });
     }), { id: "epRow" });
     const t = focus && $(`#epRow [data-id="${CSS.escape(focus.Id)}"]`);
     // V2 (Ben 2026-12-14): slide only the rows to your episode and season, never the page. scrollIntoView moved the
@@ -1284,41 +1285,87 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
 });
 
 // ---------- collection page ----------
-// Box sets in story order (Idea Box 31): every part numbered on its cover, oldest first. Parts you don't have yet
-// sit in their spot, greyed, and open their Ask page. Play carries on from where you are.
+// Full check 2E (Ben 2026-12-21): the same calm page as a movie. Play knows which one you're up to, the covers stand in
+// release order with no names under them, and parts you don't have keep their own spot, greyed, with "Ask for it".
 B.route(/^\/collection\/([\w-]+)/, async (m, nav) => {
   const u = B.uid();
-  const [it, kidsRaw] = await Promise.all([B.get(`/Users/${u}/Items/${m[1]}?Fields=${B.FIELDS},ProviderIds`), q(`/Items?userId=${u}&ParentId=${m[1]}&SortBy=PremiereDate,ProductionYear,SortName&Fields=${B.FIELDS},PremiereDate`)]);
+  if (B.savingSpot) await B.savingSpot;
+  const [it, kidsRaw] = await Promise.all([B.get(`/Users/${u}/Items/${m[1]}?Fields=${B.FIELDS},ProviderIds`), q(`/Items?userId=${u}&ParentId=${m[1]}&SortBy=PremiereDate,ProductionYear,SortName&Fields=${B.FIELDS},PremiereDate,ProviderIds,RunTimeTicks`)]);
   if (!B.alive(nav)) return;
-  const kids = kidsRaw.slice().sort((x, y) => (x.PremiereDate || "9999").localeCompare(y.PremiereDate || "9999") || (x.ProductionYear || 0) - (y.ProductionYear || 0));
+  B.items[it.Id] = it;
   const ud = (k) => k.UserData || {};
-  const next = kids.find((k) => ud(k).PlaybackPositionTicks > 0) || kids.find((k) => !ud(k).Played) || kids[0];
-  const nextHref = next ? `#/play/${next.Id}${ud(next).PlaybackPositionTicks > 0 ? "?resume=1" : ""}` : "";
-  const numbered = (html, n) => html.replace('<div class="im">', `<div class="im"><span class="partno">${n}</span>`);
-  const draw = (parts) => parts.map((p, i) => p.jf ? numbered(B.posterCard(p.jf), i + 1)
-    : `<a class="poster partgone" href="${B.me.kids ? "javascript:void 0" : `#/ask/movie/${p.id}`}" title="${esc(p.title)}"><div class="im"><span class="partno">${i + 1}</span>${p.img ? `<img class="art" src="${B.tmdbImg(p.img)}" alt="" loading="lazy">` : `<div class="noart"><span class="nt">${esc(p.title)}</span></div>`}<span class="newp grey">${p.notout ? "Not out yet" : p.asked ? "Asked for" : B.me.kids ? "Not here" : "Ask for it"}</span></div></a>`).join("");
-  B.page().innerHTML = B.top("Movies", DOORS.movies.color) + `<div class="details"><div class="hero" style="background-image:url('${B.backdrop(it, 1920)}');min-height:60vh"><div class="hero-in"><div class="main">
-    <h1 class="t">${esc(it.Name)}</h1><div class="meta"><span id="setCount">${kids.length} movies</span></div><div class="ov">${esc(it.Overview || "")}</div>
-    ${next ? `<div class="btns"><a class="btn white big" href="${nextHref}">${I("play")} ${next === kids[0] && !ud(next).PlaybackPositionTicks && !ud(next).Played ? "Play from the start" : `Play from where you are · ${esc(next.Name)}`}</a><a class="btn" href="#/movie/${next.Id}">${I("info")} About ${esc(next.Name)}</a></div>` : ""}
-    </div></div></div><div class="below wrap"><h3 class="setline">In story order</h3><div class="grid" id="setGrid">${draw(kids.map((k) => ({ jf: k })))}</div></div></div>`;
-  B.wireTop();
+  const dateOf = (k) => (k.PremiereDate || (k.ProductionYear ? k.ProductionYear + "-01-01" : "")).slice(0, 10);
+  const inOrder = (list) => list.sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"));
+  const kids = kidsRaw.slice().sort((x, y) => (dateOf(x) || "9999").localeCompare(dateOf(y) || "9999"));
+  const today = new Date().toISOString().slice(0, 10);
+  const all = (type) => kids.length > 0 && kids.every((k) => k.Type === type);
+  const word = all("Movie") ? "movie" : all("Series") ? "show" : "title";
+  const partWay = (k) => ud(k).PlaybackPositionTicks > 0 && !ud(k).Played;
+  const next = kids.find(partWay) || kids.find((k) => !ud(k).Played) || kids[0];
+  let parts = kids.map((k) => ({ jf: k, date: dateOf(k) }));
+  // A name that is too long for a button: what comes after its colon ("Embers"), else "part 2"
+  const short = (k) => [k.Name || "", (k.Name || "").split(": ").slice(1).pop() || ""].find((n) => n && n.length <= 24) || `part ${kids.indexOf(k) + 1}`;
+  const left = next && partWay(next) && next.RunTimeTicks ? B.len(B.minutes(Math.max(0, next.RunTimeTicks - ud(next).PlaybackPositionTicks))) + " left" : "";
+  // A whole show can't be started from here: its own page knows which episode is next
+  const play = !next ? { label: "Play", icon: "play", off: "Nothing in this collection yet" }
+    : next.Type === "Series" ? { label: `Go to ${short(next)}`, icon: "right", href: `#/show/${next.Id}` }
+    : { label: (partWay(next) ? "Resume" : "Play") + (partWay(next) || (!ud(next).Played && kids.some((k) => ud(k).Played)) ? " " + short(next) : ""), icon: "play", href: `#/play/${next.Id}${partWay(next) ? "?resume=1" : ""}`, note: left, left, pct: partWay(next) ? ud(next).PlayedPercentage || 0 : 0 };
+  const draw = () => parts.map((p) => (p.jf ? B.posterCard(p.jf)
+    : `<a class="poster partgone" ${B.me.kids ? "" : `href="#/ask/movie/${p.id}"`} title="${esc(p.title)}"><div class="im">${p.img ? `<img class="art" src="${B.tmdbImg(p.img)}" alt="" loading="lazy">` : `<div class="noart"><span class="nt">${esc(p.title)}</span></div>`}<span class="partsay${p.notout || p.asked || B.me.kids ? "" : " ask"}">${p.notout ? "Not out yet" : p.asked ? "Asked for" : B.me.kids ? "Not here" : "Ask for it"}</span></div></a>`)).join("");
+  // "2000 to 2027", "4 movies, 3 on Glowfin", "1 watched", "4 h 30 min"
+  const facts = () => {
+    const years = parts.map((p) => +String(p.date || "").slice(0, 4)).filter(Boolean), lo = Math.min(...years), hi = Math.max(...years);
+    const seen = kids.filter((k) => ud(k).Played).length, mins = all("Movie") ? B.minutes(kids.reduce((n, k) => n + (k.RunTimeTicks || 0), 0)) : 0;
+    return [years.length ? (lo === hi ? String(lo) : `${lo} to ${hi}`) : "", B.many(parts.length, word) + (kids.length < parts.length ? `, ${kids.length} on Glowfin` : ""), seen ? (seen === kids.length ? "All watched" : `${seen} watched`) : "", mins ? B.len(mins) : ""].filter(Boolean);
+  };
+  const wide = [it, ...kids].find((k) => (k.BackdropImageTags || []).length) || it;
+  const canAsk = () => parts.filter((p) => !p.jf && !p.asked && !p.notout);
+  const tp = B.titlePage({
+    title: it.Name,
+    color: DOORS.movies.color,
+    logo: B.logoUrl(it),
+    picture: B.backdrop(wide, 1920),
+    info: facts(),
+    buttons: [
+      play,
+      { id: "bList", label: "My List", icon: ud(it).IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
+      { label: "More", icon: "more", onClick: () => {
+        const ask = canAsk(), seen = kids.length > 0 && kids.every((k) => ud(k).Played);
+        B.tpMore(it.Name, [
+          { label: seen ? "Mark all as not watched" : "Mark all as watched", icon: "check", onClick: () => B.busy(null, async () => { for (const k of kids) await B.markWatched(k, !seen); B.render(); return "Done."; }) },
+          ask.length && !B.me.kids ? { label: `Ask for the ${ask.length} you don't have`, icon: "plus", onClick: () => B.busy(null, async () => {
+            let n = 0;
+            for (const p of ask) { try { await B.seerr("/request", "POST", { mediaType: "movie", mediaId: +p.id }); p.asked = true; n++; } catch (e) { /* the rest still go */ } }
+            const g = $("#setGrid"); if (g) g.innerHTML = draw();
+            return n ? `Asked for ${B.many(n, "movie")}.` : "Couldn't ask for those. Try again in a minute.";
+          }) } : null,
+          { label: "Report a problem", icon: "flag", onClick: () => B.report({ id: it.Id, title: it.Name }) },
+        ]);
+      } },
+    ],
+    rows: true,
+    calmTabs: true,
+    story: it.Overview,
+    tabs: [{ name: word === "title" ? "In order" : `${word === "movie" ? "Movies" : "Shows"} in order`, id: "tpSet", keep: true, html: `<div class="grid tp-grid" id="setGrid">${draw() || '<div class="empty">Nothing in this collection yet.</div>'}</div>` }],
+  });
+  const about = () => tp.setStoryExtra(`<section class="rowx"><h3>Details</h3><div class="facts">${[["On Glowfin", B.many(kids.length, word)], ["Watched", `${kids.filter((k) => ud(k).Played).length} of ${kids.length}`], ["Not here yet", parts.filter((p) => !p.jf && !p.notout).map((p) => p.title).join(", ")], ["Not out yet", parts.filter((p) => p.notout).map((p) => p.title).join(", ")]].filter(([, v]) => v).map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join("")}</div></section>`);
+  about();
   // The parts that aren't here yet, from Seerr's copy of the TMDb collection
   const cid = it.ProviderIds && (it.ProviderIds.Tmdb || it.ProviderIds.TmdbCollection);
   if (!cid || !B.seerr) return;
   const set = await B.seerr(`/collection/${cid}`).catch(() => null);
   if (!set || !B.alive(nav)) return;
-  const byTmdb = new Map(kids.map((k) => [String((k.ProviderIds || {}).Tmdb || ""), k]));
-  const today = new Date().toISOString().slice(0, 10);
-  const parts = (set.parts || []).filter((p) => p && p.id).map((p) => {
+  const here = new Set(kids.map((k) => String((k.ProviderIds || {}).Tmdb || "")));
+  const gone = (set.parts || []).filter((p) => p && p.id && !here.has(String(p.id))).map((p) => {
     const st = (p.mediaInfo && p.mediaInfo.status) || 1;
-    return { id: p.id, title: p.title || p.name || "", date: p.releaseDate || "", img: p.posterPath, jf: byTmdb.get(String(p.id)), asked: st >= 2 && st < 5, notout: !p.releaseDate || p.releaseDate > today };
-  }).sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"));
-  // Keep any of ours Seerr doesn't list, in date order
-  kids.forEach((k) => { if (!parts.some((p) => p.jf === k)) parts.push({ jf: k, date: (k.PremiereDate || "").slice(0, 10) }); });
-  parts.sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"));
-  if (parts.length === kids.length) return;
-  const grid = $("#setGrid"); if (grid) grid.innerHTML = draw(parts);
-  const cnt = $("#setCount"); if (cnt) cnt.textContent = `${parts.length} movies · ${kids.length} on Glowfin`;
+    return { id: p.id, title: p.title || p.name || "", date: p.releaseDate || "", img: p.posterPath, st, asked: st === 2 || st === 3, notout: !p.releaseDate || p.releaseDate > today };
+  // (4 and 5 are on Glowfin already, only not in this collection)
+  }).filter((p) => p.st !== 4 && p.st !== 5);
+  if (!gone.length) return;
+  parts = inOrder(parts.concat(gone));
+  const grid = $("#setGrid"); if (grid) grid.innerHTML = draw();
+  const meta = $(".details.tp .meta"); if (meta) meta.innerHTML = facts().map((x) => `<span>${esc(x)}</span>`).join("");
+  about();
 });
 
 // ---------- person page: photo, name and story on top, then their movies and shows ----------
