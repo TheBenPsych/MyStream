@@ -19,6 +19,18 @@ class BooksTopNoCoverTest {
         assertTrue("The Books top on TV must not turn its cover on", !page.contains("showCover = true"))
     }
 
+    /** Requests > Music, Books and Your asks have the same kind of top, and showed the same second copy until 2026-12-21 */
+    @Test
+    fun requestsTopsHaveNoCover() {
+        val page = file("app/src/main/java/com/github/damontecres/wholphin/ui/discover/RequestCoverRows.kt").readText()
+        assertTrue("The Requests tops on TV must keep showCover = false", page.contains("showCover = false"))
+        val css = file("server/web/css/benflix.css").readText()
+        assertTrue(
+            "benflix.css must hide the Requests top cover",
+            css.contains(".mtop.rqctop .art, .mtop.rqctop.tall .art { display: none !important; }"),
+        )
+    }
+
     @Test
     fun browserBooksTopHasNoCover() {
         val css = file("server/web/css/benflix.css").readText()

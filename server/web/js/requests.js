@@ -124,7 +124,7 @@ const isAnime = (r) => (r.genreIds || []).includes(16) && (r.originalLanguage ==
 B.rqStatus = (r) => {
   const st = r.mediaInfo ? r.mediaInfo.status : 1;
   const d = r.releaseDate || r.firstAirDate || "", today = new Date().toISOString().slice(0, 10);
-  const out = d && d.slice(0, 10) > today ? new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" }) : "";
+  const out = d && d.slice(0, 10) > today ? new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: Date.parse(d.slice(0, 10)) - Date.now() < 300 * 864e5 ? undefined : "numeric" }) : "";
   if (r._missing) return { k: "bad", w: "Missing episodes", dot: true };
   if (r._newSeason && st !== 2 && st !== 3) return { k: "nyet", w: r._newSeason, dot: false };
   if (st === 5 || (st !== 2 && st !== 3 && libTmdb.has(r.mediaType + ":" + r.id))) return { k: "here", w: "On Glowfin", dot: true };
@@ -364,7 +364,7 @@ B.askPanel = async (type, id, opts) => {
       });
       // Ben 2026-11-22: an anime show? Offer its canon and mixed movies too (they go into the show's Specials)
       if (type === "tv" && B.story) setTimeout(() => B.story.offerMovies(id, t), 400);
-      return forWho ? `Asked for ${t} for ${forWho.name}. It's on their list, and they're told when it's ready.` : `Asked for ${t}. It shows in Your requests as Asked.`;
+      return forWho ? `Asked for ${t} for ${forWho.name}. It's on their list, and they're told when it's ready.` : `Asked for ${t}. You can follow it in ${B.me.admin ? "Manage" : "Your asks"}.`;
     });
     p.addEventListener("click", (e) => {
       if (e.target.closest("[data-moreinfo]")) { B.closeAll(); return; }
@@ -501,6 +501,9 @@ B.route(/^\/requests/, async (m, nav) => {
     </nav>${canFilter || tab === "anime" || tab === "manga" ? B.doorTop() : tab === "music" || tab === "books" || (tab === "yours" && !B.me.admin) ? B.rqCoverTop(tab !== "music") : ""}
     <div class="rows" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
+  // The tab you're on is always in view (on a phone Manage, or Your asks, sat off the side of the screen)
+  const line = $(".rqline"), onTab = $(".rqline .on");
+  if (line && onTab && line.scrollWidth > line.clientWidth) line.scrollLeft = onTab.offsetLeft - line.offsetLeft - (line.clientWidth - onTab.offsetWidth) / 2;
   // Find it or ask for it: typing in the box on any tab opens the one Requests search (movies, shows, anime, music,
   // books and manga together), instead of a different search on each tab
   $("#rq").addEventListener("input", (e) => {
@@ -527,6 +530,8 @@ B.route(/^\/requests/, async (m, nav) => {
   if (tab === "yours") return B.yoursTab(nav).catch(tabFail);
   const me = await B.seerrMe();
   if (!B.alive(nav)) return;
+  // Full check 4H: no answer is not the same as "not turned on for you"
+  if (!me) return tabFail(new Error("Requests didn't answer."));
   if (!me || !me.active || !me.userFound) {
     // Polish round 4 L2: Live TV's shape, and the describing top's loading bars no longer stay on screen for good
     $$("#doorTop, .rqctop").forEach((x) => { x.hidden = true; });
@@ -892,7 +897,7 @@ B.seerrLine = (r, answer) => {
 // ---------- Your requests: every kind (movies, shows, songs, albums, books), grouped by status ----------
 B.yoursTab = async (nav) => {
   const rows = $("#rows");
-  $("#rq").style.display = "none";
+  $(".rqsearch").hidden = true; // (only the box went away before, and its magnifier stayed behind)
   if (B.me.admin) return B.manageTab(nav);
   // Glowfin new look (Ben approved 2026-11-22): family members see Your asks as rows of covers, each with its dot,
   // and the top says where it stands (waiting for Ben, on its way, here, or Ben said no with his reason)
@@ -1308,7 +1313,7 @@ B.rqPillsRow = (title, pills) => `<section class="rowx"><h3>${esc(title)}</h3><d
 // too; their song and album asks wait for Ben's Approve before anything downloads.
 B.musicTab = async (nav) => {
   const admin = B.me.admin;
-  $("#rq").placeholder = "Search any song, album or artist";
+  $("#rq").placeholder = "Songs, albums, artists";
   const rows = $("#rows");
   rows.innerHTML = `<div id="mfound"></div><div id="msplit">${B.spinner("rows")}</div>`;
   let searching = false, tidyFolder = null, disc = null, st = null, picked = B.q("mlist") || null, described = null;
@@ -1496,7 +1501,7 @@ B.musicTab = async (nav) => {
     if (q.trim().length >= 2) search(q);
     loadStatus();
     drawDiscover(true);
-    return admin ? `Asked for ${name}. It shows in Your requests as Asked.` : `Asked Ben for ${name}. He says yes before it downloads.`;
+    return admin ? `Asked for ${name}. You can follow it in Manage.` : `Asked Ben for ${name}. He says yes before it downloads.`;
   };
   // One click handler for the whole page and its side panels
   const onClick = (e) => {
@@ -1826,6 +1831,14 @@ B.animeRequests = (nav, getLists, openList) => {
     const withCap = caption ? html.replace(/<small>[^<]*<\/small>/, `<small>${esc(caption)}</small>`) : html;
     return rank ? `<div class="top10">${B.t10num(rank)}${withCap}</div>` : withCap;
   };
+  // One message for all the rows that didn't come: the same words and Try again used to stand there ten times
+  const rowFail = (box, key, title, words) => {
+    if (!box.isConnected) return;
+    if (key === "season" && !described) { const top = $("#doorTop"); if (top) top.hidden = true; }
+    const said = $("#rows .anfail");
+    if (said) { box.innerHTML = ""; $("h3", said).textContent = "Some rows didn't load"; return; }
+    box.innerHTML = `<section class="rowx anfail"><h3>${esc(title)}</h3><div class="wrap empty"><p>${esc(words)}</p><button class="btn small" data-an-retry>Try again</button></div></section>`;
+  };
   const rowBox = (key) => `<div id="anr-${key}">${""}</div>`;
   const fillRow = async (key, a, title, note, opts) => {
     opts = opts || {};
@@ -1834,7 +1847,7 @@ B.animeRequests = (nav, getLists, openList) => {
     box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3>${B.spinner()}</section>`;
     let items;
     try { items = await load(a); } catch (e) {
-      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${esc(title)}</h3><div class="wrap empty">${esc(e && e.tower ? e.message : `These didn't load. ${a.src || "AniList"} may be busy.`)} <button class="btn small" data-an-retry>Try again</button></div></section>`;
+      rowFail(box, key, title, e && e.tower ? e.message : `These didn't load. ${a.src || "AniList"} may be busy.`);
       return;
     }
     if (!B.alive(nav) || !box.isConnected) return;
@@ -1861,7 +1874,7 @@ B.animeRequests = (nav, getLists, openList) => {
     box.innerHTML = `<section class="rowx"><h3>${title}</h3>${B.spinner()}</section>`;
     let all;
     try { all = await week(); } catch (e) {
-      if (box.isConnected) box.innerHTML = `<section class="rowx"><h3>${title}</h3><div class="wrap empty">${esc(e && e.tower ? e.message : "The calendar didn't load. AniList may be busy.")} <button class="btn small" data-an-retry>Try again</button></div></section>`;
+      rowFail(box, "week", title, e && e.tower ? e.message : "The calendar didn't load. AniList may be busy.");
       return;
     }
     if (!B.alive(nav) || !box.isConnected) return;
@@ -2006,6 +2019,7 @@ B.animeRequests = (nav, getLists, openList) => {
     if (t.closest("[data-an-tags]")) return openTags();
     if (t.closest("[data-an-retry]")) {
       Object.keys(B.cache).filter((k) => k.startsWith("anime-")).forEach((k) => { delete B.cache[k]; });
+      const top = $("#doorTop"); if (top) top.hidden = false;
       draw();
     }
   };

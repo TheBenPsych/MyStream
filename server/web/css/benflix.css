@@ -4473,3 +4473,50 @@ body:has(.player.ui) #toast { bottom: calc(var(--pctl, 110px) + 12px); }
   .player:not(.endscr) .upnext .row { flex-wrap: nowrap; }
   .player:not(.endscr) .upnext .endwords > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ---------- Full check, batch 4: Search and Requests (2026-12-21) ---------- */
+/* 4A: something marked hidden is hidden, whatever its own rule says. A class with its own display beat it again and again:
+   picking Movies or Ask for it in Search changed nothing, empty tabs showed, a lone magnifier stayed on Your asks. */
+[hidden] { display: none !important; }
+/* A finger has no "pointing at": the row you touched stayed lit up white behind its covers */
+@media (hover: none) { html.calm:not(.kids) .srch .rowx.srow:hover { background: none; color: inherit; } }
+html.touch.calm:not(.kids) .srch .rowx.srow:hover { background: none; color: inherit; }
+/* 4C: less empty space between the box and the results, and what wasn't found is said under the rows, not above them */
+.srch .schips:empty, .srch .bestline:empty { display: none; }
+.srch .sx-nothing { padding-top: 6px; padding-bottom: 24px; }
+.srch .sx-empty { padding-top: 24px; }
+@media (max-width: 700px) {
+  .srch .sx-top { padding-bottom: 6px; }
+  .srch #doorTop ~ .rows { padding-top: 8px; }
+  .srch .sx-div { display: none !important; }
+}
+/* 4D: Browse genres and moods lines up with its heading, two pictures side by side on a phone */
+.srch .sx-blinks { padding: 0 var(--gutter); }
+.srch .grid.sx-genres { padding-left: var(--gutter); padding-right: var(--gutter); }
+@media (max-width: 700px) { .srch .grid.sx-genres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 4F: no second copy of the cover on the right (Ben, 2026-12-14, about Books), so the rows start higher */
+.mtop.rqctop .art, .mtop.rqctop.tall .art { display: none !important; }
+.mtop.rqctop, .mtop.rqctop.tall { min-height: 0 !important; height: 190px !important; }
+/* 4G: Manage wears the same charcoal as everything else, and the row you're on is a plain lighter one (it was navy) */
+html.calm:not(.kids) .mg-list .item { background: var(--pg2); border: 0; box-shadow: none; }
+html.calm:not(.kids) .mg-list .item:hover, html.calm:not(.kids) .mg-list .item.on, html.calm:not(.kids) .mg-list .item:focus-within { background: var(--pg3); border: 0; box-shadow: none; }
+html.calm:not(.kids) .mg-tile { background: var(--pg2); border-color: transparent; }
+html.calm:not(.kids) .mg-tile:hover { background: var(--pg3); }
+html.calm:not(.kids) .mg-tile.on { background: #fff; }
+html.calm:not(.kids) .mg-tile.on small { color: #444; }
+html.calm:not(.kids) .btn.mg-no { border: 0; background: var(--pg3); color: var(--ink); }
+html.calm:not(.kids) .mg-list .item .btn.small:not(.white) { background: var(--raise); }
+html.calm:not(.kids) .btn.mg-no:hover, html.calm:not(.kids) .btn.mg-no:focus-visible { background: #fff; color: #000; }
+/* 4M: a button that can't be used now (no trailer) stays quiet grey. On a phone it was black words in an empty ring */
+html:not(.kids) .tp .btns .btn.off, html:not(.kids) .tp .btns .btn.off:hover, html:not(.kids) .tp .btns .btn.off:focus-visible { background: none; border-color: transparent; box-shadow: none; outline: 0; color: var(--ink); }
+.anfail .empty { padding-top: 4px; }
+.anfail .empty p { margin: 0 0 12px; }
+/* 4I: the ask panel's season choices have space between their lines */
+.side .acts .chip { margin: 0; }
+.side .acts:has(.chip) { gap: 8px; }
+/* 4D: the pills and the loading shapes on Requests start on the same line as the headings above them */
+.row.rqpillrow { padding-left: var(--gutter); padding-right: var(--gutter); }
+#rows .sk-row { padding-left: var(--gutter); }
+#rows .wrap .sk-row { padding-left: 0; }
+@media (min-width: 701px) { .mtop.rqctop { margin-left: var(--gutter); margin-right: var(--gutter); } }
+html:not(.kids) .tp .btns .btn.off .i { color: inherit; stroke: currentColor; background: none; }

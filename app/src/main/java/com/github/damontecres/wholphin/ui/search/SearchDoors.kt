@@ -392,8 +392,16 @@ fun SearchDoorResults(
                             (owned + close)
                                 .sortedWith(compareBy<ResultLine>({ bestRank(it, query) }, { bestYear(it) }))
                                 .take(BEST_MAX)
-                        // Only worth its own row when there are several (one match is already first in its row)
-                        if (owned.isEmpty() || mixed.size < 2) emptyList() else mixed
+                        // Only worth its own row when there are several (one match is already first in its row), and when
+                        // they aren't all one kind: that kind's own row says the same thing right under it (full check 4B)
+                        val kinds =
+                            mixed
+                                .map { line ->
+                                    (line as? ResultLine.Item)?.item?.let { item ->
+                                        if (library[SearchDoor.ANIME].orEmpty().any { it.id == item.id }) "anime" else item.type
+                                    }
+                                }.distinct()
+                        if (owned.isEmpty() || mixed.size < 2 || kinds.size < 2) emptyList() else mixed
                     }
 
                     SearchDoor.GAMES -> {
@@ -546,7 +554,6 @@ fun SearchDoorResults(
             meant != null,
             plainWords != null,
             askOnly && kind == null,
-            !askOnly && kind == null && empty.isNotEmpty() && shown.isNotEmpty(),
         ).count { it }
     androidx.compose.runtime.LaunchedEffect(restoreRow) {
         if (restoreRow > 0) listState.scrollToItem(headers + restoreRow)
@@ -636,7 +643,21 @@ fun SearchDoorResults(
                 )
             }
         }
-        // Rows with nothing take one small line instead of a whole row
+        items(shown, key = { it.name }) { door ->
+            SearchRow(
+                door = door,
+                lines = lines[door].orEmpty(),
+                isTv = isTv,
+                onOpen = open,
+                onMore = more,
+                onSeeAll = { seeAll = door },
+                firstFocus = if (door == firstDoor) focusRequester else null,
+                onFocusLine = { onFocusResult(focusOf(it)) },
+                restoreKey = restoreKey,
+                onRestored = onRestored,
+            )
+        }
+        // Rows with nothing take one small line instead of a whole row, under what was found (full check 4C: it used to come first)
         if (!askOnly && kind == null && empty.isNotEmpty() && shown.isNotEmpty()) {
             item(key = "nothing") {
                 Text(
@@ -653,20 +674,6 @@ fun SearchDoorResults(
                     modifier = Modifier.padding(start = edge(isTv), end = 16.dp),
                 )
             }
-        }
-        items(shown, key = { it.name }) { door ->
-            SearchRow(
-                door = door,
-                lines = lines[door].orEmpty(),
-                isTv = isTv,
-                onOpen = open,
-                onMore = more,
-                onSeeAll = { seeAll = door },
-                firstFocus = if (door == firstDoor) focusRequester else null,
-                onFocusLine = { onFocusResult(focusOf(it)) },
-                restoreKey = restoreKey,
-                onRestored = onRestored,
-            )
         }
     }
 }

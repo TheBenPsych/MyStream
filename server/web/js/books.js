@@ -791,7 +791,11 @@
         if (panel) { B.closeAll(); openList(which); }
       });
     };
-    api("GET", "manga/discover").then((x) => { d = x && typeof x === "object" ? x : {}; if (B.alive(nav)) draw(); }).catch((e) => { if (B.alive(nav)) $("#msplit").innerHTML = `<div class="wrap note">Couldn't load the manga lists. ${esc(B.say(e))}</div>`; });
+    api("GET", "manga/discover").then((x) => { d = x && typeof x === "object" ? x : {}; if (B.alive(nav)) draw(); }).catch((e) => {
+      if (!B.alive(nav)) return;
+      const top = $("#doorTop"); if (top) top.hidden = true; // (its loading shapes used to stay for good)
+      $("#msplit").innerHTML = B.loadFail(e, "The manga lists didn't load");
+    });
     if (input.value.trim()) search(input.value);
     await lists();
   };

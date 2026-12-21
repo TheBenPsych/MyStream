@@ -453,7 +453,7 @@ private fun booksTopHeight(
     }
 
 /** Calm U7: the short top's words (name box, author, facts, progress line) + 2 lines about the book (Ben 2026-12-14) */
-private val CALM_TOP_WORDS = 184.dp
+internal val CALM_TOP_WORDS = 184.dp
 
 /** Calm U7: Keep going books are 150 wide on TV (as big as the room under the short top allows) */
 private val CALM_BOOK_WIDTH = 150.dp

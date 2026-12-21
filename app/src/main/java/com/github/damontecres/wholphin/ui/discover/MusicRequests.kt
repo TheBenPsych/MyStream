@@ -248,7 +248,7 @@ class MusicRequestsViewModel
                 safely { music.ask(kind, id) }?.let {
                     note.value =
                         if (isAdmin) {
-                            "Asked for $name. It shows under Your requests."
+                            "Asked for $name. You can follow it on the last tab here."
                         } else {
                             "Asked Ben for $name. He says yes before it downloads."
                         }
@@ -740,7 +740,7 @@ private fun MusicShelfContent(
         }
     if (!isTv && query.trim().length >= 2) {
         Column(Modifier.fillMaxSize().padding(top = top)) {
-            RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any song, album or artist")
+            RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Songs, albums, artists")
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp),
@@ -764,7 +764,7 @@ private fun MusicShelfContent(
                 else -> "Loading what's popular…"
             },
         above = {
-            if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any song, album or artist")
+            if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Songs, albums, artists")
             note?.let { NoteLine(it) }
             problem?.let { WarningLine(it) }
             if (admin) s?.problems?.forEach { line -> WarningLine(line) }
