@@ -116,7 +116,8 @@ jobs:
           git push origin HEAD:main
           # A push made by this workflow doesn't start other workflows by itself
           gh workflow run main.yml --ref main
-          gh issue list --label upstream-update --state open --json number --jq '.[].number' | while read -r n; do
+          gh issue list --state open --limit 200 --json number,title \
+            --jq '.[] | select(.title | startswith("Weekly Wholphin update needs a hand")) | .number' | while read -r n; do
             gh issue close "$n" --comment "Wholphin ${{ steps.look.outputs.tag }} is in Glowfin now." || true
           done
 
@@ -128,7 +129,8 @@ jobs:
           CLASHED: ${{ steps.merge.outputs.ok == 'no' }}
         run: |
           set -uo pipefail
-          gh label create upstream-update --color 1d76db --description "The weekly Wholphin update needs a hand" 2>/dev/null || true
+          # Without the label the note is still made: a missing label used to stop it without anyone noticing
+          gh label create upstream-update --color 1d76db --description "The weekly Wholphin update needs a hand" --force || true
           {
             echo "The weekly robot couldn't bring Wholphin $TAG into Glowfin by itself, so main was left as it was."
             echo
@@ -146,9 +148,17 @@ jobs:
             echo
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > body.md
-          n="$(gh issue list --label upstream-update --state open --json number --jq '.[0].number' || true)"
-          if [ -n "$n" ]; then
-            gh issue comment "$n" --body-file body.md
+          title="Weekly Wholphin update needs a hand"
+          find='[.[] | select(.title | startswith("Weekly Wholphin update needs a hand"))][0]'
+          open="$(gh issue list --state open --limit 200 --json number,title --jq "$find | select(. != null) | \"\(.number) \(.title)\"")"
+          n="${open%% *}"
+          if [ -z "$n" ]; then
+            gh issue create --title "$title ($TAG)" --label upstream-update --body-file body.md ||
+              gh issue create --title "$title ($TAG)" --body-file body.md
+          elif [[ "$open" == *"($TAG)" ]]; then
+            # This runs after every change to main, so one note per version is enough
+            echo "Issue $n already asks about $TAG"
           else
-            gh issue create --title "Weekly Wholphin update needs a hand ($TAG)" --label upstream-update --body-file body.md
+            gh issue comment "$n" --body-file body.md
+            gh issue edit "$n" --title "$title ($TAG)"
           fi

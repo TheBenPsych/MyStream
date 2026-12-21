@@ -804,7 +804,7 @@ internal fun SignInButton(
     onClick: () -> Unit,
 ) {
     if (GlowfinTheme.calm) {
-        CalmButton(label, modifier, white, big, enabled, icon, onClick)
+        CalmButton(label, modifier, white, big, enabled, icon, onClick = onClick)
         return
     }
     val shape = BenflixShapes.Card

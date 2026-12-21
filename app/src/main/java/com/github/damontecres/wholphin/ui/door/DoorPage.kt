@@ -756,10 +756,11 @@ internal fun DoorRow(
                         layout(placeable.width, (placeable.height - room.roundToPx()).coerceAtLeast(0)) { placeable.place(0, 0) }
                     }.then(
                         if (dim != null) {
-                            // One dark layer over the whole row, not a filter on every poster (cheap on the TCL)
+                            // One layer over the whole row, not a filter on every poster (cheap on the TCL). It's the page's
+                            // own colour, so only the posters go darker. Black showed as a box around them (full check 1D)
                             Modifier.drawWithContent {
                                 drawContent()
-                                if (dim()) drawRect(Color.Black.copy(alpha = DIM_POSTERS))
+                                if (dim()) drawRect(BenflixColors.Tray.copy(alpha = DIM_POSTERS))
                             }
                         } else {
                             Modifier

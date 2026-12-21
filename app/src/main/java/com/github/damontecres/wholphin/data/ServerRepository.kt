@@ -297,6 +297,22 @@ class ServerRepository
             return withContext(ioDispatcher) { ServerAddressBook.serverIdAt(found.url) == found.id }
         }
 
+        /**
+         * The server this device used last, at an address that answers, or null when it doesn't answer (or there is
+         * none). For the "taking a nap" screen when the app opened on Who's watching, where nobody is signed in yet.
+         */
+        suspend fun savedServerAwake(): JellyfinServer? {
+            val server = (getMostRecentServer() as? RestoredSession.ServerOnly)?.server ?: return null
+            return withContext(ioDispatcher) { server.takeIf { ServerAddressBook.serverIdAt(it.url) == it.id } }
+        }
+
+        private fun savedServerUrl(): String? =
+            when (val saved = mostRecentServerProvider.get()) {
+                MostRecentServer.None -> null
+                is MostRecentServer.Server -> saved.serverUrl
+                is MostRecentServer.ServerAndUser -> saved.serverUrl
+            }
+
         private var networkCheck: kotlinx.coroutines.Job? = null
 
         /**
@@ -475,6 +491,7 @@ class ServerRepository
 
         init {
             watchNetwork()
+            com.github.damontecres.wholphin.services.ServerNap.serverUrl = { apiClient.baseUrl ?: savedServerUrl() }
             // Benflix: the server stopped answering (the "taking a nap" screen)? Maybe it's just the address: look
             // for it at every other known address straight away, instead of retrying the same one forever.
             backgroundScope.launch {

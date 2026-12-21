@@ -221,6 +221,14 @@ html.calm #intro .logo { transition: opacity var(--t-slow) ease; }
 .modal h3 { margin: 0 0 8px; font-size: var(--fs-4); }
 .modal p { margin: 0 0 18px; color: var(--ink2); }
 .modal .acts { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+/* The parent PIN when leaving Kids (start.js B.askPin) */
+.modal.pinpad { width: min(360px, calc(100vw - 32px)); text-align: center; max-height: calc(100vh - 16px); overflow-y: auto; }
+.pinpad p { margin-bottom: 10px; }
+.pinpad .dots { min-height: 28px; font-size: var(--fs-3); letter-spacing: .04em; margin-bottom: 12px; }
+.pinpad .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pinpad .arrows { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 16px; }
+.pinpad .btn { justify-content: center; min-height: 46px; padding: 8px; }
+.pinpad .stay { width: 100%; }
 .side { position: fixed; z-index: 81; right: 0; top: 0; bottom: 0; width: min(480px, 100vw); background: var(--pg2); border-left: 1px solid var(--line); padding: 28px; overflow-y: auto; animation: slidein .18s ease; }
 @keyframes slidein { from { transform: translateX(40px); opacity: 0; } }
 .side h3 { margin: 0 0 6px; font-size: var(--fs-5); }
@@ -261,7 +269,7 @@ html.calm #intro .logo { transition: opacity var(--t-slow) ease; }
 #doorTop ~ .rows .rowx h3 { text-shadow: 0 1px 8px rgba(0,0,0,.6); }
 /* Locked top area (Wholphin style): the page itself doesn't scroll, the rows scroll under the top area and snap row by row */
 body.locked-top { overflow: hidden; }
-#doorTop ~ .rows { overflow-y: auto; overscroll-behavior: contain; margin-left: -8px; padding-left: 8px; scroll-snap-type: y proximity; scrollbar-width: none; padding-top: 6px; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px); mask-image: linear-gradient(180deg, transparent 0, #000 14px); }
+#doorTop ~ .rows { overflow-y: auto; overscroll-behavior: contain; margin-left: -8px; padding-left: 8px; scroll-snap-type: y proximity; scroll-padding-top: 14px; scrollbar-width: none; padding-top: 6px; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px); mask-image: linear-gradient(180deg, transparent 0, #000 14px); }
 #doorTop ~ .rows::-webkit-scrollbar { display: none; }
 #doorTop ~ .rows .rowx { scroll-snap-align: start; }
 /* Ben 2026-11-18: rows stop just after the last one (no big blank area below); room for the music bar when it shows */
