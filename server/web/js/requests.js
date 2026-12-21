@@ -42,7 +42,9 @@ B.seerrSearch = async (text) => {
 };
 const tmdbImg = (p, w) => (p ? `https://image.tmdb.org/t/p/${w || "w342"}${p}` : "");
 B.tmdbImg = tmdbImg;
-B.seerrMe = () => B.cached("seerr-me", 600000, () => seerr("/user-status").catch(() => null));
+// Full check 4H: one missed answer (Tower busy, or just waking up) used to be kept for 10 minutes, and all that time Requests
+// said asking wasn't turned on and Your asks was empty. Only a real answer is kept now.
+B.seerrMe = () => B.cached("seerr-me", 600000, () => seerr("/user-status")).catch(() => null);
 // Benflix (Ben, 2026-11-16): what's really on Benflix, straight from Jellyfin ("movie:123" / "tv:456" -> Jellyfin id),
 // because Seerr's own "available" often runs behind. A show that's here but missing aired episodes gets
 // r._missing = true and shows again, tagged "Missing episodes".
@@ -636,7 +638,7 @@ B.route(/^\/requests/, async (m, nav) => {
       } else if (g) {
         const id = +g.dataset.rqgenre;
         genre = id ? GENRES.find((x) => x[1] === id) : null;
-        loadWalls();
+        loadWalls().catch(tabFail);
       } else return;
       p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button>` + draw();
     });
@@ -665,6 +667,7 @@ B.route(/^\/requests/, async (m, nav) => {
         : [pg(`/discover/${kindPath}`, [1, 2, 3, 4, 5, 6]), pg(`/discover/${kindPath}/upcoming`, [1, 2, 3])];
     const got = await Promise.all(groups.map((g) => Promise.all(g)).concat([B.libTmdb()]));
     if (!B.alive(nav)) return;
+    if (groups.every((g, i) => got[i].every((x) => !x))) throw new Error("Requests didn't answer.");
     const mt = tab === "movies" ? "movie" : "tv";
     const kindOk = (x) => (tab === "anime" ? x.originalLanguage === "ja" : !isAnime(x));
     const seen = new Set();
@@ -936,6 +939,7 @@ B.yoursTab = async (nav) => {
     const first = $("#rows [data-id]");
     if (first && described) described(B.items[first.dataset.id]);
   };
+  let drawn = false;
   const draw = async () => {
     const me = await B.seerrMe();
     const [seerrMine, seerrWaiting, mus, bks] = await Promise.all([
@@ -961,6 +965,9 @@ B.yoursTab = async (nav) => {
       all.forEach((r) => lines.push(Object.assign(line(r), { other: "book", book: r.state === "ready" && r.title ? r.title : "", acts: r.state === "ready" && r.title ? `<a class="btn small" href="#/book/${enc(r.title)}">Open</a>` : "" })));
       if (B.me.admin) (bks.waiting || []).forEach((r) => wait.push(Object.assign(line(r), { who: r.who || "", acts: `<button class="btn small white" data-byes="${esc(r.id)}">Yes</button><button class="btn small" data-bno="${esc(r.id)}">No</button>` })));
     }
+    // No answer isn't the same as nothing asked for: say so the first time, and later keep what is already on screen
+    if ((!me || (me.active && !seerrMine)) && (drawn || !(lines.length + wait.length))) throw new Error("Requests didn't answer.");
+    drawn = true;
     if (!B.me.admin) return drawRows(mine, lines.filter((l) => l.other));
     rows.innerHTML = `<div class="wrap">${B.me.admin ? `<p style="margin:0 0 12px"><button class="btn small" data-autoyes>Auto-yes for people you trust</button></p>` : ""}${B.me.admin && wait.length ? `<h3 class="section-title">Waiting for you <span class="rqpill p-looking">${wait.length}</span></h3>${B.rqLines(wait, false, "")}` : ""}
       ${B.rqLines(lines, true, "Nothing asked for yet. Pick a poster on any tab and ask for it.")}</div>`;
@@ -1109,6 +1116,7 @@ B.manageTab = async (nav) => {
         pill: base ? base.pill : { k: "auto", w: "Auto-yes" }, said: true, why: "",
       }));
     });
+    if ((!me || (me.active && !sr)) && (all.length || !out.length)) throw new Error("Requests didn't answer.");
     all = out;
     Array.from(ticks).forEach((k) => { if (!all.some((r) => r.key === k && r.lane === "needs")) ticks.delete(k); });
   };

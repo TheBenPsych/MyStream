@@ -589,7 +589,8 @@ const cachedFetch = async (box, key, c, fn) => {
     // Backups (Ben 2026-12-08, F1: "We should never have an area just stop working"): when a list can't be
     // refreshed, the last good copy is shown (this tab's, else the one kept in this browser) instead of an error
     const old = c || B.keptRead(key);
-    if (old && old.v != null) { B.savedCopyNote(old.t); return old.v; }
+    // (who you are on Requests isn't something you look at, so it needs no "saved copy" note)
+    if (old && old.v != null) { if (key !== "seerr-me") B.savedCopyNote(old.t); return old.v; }
     throw e;
   }
   // Deep check 2026-11-29: an answer still on its way when someone picked another profile (which empties this)
