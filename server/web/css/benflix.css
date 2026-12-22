@@ -4473,3 +4473,206 @@ body:has(.player.ui) #toast { bottom: calc(var(--pctl, 110px) + 12px); }
   .player:not(.endscr) .upnext .row { flex-wrap: nowrap; }
   .player:not(.endscr) .upnext .endwords > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ---------- Full check, batch 4: Search and Requests (2026-12-21) ---------- */
+/* 4A: something marked hidden is hidden, whatever its own rule says. A class with its own display beat it again and again:
+   picking Movies or Ask for it in Search changed nothing, empty tabs showed, a lone magnifier stayed on Your asks. */
+[hidden] { display: none !important; }
+/* A finger has no "pointing at": the row you touched stayed lit up white behind its covers */
+@media (hover: none) { html.calm:not(.kids) .srch .rowx.srow:hover { background: none; color: inherit; } }
+html.touch.calm:not(.kids) .srch .rowx.srow:hover { background: none; color: inherit; }
+/* 4C: less empty space between the box and the results, and what wasn't found is said under the rows, not above them */
+.srch .schips:empty, .srch .bestline:empty { display: none; }
+.srch .sx-nothing { padding-top: 6px; padding-bottom: 24px; }
+.srch .sx-empty { padding-top: 24px; }
+@media (max-width: 700px) {
+  .srch .sx-top { padding-bottom: 6px; }
+  .srch #doorTop ~ .rows { padding-top: 8px; }
+  .srch .sx-div { display: none !important; }
+}
+/* 4D: Browse genres and moods lines up with its heading, two pictures side by side on a phone */
+.srch .sx-blinks { padding: 0 var(--gutter); }
+.srch .grid.sx-genres { padding-left: var(--gutter); padding-right: var(--gutter); }
+@media (max-width: 700px) { .srch .grid.sx-genres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 4F: no second copy of the cover on the right (Ben, 2026-12-14, about Books), so the rows start higher */
+.mtop.rqctop .art, .mtop.rqctop.tall .art { display: none !important; }
+.mtop.rqctop, .mtop.rqctop.tall { min-height: 0 !important; height: 190px !important; }
+/* 4G: Manage wears the same charcoal as everything else, and the row you're on is a plain lighter one (it was navy) */
+html.calm:not(.kids) .mg-list .item { background: var(--pg2); border: 0; box-shadow: none; }
+html.calm:not(.kids) .mg-list .item:hover, html.calm:not(.kids) .mg-list .item.on, html.calm:not(.kids) .mg-list .item:focus-within { background: var(--pg3); border: 0; box-shadow: none; }
+html.calm:not(.kids) .mg-tile { background: var(--pg2); border-color: transparent; }
+html.calm:not(.kids) .mg-tile:hover { background: var(--pg3); }
+html.calm:not(.kids) .mg-tile.on { background: #fff; }
+html.calm:not(.kids) .mg-tile.on small { color: #444; }
+html.calm:not(.kids) .btn.mg-no { border: 0; background: var(--pg3); color: var(--ink); }
+html.calm:not(.kids) .mg-list .item .btn.small:not(.white) { background: var(--raise); }
+html.calm:not(.kids) .btn.mg-no:hover, html.calm:not(.kids) .btn.mg-no:focus-visible { background: #fff; color: #000; }
+/* 4M: a button that can't be used now (no trailer) stays quiet grey. On a phone it was black words in an empty ring */
+html:not(.kids) .tp .btns .btn.off, html:not(.kids) .tp .btns .btn.off:hover, html:not(.kids) .tp .btns .btn.off:focus-visible { background: none; border-color: transparent; box-shadow: none; outline: 0; color: var(--ink); }
+.anfail .empty { padding-top: 4px; }
+.anfail .empty p { margin: 0 0 12px; }
+/* 4I: the ask panel's season choices have space between their lines */
+.side .acts .chip { margin: 0; }
+.side .acts:has(.chip) { gap: 8px; }
+/* 4D: the pills and the loading shapes on Requests start on the same line as the headings above them */
+.row.rqpillrow { padding-left: var(--gutter); padding-right: var(--gutter); }
+#rows .sk-row { padding-left: var(--gutter); }
+#rows .wrap .sk-row { padding-left: 0; }
+@media (min-width: 701px) { .mtop.rqctop { margin-left: var(--gutter); margin-right: var(--gutter); } }
+html:not(.kids) .tp .btns .btn.off .i { color: inherit; stroke: currentColor; background: none; }
+
+/* ---------- Full check, batch 5: Music (2026-12-21) ---------- */
+/* 5B: song lists start high on the page. The top of All songs, Liked songs, playlists and mixes took over half the screen */
+@media (min-width: 701px) {
+  .mhero { align-items: center; gap: 28px; margin: 0 0 18px; }
+  .mhero-art, .mhero-art.round { width: min(22vw, 220px); }
+  .mhero-words h1 { font-size: var(--fs-6); margin: 4px 0 6px; }
+  .mhero-btns { margin-top: 14px; }
+}
+/* 5C: playlists wear their drawn covers in Your library. The name is right beside them, so not on them too */
+.qa.plq { position: relative; overflow: hidden; display: block; background: none; }
+.qa.plq .im.plc { width: 100%; height: 100%; aspect-ratio: 1; border-radius: 0; }
+.qa.plq .im.plc > b { display: none; }
+/* 5D: no names under covers (Ben), in Recently added, More by this artist and an artist's albums like everywhere else.
+   Artists keep theirs: a photo doesn't say who it is */
+html.calm:not(.kids) .mpage .mcard:not(.round) .cap, html.calm:not(.kids) .tp .mcard:not(.round) .cap { display: none; }
+/* 5E: charcoal, not the old navy */
+html.calm:not(.kids) .mnp { background: var(--tray); }
+html.calm:not(.kids) .mnp-card { background: var(--pg2); }
+html.calm:not(.kids) .mlib-row:hover, html.calm:not(.kids) .mlib-row:focus-visible { background: var(--pg2); }
+/* 5F: an album's name sits with its facts and buttons (it hung far above them), and no hole above the tabs on a phone */
+@media (min-width: 701px) { .tp:not(.tp-rows) .tp-hero.covered:has(.tp-cover.sq) .tp-name { align-self: end; } }
+@media (max-width: 700px) { .tp .tp-why:empty { display: none; } }
+/* 5G: phones. Their own buttons set how loud it is, so no speaker button on a line by itself; songs in the queue can be moved */
+html.touch .np .np-ctl .volw { display: none; }
+@media (max-width: 700px) {
+  .srow .sm[data-up], .srow .sm[data-down] { display: block; }
+  .srow[data-q] .sl { display: none; }
+}
+/* 5H: a finger has no "pointing at": a song you touched stayed white */
+@media (hover: none) {
+  html.calm:not(.kids) .srow:not(.player .srow):hover { background: none; color: inherit; }
+  html.calm:not(.kids) .srow:not(.player .srow):hover .st small, html.calm:not(.kids) .srow:not(.player .srow):hover .sl, html.calm:not(.kids) .srow:not(.player .srow):hover .sn { color: var(--ink2); }
+}
+/* 5B: covers in a grid start on the same line as the heading, and a phone's playlist cover leaves room for songs */
+html.calm:not(.kids) .mpage:not(.mhome) .mcard, html.calm:not(.kids) .tp .mcard { padding: 0; margin-bottom: 0; background: none; }
+@media (max-width: 700px) { .mhero-art { width: 44vw; } }
+html.calm:not(.kids) .mpage:not(.mhome) .strip:has(> .mcard) { gap: 14px; }
+
+/* ---------- Full check, batch 6: Books and manga (2026-12-21) ---------- */
+/* 6A: the audiobook bar on a phone. Half its buttons were past the side of the screen, Stop too */
+.bk-mbar .bk-speed { width: 84px; min-width: 0; flex: none; padding: 6px 8px; }
+.bk-mbar .mbar-line i, .bk-bar i, .bktop .bkbar b { background: var(--aqua); }
+html.touch .bk-mbar .volw { display: none; }
+@media (max-width: 700px) {
+  .bk-mbar .mbar-open { padding-right: 48px; }
+  .bk-mbar .mbar-ctl { overflow: visible; justify-content: space-between; gap: 2px; }
+  .bk-mbar .bk-speed { width: 68px; }
+  .bk-mbar .mbar-ctl [data-a=stop] { position: absolute; right: 10px; top: 10px; }
+}
+/* 6B: no names under covers (Ben). A series keeps its name: the cover is only its first book's */
+html.calm:not(.kids) .bk-grid .poster.bk:not(.named) .cap, html.calm:not(.kids) .tp .poster.bk .cap { display: none; }
+html.calm:not(.kids) .bk-grid .poster.bk, html.calm:not(.kids) .tp .tp-pane .poster.bk { background: none; padding: 0; margin: 0; }
+.bk-grid .poster.bk .noart .nt, .tp .poster.bk .noart .nt, .strip .poster.bk .noart .nt { hyphens: auto; overflow-wrap: break-word; }
+/* 6C: an audiobook's square cover shows whole, with the same picture dimmed behind it */
+.bk-sq { position: absolute; inset: 0; background: center/170% no-repeat; }
+.bk-sq::after { content: ""; position: absolute; inset: 0; background: rgba(var(--trayrgb), .62); }
+.poster.bk.aud .im .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* 6D: a book's page. The rows under it line up with the words, and the name sits with its facts and buttons */
+.tp.tp-rows .tp-pane > .grid.tp-grid { padding: 0; }
+.tp .tp-pane > .bk-chs { margin: 0 var(--gutter); }
+@media (min-width: 701px) { .tp.tp-rows .tp-hero.covered .tp-name { margin-top: auto; margin-bottom: 0; height: auto; } }
+.tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)), .tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)) .main { min-height: 46vh; }
+@media (max-width: 700px) {
+  .tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)) { padding-top: calc(var(--bar) + 24px); }
+  .tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)), .tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)) .main { min-height: 0; }
+  .bk-grid .poster.bk .noart, .tp .poster.bk .noart { font-size: var(--fs-1); padding: 22px 6px 6px; }
+}
+/* 6E: the chips above the books fit on one line on a phone */
+.bk-chips .field { width: auto; min-width: 0; max-width: 200px; padding: 7px 12px; border-radius: var(--r-pill); }
+@media (max-width: 700px) { .bk-chips { gap: 6px 2px; } .bkpage .bk-chips .chip { padding-left: 9px; padding-right: 9px; } }
+/* 6F: the manga reader's bar is charcoal, and the picked way of reading is plain white words like the tabs */
+.bk-pbar { background: var(--pg2); }
+.bk-pbar .chip { background: none; border: 0; color: var(--ink2); }
+.bk-pbar .chip.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--aqua); border-radius: 0; }
+body:has(.bk-pages) .side { z-index: 96; }
+.side .opt span + .i { margin-left: auto; }
+
+/* ---------- Full check, batch 7: Live TV (2026-12-21) ---------- */
+/* 7C: the words at the top get their full width (they were squeezed into a narrow column, and a long type was cut) */
+.live-top .info { width: min(640px, 60%); }
+.live-top .info > * { max-width: 100%; }
+html.calm:not(.kids) .lt-round.on svg.i { fill: currentColor; color: var(--aqua); }
+html.calm:not(.kids) .lt-round.on:hover svg.i, html.calm:not(.kids) .lt-round.on:focus-visible svg.i { color: inherit; }
+/* Down in the guide the picture behind turns well down, like on the TV */
+.live-top.deep .art.on { opacity: .22; }
+/* The times stay under the chips (the chips covered them), and the chips are plain words like the tabs: a line under
+   the picked one, no arrow (nothing opens) */
+.lt-guide .ghead { top: calc(var(--bar) + var(--gbar, 52px)); }
+html.calm:not(.kids) .lt-guide .gridbar .chip::after { content: none; }
+html.calm:not(.kids) .lt-guide .gridbar .chip.on { font-weight: 500; border-radius: 0; box-shadow: inset 0 -2px 0 #fff; }
+.guide .prog svg.i { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; }
+.lt-none { grid-column: 1 / -1; padding: 28px 0; }
+.guide .ch, .nnrow { -webkit-touch-callout: none; }
+/* Phone rows: how far in the show is, and a channel with no logo says its name (it was only a number) */
+.nnrow .nnnow { padding-bottom: 7px; position: relative; }
+.nnbar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: var(--r-pill); background: rgba(255,255,255,.14); }
+.nnbar b { display: block; height: 100%; border-radius: var(--r-pill); background: var(--aqua); }
+.nnname { width: 66px; flex: none; font-size: var(--fs-1); font-weight: 500; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Side lists: Channel types and Coming up */
+.lt-types .opt, .side .opt.lt-soon { background: none; margin-bottom: 0; font-weight: 500; }
+.lt-types .opt small { margin-left: auto; color: var(--ink3); font-weight: 400; }
+.lt-types .opt.on, .side .opt.lt-soon.on { box-shadow: none; }
+.lt-types .opt.on small { color: var(--aqua); }
+.lt-types .opt:not(.on) { color: var(--ink3); }
+.lt-types .opt:hover, .lt-types .opt:focus-visible, .side .opt.lt-soon:hover, .side .opt.lt-soon:focus-visible { background: #fff; color: #000; outline: none; }
+.lt-types .opt:hover small, .lt-types .opt:focus-visible small, .side .opt.lt-soon:hover small, .side .opt.lt-soon:focus-visible small { color: #444; }
+.lt-soon span { min-width: 0; }
+.lt-soon small { display: block; margin: 0; color: var(--ink2); font-weight: 400; }
+.lt-soon svg.i { color: var(--ink3); }
+.lt-soon.on svg.i { fill: currentColor; color: var(--aqua); }
+.lt-tip { font-size: var(--fs-2); }
+.lt-remind { left: auto; right: 24px; top: auto; bottom: 24px; transform: none; width: min(360px, calc(100vw - 48px)); }
+/* 7B: the player's own bits on the movie bar */
+.lt-player .p4 .srow { cursor: default; }
+.lt-player .p4 .srow .bar { cursor: default; pointer-events: none; }
+.lt-player.noguide .p4 .srow { display: none; }
+.lt-player .p4 .sp1 #pStar.on svg.i { fill: currentColor; color: var(--aqua); }
+.lt-player .p4 .sp1 #pStar.on:hover svg.i, .lt-player .p4 .sp1 #pStar.on:focus-visible svg.i { color: inherit; }
+.player .livepill { display: inline-flex; align-items: center; gap: 7px; background: none; font-weight: 500; font-size: var(--fs-2); white-space: nowrap; }
+.player .livepill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #E5484D; }
+.player .livepill.behind { background: rgba(255,255,255,.16); }
+.player .livepill.behind::before { background: var(--ink3); }
+.player .livepill:hover, .player .livepill:focus-visible { background: #fff; color: #000; filter: none; outline: none; }
+.lt-player .p4 .sp1 .p1r { align-items: center; }
+@media (hover: none) and (pointer: coarse) { .lt-player .p4 .sp1 .vlab { display: none; } }
+/* The side guide: charcoal, a heading with Close and a find box, and nothing from the player shows through */
+.sideguide { z-index: 9; display: flex; flex-direction: column; padding: 0; background: var(--deep); border-right: 0; overflow: hidden; }
+.sg-top { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 18px 20px 12px; }
+.sg-top b { font-size: var(--fs-4); font-weight: 500; }
+.sideguide .sg-top .circle { width: 40px; height: 40px; padding: 0; justify-content: center; background: var(--raise); }
+.sg-top .search-in { grid-column: 1 / -1; width: 100%; padding: 10px 14px; border: 0; border-radius: var(--r-pill); background: var(--pg3); color: var(--ink); font-size: var(--fs-2); }
+.sg-top .search-in:focus { background: #fff; color: #000; outline: none; }
+.sg-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 20px; }
+.sg-list > .dim { padding: 14px 10px; }
+.sideguide .sg-list button { padding: 9px 10px; border-radius: var(--r-c); }
+.sg-list button.on { background: var(--raise); }
+.sideguide .sg-list button:hover { background: none; box-shadow: none; }
+.sideguide .sg-list button.on:hover { background: var(--raise); }
+.sideguide .sg-list button:focus-visible { background: #fff; color: #000; box-shadow: none; outline: none; }
+@media (hover: hover) { .sideguide .sg-list button:hover, .sideguide .sg-list button.on:hover { background: #fff; color: #000; } .sg-list button:hover small { color: #444; } }
+.sg-list button > span { min-width: 0; flex: 1; }
+.sg-list button b, .sg-list button small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-list button b { font-weight: 500; }
+.sg-list button small { color: var(--ink2); font-size: var(--fs-2); }
+.sg-list button:focus-visible small { color: #444; }
+.sg-list .star { color: var(--aqua); font-style: normal; }
+.sg-nologo { width: 72px; flex: none; }
+/* The white notes use the width of a phone (they were a tall narrow block), and three buttons sit in the middle */
+#toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); }
+.player .nogo .row { flex-wrap: wrap; justify-content: center; }
+@media (max-width: 700px) { .player .nogo .row { gap: 8px; } .player .nogo .btn { padding: 9px 14px; } .lt-remind { bottom: 88px; } }
+/* A phone or tablet on its side drops the describing top too, and on a low window it never reaches the tabs */
+@media (hover: none) and (pointer: coarse) { .live-top { display: none; } }
+@media (max-height: 760px) { .live-top .t { -webkit-line-clamp: 1; font-size: var(--fs-6); } .live-top .ov { display: none; } }
+@media (hover: none) and (pointer: coarse) { .lt-guide .gridbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .lt-guide .gridbar::-webkit-scrollbar { display: none; } .lt-guide .gridbar > * { flex: none; } }

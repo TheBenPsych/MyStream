@@ -554,7 +554,7 @@ B.report = async (item) => {
   if (!B.me || $(".side.rp")) return;
   const at = Date.now();
   const where = B.whereNow ? B.whereNow() : "";
-  const playing = !!document.querySelector("video") && /^#\/play/.test(location.hash);
+  const playing = !!document.querySelector("video") && /^#\/play\//.test(location.hash);
   const what = item || (playing ? B.lastPlayed : null) || null;
   const kinds = what ? PLAY_KINDS : PAGE_KINDS;
   // The picture before anything covers the page (a short wait at most)

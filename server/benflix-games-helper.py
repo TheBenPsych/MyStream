@@ -2129,7 +2129,7 @@ class Handler(BaseHTTPRequestHandler):
             if web is not None and path.startswith("/api/web/stream/") and method in ("GET", "HEAD"):
                 # Video, sound and subtitles for the browser player, passed on from Jellyfin a piece at a time
                 jf_path = path[len("/api/web/stream"):] + (("?" + parsed.query) if parsed.query else "")
-                return web.stream(self, JELLYFIN_URL + jf_path, jellyfin_auth(token, self.web_device()))
+                return web.stream(self, JELLYFIN_URL + jf_path, jellyfin_auth(token, self.web_device()), key=token)
             if path.startswith("/api/web/jf/"):
                 # The browser's Jellyfin requests. Everyone signed in can use them; Jellyfin itself checks
                 # what each person is allowed to see and change.

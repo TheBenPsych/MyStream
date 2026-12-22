@@ -142,7 +142,7 @@
       await B.seerr("/request", "POST", { mediaType: "tv", mediaId: tmdb, seasons: newer });
       $(".nextask").remove();
       B.cache["seerr-mine"] = null;
-      return `Asked for ${newer.length === 1 ? "Season " + newer[0] : newer.length + " seasons"}. You'll see it in Your requests.`;
+      return `Asked for ${newer.length === 1 ? "Season " + newer[0] : newer.length + " seasons"}. You can follow it in ${B.me.admin ? "Manage" : "Your asks"}.`;
     });
   };
 

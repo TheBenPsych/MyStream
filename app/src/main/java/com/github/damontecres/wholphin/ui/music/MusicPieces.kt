@@ -177,6 +177,7 @@ fun MusicCard(
         onClick = onClick,
         onFocus = onFocus,
         onLongClick = onLongClick ?: { timesHeld += 1 },
+        nameUnder = round || item.type == BaseItemKind.AUDIO || !GlowfinTheme.calm,
         modifier = modifier,
     ) {
         if (GlowfinTheme.calm && item.type == BaseItemKind.PLAYLIST) {
@@ -217,6 +218,8 @@ fun MusicCardFrame(
     centred: Boolean = false,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    /** Full check 5D: no names under covers (Ben 2026-11-23); an artist's photo and a song's album cover don't say it, so they do */
+    nameUnder: Boolean = centred || !GlowfinTheme.calm,
     picture: @Composable () -> Unit,
 ) {
     Column(
@@ -239,11 +242,13 @@ fun MusicCardFrame(
             picture()
         }
         // Redesign 2 (rc-p-phone): the name in up to 2 lines, then the artist or song count in grey
-        com.github.damontecres.wholphin.ui.cards.CardNameUnder(
-            name = name,
-            line = line,
-            centred = centred,
-        )
+        if (nameUnder) {
+            com.github.damontecres.wholphin.ui.cards.CardNameUnder(
+                name = name,
+                line = line,
+                centred = centred,
+            )
+        }
     }
 }
 

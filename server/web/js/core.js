@@ -11,9 +11,10 @@ B.touchScreen = () => {
     return matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0;
   } catch (e) { return false; }
 };
-// F3: phones, and touch tablets held upright, get the phone bar; a tablet on its side gets the side menu
+// F3: phones, and touch tablets held upright, get the phone bar; a tablet on its side gets the side menu. The look
+// file hides the side menu up to 900 wide, so this has to match: a phone on its side had no menu at all, just a gap
 B.phoneLayout = () => {
-  try { return matchMedia("(max-width: 760px)").matches || (B.touchScreen() && matchMedia("(orientation: portrait)").matches && innerWidth <= 1100); } catch (e) { return false; }
+  try { return matchMedia("(max-width: 900px)").matches || (B.touchScreen() && matchMedia("(orientation: portrait)").matches && innerWidth <= 1100); } catch (e) { return false; }
 };
 try { document.documentElement.classList.toggle("touch", B.touchScreen()); } catch (e) {}
 const $ = (s, r) => (r || document).querySelector(s);
@@ -589,7 +590,8 @@ const cachedFetch = async (box, key, c, fn) => {
     // Backups (Ben 2026-12-08, F1: "We should never have an area just stop working"): when a list can't be
     // refreshed, the last good copy is shown (this tab's, else the one kept in this browser) instead of an error
     const old = c || B.keptRead(key);
-    if (old && old.v != null) { B.savedCopyNote(old.t); return old.v; }
+    // (who you are on Requests isn't something you look at, so it needs no "saved copy" note)
+    if (old && old.v != null) { if (key !== "seerr-me") B.savedCopyNote(old.t); return old.v; }
     throw e;
   }
   // Deep check 2026-11-29: an answer still on its way when someone picked another profile (which empties this)
@@ -1048,7 +1050,7 @@ B.where = (hash) => {
   // where-am-I line in the header, in place of the page's name. Phone-sized windows show only Back (full check 2I,
   // Ben 2026-12-21): there the line said the same words again, cut off.
   const top = $(".top");
-  if (!top || trail.length < 2 || /^#\/(home|who|signin|play|game|read)/.test(page)) return;
+  if (!top || trail.length < 2 || /^#\/(home|who|signin|play\/|playgame|playb|game|read)/.test(page)) return;
   const start = $(".hstart", top);
   if (!start) return;
   const steps = B.phoneLayout() ? [] : trail.slice(-4);
@@ -1400,11 +1402,12 @@ B.cardMenu = (it, href, card) => {
   }
 };
 (() => {
-  const CARDS = "a.poster[data-id], a.wide[data-id], a.mcard[data-id], a.chcard[data-id]";
+  const CARDS = "a.poster[data-id], a.wide[data-id], a.mcard[data-id], a.chcard[data-id], a.nnrow[data-id], .guide a.ch[data-id]";
   let timer = null, held = null;
   const open = (card) => {
     const it = B.items && B.items[card.dataset.id];
     if (!it || !it.Type) return false;
+    if (it.Type === "TvChannel" && B.channelMenu) { B.channelMenu(it); return true; }
     B.cardMenu(it, card.getAttribute("href"), card);
     return true;
   };
@@ -2100,7 +2103,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || !B.me) return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-  if (/^#\/(play|playgame|read)/.test(location.hash)) return;
+  if (/^#\/(play\/|playgame|read)/.test(location.hash)) return;
   const hovered = Array.from(document.querySelectorAll(":hover")).reverse().map((x) => x.closest && x.closest("[data-id]")).find(Boolean);
   const card = (t && t.closest && t.closest("[data-id]")) || hovered;
   if (!card) return;

@@ -249,7 +249,16 @@ private fun BookOnTitleFrame(
     val tabs =
         buildList {
             add(
-                TitleTab(if (t.isManga) "About this manga" else "About this book") { scope ->
+                TitleTab(
+                    when {
+                        t.isManga -> "About this manga"
+
+                        // No description: the chapters are the whole row, so it says that
+                        p.desc.isBlank() && t.isAudio && p.chapters.size > 1 -> "${p.chapters.size} chapters"
+
+                        else -> "About this book"
+                    },
+                ) { scope ->
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         if (p.desc.isNotBlank()) {
                             Text(
@@ -289,12 +298,14 @@ private fun BookOnTitleFrame(
                                         )
                                     }
                                     if (t.isAudio && p.chapters.size > 1) {
-                                        Text(
-                                            "${p.chapters.size} chapters",
-                                            color = BenflixColors.Text,
-                                            fontSize = BenflixType.body,
-                                            fontWeight = FontWeight.Medium,
-                                        )
+                                        if (p.desc.isNotBlank()) {
+                                            Text(
+                                                "${p.chapters.size} chapters",
+                                                color = BenflixColors.Text,
+                                                fontSize = BenflixType.body,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                        }
                                         val shown = p.chapters.take(MAX_CHAPTERS_SHOWN)
                                         FlowRowOf(
                                             shown.map { c ->
@@ -355,7 +366,7 @@ private fun BookOnTitleFrame(
     TitlePage(
         title = t.name,
         accent = BenflixColors.Books,
-        picture = TitlePicture.Cover(t.cover, BOOK_RATIO, BenflixColors.Books),
+        picture = TitlePicture.Cover(t.cover, if (t.isAudio) 1f else BOOK_RATIO, BenflixColors.Books),
         info = info,
         buttons = buttons,
         tabs = tabs,
@@ -675,6 +686,7 @@ private fun CoverDialog(
                                 ),
                             width = 110.dp,
                             onClick = { picked = c },
+                            nameUnder = true,
                         )
                     }
                 }

@@ -82,6 +82,8 @@ import java.util.UUID
  * saves a drawing and colour on Tower, so every screen shows the same one.
  */
 object PlaylistCovers {
+    private val DECADE = Regex("\\b(?:19|20)(\\d0)s\\b")
+
     class Drawing(
         val key: String,
         val name: String,
@@ -238,7 +240,10 @@ object PlaylistCovers {
     ) = Look(
         bg = waveColour(art, name),
         art = art.waves,
-        letter = (name.firstOrNull { it.isLetterOrDigit() } ?: '#').uppercase(),
+        // A decade shows itself (2010s and 2020s both showed a 2)
+        letter =
+            DECADE.find(name)?.groupValues?.get(1)
+                ?: (name.firstOrNull { it.isLetterOrDigit() } ?: '#').uppercase(),
     )
 
     fun look(
@@ -446,7 +451,8 @@ fun PlaylistCover(
                     },
             )
         }
-        if (showName) {
+        // In a list the name is right beside the little cover, so not on it too
+        if (showName && size >= 80.dp) {
             Text(
                 text = name,
                 color = Color.White,

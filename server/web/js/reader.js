@@ -364,8 +364,46 @@
         e.preventDefault();
         openLink(a);
       });
+      if (mouse) {
+        doc.addEventListener("click", (e) => { if (!(e.target.closest && e.target.closest("a[href]"))) clicked(e.clientX + frame.getBoundingClientRect().left, doc, e.detail); });
+        doc.addEventListener("wheel", wheeled, { passive: true });
+        doc.addEventListener("mousemove", (e) => moved(e.clientY + frame.getBoundingClientRect().top));
+      }
       swipes(doc);
     }
+
+    // ---------- a mouse (2026-12-21) ----------
+    // A computer has no tap areas over the page, so words can be picked out with the mouse. That left a mouse with no
+    // way to turn a page or find the buttons: only keys did it. Now the sides turn pages, the wheel does too, the
+    // middle shows or hides the buttons, and they show by themselves at the start and when you point at the top.
+    const mouse = !tv && !app && !!window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    let clickT = null, wheelAt = 0, peekT = null;
+    function clicked(x, doc, count) {
+      clearTimeout(clickT);
+      const sel = doc && doc.getSelection && doc.getSelection();
+      if (count > 1 || (sel && !sel.isCollapsed)) return; // picking out words
+      if (!panel.classList.contains("hidden")) { if (!ended) { panel.classList.add("hidden"); host.focus(); } return; }
+      const r = host.getBoundingClientRect(), at = (x - r.left) / r.width;
+      // A moment's wait, so a double click on a word picks the word and doesn't turn the page
+      clickT = setTimeout(() => {
+        if (at < 0.22) prev(); else if (at > 0.78) next();
+        else showBar(peekT ? true : bar.classList.contains("hidden"));
+      }, 220);
+    }
+    function wheeled(e) {
+      if (e.ctrlKey || !panel.classList.contains("hidden") || Math.abs(e.deltaY) < 12 || Date.now() - wheelAt < 380) return;
+      wheelAt = Date.now();
+      if (e.deltaY > 0) next(); else prev();
+    }
+    /** The buttons for a few seconds, without taking the keys (the arrows still turn pages) */
+    function peek(ms) {
+      if (!mouse || (!peekT && !bar.classList.contains("hidden"))) return;
+      clearTimeout(peekT);
+      if (bar.classList.contains("hidden")) { bar.classList.remove("hidden"); foot(); aloudButton(); panelTop(); }
+      peekT = setTimeout(() => { if (bar.matches(":hover")) { peekT = null; return peek(ms); } unpeek(); }, ms);
+    }
+    function unpeek(keep) { if (!peekT) return; clearTimeout(peekT); peekT = null; if (!keep) bar.classList.add("hidden"); }
+    function moved(y) { if (y - host.getBoundingClientRect().top < 90) peek(2500); }
 
     /** A link in the book: a footnote shows in a box, any other link inside the book goes there */
     function openLink(a) {
@@ -542,12 +580,15 @@
     }
 
     // ---------- the bar, Contents and Aa ----------
+    /** Panels open just under the bar, however many rows its buttons take */
+    function panelTop() { host.style.setProperty("--rd-ptop", Math.round(bar.getBoundingClientRect().bottom - host.getBoundingClientRect().top + 10) + "px"); }
+
     function showBar(on) {
+      unpeek(true);
       bar.classList.toggle("hidden", !on);
       if (on) {
         foot(); aloudButton(); const b = bar.querySelector("button"); if (b) b.focus();
-        // Panels open just under the bar, however many rows its buttons take
-        host.style.setProperty("--rd-ptop", Math.round(bar.getBoundingClientRect().bottom - host.getBoundingClientRect().top + 10) + "px");
+        panelTop();
       }
       else if (panel.classList.contains("hidden")) host.focus();
     }
@@ -1032,7 +1073,12 @@
 
     host.addEventListener("click", (e) => {
       const b = e.target.closest("button");
-      if (!b) return;
+      if (!b) {
+        // The page's own margins, for a mouse (inside the page the book itself hears the click)
+        if (mouse && !e.target.closest(".rd-bar, .rd-panel")) clicked(e.clientX, null, e.detail);
+        return;
+      }
+      if (bar.contains(b)) unpeek(true); // the buttons stay once one is pressed
       const a = b.dataset.a;
       if (a === "close") return close();
       if (a === "close-panel") { panel.classList.add("hidden"); host.focus(); return; }
@@ -1178,6 +1224,7 @@
     // ---------- keys (TV remote, keyboard) ----------
     function onKey(e) {
       const k = e.key;
+      unpeek();
       const inPanel = !panel.classList.contains("hidden");
       const barOn = !bar.classList.contains("hidden");
       if (e.target && e.target.tagName === "TEXTAREA" && k !== "Escape" && k !== "GoBack" && k !== "BrowserBack") return;
@@ -1233,6 +1280,10 @@
       }, { passive: true });
     }
     swipes(host);
+    if (mouse) {
+      host.addEventListener("wheel", (e) => { if (!e.target.closest(".rd-panel")) wheeled(e); }, { passive: true });
+      host.addEventListener("mousemove", (e) => moved(e.clientY));
+    }
 
     /** Android Back: closes a panel or the bar first. Returns true when it did something. */
     function back() {
@@ -1249,6 +1300,8 @@
       gone = true;
       clearInterval(idleTimer);
       clearTimeout(saveTimer);
+      clearTimeout(clickT);
+      clearTimeout(peekT);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onHide);
       return last;
@@ -1299,6 +1352,7 @@
         if (typeof opts.chapter === "number") pendingCpos = 0;
         await loadChapter(Math.min(startAt, b.spine.length - 1), pendingCpos);
         host.focus();
+        peek(4000);
         if (opts.onReady) opts.onReady();
         api("GET", "api/books/marks/" + id).then((j) => { marks = j.marks || []; try { paint(); } catch (e) {} }).catch(() => {});
       })

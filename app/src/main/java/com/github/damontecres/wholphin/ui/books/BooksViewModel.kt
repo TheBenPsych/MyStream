@@ -70,6 +70,8 @@ data class BooksState(
     val library: BookLibrary? = null,
     val series: List<BookGroup>? = null,
     val problem: String? = null,
+    /** Tower didn't give the book list or the series, so their tabs offer Try again (they said Loading for good) */
+    val missed: Boolean = false,
 )
 
 /** The Books page: For you's rows, every book (for the tabs) and the series. Loads once, refreshes on return. */
@@ -172,7 +174,7 @@ class BooksViewModel
                         // Last time's page stays up if there is one
                         _state.update {
                             if (it.home != null) {
-                                it.copy(loaded = true)
+                                it.copy(loaded = true, missed = true)
                             } else {
                                 it.copy(loaded = true, problem = ex.message ?: "Couldn't reach Tower")
                             }
@@ -181,9 +183,10 @@ class BooksViewModel
                     }
                 _state.update { it.copy(home = home, problem = null, loaded = true) }
                 loadedAt = System.currentTimeMillis()
-                lib.await()?.let { l -> _state.update { it.copy(library = l) } }
+                val l = lib.await()
+                _state.update { it.copy(library = l ?: it.library) }
                 val s = series.await()
-                _state.update { it.copy(series = s ?: it.series) }
+                _state.update { it.copy(series = s ?: it.series, missed = l == null || s == null) }
                 val key = memoryKey() ?: return@coroutineScope
                 memory[key] = System.currentTimeMillis() to _state.value
             }

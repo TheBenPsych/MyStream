@@ -29,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,11 +38,11 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import com.github.damontecres.wholphin.ui.books.CALM_TOP_WORDS
 import com.github.damontecres.wholphin.ui.components.GlowRanked
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.door.CoverDoorTop
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
-import com.github.damontecres.wholphin.ui.door.coverTopHeight
 import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -140,10 +139,14 @@ internal fun RequestCoverRows(
                 shown = described,
                 words = described.words,
                 glow = glow,
-                height = coverTopHeight(LocalConfiguration.current.screenHeightDp.dp, top),
+                // Full check 4F: no second copy of the cover (Ben 2026-12-14, about Books), so the top is only as tall as
+                // its words and the rows start higher
+                height = top + CALM_TOP_WORDS,
                 overlap = top,
                 coverRatio = ratio,
                 edge = 16.dp,
+                showCover = false,
+                storyLines = 2,
             ) { c, m ->
                 AsyncImage(
                     model = c.cover,

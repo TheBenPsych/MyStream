@@ -517,6 +517,7 @@ def scan():
                 log(f"Couldn't look through {root}: {e}")
     _same_names(titles)
     _drop_doubles(titles)
+    _first_books(titles)
     _link_formats(titles)
     with _lock:
         old = _lib["titles"]
@@ -526,6 +527,18 @@ def scan():
                 t["added"] = min(t["added"], old[tid].get("added", t["added"]))
         _lib["titles"], _lib["vols"], _lib["scanned"] = titles, vols, int(time.time())
     ready_check()
+
+
+def _first_books(titles):
+    """The first book is often named after its series ('Dune' in Dune), and a series named after its own book is
+    dropped. When the same author's other books here are in that series, the first one belongs in it too."""
+    have = {}
+    for t in titles.values():
+        if t["kind"] == "book" and t.get("series"):
+            have.setdefault((author_key(t["author"]), norm(t["series"])), t["series"])
+    for t in titles.values():
+        if t["kind"] == "book" and not t.get("series") and t.get("namesake"):
+            t["series"] = have.get((author_key(t["author"]), norm(t["namesake"])), "")
 
 
 def _mtime(p):
@@ -570,6 +583,7 @@ def _scan_books(root, titles):
                 "name": title,
                 "author": author,
                 "series": clean_series(info.get("series"), title),
+                "namesake": clean_series(info.get("series")),
                 "seriesIndex": info.get("series_index"),
                 "year": info.get("year") or year_of(rel_folder),
                 "path": path,

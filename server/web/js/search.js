@@ -24,7 +24,7 @@ B.route(/^\/search/, async (m, nav) => {
   // come first there (movies, shows, anime, music, books and manga in one search), what's on Glowfin after.
   const rq = B.q("rq") === "1" && !kids;
   const addr = (v) => "#/search?q=" + enc(v) + (rq ? "&rq=1" : "");
-  B.page().innerHTML = B.top(rq ? "Requests search" : "Search", null) + `<div class="srch sx-quiet"><div class="searchtop sx-top">${rq ? `<a class="pill ghost" href="#/requests">‹ Requests</a>` : ""}<label class="sx-box">${I("search")}<input class="field" id="sq" placeholder="${rq ? "Search to ask for anything" : "Search movies, shows, music, books and people"}" autocomplete="off" value="${esc(B.q("q") || "")}"></label>
+  B.page().innerHTML = B.top(rq ? "Requests search" : "Search", null) + `<div class="srch sx-quiet"><div class="searchtop sx-top">${rq ? `<a class="pill ghost" href="#/requests">‹ Requests</a>` : ""}<label class="sx-box">${I("search")}<input class="field" id="sq" placeholder="${rq ? "Search to ask for anything" : "Movies, shows, music, books"}" autocomplete="off" value="${esc(B.q("q") || "")}"></label>
     <nav class="ptabs sx-kinds" id="skinds" aria-label="Kinds"></nav><span class="sx-tip dim">Just start typing anywhere, or press <kbd>/</kbd></span></div>
     <div class="schips" id="schips"></div><div class="bestline" id="best"></div>${B.doorTop()}<div class="rows" id="sres"></div></div>`;
   B.wireTop();
@@ -262,6 +262,10 @@ B.route(/^\/search/, async (m, nav) => {
     const bestList = bestOwned.map((x) => ({ s: score(x.Name), y: x.ProductionYear || 9999, o: 0, x }))
       .concat(bestOwned.length ? ask.filter((r) => score(r.title || r.name) < 3).map((r) => ({ s: score(r.title || r.name), y: yearOf(r), o: 1, r })) : [])
       .sort((a, b) => a.s - b.s || a.y - b.y || a.o - b.o).slice(0, 20);
+    // Full check 4B: when they are all one kind (three movies, and nothing else close), that kind's own row says the same
+    // thing right under it, so Best matches stays away
+    const bestKind = (b) => (b.o ? "ask" : anime(b.x) ? "anime" : b.x.Type);
+    const bestRepeats = !!bestList.length && bestList.every((b) => bestKind(b) === bestKind(bestList[0]));
     // Requests search names what you already have "On Glowfin: Movies", after everything there is to ask for
     // Requests search tabs are kinds of thing (Movies and shows, Music, Books, Manga): each holds what there is to ask
     // for and what's already here
@@ -285,7 +289,7 @@ B.route(/^\/search/, async (m, nav) => {
       [own({ name: "Books", color: "#7AA7FF", quiet: true }, "Books"), books.map(bookLine)],
     ] : [
       ...(kids ? [] : [topRow]),
-      [{ name: "Best matches", color: "#9AA0AE", quiet: true, best: true }, bestList.length >= 2 ? bestList.map((b) => (b.x ? itemLine(b.x) : titleLine(b.r))) : []],
+      [{ name: "Best matches", color: "#9AA0AE", quiet: true, best: true }, bestList.length >= 2 && !bestRepeats ? bestList.map((b) => (b.x ? itemLine(b.x) : titleLine(b.r))) : []],
       [DOORS.movies, mv.filter((x) => !anime(x)).map(itemLine)],
       [DOORS.shows, sh.filter((x) => !anime(x)).map(itemLine)],
       [{ name: "Anime", color: DOORS.shows.color, quiet: true }, [...sh, ...mv].filter(anime).map(itemLine)],
@@ -333,9 +337,10 @@ B.route(/^\/search/, async (m, nav) => {
     const calm = B.isCalm();
     const noneNames = none.map((d) => esc(d[0].short || d[0].name));
     const sentence = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
-    const html = `${askOnly ? `<div class="wrap dim sx-none">${calm ? `Nothing on Glowfin called “${esc(t)}” yet` : `Nothing on Glowfin called “${esc(t)}”, so Ask for it comes first`}</div>` : ""}${!askOnly && full.length && none.length ? `<div class="wrap dim sx-nothing" style="margin:0;padding-top:10px;padding-bottom:10px">Nothing in ${calm ? sentence(noneNames) + "." : noneNames.join(" · ")}</div>` : ""}
+    const html = `${askOnly ? `<div class="wrap dim sx-none">${calm ? `Nothing on Glowfin called “${esc(t)}” yet` : `Nothing on Glowfin called “${esc(t)}”, so Ask for it comes first`}</div>` : ""}
     ${full.map(row).join("")}
-    ${!full.length && !(more && askFailed) ? `<div class="wrap empty">Nothing found for “${esc(t)}”. Check the spelling${kids || rq ? ", or try the original name" : ", or ask for it on the Requests page"}.</div>` : ""}
+    ${!askOnly && full.length && none.length ? `<div class="wrap dim sx-nothing">Nothing in ${calm ? sentence(noneNames) + "." : noneNames.join(" · ")}</div>` : ""}
+    ${!full.length && !(more && askFailed) ? `<div class="wrap empty">Nothing found for “${esc(t)}”. Check the spelling, or try fewer words.</div>` : ""}
     ${more && askFailed ? `<div class="wrap sx-failed"><span class="dim">Couldn't reach Requests just now, so things to ask for aren't showing.</span> <button class="pill" data-retry>Try again</button></div>` : ""}`;
     lastAsk = mAsk;
     if (html === painted) return;

@@ -350,10 +350,10 @@ def search_trip():
         if tv_keys or keyboard_showing():
             d.key("BACK", wait=1)  # hide the keyboard like a person would
         step("search-keyboard-closed")
-        # on TV the results sit to the right of the box and its suggestions
+        # on TV the letters are in one line under the box and the results are the rows below them, so a person goes Down
         picked = None
         for _ in range(8):
-            d.key("DPAD_RIGHT", wait=0.7)
+            d.key("DPAD_DOWN", wait=0.7)
             f = d.focused_node(d.dump())
             picked = label(f)
             if f is not None and not f.get("class", "").endswith("EditText") and picked and len(picked) > 3:
@@ -371,7 +371,7 @@ def search_trip():
     d.key("BACK", wait=2)
     root, s = step("search-back")
     if MODE == "tv" and picked and s.get("focused") == "the":
-        problem("stuck on the search box", "Right from the box with letters in it never reached the results")
+        problem("stuck on the search box", "Down from the box with letters in it never reached the results")
     if d.find(root, r"^the$") is None:
         problem("Back from a search result forgets what you typed", str(s.get("texts", [])[:8]))
 

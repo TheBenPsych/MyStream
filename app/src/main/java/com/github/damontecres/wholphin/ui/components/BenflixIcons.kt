@@ -139,6 +139,9 @@ enum class BenflixIcon(
     HEADPHONES("M4 15v-3a8 8 0 0 1 16 0v3", "M4 15h3v5H5a1 1 0 0 1-1-1z", "M20 15h-3v5h2a1 1 0 0 0 1-1z"),
     BACK15("M4.5 12a7.5 7.5 0 1 0 2.2-5.3", "M4.5 4.5v4h4"),
     AHEAD30("M19.5 12a7.5 7.5 0 1 1-2.2-5.3", "M19.5 4.5v4h-4"),
+
+    // A voice, then on past the quiet part (it had the same picture as Ahead 30)
+    SKIP_PAUSES("M3 10v4M6.5 6.5v11M10 10v4", "M14 7l5 5-5 5M21 7v10"),
     MOON("M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"),
 
     // Glowfin listening buttons (M1): a speed dial for Speed, a numbered list for Chapters

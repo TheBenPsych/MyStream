@@ -167,15 +167,27 @@ object ChannelPrefs {
             .put(RECENT, JSONArray(_recent.value))
             .put(HIDDEN, JSONArray(_hidden.value.toList().sorted()))
 
+    /**
+     * The browser used to save a channel by its plain name ("CNN") while the app saves "live:cnn", so neither saw the
+     * other's favourites (full check 7A). A plain name is turned into the app's key. The old home-made channels'
+     * keys match nothing in the guide, so they stay out of sight.
+     */
+    private fun savedKey(key: String): String = if (key.startsWith(LIVE_KEY)) key else LIVE_KEY + key.lowercase()
+
     /** Swap in the picks saved on the person's account (when they pick their profile) */
     fun restore(json: JSONObject) {
         try {
             json.optJSONArray(FAVOURITES)?.let {
-                _favourites.value = it.strings().filter { key -> key.startsWith(LIVE_KEY) }
+                _favourites.value = it.strings().map(::savedKey).distinct()
                 save(FAVOURITES, _favourites.value)
             }
             json.optJSONArray(RECENT)?.let {
-                _recent.value = it.strings().filter { key -> key.startsWith(LIVE_KEY) }.take(RECENT_MAX)
+                _recent.value =
+                    it
+                        .strings()
+                        .map(::savedKey)
+                        .distinct()
+                        .take(RECENT_MAX)
                 save(RECENT, _recent.value)
             }
             json.optJSONArray(HIDDEN)?.let {

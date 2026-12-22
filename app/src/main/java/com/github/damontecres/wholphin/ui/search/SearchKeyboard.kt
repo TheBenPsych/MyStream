@@ -316,7 +316,7 @@ internal fun SearchPill(
                         if (LocalRequestsSearch.current.on) {
                             "Search Requests: movies, shows, anime, music, books and manga"
                         } else {
-                            "Search movies, shows, music, books and people"
+                            "Movies, shows, music, books"
                         },
                     color = if (calm) Glowfin.Dim else ink.copy(alpha = .62f),
                     fontSize = BenflixType.body,

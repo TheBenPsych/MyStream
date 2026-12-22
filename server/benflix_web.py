@@ -19,6 +19,7 @@ import shutil
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 RAW = "https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/web"
@@ -234,10 +235,21 @@ def quick_connect_finish(jellyfin_call, device, secret):
 
 # ---------- Video for the browser player ----------
 
+def signed_list(body, key):
+    """A video list (.m3u8) with the sign-in added to every piece that has none. Jellyfin leaves it off the
+    pieces of a live channel, so the browser was turned away for each one and the channel never started."""
+    out = []
+    for line in body.decode("utf-8", "replace").splitlines():
+        if line and not line.startswith("#") and "://" not in line and "api_key=" not in line:
+            line += ("&" if "?" in line else "?") + "api_key=" + urllib.parse.quote(key, safe="")
+        out.append(line)
+    return ("\n".join(out) + "\n").encode()
+
+
 PASS_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Last-Modified", "ETag")
 
 
-def stream(handler, url, auth, timeout=60):
+def stream(handler, url, auth, timeout=60, key=""):
     """Sends one Jellyfin video/audio/subtitle request on to the browser, a piece at a time.
     Keeps the browser's Range header so seeking in a direct-play file works."""
     headers = {"Authorization": auth}
@@ -250,6 +262,15 @@ def stream(handler, url, auth, timeout=60):
     except urllib.error.HTTPError as e:
         r = e
     with r:
+        if key and handler.command == "GET" and r.code == 200 and urllib.parse.urlsplit(url).path.lower().endswith(".m3u8"):
+            body = signed_list(r.read(), key)
+            handler.send_response(200)
+            handler.send_header("Content-Type", r.headers.get("Content-Type") or "application/vnd.apple.mpegurl")
+            handler.send_header("Content-Length", str(len(body)))
+            handler.send_header("Cache-Control", "no-store")
+            handler.end_headers()
+            handler.wfile.write(body)
+            return
         handler.send_response(r.status if hasattr(r, "status") else r.code)
         for h in PASS_HEADERS:
             v = r.headers.get(h)

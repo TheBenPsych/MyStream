@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,7 +133,7 @@ fun AudiobookPlayerPage(
         com.github.damontecres.wholphin.ui.music.NowPlayingWideFrame(
             reservedBottom = 24.dp,
             cover = { size ->
-                BookCoverImage(n.cover, n.name, Modifier.width(size * BOOK_RATIO).aspectRatio(BOOK_RATIO), audio = true)
+                BookCoverImage(n.cover, n.name, Modifier.size(size), audio = true)
             },
             middle = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -152,7 +151,7 @@ fun AudiobookPlayerPage(
         ) {
             item(key = "cover") {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    BookCoverImage(n.cover, n.name, Modifier.width(220.dp).aspectRatio(BOOK_RATIO), audio = true)
+                    BookCoverImage(n.cover, n.name, Modifier.size(220.dp), audio = true)
                 }
             }
             item(key = "info") {
@@ -244,7 +243,7 @@ private fun PlayerInfo(
         val skipPauses by svc.skipPauses.collectAsState()
         RoundWordButton(
             if (skipPauses) "Pauses skipped" else "Skip pauses",
-            BenflixIcon.AHEAD30,
+            BenflixIcon.SKIP_PAUSES,
             onClick = svc::toggleSkipPauses,
             size = 52.dp,
             lit = skipPauses,
