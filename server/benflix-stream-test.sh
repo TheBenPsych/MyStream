@@ -24,7 +24,7 @@ BUILDBOT=https://buildbot.libretro.com
 RULES=/etc/udev/rules.d/85-wolf.rules
 MODE=${1:-on}
 SPEEDS=$APP/speed        # which round of speed settings is in place
-SPEED=6
+SPEED=7
 READY=$APP/ready        # the PlayStation 2 and GameCube players are in place
 SET=$APP/cfg/fenced     # which card, threads and menu the settings were written for
 # The game menu (ES-DE), from its own maker. The copy inside the games-on-whales download can be the one for ARM
@@ -518,6 +518,8 @@ use_pcsx2() {
   ini "$conf" UI ConfirmShutdown false
   ini "$conf" AutoUpdater CheckAtStartup false
   ini "$conf" EmuCore/Speedhacks vuThread true
+  # Button delay: PCSX2 keeps up to 2 finished pictures waiting (its own "Optimal frame pacing" switch is 0)
+  ini "$conf" EmuCore/GS VsyncQueueSize 0
   ini "$conf" EmuCore/GS OsdShowFPS true
   ini "$conf" EmuCore/GS OsdShowSpeed true
   ini "$conf" EmuCore/GS OsdShowCPU true
@@ -547,8 +549,13 @@ if [ "$(cat "$SPEEDS" 2>/dev/null)" != "$SPEED" ]; then
   # Round 6: PlayStation 2 games open in PCSX2 itself, which is already in the download with its controls set up
   use_pcsx2 || exit 1
   CFG=$RA/retroarch.cfg
-  sed -i '/^fps_show/d' "$CFG"
+  sed -i '/^fps_show/d; /^video_max_swapchain_images/d; /^video_frame_delay_auto/d; /^video_hard_sync /d' "$CFG"
   echo 'fps_show = "true"' >>"$CFG"
+  # Round 7 (2026-12-22, Ben: "a bit delayed"): no waiting pictures in the GameCube player either, and the screen
+  # inside the game box (sway) passes a picture on just before it is sent, instead of one picture later.
+  printf '%s\n' 'video_max_swapchain_images = "2"' 'video_frame_delay_auto = "true"' 'video_hard_sync = "true"' >>"$CFG"
+  mkdir -p "$H/.config/sway"
+  echo 'output * max_render_time 4' >"$H/.config/sway/custom-cfg"
   echo "  ok  Frames per second show on the TV"
   chown -R "$OWNER" "$H/.config"
   echo "$SPEED" >"$SPEEDS"
