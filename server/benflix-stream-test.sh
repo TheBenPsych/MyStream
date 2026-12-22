@@ -129,7 +129,7 @@ numbers() {
 
 # Which chip and format the streaming app chose, from its own log
 picture_lines() {
-  docker logs $NAME 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Using (h264|h265) encoder|using va.* encoder|pipeline on|Software .* encoder' |
+  docker logs $NAME 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -aE 'Using (h264|h265) encoder|using va.* encoder|pipeline on|Software .* encoder' |
     sed 's/.*| *//' | sort -u | sed 's/^/  /'
 }
 
@@ -295,7 +295,7 @@ fi
 
 say "Checking the Arc card packs the picture (not the processor)"
 picture_lines
-if docker logs $NAME 2>&1 | grep -qE 'Software (h264|h265) encoder|Using (h264|h265) encoder: x26'; then
+if docker logs $NAME 2>&1 | grep -aqE 'Software (h264|h265) encoder|Using (h264|h265) encoder: x26'; then
   docker stop $NAME >/dev/null 2>&1
   echo "  STOPPED  It would use the processor for that, so the test is switched off. Send the lines above to Claude."
   exit 1
@@ -317,14 +317,25 @@ if [ -z "$(es_log)" ]; then
 
   Waiting for the TV (up to 30 minutes)...
 EOF
-  LAST=""
-  for _ in $(seq 1 360); do
-    LINK=$(docker logs $NAME 2>&1 | grep -oE 'http://[^ ]+/pin/#[0-9A-Fa-f]+' | tail -1)
-    if [ -n "$LINK" ] && [ "$LINK" != "$LAST" ]; then
-      LAST=$LINK
-      echo "  Open this and type the PIN from the TV:  http://$HOST_IP:47989/pin/${LINK##*/pin/}"
-    fi
+  # Its log holds some non-text bytes, so grep needs -a. Links older than 3 minutes are
+  # from an earlier try: only fresh ones are shown, once each
+  links() { docker logs --since 3m $NAME 2>&1 | grep -aoE '/pin/#[0-9A-Fa-f]+' | sort -u; }
+  SEEN=""
+  OPENED=""
+  for i in $(seq 1 360); do
+    for LINK in $(links); do
+      case "$SEEN" in *"$LINK"*) continue ;; esac
+      SEEN="$SEEN $LINK"
+      echo "  Open this and type the PIN from the TV:  http://$HOST_IP:47989$LINK"
+    done
     [ -n "$(es_log)" ] && break
+    if [ -z "$OPENED" ] && game_open; then
+      OPENED=$i
+      echo "  EmulationStation is starting on the TV. A black screen for a few minutes is normal..."
+    elif [ -n "$OPENED" ] && [ "$i" -eq $((OPENED + 60)) ]; then
+      echo "  PROBLEM  It is still not up after 5 minutes. Send these lines to Claude:"
+      for c in $(docker ps --format '{{.Names}}' | grep '^WolfES-DE'); do docker logs --tail 40 "$c" 2>&1 | tr -d '\000' | sed 's/^/    /'; done
+    fi
     running $NAME || { echo "  STOPPED  The streaming app closed. Its last lines:"; docker logs --tail 15 $NAME 2>&1 | sed 's/^/    /'; exit 1; }
     sleep 5
   done
