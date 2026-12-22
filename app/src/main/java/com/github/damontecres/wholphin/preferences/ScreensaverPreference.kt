@@ -17,7 +17,7 @@ object ScreensaverPreference {
             summary = R.string.screensaver_on_explain,
         )
 
-    /** Glowfin: the Coral Reef aquarium is the default; true = aquarium, false = movie and show art */
+    /** Glowfin: the fish tank is the default; true = fish tank, false = movie and show art */
     val Picture =
         AppChoicePreference<AppPreferences, Boolean>(
             title = R.string.screensaver_picture,

@@ -1079,6 +1079,8 @@ def main():
             shot(f"home-scroll-{i}")
         sh("input swipe 500 500 500 2000 300")
 
+    fish_tank()
+
     # Ember Road (the pixel adventure): walk through a short journey on both TV and phone
     if not out_of_time():
         ember_road()
@@ -1184,6 +1186,43 @@ def tv_focus_down_to(pattern, presses=30, right_of=None):
                 continue
         key("DPAD_DOWN", wait=0.5)
     return False
+
+
+def fish_tank():
+    """The fish tank screensaver draws with the graphics chip, which only a running device can check"""
+    before = sh("settings get secure screensaver_components").strip()
+    sh(f"settings put secure screensaver_components {PKG}/com.github.damontecres.wholphin.WholphinDreamService")
+    sh("cmd dreams start-dreaming")
+    drew, trouble = "", ""
+    for i in range(15):
+        time.sleep(2)
+        lines = sh("logcat -d | grep 'Fish tank:'").splitlines()
+        drew = next((x for x in lines if "drawing at" in x), "")
+        trouble = next((x for x in lines if "can't draw" in x), "")
+        if drew or trouble:
+            break
+        if i == 4:  # older Androids have no "cmd dreams"
+            sh("am start -n com.android.systemui/.Somnambulator")
+    time.sleep(6)
+    for i in range(3):
+        with open(f"{OUT}/fish-tank-{i}.png", "wb") as f:
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+        time.sleep(4)
+    steps = [x.split("Fish tank:")[-1].strip() for x in sh("logcat -d | grep 'Fish tank:'").splitlines()]
+    log("fish tank: " + (" | ".join(steps) or "the screensaver did not start"))
+    if trouble:
+        REPORT["problems"].append({"type": "fish tank", "what": sh("logcat -d | grep -A 12 \"can't draw it\"")[:3000]})
+    check_crash("fish tank")
+    sh("cmd dreams stop-dreaming")
+    key("BACK", wait=2)
+    check_crash("leaving the fish tank")
+    if before and before != "null":
+        sh(f"settings put secure screensaver_components {before}")
+    # A phone shows its lock screen after a screensaver
+    sh("input keyevent KEYCODE_WAKEUP")
+    sh("wm dismiss-keyguard")
+    sh(f"am start -n {PKG}/com.github.damontecres.wholphin.MainActivity")
+    time.sleep(3)
 
 
 def ember_fit(root, name):
