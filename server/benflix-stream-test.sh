@@ -24,7 +24,7 @@ BUILDBOT=https://buildbot.libretro.com
 RULES=/etc/udev/rules.d/85-wolf.rules
 MODE=${1:-on}
 SPEEDS=$APP/speed        # which round of speed settings is in place
-SPEED=5
+SPEED=6
 READY=$APP/ready        # the PlayStation 2 and GameCube players are in place
 SET=$APP/cfg/fenced     # which card, threads and menu the settings were written for
 # The game menu (ES-DE), from its own maker. The copy inside the games-on-whales download can be the one for ARM
@@ -486,6 +486,50 @@ EOF
   touch "$READY"
 fi
 
+# Change one line in a settings file: ini FILE SECTION KEY VALUE
+ini() {
+  awk -v s="[$2]" -v k="$3" -v v="$4" '
+    function put() { if (here && !done) { print k " = " v; done = 1 } }
+    /^\[/ { put(); here = ($0 == s) }
+    here && index($0, k " =") == 1 { put(); next }
+    { print }
+    END { if (!done) { if (!here) print s; print k " = " v } }' "$1" >"$1.new" && mv "$1.new" "$1"
+}
+
+use_pcsx2() {
+  local img=ghcr.io/games-on-whales/es-de:fedora app=/Applications/pcsx2-emu.AppImage conf=$H/.config/PCSX2/inis/PCSX2.ini
+  local xml=$H/ES-DE/custom_systems/es_systems.xml bios
+  if [ "$(docker run --rm --entrypoint sh $img -c "od -An -tx1 -j18 -N1 $app" 2>/dev/null | tr -d ' \r\n')" != 3e ]; then
+    echo "  STOPPED  PCSX2 isn't in the download, or is made for another kind of processor. Send this line to Claude."
+    return 1
+  fi
+  mkdir -p "$(dirname "$conf")" "$H/bioses"
+  [ -s "$conf" ] || docker run --rm --entrypoint cat $img /cfg/pcsx2/PCSX2.ini >"$conf"
+  cp -n "$BIOS"/ps2/* "$H/bioses/" 2>/dev/null
+  # A PlayStation 2 start-up file is 4 MB. A US one first (model numbers ending in 1 or 2), else any
+  bios=$(find "$H/bioses" -maxdepth 1 -type f -size +3900k -size -4200k -printf '%f\n' | sort |
+    awk 'tolower($0) ~ /usa|[-_ ]us|[0-9]000[12]|[0-9]001[12]|39001|70012|77001|90001/ { print "0 " $0; next } { print "1 " $0 }' | sort -s -k1,1n | head -1 | cut -d' ' -f2-)
+  if [ -z "$bios" ]; then
+    echo "  STOPPED  No PlayStation 2 start-up file (BIOS) of 4 MB found in $BIOS/ps2. Send this line to Claude."
+    return 1
+  fi
+  ini "$conf" Folders Bios ../../bioses
+  ini "$conf" Filenames BIOS "$bios"
+  ini "$conf" UI ConfirmShutdown false
+  ini "$conf" AutoUpdater CheckAtStartup false
+  ini "$conf" EmuCore/Speedhacks vuThread true
+  ini "$conf" EmuCore/GS OsdShowFPS true
+  ini "$conf" EmuCore/GS OsdShowSpeed true
+  ini "$conf" EmuCore/GS OsdShowCPU true
+  ini "$conf" EmuCore/GS OsdScale 150
+  ini "$conf" Hotkeys OpenPauseMenu "SDL-0/Back & SDL-0/Start"
+  # The first player named for a console is the one that opens
+  grep -q "$app" "$xml" ||
+    sed -i "s#^\( *\)<command label=\"LRPS2 (RetroArch)\">#\1<command label=\"PCSX2\">$app --appimage-extract-and-run -batch -fullscreen %ROM%</command>\n&#" "$xml"
+  chown -R "$OWNER" "$H/bioses" "$H/.config" "$H/ES-DE"
+  echo "  ok  PlayStation 2 games open in PCSX2 (start-up file $bios)"
+}
+
 # Round 2 (2026-12-22): Call of Duty 2 was choppy in play at about 200% processor, with the Arc card only at 6%.
 if [ "$(cat "$SPEEDS" 2>/dev/null)" != "$SPEED" ]; then
   say "New settings for PlayStation 2 games"
@@ -495,12 +539,13 @@ if [ "$(cat "$SPEEDS" 2>/dev/null)" != "$SPEED" ]; then
   mkdir -p "$(dirname "$OPTS")"
   touch "$OPTS"
   opt() { sed -i "/^$1 = /d" "$OPTS"; echo "$1 = \"$2\"" >>"$OPTS"; }
-  # Round 5: the most exact way it can run, to find out where wrong colours and flickering dots come from. They showed
-  # with both ways of drawing on the Arc card (paraLLEl-GS and Auto), and both times with the extra thread (mtvu) on.
-  opt pcsx2_mtvu disabled
-  opt pcsx2_renderer "Software (SW)"
+  # Rounds 2 to 5 (2026-12-22): paraLLEl-GS, Auto and Software (SW) all left Clock Tower 3 with lines and flickering
+  # dots at a steady 60 FPS. PCSX2 had the same fault in that game and fixed it (its issue 9924, change 12509).
+  opt pcsx2_mtvu enabled
+  opt pcsx2_renderer Auto
   opt pcsx2_deinterlace_mode Automatic
-  echo "  ok  Most exact picture (drawn by the processor)"
+  # Round 6: PlayStation 2 games open in PCSX2 itself, which is already in the download with its controls set up
+  use_pcsx2 || exit 1
   CFG=$RA/retroarch.cfg
   sed -i '/^fps_show/d' "$CFG"
   echo 'fps_show = "true"' >>"$CFG"
@@ -525,7 +570,7 @@ On the living room TV, in the Moonlight app:
   2. Open Wolf UI > your profile > EmulationStation, and play a PlayStation 2 game for about ten minutes.
   3. While it is playing, start a movie on another device that Tower has to convert (a phone on mobile data works well),
      take a phone photo of the numbers in the corner of the TV, and run THIS SAME COMMAND again here. It prints
-     Tower's numbers. (The PlayStation 2's own full speed is 60 frames a second in the US, 50 in Europe.)
-  4. Do the same with one GameCube game. To leave a game: press Start and Select together.
+     Tower's numbers. (The PlayStation 2's own full speed is 100%: 60 frames a second in the US, 50 in Europe.)
+  4. Do the same with one GameCube game. To leave a game: press Start and Select together, then pick close or quit.
 Send Claude the photos, what the command printed, and how it felt.
 EOF
