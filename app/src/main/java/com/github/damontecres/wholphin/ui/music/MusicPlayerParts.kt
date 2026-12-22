@@ -376,7 +376,7 @@ private fun PlainCircle(
                         .align(Alignment.TopEnd)
                         .padding(top = 5.dp, end = 5.dp)
                         .size(8.dp)
-                        .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua, CircleShape),
+                        .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Mark, CircleShape),
                 )
             }
         }
@@ -831,6 +831,6 @@ private fun SmartSparkle(modifier: Modifier = Modifier) {
                 quadraticTo(w * 0.44f, h * 0.44f, w / 2f, 0f)
                 close()
             }
-        drawPath(path, com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua)
+        drawPath(path, com.github.damontecres.wholphin.ui.theme.Glowfin.Mark)
     }
 }

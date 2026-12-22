@@ -10,6 +10,9 @@
     <string name="benflix_settings_help">Help</string>
     <string name="benflix_settings_search">Find a setting</string>
     <string name="benflix_settings_search_results">Matching settings</string>
+    <!-- New UI 5 (Ben 2026-12-21) -->
+    <string name="benflix_settings_most">You change these most</string>
+    <string name="benflix_settings_rest">Everything else</string>
     <string name="benflix_settings_no_results">No settings match that</string>
 
     <!-- Profile colour -->

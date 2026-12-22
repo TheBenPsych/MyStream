@@ -3596,7 +3596,6 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 .srv-nav { position: sticky; top: var(--bar); max-height: calc(100vh - var(--bar)); overflow-y: auto; scrollbar-width: none; padding: 14px 0 40px; }
 .srv-nav::-webkit-scrollbar { display: none; }
 .srv-nav .srv-find { margin: 0 0 6px; background: var(--pg2); }
-.srv-nav .navh { font-size: var(--fs-1); font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--ink3); padding: 14px 14px 4px; }
 .srv-nav a { position: relative; display: flex; align-items: center; padding: 6px 14px; border-radius: var(--r-c); color: var(--ink2); font-size: var(--fs-3); }
 .srv-nav a[hidden], .srv-nav .navg[hidden], .srv-nav .navnone[hidden] { display: none; }
 .srv-nav a .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3612,7 +3611,6 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 }
 .srv-nav .navnone { padding: 14px; color: var(--ink2); font-size: var(--fs-2); }
 .srv-back { display: none; }
-.srv-quick { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
 .srv-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; }
 .srv-two a.item { color: var(--ink); }
 @media (max-width: 900px) {
@@ -3623,14 +3621,13 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
   .srv-nav { order: 2; position: static; max-height: none; overflow: visible; padding: 18px 0 30px; }
   .srv-dash:not(.home) .srv-nav { display: none; }
   .srv-nav .navg { background: var(--pg2); border-radius: var(--r-c); margin-bottom: 4px; }
-  .srv-nav .navh { background: var(--tray); padding: 16px 2px 8px; }
   .srv-nav a { min-height: 48px; padding: 6px 14px; border-radius: 0; color: var(--ink); border-top: 1px solid var(--line); }
   .srv-nav .navh + a, .srv-nav a[data-nav="week"] { border-top: 0; }
   .srv-nav a[data-nav="overview"] { display: none; }
   .srv-nav a.on { font-weight: 400; } .srv-nav a.on::after { display: none; }
   .srv-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px -4px; padding: 6px 10px 6px 4px; color: var(--ink2); font-size: var(--fs-2); }
   .srv-back .i { width: 18px; height: 18px; }
-  .srv-dash.home .srv-quick, .srv-dash.home .srv-glances, .srv-dash.home .srv-two { display: none; }
+  .srv-dash.home .srv-glances, .srv-dash.home .srv-two { display: none; }
 }
 
 /* Watch order (Ben 2026-11-28): an anime franchise in order, with Ask buttons */
@@ -4303,11 +4300,11 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
   html:not(.touch) body.title-open #page #doorTop[data-open] .art { scale: 1.15; }
   /* The rows slide down for an open title, and its own row is the bright one */
   html:not(.touch) body.title-open.locked-top #page { overflow: clip; }
-  #doorTop[data-open] ~ .rows { transition: transform var(--t-slow) cubic-bezier(.2,.8,.25,1); }
-  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows { transform: translateY(196px); scroll-snap-type: none; }
-  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .poster { transition: opacity var(--t-in) linear; }
-  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .poster:not(.opened):not(:hover):not(:focus-visible) { opacity: .42; }
-  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .rowx:not(.openrow) { opacity: .5; }
+  :is(#doorTop, .optop)[data-open] ~ .rows { transition: transform var(--t-slow) cubic-bezier(.2,.8,.25,1); }
+  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows { transform: translateY(196px); scroll-snap-type: none; }
+  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows :is(.poster, .mcard) { transition: opacity var(--t-in) linear; }
+  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows :is(.poster, .mcard):not(.opened):not(:hover):not(:focus-visible) { opacity: .42; }
+  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows .rowx:not(.openrow) { opacity: .5; }
   /* The open side menu pushes the page over: the picture and the row's right arrow stay where they are, so nothing
      hangs off the right side */
   body.nav-on.rail-push #page #doorTop[data-open] .art { translate: calc(var(--nrail) - var(--nopen)) 0; }
@@ -4325,7 +4322,7 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
   html.calm:not(.th-glass):not(.kids) body.title-open:has(#doorTop.washed) #glassWash .pic.on { opacity: .52; }
 }
 /* The open title's own pieces. The dock takes no room itself: it stands where the rows were. */
-#doorTop[data-open] ~ #opdock { position: relative; z-index: 3; height: 0; }
+:is(#doorTop, .optop)[data-open] ~ #opdock { position: relative; z-index: 3; height: 0; }
 #opdock .opin { position: absolute; left: 0; right: 0; top: -8px; opacity: 0; visibility: hidden; transition: opacity var(--t-in) linear, visibility var(--t-in); }
 #opdock.on .opin { opacity: 1; visibility: visible; transition: opacity var(--t-in) linear; }
 .opbtns { display: flex; align-items: flex-start; gap: 12px; padding: 0 var(--gutter); }
@@ -4362,13 +4359,13 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
 .opseason:disabled { cursor: default; }
 .opseason b { font-size: var(--fs-3); font-weight: 500; }
 .opseason small { font-size: var(--fs-1); color: var(--ink2); }
-a.opep:focus-visible { outline: 0; color: #fff; }
-a.opep:focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
+:is(a, button).opep:not(.opseason):focus-visible { outline: 0; color: #fff; }
+:is(a, button).opep:not(.opseason):focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
 .opseason:focus-visible { outline: 0; background: #fff; color: #000; }
 .opseason:focus-visible small { color: #444; }
 @media (hover: hover) {
-  a.opep:hover { color: #fff; }
-  a.opep:hover .th { transform: scale(1.06); }
+  :is(a, button).opep:not(.opseason):hover { color: #fff; }
+  :is(a, button).opep:not(.opseason):hover .th { transform: scale(1.06); }
   .opseason:not(:disabled):hover { background: #fff; color: #000; }
   .opseason:not(:disabled):hover small { color: #444; }
 }
@@ -4400,12 +4397,29 @@ a.opep:focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
 .oppanel .opep { width: 168px; font-size: var(--fs-2); }
 .oppanel .opseason { height: 95px; }
 body.title-open .rows:has(.oppanel) { scroll-snap-type: none; }
-body.title-open .rows:has(.oppanel) .openrow .poster:not(.opened) { opacity: .45; }
+body.title-open .rows:has(.oppanel) .openrow :is(.poster, .mcard):not(.opened) { opacity: .45; }
 @media (min-width: 700px) {
   /* a tablet has room for the picture beside the words */
   .oppic { position: absolute; right: 0; top: 0; width: 60%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%), linear-gradient(0deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 50%), linear-gradient(0deg, transparent, #000 40%); -webkit-mask-composite: source-in; mask-composite: intersect; }
   .oppanel .opwords { margin-top: 0; padding-top: 22px; max-width: 480px; min-height: min(30vw, 330px); }
 }
+
+/* ---------- New UI 2 (Ben 2026-12-21, "Yes to all"): Home about tonight ----------
+   One first row holds what you're watching, what arrived and what's coming up (B.tonight in start.js). Each part's name
+   stands over its first card and waits at the left while the part goes by; only finished layers move. A line of words
+   stands where the other pages have their tabs, and the rarely opened rows are one line at the bottom. */
+.tline { margin: 0; color: var(--ink); font-size: var(--fs-3); font-weight: 500; line-height: 24px; min-height: 24px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+html:not(.touch) .ghome { position: relative; }
+html:not(.touch) .tline { position: absolute; z-index: 4; left: var(--gutter); top: 5px; pointer-events: none; }
+html.touch .tline { padding: 0 var(--gutter) 12px; color: var(--ink2); }
+.rowx h3.pnames { position: relative; display: block; height: 1.3em; overflow: hidden; }
+.pnames > span { position: absolute; left: var(--gutter); top: 0; line-height: 1.3; white-space: nowrap; will-change: transform; }
+.hasparts .strip .partstart { margin-left: 18px; }
+.foldline { display: block; width: min(620px, calc(100% - 2 * var(--gutter))); margin: 6px var(--gutter) 40px; padding: 14px 18px; border: 0; border-radius: var(--r-c); background: var(--raise, var(--pg3)); color: var(--ink); font: inherit; text-align: left; cursor: pointer; scroll-snap-align: end; }
+.foldline b { display: block; font-size: var(--fs-3); font-weight: 500; }
+.foldline span { display: block; margin-top: 2px; font-size: var(--fs-2); line-height: 1.4; color: var(--ink2); }
+.foldline:focus-visible, html:not(.touch) .foldline:hover { background: #fff; color: #101010; outline: none; }
+.foldline:focus-visible span, html:not(.touch) .foldline:hover span { color: rgba(16,16,16,.75); }
 
 /* P1 + polish round 4 L4: Search. A row's name sits above its covers at every size, like every other page,
    instead of beside them (the row shares the class name .srow with the music song rows, whose rule laid it out
@@ -4857,8 +4871,9 @@ html.calm:not(.kids) .bg-board .you { color: var(--aqua); }
 /* 9A: opening the side menu slides the page over. Pages with buttons on their right side get narrower instead, so
    nothing falls off the edge of the window. */
 body.nav-on.rail-push #page > .split { padding-right: calc(var(--gutter) + var(--nopen) - var(--nrail)); }
-body.nav-on.rail-push #page > .mepage, body.nav-on.rail-push #wh, body.nav-on.rail-push #mw { padding-right: calc(var(--gutter) + var(--nopen) - var(--nrail)); }
-/* 9B: a phone shows Settings and Help as a list, then one page at a time */
+body.nav-on.rail-push #page > :is(.mepage, .srv-page), body.nav-on.rail-push #wh, body.nav-on.rail-push #mw { padding-right: calc(var(--gutter) + var(--nopen) - var(--nrail)); }
+@media (max-width: 1180px) { body.nav-on.rail-push #page > .setone { padding-right: calc(var(--gutter) + var(--nopen) - var(--nrail)); } }
+/* 9B: a phone shows Help as a list, then one page at a time */
 .setphone { padding: 8px 16px 110px; max-width: 720px; margin: 0 auto; }
 .setphone h2 { font-size: var(--fs-5); font-weight: 600; margin: 8px 0 14px; }
 .setphone .group-line { margin: -10px 0 14px; }
@@ -4928,7 +4943,6 @@ html:not(.touch) .wh-open:hover, .wh-open:focus-visible, html:not(.touch) .wh-x:
 .srv-fold[open] summary .i, .srv-nav .navg.open .navh .i { transform: rotate(180deg); }
 .srv-fold > div { padding: 4px 0 22px; }
 html:not(.touch) .srv-fold summary:hover, .srv-fold summary:focus-visible { background: var(--pg3); outline: none; }
-.srv-nav .navh .nb { display: none; }
 @media (max-width: 900px) {
   /* The front page: how things are, what needs you, the list of pages, and only then Test drive and the Fix list */
   .srv-dash.home main.srv, .srv-dash.home #main, .srv-dash.home #ov { display: contents; }
@@ -4939,14 +4953,7 @@ html:not(.touch) .srv-fold summary:hover, .srv-fold summary:focus-visible { back
   .srv-dash.home .srv-nav { padding: 26px 0 14px; }
   .srv-nav .srv-find { margin-bottom: 14px; min-height: 48px; }
   .srv-nav .navg { margin-bottom: 8px; overflow: hidden; }
-  .srv-nav .navh { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 6px 14px; background: none; color: var(--ink); font-size: var(--fs-3); font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; }
-  .srv-nav .navh .i { margin-left: auto; }
-  .srv-nav .navh .nb { display: flex; align-items: center; gap: 7px; margin-left: auto; font-size: var(--fs-2); font-weight: 400; color: var(--ink2); white-space: nowrap; }
-  .srv-nav .navh .nb + .i { margin-left: 0; }
-  .srv-nav .navh .nb .dot { width: 7px; height: 7px; }
-  .srv-nav .navh:focus-visible { background: var(--pg3); outline: none; }
-  .srv-nav:not(.finding) .navg:not(.open) a { display: none; }
-  .srv-nav.finding .navh .i { display: none; }
+  .srv-nav .navh { min-height: 54px; font-size: var(--fs-3); font-weight: 600; }
   .srv-nav .navh + a, .srv-nav a[data-nav="week"] { border-top: 1px solid var(--line); }
   .srv-fold summary { flex-wrap: wrap; row-gap: 0; padding: 10px 2px; }
   .srv-fold .ft { flex: 1; }
@@ -4981,3 +4988,144 @@ html.touch .srch .sx-tip { display: none; }
 .mo-update { width: 100%; margin: 0 0 14px; }
 .mo-update svg.gi { width: 26px; height: 26px; color: var(--aqua); flex: none; }
 .rl-i[data-k="update"]:not(:hover):not(:focus-visible) svg.gi { color: var(--aqua) !important; }
+
+/* ---------- New UI 3 (Ben 2026-12-21, "Yes to all"): color has a job ----------
+   Aqua only says where you are, how far something got and what is playing. Everything you press is white or gray,
+   amber is only for something on Server that needs you, and an opened title gives the page the shade of its cover
+   (js/open.js puts it in --shade). Kids and the other themes keep their own colors. */
+html.calm:not(.kids) { --check: #F4B24A; }
+html.calm:not(.kids) :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: #fff; }
+html.calm:not(.kids) .poster .newp:not(.miss) { background: #fff; }
+html.calm:not(.kids) .ask-steps .ask-parts .poster .newp:not(.grey) { background: #fff; color: #101010; }
+html.calm:not(.kids) .poster .relchip.today { background: #fff; color: #101010; }
+html.calm:not(.kids) .mtop .mtop-kick { padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink2); font-weight: 400; }
+html.calm:not(.kids) .mtop .mtop-kick::before { content: none; }
+html.calm:not(.kids) .mcard .im.ask { color: var(--ink2); }
+html.calm:not(.kids) :is(.mcard .im, .qa).liked { background: var(--raise); }
+html.calm:not(.kids) :is(.np-rb.mheart.on .circle, .mbar .mheart.on, .mheart.on, .sh.on) { color: #fff; }
+html.calm:not(.kids) :is(.mheart, .sh).on svg.i { fill: currentColor; stroke: currentColor; }
+html.calm:not(.kids) :is(.srow .sdis, .srow.dis .sd, .mbar .mdis.on, .np-rb.mdis.on .circle) { color: var(--ink); }
+html.calm:not(.kids) .me-hero .pic { box-shadow: 0 0 0 3px rgba(255,255,255,.14); }
+html.calm:not(.kids) .signin .field:focus { box-shadow: inset 0 0 0 2px #fff; }
+html.calm:not(.kids) :is(.btn, .circle).white:focus-visible, html.calm:not(.kids) .chip.on:focus-visible { box-shadow: 0 0 0 3px var(--tray), 0 0 0 5px #fff; outline: none; }
+html.calm:not(.kids) :is(.btn, .circle).white:hover:not(:focus-visible), html.calm:not(.kids) .chip.on:hover:not(:focus-visible) { box-shadow: none; }
+html.calm:not(.kids) :is(.guide .ch .star, .nnrow .star, .sg-list .star, .lt-round.on svg.i, .lt-soon.on svg.i, .lt-player .p4 .sp1 #pStar.on svg.i) { color: #fff; }
+html.calm:not(.kids) .lt-types .opt.on small { color: var(--ink2); }
+html.calm:not(.kids) .gridbar .chip.onoff.on:not(:hover):not(:focus-visible) { color: #fff; background: var(--raise); }
+html.calm:not(.kids) :is(.rqwho, .mg-when, .mg-tile.auto b, .rqwait b, .rev-card small, .mo-row small, .gscore small, .rqpill.p-auto) { color: var(--ink2); }
+html.calm:not(.kids) :is(.rqpill.p-auto, .mg-side .rqtag.auto) { background: var(--raise); border-color: transparent; }
+html.calm:not(.kids) .osk-row button.on { background: #fff; }
+html.calm:not(.kids) .note { background: var(--deep); border-color: transparent; color: var(--ink2); }
+html.calm:not(.kids) .note.yellow { background: rgba(244,178,74,.13); color: var(--check); }
+html.calm:not(.kids) .srv-banner.warn { background: rgba(244,178,74,.13); border-color: transparent; }
+html.calm:not(.kids) .srv-come .bar i:not(.warn):not(.bad) { background: var(--aqua); }
+html.calm:not(.kids) :is(.empty-page .tile, .empty.gather) { color: var(--ink2); }
+html.calm:not(.kids) .me-tile.admin:not(:hover):not(:focus-visible) :is(b, .me-ic) { color: var(--ink); }
+html.calm:not(.kids) :is(.poster, .mcard, .wide, .epcard):is(:hover, :focus-visible) .im { box-shadow: 0 0 0 3px #fff; }
+html.calm:not(.kids) :is(.door-top, .oppanel) .dt-left > .dot { background: #fff; }
+html.calm:not(.kids) .item .bar i:not(.warn):not(.bad) { background: var(--aqua); }
+/* The shade of the cover you opened: a phone or tablet shows it right behind the title that opened under its row, a
+   computer lets it reach down past the rows */
+html.calm:not(.kids) .oppanel { background: linear-gradient(180deg, transparent 0, var(--shade, transparent) 90px, var(--shade, transparent) 70%, transparent 100%); }
+@media (min-width: 901px) and (hover: hover) {
+  html.calm:not(.th-glass):not(.kids):not(.touch):not(.lite) body.title-open:has(#doorTop[data-open]) #glassWash {
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.8) 45%, rgba(0,0,0,.25) 100%), linear-gradient(90deg, transparent 80px, #000 420px); mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.8) 45%, rgba(0,0,0,.25) 100%), linear-gradient(90deg, transparent 80px, #000 420px);
+  }
+}
+
+/* ---------- New UI 4 (Ben 2026-12-21): one layout everywhere ---------- */
+/* Movies, Shows, Anime, Music, Books and Games: the tabs For you | All | My List, and inside All one line of filters
+   (Collections, Genres, Famous lists...). The filter you're on has a lighter box, the one you point at is white. */
+.pfilters { display: flex; gap: 8px; padding: 8px var(--gutter) 10px; overflow-x: auto; scrollbar-width: none; position: relative; z-index: 3; }
+.pfilters::-webkit-scrollbar { display: none; }
+.pfilters a { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: var(--r-c); background: var(--deep); color: var(--ink2); font-size: var(--fs-2); text-decoration: none; white-space: nowrap; }
+.pfilters a.on { background: var(--raise); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
+.pfilters a:focus-visible { background: #fff; color: #101010; outline: 0; box-shadow: none; }
+@media (hover: hover) { .pfilters a:hover { background: #fff; color: #101010; box-shadow: none; } }
+@media (hover: none), (max-width: 900px) { .pfilters a { height: 44px; } }
+/* Music, Books and Games open the same way as Movies: the top stays, only the rows under it scroll (computers), and an
+   album, a book or a console game opens under the top with its songs or chapters (js/open.js) */
+body.locked-top .optop ~ .rows { overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; scroll-padding-top: 14px; scrollbar-width: none; padding-top: 6px; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px); mask-image: linear-gradient(180deg, transparent 0, #000 14px); }
+body.locked-top .optop ~ .rows::-webkit-scrollbar { display: none; }
+body.locked-top .optop ~ .rows .rowx { scroll-snap-align: start; }
+body.locked-top .optop ~ .rows::after { content: ""; display: block; height: 40px; }
+body.locked-top.has-mbar .optop ~ .rows::after { height: 190px; }
+body.locked-top .mpage:has(> .optop) { padding-bottom: 0; min-height: 0; }
+body.locked-top .mpage > .optop ~ .rows { margin: 0 calc(-1 * var(--gutter)); }
+body.locked-top .mhome #mrows > .rowx, body.locked-top .bkhome #bkMain .rowx { margin-left: 0; margin-right: 0; }
+.mpage > #opdock { margin: 0 calc(-1 * var(--gutter)); }
+.rowx { scroll-margin-top: calc(var(--bar) + 4px); }
+/* A song, a chapter: its number on a plain box, or the song's own cover */
+button.opep { cursor: pointer; }
+.opep .th.no { background: var(--raise); }
+.opep .th .big { position: absolute; left: 12px; top: 8px; font-size: var(--fs-5); font-weight: 500; line-height: 1.2; color: var(--ink); }
+.opep .th small { position: absolute; right: 8px; bottom: 6px; font-size: var(--fs-1); line-height: 16px; color: var(--ink2); }
+.opep .th:not(.no) small { padding: 1px 6px; border-radius: var(--r-s); background: rgba(0,0,0,.65); color: #fff; }
+.opep.on .th.no { box-shadow: inset 0 0 0 1px var(--ink3); }
+/* A book or a game with no line of chapters under its buttons: the rows slide down less */
+@media (min-width: 761px) { html:not(.touch) body.title-open.no-line :is(#doorTop, .optop)[data-open] ~ .rows { transform: translateY(92px); } }
+.mpage .oppanel { margin-left: calc(-1 * var(--gutter)); margin-right: calc(-1 * var(--gutter)); }
+/* The tabs that slid up under the page's name don't show through it */
+body.title-open.scrolled #page:has(.oppanel) > .top { background: var(--tray); }
+
+/* ---------- New UI 5 (Ben 2026-12-21): smaller Settings and Server menus ---------- */
+/* Server's list: Dashboard, then six headings that fold and say how many pages they hold */
+.srv-nav .navh { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 14px; border-radius: var(--r-c); color: var(--ink); font-size: var(--fs-3); font-weight: 500; cursor: pointer; }
+.srv-nav .navh .nb { display: flex; align-items: center; gap: 7px; font-size: var(--fs-2); font-weight: 400; color: var(--ink2); white-space: nowrap; }
+.srv-nav .navh .nb .dot { width: 7px; height: 7px; }
+.srv-nav .navh .n { margin-left: auto; color: var(--ink3); font-size: var(--fs-2); font-weight: 400; }
+.srv-nav .navh .nb + .n, .srv-nav.finding .navh :is(.i, .n) { display: none; }
+.srv-nav .navh .nb { margin-left: auto; }
+.srv-nav:not(.finding) .navg:not(.open) a { display: none; }
+.srv-nav a.dash { min-height: 44px; color: var(--ink); font-weight: 500; }
+.srv-nav .navg a { padding-left: 26px; }
+.srv-nav .navg a.on::after { left: 26px; }
+.srv-nav a.dash::after { bottom: 7px; }
+.srv-nav .navh:focus-visible { background: #fff; color: #101010; outline: 0; }
+.srv-nav .navh:focus-visible :is(.nb, .n, .i) { color: var(--onwhite); }
+@media (hover: hover) { html:not(.touch) .srv-nav .navh:hover { background: #fff; color: #101010; } html:not(.touch) .srv-nav .navh:hover :is(.nb, .n, .i) { color: var(--onwhite); } }
+/* One line for each thing: its name, a few words under it, and what it does on the right */
+.srv-mosts, .setone .setmost { display: flex; flex-direction: column; }
+.srv-most { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 60px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; text-decoration: none; }
+.srv-most:last-child { border-bottom: 0; }
+.srv-most .grow { flex: 1; min-width: 0; }
+.srv-most b { display: block; font-size: var(--fs-3); font-weight: 500; }
+.srv-most small { display: block; margin-top: 2px; color: var(--ink2); font-size: var(--fs-2); }
+.srv-most .v { flex: none; color: var(--ink2); font-size: var(--fs-3); }
+.srv-most:disabled { opacity: .5; }
+/* Settings: one page, one column */
+.setone { max-width: 860px; padding: 8px var(--gutter) 90px; }
+.setone .navsearch { width: 100%; min-height: 48px; border-radius: var(--r-pill); padding: 10px 18px; background: var(--raise); }
+.setone .navsearch:focus { outline: none; border-color: var(--aqua); }
+.setone .find-hits { margin: 8px 0 0; }
+.setone .find-hits a { padding: 10px 14px; font-size: var(--fs-3); }
+.setone .sethead { margin: 26px 0 8px; color: var(--ink); font-size: var(--fs-4); font-weight: 600; }
+.setone .foldin .sethead { margin: 14px 14px 4px; color: var(--ink2); font-size: var(--fs-2); font-weight: 500; }
+.setone .setrow { padding: 12px 14px; }
+.setone .setrow .s { display: block; }
+.setone .setrow .valbtn { max-width: 46%; overflow-wrap: anywhere; }
+.foldbox { border-bottom: 1px solid var(--line); }
+.foldbox:last-child { border-bottom: 0; }
+.foldhead { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 14px; border: 0; border-radius: var(--r-c); background: none; color: var(--ink); font: inherit; font-size: var(--fs-3); text-align: left; cursor: pointer; }
+.foldhead .nm { flex: 1; min-width: 0; font-weight: 500; }
+.foldhead small { display: block; margin-top: 2px; color: var(--ink2); font-size: var(--fs-2); font-weight: 400; }
+.foldhead .n { color: var(--ink2); font-size: var(--fs-3); }
+.foldhead > .i { width: 22px; height: 22px; flex: none; color: var(--ink2); }
+.foldhead > .i:last-child { width: 18px; height: 18px; transition: transform var(--t-out); }
+.foldbox.open .foldhead > .i:last-child { transform: rotate(180deg); }
+.foldin { padding: 2px 0 18px 36px; }
+.foldin .group-line { margin: 0 14px 8px; }
+.foldin > :is(.row, .seapick, .seadots, h3, p, .qcf, .warnbox) { margin-left: 14px; }
+.srv-most:focus-visible, .foldhead:focus-visible { background: #fff; color: #101010; outline: 0; border-radius: var(--r-c); }
+:is(.srv-most, .foldhead):focus-visible :is(small, .v, .n, .i) { color: var(--onwhite); }
+@media (hover: hover) {
+  html:not(.touch) :is(.srv-most, .foldhead):hover { background: #fff; color: #101010; border-radius: var(--r-c); }
+  html:not(.touch) :is(.srv-most, .foldhead):hover :is(small, .v, .n, .i) { color: var(--onwhite); }
+}
+@media (max-width: 900px) {
+  .setone { padding: 8px 16px 110px; }
+  .setone .setrow, .foldhead, .srv-most { padding-left: 2px; padding-right: 2px; }
+  .foldin { padding-left: 0; }
+  .foldin > :is(.row, .seapick, .seadots, h3, p, .qcf, .warnbox), .foldin .group-line, .setone .foldin .sethead { margin-left: 2px; }
+  .srv-nav .navg a { padding-left: 14px; }
+}

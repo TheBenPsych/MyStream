@@ -165,7 +165,7 @@ const saveFav = (id, on) => {
 // Glowfin G1 (Ben's pick, Nov 2026): the same word tabs as Movies and Music: For you | Consoles | Movie games |
 // Party | Scores. For you = the top area (the game you're on and what it works with), then Continue playing,
 // Movie puzzles, Favourites and Arcade. Each other tab holds one kind of game.
-const GAME_PLACES = ["home", "ember", "movie", "consoles", "party", "table", "scores"];
+const GAME_PLACES = ["home", "ember", "movie", "consoles", "party", "table", "scores", "mine"];
 const worksWith = (remote) => `<span class="gw-chips">${[remote ? "Remote" : "", "Controller", "Phone"].filter(Boolean).map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>`;
 const describeGame = (g, kick) => `<div class="kick">${esc(kick || [g.console, g.year || ""].filter(Boolean).join(" · "))}</div><div class="t">${esc(g.name)}</div><div class="ov">Plays in your browser. Use the keyboard or a controller.</div>${worksWith(false)}`;
 
@@ -201,7 +201,7 @@ const wireGameCover = () => {
   const point = (e) => {
     const c = e.target.closest("#rows .poster, #rows [data-bg]");
     const img = c && c.querySelector("img");
-    if (!img) return;
+    if (!img || B.titleOpen()) return;
     clearTimeout(timer);
     timer = setTimeout(() => setGameCover(img.currentSrc || img.src), 250);
   };
@@ -216,7 +216,7 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
   const home = place === "home";
   // Glowfin new look (part 3): For you and Ember Road get the top, with the cover of the game you're on top right
   const withTop = home || place === "ember";
-  B.page().innerHTML = B.top("Games", DOORS.games.color) + (withTop ? `<section class="door-top gtop" id="gTop"><div class="art"></div><div class="info" id="gInfo"></div></section>` : "") + `<div class="rows gpage${withTop ? " ghome" : ""}" id="rows">${B.spinner("rows")}</div>`;
+  B.page().innerHTML = B.top("Games", DOORS.games.color) + (withTop ? `<section class="door-top gtop${home ? " optop" : ""}" id="gTop"${home && !B.me.kids ? ' data-open="1"' : ""}><div class="art"></div><div class="info" id="gInfo"></div></section>` : "") + `<div class="rows gpage${withTop ? " ghome" : ""}" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
   const rows = $("#rows");
   if (withTop) wireGameCover();
@@ -261,18 +261,26 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     rows.innerHTML = B.row(`Games matching “${B.q("q")}”`, all.filter((g) => g.name.toLowerCase().includes(text)).slice(0, 60).map((g) => gameCard(g))) || `<div class="wrap empty">No games match that.</div>`;
     return;
   }
+  // New UI 4: My List = the console games with a heart, as a wall
+  if (place === "mine") {
+    rows.innerHTML = fav.length ? `<div class="wrap"><div class="grid">${fav.map((g) => gameCard(g)).join("")}</div></div>`
+      : `<div class="wrap empty">Nothing on your list yet. Open a console game and press its heart.</div>`;
+    return;
+  }
   if (home) {
     const own = B.bgRows ? await B.bgRows(["puzzles"]).catch(() => "") : "";
     if (!B.alive(nav)) return;
     rows.innerHTML = [
-      B.row("Continue playing", cont.map((g) => gameCard(g, "Continue playing"))),
+      B.row("Keep playing", cont.map((g) => gameCard(g, "Keep playing"))),
       own,
       B.row("Favourites", fav.map((g) => gameCard(g))),
     ].join("");
     if (B.bgWire) B.bgWire(rows, $("#gInfo"));
     const first = cont[0] || fav[0];
-    if (first) { $("#gInfo").innerHTML = describeGame(first, "Continue playing · " + first.console); setGameCover(cover(first)); }
+    if (first) { $("#gInfo").innerHTML = describeGame(first, "Keep playing · " + first.console); setGameCover(cover(first)); }
     else { const f = $("#rows .poster img, #rows [data-bg] img"); if (f) setGameCover(f.currentSrc || f.src); }
+    if (!B.phoneTop()) B.lockTop($("#gTop"), rows);
+    B.wireOpen($("#gTop"), rows, (a) => { const g = B.items[a.dataset.id]; if (g) { $("#gInfo").innerHTML = describeGame(g); setGameCover(cover(g)); } }, { kind: gameKind });
   } else {
     const arcade = consoles.filter((c) => EJS_CORES[c.slug] === "arcade").flatMap((c) => c.games);
     rows.innerHTML = [
@@ -287,7 +295,7 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     // Checking again measures this computer afresh (after closing other programs, or on a new computer)
     if ($("#gPower")) $("#gPower").onclick = async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = "Checking"; await B.power(true); B.render(); };
   }
-  const point = (e) => { const c = e.target.closest("[data-id^='g']"); if (!c || !$("#gInfo")) return; const g = B.items[c.dataset.id]; if (g) $("#gInfo").innerHTML = describeGame(g); };
+  const point = (e) => { const c = e.target.closest("[data-id^='g']"); if (!c || !$("#gInfo") || B.openHolds(e, c)) return; const g = B.items[c.dataset.id]; if (g) $("#gInfo").innerHTML = describeGame(g); };
   B.page().addEventListener("mouseover", point);
   B.page().addEventListener("focusin", point);
   B.onLeave(() => { B.page().removeEventListener("mouseover", point); B.page().removeEventListener("focusin", point); });
@@ -349,6 +357,29 @@ B.gameRoulette = (all) => {
   };
   p.addEventListener("click", (e) => { if (e.target.closest("#rlAgain")) spin(); if (e.target.closest("#rlPlay,#rlLook")) B.closeAll(); });
   spin();
+};
+
+// New UI 4 (Ben 2026-12-21): a console game opens in place (open.js): Play or Keep playing, My List, its own page.
+// Glowfin's own games start right away, as before.
+const gameKind = (card) => {
+  const m = (card.getAttribute("href") || "").match(/^#\/game\/(\d+)$/), g = m && B.items["g" + m[1]];
+  if (!g) return null;
+  const ok = !!EJS_CORES[g.slug];
+  return {
+    words: `<div class="dt-name"><div class="t">${esc(g.name)}</div></div><div class="meta">${[g.console, g.year || ""].filter(Boolean).map((x) => `<span>${esc(String(x))}</span>`).join("")}</div>`,
+    load: () => B.call("GET", `api/save/${g.id}`).catch(() => ({})),
+    buttons: (saves) => {
+      const kept = saves && (saves.srm || saves.state), on = favs().includes(g.id);
+      return [
+        { icon: "play", word: kept ? "Keep playing" : "Play", off: ok ? "" : "This console doesn't play in a browser. Play it on the TV or phone.", run: () => B.go(`#/playgame/${g.id}`) },
+        { icon: on ? "check" : "plus", word: "My List", run: () => {
+          const l = favs().filter((x) => x !== g.id);
+          store(favKey(), JSON.stringify(on ? l : [g.id].concat(l)));
+          saveFav(g.id, !on);
+        } },
+      ];
+    },
+  };
 };
 
 // ---------- a game's own page ----------

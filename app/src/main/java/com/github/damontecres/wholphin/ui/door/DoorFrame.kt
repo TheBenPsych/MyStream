@@ -75,7 +75,28 @@ data class DoorSection(
     val icon: BenflixIcon,
     /** Shown small beside the name when the menu is open (how many are in there) */
     val count: Int? = null,
+    /**
+     * New UI 4 (Ben 2026-12-21, "one layout everywhere"): this place is a filter inside the All tab instead of a tab
+     * of its own, so every page has the same three tabs: For you, All, My List.
+     */
+    val inAll: Boolean = false,
 )
+
+/** The All tab's key on the tab line. It is never a place itself: it opens one of its filters. */
+internal const val DOOR_ALL = "all-tab"
+
+/** The tab line of a page: its places, with the ones that are filters gathered in one All tab */
+internal fun doorTopTabs(sections: List<DoorSection>): List<DoorSection> {
+    val first = sections.indexOfFirst { it.inAll }
+    if (first < 0) return sections
+    return sections.mapIndexedNotNull { index, section ->
+        when {
+            index == first -> DoorSection(DOOR_ALL, "All", BenflixIcon.LIST)
+            section.inAll -> null
+            else -> section
+        }
+    }
+}
 
 /** Every door's menu starts with its own Home */
 const val DOOR_HOME = "home"
@@ -112,6 +133,10 @@ class DoorFrameState(
         internal set
 
     internal val content = FocusRequester()
+
+    /** New UI 4: the line of filters inside All, and the filter you had there last (All opens on it again) */
+    internal val filterLine = FocusRequester()
+    internal var lastFilter: String? = null
 
     fun pick(key: String) {
         section = key
@@ -241,10 +266,43 @@ fun DoorFrame(
     if (tabs && sections.size > 1) {
         val overlap = LocalTopBarOverlap.current
         val tabsHeight = doorTabsHeight(wide)
+        // New UI 4: For you, All, My List. The places inside All are one line of filters under the tabs.
+        val topTabs = remember(sections) { doorTopTabs(sections) }
+        val filters = remember(sections) { sections.filter { it.inAll } }
+        val inAll = filters.any { it.key == state.section }
+        LaunchedEffect(state.section, inAll) { if (inAll) state.lastFilter = state.section }
+        val showFilters = inAll && filters.size > 1
+        val onTab: (String) -> Unit = { key ->
+            when {
+                key == DOOR_ALL -> {
+                    if (!inAll) {
+                        (filters.firstOrNull { it.key == state.lastFilter } ?: filters.firstOrNull())?.let { state.pick(it.key) }
+                    }
+                }
+
+                key != state.section -> {
+                    state.pick(key)
+                }
+
+                key == DOOR_HOME -> {
+                    state.toTop()
+                }
+            }
+        }
+        val onTabKey = if (inAll) DOOR_ALL else state.section
+        val underTabs = if (showFilters) state.filterLine else state.content
         if (!wide) {
             // Phones: the tabs, then the page under them
             Column(modifier.fillMaxSize()) {
-                DoorTabs(state, sections, wide = false, modifier = Modifier.padding(top = overlap).height(tabsHeight), down = state.content)
+                DoorTabs(
+                    onTabKey,
+                    topTabs,
+                    wide = false,
+                    onPick = onTab,
+                    modifier = Modifier.padding(top = overlap).height(tabsHeight),
+                    down = underTabs,
+                )
+                if (showFilters) DoorFilters(state, filters, wide = false)
                 content(Modifier.weight(1f).fillMaxWidth().focusRequester(state.content))
             }
             return
@@ -253,7 +311,10 @@ fun DoorFrame(
         // page's name used to be, so the page starts right under the header. The art goes up behind them.
         val inHeader = tabsInHeader && tabsFitInHeader(overlap)
         Box(modifier.fillMaxSize()) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalTopBarOverlap provides if (inHeader) overlap else overlap + tabsHeight) {
+            val tabsEnd = if (inHeader) overlap else overlap + tabsHeight
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalTopBarOverlap provides if (showFilters) tabsEnd + FILTER_LINE else tabsEnd,
+            ) {
                 content(
                     Modifier
                         .fillMaxSize()
@@ -261,13 +322,17 @@ fun DoorFrame(
                         .focusRestorer(),
                 )
             }
+            if (showFilters) {
+                DoorFilters(state, filters, wide = true, Modifier.align(Alignment.TopStart).padding(top = tabsEnd))
+            }
             DoorTabs(
-                state,
-                sections,
+                onTabKey,
+                topTabs,
                 wide = true,
+                onPick = onTab,
                 // The tab bar rule: the page's art and rows start at the top of the screen, behind the tabs, so
                 // Down is told to go into the page (it used to get stuck on the tabs)
-                down = state.content,
+                down = underTabs,
                 endRoom = if (inHeader) CLOCK_ROOM else 0.dp,
                 modifier =
                     if (inHeader) {
@@ -647,8 +712,8 @@ internal fun doorPageTop(
 ): Dp = if (tabsInHeader && tabsFitInHeader(overlap)) overlap else overlap + doorTabsHeight(true)
 
 /** The TV header's row: 18dp from the top, with 6dp under it (see BenflixPageHeader) */
-private val HEADER_ROW_TOP = 18.dp
+internal val HEADER_ROW_TOP = 18.dp
 
 /** DT2: the clock's corner (its width plus the page's right edge), kept free of tabs */
 private val CLOCK_ROOM = 176.dp
-private val HEADER_ROW_GAP = 24.dp
+internal val HEADER_ROW_GAP = 24.dp

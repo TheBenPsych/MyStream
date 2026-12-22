@@ -296,8 +296,8 @@ internal fun ChannelRow(
     }
 }
 
-/** Glowfin (L1): favourite stars are aqua, like the sheet */
-internal val StarGold get() = Glowfin.Aqua
+/** Favourite stars: white on the default look (New UI 3), aqua on the others */
+internal val StarGold get() = Glowfin.Mark
 
 /**
  * Glowfin (L1): a Recently watched tile. The logo on a raised 16:9 card (glow ring when the remote is
@@ -418,7 +418,7 @@ internal fun HideTypesDialog(
                                 color =
                                     when {
                                         lit && GlowfinTheme.calm -> BenflixColors.OnFocusFill
-                                        shown -> Glowfin.Aqua
+                                        shown -> Glowfin.Mark
                                         else -> Muted
                                     },
                             )

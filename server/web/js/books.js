@@ -1,5 +1,5 @@
 /* Glowfin web: Books (ebooks, audiobooks and manga, from Tower's own folders; manga back 2026-11-21, never on Kids).
-   The same tabs as the TV (For you, Books, Audiobooks, Manga, Series, Want to read), book pages, the ebook reader
+   The same tabs as the TV (For you, All with its filters, My List), book pages, the ebook reader
    (js/reader.js, keys: arrows / Page Up / Page Down / Space), the manga page reader (one page, two pages or long
    scroll; arrows or the page edges turn pages), audiobooks in a bar along the bottom (every button:
    Back 15, Pause, Ahead 30, Speed, Sleep, Chapters, volume, Stop), and Requests > Books.
@@ -46,17 +46,17 @@
   };
   const grid = (tiles) => tiles.length ? `<div class="bk-grid">${tiles.map((t) => card(t)).join("")}</div>` : "";
 
-  // ---------- the Books page (Glowfin B1): tabs For you | Books | Audiobooks | Series | Want to read ----------
-  // For you: a top area about the book you're on (its cover fades in on the right), then Keep going (books and
+  // ---------- the Books page (Glowfin B1): tabs For you | All | My List ----------
+  // For you: a top area about the book you're on (its cover fades in on the right), then Keep reading (books and
   // audiobooks together), New for you, the top book lists and the rest. The other tabs are grids with chips.
-  const PLACES = [["home", "For you"], ["book", "Books"], ["audiobook", "Audiobooks"], ["manga", "Manga"], ["series", "Series"], ["want", "Want to read"]];
+  const PLACES = [["home", "For you"], ["book", "Books"], ["audiobook", "Audiobooks"], ["manga", "Manga"], ["series", "Series"], ["want", "My List"]];
   const CHIPS = [["all", "All"], ["not", "Not started"], ["reading", "In progress"], ["done", "Finished"]];
   const SORTS = [["added", "Recently added"], ["name", "A to Z"], ["author", "Author"], ["read", "Last read"]];
   const sortName = (s) => String(s || "").toLowerCase().replace(/^(the|a|an) /, "");
-  // For you's rows: Keep going first, then New for you, then the top lists and the rest (Want to read has its own tab)
+  // For you's rows: Keep reading first, then New for you, then the top lists and the rest (My List has its own tab)
   B.booksForYou = (rows) => {
     const kept = (rows || []).filter((r) => r.key !== "want" && r.tiles && r.tiles.length)
-      .map((r) => (r.key === "deck" ? Object.assign({}, r, { title: "Keep going" }) : r));
+      .map((r) => (r.key === "deck" ? Object.assign({}, r, { title: "Keep reading" }) : r));
     const at = (k) => (k === "deck" ? 0 : k === "new" ? 1 : 2);
     return kept.map((r, i) => [r, i]).sort((a, b) => at(a[0].key) - at(b[0].key) || a[1] - b[1]).map(([r]) => r);
   };
@@ -71,7 +71,7 @@
 
   B.route(/^\/books(?:\?.*)?$/, async (m, nav) => {
     const place = PLACES.some(([k]) => k === B.q("p")) && !(B.q("p") === "manga" && B.me.kids) ? B.q("p") : "home", chip = B.q("c") || "all", sort = B.q("s") || "added", group = B.q("g");
-    B.page().innerHTML = B.top("Books", LIME) + (place === "home" ? B.coverGlowHtml() : "") + `<div class="mpage bkpage${place === "home" ? " bkhome" : ""}">${place === "home" ? '<section class="mtop bktop" id="bkTop"><div class="art"></div><div class="info"></div></section>' : ""}<div class="bk-main" id="bkMain">${B.spinner("wall")}</div></div>`;
+    B.page().innerHTML = B.top("Books", LIME) + (place === "home" ? B.coverGlowHtml() : "") + `<div class="mpage bkpage${place === "home" ? " bkhome" : ""}">${place === "home" ? '<section class="mtop bktop optop" id="bkTop"' + (B.me.kids ? "" : ' data-open="1"') + '><div class="art"></div><div class="info"></div></section>' : ""}<div class="bk-main${place === "home" ? " rows" : ""}" id="bkMain">${B.spinner("wall")}</div></div>`;
     B.wireTop();
     let home;
     try {
@@ -143,7 +143,7 @@
     tiles.sort(by);
     main.innerHTML = `<div class="row bk-chips">${CHIPS.map(([k, l]) => `<a class="chip ${k === chip ? "on" : ""}" style="--accent:${LIME}" href="${link({ c: k })}">${l}</a>`).join("")}
         <select class="field" id="bkSort" aria-label="Sort by">${SORTS.map(([k, l]) => `<option value="${k}" ${k === sort ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing in Want to read yet. Press Want to read on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
+      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing on your list yet. Press Want to read on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
     $("#bkSort").onchange = (e) => B.go(link({ s: e.target.value }));
   });
 
@@ -170,7 +170,8 @@
       if (B.phoneTop()) return;
       const a = e.target.closest("#bkMain .poster.bk");
       if (!a) return;
-      const id = decodeURIComponent((a.getAttribute("href") || "").replace(/^#\/book\//, ""));
+      if (B.openHolds(e, a)) { clearTimeout(timer); return; } // a book is open here: the top stays on it
+      const id = idOf(a);
       clearTimeout(timer);
       timer = setTimeout(() => show(byId[id]), shown ? 350 : 0);
     };
@@ -180,7 +181,46 @@
     top.onclick = () => { if (B.phoneTop() && top.dataset.href) B.go(top.dataset.href); };
     B.wireCoverGlow();
     show(first);
+    const rows = $("#bkMain");
+    if (!B.phoneTop()) B.lockTop(top, rows);
+    B.wireOpen(top, rows, (a) => { clearTimeout(timer); show(byId[idOf(a)]); }, { kind: (a) => openKind(byId[idOf(a)]) });
   }
+  const idOf = (a) => decodeURIComponent((a.getAttribute("href") || "").replace(/^#\/book\//, ""));
+  // New UI 4 (Ben 2026-12-21): a book, audiobook or manga opens in place (open.js): Read or Listen, My List, chapters
+  const openKind = (tile) => {
+    if (!tile || tile.notHere) return null;
+    const audio = tile.kind === "audiobook", manga = isManga(tile);
+    const listen = (t, chapter) => (chapter == null && BK.now && BK.now.t.id === t.id ? BK.resume() : BK.play(t, chapter));
+    const read = (t) => { if (t.file === ".pdf") window.open(`api/books/file/${enc(t.id)}?api_key=${enc(B.me.token)}`, "_blank", "noopener"); else B.go(`#/books/read/${enc(t.id)}`); };
+    // The other way you have it (ebook or audiobook) opens where you are in this one
+    const swap = async (t) => {
+      if (t.handoff) { await api("POST", "handoff/" + enc(t.id)); B.cache = {}; }
+      if (t.other.kind === "audiobook") BK.play(await api("GET", "title/" + enc(t.other.id))); else B.go(`#/books/read/${enc(t.other.id)}`);
+    };
+    return {
+      words: `<div class="dt-name"><div class="t">${esc(tile.name)}</div></div><div class="meta"><span>${esc(topLine(tile))}</span></div>${tile.about ? `<div class="ov">${esc(tile.about)}</div>` : ""}`,
+      load: async () => { const t = await api("GET", "title/" + enc(tile.id)); api("POST", "opened/" + enc(tile.id)).catch(() => {}); return t; },
+      buttons: (d) => {
+        const t = d || tile, pct = Math.round(((t.place || {}).pct || tile.progress || 0) * 100), going = pct > 0 && t.status !== "done";
+        const nv = manga && d ? (d.volumes || []).find((v) => v.id === d.next) : null, begun = manga && d && (d.volumes || []).some((v) => v.done || v.progress > 0);
+        const main = manga ? { icon: "book", word: `${begun || tile.status === "reading" ? "Keep reading" : "Read"}${nv && nv.name !== "Read" ? " " + nv.name : ""}`, off: d && !nv ? "Nothing to open yet." : "", run: () => B.go(`#/books/pages/${enc(nv.id)}`) }
+          : audio ? { icon: "ears", word: going || (t.place || {}).pos ? "Keep listening" : "Listen", left: d && d.secondsLeft && d.secondsLeft < d.seconds ? hm(d.secondsLeft) + " left" : "", pct: going ? pct : 0, run: () => listen(d) }
+          : { icon: "book", word: going ? "Keep reading" : "Read", left: going ? pct + "%" : "", pct: going ? pct : 0, off: d && !d.readable ? "This kind of file can't be opened in Glowfin. EPUB and PDF can." : "", run: () => read(d) };
+        const other = d && d.other;
+        return [
+          main,
+          other ? { icon: other.kind === "audiobook" ? "ears" : "book", word: other.kind === "audiobook" ? "Listen" : "Read", run: () => swap(d) } : null,
+          { icon: t.want ? "check" : "plus", word: "My List", run: async () => { await api("POST", "want", { id: d.id, want: !d.want }); d.want = !d.want; B.cache = {}; } },
+        ].filter(Boolean);
+      },
+      line: audio || manga ? (d) => {
+        if (manga) return (d.volumes || []).map((v, i) => ({ name: v.title || v.name, no: (String(v.name).match(/[\d.]+$/) || [i + 1])[0], on: v.id === d.next, seen: v.done, pct: !v.done && v.progress > 0.01 ? v.progress * 100 : 0, run: () => B.go(`#/books/pages/${enc(v.id)}`) }));
+        const pos = (d.place || {}).pos || 0, list = d.chapters || [];
+        const at = pos > 0 ? list.reduce((a, c, i) => (c.at <= pos + 0.5 ? i : a), 0) : -1;
+        return list.length > 1 ? list.map((c, i) => ({ name: c.title, no: i + 1, time: c.seconds ? hm(c.seconds) : "", on: i === at, seen: i < at, run: () => listen(d, i) })) : [];
+      } : null,
+    };
+  };
   // ---------- a book's page ----------
   B.route(/^\/book\/([^?]+)/, async (m, nav) => {
     const id = decodeURIComponent(m[1]);
@@ -206,7 +246,7 @@
     const series = t.series ? [...(t.moreBy || []), ...(t.moreLike || [])].filter((x, i, all) => x.series === t.series && x.id !== t.id && all.findIndex((y) => y.id === x.id) === i) : [];
     const grid = (list) => (list.length ? `<div class="grid tp-grid">${list.map((x) => card(x)).join("")}</div>` : "");
     const strip = B.tpStrip([...(t.scores || []).map((s) => [s.site, (+s.score).toFixed(1)]), t.narrator ? ["Read by", t.narrator, true] : null]);
-    const notes = [t.missing ? `<p class="sub" style="color:#E8D44D">Tower is missing ${t.missing} part${t.missing === 1 ? "" : "s"} of this audiobook.</p>` : "",
+    const notes = [t.missing ? `<p class="sub" >Tower is missing ${t.missing} part${t.missing === 1 ? "" : "s"} of this audiobook.</p>` : "",
       audio && (t.chapters || []).length > 1 ? `${t.desc ? `<h4 style="margin:12px 0 8px">${t.chapters.length} chapters</h4>` : ""}<div class="row" style="flex-wrap:wrap;gap:8px">${t.chapters.slice(0, 80).map((c, i) => `<button class="chip" data-ch="${i}">${i + 1}. ${esc(c.title)}${c.seconds ? " · " + hm(c.seconds) : ""}</button>`).join("")}</div>` : ""].join("");
     const tp = B.titlePage({
       title: t.name,

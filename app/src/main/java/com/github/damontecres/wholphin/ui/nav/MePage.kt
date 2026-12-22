@@ -217,12 +217,12 @@ private fun MeTile(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(40.dp).background(Glowfin.Raise, BenflixShapes.Panel),
             ) {
-                BenflixIconImage(item.icon, color = if (admin) GlowfinAdminYellow else Glowfin.Text, size = 22.dp)
+                BenflixIconImage(item.icon, color = if (admin && !GlowfinTheme.calm) GlowfinAdminYellow else Glowfin.Text, size = 22.dp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = item.title,
-                    color = if (admin) GlowfinAdminYellow else Glowfin.Text,
+                    color = if (admin && !GlowfinTheme.calm) GlowfinAdminYellow else Glowfin.Text,
                     fontSize = BenflixType.lead,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -241,7 +241,7 @@ private fun MeTile(
                         modifier =
                             Modifier
                                 .padding(top = 4.dp)
-                                .background(Glowfin.Aqua, BenflixShapes.Pill)
+                                .background(Glowfin.Mark, BenflixShapes.Pill)
                                 .padding(horizontal = 8.dp, vertical = 1.dp),
                     )
                 }
@@ -278,11 +278,11 @@ private fun CalmMeLine(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
-                BenflixIconImage(item.icon, color = if (admin) GlowfinAdminYellow else Glowfin.Text, size = 22.dp)
+                BenflixIconImage(item.icon, color = if (admin && !GlowfinTheme.calm) GlowfinAdminYellow else Glowfin.Text, size = 22.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = item.title,
-                        color = if (admin) GlowfinAdminYellow else Glowfin.Text,
+                        color = if (admin && !GlowfinTheme.calm) GlowfinAdminYellow else Glowfin.Text,
                         fontSize = BenflixType.lead,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,

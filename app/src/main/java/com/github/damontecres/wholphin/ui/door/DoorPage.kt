@@ -23,8 +23,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
@@ -52,8 +54,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -61,9 +66,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.LocalTextStyle
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
@@ -86,6 +95,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.FocusStripesRoom
+import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -199,9 +209,9 @@ private const val SEC_ANIME_SHOWS = "animeshows"
 private const val SEC_ANIME_MOVIES = "animemovies"
 
 /**
- * Glowfin's tabs (ui-7, Wholphin-like). Movies: For you, All movies, Collections, Genres, My List.
- * Shows: For you, All shows, Genres, My List (no Networks). Anime: For you, Shows, Movies, Genres and tags.
- * Kids and Easy read: no Collections.
+ * New UI 4 (Ben 2026-12-21): the same three tabs as every page, For you, All and My List. Inside All a line of
+ * filters: Movies has All movies, Collections, Genres and Famous lists; Shows has All shows, Genres and Famous lists;
+ * Anime has Shows, Movies, and Genres and tags. Kids and Easy read: no Collections and no Famous lists.
  */
 internal fun doorSections(
     door: BenflixDoor,
@@ -212,19 +222,20 @@ internal fun doorSections(
         BenflixDoor.ANIME -> {
             listOf(
                 forYou,
-                DoorSection(SEC_ANIME_SHOWS, "Shows", BenflixIcon.TV),
-                DoorSection(SEC_ANIME_MOVIES, "Movies", BenflixIcon.FILM),
-                DoorSection(SEC_GENRES, "Genres and tags", BenflixIcon.LIST),
+                DoorSection(SEC_ANIME_SHOWS, "Shows", BenflixIcon.TV, inAll = true),
+                DoorSection(SEC_ANIME_MOVIES, "Movies", BenflixIcon.FILM, inAll = true),
+                DoorSection(SEC_GENRES, "Genres and tags", BenflixIcon.LIST, inAll = true),
+                DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
             )
         }
 
         BenflixDoor.MOVIES -> {
             listOfNotNull(
                 forYou,
-                DoorSection(SEC_ALL, "All movies", BenflixIcon.FILM),
-                if (easy) null else DoorSection(SEC_COLLECTIONS, "Collections", BenflixIcon.IMAGE),
-                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST),
-                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR),
+                DoorSection(SEC_ALL, "All movies", BenflixIcon.FILM, inAll = true),
+                if (easy) null else DoorSection(SEC_COLLECTIONS, "Collections", BenflixIcon.IMAGE, inAll = true),
+                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST, inAll = true),
+                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR, inAll = true),
                 DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
             )
         }
@@ -232,9 +243,9 @@ internal fun doorSections(
         else -> {
             listOfNotNull(
                 forYou,
-                DoorSection(SEC_ALL, "All shows", BenflixIcon.TV),
-                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST),
-                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR),
+                DoorSection(SEC_ALL, "All shows", BenflixIcon.TV, inAll = true),
+                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST, inAll = true),
+                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR, inAll = true),
                 DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
             )
         }
@@ -442,6 +453,20 @@ internal fun WideDoor(
         if (!rowsHaveFocus && !dockHasFocus && rowsLostFocusAt >= changedAt - FOCUS_SETTLE_MS) restore.tryRequestFocus()
     }
 
+    // New UI 2: the fold line brought rows back: the remote goes to the first of them
+    val jump by viewModel.jump
+    LaunchedEffect(jump) {
+        val key = jump ?: return@LaunchedEffect
+        val at = state.entries().indexOfFirst { it.key == key }
+        if (isTv && at >= 0) {
+            focusedKey = key
+            columnState.scrollToItem(at)
+            delay(FOCUS_SETTLE_MS * 2)
+            restore.tryRequestFocus()
+        }
+        viewModel.jump.value = null
+    }
+
     // New UI 1: opening puts the remote on Play, closing puts it back on the same cover
     val isOpen = opened != null
     BackHandler(enabled = isOpen) {
@@ -551,7 +576,9 @@ internal fun WideDoor(
                 ) {
                     val entries = state.entries()
                     // DT3: where each row sits, so the rows above the one you're on can be hidden whole
-                    val order = entries.mapIndexed { i, e -> ((e as? DoorEntry.Real)?.row?.key) to i }.toMap()
+                    val order =
+                        entries.mapIndexed { i, e -> ((e as? DoorEntry.Real)?.row?.key) to i }.toMap() +
+                            (DoorViewModel.FOLD to entries.size)
                     entries.forEachIndexed { index, entry ->
                         val row = (entry as? DoorEntry.Real)?.row
                         item(key = entry.key) {
@@ -581,6 +608,7 @@ internal fun WideDoor(
                                         scrollKey = if (row.key == targetRow) topRequest else 0,
                                         // Calm Home D4 (Ben 2026-12-02): the rows you're not on are a little darker
                                         dim = { rowsHaveFocus && focusedKey != null && focusedKey != row.key },
+                                        onUp = if (opened?.row == row.key) ({ playFocus.tryRequestFocus() }) else null,
                                         onClick = { openCard(row, it) },
                                         onSeeAll = { onSeeAll(row) },
                                         onFocus = { index, item ->
@@ -597,8 +625,39 @@ internal fun WideDoor(
                         }
                     }
                     // (Ben 2026-11-18: the "Can't decide?" pickers are gone everywhere)
+                    state.fold?.takeIf { state.loaded }?.let { fold ->
+                        item(key = DoorViewModel.FOLD) {
+                            FoldedRowsLine(
+                                fold = fold,
+                                isTv = isTv,
+                                onClick = viewModel::toggleFold,
+                                onFocus = {
+                                    focusedKey = DoorViewModel.FOLD
+                                    opened = null
+                                },
+                                modifier = Modifier.padding(horizontal = SIDE),
+                            )
+                        }
+                    }
                 }
             }
+        }
+        // New UI 2: Home's top line stands where the other pages have their tabs
+        state.tonightLine()?.let { line ->
+            Text(
+                text = line,
+                color = BenflixColors.Text,
+                fontSize = BenflixType.body,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = LocalTextStyle.current.copy(shadow = LINE_EDGE),
+                modifier =
+                    Modifier
+                        .padding(start = SIDE, top = HEADER_ROW_TOP)
+                        .height((overlap - HEADER_ROW_GAP).coerceAtLeast(24.dp))
+                        .wrapContentHeight(Alignment.CenterVertically),
+            )
         }
         if (dockShown) {
             ShownDock(
@@ -612,6 +671,113 @@ internal fun WideDoor(
                         .fillMaxWidth()
                         .graphicsLayer { alpha = slide.value }
                         .onFocusChanged { dockHasFocus = it.hasFocus },
+            )
+        }
+    }
+}
+
+/** "Two new things today, three on the way." (Home only) */
+private fun DoorPageState.tonightLine(): String? = rows.firstOrNull { it.key == DoorViewModel.TONIGHT }?.note
+
+/** New UI 2: Home's rarely opened rows as one line. OK brings them back, and folds them away again. */
+@Composable
+private fun FoldedRowsLine(
+    fold: FoldLine,
+    isTv: Boolean,
+    onClick: () -> Unit,
+    onFocus: () -> Unit,
+    modifier: Modifier,
+) {
+    val names =
+        remember(fold.names) {
+            val plain = fold.names.map { it.trimEnd('…') }
+            if (plain.size < 2) plain.joinToString() else plain.dropLast(1).joinToString() + " and " + plain.last()
+        }
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = BenflixColors.Raised,
+                contentColor = BenflixColors.Text,
+                focusedContainerColor = Color.White,
+                focusedContentColor = Glowfin.Ink,
+                pressedContainerColor = Color.White,
+                pressedContentColor = Glowfin.Ink,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier.widthIn(max = FOLD_WIDTH).fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Text(
+                text =
+                    when {
+                        fold.busy -> "Bringing them back…"
+                        fold.open -> "Fold these rows away"
+                        fold.names.size == 1 -> "1 row you rarely open"
+                        else -> "${fold.names.size} rows you rarely open"
+                    },
+                fontSize = BenflixType.lead,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+            Text(
+                text =
+                    if (fold.open) {
+                        "$names go back into one line."
+                    } else {
+                        "$names. ${if (isTv) "Press OK" else "Tap"} to bring them back."
+                    },
+                fontSize = BenflixType.small,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = FOLD_SUB },
+            )
+        }
+    }
+}
+
+/**
+ * New UI 2: the names of a row's parts, standing where the row's name would. Each one sits over its part's first card
+ * and waits at the left line while its part goes by, until the next one pushes it off. Only drawn layers move.
+ */
+@Composable
+private fun PartNames(
+    parts: List<RowPart>,
+    listState: LazyListState,
+    side: Dp,
+    fontSize: TextUnit,
+    modifier: Modifier,
+) {
+    Box(modifier.fillMaxWidth()) {
+        parts.forEachIndexed { n, part ->
+            Text(
+                text = part.name,
+                color = BenflixColors.Text,
+                fontSize = fontSize,
+                lineHeight = fontSize * 1.25f,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                modifier =
+                    Modifier.graphicsLayer {
+                        val cards = listState.layoutInfo.visibleItemsInfo
+                        val firstCard = cards.firstOrNull()?.index ?: 0
+                        val left = side.toPx()
+
+                        // Where a part's first card is now (its gap is part of the card), or null when it isn't built
+                        fun at(p: RowPart): Float? =
+                            cards.firstOrNull { it.index == p.at }?.let { left + it.offset + if (p.at > 0) PART_GAP.toPx() else 0f }
+                        val own = at(part)
+                        val next = parts.getOrNull(n + 1)
+                        val nextAt = next?.let { at(it) }
+                        val gone = next != null && nextAt == null && next.at < firstCard
+                        val ahead = own == null && part.at > firstCard
+                        var x = maxOf(own ?: left, left)
+                        if (nextAt != null) x = minOf(x, nextAt - size.width - PART_GAP.toPx())
+                        translationX = x
+                        alpha = if (gone || ahead || x < 0f) 0f else 1f
+                    },
             )
         }
     }
@@ -801,6 +967,8 @@ internal fun DoorRow(
     dim: (() -> Boolean)? = null,
     /** Finish B4: how wide a Keep watching or Up next card is here (the TV's size unless the page says) */
     wideWidth: Dp = WIDE_CARD_WIDTH,
+    /** New UI 1: a title of this row is open, so Up goes to its buttons (not to the row above, which would close it) */
+    onUp: (() -> Boolean)? = null,
 ) {
     val isTv = rememberIsTv()
     val wideHeight = if (wideWidth == WIDE_CARD_WIDTH) WIDE_CARD_HEIGHT else wideWidth * WIDE_RATIO
@@ -832,42 +1000,58 @@ internal fun DoorRow(
     // TV: the row name always comes into view with the posters (Ben: the Top 10 name was cut off)
     Column(
         modifier =
-            modifier.fillMaxWidth().scrollAsOneBlock().focusProperties {
-                onEnter = {
-                    if (LastRemoteKey.upDownJustNow()) spot.land()
-                }
-            },
-    ) {
-        Text(
-            text =
-                if (row.note == null) {
-                    androidx.compose.ui.text
-                        .AnnotatedString(row.title)
-                } else {
-                    androidx.compose.ui.text.buildAnnotatedString {
-                        append(row.title)
-                        // Famous lists: the count in the small grey style, after the same row name every row has
-                        withStyle(
-                            androidx.compose.ui.text.SpanStyle(
-                                color = BenflixColors.Muted,
-                                fontSize = BenflixType.small,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                        ) { append("   ${row.note}") }
+            modifier
+                .fillMaxWidth()
+                .scrollAsOneBlock()
+                .focusProperties {
+                    onEnter = {
+                        if (LastRemoteKey.upDownJustNow()) spot.land()
                     }
-                },
-            color = BenflixColors.Text,
-            // Calm H5 (Ben 2026-12-02): row names in medium, not bold
-            fontSize = rowNameSize,
-            lineHeight = rowNameSize * 1.25f,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier =
-                Modifier
-                    .padding(start = side, end = side, bottom = 8.dp)
-                    .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
-        )
+                }.then(if (onUp != null) Modifier.onArrow(Key.DirectionUp, onUp) else Modifier),
+    ) {
+        if (row.parts.isNotEmpty()) {
+            PartNames(
+                parts = row.parts,
+                listState = listState,
+                side = side,
+                fontSize = rowNameSize,
+                modifier =
+                    Modifier
+                        .padding(bottom = 8.dp)
+                        .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
+            )
+        } else {
+            Text(
+                text =
+                    if (row.note == null) {
+                        androidx.compose.ui.text
+                            .AnnotatedString(row.title)
+                    } else {
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append(row.title)
+                            // Famous lists: the count in the small grey style, after the same row name every row has
+                            withStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = BenflixColors.Muted,
+                                    fontSize = BenflixType.small,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                            ) { append("   ${row.note}") }
+                        }
+                    },
+                color = BenflixColors.Text,
+                // Calm H5 (Ben 2026-12-02): row names in medium, not bold
+                fontSize = rowNameSize,
+                lineHeight = rowNameSize * 1.25f,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier
+                        .padding(start = side, end = side, bottom = 8.dp)
+                        .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
+            )
+        }
         // TV: the row keeps a little room under its posters for the logo stripes. That room sits in the gap that was
         // already between rows (the row still reports its old height), so no row moved.
         val stripes = !showName
@@ -916,11 +1100,13 @@ internal fun DoorRow(
                 }
             }
             itemsIndexed(row.items, key = { _, it -> it.id.toString() }) { index, item ->
+                // New UI 2: a little more room before each new part of Home's first row
+                val before = if (index > 0 && row.parts.any { it.at == index }) Modifier.padding(start = PART_GAP) else Modifier
                 val mod =
                     if (focusRequester != null && index == focusIndex.coerceAtMost(row.items.size - 1)) {
-                        Modifier.rowSpot(spot, index).focusRequester(focusRequester)
+                        before.rowSpot(spot, index).focusRequester(focusRequester)
                     } else {
-                        Modifier.rowSpot(spot, index)
+                        before.rowSpot(spot, index)
                     }
                 if (wide) {
                     DoorWideCard(
@@ -938,6 +1124,7 @@ internal fun DoorRow(
                         stripes = stripes,
                         width = wideWidth,
                         height = wideHeight,
+                        note = row.chips[item.id.toString()],
                     )
                 } else if (row.style == DoorRowStyle.TOP10) {
                     DoorTop10Poster(
@@ -1091,6 +1278,14 @@ internal fun PhoneDoor(
                             return@item
                         }
                         Column {
+                            if (row.key == DoorViewModel.TONIGHT && row.note != null) {
+                                Text(
+                                    text = row.note,
+                                    color = BenflixColors.Soft,
+                                    fontSize = BenflixType.body,
+                                    modifier = Modifier.padding(start = PHONE_SIDE, end = PHONE_SIDE, bottom = 14.dp),
+                                )
+                            }
                             DoorRow(
                                 row = row,
                                 posterWidth = posterWidth,
@@ -1136,6 +1331,17 @@ internal fun PhoneDoor(
                                 )
                             }
                         }
+                    }
+                }
+                state.fold?.takeIf { state.loaded }?.let { fold ->
+                    item(key = DoorViewModel.FOLD) {
+                        FoldedRowsLine(
+                            fold = fold,
+                            isTv = false,
+                            onClick = viewModel::toggleFold,
+                            onFocus = {},
+                            modifier = Modifier.padding(horizontal = PHONE_SIDE),
+                        )
                     }
                 }
             }
@@ -1196,7 +1402,15 @@ private const val PHONE_WIDE_ACROSS = .74f
 private val PHONE_WIDE_MOST = 300.dp
 
 /** Finish W1: the rows that are wide cards */
-private val WIDE_ROWS = setOf(DoorViewModel.KEEP, DoorViewModel.NEXT_UP)
+private val WIDE_ROWS = setOf(DoorViewModel.TONIGHT, DoorViewModel.KEEP, DoorViewModel.NEXT_UP)
+
+/** New UI 2: the extra room before each new part of Home's first row, and the fold line's width and small words */
+private val PART_GAP = 18.dp
+private val FOLD_WIDTH = 620.dp
+private const val FOLD_SUB = .75f
+
+/** The top line stays readable where a bright picture reaches under it */
+private val LINE_EDGE = Shadow(color = Color.Black.copy(alpha = .7f), offset = Offset(0f, 1.5f), blurRadius = 4f)
 
 /** Calm D4: how much the rows you're not on are darkened, and their names */
 private const val DIM_POSTERS = .5f

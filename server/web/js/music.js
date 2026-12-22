@@ -231,7 +231,7 @@
   M.spreadShuffle = spread;
   M.playList = (songs, start, shuffle, title, place, picked) => {
     gen++;
-    // Music redesign 3: what you played from goes to the top of Jump back in and Recently played (on every screen)
+    // Music redesign 3: what you played from goes to the top of Keep listening and Recently played (on every screen)
     if (place && place.kind) B.musicPlayed(place);
     songs = (songs || []).filter((s) => s.Type === "Audio");
     if (!songs.length) return;
@@ -1035,14 +1035,14 @@
     });
   };
   const mixCard = (m) => {
-    if (B.isCalm()) return `<a class="mcard mix" href="#/mix/${enc(m.key)}">${B.plCover(m.name, { kind: "mix", mix: m })}<div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
+    if (B.isCalm()) return `<a class="mcard mix" href="#/mix/${enc(m.key)}"${m.catalogue ? ' data-previews="1"' : ""}>${B.plCover(m.name, { kind: "mix", mix: m })}<div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
     const covers = B.mixCovers(m.covers);
     const [a, b] = mixTint(m.key);
     const art = covers.length === 1
       ? `<span class="one" style="background-image:url('${B.img(covers[0], "Primary", { h: 360 })}')"></span>`
       : covers.map((c) => `<span style="background-image:url('${B.img(c, "Primary", { h: 200 })}')"></span>`).join("");
     const look = covers.length ? "" : ` empty" style="background:linear-gradient(135deg, ${a}, ${b})`;
-    return `<a class="mcard mix" href="#/mix/${enc(m.key)}"><div class="im collage${look}">${covers.length ? art : `<i>${esc(m.name)}</i>`}<b>${esc(m.name)}</b></div><div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
+    return `<a class="mcard mix" href="#/mix/${enc(m.key)}"${m.catalogue ? ' data-previews="1"' : ""}><div class="im collage${look}">${covers.length ? art : `<i>${esc(m.name)}</i>`}<b>${esc(m.name)}</b></div><div class="cap"><span class="nm">${esc(m.name)}</span><small>${esc(m.line || "")}</small></div></a>`;
   };
   const likedCard = (n) => `<a class="mcard" href="#/liked">${B.isCalm() ? B.plCover("Liked songs", { kind: "liked" }) : `<div class="im liked">${I("heart")}</div>`}<div class="cap"><span class="nm">Liked songs</span><small>${n ? `${n} song${n === 1 ? "" : "s"}` : "No songs yet"}</small></div></a>`;
   B.musicMixes = () => B.cached("music-mixes-" + B.me.id + new Date().toDateString(), 3600000, async () => ((await B.call("GET", "api/music/mixes")) || {}).mixes || []);
@@ -1356,7 +1356,7 @@
     return { byId, byKey };
   };
   const hrefOf = (p) => ({ album: `#/album/${p.id}`, playlist: `#/playlist/${p.id}`, artist: `#/artist/${p.id}`, mix: `#/mix/${enc(p.id)}`, liked: "#/liked", songs: "#/songs" }[p.kind] || "#/music");
-  // A card for a place you played (Jump back in): null when it's gone (an old mix, a deleted playlist)
+  // A card for a place you played (Keep listening): null when it's gone (an old mix, a deleted playlist)
   const placeCard = (p, r, liked) => {
     if (p.kind === "mix") return r.byKey[p.id] ? mixCard(r.byKey[p.id]) : null;
     if (p.kind === "liked") return likedCard(liked);
@@ -1401,6 +1401,46 @@
   const kickOf = (href) => (/^#\/mix\//.test(href) ? "Made for you · new every morning" : /^#\/mthemes\//.test(href) ? "Browse"
     : /^#\/album\//.test(href) ? "Album" : /^#\/artist\//.test(href) ? "Artist" : /^#\/(playlist\/|liked)/.test(href) ? "Your playlist"
     : /^#\/requests/.test(href) ? "Requests" : "Music");
+  // New UI 4 (Ben 2026-12-21): an album, playlist or mix opens in place (open.js): Play, Shuffle, Like and its songs
+  const openKind = (card) => {
+    const m = (card.getAttribute("href") || "").match(/^#\/(?:(album|playlist|mix)\/([^?]+)|liked$)/);
+    if (!m) return null;
+    const kind = m[1] || "liked", id = m[2] ? decodeURIComponent(m[2]) : "", name = ($(".nm", card) || {}).textContent || "", line = ($(".cap small", card) || {}).textContent || "";
+    const find = async () => [].concat(await B.musicMixes().catch(() => []), (await B.musicThemes().catch(() => ({}))).themes || []).find((x) => x.key === id);
+    // Songs that aren't on Glowfin yet (Discover weekly, Find new music) keep their own page with the previews
+    if (card.dataset.previews) return null;
+    const place = { kind, id, name };
+    const go = (d, i, shuffle) => { M.playList(d.songs, i, shuffle, name, place, i > 0); M.sourceId = kind === "album" || kind === "playlist" ? id : null; openNow(); };
+    return {
+      words: `<div class="dt-name"><div class="t">${esc(name)}</div></div>${line ? `<div class="meta"><span>${esc(line)}</span></div>` : ""}`,
+      load: async () => {
+        const u = B.uid();
+        if (kind === "album") {
+          const [al, songs] = await Promise.all([B.get(`/Users/${u}/Items/${enc(id)}`), items(`ParentId=${enc(id)}&IncludeItemTypes=Audio&SortBy=ParentIndexNumber,IndexNumber,SortName&${SONG_FIELDS}`)]);
+          return { songs, liked: !!(al.UserData || {}).IsFavorite };
+        }
+        if (kind === "playlist") return { songs: ((await B.get(`/Playlists/${enc(id)}/Items?UserId=${u}&${SONG_FIELDS}`)).Items || []).filter((s) => s.Type === "Audio") };
+        if (kind === "liked") return { songs: await items(`IncludeItemTypes=Audio&Filters=IsFavorite&SortBy=DateCreated&SortOrder=Descending&Limit=3000&${SONG_FIELDS}`) };
+        const mix = await find(), ids = (mix && mix.songs) || [];
+        if (mix && mix.catalogue) { B.go(card.getAttribute("href")); return null; }
+        const got = ids.length ? await items(`Ids=${enc(ids.join(","))}&${SONG_FIELDS}`) : [], byId = {};
+        got.forEach((s) => { byId[s.Id] = s; });
+        return { songs: ids.map((x) => byId[x]).filter(Boolean) };
+      },
+      buttons: (d) => {
+        const off = d && !d.songs.length ? "No songs here yet." : "", mins = d ? Math.round(d.songs.reduce((t, s) => t + (s.RunTimeTicks || 0), 0) / B.TICKS / 60) : 0;
+        return [
+          { icon: "play", word: "Play", off, left: d && d.songs.length ? `${d.songs.length} song${d.songs.length === 1 ? "" : "s"} · ${B.len(mins)}` : "", run: () => go(d, 0, false) },
+          { icon: "shuffle", word: "Shuffle", off, run: () => go(d, 0, true) },
+          kind === "album" ? { icon: d && d.liked ? "check" : "heart", word: d && d.liked ? "Liked" : "Like", run: async () => { await M.like(id, !d.liked); d.liked = !d.liked; } } : null,
+        ].filter(Boolean);
+      },
+      line: (d) => d.songs.slice(0, 60).map((s, i) => ({
+        name: s.Name || "", no: kind === "album" ? s.IndexNumber || i + 1 : i + 1, time: len(s.RunTimeTicks), img: kind === "album" ? "" : cover(s, 200) || "",
+        on: !!(M.current() && M.current().Id === s.Id), run: () => go(d, i, false),
+      })),
+    };
+  };
   const wireMusicTop = () => {
     const top = $("#mTop");
     if (!top) return;
@@ -1427,6 +1467,7 @@
       if (B.phoneTop()) return;
       const a = e.target.closest("#mrows .mcard");
       if (!a) return;
+      if (B.openHolds(e, a)) { clearTimeout(timer); return; } // an album is open here: the top stays on it
       clearTimeout(timer);
       timer = setTimeout(() => show(a), shown ? 350 : 0);
     };
@@ -1436,6 +1477,8 @@
     top.onclick = () => { if (B.phoneTop() && top.dataset.href) B.go(top.dataset.href); };
     B.wireCoverGlow();
     show($("#mrows .mcard"));
+    if (!B.phoneTop()) B.lockTop(top, $("#mrows"));
+    B.wireOpen(top, $("#mrows"), (a) => { clearTimeout(timer); show(a); }, { kind: openKind, closed: () => { if (B.musicDrawLater) setTimeout(B.musicDrawLater); } });
     // After the rows are drawn again (13A): the top follows the card that's lit now
     return () => { shown = null; const a = document.activeElement; show((a && a.closest && a.closest("#mrows .mcard")) || $("#mrows .mcard")); };
   };
@@ -1444,7 +1487,7 @@
   B.route(/^\/music$/, async (m, nav) => {
     if (B.me.kids) return B.go("#/home");
     await B.plCoversReady();
-    B.page().innerHTML = B.top("Music", MUSIC) + B.coverGlowHtml() + `<div class="mpage mhome"><section class="mtop" id="mTop"><div class="art"></div><div class="info"></div></section><div id="mrows">${B.spinner("rows")}</div></div>`;
+    B.page().innerHTML = B.top("Music", MUSIC) + B.coverGlowHtml() + `<div class="mpage mhome"><section class="mtop optop" id="mTop" data-open="1"><div class="art"></div><div class="info"></div></section><div id="mrows" class="rows">${B.spinner("rows")}</div></div>`;
     B.wireTop();
     // Speed batch 13 (13A): this page used to wait behind one spinner for seven answers, two of them (Made for you
     // and the themed playlists) worked out by Tower from thousands of songs, and kept nothing, so every visit waited
@@ -1456,8 +1499,12 @@
     try { kept = JSON.parse(localStorage.getItem(keepKey) || "null"); } catch (e) { /* private window */ }
     let drawn = "", retop = null;
     const rowName = (x) => { const h = $("h3", x); return h && h.firstChild ? h.firstChild.textContent : ""; };
+    let waiting = null; // fresh rows that arrived while an album is open: drawn when it closes
+    B.musicDrawLater = () => { if (waiting && !B.titleOpen() && B.alive(nav)) { const html = waiting; waiting = null; draw(html); } };
+    B.onLeave(() => { B.musicDrawLater = null; });
     const draw = (html) => {
       if (html === drawn || !$("#mrows")) return;
+      if (B.titleOpen()) { waiting = html; return; }
       const first = !drawn;
       const lit = document.activeElement && document.activeElement.closest && document.activeElement.closest("#mrows .mcard");
       const href = lit && lit.getAttribute("href");
@@ -1493,10 +1540,11 @@
       season.concat(mixes).forEach((x) => { r.byKey[x.key] = x; });
       const jump = recents.map((p) => placeCard(p, r, liked)).filter(Boolean).slice(0, 20);
       const rows = [];
+      // New UI 4: every page opens on what you were in the middle of
+      if (jump.length >= 2) rows.push(B.row("Keep listening", jump));
       if (mixes.length) rows.push(B.row("Made for you", mixes.map(mixCard)));
       else if (waiting) rows.push(`<div class="sk" aria-busy="true" aria-label="Loading"><div class="sk-row"><i class="sk-h"></i><div class="sk-line">${"<i class=\"sk-p\"></i>".repeat(12)}</div></div></div>`);
       rows.push(B.row("Your playlists", [likedCard(liked)].concat(pls.map(playlistCard), [askTile()], B.me.admin ? [importTile()] : [])));
-      if (jump.length >= 2) rows.push(B.row("Jump back in", jump));
       rows.push(themeRow(themes, "season"));
       // Find new music (Ben's picks B3, B4, D5, D1): lists of songs not on Glowfin yet, with previews and Ask for it
       rows.push(themeRow(themes, "find"));

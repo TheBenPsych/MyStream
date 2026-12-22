@@ -38,8 +38,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +67,7 @@ import com.github.damontecres.wholphin.ui.detail.series.episodeNumber
 import com.github.damontecres.wholphin.ui.detail.title.CalmPhoneIconButton
 import com.github.damontecres.wholphin.ui.detail.title.CalmTitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
+import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
 import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
 import com.github.damontecres.wholphin.ui.nav.rowSpot
 import com.github.damontecres.wholphin.ui.showToast
@@ -234,7 +238,7 @@ private fun RateChoices(
 
 /** Pressing a greyed-out button says why it is grey */
 @Composable
-private fun rememberOffTap(): (String) -> Unit {
+internal fun rememberOffTap(): (String) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return { why -> scope.launch { showToast(context, why) } }
@@ -269,63 +273,8 @@ internal fun OpenTitleDock(
     // (the first moment, before the line above has run, already draws from the card itself)
     val open = state?.takeIf { it.card.id == card.id } ?: remember(card, pinned) { OpenTitle.of(card, pinned) }
     val actions = rememberOpenActions(open, model, story)
-    val offTap = rememberOffTap()
-    var lit by remember { mutableStateOf<Int?>(null) }
     Column(modifier) {
-        Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier =
-                Modifier
-                    .padding(start = side)
-                    .height(DOCK_BUTTONS)
-                    .focusRestorer(playFocus),
-        ) {
-            actions.buttons.forEachIndexed { index, button ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = if (index > 0) Modifier.widthIn(min = 48.dp) else Modifier,
-                ) {
-                    CalmTitleButton(
-                        button = button,
-                        primary = index == 0,
-                        big = false,
-                        lit = lit == 0 && index == 0,
-                        noteInside = index == 0,
-                        showProgress = index == 0,
-                        wordUnder = index > 0,
-                        onOffTap = offTap,
-                        onFocus = {
-                            if (it) {
-                                lit = index
-                            } else if (lit == index) {
-                                lit = null
-                            }
-                        },
-                        modifier =
-                            Modifier
-                                // Up stops here: Back is what closes a title, and the tabs are behind it
-                                .focusProperties { up = FocusRequester.Cancel }
-                                .then(if (index == 0) Modifier.focusRequester(playFocus) else Modifier),
-                    )
-                    if (index > 0) {
-                        Text(
-                            text = button.label,
-                            color = if (lit == index) BenflixColors.Text else BenflixColors.Soft,
-                            fontSize = BenflixType.tag,
-                            lineHeight = BenflixType.tag * 1.2f,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier =
-                                Modifier
-                                    .padding(top = 2.dp)
-                                    .widthIn(max = 104.dp)
-                                    .alpha(if (button.off != null) .42f else 1f),
-                        )
-                    }
-                }
-            }
-        }
+        OpenButtonRow(buttons = actions.buttons, playFocus = playFocus, side = side)
         if (open.isShow) {
             Box(Modifier.padding(top = DOCK_GAP)) {
                 EpisodeLine(
@@ -335,6 +284,72 @@ internal fun OpenTitleDock(
                     onSeason = actions.pickSeason,
                     onPlay = actions.playEpisode,
                 )
+            }
+        }
+    }
+}
+
+/** TV: the buttons of something opened in place: the first one with its word, the rest as icons with their word under them */
+@Composable
+internal fun OpenButtonRow(
+    buttons: List<TitleButton>,
+    playFocus: FocusRequester,
+    side: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val offTap = rememberOffTap()
+    var lit by remember { mutableStateOf<Int?>(null) }
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier =
+            modifier
+                .padding(start = side)
+                .height(DOCK_BUTTONS)
+                .focusRestorer(playFocus),
+    ) {
+        buttons.forEachIndexed { index, button ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = if (index > 0) Modifier.widthIn(min = 48.dp) else Modifier,
+            ) {
+                CalmTitleButton(
+                    button = button,
+                    primary = index == 0,
+                    big = false,
+                    lit = lit == 0 && index == 0,
+                    noteInside = index == 0,
+                    showProgress = index == 0,
+                    wordUnder = index > 0,
+                    onOffTap = offTap,
+                    onFocus = {
+                        if (it) {
+                            lit = index
+                        } else if (lit == index) {
+                            lit = null
+                        }
+                    },
+                    modifier =
+                        Modifier
+                            // Up stops here: Back is what closes a title, and the tabs are behind it
+                            .focusProperties { up = FocusRequester.Cancel }
+                            .then(if (index == 0) Modifier.focusRequester(playFocus) else Modifier),
+                )
+                if (index > 0) {
+                    Text(
+                        text = button.label,
+                        color = if (lit == index) BenflixColors.Text else BenflixColors.Soft,
+                        fontSize = BenflixType.tag,
+                        lineHeight = BenflixType.tag * 1.2f,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            Modifier
+                                .padding(top = 2.dp)
+                                .widthIn(max = 104.dp)
+                                .alpha(if (button.off != null) .42f else 1f),
+                    )
+                }
             }
         }
     }
@@ -507,7 +522,18 @@ internal fun OpenTitlePanel(
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // New UI 3 (Ben 2026-12-21): the page takes a deep shade from the cover you tapped
+        val imageUrlService = LocalImageUrlService.current
+        val cover =
+            remember(
+                card.id,
+            ) { imageUrlService.getItemImageUrl(card, ImageType.PRIMARY, fillHeight = SHADE_COVER, useSeriesForPrimary = true) }
+        val shade = rememberCoverGlow(cover, BenflixColors.Tray).main.copy(alpha = SHADE)
+        val wash =
+            remember(shade) {
+                Brush.verticalGradient(0f to Color.Transparent, .2f to shade, .7f to shade, 1f to Color.Transparent)
+            }
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.background(wash)) {
             if (roomy) {
                 Box(Modifier.fillMaxWidth()) {
                     PanelPicture(
@@ -547,30 +573,33 @@ private fun PanelPicture(
 ) {
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
-    val page = BenflixColors.Tray
     BoxWithConstraints(modifier) {
         val pixels = with(density) { maxWidth.roundToPx() }
         val url = remember(card.id, pixels) { imageUrlService.getItemImageUrl(card, ImageType.BACKDROP, fillWidth = pixels) }
-        val bottom = remember(page) { Brush.verticalGradient(.55f to Color.Transparent, 1f to page) }
-        val left = remember(page) { Brush.horizontalGradient(0f to page, .5f to Color.Transparent) }
+        // The picture itself fades out, so the shade behind it shows (phones and tablets only, one still picture)
+        val bottom = remember { Brush.verticalGradient(.55f to Color.Black, 1f to Color.Transparent) }
+        val left = remember { Brush.horizontalGradient(0f to Color.Transparent, .5f to Color.Black) }
         if (url != null) {
             AsyncImage(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier =
-                    Modifier.fillMaxSize().drawWithContent {
-                        drawContent()
-                        drawRect(bottom)
-                        if (roomy) drawRect(left)
-                    },
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(bottom, blendMode = BlendMode.DstIn)
+                            if (roomy) drawRect(left, blendMode = BlendMode.DstIn)
+                        },
             )
         }
     }
 }
 
 @Composable
-private fun CloseButton(
+internal fun CloseButton(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -608,4 +637,8 @@ private const val WAITING_EPISODES = 6
 /** From this width a phone on its side or a tablet has room for the picture beside the words */
 private val ROOMY = 600.dp
 private const val ROOMY_PICTURE = .6f
+
+/** New UI 3: how strong the cover's shade is behind the panel, and how big a copy of the cover it is read from */
+internal const val SHADE = .4f
+private const val SHADE_COVER = 96
 private const val ROOMY_WORDS = .46f

@@ -75,7 +75,7 @@ internal enum class ManageLane(
     NO("Said no", "You turned these down", Color(0xFFFF8A8A), "You haven't said no to anything."),
 
     // Ben 2026-12-17: every request Tower said yes to by itself (Auto-yes), newest first, so he can check them
-    AUTO("Auto-yes", "Tower said yes for you", Glowfin.Aqua, "Tower hasn't said yes to anything for you yet."),
+    AUTO("Auto-yes", "Tower said yes for you", Glowfin.MarkWords, "Tower hasn't said yes to anything for you yet."),
 }
 
 /** One request Tower said yes to by itself, from Tower's own log (kept a year) */
@@ -227,7 +227,7 @@ internal fun ManageTiles(
                 border =
                     ButtonDefaults.border(
                         border = Border(BorderStroke(1.5.dp, if (on) Color.Transparent else MANAGE_EDGE), shape = shape),
-                        focusedBorder = Border(BorderStroke(2.dp, Glowfin.Aqua), shape = shape),
+                        focusedBorder = Border(BorderStroke(2.dp, Glowfin.Mark), shape = shape),
                     ),
                 scale = ButtonDefaults.scale(focusedScale = 1f),
                 // Ben 2026-11-23 (TV photo): the names were cut off ("Need...", "On its..."). Less padding, and the
@@ -673,7 +673,7 @@ internal fun AutoYesMark(
         text = if (full) "Tower said yes ${autoYesTime(at)}" else "Auto-yes · ${autoYesDay(at)} ${autoYesTime(at)}",
         fontSize = BenflixType.tag,
         fontWeight = FontWeight.SemiBold,
-        color = Glowfin.Aqua,
+        color = Glowfin.MarkWords,
         maxLines = 1,
         modifier = Modifier.padding(start = 28.dp, end = 16.dp, top = 4.dp),
     )

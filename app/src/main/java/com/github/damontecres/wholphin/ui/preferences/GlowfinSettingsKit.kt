@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -257,6 +258,8 @@ fun GlowfinListRow(
     onFocused: () -> Unit = {},
     /** Jellyfin feel S1: a small line picture before the words (the Settings groups) */
     icon: BenflixIcon? = null,
+    /** New UI 5: a line that folds; its arrow points down while what it holds shows under it */
+    open: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val isTv = rememberIsTv()
@@ -377,11 +380,26 @@ fun GlowfinListRow(
                     imageVector = BenflixIcon.CHEVRON.vector,
                     contentDescription = null,
                     tint = if (white) OnWhiteValue else ValueColor,
-                    modifier = Modifier.padding(start = 6.dp).size(18.dp),
+                    modifier = Modifier.padding(start = 6.dp).size(18.dp).rotate(if (open) 90f else 0f),
                 )
             }
         }
     }
+}
+
+/** New UI 5 (Ben 2026-12-21): the white name above a part of the Settings or Server list ("Everything else") */
+@Composable
+internal fun SettingsBigHeading(text: String) {
+    Text(
+        text = text,
+        color = Glowfin.Text,
+        fontFamily = GlowfinDisplayFont,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = BenflixType.rowName,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = SIDE_LIST_WORDS, top = 14.dp, bottom = 6.dp),
+    )
 }
 
 /**

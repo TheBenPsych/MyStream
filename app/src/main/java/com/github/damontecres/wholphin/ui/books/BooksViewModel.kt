@@ -31,7 +31,9 @@ enum class BooksPlace(
     /** Manga is back (Ben 2026-11-21), between Audiobooks and Series; never on Kids */
     MANGA("Manga"),
     SERIES("Series"),
-    WANT("Want to read"),
+
+    /** New UI 4: called My List like on every page (the books you marked Want to read) */
+    WANT("My List"),
     ;
 
     /** The book kind a section page shows (null = not a one-kind page) */

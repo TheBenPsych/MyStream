@@ -478,7 +478,7 @@ internal fun DoorLeft(
                 )
             }
         } else {
-            Box(Modifier.size(8.dp).background(Glowfin.Aqua, CircleShape))
+            Box(Modifier.size(8.dp).background(Glowfin.Mark, CircleShape))
         }
         Text(
             text = words,
@@ -535,7 +535,7 @@ internal fun DoorScoreIcons(
     }
 }
 
-/** The small aqua tag under the facts line: a dot and a few words */
+/** The small tag under the facts line: a dot and a few words */
 @Composable
 internal fun DoorTag(
     text: String,
@@ -543,8 +543,16 @@ internal fun DoorTag(
     yellow: Boolean = false,
 ) {
     val shape = BenflixShapes.Pill
-    val dot = if (yellow) TAG_YELLOW else TAG_AQUA
-    val words = if (yellow) TAG_YELLOW_TEXT else TAG_TEXT
+    val calm = GlowfinTheme.calm
+    val dot = if (yellow && !calm) TAG_YELLOW else Glowfin.Mark
+    val words =
+        if (calm) {
+            BenflixColors.Text
+        } else if (yellow) {
+            TAG_YELLOW_TEXT
+        } else {
+            TAG_TEXT
+        }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -739,7 +747,6 @@ private fun themeShade(ink: Color) =
 private val SOFT_EDGE = Shadow(color = Color.Black.copy(alpha = .5f), offset = Offset(0f, 1.5f), blurRadius = 4f)
 private val WORD_EDGE = Shadow(color = Color.Black.copy(alpha = .7f), offset = Offset(0f, 1.5f), blurRadius = 4f)
 
-private val TAG_AQUA get() = Glowfin.Aqua
 private val TAG_TEXT = Color(0xFFC9FBFF)
 private val TAG_YELLOW = Color(0xFFF2B33D)
 private val TAG_YELLOW_TEXT = Color(0xFFFFE7B5)

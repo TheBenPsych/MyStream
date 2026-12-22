@@ -59,6 +59,8 @@ data class DoorRowData(
     val dates: Map<String, String> = emptyMap(),
     /** Holiday row: a small chip on an episode's cover ("S2 E10", or "Special"), keyed by its id */
     val chips: Map<String, String> = emptyMap(),
+    /** New UI 2: the named parts of Home's first row (they stand where the row's name would) */
+    val parts: List<RowPart> = emptyList(),
 ) {
     val isEmpty: Boolean get() = items.isEmpty() && discover.isEmpty()
 }
@@ -76,6 +78,14 @@ data class OpenedCard(
     val id: UUID,
 )
 
+/** New UI 2: Home's rarely opened rows, folded into one line at the bottom ([open] when they are brought back) */
+data class FoldLine(
+    val names: List<String>,
+    val open: Boolean,
+    /** OK was pressed and the rows are on their way */
+    val busy: Boolean = false,
+)
+
 data class DoorPageState(
     val rows: List<DoorRowData> = emptyList(),
     val browse: List<DoorBrowseTile> = emptyList(),
@@ -89,6 +99,8 @@ data class DoorPageState(
     val pending: Set<String> = emptySet(),
     /** Nothing came back and the server's libraries couldn't be read either: it's out of reach, not empty */
     val offline: Boolean = false,
+    /** Home only: the line that stands for the folded rows */
+    val fold: FoldLine? = null,
 )
 
 /**
@@ -123,6 +135,7 @@ class DoorViewModel
         private val detailsPrefetch: com.github.damontecres.wholphin.services.DetailsPrefetch,
         private val subDub: com.github.damontecres.wholphin.services.AnimeSubDub,
         private val dubIndex: com.github.damontecres.wholphin.services.AnimeDubIndex,
+        private val arrivedRequests: com.github.damontecres.wholphin.ui.main.RequestReadyService,
     ) : ViewModel() {
         private val _state = MutableStateFlow(DoorPageState())
         val state: StateFlow<DoorPageState> = _state
@@ -145,6 +158,9 @@ class DoorViewModel
          * open: the row and card it was opened from, and whether it stands for that one episode (the holiday row).
          */
         val opened = androidx.compose.runtime.mutableStateOf<OpenedCard?>(null)
+
+        /** New UI 2: the row the remote goes to next (the first one the fold line brought back) */
+        val jump = androidx.compose.runtime.mutableStateOf<String?>(null)
 
         private var door: BenflixDoor? = null
 
@@ -262,12 +278,7 @@ class DoorViewModel
                     when (door) {
                         null -> {
                             if (!home) return@launchIO
-                            val keep =
-                                (data.resumeMovies(userId) + data.continueEpisodes(userId))
-                                    .sortedByDescending { it.data.userData?.lastPlayedDate }
-                                    .take(DoorDataService.ROW)
-                            putOrRemove(order, DoorRowData(KEEP, "Keep watching", keep))
-                            putOrRemove(order, DoorRowData(NEXT_UP, "Up next", data.nextUp(userId)))
+                            tonightRow(order, userId, allIds(libs), data.disliked(userId))
                         }
 
                         BenflixDoor.MOVIES -> {
@@ -333,6 +344,7 @@ class DoorViewModel
             if (loadedFor != null && loadedFor != key) {
                 _state.value = DoorPageState()
                 opened.value = null
+                lastSoon = emptyList()
                 focusedRow = null
                 focusedIndex = 0
                 userMoved = false
@@ -905,103 +917,204 @@ class DoorViewModel
         }
 
         /**
-         * Glowfin Home (ui-6): Continue watching and Next up, then up to the rows this person picked (Recently
-         * added, Top 10, Because you watched, Trending not on Glowfin, Anime airing, Watch it again). "What's new"
-         * is drawn by the Home page itself, in the spot picked for it.
+         * Glowfin Home. New UI 2 (Ben 2026-12-21, "Home about tonight"): one first row for tonight ([Tonight]), then the
+         * holiday row, My List, Top 10 and one Because you watched, in the order this person picked in Settings. The
+         * rows people rarely open are not even asked for until the fold line at the bottom brings them back.
          */
         private suspend fun loadHome(userId: UUID) {
             val libs = libraries()
-            val animeShows = libs.ofKind(LibraryKind.ANIME_SHOWS)
-            val animeMovies = libs.ofKind(LibraryKind.ANIME_MOVIES)
-            val easy = KidsMode.isActive
-            aniListLibraries.warm(animeShows + animeMovies, userId)
+            aniListLibraries.warm(libs.ofKind(LibraryKind.ANIME_SHOWS) + libs.ofKind(LibraryKind.ANIME_MOVIES), userId)
             val holiday = Holiday.forDate(java.time.LocalDate.now())
-            val rows =
-                if (easy) {
-                    listOf(KEEP, NEXT_UP, HOLIDAY, NEW)
-                } else {
-                    picked(userId, PageRows.Page.HOME, listOf(KEEP, NEXT_UP))
-                }
-            val order = rows.withHoliday(holiday)
+            val (folded, shown) =
+                picked(userId, PageRows.Page.HOME, listOf(TONIGHT))
+                    .withHoliday(holiday)
+                    .partition { it in PageRows.FOLDED }
+            val open = PageRows.unfolded(context, userId)
+            val order = if (open) shown + folded else shown
             startRows(order)
-            var newPick: BaseItem? = null
+            _state.update { it.copy(fold = foldLine(folded, open)) }
             coroutineScope {
                 val disliked = async { data.disliked(userId) }
-                launch {
-                    val items =
-                        (data.resumeMovies(userId) + data.continueEpisodes(userId))
-                            .sortedByDescending { it.data.userData?.lastPlayedDate }
-                            .take(DoorDataService.ROW)
-                    putOrRemove(order, DoorRowData(KEEP, "Keep watching", items))
+                order.forEach { key -> launch { homeRow(key, order, userId, libs, holiday, disliked.await()) } }
+            }
+            _state.update { st -> st.copy(pick = st.pick ?: nextPick) }
+        }
+
+        private fun foldLine(
+            folded: List<String>,
+            open: Boolean,
+        ): FoldLine? {
+            val names = PageRows.all(PageRows.Page.HOME).toMap()
+            return if (folded.isEmpty()) null else FoldLine(folded.mapNotNull { names[it] }, open)
+        }
+
+        /** Loads one of Home's rows and puts it in its place */
+        private suspend fun homeRow(
+            key: String,
+            order: List<String>,
+            userId: UUID,
+            libs: List<Library>,
+            holiday: Holiday?,
+            dislikes: Set<UUID>,
+        ) {
+            val animeShows = libs.ofKind(LibraryKind.ANIME_SHOWS)
+            when (key) {
+                TONIGHT -> {
+                    tonightRow(order, userId, allIds(libs), dislikes)
                 }
-                launch { putOrRemove(order, DoorRowData(NEXT_UP, "Up next", data.nextUp(userId))) }
-                launch { holidayRow(order, userId, holiday, disliked.await()) { true } }
-                launch {
-                    val dislikes = disliked.await()
+
+                HOLIDAY -> {
+                    holidayRow(order, userId, holiday, dislikes) { true }
+                }
+
+                MY_LIST -> {
                     val items =
-                        (
-                            data.newest(userId, allIds(libs), BaseItemKind.MOVIE) +
-                                data.newest(userId, allIds(libs), BaseItemKind.SERIES)
-                        ).filter { it.id !in dislikes }
+                        (data.myList(userId, BaseItemKind.MOVIE) + data.myList(userId, BaseItemKind.SERIES))
                             .sortedByDescending { it.data.dateCreated }
                             .take(DoorDataService.ROW)
-                    putOrRemove(order, DoorRowData(NEW, "Recently added", items))
-                    newPick = pickFrom(items)
+                    putOrRemove(order, DoorRowData(MY_LIST, "My List", items))
                 }
-                if (!easy) {
-                    launch {
-                        val dislikes = disliked.await()
-                        val animeIds =
-                            data.idsIn(userId, animeMovies, BaseItemKind.MOVIE) + data.idsIn(userId, animeShows, BaseItemKind.SERIES)
-                        val movies = data.top10(userId, BaseItemKind.MOVIE, animeIds, anime = false, exclude = dislikes)
-                        val shows = data.top10(userId, BaseItemKind.SERIES, animeIds, anime = false, exclude = dislikes)
-                        // Movies and shows take turns, so both are in the ten
-                        val items =
-                            (0 until maxOf(movies.size, shows.size))
-                                .flatMap { listOfNotNull(movies.getOrNull(it), shows.getOrNull(it)) }
-                                .filter { it.id !in dislikes }
-                                .take(DoorDataService.TOP)
-                        putOrRemove(order, DoorRowData(TOP_10, "Top 10 this week", items, style = DoorRowStyle.TOP10))
+
+                TOP_10 -> {
+                    val animeIds =
+                        data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE) +
+                            data.idsIn(userId, animeShows, BaseItemKind.SERIES)
+                    val movies = data.top10(userId, BaseItemKind.MOVIE, animeIds, anime = false, exclude = dislikes)
+                    val shows = data.top10(userId, BaseItemKind.SERIES, animeIds, anime = false, exclude = dislikes)
+                    // Movies and shows take turns, so both are in the ten
+                    val items =
+                        (0 until maxOf(movies.size, shows.size))
+                            .flatMap { listOfNotNull(movies.getOrNull(it), shows.getOrNull(it)) }
+                            .filter { it.id !in dislikes }
+                            .take(DoorDataService.TOP)
+                    putOrRemove(order, DoorRowData(TOP_10, "Top 10 this week", items, style = DoorRowStyle.TOP10))
+                }
+
+                BECAUSE -> {
+                    val found =
+                        data.because(userId, BaseItemKind.MOVIE, dislikes)
+                            ?: data.because(userId, BaseItemKind.SERIES, dislikes)
+                    if (found == null) {
+                        remove(BECAUSE)
+                    } else {
+                        putOrRemove(order, DoorRowData(BECAUSE, "Because you watched ${found.first}", found.second))
                     }
-                    launch { justReleasedRow(order, userId, allIds(libs), allIds(libs), disliked.await()) }
-                    launch {
-                        val dislikes = disliked.await()
-                        val found =
-                            data.because(userId, BaseItemKind.MOVIE, dislikes)
-                                ?: data.because(userId, BaseItemKind.SERIES, dislikes)
-                        if (found == null) {
-                            remove(BECAUSE)
-                        } else {
-                            putOrRemove(order, DoorRowData(BECAUSE, "Because you watched ${found.first}", found.second))
-                        }
-                    }
-                    launch {
-                        val missing = data.trendingMissing(null)
-                        putOrRemove(
-                            order,
-                            DoorRowData(
-                                TRENDING_MISSING,
-                                "Trending, not on Glowfin",
-                                emptyList(),
-                                DoorRowStyle.DISCOVER,
-                                discover = missing,
-                            ),
-                        )
-                    }
-                    launch {
-                        val dislikes = disliked.await()
-                        val items = data.airing(userId, animeShows).filter { it.id !in dislikes }
-                        putOrRemove(order, DoorRowData(AIRING, "Anime airing this season", items))
-                    }
-                    launch {
-                        val dislikes = disliked.await()
-                        val items = data.watchAgain(userId).filter { it.id !in dislikes }
-                        putOrRemove(order, DoorRowData(WATCH_AGAIN, "Watch it again", items))
-                    }
+                }
+
+                NEW -> {
+                    putOrRemove(order, DoorRowData(NEW, "Recently added", newest(userId, allIds(libs), dislikes)))
+                }
+
+                JUST_RELEASED -> {
+                    justReleasedRow(order, userId, allIds(libs), allIds(libs), dislikes)
+                }
+
+                TRENDING_MISSING -> {
+                    putOrRemove(
+                        order,
+                        DoorRowData(
+                            TRENDING_MISSING,
+                            "Trending, not on Glowfin",
+                            emptyList(),
+                            DoorRowStyle.DISCOVER,
+                            discover = data.trendingMissing(null),
+                        ),
+                    )
+                }
+
+                AIRING -> {
+                    val items = data.airing(userId, animeShows).filter { it.id !in dislikes }
+                    putOrRemove(order, DoorRowData(AIRING, "Anime airing this season", items))
+                }
+
+                WATCH_AGAIN -> {
+                    val items = data.watchAgain(userId).filter { it.id !in dislikes }
+                    putOrRemove(order, DoorRowData(WATCH_AGAIN, "Watch it again", items))
                 }
             }
-            nextPick = newPick
-            _state.update { st -> st.copy(pick = st.pick ?: nextPick) }
+        }
+
+        /** The newest movies and shows on Glowfin together, newest first */
+        private suspend fun newest(
+            userId: UUID,
+            libs: List<UUID>,
+            dislikes: Set<UUID>,
+        ): List<BaseItem> =
+            (data.newest(userId, libs, BaseItemKind.MOVIE) + data.newest(userId, libs, BaseItemKind.SERIES))
+                .filter { it.id !in dislikes }
+                .sortedByDescending { it.data.dateCreated }
+                .take(DoorDataService.ROW)
+
+        /** What was coming up last time, so the row never waits long for Tower */
+        @Volatile
+        private var lastSoon: List<SoonShow> = emptyList()
+
+        /** Home's first row: what you're watching, what arrived and what's coming up ([Tonight]) */
+        private suspend fun tonightRow(
+            order: List<String>,
+            userId: UUID,
+            libs: List<UUID>,
+            dislikes: Set<UUID>,
+        ) = coroutineScope {
+            val soon = async { data.soon(userId).filter { it.show.id !in dislikes } }
+            val movies = async { data.resumeMovies(userId) }
+            val episodes = async { data.continueEpisodes(userId) }
+            val next = async { data.nextUp(userId) }
+            val fresh = async { newest(userId, libs, dislikes) }
+            val partWay = (movies.await() + episodes.await()).sortedByDescending { it.data.userData?.lastPlayedDate }
+            val newest = fresh.await()
+            nextPick = pickFrom(newest)
+            val asked = arrivedRequests.ready.value.mapNotNullTo(HashSet()) { it.jellyfinId }
+
+            suspend fun show(coming: List<SoonShow>) =
+                putOrRemove(
+                    order,
+                    Tonight.row(partWay, next.await(), newest, asked, coming, java.time.LocalDate.now()),
+                )
+            // Tower may have to look for a while the first time: the row shows without waiting, and what's coming up
+            // joins it once it's known
+            val quick = withTimeoutOrNull(SOON_WAIT_MS) { soon.await() }
+            show(quick ?: lastSoon)
+            if (quick == null) show(soon.await())
+            lastSoon = soon.await()
+        }
+
+        /**
+         * OK on the fold line. Bringing the rows back loads them above the line, then the remote goes to the first of
+         * them. Folding takes them away and stays on the line.
+         */
+        fun toggleFold() {
+            val userId = serverRepository.currentUser?.id ?: return
+            val fold = _state.value.fold ?: return
+            if (fold.busy || !home) return
+            PageRows.setUnfolded(context, userId, !fold.open)
+            if (fold.open) {
+                _state.update { st ->
+                    st.copy(
+                        rows = st.rows.filter { it.key !in PageRows.FOLDED },
+                        order = st.order.filter { it !in PageRows.FOLDED },
+                        fold = fold.copy(open = false),
+                    )
+                }
+                return
+            }
+            _state.update { it.copy(fold = fold.copy(busy = true)) }
+            viewModelScope.launchIO {
+                val libs = libraries()
+                val dislikes = data.disliked(userId)
+                val folded = picked(userId, PageRows.Page.HOME, listOf(TONIGHT)).filter { it in PageRows.FOLDED }
+                val order = _state.value.order.filter { it !in PageRows.FOLDED } + folded
+                _state.update { it.copy(order = order) }
+                coroutineScope { folded.forEach { key -> launch { homeRow(key, order, userId, libs, null, dislikes) } } }
+                _state.update { it.copy(fold = fold.copy(open = true)) }
+                val first =
+                    _state.value.rows
+                        .firstOrNull { it.key in PageRows.FOLDED }
+                        ?.key ?: return@launchIO
+                focusedRow = first
+                focusedIndex = 0
+                jump.value = first
+            }
         }
 
         private fun allIds(libs: List<Library>): List<UUID> = libs.map { it.itemId }
@@ -1162,7 +1275,17 @@ class DoorViewModel
             }
             return when (key) {
                 MY_LIST -> {
-                    data.myList(userId, type, limit = FULL)
+                    if (door == BenflixDoor.ANIME) {
+                        // New UI 4: Anime has a My List too, its shows and movies together
+                        val ids =
+                            data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_SHOWS), BaseItemKind.SERIES) +
+                                data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE)
+                        val list =
+                            data.myList(userId, BaseItemKind.SERIES, limit = FULL) + data.myList(userId, BaseItemKind.MOVIE, limit = FULL)
+                        list.filter { it.id in ids }.sortedByDescending { it.data.dateCreated }
+                    } else {
+                        data.myList(userId, type, limit = FULL)
+                    }
                 }
 
                 HISTORY -> {
@@ -1224,6 +1347,12 @@ class DoorViewModel
             const val DUBBED = "dubbed"
             const val NEXT_UP = "nextup"
 
+            /** New UI 2: Home's one first row (keep watching, arrived today, coming up) */
+            const val TONIGHT = "tonight"
+
+            /** New UI 2: the line that stands for Home's folded rows */
+            const val FOLD = "fold"
+
             /** Ben 2026-11-24: this year's releases, newest first, right under Top 10 on Home, Movies, Shows and Anime */
             const val JUST_RELEASED = "justreleased"
 
@@ -1256,5 +1385,6 @@ class DoorViewModel
             private val memory = java.util.concurrent.ConcurrentHashMap<String, DoorSnapshot>()
             private const val LIBRARY_WAIT_MS = 5_000L
             private const val FULL = 300
+            private const val SOON_WAIT_MS = 1_500L
         }
     }

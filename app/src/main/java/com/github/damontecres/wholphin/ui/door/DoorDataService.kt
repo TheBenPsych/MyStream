@@ -35,6 +35,7 @@ import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetNextUpRequest
 import org.jellyfin.sdk.model.api.request.GetResumeItemsRequest
 import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -54,6 +55,7 @@ class DoorDataService
         private val seerrService: SeerrService,
         private val latestNextUpService: LatestNextUpService,
         private val towerAnime: SharedAnimeScores,
+        private val tower: com.github.damontecres.wholphin.services.GameLibraryClient,
     ) {
         private val dislikeLock = Mutex()
         private var dislikes: Triple<UUID, Long, Set<UUID>>? = null
@@ -156,6 +158,47 @@ class DoorDataService
                         .take(ROW)
                 }
             }
+
+        /**
+         * New UI 2 (Ben 2026-12-21): the next episode on its way of each show you've started or hearted, soonest first.
+         * Tower asks Sonarr (or Harbor); its last answer is kept for when it can't be reached.
+         */
+        suspend fun soon(userId: UUID): List<SoonShow> {
+            val coming =
+                try {
+                    tower.getJsonKept("/api/home/soon").optJSONArray("shows")
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    // A Tower that hasn't updated itself yet doesn't know this question: the row just has no Coming up
+                    Timber.i("Coming up isn't known: %s", ex.message)
+                    null
+                } ?: return emptyList()
+            val today = LocalDate.now()
+            val shows = LinkedHashMap<UUID, Triple<Int, Int, LocalDate>>()
+            for (i in 0 until coming.length()) {
+                val o = coming.optJSONObject(i) ?: continue
+                val id = o.optString("id").toUUIDOrNull() ?: continue
+                val day =
+                    java.time.Instant
+                        .ofEpochSecond(o.optLong("at"))
+                        .atZone(java.time.ZoneId.systemDefault())
+                        .toLocalDate()
+                if (!day.isBefore(today)) shows[id] = Triple(o.optInt("season"), o.optInt("episode"), day)
+            }
+            if (shows.isEmpty()) return emptyList()
+            val found =
+                items(
+                    GetItemsRequest(
+                        imageTypeLimit = 1,
+                        userId = userId,
+                        ids = shows.keys.toList(),
+                        fields = SlimItemFields,
+                        enableUserData = true,
+                    ),
+                ).associateBy { it.id }
+            return shows.mapNotNull { (id, next) -> found[id]?.let { SoonShow(it, next.first, next.second, next.third) } }
+        }
 
         /** My List (favourites) of this kind, most recently added to the server first */
         suspend fun myList(

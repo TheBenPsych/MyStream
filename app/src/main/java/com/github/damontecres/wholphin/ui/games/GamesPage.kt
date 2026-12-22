@@ -78,13 +78,22 @@ import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.ServerGame
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
+import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
 import com.github.damontecres.wholphin.ui.door.DoorFrame
 import com.github.damontecres.wholphin.ui.door.DoorMemory
 import com.github.damontecres.wholphin.ui.door.DoorSection
+import com.github.damontecres.wholphin.ui.door.HereBack
+import com.github.damontecres.wholphin.ui.door.HereCard
+import com.github.damontecres.wholphin.ui.door.HereDock
+import com.github.damontecres.wholphin.ui.door.HereOpen
+import com.github.damontecres.wholphin.ui.door.HerePanel
 import com.github.damontecres.wholphin.ui.door.coverTopHeight
 import com.github.damontecres.wholphin.ui.door.doorPageTop
+import com.github.damontecres.wholphin.ui.door.hereCard
+import com.github.damontecres.wholphin.ui.door.hereRows
 import com.github.damontecres.wholphin.ui.door.rememberDoorFrameState
+import com.github.damontecres.wholphin.ui.door.rememberHere
 import com.github.damontecres.wholphin.ui.main.DoorWipe
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -98,6 +107,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -201,7 +211,15 @@ fun GamesPage(
             shown = p
         }
     }
-    val onFocus: (GamePreview) -> Unit = remember { { focused.value = it } }
+    val here = rememberHere(isTv)
+    val onFocus: (GamePreview) -> Unit =
+        remember {
+            {
+                focused.value = it
+                // (the remote moved on to a card that doesn't open here)
+                if (!it.key.startsWith("game-")) here.close()
+            }
+        }
 
     fun refPreview(
         ref: GameRef,
@@ -257,14 +275,15 @@ fun GamesPage(
         remember(library) {
             buildList {
                 add(DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME))
-                // Ben 2026-11-22: Ember Road moves up as its own tab, right after For you
-                add(DoorSection(TAB_EMBER, "Ember Road", BenflixIcon.PAD))
-                add(DoorSection(TAB_MOVIE, "Movie games", BenflixIcon.FILM))
-                if (library != LibraryState.Hidden) add(DoorSection(TAB_CONSOLES, "Consoles", BenflixIcon.PAD))
-                add(DoorSection(TAB_PARTY, "Party", BenflixIcon.PHONE))
+                // New UI 4 (Ben 2026-12-21): For you, All and My List like every page; the rest are filters inside All
+                add(DoorSection(TAB_EMBER, "Ember Road", BenflixIcon.PAD, inAll = true))
+                add(DoorSection(TAB_MOVIE, "Movie games", BenflixIcon.FILM, inAll = true))
+                if (library != LibraryState.Hidden) add(DoorSection(TAB_CONSOLES, "Consoles", BenflixIcon.PAD, inAll = true))
+                add(DoorSection(TAB_PARTY, "Party", BenflixIcon.PHONE, inAll = true))
                 // Ben 2026-11-28: board, card and dice games for the living room
-                add(DoorSection(TAB_TABLE, "Table", BenflixIcon.DICE))
-                add(DoorSection(TAB_SCORES, "Scores", BenflixIcon.STATS))
+                add(DoorSection(TAB_TABLE, "Table", BenflixIcon.DICE, inAll = true))
+                add(DoorSection(TAB_SCORES, "Scores", BenflixIcon.STATS, inAll = true))
+                add(DoorSection(TAB_MINE, "My List", BenflixIcon.HEART))
             }
         }
     // A game picked in Search opens its page as soon as the game list is here
@@ -330,6 +349,8 @@ fun GamesPage(
         /** In a grid every card keeps its console's shape, so the columns line up */
         fixedShape: Boolean = false,
         nameUnder: Boolean = true,
+        modifier: Modifier = Modifier,
+        onLit: () -> Unit = {},
         onClick: () -> Unit = { viewModel.choose(ref) },
     ) {
         val ratio =
@@ -346,7 +367,7 @@ fun GamesPage(
             }
         // Redesign 2 (rc-family): game boxes keep their own shape, with the name in 2 lines and the console
         // under them on TV, phone and web
-        Column(Modifier.width(cardHeight * ratio)) {
+        Column(modifier.width(cardHeight * ratio)) {
             Box {
                 ServerGameCard(
                     game = ServerGame(id = ref.id, name = ref.name, coverUrl = ref.coverUrl, playable = true, size = ref.size),
@@ -372,7 +393,12 @@ fun GamesPage(
                     modifier =
                         Modifier
                             .size(width = cardHeight * ratio, height = cardHeight)
-                            .onFocusChanged { if (it.isFocused) onFocus(refPreview(ref, recentTimes[ref.id])) },
+                            .onFocusChanged {
+                                if (it.isFocused) {
+                                    onFocus(refPreview(ref, recentTimes[ref.id]))
+                                    onLit()
+                                }
+                            },
                 )
                 // Idea Box 25: "2P" or "4P" on games people can play together
                 if (ref.players >= 2) PlayersTag(ref.players, Modifier.align(Alignment.TopStart).padding(6.dp))
@@ -392,6 +418,46 @@ fun GamesPage(
 
     val favRefs = remember(refs, favourites) { favourites.mapNotNull { refs[it] }.sortedBy { it.name.lowercase() } }
 
+    // New UI 4 (Ben 2026-12-21): a favourite game on For you opens right there. (Keep playing still starts it at once.)
+    val hereCardOf: (GameRef) -> HereCard = { HereCard(FAVOURITES, it.id.toString(), line = false) }
+    val hereOpen: @Composable (HereCard) -> HereOpen? = { card ->
+        card.key.toIntOrNull()?.let { refs[it] }?.let { ref ->
+            val saved = remember(ref.id, here.isOpen) { viewModel.localGames.hasLocalResume(ref.id) }
+            val resume by produceState(saved, ref.id, here.isOpen) {
+                value = saved
+                // (played on another TV or phone: its place is on Tower)
+                if (viewModel.localGames.hasServerResume(ref.id) == true) value = true
+            }
+            val liked = ref.id in favourites
+            val playLabel =
+                when {
+                    resume -> "Keep playing"
+                    ref.id in downloadedIds -> "Play"
+                    else -> "Download and play"
+                }
+            HereOpen(
+                key = card.key,
+                name = ref.name,
+                facts = ref.consoleName,
+                buttons =
+                    listOf(
+                        TitleButton(playLabel, BenflixIcon.PLAY, { viewModel.playHere(context, ref, resume) }),
+                        TitleButton("My List", if (liked) BenflixIcon.CHECK else BenflixIcon.PLUS, { viewModel.toggleFavourite(ref.id) }),
+                        TitleButton("Full page", BenflixIcon.ARROW, { viewModel.choose(ref) }),
+                    ),
+                cover = ref.coverUrl,
+                coverToken = viewModel.gamesToken,
+            )
+        }
+    }
+    LaunchedEffect(tab) { here.close() }
+    LaunchedEffect(here.isOpen) {
+        // Taken off My List while it was open: its card is gone, so the remote goes to the first game
+        if (isTv && !here.isOpen && here.at != null && favRefs.none { it.id.toString() == here.at?.key }) {
+            focusRequester.tryRequestFocus()
+        }
+    }
+
     @Composable
     fun FavouritesRow() {
         if (favRefs.isEmpty()) return
@@ -401,8 +467,18 @@ fun GamesPage(
                 horizontalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
                 contentPadding = PaddingValues(vertical = rowPad, horizontal = 8.dp),
             ) {
-                items(favRefs, key = { "fav-${it.id}" }) { Card(it, nameUnder = namesUnder) }
+                items(favRefs, key = { "fav-${it.id}" }) { ref ->
+                    val card = hereCardOf(ref)
+                    Card(
+                        ref,
+                        nameUnder = namesUnder,
+                        modifier = Modifier.hereCard(here, card.row, card.key),
+                        onLit = { here.onFocus(card.row, card) },
+                        onClick = { if (KidsLook.on) viewModel.choose(ref) else here.pick(card, isTv) },
+                    )
+                }
             }
+            if (!isTv) HerePanel(here, FAVOURITES, 8.dp, hereOpen)
         }
     }
 
@@ -438,6 +514,7 @@ fun GamesPage(
             val top = if (wide) LocalTopBarOverlap.current else 0.dp
             // Glowfin new look: the big cover top is for the TV remote only; tablets land on the rows too
             val showTop = isTv && withTop
+            HereBack(here)
             Column(modifier = inner.fillMaxSize().padding(top = if (showTop) 0.dp else top).onFirstUserMove { userMoved = true }) {
                 if (showTop) {
                     val first =
@@ -461,11 +538,13 @@ fun GamesPage(
                     LocalBringIntoViewSpec provides if (rowsJump) toTop else defaultSpec,
                     LocalTvRowFit provides rowFit,
                 ) {
+                    if (isTv) HereDock(here, BenflixSpace.tvEdge, hereOpen)
                     Column(
                         verticalArrangement = Arrangement.spacedBy(if (isTv && rowsJump) 14.dp else 16.dp),
                         modifier =
                             Modifier
                                 .weight(1f)
+                                .hereRows(here)
                                 // Opens on the first game tile (a group requester hands focus to its first child)
                                 .focusRequester(focusRequester)
                                 .verticalScroll(pageScroll)
@@ -488,7 +567,7 @@ fun GamesPage(
                             // Glowfin new look (Ben 2026-11-22): phones have no big card at the top either, the rows
                             // start right under the tabs
                             if (forYou && recent.isEmpty() && waitingRecent) {
-                                RowName("Continue playing", isTv)
+                                RowName("Keep playing", isTv)
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
                                     modifier =
@@ -505,7 +584,7 @@ fun GamesPage(
                             if (rowRecent.isNotEmpty()) {
                                 // TV: the row name comes into view with the row
                                 Column(verticalArrangement = Arrangement.spacedBy(rowNameGap), modifier = Modifier.scrollAsOneBlock()) {
-                                    RowName("Continue playing", isTv)
+                                    RowName("Keep playing", isTv)
                                     LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
                                         contentPadding = PaddingValues(vertical = rowPad, horizontal = 8.dp),
@@ -516,6 +595,7 @@ fun GamesPage(
                                                 Card(
                                                     ref,
                                                     nameUnder = namesUnder,
+                                                    onLit = here::close,
                                                     onClick = { viewModel.playHere(context, ref, resume = true) },
                                                 )
                                                 if (!wide && namesUnder) {
@@ -810,6 +890,20 @@ fun GamesPage(
                                             subtitle = "After adding games in RomM",
                                             onClick = { viewModel.reload() },
                                         )
+                                    }
+                                }
+                            }
+                            // New UI 4: My List is the games you gave a heart
+                            if (tab == TAB_MINE) {
+                                if (favRefs.isEmpty()) {
+                                    InfoText("Nothing on your list yet. Open a console game and press Favourite it.")
+                                } else {
+                                    androidx.compose.foundation.layout.FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = rowPad),
+                                    ) {
+                                        favRefs.forEach { Card(it, nameUnder = namesUnder) }
                                     }
                                 }
                             }
@@ -1129,6 +1223,10 @@ private const val TAB_MOVIE = "movie"
 private const val TAB_PARTY = "party"
 private const val TAB_TABLE = "table"
 private const val TAB_SCORES = "scores"
+private const val TAB_MINE = "mylist"
+
+/** New UI 4: the Favourites row on For you, whose games open in place */
+private const val FAVOURITES = "favourites"
 
 /** A row's name in the Glowfin look (the same as Music and Books rows) */
 @Composable

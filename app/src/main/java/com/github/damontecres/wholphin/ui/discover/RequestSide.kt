@@ -168,7 +168,7 @@ internal fun AskLineRow(line: AskLine) {
                         text = "${line.who} asked",
                         fontSize = BenflixType.small,
                         fontWeight = FontWeight.Medium,
-                        color = com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua,
+                        color = com.github.damontecres.wholphin.ui.theme.Glowfin.MarkWords,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

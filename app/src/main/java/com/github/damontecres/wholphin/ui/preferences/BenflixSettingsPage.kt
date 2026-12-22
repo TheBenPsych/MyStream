@@ -10,28 +10,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -54,16 +47,53 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
-import com.github.damontecres.wholphin.ui.tryRequestFocus
 
-/** One line in the Settings list: a group of settings (Behind the scenes shows all of its groups) */
-private data class SettingsSection(
+/**
+ * New UI 5 (Ben 2026-12-21, "Yes to all"): one part of the Settings list. The first one has no [hint]: it is the
+ * settings people change most, always open. The rest are lines that fold, each saying how many settings it holds
+ * (or [note], like "Update ready").
+ */
+data class SettingsFold(
     @param:StringRes val title: Int,
-    @param:StringRes val hint: Int,
-    val group: PreferenceGroup<AppPreferences>? = null,
-    val groups: List<PreferenceGroup<AppPreferences>>? = null,
+    @param:StringRes val hint: Int?,
+    val groups: List<PreferenceGroup<AppPreferences>>,
+    val icon: BenflixIcon? = null,
+    val note: String? = null,
     val adminOnly: Boolean = false,
-)
+) {
+    /** Its groups for the list: empty ones while it is folded, so every group keeps its place */
+    fun shownGroups(open: Boolean): List<PreferenceGroup<AppPreferences>> =
+        if (open || hint == null) groups else groups.map { PreferenceGroup(title = it.title, preferences = emptyList()) }
+
+    fun count(
+        preferences: AppPreferences,
+        isShown: (AppPreference<AppPreferences, *>) -> Boolean,
+    ): Int =
+        groups.sumOf { group ->
+            group.preferences.count { isShown(it) } +
+                group.conditionalPreferences
+                    .filter { it.condition.invoke(preferences) }
+                    .sumOf { extra -> extra.preferences.count { isShown(it) } }
+        }
+}
+
+/**
+ * The settings changed most (each one also stays in its own group). TV also gets Surround to soundbar here, and
+ * leaves out the phone-only ones; phones leave out the screensaver.
+ */
+private val mostChanged =
+    PreferenceGroup(
+        title = R.string.benflix_settings_most,
+        preferences =
+            listOf(
+                AppPreference.SubtitleStyle,
+                AppPreference.AutoPlayNextUp,
+                AppPreference.ThemePref,
+                AppPreference.ScreensaverSettings,
+                AppPreference.MobileDataQualityPref,
+                AppPreference.PhoneAlertsPref,
+            ),
+    )
 
 private fun hintFor(
     @StringRes title: Int,
@@ -99,32 +129,43 @@ private fun iconFor(
 /**
  * Glowfin (S1): the 8 groups in Ben's order (You, Watching, Picture and sound, Look, Family, Phones and TVs,
  * Help, Behind the scenes), built from the same lists the settings search uses, so nothing can go missing.
+ * An update that is ready says so on Help's line (the update is inside it).
  */
-private fun buildSections(): List<SettingsSection> =
+private fun buildFolds(
+    isAdmin: Boolean,
+    updateReady: Boolean,
+): List<SettingsFold> =
     buildList {
+        add(SettingsFold(title = R.string.benflix_settings_most, hint = null, groups = listOf(mostChanged)))
         basicPreferences.forEach { group ->
-            if (group.title == R.string.more) {
-                if (AppPreference.AdvancedSettings in group.preferences) {
-                    add(
-                        SettingsSection(
-                            title = R.string.benflix_settings_advanced,
-                            hint = R.string.benflix_settings_hint_advanced,
-                            groups = advancedPreferences,
-                            // Approved ss-q-family: the family sees everything except Behind the scenes
-                            adminOnly = true,
-                        ),
-                    )
-                }
-            } else {
-                add(SettingsSection(title = group.title, hint = hintFor(group.title), group = group))
+            if (group.title != R.string.more) {
+                add(
+                    SettingsFold(
+                        title = group.title,
+                        hint = hintFor(group.title),
+                        groups = listOf(group),
+                        icon = iconFor(group.title),
+                        note = "Update ready".takeIf { updateReady && group.title == R.string.benflix_settings_help },
+                    ),
+                )
+            } else if (isAdmin && AppPreference.AdvancedSettings in group.preferences) {
+                // Approved ss-q-family: the family sees everything except Behind the scenes
+                add(
+                    SettingsFold(
+                        title = R.string.benflix_settings_advanced,
+                        hint = R.string.benflix_settings_hint_advanced,
+                        groups = advancedPreferences,
+                        icon = iconFor(R.string.benflix_settings_advanced),
+                        adminOnly = true,
+                    ),
+                )
             }
         }
     }
 
 /**
- * Glowfin Settings (Ben's pick S1, new look 2026-11-23). TV: the groups as see-through pills on the left
- * with Find a setting on top (the open group solid white), the lit group's settings in a tall right-hand panel
- * over the dimmed picture. Phone: the groups list; tap one to open its page.
+ * Glowfin Settings (New UI 5, Ben 2026-12-21; before that the groups down the left, pick S1). One list on every
+ * screen: Find a setting, the ones people change most, then every group folded. OK or a tap opens a group right there.
  */
 @Composable
 fun BenflixSettingsPage(
@@ -138,140 +179,34 @@ fun BenflixSettingsPage(
     // Get the Server page ready in the background for the admin
     com.github.damontecres.wholphin.ui.main
         .PreloadServerPage(isAdmin)
-    val sections =
-        remember(isAdmin) { buildSections().filter { isAdmin || !it.adminOnly } }
-    // An update is ready, so Help says "Update ready" (the update is inside Help)
     val updateAlert =
         com.github.damontecres.wholphin.ui.components
             .rememberUpdateAlert()
-
-    // TV starts on the first group; phones start on the list of groups
-    var selected by rememberSaveable { mutableIntStateOf(if (isTv) 0 else -1) }
+    val folds = remember(isAdmin, updateAlert) { buildFolds(isAdmin, updateAlert) }
     var query by rememberSaveable { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
+    BackHandler(enabled = query.isNotBlank()) { query = "" }
 
-    @Composable
-    fun Page(
-        section: SettingsSection?,
-        pageModifier: Modifier,
-    ) {
-        key(section?.title, query) {
-            Column(pageModifier) {
-                if (isAdmin && (query.isNotBlank())) {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    val page = if (isTv) modifier.fillMaxSize().glowfinDimmedPage() else modifier.fillMaxSize().benflixLookABackground()
+    Box(page) {
+        // TV: the list's words sit on the same left line as every other page, and the list stops before the lines
+        // get so long that a name and its value drift apart
+        Column(if (isTv) Modifier.padding(start = SIDE_LIST_START - LIST_EDGE, top = 14.dp).widthIn(max = LIST_WIDTH) else Modifier) {
+            GlowfinPageHeading(stringResource(R.string.settings), Modifier.padding(start = LIST_EDGE + 6.dp))
+            Box(Modifier.padding(horizontal = LIST_EDGE)) { FindBox(query = query, onClick = { showSearch = true }) }
+            key(query) {
+                if (isAdmin && query.isNotBlank()) {
+                    Box(Modifier.padding(horizontal = LIST_EDGE, vertical = 8.dp)) {
                         ServerToolMatches(query, onOpen = { openServerPage(viewModel, it) })
                     }
                 }
                 PreferencesContent(
                     initialPreferences = initialPreferences,
                     preferenceScreenOption = PreferenceScreenOption.BASIC,
-                    hostedGroup = if (query.isBlank()) section?.group else null,
-                    hostedGroups = if (query.isBlank()) section?.groups else null,
-                    hostedTitle = if (query.isBlank()) section?.title else null,
+                    hostedFolds = folds,
                     hostedQuery = query.ifBlank { null },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
-            }
-        }
-    }
-
-    if (isTv) {
-        val firstFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
-        BackHandler(enabled = query.isNotBlank()) { query = "" }
-        // New look: the group pills float over the dimmed picture, the settings sit in a tall right-hand panel
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-            modifier =
-                modifier
-                    .fillMaxSize()
-                    .glowfinDimmedPage(),
-        ) {
-            GlowfinSideListPanel {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .focusRestorer(firstFocus)
-                            .verticalScroll(rememberScrollState()),
-                ) {
-                    GlowfinPageHeading(stringResource(R.string.settings), Modifier.sideListHeading())
-                    FindBox(query = query, onClick = { showSearch = true })
-                    Spacer(Modifier.height(10.dp))
-                    sections.forEachIndexed { index, section ->
-                        GlowfinListRow(
-                            label = stringResource(section.title),
-                            icon = iconFor(section.title),
-                            selected = query.isBlank() && index == selected,
-                            labelColor = if (section.adminOnly) GlowfinAdminYellow else Glowfin.Text,
-                            note =
-                                if (updateAlert && section.title == R.string.benflix_settings_help) "Update ready" else null,
-                            onClick = {
-                                query = ""
-                                selected = index
-                            },
-                            // Moving through the list shows each group straight away
-                            onFocused = { if (query.isBlank()) selected = index },
-                            modifier =
-                                if (index == selected.coerceAtLeast(0)) Modifier.focusRequester(firstFocus) else Modifier,
-                        )
-                    }
-                }
-            }
-            GlowfinRightPanel(Modifier.weight(1f)) {
-                Page(
-                    section = sections.getOrNull(selected.coerceAtLeast(0)),
-                    pageModifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-    } else {
-        val section = sections.getOrNull(selected)
-        if (section != null || query.isNotBlank()) {
-            BackHandler {
-                query = ""
-                selected = -1
-            }
-            Page(
-                section = section,
-                pageModifier =
-                    modifier
-                        .fillMaxSize()
-                        .benflixLookABackground(),
-            )
-        } else {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier =
-                    modifier
-                        .fillMaxSize()
-                        .benflixLookABackground()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-            ) {
-                GlowfinPageHeading(stringResource(R.string.settings))
-                FindBox(query = "", onClick = { showSearch = true })
-                Spacer(Modifier.height(10.dp))
-                sections.forEachIndexed { index, section ->
-                    GlowfinListRow(
-                        label = stringResource(section.title),
-                        icon = iconFor(section.title),
-                        selected = false,
-                        labelColor = if (section.adminOnly) GlowfinAdminYellow else Glowfin.Text,
-                        supporting = stringResource(section.hint),
-                        chevron = true,
-                        note = if (updateAlert && section.title == R.string.benflix_settings_help) "Update ready" else null,
-                        onClick = { selected = index },
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp)
-                            .height(1.dp)
-                            .background(Glowfin.Line),
-                    )
-                }
             }
         }
     }
@@ -293,6 +228,12 @@ fun BenflixSettingsPage(
         )
     }
 }
+
+/** How far in the list's lines start (the settings list's own edge) */
+private val LIST_EDGE = 16.dp
+
+/** TV: how wide the list gets */
+private val LIST_WIDTH = 740.dp
 
 /**
  * Approved ss-family: the "Find a setting" box at the top of the list (for Ben it also finds Server tools).
@@ -326,7 +267,7 @@ internal fun FindBox(
                     ),
                 focusedBorder =
                     androidx.tv.material3.Border(
-                        androidx.compose.foundation.BorderStroke(2.dp, Glowfin.Aqua),
+                        androidx.compose.foundation.BorderStroke(2.dp, Glowfin.Mark),
                         shape = shape,
                     ),
             ),

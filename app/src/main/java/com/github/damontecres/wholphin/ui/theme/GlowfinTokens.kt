@@ -68,6 +68,15 @@ object Glowfin {
     val Blue: Color get() = GlowfinTheme.look.glowB
     val Aqua: Color get() = GlowfinTheme.look.glowC
 
+    /**
+     * New UI 3 "color has a job" (Ben 2026-12-21): aqua only says where you are, how far something got and what is
+     * playing. A small mark that says something else (new, a favourite, a picked option) is white on the default look.
+     */
+    val Mark: Color get() = if (GlowfinTheme.calm) Text else Aqua
+
+    /** The same for words that used to be aqua */
+    val MarkWords: Color get() = if (GlowfinTheme.calm) GlowfinTheme.look.soft else Aqua
+
     /** A single colour for places that can't take the glow (filled buttons): the glow's violet-blue middle */
     val FillMid: Color get() = GlowfinTheme.look.fillMid
 

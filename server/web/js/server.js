@@ -246,7 +246,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-setup]");
   if (!b) return;
   if (b.dataset.setup === "copy") {
-    if (await B.copy(SETUP_COMMAND, "Copied.")) b.textContent = "Copied";
+    if (await B.copy(SETUP_COMMAND, "Copied.")) ($(".v", b) || b).textContent = "Copied";
   } else {
     B.ask("Where do I paste it?", `Open Unraid in your browser (http://${location.hostname.match(/^[\d.]+$/) ? location.hostname : "tower"}), click the Terminal button (the >_ icon at the top right), paste the command, and press Enter. It takes about a minute, and Glowfin keeps working while it runs.`, "OK", "Close");
   }
@@ -254,7 +254,8 @@ document.addEventListener("click", async (e) => {
 
 // The list keeps its place while you move between pages (the whole page is drawn again on every move)
 let navScroll = 0;
-// Phones: each heading in the list folds; the ones you opened stay open while you move around (full check batch 10)
+// Each heading in the list folds and says how many pages it holds; the ones you opened stay open while you move around
+// (phones: full check batch 10; every size: New UI 5, Ben 2026-12-21). Dashboard is always the first line.
 const navOpen = new Set();
 B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
   if (!B.me.admin) return B.go("#/home");
@@ -266,9 +267,12 @@ B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
   const label = (NAV.flatMap((g) => g.items).find(([, id]) => id === sub) || [0, 0, sub])[2];
   const words = (id, name) => `${name} ${TOOL_LINES[id] || ""} ${FIND_WORDS[id] || ""}`.toLowerCase();
   // D1: the list on the left never moves, and every page is one click away. The page on the right is the same as before.
+  // The heading of the page you are on is open
+  if (!home && NAV_GROUP[sub]) navOpen.add(NAV_GROUP[sub]);
   B.page().innerHTML = B.top("Server", null, { solid: true }) + `<div class="srv-page srv-dash ${home ? "home" : ""}">
     <nav class="srv-nav" aria-label="Server pages"><input class="field srv-find" type="search" placeholder="Find a tool" aria-label="Find a tool" autocomplete="off">
-      ${NAV.map((g) => `<div class="navg${navOpen.has(g.label) ? " open" : ""}" data-navg="${esc(g.label)}"><div class="navh"><span class="nm">${esc(g.label)}</span></div>${g.items.map(([s, id, name]) => `<a href="#/server/${s}/${id}" data-nav="${id}" data-find="${esc(words(id, name))}" class="${id === sub ? "on" : ""}"><span class="nm">${esc(name)}</span></a>`).join("")}</div>`).join("")}
+      <a href="#/server" data-nav="overview" data-find="${esc(words("overview", "Dashboard"))}" class="dash${home ? " on" : ""}"><span class="nm">Dashboard</span></a>
+      ${NAV.map((g) => [g, g.items.filter(([, id]) => id !== "overview")]).map(([g, items]) => `<div class="navg${navOpen.has(g.label) ? " open" : ""}" data-navg="${esc(g.label)}"><div class="navh" role="button" tabindex="0"><span class="nm">${esc(g.label)}</span><span class="n">${items.length}</span>${B.I("down")}</div>${items.map(([s, id, name]) => `<a href="#/server/${s}/${id}" data-nav="${id}" data-find="${esc(words(id, name))}" class="${id === sub ? "on" : ""}"><span class="nm">${esc(name)}</span></a>`).join("")}</div>`).join("")}
       <div class="navnone" hidden>No tool by that name</div></nav>
     <main class="srv">
       ${home ? "" : `<a class="srv-back" href="#/server">${B.I("left")}Server</a><div class="srv-toolhead"><div class="grow"><div class="crumb">${esc(NAV_GROUP[sub] || "")}</div><h2>${esc(label)}</h2>${TOOL_LINES[sub] ? `<div class="s">${esc(TOOL_LINES[sub])}</div>` : ""}</div></div>`}
@@ -281,15 +285,13 @@ B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
   nav.scrollTop = navScroll;
   const on = nav.querySelector("a.on");
   if (on && (on.offsetTop < nav.scrollTop + 60 || on.offsetTop > nav.scrollTop + nav.clientHeight - 60)) nav.scrollTop = Math.max(0, on.offsetTop - nav.clientHeight / 2);
-  const small = matchMedia("(max-width: 900px)");
   nav.querySelectorAll(".navh").forEach((h) => {
     const g = h.parentElement, say = () => h.setAttribute("aria-expanded", g.classList.contains("open"));
     const flip = () => {
-      if (!small.matches) return;
       if (g.classList.toggle("open")) navOpen.add(g.dataset.navg); else navOpen.delete(g.dataset.navg);
       say();
     };
-    if (small.matches) { h.setAttribute("role", "button"); h.tabIndex = 0; h.insertAdjacentHTML("beforeend", B.I("down")); say(); }
+    say();
     h.addEventListener("click", flip);
     h.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
   });
@@ -304,11 +306,13 @@ B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
       g.querySelectorAll("a").forEach((a) => { const hit = !q || a.dataset.find.includes(q); a.hidden = !hit; if (hit) shown++; });
       g.hidden = !shown; any = any || shown > 0;
     });
-    nav.querySelector(".navnone").hidden = any;
+    const dash = nav.querySelector("a.dash");
+    dash.hidden = !!q && !dash.dataset.find.includes(q);
+    nav.querySelector(".navnone").hidden = any || !dash.hidden;
   });
   find.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
-    const first = nav.querySelector(".navg:not([hidden]) a:not([hidden])");
+    const first = $$("a[data-nav]", nav).find((a) => !a.hidden);
     if (first && find.value.trim()) location.hash = first.getAttribute("href");
   });
   PAGES[sub]($("#main"));
@@ -346,7 +350,7 @@ async function navBadges(fresh) {
     if (had) had.remove();
     if (b) a.insertAdjacentHTML("beforeend", `<span class="nb">${b[0] ? `<span class="dot ${b[0]}"></span>` : ""}${esc(b[1])}</span>`);
   });
-  // Phones: a folded heading says how many of its pages need you
+  // A folded heading says how many of its pages need you
   document.querySelectorAll(".srv-nav .navg").forEach((g) => {
     const lit = [...g.querySelectorAll("a[data-nav]")].map((a) => navSeen[a.dataset.nav]).filter((b) => b && b[0]), h = g.querySelector(".navh");
     h.querySelectorAll(".nb").forEach((x) => x.remove());
@@ -424,7 +428,6 @@ PAGES.overview = (el) => {
       const hbAlerts = (hb && hb.alerts) || [];
       const bad = health.some((h) => h[0] === "bad") || hbAlerts.some((a) => a.level === "red");
       const level = !info && !sessions ? "bad" : bad ? "bad" : health.length || hbAlerts.length ? "warn" : "ok";
-      const headline = level === "ok" ? "Everything is running" : level === "warn" ? "Something needs a look" : "Something isn't working";
       const reason = health.length ? health[0][1] + (health.length > 1 ? ` (and ${health.length - 1} more below)` : "") : hbAlerts.length ? hbAlerts[0].title : "";
       // Server redesign (Ben 2026-11-28): one big line, five glance tiles, then Needs you
       const used = (t.disks || []).reduce((n, d) => n + (d.used || 0), 0), free = (t.disks || []).reduce((n, d) => n + (d.free || 0), 0);
@@ -432,10 +435,24 @@ PAGES.overview = (el) => {
       const healthWord = !info ? ["bad", "Off?"] : down.length || (t.health && t.health.level === "bad") ? ["bad", "Problem"] : t.health && t.health.level === "warn" ? ["warn", "Check"] : t.apps ? ["ok", "OK"] : ["", "…"];
       const glance = (href, icon, label, value, light, line, lineLight) => `<a class="srv-glance" href="${href}"><span class="l">${B.I(icon)}${esc(label)}</span><b class="${light || ""}">${esc(value)}</b><span class="s ${lineLight || ""}">${esc(line)}</span></a>`;
       const who = [...new Set(watching.map((s) => s.UserName || "Someone"))].join(", ");
+      const needs = health.concat(newSigns, asks), things = needs.length === 1 ? "One thing needs you." : needs.length ? `${needs.length} things need you.` : "Nothing needs you.";
+      const headline = level === "ok" ? `Tower is fine. ${things}` : level === "bad" ? "Something isn't working." : needs.length ? things : "Something needs a look.";
       let html = problemsNote(t.problems);
       html += `<div class="srv-status ${level}"><span class="big-dot"></span><div class="grow"><div class="h">${esc(headline)}</div><div class="r">${esc([reason, info ? `${info.ServerName} · Jellyfin ${info.Version}` : ""].filter(Boolean).join(" · "))}</div></div></div>`;
-      // D3: the three things pressed most, which used to be a few clicks deeper
-      html += `<div class="srv-quick"><button class="btn small white" data-quick="scan">Scan the library</button><button class="btn small" data-quick="restart">Restart Jellyfin</button><button class="btn small" data-setup="copy">Copy the setup command</button></div>`;
+      // New UI 5 (Ben 2026-12-21): what needs you, then the things you do most, one line each, then the numbers
+      if (setupWaiting) html += setupCard(setupWaiting);
+      if (needs.length) html += `<h3 class="srv-rowname">Needs you</h3><div class="srv-needs">${needs.map((n) => need(...n)).join("")}</div>`;
+      const most = (act, title, sub, val) => {
+        const link = act.startsWith("#"), tag = link ? "a" : "button";
+        return `<${tag} ${link ? `href="${act}"` : `type="button" ${act}`} class="srv-most"><span class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="v">${esc(val)}</span></${tag}>`;
+      };
+      html += `<h3 class="srv-rowname">You do these most</h3><div class="srv-mosts">
+        ${most('data-quick="scan"', "Scan the library", "Looks for new files and tidies names", "Start")}
+        ${most("#/server/watching/now", "Right now", who || "Nobody is watching", watching.length ? `${watching.length} watching` : "Open")}
+        ${most("#/server/tools/messages", "Message everyone", "A short note on every screen", "Write")}
+        ${most('data-quick="restart"', "Restart Jellyfin", "Asks you once more first. Takes about a minute", "Restart")}
+        ${most('data-setup="copy"', "Copy the setup command", "For Unraid's Terminal, when a yellow card asks for it", "Copy")}
+      </div>`;
       if (hb) {
         const a = hbAlerts[0];
         if (a) html += `<div class="srv-hb-alert ${a.level === "red" ? "bad" : "warn"}">${B.I("server")}<div class="grow"><b>${esc(a.title)}</b> ${esc(a.text || "")}</div>${hbAlerts.length > 1 ? `<span class="dim">+${hbAlerts.length - 1} more</span>` : ""}</div>`;
@@ -455,9 +472,6 @@ PAGES.overview = (el) => {
         ${glance("#/server/tools/downloads", "dl", "Downloads", String(going), "", stuck.length ? `${stuck.length} stuck` : going ? "None stuck" : "Nothing going", stuck.length ? "warn" : "")}
         ${glance("#/requests", "bell", "Requests", reqs ? String(pending.length) : "–", "", !reqs ? "Seerr isn't connected" : pending.length ? "Waiting for you" : "None waiting", pending.length ? "warn" : "")}
       </div>`;
-      if (setupWaiting) html += setupCard(setupWaiting);
-      const needs = health.concat(newSigns, asks);
-      html += `<h3 class="srv-rowname">Needs you${needs.length ? ` <small>${needs.length === 1 ? "1 thing" : needs.length + " things"}</small>` : ""}</h3><div class="srv-needs">${needs.map((n) => need(...n)).join("") || need("", "All good! Nothing needs you right now.", "", "")}</div>`;
       const coming = (hb && hb.coming) || [];
       const eta = (s) => { const m = Math.ceil(s / 60); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.floor(m / 1440)} day${m >= 2880 ? "s" : ""}`; };
       if (coming.length) html += `<h3 class="srv-rowname">Coming in <small>${coming.length === 1 ? "1 thing" : coming.length + " things"}</small></h3><div class="srv-coming">${coming.map((c) => `<div class="srv-come"><div class="t">${esc(c.name)}</div><div class="bar"><i class="${c.stuck ? "warn" : ""}" style="width:${Math.max(2, Math.round(c.progress * 100))}%"></i></div><div class="s ${c.stuck ? "warn" : ""}">${c.stuck ? `Stuck at ${Math.round(c.progress * 100)}%` : c.eta ? `${eta(c.eta)} left` : `${Math.round(c.progress * 100)}%`}</div></div>`).join("")}</div>`;

@@ -185,30 +185,29 @@ B.wireDescribe = (first, opts) => {
   B.page().addEventListener("focusin", pointAt);
   // Ben 2026-11-18 (Wholphin style): the top area stays locked; only the rows scroll, under it
   const rows = top.parentElement && top.parentElement.querySelector(":scope > .rows");
+  if (rows) B.lockTop(top, rows);
+  B.onLeave(() => { B.page().removeEventListener("mouseover", pointAt); B.page().removeEventListener("focusin", pointAt); });
+  show(first);
+  if (!opts.describe) B.wireOpen(top, rows, (it) => { clearTimeout(timer); show(it); });
+};
+// The top area stays and only the rows under it scroll (Home, Movies, Shows, Anime; New UI 4: Music, Books and Games too)
+B.lockTop = (top, rows) => {
   // Browser picture like the TV (Ben 2026-12-03): the top right picture reaches down to the first row and a little
   // behind it (as on the TV), so on a wide monitor it isn't left small with a black gap above the rows
   const fit = () => {
-    if (!rows) return;
     // (where the rows stand when no title is open: an open one slides them down)
     const rowsTop = rows.getBoundingClientRect().top - (document.body.classList.contains("title-open") ? new DOMMatrixReadOnly(getComputedStyle(rows).transform).m42 : 0);
     rows.style.height = Math.max(200, window.innerHeight - rowsTop - (window.scrollY || 0)) + "px";
     top.style.setProperty("--art-h", Math.round(Math.max(window.innerHeight * 0.5, rowsTop + window.innerHeight * 0.11)) + "px");
   };
-  if (rows) {
-    document.body.classList.add("locked-top");
-    fit();
-    window.addEventListener("resize", fit);
-    // (phones: the top area's height follows its words, so fit again when it changes)
-    if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(top); B.onLeave(() => ro.disconnect()); }
-    // The row you move to with the keyboard jumps up whole, name and all, right under the top area
-    rows.addEventListener("focusin", (e) => { const r = e.target.closest(".rowx"); if (r) rows.scrollTo({ top: r.offsetTop - 4, behavior: "smooth" }); });
-  }
-  B.onLeave(() => {
-    B.page().removeEventListener("mouseover", pointAt); B.page().removeEventListener("focusin", pointAt);
-    window.removeEventListener("resize", fit); document.body.classList.remove("locked-top");
-  });
-  show(first);
-  if (!opts.describe) B.wireOpen(top, rows, (it) => { clearTimeout(timer); show(it); });
+  document.body.classList.add("locked-top");
+  fit();
+  window.addEventListener("resize", fit);
+  // (phones: the top area's height follows its words, so fit again when it changes)
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(top); B.onLeave(() => ro.disconnect()); }
+  // The row you move to with the keyboard jumps up whole, name and all, right under the top area
+  rows.addEventListener("focusin", (e) => { const r = e.target.closest(".rowx"); if (r) rows.scrollTo({ top: r.offsetTop - 4, behavior: "smooth" }); });
+  B.onLeave(() => { window.removeEventListener("resize", fit); document.body.classList.remove("locked-top"); });
 };
 // Calm H13: until the first poster is described, dark grey bars stand where the name, facts and story will be
 // New UI 1: opens = a movie or show opens in place on this page (open.js)
@@ -656,7 +655,9 @@ const SORTS = {
 };
 B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   const doorKey = m[1], door = DOORS[doorKey];
-  const type = B.q("type") || (doorKey === "movies" ? "Movie" : "Series");
+  // New UI 4: Anime's My List holds shows and movies together
+  const animeList = B.q("mine") === "1" && B.q("anime") === "only";
+  const type = B.q("type") || (animeList ? "Series,Movie" : doorKey === "movies" ? "Movie" : "Series");
   const title = B.q("title") || (doorKey === "movies" ? "All movies" : "All shows");
   const saved = B.webSettings()["grid-" + doorKey] || {};
   const st = {
@@ -687,7 +688,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   // Polish round 4 L5 (Ben 2026-12-15): when the lit tab already says this page's name ("All movies"), the big name
   // under it goes, so the page stops saying it three times and the filters sit right under the tabs. (tabH() only
   // caught a tab whose link was this exact address, and the All movies tab carries extra words in its link.)
-  const litTab = $("#page > .ptabs a.on .lg"), bigName = $("#page > .wrap > .h1");
+  const litTab = $("#page > .pfilters a.on") || $("#page > .ptabs a.on .lg"), bigName = $("#page > .wrap > .h1");
   if (bigName && ((litTab && litTab.textContent.trim().toLowerCase() === title.toLowerCase()) || place.toLowerCase() === title.toLowerCase())) bigName.classList.add("tabh");
   B.wireTop();
   const labels = { all: "Anime: All", only: "Anime only", hide: "Hide anime" };
@@ -705,7 +706,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
 
   // My List also holds titles that aren't on Glowfin yet (2026-11-21): a row on top with where each ask is.
   // When one arrives Tower puts it on the real My List by itself.
-  if (st.mine && type !== "BoxSet" && !B.me.kids) {
+  if (st.mine && !animeList && type !== "BoxSet" && !B.me.kids) {
     B.call("GET", "api/asks/wish").then((w) => {
       const mine = ((w && w.items) || []).filter((x) => x.type === (type === "Movie" ? "movie" : "tv"));
       const bar = $(".gridbar");
@@ -716,7 +717,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
 
   // Everything in the door, once, with which items are anime
   const all = await B.cached(`grid-${doorKey}-${type}-${st.mine}-${st.studio}-${st.tag}`, 300000, async () => {
-    const libs = await B.libs(doorKey);
+    const libs = animeList ? (await B.views()).filter(B.isAnimeLib) : await B.libs(doorKey);
     // Speed batch 14 (14A): no descriptions (the wall never shows one, and they were most of the download), and
     // every library asked at once instead of one after another
     const F = "Genres,ProductionYear,DateCreated,DateLastContentAdded,CommunityRating,CriticRating,RunTimeTicks,OfficialRating,ChildCount,Status,EndDate,SortName";
