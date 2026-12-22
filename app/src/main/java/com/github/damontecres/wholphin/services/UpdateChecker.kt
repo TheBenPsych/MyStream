@@ -25,8 +25,6 @@ import com.github.damontecres.wholphin.util.Version
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -120,14 +118,6 @@ class UpdateChecker
         /** Only one download at a time (the quiet one and the one from the update page share the same file) */
         private val downloadLock = Mutex()
 
-        private val _prompt = MutableStateFlow<Release?>(null)
-
-        /** A newer build that is ready to install, or null when there is nothing new */
-        val prompt: StateFlow<Release?> = _prompt
-
-        /** Set when an Update button was pressed, so the update page starts installing right away */
-        var installWhenOpened = false
-
         /**
          * If the app hasn't recently checked, check for any updates and if there is one, show a toast message
          *
@@ -166,7 +156,6 @@ class UpdateChecker
                         putLong(KEY_SNOOZE_AT, now.time)
                     }
                 }
-                _prompt.value = latestRelease
                 com.github.damontecres.wholphin.ui.components.UpdateNotice
                     .set(version, showTip, daysBehind(latestRelease, installedVersion))
                 // Benflix: get the update ready ahead of time, so updating later is one press
