@@ -351,6 +351,8 @@ fun ServerStatusPage(
     var lastKey by remember { mutableStateOf<String?>(null) }
     // D4 "Find a tool"
     var query by rememberSaveable { mutableStateOf("") }
+    // Phones: the headings of the list that are open (they stay as you left them when you come back from a page)
+    var openGroups by rememberSaveable { mutableStateOf(if (jumped) listOf(groupName) else emptyList()) }
     var showFind by remember { mutableStateOf(false) }
     val listFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
@@ -994,14 +996,19 @@ fun ServerStatusPage(
             settling = false
         }
     }
-    // Phones: Settings' "Find a setting" sent you to a heading, so the one list starts there. The headings are the
-    // list's last lines, so the heading's place is counted from the end.
+    // Phones: Settings' "Find a setting" sent you to a heading, so the one list starts there, with that heading open.
+    // Only Test drive and the Fix list come after the headings, so the heading's place is counted from the end.
     LaunchedEffect(isAdmin) {
         if (isTv || !isAdmin || !jumped || group == ServerGroup.DASHBOARD) return@LaunchedEffect
         delay(FIRST_FOCUS_MS)
         val list = listStates.getOrPut(PHONE_LIST) { LazyListState() }
-        // (each heading is two pieces: its name, and its lines)
-        val fromEnd = ServerGroup.entries.count { it.ordinal >= group.ordinal } * 2
+        // (a heading is its name, and its lines when it is open)
+        val fromEnd =
+            CARDS_AFTER_LIST +
+                ServerGroup.entries
+                    .filter { it.ordinal >= group.ordinal }
+                    .sumOf { if (it.name in openGroups) 2L else 1L }
+                    .toInt()
         val at = list.layoutInfo.totalItemsCount - fromEnd
         if (at > 0) list.scrollToItem(at)
     }
@@ -1114,7 +1121,7 @@ fun ServerStatusPage(
                     } else {
                         ServerActionRow(
                             headline = "Tower is up to date",
-                            supporting = "When an update needs the setup command, a yellow card shows here and on Overview.",
+                            supporting = "When an update needs the setup command, a yellow card shows here and on the Dashboard.",
                             leading = { Dot(Light.GOOD) },
                         )
                     }
@@ -1275,10 +1282,6 @@ fun ServerStatusPage(
                 onMessage = { messaging = it },
             )
         }
-        // Batch list 1: Test drive (E1, replaced "Try these") walks one new thing at a time; the Fix list (E2)
-        // gathers Not right and Report a problem for Claude
-        towerCardItems("try", "Test drive", max = 7, hideWhenEmpty = true)
-        towerCardItems("fixlist", "Fix list for Claude", max = 6, hideWhenEmpty = true)
         if (!isTv) {
             // D5, phone: one list you scroll. What needs you is above; then Find a tool and every page by name.
             item(key = "find") {
@@ -1287,12 +1290,26 @@ fun ServerStatusPage(
             if (query.isNotBlank()) {
                 foundItems()
             } else {
+                // Each heading folds, so the whole list is six lines until you open one (full check batch 10)
                 ServerGroup.entries.filter { it != ServerGroup.DASHBOARD }.forEach { g ->
-                    item(key = "group-" + g.name) { ServerRowName(g.title) }
-                    item(key = "lines-" + g.name) { lineRows(g.lines, false) }
+                    val open = g.name in openGroups
+                    item(key = "group-" + g.name) {
+                        ServerFoldRow(
+                            title = g.title,
+                            pages = g.lines.size,
+                            waiting = g.lines.mapNotNull(lineStatus).filter { it.light == Light.WARN || it.light == Light.BAD },
+                            open = open,
+                            onClick = { openGroups = if (open) openGroups - g.name else openGroups + g.name },
+                        )
+                    }
+                    if (open) item(key = "lines-" + g.name) { lineRows(g.lines, false) }
                 }
             }
         }
+        // Batch list 1: Test drive (E1, replaced "Try these") walks one new thing at a time; the Fix list (E2)
+        // gathers Not right and Report a problem for Claude
+        towerCardItems("try", "Test drive", max = 7, hideWhenEmpty = true)
+        towerCardItems("fixlist", "Fix list for Claude", max = 6, hideWhenEmpty = true)
     }
 
     val edge = if (isTv) 0.dp else 12.dp
@@ -1485,6 +1502,9 @@ private const val NEEDS_YOU_DOT = "\u25CF"
 
 /** The phone's one list keeps its place under this name */
 private const val PHONE_LIST = "phone"
+
+/** Phones: Test drive and the Fix list, the two pieces after the list of pages */
+private const val CARDS_AFTER_LIST = 2
 
 /** Benflix: the section's name big, the server's name small, how fresh the numbers are, and Refresh */
 @Composable
@@ -1680,12 +1700,15 @@ private fun LazyListScope.historyItems(history: List<WatchedEntry>?) {
     val (todays, earlier) =
         // The server's times already arrive in this time zone
         list.partition { it.at.toLocalDate() == today }
-    item { SectionTitle("Watched today (${todays.size})") }
-    if (todays.isEmpty()) item { ServerActionRow(headline = "Nothing yet today") }
-    items(todays.take(HISTORY_SHOWN)) { e -> ServerActionRow(headline = e.text, supporting = e.time) }
-    if (earlier.isNotEmpty()) {
-        item { SectionTitle("Earlier this week (${earlier.size})") }
-        items(earlier.take(HISTORY_SHOWN)) { e -> ServerActionRow(headline = e.text, supporting = e.time) }
+    // One line for each person and show, not one for every press of play
+    val now = watchedLines(todays)
+    val before = watchedLines(earlier)
+    item { SectionTitle("Watched today (${now.size})") }
+    if (now.isEmpty()) item { ServerActionRow(headline = "Nothing yet today") }
+    items(now.take(HISTORY_SHOWN)) { e -> ServerActionRow(headline = e.title, supporting = e.sub) }
+    if (before.isNotEmpty()) {
+        item { SectionTitle("Earlier this week (${before.size})") }
+        items(before.take(HISTORY_SHOWN)) { e -> ServerActionRow(headline = e.title, supporting = e.sub) }
     }
 }
 

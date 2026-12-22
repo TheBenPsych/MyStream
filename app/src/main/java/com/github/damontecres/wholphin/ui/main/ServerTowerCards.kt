@@ -12,6 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -20,6 +23,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.services.BenflixTower
+import com.github.damontecres.wholphin.ui.components.ConfirmDialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,6 +43,8 @@ import javax.inject.Inject
 data class TowerCardAction(
     val label: String,
     val act: String,
+    /** Tower's question before a big one ("Update Tower's apps now?"): nothing happens until you say yes */
+    val ask: String? = null,
 )
 
 data class TowerCardRow(
@@ -80,7 +86,7 @@ private fun JSONArray?.cardActions(): List<TowerCardAction> =
     this
         ?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
         .orEmpty()
-        .map { TowerCardAction(it.optString("label"), it.optString("do")) }
+        .map { TowerCardAction(it.optString("label"), it.optString("do"), it.optString("ask").takeIf { q -> q.isNotBlank() }) }
         .filter { it.label.isNotBlank() && it.act.isNotBlank() }
 
 private fun cardOf(j: JSONObject): TowerCard =
@@ -205,6 +211,19 @@ private fun TowerCardRows(
     val card = cards[name]
     val isTv = rememberIsTv()
     val context = LocalContext.current
+    var asking by remember { mutableStateOf<TowerCardAction?>(null) }
+    val press: (TowerCardAction) -> Unit = { a -> if (a.ask != null) asking = a else viewModel.press(name, a) }
+    asking?.let { a ->
+        ConfirmDialog(
+            title = a.label,
+            body = a.ask,
+            onCancel = { asking = null },
+            onConfirm = {
+                asking = null
+                viewModel.press(name, a)
+            },
+        )
+    }
     if (hideWhenEmpty && (card == null || card.rows.isEmpty())) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionTitle(title)
@@ -232,7 +251,7 @@ private fun TowerCardRows(
                         ).joinToString(" · ").takeIf { it.isNotBlank() },
                     leading = { Dot(towerLight(card.level)) },
                     actions =
-                        card.actions.map { a -> a.label to { viewModel.press(name, a) } } +
+                        card.actions.map { a -> a.label to { press(a) } } +
                             // A report to paste to Claude: phones only (a TV has nowhere to paste it)
                             listOfNotNull(
                                 card.url?.takeIf { !isTv }?.let { url ->
@@ -261,7 +280,7 @@ private fun TowerCardRows(
                         extra = r.spark?.let { points -> @Composable { SparkLine(points) } },
                         leading = { Dot(towerLight(r.light)) },
                         actions =
-                            r.actions.map { a -> a.label to { viewModel.press(name, a) } } +
+                            r.actions.map { a -> a.label to { press(a) } } +
                                 // Jellyfin's dashboard needs a mouse or a finger, so TVs only get the words
                                 listOfNotNull(
                                     r.copy?.takeIf { !isTv }?.let { text ->

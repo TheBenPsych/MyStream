@@ -3607,8 +3607,8 @@ body.nav-on.rail-push #page .top .clock { transform: translateX(calc(var(--nrail
 .srv-nav a:focus-visible { background: #fff; color: #000; outline: 0; }
 .srv-nav a:focus-visible::after { display: none; } .srv-nav a:focus-visible .nb { color: var(--onwhite); }
 @media (hover: hover) {
-  .srv-nav a:hover { background: #fff; color: #000; }
-  .srv-nav a:hover::after { display: none; } .srv-nav a:hover .nb { color: var(--onwhite); }
+  html:not(.touch) .srv-nav a:hover { background: #fff; color: #000; }
+  html:not(.touch) .srv-nav a:hover::after { display: none; } html:not(.touch) .srv-nav a:hover .nb { color: var(--onwhite); }
 }
 .srv-nav .navnone { padding: 14px; color: var(--ink2); font-size: var(--fs-2); }
 .srv-back { display: none; }
@@ -4778,3 +4778,67 @@ html.touch .setrow .s { display: block; }
 html:not(.touch) .wh-open:hover, .wh-open:focus-visible, html:not(.touch) .wh-x:hover, .wh-x:focus-visible { background: var(--pg3); color: var(--ink); outline: none; }
 #whEnd { margin: 20px 0 40px; }
 @media (max-width: 700px) { .wh-at { display: none; } .wh-open { padding: 7px 0; gap: 12px; } .wh-x { padding: 0 0 0 8px; } }
+
+/* ---------- Full check, batch 10: Server page (Ben 2026-12-21) ---------- */
+/* A page with its own first line doesn't say it twice */
+.srv-toolhead:has(+ #main > p.sub) .s { display: none; }
+/* Health: each part is one line with its dot and headline until you open it */
+.srv-fold { border-top: 1px solid var(--line); }
+.srv-fold:last-of-type { border-bottom: 1px solid var(--line); }
+.srv-fold summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: var(--r-c); cursor: pointer; list-style: none; }
+.srv-fold summary::-webkit-details-marker { display: none; }
+.srv-fold .ft { flex: none; font-weight: 500; }
+.srv-fold .fw { flex: 1; min-width: 0; color: var(--ink2); font-size: var(--fs-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srv-fold[open] .fw { visibility: hidden; }
+.srv-fold summary .i, .srv-nav .navh .i { width: 18px; height: 18px; flex: none; color: var(--ink2); transition: transform var(--t-out); }
+.srv-fold[open] summary .i, .srv-nav .navg.open .navh .i { transform: rotate(180deg); }
+.srv-fold > div { padding: 4px 0 22px; }
+html:not(.touch) .srv-fold summary:hover, .srv-fold summary:focus-visible { background: var(--pg3); outline: none; }
+.srv-nav .navh .nb { display: none; }
+@media (max-width: 900px) {
+  /* The front page: how things are, what needs you, the list of pages, and only then Test drive and the Fix list */
+  .srv-dash.home main.srv, .srv-dash.home #main, .srv-dash.home #ov { display: contents; }
+  .srv-dash.home #ov > * { order: 1; }
+  .srv-dash.home #ov > #tryCard, .srv-dash.home #ov > #fixCard { order: 3; }
+  .srv-dash.home .srv-status { margin-top: 14px; }
+  .srv-fold .fw:empty { display: none; }
+  .srv-dash.home .srv-nav { padding: 26px 0 14px; }
+  .srv-nav .srv-find { margin-bottom: 14px; min-height: 48px; }
+  .srv-nav .navg { margin-bottom: 8px; overflow: hidden; }
+  .srv-nav .navh { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 6px 14px; background: none; color: var(--ink); font-size: var(--fs-3); font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; }
+  .srv-nav .navh .i { margin-left: auto; }
+  .srv-nav .navh .nb { display: flex; align-items: center; gap: 7px; margin-left: auto; font-size: var(--fs-2); font-weight: 400; color: var(--ink2); white-space: nowrap; }
+  .srv-nav .navh .nb + .i { margin-left: 0; }
+  .srv-nav .navh .nb .dot { width: 7px; height: 7px; }
+  .srv-nav .navh:focus-visible { background: var(--pg3); outline: none; }
+  .srv-nav:not(.finding) .navg:not(.open) a { display: none; }
+  .srv-nav.finding .navh .i { display: none; }
+  .srv-nav .navh + a, .srv-nav a[data-nav="week"] { border-top: 1px solid var(--line); }
+  .srv-fold summary { flex-wrap: wrap; row-gap: 0; padding: 10px 2px; }
+  .srv-fold .ft { flex: 1; }
+  .srv-fold .fw { order: 3; flex: 1 1 100%; padding-left: 22px; text-align: left; white-space: normal; }
+  .srv-fold[open] .fw { display: none; }
+}
+@media (max-width: 700px) {
+  /* One button stays beside the words; only two or more get their own line */
+  .srv .item:has(> .acts > :only-child) { flex-wrap: nowrap; }
+  .srv .item > .acts:has(> :only-child) { width: auto; flex: none; max-width: 46%; padding-left: 0; }
+  .srv .item > .acts:empty { display: none; }
+}
+
+/* ---------- Full check, batch 11: the browser as a whole (Ben 2026-12-21) ---------- */
+/* Tower stopped answering: one line at the bottom until it's back */
+#lost { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 118; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(620px, calc(100vw - 24px)); padding: 10px 10px 10px 18px; border-radius: var(--r-p); background: var(--pg3); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); font-size: var(--fs-2); }
+#lost b { display: block; color: var(--ink); font-size: var(--fs-3); font-weight: 600; }
+#lost .lw { flex: 1; min-width: 0; }
+#lost .btn { flex: none; }
+body:has(.player) #lost { display: none; }
+@media (max-width: 760px) { body.nav-on #lost { bottom: calc(78px + env(safe-area-inset-bottom)); } }
+/* A finger needs a bigger spot than the eye: the small flag and "See all" reach further than they look */
+html.touch .rflag, html.touch .rowx h3 a.more, html.touch .where a { position: relative; }
+html.touch .rflag::after, html.touch .rowx h3 a.more::after { content: ""; position: absolute; inset: -10px; }
+html.touch .where a::after { content: ""; position: absolute; inset: -11px -4px; }
+/* Touch: no mouse looks at all (B.noHover in core.js), so a press answers by dimming for as long as the finger is down */
+html.touch a:active, html.touch button:active { filter: brightness(.8); }
+/* "or press /" is for a keyboard */
+html.touch .srch .sx-tip { display: none; }

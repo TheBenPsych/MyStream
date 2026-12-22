@@ -461,7 +461,7 @@ def _parts(st, now_s):
         drives = dr.get("drives") or []
         bad = [d for d in drives if not d.get("ok")]
         temps = [d.get("temp") for d in drives if isinstance(d.get("temp"), (int, float))]
-        words = [f"hottest {max(temps)}°C" if temps else "", f"{disk_err} drive errors in Tower's log" if disk_err else "no drive errors in Tower's log", "details on Tools > Tower > Drive health"]
+        words = [f"hottest {max(temps)}°C" if temps else "", f"{disk_err} drive errors in Tower's log" if disk_err else "no drive errors in Tower's log", "details on Server > Tower > Drive health"]
         title = f"Drives: {len(drives) - len(bad)} of {len(drives)} healthy" if bad else f"Drives: all {len(drives)} healthy"
         rows.append(("bad" if any(not d.get("ok") and "Failing" in d.get("words", "") for d in bad) else "warn" if bad or disk_err else "ok", title, " · ".join(w for w in words if w)))
     else:

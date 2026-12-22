@@ -14,6 +14,7 @@ Only the Python standard library. Nothing here ever raises: it is only a report.
 
 import json
 import os
+import re
 import threading
 import time
 
@@ -37,6 +38,36 @@ NAMES = {
     "emulatorjs": "EmulatorJS (browser games)",
     "libretro": "libretro (TV and phone games)",
 }
+
+# What a computer says when it can't reach something, in words anyone can read (full check batch 10)
+_PLAIN = (
+    (r"name or service not known|nodename nor servname|temporary failure in name|name resolution|getaddrinfo", "Couldn't look up the address (the internet may have been down)"),
+    (r"timed? ?out", "Took too long to answer"),
+    (r"refused", "Not running, or not taking calls right now"),
+    (r"unreachable|no route to host", "Tower couldn't get to it"),
+    (r"certificate|ssl", "The secure connection didn't check out"),
+    (r"reset by peer|remote end closed|broken pipe|connection aborted|disconnected|incompleteread", "Hung up in the middle"),
+    (r"tunnel connection failed|proxy", "Turned away on the way there"),
+    (r"\b429\b|too many requests", "Asked Tower to slow down"),
+    (r"\b(?:401|403)\b", "Turned Tower away"),
+    (r"\b404\b", "Doesn't have what Tower asked for"),
+    (r"\b5\d\d\b", "Had a problem of its own"),
+    (r"no space left", "The drive is full"),
+    (r"permission denied|read-only file system", "Tower isn't allowed to write there"),
+    (r"jsondecodeerror|expecting value|expecting property|extra data", "The answer made no sense"),
+)
+
+
+def plain(words):
+    """"<urlopen error timed out>" in plain words; anything that already reads well stays as it is"""
+    text = " ".join(str(words or "").split())
+    low = text.lower()
+    # A sentence of our own ("The disk is nearly full") has none of the marks of a raw error
+    raw = re.search(r"[<>{}()\[\]_]|\berrno\b|error|exception|answered \d{3}|http|timed out|refused", low)
+    if not raw:
+        return text
+    return next((say for pat, say in _PLAIN if re.search(pat, low)), text)
+
 
 _lock = threading.Lock()
 _state = None  # {"sources": {id: {ok, fail, words, n}}, "areas": {area: {source, first, at}}}
@@ -179,7 +210,7 @@ def card():
             rows.append({"light": "warn", "t": f"{a['area']}: using {a['source']}", "s": f"{a['first']} didn't answer, so the backup took over ({_when(a['at'])})", "acts": []})
     for x in st["sources"]:
         if x["state"] == "out":
-            rows.append({"light": "bad", "t": f"{x['name']}: out since {_when(x['since'])}", "s": (x.get("words") or "Didn't answer") + (f". Last worked {_when(x['lastOk'])}" if x.get("lastOk") else ""), "acts": []})
+            rows.append({"light": "bad", "t": f"{x['name']}: out since {_when(x['since'])}", "s": (plain(x.get("words")) or "Didn't answer") + (f". Last worked {_when(x['lastOk'])}" if x.get("lastOk") else ""), "acts": []})
         else:
             rows.append({"light": "ok", "t": f"{x['name']}: working", "s": f"Last answered {_when(x['lastOk'])}", "acts": []})
     for a in st["areas"]:
