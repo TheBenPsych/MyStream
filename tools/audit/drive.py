@@ -1079,10 +1079,6 @@ def main():
             shot(f"home-scroll-{i}")
         sh("input swipe 500 500 500 2000 300")
 
-    # Ember Road (the pixel adventure): walk through a short journey on both TV and phone
-    if not out_of_time():
-        ember_road()
-
     # Open every place in the menu (full check batch 12, 2026-12-21). This used to look for the names on the page
     # itself, but on a TV they only show while the side menu is open, and on a phone half of them sit under More,
     # so the robot had not opened a single tab on the TV since the redesign.
@@ -1142,6 +1138,13 @@ def main():
     check_crash("opening Settings")
     REPORT["places"]["Settings"] = pressed and find(dump(), r"^Find a setting") is not None
 
+    # Ember Road (the pixel adventure): walk through a short journey on both TV and phone. It goes last: it takes
+    # minutes, and before the tabs it left no time to open them and Settings.
+    if not out_of_time():
+        back_to_home()
+        ember_road()
+        check_crash("Ember Road")
+
     # Save the app's log
     with open(f"{OUT}/logcat.txt", "w") as f:
         f.write(adb("logcat", "-d", "-v", "time", timeout=120))
@@ -1167,9 +1170,10 @@ def find_scrolling(pattern, tries=8):
     return None
 
 
-def tv_focus_down_to(pattern, presses=30, right_of=None):
+def tv_focus_down_to(pattern, presses=30, right_of=None, press_key="DPAD_DOWN"):
     """TV: press down until the focused thing holds the text, then OK.
-    right_of: a button that sits just left of the one we want (press right from it)"""
+    right_of: a button that sits just left of the one we want (press right from it)
+    press_key: DPAD_RIGHT for a button further along the same row"""
     for _ in range(presses):
         root = dump(dismiss=False)
         f = focused_node(root)
@@ -1182,7 +1186,7 @@ def tv_focus_down_to(pattern, presses=30, right_of=None):
             if beside is not None and contains(f, beside):
                 key("DPAD_RIGHT", wait=0.6)
                 continue
-        key("DPAD_DOWN", wait=0.5)
+        key(press_key, wait=0.5)
     return False
 
 
@@ -1299,7 +1303,8 @@ def ember_road():
             ember_shot(f"ember-step-{i}")
         if MODE == "tv":
             # use the remote like a person (a touch tap would put the TV in touch mode and lose the focus)
-            if not tv_focus_down_to(pattern, presses=12):
+            # Leave is the last button of the row that starts with Look
+            if not tv_focus_down_to(pattern, presses=12, press_key="DPAD_RIGHT" if "Leave" in pattern else "DPAD_DOWN"):
                 log(f"Ember Road: the remote could not reach {pattern}")
                 REPORT["problems"].append({"type": "could not reach with remote", "text": pattern})
         else:
