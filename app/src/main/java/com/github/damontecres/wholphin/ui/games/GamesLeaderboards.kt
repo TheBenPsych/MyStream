@@ -585,6 +585,7 @@ internal fun StorageCard(
     }
     if (managing && onRemove != null) {
         val focus = remember { FocusRequester() }
+        var sureAll by remember { mutableStateOf(false) }
         com.github.damontecres.wholphin.ui.touch.Dialog(onDismissRequest = { managing = false }) {
             LaunchedEffect(Unit) { focus.tryRequestFocus() }
             Column(
@@ -627,9 +628,17 @@ internal fun StorageCard(
                     onTidyUp(tidy)
                 }
                 if (games.size > 1) {
-                    ChoiceButton("Remove all", "Every downloaded game on this device. Saves are kept.") {
-                        onRemoveAll()
-                        managing = false
+                    // Asks once more: it sits right under the tidy-up button, and a big library takes long to get back
+                    ChoiceButton(
+                        if (sureAll) "Yes, remove all ${games.size} games" else "Remove all",
+                        if (sureAll) "Press again to remove them. Saves are kept." else "Every downloaded game on this device. Saves are kept.",
+                    ) {
+                        if (sureAll) {
+                            onRemoveAll()
+                            managing = false
+                        } else {
+                            sureAll = true
+                        }
                     }
                 }
             }
