@@ -37,10 +37,11 @@ object PageRows {
             Page.HOME -> {
                 listOf(
                     DoorViewModel.HOLIDAY to "Holiday row (Christmas and more)",
-                    DoorViewModel.NEW to "Recently added",
+                    DoorViewModel.MY_LIST to "My List",
                     DoorViewModel.TOP_10 to "Top 10 this week",
-                    DoorViewModel.JUST_RELEASED to "Just released",
                     DoorViewModel.BECAUSE to "Because you watched…",
+                    DoorViewModel.NEW to "Recently added",
+                    DoorViewModel.JUST_RELEASED to "Just released",
                     DoorViewModel.TRENDING_MISSING to "Trending, not on Glowfin",
                     DoorViewModel.AIRING to "Anime airing this season",
                     DoorViewModel.WATCH_AGAIN to "Watch it again",
@@ -129,6 +130,46 @@ object PageRows {
         userId: UUID,
         page: Page,
     ): List<String> = choices(context, userId, page).filter { it.on }.map { it.key }
+
+    /**
+     * New UI 2 (Ben 2026-12-21): Home's rarely opened rows. They fold into one line at the bottom of Home, and OK on it
+     * brings them back for this person (and folds them away again).
+     */
+    val FOLDED =
+        setOf(
+            DoorViewModel.NEW,
+            DoorViewModel.JUST_RELEASED,
+            DoorViewModel.TRENDING_MISSING,
+            DoorViewModel.AIRING,
+            DoorViewModel.WATCH_AGAIN,
+        )
+
+    fun unfolded(
+        context: Context,
+        userId: UUID,
+    ): Boolean =
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("$userId-unfolded", false)
+        } catch (ex: Exception) {
+            Timber.w(ex, "Could not read whether the rows are folded")
+            false
+        }
+
+    fun setUnfolded(
+        context: Context,
+        userId: UUID,
+        open: Boolean,
+    ) {
+        try {
+            context
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("$userId-unfolded", open)
+                .apply()
+        } catch (ex: Exception) {
+            Timber.w(ex, "Could not keep whether the rows are folded")
+        }
+    }
 
     fun save(
         context: Context,

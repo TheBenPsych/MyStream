@@ -647,8 +647,8 @@ internal fun doorPageTop(
 ): Dp = if (tabsInHeader && tabsFitInHeader(overlap)) overlap else overlap + doorTabsHeight(true)
 
 /** The TV header's row: 18dp from the top, with 6dp under it (see BenflixPageHeader) */
-private val HEADER_ROW_TOP = 18.dp
+internal val HEADER_ROW_TOP = 18.dp
 
 /** DT2: the clock's corner (its width plus the page's right edge), kept free of tabs */
 private val CLOCK_ROOM = 176.dp
-private val HEADER_ROW_GAP = 24.dp
+internal val HEADER_ROW_GAP = 24.dp

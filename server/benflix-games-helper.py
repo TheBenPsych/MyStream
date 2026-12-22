@@ -37,6 +37,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 try:  # Batch list 4 (M1): small problems are noted (log + Server > Health) instead of vanishing
@@ -1964,6 +1965,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/anime/requests":
                 # Requests > Anime rows Tower keeps ready (Ben 2026-12-07: rows took long, MyAnimeList first)
                 return self.send(200, anime_lists_get(query))
+            if method == "GET" and path == "/api/home/soon":
+                # New UI 2 (Ben 2026-12-21, "Home about tonight"): the next episodes on their way of the shows you watch
+                return self.send(200, {"shows": [] if is_kids else soon_for(token, user_id)})
             if method == "GET" and path == "/api/have":
                 # Glowfin (Ben 2026-12-08, S2): ONE "do we have it?" list for the app, the browser and Requests
                 return self.send(200, have_answer(have_list(token, user_id), ",".join(query.get("code", []))))
@@ -3851,6 +3855,106 @@ def _have_code(have):
         code = hashlib.sha1(text.encode()).hexdigest()[:16]
         have["code"] = code
     return code
+
+
+# New UI 2 (Ben 2026-12-21, "Home about tonight"): "Coming up" on Home is the next episode of each show someone is
+# watching. Sonarr (or Harbor, once shows move there) knows when each show is on next, and Jellyfin knows which shows
+# the person has started or hearted. Only the show list and one episode list per show that is on soon are read.
+SOON_DAYS = 45
+SOON_KEEP_S = 2 * 3600
+SOON_MINE_S = 300
+SOON_MOST = 12
+_soon = {"at": 0.0, "shows": []}
+_soon_lock = threading.Lock()
+_soon_mine = {}
+
+
+def _soon_time(text):
+    """"2026-12-23T02:00:00Z" -> seconds since 1970, or None"""
+    try:
+        at = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def soon_next(episodes, now, until):
+    """The first episode that airs between now and until, as {"season", "episode", "name", "at"}, or None"""
+    best = None
+    for e in episodes or []:
+        at = _soon_time(e.get("airDateUtc") or "")
+        if at is None or not now <= at <= until or not e.get("seasonNumber") or not e.get("episodeNumber"):
+            continue
+        if best is None or at < best[0]:
+            best = (at, e)
+    if best is None:
+        return None
+    at, e = best
+    return {"season": e["seasonNumber"], "episode": e["episodeNumber"], "name": str(e.get("title") or ""), "at": int(at)}
+
+
+def _soon_shows():
+    """Every show with an episode in the next weeks, soonest first (kept 2 hours)"""
+    with _soon_lock:
+        if _soon["at"] and time.time() - _soon["at"] < SOON_KEEP_S:
+            return [x for x in _soon["shows"] if x["at"] > time.time()]
+        if tools is None or not tools.arr_ready("sonarr"):
+            return []
+        now = time.time()
+        until = now + SOON_DAYS * 86400
+        out = []
+        try:
+            for show in tools._arr("sonarr", "GET", "/api/v3/series", timeout=60) or []:
+                at = _soon_time(show.get("nextAiring") or "")
+                if at is None or not now <= at <= until or not show.get("id"):
+                    continue
+                nxt = soon_next(tools._arr("sonarr", "GET", f"/api/v3/episode?seriesId={show['id']}", timeout=30), now, until)
+                if nxt:
+                    out.append(dict(nxt, tvdb=str(show.get("tvdbId") or ""), tmdb=str(show.get("tmdbId") or ""), imdb=str(show.get("imdbId") or "")))
+        except tools.ToolError as e:
+            # Not reachable just now: what was known stays, and it is asked again in a few minutes
+            _quiet.noted("helper:soon", e)
+            _soon["at"] = now - SOON_KEEP_S + 300
+            return [x for x in _soon["shows"] if x["at"] > now]
+        out.sort(key=lambda x: x["at"])
+        _soon.update(at=now, shows=out)
+        return out
+
+
+def soon_for(token, user_id):
+    """GET /api/home/soon -> [{"id": the show on Jellyfin, "season", "episode", "name", "at": seconds}], soonest first:
+    only shows this person has started or hearted"""
+    kept = _soon_mine.get(user_id)
+    if kept and time.time() - kept[0] < SOON_MINE_S:
+        return [x for x in kept[1] if x["at"] > time.time()]
+    shows = _soon_shows()
+    if not shows:
+        return []
+    have = have_list(token, user_id)
+    here = {}
+    for x in shows:
+        jid = have["tvdb"].get(x["tvdb"]) or have["tmdb"].get("tv:" + x["tmdb"]) or have["imdb"].get(x["imdb"])
+        if jid:
+            here.setdefault(jid, x)
+    if not here:
+        return []
+    mine = set()
+    ids = list(here)
+    for i in range(0, len(ids), 60):
+        q = urllib.parse.urlencode({"Ids": ",".join(ids[i:i + 60]), "Fields": "RecursiveItemCount", "EnableUserData": "true",
+                                    "EnableImages": "false", "EnableTotalRecordCount": "false"})
+        status, data, _ = jellyfin_call("GET", f"/Users/{user_id}/Items?{q}", token=token, device_id="benflix-helper")
+        if status != 200:
+            raise HelperError(502, "Jellyfin didn't say which shows you watch just now. Try again in a moment.")
+        for it in json.loads(data or b"{}").get("Items") or []:
+            d = it.get("UserData") or {}
+            started = d.get("Played") or (it.get("RecursiveItemCount") or 0) > (d.get("UnplayedItemCount") or 0)
+            if started or d.get("IsFavorite"):
+                mine.add(it.get("Id"))
+    out = [{"id": jid, "season": x["season"], "episode": x["episode"], "name": x["name"], "at": x["at"]}
+           for jid, x in here.items() if jid in mine][:SOON_MOST]
+    _soon_mine[user_id] = (time.time(), out)
+    return out
 
 
 def have_answer(have, their_code):

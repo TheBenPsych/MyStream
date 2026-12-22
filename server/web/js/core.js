@@ -1564,12 +1564,12 @@ B.keepCard = (it, opts) => {
   const cover = src ? "" : B.poster(it, B.posterH());
   // no wallpaper: the cover's own colours fill the rest of the card (a 16 dot copy of the cover, stretched; no blur)
   const tiny = cover ? B.poster(it, 24) : "";
-  const pct = ud.PlayedPercentage && !ud.Played ? Math.min(100, ud.PlayedPercentage) : 0;
+  const pct = ud.PlayedPercentage && !ud.Played && !opts.note ? Math.min(100, ud.PlayedPercentage) : 0;
   const name = (ep && ep.SeriesName) || it.SeriesName || it.Name || "";
   const where = ep && ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber} · E${ep.IndexNumber}` : "";
   const run = (ep || it).RunTimeTicks;
   const mins = pct && run ? B.minutes(Math.max(0, run - (ud.PlaybackPositionTicks || 0))) : 0;
-  const line = [where, mins > 0 ? `${B.len(mins)} left` : ""].filter(Boolean).join(" · ");
+  const line = opts.note || [where, mins > 0 ? `${B.len(mins)} left` : ""].filter(Boolean).join(" · ");
   return `<a class="poster kw${src ? "" : " nowall"}" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(name)}">
     <div class="im" style="--door:${B.doorOf(it)}${tiny ? `;--kwtiny:url('${esc(tiny)}')` : ""}">${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : cover ? `<img class="art kwcover" src="${cover}" alt="" loading="lazy" decoding="async">` : ""}
       <div class="kwcap${pct ? " wp" : ""}"><span class="nm">${esc(name)}</span>${line ? `<small>${esc(line)}</small>` : ""}</div>

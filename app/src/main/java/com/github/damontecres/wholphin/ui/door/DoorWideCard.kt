@@ -97,6 +97,8 @@ fun DoorWideCard(
     /** The card's size: the TV's own unless the page gives one (phones show one card and a bit of the next) */
     width: Dp = WIDE_CARD_WIDTH,
     height: Dp = WIDE_CARD_HEIGHT,
+    /** Said under the name instead of the usual "S2 · E5 · 14 min left" ("New episode · S1 · E20", "Tomorrow · S2 · E2") */
+    note: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val imageUrlService = LocalImageUrlService.current
@@ -113,8 +115,8 @@ fun DoorWideCard(
             }
         }
     val name = item.title.orEmpty()
-    val line = remember(item) { wideCardLine(item) }
-    val progress = remember(item) { item.progress() }
+    val line = note ?: remember(item) { wideCardLine(item) }
+    val progress = remember(item, note) { if (note == null) item.progress() else null }
     val shape = BenflixShapes.Card
     // Holding the card (OK on TV) opens the same menu as a cover, beside the card
     var timesHeld by remember(item.id) { mutableIntStateOf(0) }

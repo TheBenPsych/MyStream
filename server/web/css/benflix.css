@@ -4407,6 +4407,23 @@ body.title-open .rows:has(.oppanel) .openrow .poster:not(.opened) { opacity: .45
   .oppanel .opwords { margin-top: 0; padding-top: 22px; max-width: 480px; min-height: min(30vw, 330px); }
 }
 
+/* ---------- New UI 2 (Ben 2026-12-21, "Yes to all"): Home about tonight ----------
+   One first row holds what you're watching, what arrived and what's coming up (B.tonight in start.js). Each part's name
+   stands over its first card and waits at the left while the part goes by; only finished layers move. A line of words
+   stands where the other pages have their tabs, and the rarely opened rows are one line at the bottom. */
+.tline { margin: 0; color: var(--ink); font-size: var(--fs-3); font-weight: 500; line-height: 24px; min-height: 24px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+html:not(.touch) .ghome { position: relative; }
+html:not(.touch) .tline { position: absolute; z-index: 4; left: var(--gutter); top: 5px; pointer-events: none; }
+html.touch .tline { padding: 0 var(--gutter) 12px; color: var(--ink2); }
+.rowx h3.pnames { position: relative; display: block; height: 1.3em; overflow: hidden; }
+.pnames > span { position: absolute; left: var(--gutter); top: 0; line-height: 1.3; white-space: nowrap; will-change: transform; }
+.hasparts .strip .partstart { margin-left: 18px; }
+.foldline { display: block; width: min(620px, calc(100% - 2 * var(--gutter))); margin: 6px var(--gutter) 40px; padding: 14px 18px; border: 0; border-radius: var(--r-c); background: var(--raise, var(--pg3)); color: var(--ink); font: inherit; text-align: left; cursor: pointer; scroll-snap-align: end; }
+.foldline b { display: block; font-size: var(--fs-3); font-weight: 500; }
+.foldline span { display: block; margin-top: 2px; font-size: var(--fs-2); line-height: 1.4; color: var(--ink2); }
+.foldline:focus-visible, html:not(.touch) .foldline:hover { background: #fff; color: #101010; outline: none; }
+.foldline:focus-visible span, html:not(.touch) .foldline:hover span { color: rgba(16,16,16,.75); }
+
 /* P1 + polish round 4 L4: Search. A row's name sits above its covers at every size, like every other page,
    instead of beside them (the row shares the class name .srow with the music song rows, whose rule laid it out
    sideways). The covers start on the left line. The row turning white under the mouse stays (Ben said No to V5). */
