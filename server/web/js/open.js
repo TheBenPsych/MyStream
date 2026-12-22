@@ -219,6 +219,9 @@
     el.addEventListener("click", (e) => { if (now === t) press(t, e); });
     t.row.after(el);
     t.box = el;
+    // New UI 3: the page takes a deep shade from the cover you tapped
+    const cover = t.card.querySelector("img");
+    B.coverShade((cover && cover.currentSrc) || pic).then((c) => { if (c) el.style.setProperty("--shade", c); });
     paintButtons(t);
     paintEpisodes(t);
     // The row goes to the top, so the panel under it has the screen

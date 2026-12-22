@@ -368,7 +368,7 @@ fun PhoneMorePage(
             Spacer(Modifier.height(8.dp))
         }
         if (onUpdate != null) {
-            MoreLine(null, "Update", "New version", onUpdate, benflixIcon = BenflixIcon.DOWNLOAD, noteColor = Glowfin.Aqua)
+            MoreLine(null, "Update", "New version", onUpdate, benflixIcon = BenflixIcon.DOWNLOAD, noteColor = Glowfin.MarkWords)
         }
         if (onAnime != null) MoreLine(GlowfinIcon.ANIME, "Anime", null, onAnime)
         doors.forEach { door -> MoreLine(door.glowIcon(), door.title, null, { onDoor(door) }) }

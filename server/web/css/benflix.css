@@ -4993,3 +4993,47 @@ html.touch .where a::after { content: ""; position: absolute; inset: -11px -4px;
 html.touch a:active, html.touch button:active { filter: brightness(.8); }
 /* "or press /" is for a keyboard */
 html.touch .srch .sx-tip { display: none; }
+
+/* ---------- New UI 3 (Ben 2026-12-21, "Yes to all"): color has a job ----------
+   Aqua only says where you are, how far something got and what is playing. Everything you press is white or gray,
+   amber is only for something on Server that needs you, and an opened title gives the page the shade of its cover
+   (js/open.js puts it in --shade). Kids and the other themes keep their own colors. */
+html.calm:not(.kids) { --check: #F4B24A; }
+html.calm:not(.kids) :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: #fff; }
+html.calm:not(.kids) .poster .newp:not(.miss) { background: #fff; }
+html.calm:not(.kids) .ask-steps .ask-parts .poster .newp:not(.grey) { background: #fff; color: #101010; }
+html.calm:not(.kids) .poster .relchip.today { background: #fff; color: #101010; }
+html.calm:not(.kids) .mtop .mtop-kick { padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink2); font-weight: 400; }
+html.calm:not(.kids) .mtop .mtop-kick::before { content: none; }
+html.calm:not(.kids) .mcard .im.ask { color: var(--ink2); }
+html.calm:not(.kids) :is(.mcard .im, .qa).liked { background: var(--raise); }
+html.calm:not(.kids) :is(.np-rb.mheart.on .circle, .mbar .mheart.on, .mheart.on, .sh.on) { color: #fff; }
+html.calm:not(.kids) :is(.mheart, .sh).on svg.i { fill: currentColor; stroke: currentColor; }
+html.calm:not(.kids) :is(.srow .sdis, .srow.dis .sd, .mbar .mdis.on, .np-rb.mdis.on .circle) { color: var(--ink); }
+html.calm:not(.kids) .me-hero .pic { box-shadow: 0 0 0 3px rgba(255,255,255,.14); }
+html.calm:not(.kids) .signin .field:focus { box-shadow: inset 0 0 0 2px #fff; }
+html.calm:not(.kids) :is(.btn, .circle).white:focus-visible, html.calm:not(.kids) .chip.on:focus-visible { box-shadow: 0 0 0 3px var(--tray), 0 0 0 5px #fff; outline: none; }
+html.calm:not(.kids) :is(.btn, .circle).white:hover:not(:focus-visible), html.calm:not(.kids) .chip.on:hover:not(:focus-visible) { box-shadow: none; }
+html.calm:not(.kids) :is(.guide .ch .star, .nnrow .star, .sg-list .star, .lt-round.on svg.i, .lt-soon.on svg.i, .lt-player .p4 .sp1 #pStar.on svg.i) { color: #fff; }
+html.calm:not(.kids) .lt-types .opt.on small { color: var(--ink2); }
+html.calm:not(.kids) .gridbar .chip.onoff.on:not(:hover):not(:focus-visible) { color: #fff; background: var(--raise); }
+html.calm:not(.kids) :is(.rqwho, .mg-when, .mg-tile.auto b, .rqwait b, .rev-card small, .mo-row small, .gscore small, .rqpill.p-auto) { color: var(--ink2); }
+html.calm:not(.kids) :is(.rqpill.p-auto, .mg-side .rqtag.auto) { background: var(--raise); border-color: transparent; }
+html.calm:not(.kids) .osk-row button.on { background: #fff; }
+html.calm:not(.kids) .note { background: var(--deep); border-color: transparent; color: var(--ink2); }
+html.calm:not(.kids) .note.yellow { background: rgba(244,178,74,.13); color: var(--check); }
+html.calm:not(.kids) .srv-banner.warn { background: rgba(244,178,74,.13); border-color: transparent; }
+html.calm:not(.kids) .srv-come .bar i:not(.warn):not(.bad) { background: var(--aqua); }
+html.calm:not(.kids) :is(.empty-page .tile, .empty.gather) { color: var(--ink2); }
+html.calm:not(.kids) .me-tile.admin:not(:hover):not(:focus-visible) :is(b, .me-ic) { color: var(--ink); }
+html.calm:not(.kids) :is(.poster, .mcard, .wide, .epcard):is(:hover, :focus-visible) .im { box-shadow: 0 0 0 3px #fff; }
+html.calm:not(.kids) :is(.door-top, .oppanel) .dt-left > .dot { background: #fff; }
+html.calm:not(.kids) .item .bar i:not(.warn):not(.bad) { background: var(--aqua); }
+/* The shade of the cover you opened: a phone or tablet shows it right behind the title that opened under its row, a
+   computer lets it reach down past the rows */
+html.calm:not(.kids) .oppanel { background: linear-gradient(180deg, transparent 0, var(--shade, transparent) 90px, var(--shade, transparent) 70%, transparent 100%); }
+@media (min-width: 901px) and (hover: hover) {
+  html.calm:not(.th-glass):not(.kids):not(.touch):not(.lite) body.title-open:has(#doorTop[data-open]) #glassWash {
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.8) 45%, rgba(0,0,0,.25) 100%), linear-gradient(90deg, transparent 80px, #000 420px); mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.8) 45%, rgba(0,0,0,.25) 100%), linear-gradient(90deg, transparent 80px, #000 420px);
+  }
+}

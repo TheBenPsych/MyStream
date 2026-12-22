@@ -601,7 +601,7 @@ private fun CalmChapterTile(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp).widthIn(min = 22.dp, max = 260.dp),
         ) {
             if (isNew && !done) {
-                Box(Modifier.size(7.dp).background(Glowfin.Aqua, CircleShape))
+                Box(Modifier.size(7.dp).background(Glowfin.Mark, CircleShape))
             }
             Text(
                 text = label,

@@ -95,7 +95,7 @@ internal fun ServerSetupCard(need: TowerSetupNeed) {
     val context = LocalContext.current
     var where by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
-    val yellow = BenflixColors.Warning
+    val yellow = BenflixColors.Check
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier =

@@ -63,11 +63,13 @@ object BenflixColors {
     /** Not on Benflix (Ask for it) */
     val NotHere = Color(0xFF858896)
 
-    /** Behind the scenes warning */
-    val Warning = Color(0xFFE8D44D)
+    /** A quiet warning on a page. On the default look plain soft words: amber is only for Server (New UI 3) */
+    val Warning: Color get() = if (GlowfinTheme.calm) Soft else Color(0xFFE8D44D)
 
     val Ok = Color(0xFF5BD18B)
-    val Check = Color(0xFFE8D44D)
+
+    /** Something on Server needs you: amber on the default look */
+    val Check: Color get() = if (GlowfinTheme.calm) Color(0xFFF4B24A) else Color(0xFFE8D44D)
     val Problem = Color(0xFFFF7A7A)
 
     /** The same three, darker, for words on a white (lit) card */

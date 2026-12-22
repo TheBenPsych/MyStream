@@ -326,7 +326,7 @@ internal fun FindBox(
                     ),
                 focusedBorder =
                     androidx.tv.material3.Border(
-                        androidx.compose.foundation.BorderStroke(2.dp, Glowfin.Aqua),
+                        androidx.compose.foundation.BorderStroke(2.dp, Glowfin.Mark),
                         shape = shape,
                     ),
             ),

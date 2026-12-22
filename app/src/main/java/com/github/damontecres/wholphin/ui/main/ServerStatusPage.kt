@@ -1933,7 +1933,7 @@ internal fun LoadingBox(text: String) {
 }
 
 private val GoodGreen = Color(0xFF5BD18B)
-private val WarnGold = Color(0xFFE8D44D)
+private val WarnGold get() = BenflixColors.Check
 private val BadRed = Color(0xFFFF7A7A)
 
 @Composable

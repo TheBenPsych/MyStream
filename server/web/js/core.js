@@ -2281,6 +2281,8 @@ document.addEventListener("keydown", (e) => {
       glow.style.setProperty("--g2", c[1]);
     });
   };
+  // New UI 3 (Ben 2026-12-21): the one deep shade an opened title gives the page, from its cover ("" for a gray cover)
+  B.coverShade = (url) => read(url).then((c) => (c === PLAIN ? "" : c[0].replace(/[\d.]+\)$/, ".4)")));
   // The page's glow layer; the header above it is see-through while you're at the very top
   // Calm U1/U7 (Ben 2026-12-02): a black page with no cover glow
   B.coverGlowHtml = () => (B.isCalm && B.isCalm() ? "" : '<div class="cglow" id="coverGlow" aria-hidden="true"></div>');

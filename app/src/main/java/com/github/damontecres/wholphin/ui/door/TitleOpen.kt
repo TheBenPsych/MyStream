@@ -38,8 +38,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +67,7 @@ import com.github.damontecres.wholphin.ui.detail.series.episodeNumber
 import com.github.damontecres.wholphin.ui.detail.title.CalmPhoneIconButton
 import com.github.damontecres.wholphin.ui.detail.title.CalmTitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
+import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
 import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
 import com.github.damontecres.wholphin.ui.nav.rowSpot
 import com.github.damontecres.wholphin.ui.showToast
@@ -507,7 +511,18 @@ internal fun OpenTitlePanel(
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // New UI 3 (Ben 2026-12-21): the page takes a deep shade from the cover you tapped
+        val imageUrlService = LocalImageUrlService.current
+        val cover =
+            remember(
+                card.id,
+            ) { imageUrlService.getItemImageUrl(card, ImageType.PRIMARY, fillHeight = SHADE_COVER, useSeriesForPrimary = true) }
+        val shade = rememberCoverGlow(cover, BenflixColors.Tray).main.copy(alpha = SHADE)
+        val wash =
+            remember(shade) {
+                Brush.verticalGradient(0f to Color.Transparent, .2f to shade, .7f to shade, 1f to Color.Transparent)
+            }
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.background(wash)) {
             if (roomy) {
                 Box(Modifier.fillMaxWidth()) {
                     PanelPicture(
@@ -547,23 +562,26 @@ private fun PanelPicture(
 ) {
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
-    val page = BenflixColors.Tray
     BoxWithConstraints(modifier) {
         val pixels = with(density) { maxWidth.roundToPx() }
         val url = remember(card.id, pixels) { imageUrlService.getItemImageUrl(card, ImageType.BACKDROP, fillWidth = pixels) }
-        val bottom = remember(page) { Brush.verticalGradient(.55f to Color.Transparent, 1f to page) }
-        val left = remember(page) { Brush.horizontalGradient(0f to page, .5f to Color.Transparent) }
+        // The picture itself fades out, so the shade behind it shows (phones and tablets only, one still picture)
+        val bottom = remember { Brush.verticalGradient(.55f to Color.Black, 1f to Color.Transparent) }
+        val left = remember { Brush.horizontalGradient(0f to Color.Transparent, .5f to Color.Black) }
         if (url != null) {
             AsyncImage(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier =
-                    Modifier.fillMaxSize().drawWithContent {
-                        drawContent()
-                        drawRect(bottom)
-                        if (roomy) drawRect(left)
-                    },
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(bottom, blendMode = BlendMode.DstIn)
+                            if (roomy) drawRect(left, blendMode = BlendMode.DstIn)
+                        },
             )
         }
     }
@@ -608,4 +626,8 @@ private const val WAITING_EPISODES = 6
 /** From this width a phone on its side or a tablet has room for the picture beside the words */
 private val ROOMY = 600.dp
 private const val ROOMY_PICTURE = .6f
+
+/** New UI 3: how strong the cover's shade is behind the panel, and how big a copy of the cover it is read from */
+private const val SHADE = .4f
+private const val SHADE_COVER = 96
 private const val ROOMY_WORDS = .46f

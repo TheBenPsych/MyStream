@@ -251,7 +251,7 @@ fun DoorPoster(
                 if (ready) {
                     // Calm A2 (Ben 2026-12-03): one dot at most in the corner; a watched tick wins over the NEW dot
                     if (newLabel != null && GlowfinTheme.calm && !(item.played && progress == null)) {
-                        // Calm H11 (Ben 2026-12-02): a small aqua dot in the corner instead of the NEW pill
+                        // Calm H11 (Ben 2026-12-02): a small dot in the corner instead of the NEW pill
                         Box(
                             Modifier
                                 .align(Alignment.TopEnd)
@@ -259,7 +259,7 @@ fun DoorPoster(
                                 .size(12.dp)
                                 .background(Color.Black, CircleShape)
                                 .padding(2.dp)
-                                .background(Glowfin.Aqua, CircleShape),
+                                .background(Glowfin.Mark, CircleShape),
                         )
                     } else if (newLabel != null) {
                         Text(
@@ -304,7 +304,7 @@ fun DoorPoster(
                                     .align(Alignment.BottomStart)
                                     .padding(start = 6.dp, end = 6.dp, bottom = if (progress != null) 16.dp else 6.dp)
                                     .background(
-                                        if (today) com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua else Color(0xE00B0D1A),
+                                        if (today) com.github.damontecres.wholphin.ui.theme.Glowfin.Mark else Color(0xE00B0D1A),
                                         BenflixShapes.Small,
                                     ).padding(horizontal = 6.dp, vertical = 1.dp),
                         )
