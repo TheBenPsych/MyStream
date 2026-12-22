@@ -348,9 +348,9 @@
  },
  "browser": {
   "css/benflix.css": {
-   "corner": 34,
-   "speed": 18,
-   "text size": 114
+   "corner": 32,
+   "speed": 17,
+   "text size": 111
   }
  }
 }

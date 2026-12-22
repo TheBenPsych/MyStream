@@ -1392,7 +1392,7 @@ html.kids .poster:focus-visible, html.kids .wide:focus-visible { outline-color: 
 html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 600; color: var(--ink2); margin-top: 4px; letter-spacing: 0; }
 @media (prefers-reduced-motion: reduce) { html.kids .door { transition: none; } html.kids .door:focus-visible { transform: none; } }
 
-/* ---------- The Lobby (lobby.js): a 3D room to watch together ---------- */
+/* ---------- The Lobby (lobby.js): a town by the sea to walk around in together ---------- */
 .lb-list { padding: calc(var(--bar) + 24px) var(--gutter) 60px; max-width: 980px; }
 .lb-list h3 { margin: 28px 0 10px; }
 .lb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
@@ -1407,7 +1407,6 @@ html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 6
 .lb { position: fixed; inset: 0; z-index: 55; background: #000; }
 .lb [hidden] { display: none !important; }
 .lb-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
-.lb-stage canvas { display: block; width: 100%; height: 100%; }
 .lb-cine { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #0B0C10; }
 .lb-cine.off { left: -300vw; pointer-events: none; } /* loaded and ready, but off screen so it stops drawing */
 .lb-fade { position: absolute; inset: 0; background: #05070f; opacity: 0; pointer-events: none; transition: opacity .32s ease; z-index: 3; }
@@ -1423,42 +1422,16 @@ html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 6
 .lb-pick-err { color: #FF8FA8; min-height: 1em; }
 .lb-scr-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .lb-scr-row .chip { margin-left: 6px; }
-.lb-count { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; text-align: center; background: #0B0C10; }
-.lb-num { font-size: clamp(90px, 22vw, 220px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.lb-pill.it { border-color: #FF5C8A; box-shadow: 0 0 0 1px #FF5C8A; }
 .lb-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .lb-opts .opt { width: auto; margin: 0; padding: 9px 14px; font-size: 15px; }
 .lb video { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
-.lb.lb-full video { width: 100%; height: 100%; inset: 0; opacity: 1; pointer-events: auto; background: #000; object-fit: contain; z-index: 2; }
-.lb.lb-full .lb-sub { z-index: 3; }
-.lb-hud { position: absolute; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; z-index: 6; }
-.lb-hud.tl { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); max-width: 70%; }
-.lb-hud.tr { top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); }
-.lb-pill { background: rgba(11,12,16,.74); border: 1px solid rgba(255,255,255,.1); border-radius: var(--r-pill); padding: 6px 12px; font-size: 14px; color: var(--ink); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
-.lb-pill b { font-weight: 600; }
-.lb-btn { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; font: inherit; font-size: 14px; }
-.lb-btn:hover { background: rgba(38,41,50,.9); }
-.lb-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.8); box-shadow: 0 0 0 2px rgba(0,0,0,.4); pointer-events: none; }
-.lb-prompt { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); background: rgba(11,12,16,.82); border: 1px solid rgba(255,255,255,.12); border-radius: var(--r-c); padding: 8px 14px; font-weight: 500; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.lb-prompt kbd, .lb-keys kbd { font: 600 12px inherit; font-family: inherit; background: var(--ink); color: var(--tray); border-radius: 5px; padding: 1px 6px; margin-right: 4px; }
+.lb-keys kbd { font: 600 12px inherit; font-family: inherit; background: var(--ink); color: var(--tray); border-radius: 5px; padding: 1px 6px; margin-right: 4px; }
 .lb-sub { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); max-width: min(760px, 90%); text-align: center; font-size: 22px; font-weight: 500; text-shadow: 0 2px 6px #000; background: rgba(0,0,0,.45); padding: 4px 12px; border-radius: 8px; pointer-events: none; white-space: pre-line; }
 .lb-toast { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); max-width: min(520px, 90%); background: rgba(22,24,30,.95); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; text-align: center; pointer-events: none; z-index: 4; }
-.lb-chat { position: absolute; left: 14px; bottom: 14px; width: min(360px, 62%); display: grid; gap: 4px; z-index: 4; }
-.lb-chat .m { background: rgba(11,12,16,.7); border-radius: 8px; padding: 5px 10px; font-size: 14px; transition: opacity .6s; overflow-wrap: anywhere; }
-.lb-chat .m.sys { color: var(--ink2); font-style: italic; }
-.lb-chat .m b { font-weight: 600; margin-right: 6px; }
-.lb-chat input { background: rgba(11,12,16,.92); border: 1px solid var(--ink3); border-radius: 8px; padding: 7px 10px; width: 100%; }
 .lb-start { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(11,12,16,.4), rgba(11,12,16,.88)); z-index: 5; }
 .lb-card-in { text-align: center; display: grid; gap: 14px; justify-items: center; padding: 16px; }
 .lb-big { font-size: clamp(22px, 3vw, 32px); font-weight: 800; }
 .lb-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; color: var(--ink2); font-size: 14px; max-width: 620px; }
-.lb-stick { position: absolute; left: 18px; bottom: 18px; width: 116px; height: 116px; border-radius: 50%; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); z-index: 4; }
-.lb-stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(255,255,255,.55); }
-.lb-tbtns { position: absolute; right: 16px; bottom: 18px; display: grid; gap: 10px; z-index: 4; }
-.lb-tbtns button { width: 64px; height: 64px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(11,12,16,.6); color: var(--ink); font-weight: 600; }
-.lb-touch:not([hidden]) ~ .lb-chat, .lb-stage:has(.lb-touch:not([hidden])) .lb-chat { bottom: 150px; }
-.lb-stage:has(.lb-touch:not([hidden])) .lb-prompt { bottom: auto; top: 110px; white-space: normal; text-align: center; }
-.lb-stage.filled > .lb-hud, .lb-stage.covered > .lb-hud, .lb-stage.covered > .lb-chat, .lb-stage.covered > .lb-toast { display: none; } /* a place's own menu is open: nothing sits on top of it */
 .lb-small { font-size: var(--fs-2); margin: 6px 0 0; }
 .lb-small kbd { font: inherit; font-weight: 600; background: var(--ink); color: var(--tray); border-radius: var(--r-s); padding: 1px 6px; }
 .lb-me { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
@@ -1467,7 +1440,7 @@ html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 6
 .lb-fit { position: fixed; inset: 0; z-index: 90; background: var(--bg); }
 .lb-fit iframe { display: block; width: 100%; height: 100%; border: 0; }
 .side h4 { margin: 18px 0 8px; }
-@media (max-width: 700px) { .lb-list { padding-left: 16px; padding-right: 16px; } .lb-hud.tl { max-width: 60%; } .lb-hud.tl .lb-pill:last-child { display: none; } }
+@media (max-width: 700px) { .lb-list { padding-left: 16px; padding-right: 16px; } }
 
 /* Touch screens swipe rows; the hover arrows stuck on after a tap and covered the first card's name */
 @media (hover: none) { .rowx .arrow { display: none; } }
@@ -1492,7 +1465,7 @@ html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 6
    and list card gets a solid ring on mouse hover and keyboard focus, so you always see where you are. */
 .btn:hover, .pill:hover, .chip:hover, .circle:hover, .opt:hover, .dropdown button:hover, .setrow button.valbtn:hover,
 .sideguide button:hover, .mbrowse a:hover, .mgenre:hover, .mbar-open:hover, .np-up:hover, .srv-watch:hover, .srv-tile:hover,
-.lb-card:hover, .lb-btn:hover, .menu-card .list a:hover, .menu-card .list button:hover, .anep-open:hover, .fix-pic:hover,
+.lb-card:hover, .menu-card .list a:hover, .menu-card .list button:hover, .anep-open:hover, .fix-pic:hover,
 .btn:focus-visible, .pill:focus-visible, .chip:focus-visible, .circle:focus-visible, .opt:focus-visible, .anep-open:focus-visible {
   box-shadow: 0 0 0 2.5px var(--ink); outline: none;
 }

@@ -1,43 +1,35 @@
-/* Benflix web: the Lobby (designed 2026-11-13, thread "Design a 3D watch-together lobby"; computers only).
-   Four places to walk around together, each drawn by its own page in a frame over this one:
-   - the Boardwalk (web/boardwalk.html + js/boardwalk.js, made new 2026-12-21): the bay where everyone arrives. A round
-     pier with a bandstand, shops, a fairground with 7 rides, the doors to every other place, the Fin Tailor (change your
-     look) and the dock-in movie screen on the water,
-   - the Glowfin Cinema (web/cinema.html + js/cinema.js + js/cinema-movies.js): 3 screens that play real movies,
-     a poster wall from your library, popcorn, and Hide and seek / Tag,
-   - the Harbor Lounge (web/lounge.html + js/lounge.js): a boathouse full of games,
-   - the Tidepool Arcade (web/arcade.html + js/arcade.js, arcade batch 1, 2026-12-06): skee ball, coin pushers, ticket
-     games, the old Boardwalk cabinets and claw, Retro Row and the Starlite Diner. Tickets and tokens are kept on Tower.
-   - Bayside Bowl (web/bowl.html + js/bowl.js, opened 2026-12-16): 8 bowling lanes with real ball and pin physics, shoes,
-     house balls and a snack bar, in its own building at the fairground. Your best game and strikes are kept on Tower.
-   - Low Tide Skate Park (web/skate.html + js/skate.js, opened 2026-12-16): a fenced night-time concrete park with real
-     skate physics (bowl, quarter pipes, mini ramp, rails, ledges, stairs), through the gate at the Boardwalk's east end.
-     Your best combo, finished challenges and speed are kept on Tower.
-   - the Big Crate Warehouse (web/warehouse.html + js/warehouse.js, opened 2026-12-18): a huge warehouse store with
-     hide and seek, prop hunt and a kart race (pickups, ramps, bridges) against computer players, through the warehouse
-     door on the Boardwalk. Your wins and best lap are kept on Tower.
-   Since batch 2 (2026-12-04) everyone walks between them on their own (doors), and the host can still bring everyone
-   somewhere from the gear button. The old Living room, Home theater and Rooftop rooms (and their TV) are gone.
-   All six pages load at the start (behind the start card) so walking through a door never stops to load.
+/* Glowfin web: the Lobby (designed 2026-11-13; made completely new 2026-12-22; computers only).
+   A town by the sea to walk around in together. Nine places, each drawn by its own page in a frame over this one:
+   - the Boardwalk (web/boardwalk.html), where everyone arrives: rides, boats, the doors to everything else, and your own
+     movies on the water,
+   - every inside (web/lobby-place.html?place=...): the Glowfin Cinema, Harbor Lounge, Tidepool Arcade, Bayside Bowl,
+     Low Tide Skate Park, the Warehouse, Rooftop Golf and the cabins.
+   Both pages are built from /mnt/project-files/benflix/lobby/bay (README there), so change them there and build again.
 
-   - Tower's room helper (server/benflix_lobby.py) keeps who's where, the chat, the 4 screens (Cinema 1-3 and the
-     dock-in), popcorn and games. Each browser sends its spot about 8 times a second and gets the people in the same place back.
+   All nine load behind the start card and stay loaded, so walking through a door never stops to load. Only the one you
+   are in draws; the others rest.
+
+   What this page does for them:
+   - Tower's room helper (server/benflix_lobby.py) keeps who is where, the chat, the screens and the little messages the
+     games between friends send each other. This page sends your spot about 8 times a second, gets everyone else's back,
+     and passes it all on to the place you are in (postMessage: app/net.js in the source explains the messages).
    - The movies: this page streams the screen you're in front of from Tower (same as the normal player) and the
      place's page paints it on the big screen. Every few seconds it checks where that screen should be and catches up.
      Screens nobody near you is watching don't stream at all.
+   - Scores, tickets, golf rounds, Warehouse wins and your cabin are kept on Tower for your account (GF_LOBBY_HOST.save).
 
    Everything lives inside this function or on B.lobby so nothing clashes with the other files. */
 "use strict";
 
 (() => {
   const L = (B.lobby = {});
-  const ROOM_NAMES = { boardwalk: "Boardwalk", cinema: "Glowfin Cinema", lounge: "Harbor Lounge", arcade: "Tidepool Arcade", bowl: "Bayside Bowl", skate: "Low Tide Skate Park", warehouse: "Big Crate Warehouse" };
+  const ROOM_NAMES = { boardwalk: "Boardwalk", cinema: "Glowfin Cinema", lounge: "Harbor Lounge", arcade: "Tidepool Arcade", bowl: "Bayside Bowl", skate: "Low Tide Skate Park", warehouse: "Warehouse", golf: "Rooftop Golf", cabin: "cabins" };
   const PLACES = Object.keys(ROOM_NAMES);
-  const SCREEN_KEYS = ["1", "2", "3", "dock"];
-  const SCREEN_NAMES = { 1: "Screen 1", 2: "Screen 2", 3: "Screen 3", dock: "Dock-in" };
-  const SCREEN_LONG = { 1: "Screen 1 · recliners", 2: "Screen 2", 3: "Screen 3", dock: "Dock-in at the marina" };
-  // each place is drawn by its own page in a frame over the Lobby
-  const FRAMED = { boardwalk: { src: "web/boardwalk.html", api: "GF_BOARDWALK" }, cinema: { src: "web/cinema.html", api: "GF_CINEMA" }, lounge: { src: "web/lounge.html", api: "GF_LOUNGE" }, arcade: { src: "web/arcade.html", api: "GF_ARCADE" }, bowl: { src: "web/bowl.html", api: "GF_BOWL" }, skate: { src: "web/skate.html", api: "GF_SKATE" }, warehouse: { src: "web/warehouse.html", api: "GF_WAREHOUSE" } };
+  const SCREEN_KEYS = ["1", "2", "3", "lounge", "dock"]; // plus one TV for every cabin: "cabin:" and the account id
+  const SCREEN_NAMES = { 1: "Screen 1", 2: "Screen 2", 3: "Screen 3", lounge: "the Lounge screen", dock: "the dock-in" };
+  const SCREEN_LONG = { 1: "Screen 1 · The Grand", 2: "Screen 2 · The Reef", 3: "Screen 3 · Starlight Drive-In", lounge: "Harbor Lounge · big screen", dock: "Dock-in at the marina" };
+  const isScreen = (k) => SCREEN_KEYS.includes(k) || /^cabin:./.test(k);
+  const srcOf = (k) => (k === "boardwalk" ? "web/boardwalk.html" : "web/lobby-place.html?place=" + k);
   const KIDS_RATINGS = ["G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG", "APPROVED"];
   L.kidsOk = (rating) => KIDS_RATINGS.includes(String(rating || "").toUpperCase());
   // Only on a computer (web browser or the desktop app), never on phones or tablets, and never for Kids (Ben, 2026-11-15)
@@ -50,10 +42,6 @@
     B.wireTop();
   };
   const api = (method, path, body) => B.call(method, "api/lobby/" + path, body);
-  const lookKey = () => "benflix.lobby.look." + (B.me ? B.me.id : "");
-  // what this browser remembers for this person: drawing quality and the sound switch
-  const myLook = () => Object.assign({ style: "pebble", color: B.picOf(B.me).color, quality: "auto", sound: true }, loadJson(lookKey(), {}));
-  const saveLook = (l) => store(lookKey(), JSON.stringify(l));
 
   // ---------- your character: one look per account, kept on Tower and worn on the Boardwalk ----------
   // someone who never picked one wears one of the 12 ready-made looks, always the same one for the same person
@@ -89,7 +77,7 @@
   };
 
   // ---------- opening a lobby (from a title page's More menu, or the Lobby page) ----------
-  // everyone arrives on the Boardwalk; movies are picked inside, at the Cinema's poster wall or the dock-in kiosk (Ben, 2026-12-04)
+  // everyone arrives on the Boardwalk; movies are picked inside, at the Cinema's poster wall and the kiosks (Ben, 2026-12-04)
   L.open = async () => {
     if (!L.allowed()) return notHere();
     const lob = await api("POST", "open", { room: "boardwalk" });
@@ -126,7 +114,7 @@
     $("#lbOpen").innerHTML = `
       ${lobs.length ? `<h3>Open now</h3><div class="lb-cards">${lobs.map(card).join("")}</div>` : `<p class="dim">No lobbies are open right now.</p>`}
       ${B.me.kids ? "" : `<h3>Open your own</h3><div class="lb-rooms"><button class="chip" data-room="boardwalk">Open my lobby</button></div>
-        <p class="dim lb-small">Everyone arrives on the Boardwalk. Doors there lead to the Cinema, Lounge, Arcade, Bowl, Skate Park and Warehouse.</p>`}
+        <p class="dim lb-small">Everyone arrives on the Boardwalk. Doors there lead to the Cinema, Lounge, Arcade, Bowl, Skate Park, Warehouse, Rooftop Golf and your own cabin.</p>`}
       <h3>Your character</h3><div class="lb-me"><span id="lbMePic">${lookPic(person)}</span><button class="btn white" id="lbFit">Change your look</button></div>
       <h3>Have a code?</h3><form class="lb-code-form" id="lbCode"><input id="lbCodeIn" maxlength="4" autocomplete="off" placeholder="ABCD" aria-label="Lobby code"><button class="btn white">Join</button></form>`;
     $("#lbOpen").onclick = (e) => {
@@ -143,42 +131,37 @@
     const code = m[1].toUpperCase();
     B.page().innerHTML = `<div class="center"><div>${B.spinner()}<p class="dim">Opening the lobby…</p></div></div>`;
     await L.loadPerson(); // your look
-    // First answer from Tower: are we allowed in?
-    const first = await api("POST", code + "/sync", { me: { x: 0, z: -9.4, yaw: 0, sit: -1 }, chat_since: 0, pool_since: 0 });
-    if (!B.alive(nav)) { api("POST", code + "/leave").catch(() => {}); return; }
-    room(code, first, nav);
+    // First answer from Tower: are we allowed in? (cid = this window; the newest window of an account is the one that counts)
+    const cid = Math.random().toString(36).slice(2, 10);
+    const first = await api("POST", code + "/sync", { cid, hello: true, chat_since: 0, s: { p: "" } });
+    if (first.v !== 2) throw new Error("Tower is still bringing in the new Lobby. It arrives by itself within the hour, so try again a little later.");
+    const kept = await api("GET", "saves");
+    if (!B.alive(nav)) { api("POST", code + "/leave", { cid }).catch(() => {}); return; }
+    room(code, cid, first, kept, nav);
   });
 
 
   // =====================================================================================================
   // Inside a lobby
   // =====================================================================================================
-  function room(code, first, nav) {
-    const kids = !!B.me.kids;
-    const look = myLook(), person = L.person;
-    // the older places only know a colour for each person: the colour of your top
-    const topColor = () => { const l = person.look; return (l && l.col && l.col["body.Main"]) || look.color; };
-    const weak = (navigator.hardwareConcurrency || 8) <= 4;
-    let closed = false;
+  function room(code, cid, first, kept, nav) {
+    const person = L.person;
+    let closed = false, started = false;
     const cleanups = [];
     const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); cleanups.push(() => target.removeEventListener(type, fn, opts)); };
 
     B.page().innerHTML = `<div class="lb" id="lb">
       <div class="lb-stage" id="lbStage">
         <video id="lbV" playsinline></video>
-        <div class="lb-hud tl"><button class="lb-pill lb-btn" id="lbBack" title="Leave the lobby">${I("left")} Leave</button><div class="lb-pill" id="lbRoom"></div><button class="lb-pill lb-btn" id="lbOut" hidden>Back to the Boardwalk</button><div class="lb-pill" id="lbGame" hidden></div></div>
-        <div class="lb-hud tr"><button class="lb-pill lb-btn" id="lbPlay" title="Games (G)" hidden>Games</button><button class="lb-pill lb-btn" id="lbGear" title="Lobby settings">${I("gear")}</button></div>
-        <div class="lb-count" id="lbCount" hidden></div>
         <div class="lb-sub" id="lbSub" hidden></div>
         <div class="lb-toast" id="lbToast" hidden></div>
         <div class="lb-fade" id="lbFade"></div>
-        <div class="lb-chat" id="lbChat"><input id="lbChatIn" maxlength="140" placeholder="Say something, then press Enter" hidden aria-label="Chat message"></div>
         <div class="lb-start" id="lbStart"><div class="lb-card-in">
           <div class="lb-big" id="lbStartTitle">${esc(first.host ? "Your lobby" : first.host_name + "'s lobby")} · code ${esc(code)}</div>
           <div class="lb-load" aria-hidden="true"><i id="lbLoadBar"></i></div>
-          <p class="dim" id="lbLoadText">Filling the bay…</p>
-          <button class="btn white" id="lbEnter" disabled>Walk in</button>
-          <div class="lb-keys"><span><kbd>W A S D</kbd>walk</span><span><kbd>Mouse</kbd>look</span><span><kbd>Shift</kbd>hurry</span><span><kbd>E</kbd>use, sit, go through doors</span><span><kbd>Tab</kbd>map and menu</span><span><kbd>Enter</kbd>chat</span><span><kbd>1 2 3</kbd>wave, dance, cheer</span><span><kbd>Esc</kbd>free the mouse</span></div>
+          <p class="dim" id="lbLoadText" role="status">Filling the bay…</p>
+          <div class="lb-go"><button class="btn white" id="lbEnter" disabled>Walk in</button><button class="btn" id="lbNow" hidden>Go in now</button><button class="btn" id="lbBack">Leave</button></div>
+          <div class="lb-keys"><span><kbd>W A S D</kbd>walk</span><span><kbd>Mouse</kbd>look</span><span><kbd>Shift</kbd>hurry</span><span><kbd>E</kbd>use, sit, go through doors</span><span><kbd>Tab</kbd>map, people and menu</span><span><kbd>Enter</kbd>talk</span><span><kbd>G</kbd>wave, dance, high five</span><span><kbd>Esc</kbd>free the mouse</span></div>
           <p class="dim lb-small">At a movie, <kbd>F</kbd> fills the screen and <kbd>Space</kbd> pauses it once you sit down.</p>
         </div></div>
       </div>
@@ -187,133 +170,117 @@
 
     // ---------- little helpers ----------
     let toastTimer = 0;
-    const toast = (text) => { const a = started && cur(); if (a && a.toast) return a.toast(text); const el = $("#lbToast"); if (!el) return; el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 5000); };
-    const chatEl = $("#lbChat"), chatIn = $("#lbChatIn");
-    const addChat = (name, color, text) => {
-      const mm = document.createElement("div"); mm.className = "m";
-      if (name) { const b = document.createElement("b"); b.style.color = color || "#F1F2F5"; b.textContent = name; mm.appendChild(b); } else mm.classList.add("sys");
-      mm.appendChild(document.createTextNode(text));
-      chatEl.insertBefore(mm, chatIn);
-      const all = $$(".m", chatEl); if (all.length > 5) all[0].remove();
-      setTimeout(() => { mm.style.opacity = "0"; setTimeout(() => mm.remove(), 700); }, 10000);
-    };
-    const say = (text) => { text = String(text || "").trim(); if (!text) return; api("POST", code + "/say", { text }).catch((e) => toast(B.say(e))); };
-    const typing = () => document.activeElement === chatIn;
-    let myAct = "", myActUntil = 0;
-    const emote = (a) => { myAct = a; myActUntil = performance.now() + 2200; };
+    const toast = (text) => { const a = started && cur(); if (a) return a.toast(text); const el = $("#lbToast"); if (!el) return; el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 5000); };
     const fmtTime = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    const nameOf = (id) => (id === B.me.id ? B.me.name : others[id] || "Someone");
-    let others = {}; // account id -> name, for the people in the same place
 
-    // ---------- the three places, each its own page in a frame. All load at the start; only the one you're in draws ----------
-    let place = PLACES.includes(first.room) ? first.room : "boardwalk", lastRoom = first.room, started = false;
+    // ---------- what is kept for you on Tower ----------
+    // Tower only takes them from the window that opened the Lobby last (cid), so one that was left open somewhere can never
+    // put yesterday's tickets over today's.
+    const saves = kept.saves || {}, waiting = {};
+    const sendSave = async (k) => {
+      const w = waiting[k]; if (!w || w.busy) return;
+      clearTimeout(w.t); w.busy = true; const v = w.v; w.v = undefined;
+      try { await api("POST", "saves", { k, v, cid }); w.fails = 0; } catch (e) {
+        w.fails = (w.fails || 0) + 1;
+        if (![400, 409].includes(e.status) && !closed && w.fails < 8 && w.v === undefined) w.v = v; // try the same one again, unless there is a newer one
+        if (w.fails === 3) toast("Tower couldn't save that just now. Trying again…");
+      }
+      w.busy = false; if (w.v !== undefined) w.t = setTimeout(sendSave, 1200 * ((w.fails || 0) + 1), k);
+    };
+    const save = (k, v) => { saves[k] = v; const w = (waiting[k] ||= {}); w.v = v; if (!w.busy) { clearTimeout(w.t); w.t = setTimeout(sendSave, 900, k); } };
+    const saveAll = () => Object.keys(waiting).forEach((k) => { if (waiting[k].v !== undefined) sendSave(k); });
+    on(window, "pagehide", saveAll);
+
+    // ---------- the nine places, each its own page in a frame ----------
+    let place = PLACES.includes(first.room) ? first.room : "boardwalk";
     const FR = {};
-    const apiOf = (k) => { const f = FR[k]; try { return (f && f.el.contentWindow && f.el.contentWindow[FRAMED[k].api]) || null; } catch (e) { return null; } };
+    const apiOf = (k) => { try { return (FR[k] && FR[k].ready && FR[k].el.contentWindow.GF_PLACE) || null; } catch (e) { return null; } };
     const cur = () => apiOf(place);
-    const quality = () => (look.quality === "auto" ? (weak ? "lite" : "full") : look.quality);
-    const common = {
-      chat: () => { const a = cur(); if (a) a.letGo(); openChat(); },
-      emote: (a) => emote(a),
-      games: () => playPanel(),
-      room: (k) => go(k), go: (k) => go(k),
-      tag: (id) => { api("POST", code + "/game", { action: "tag", target: id }).then(gotGame).catch(() => {}); },
-      toast: (t) => toast(t),
-      pick: (id) => pickPanel(id),
-      kiosk: (scr) => kioskPanel(scr),
-      screen: (key, action) => screenSend(key, action),
-      pop: (from, dir) => { api("POST", code + "/popcorn", { from, dir }).catch((e) => toast(B.say(e))); },
-      get popOff() { return !popcornOn; },
-      // the Tidepool Arcade's tickets, tokens, prizes and best scores, kept on Tower for your Jellyfin account
-      wallet: (w) => (w ? api("POST", "wallet", w) : api("GET", "wallet")),
-      // Bayside Bowl: best game, strikes, shoes and ball, kept on Tower for your Jellyfin account
-      bowl: (s) => (s ? api("POST", "bowl", s) : api("GET", "bowl")),
-      // Low Tide Skate Park: best combo, finished challenges and speed, kept on Tower for your Jellyfin account
-      skate: (s) => (s ? api("POST", "skate", s) : api("GET", "skate")),
-      // Big Crate Warehouse: games played, wins and best kart lap, kept on Tower for your Jellyfin account
-      warehouse: (s) => (s ? api("POST", "warehouse", s) : api("GET", "warehouse")),
-      // your look, for the Boardwalk (the Fin Tailor and the Look tab change it)
-      who: B.me.id, looks: lookShelf(),
+    const post = (t, d, k) => { const f = FR[k || place]; if (f && f.el.contentWindow) f.el.contentWindow.postMessage(Object.assign({ gf: 1, t }, d), location.origin); };
+    const cabinName = (k) => { const id = k.slice(6); return id === B.me.id ? "your cabin's TV" : `${(peopleNow[id] || {}).name || "their"}${peopleNow[id] ? "'s" : ""} cabin TV`; };
+    const screenName = (k) => SCREEN_NAMES[k] || cabinName(k);
+    // what a place can ask this page
+    window.GF_LOBBY_HOST = {
+      ready: (k) => { const f = FR[k]; if (!f) return; f.ready = true; const a = apiOf(k); if (a && posters && a.setPosters) a.setPosters(posters); if (k === place && f.want) wake(f.want.from, f.want.near); pushScreens(); loadNext(); loadProgress(); },
+      saves, save, code, who: B.me.id, looks: lookShelf(),
       get look() { return person.look; }, get readyLook() { return person.ready; },
-      saveLook: (d) => savePerson(d).catch((e) => toast(B.say(e))),
-      // a menu or the Fitting room is open in the place: our own buttons step aside
-      covered: (on) => stage.classList.toggle("covered", !!on),
-      filled: (on) => stage.classList.toggle("filled", !!on), // the dock-in movie fills the window
-      gear: () => gearPanel(),
-      sound: (on) => setSound(on),
-      now: () => (skew ? Date.now() / 1000 + skew : 0), // Tower's clock, so the rides go round at the same moment for everyone
+      saveLook: (d) => { savePerson(d).catch((e) => toast(B.say(e))); PLACES.forEach((k) => { const a = k !== place && apiOf(k); if (a) a.setLook(d.look); }); },
+      kiosk: (scr) => kioskPanel(scr), pick: (id) => pickPanel(id),
+      screen: (key, action) => { screenSend(key, action).catch(() => {}); },
+      gear: () => gearPanel(), quit: () => B.go("#/lobby"),
+      get popOff() { return !popcornOn; }, get mine() { return hostNow; }, get hostName() { return first.host_name; },
+      now: () => (skew === null ? 0 : Date.now() / 1000 + skew), // Tower's clock, so the rides go round at the same moment for everyone
     };
-    // One sound switch for every place, and a place you walked out of is silent. Each place makes its own sound player;
-    // they are kept here so they can all be paused and started from one spot.
-    const setSound = (on) => { look.sound = !!on; saveLook(look); const b = apiOf("boardwalk"); if (b && b.setSound) b.setSound(look.sound); PLACES.forEach(hush); };
-    const hush = (k) => { const f = FR[k]; if (!f) return; const on = k === place && started && look.sound && !closed; f.sounds.forEach((c) => { if (c.state === "closed") return; (on ? c.resume() : c.suspend()).catch(() => {}); }); };
-    const catchSound = (k) => {
-      try {
-        const w = FR[k].el.contentWindow;
-        ["AudioContext", "webkitAudioContext"].forEach((n) => { const Real = w[n]; if (!Real || Real.gfCaught) return; const C = function (o) { const c = new Real(o); FR[k].sounds.push(c); setTimeout(() => hush(k), 0); return c; }; C.prototype = Real.prototype; C.gfCaught = true; w[n] = C; });
-      } catch (e) { /* the page isn't there yet: ready() tries again */ }
-    };
-    const hostFor = (k) => Object.assign(Object.create(common), {
-      ready: () => {
-        FR[k].ready = true; catchSound(k);
-        const a = apiOf(k); if (!a) return;
-        if (quality() === "lite") a.setFast(true);
-        if (a.setSound) a.setSound(look.sound);
-        if (k === place) { a.setPeople(people()); if (started) a.begin(); }
-        if (k === "cinema") gotGame(game);
-        pushScreens(); loadProgress();
-      },
-    });
-    window.GF_BOARDWALK_HOST = hostFor("boardwalk"); window.GF_CINEMA_HOST = hostFor("cinema"); window.GF_LOUNGE_HOST = hostFor("lounge"); window.GF_ARCADE_HOST = hostFor("arcade"); window.GF_BOWL_HOST = hostFor("bowl"); window.GF_SKATE_HOST = hostFor("skate"); window.GF_WAREHOUSE_HOST = hostFor("warehouse");
-    PLACES.forEach((k) => {
+    // One after the other, the Boardwalk first: they share one browser thread, so loading them all at once is no faster
+    const queue = [place].concat(PLACES.filter((k) => k !== place));
+    function loadNext() {
+      if (closed) return;
+      const k = queue.shift(); if (!k) return;
       const el = document.createElement("iframe");
-      el.className = "lb-cine" + (k === place ? "" : " off"); el.title = ROOM_NAMES[k]; el.setAttribute("allow", "fullscreen; autoplay");
-      el.src = FRAMED[k].src;
+      el.className = "lb-cine" + (k === place ? "" : " off"); el.title = ROOM_NAMES[k]; el.setAttribute("allow", "fullscreen; autoplay; pointer-lock");
+      FR[k] = { el, ready: false }; el.src = srcOf(k);
       stage.insertBefore(el, video);
-      FR[k] = { el, ready: false, sounds: [] };
-      el.addEventListener("load", () => catchSound(k));
-    });
-    // a place counts as loaded once its page has drawn everything once (the Boardwalk's own loading screen, the Cinema's movie part)
-    const loaded = (k) => { const f = FR[k]; if (!f || !f.ready) return false; try { const w = f.el.contentWindow; return k === "boardwalk" ? !!w.BW_READY : k === "cinema" ? !!(w.GF_CINEMA && w.GF_CINEMA.setScreens) : k === "arcade" ? !!w.AR_READY : k === "bowl" ? !!w.BB_READY : k === "skate" ? !!w.SK_READY : k === "warehouse" ? !!w.WH_READY : true; } catch (e) { return false; } };
-    function loadProgress() {
-      if (started) return;
-      const n = PLACES.filter(loaded).length, here = loaded(place);
-      let bay = 0, broke = ""; try { const w = FR.boardwalk.el.contentWindow; bay = loaded("boardwalk") ? 1 : (w.BW_PROGRESS || 0) / 100; broke = w.BW_ERROR || ""; } catch (e) {}
-      // the bay is by far the biggest of the seven, so it counts for half of the bar
-      $("#lbLoadBar").style.width = Math.round(bay * 50 + ((n - (bay === 1 ? 1 : 0)) / (PLACES.length - 1)) * 50) + "%";
-      $("#lbLoadText").textContent = broke || (n === PLACES.length ? "Everything is ready." : bay < .34 ? "Filling the bay…" : bay < .84 ? "People are arriving…" : bay < 1 ? "Lighting the lamps…" : `The Boardwalk is ready. Opening the other doors (${n - 1} of ${PLACES.length - 1})…`);
-      const btn = $("#lbEnter"); btn.disabled = !here; if (here && !btn.dataset.on) { btn.dataset.on = "1"; btn.focus(); }
     }
-    const loadTimer = setInterval(loadProgress, 400);
-    function showPlace() {
-      PLACES.forEach((k) => FR[k].el.classList.toggle("off", k !== place));
-      $("#lbRoom").innerHTML = `<b>${esc(ROOM_NAMES[place])}</b> · code ${esc(code)}`;
-      $("#lbOut").hidden = place === "boardwalk";
-      drawGame();
+    const peek = (k) => { try { const w = FR[k].el.contentWindow; return { at: FR[k].ready ? 100 : w.BW_PROGRESS || 0, broke: w.BW_ERROR || "" }; } catch (e) { return { at: 0, broke: "" }; } };
+    function loadProgress() {
+      if (closed) return;
+      const last = Object.keys(FR).pop();
+      if (last && !FR[last].ready && !FR[last].broke) { const p = peek(last); if (p.broke) { FR[last].broke = p.broke; loadNext(); } }
+      const n = PLACES.filter((k) => FR[k] && FR[k].ready).length, done = PLACES.every((k) => FR[k] && (FR[k].ready || FR[k].broke)), here = FR[place] || {};
+      if (started) { if (done) clearInterval(loadTimer); return; }
+      // the bay is by far the biggest of the nine, so it counts for a third of the bar
+      const part = (k) => (FR[k] ? peek(k).at / 100 : 0), bay = part("boardwalk");
+      $("#lbLoadBar").style.width = Math.round(bay * 34 + (PLACES.reduce((a, k) => a + (k === "boardwalk" ? 0 : part(k)), 0) / (PLACES.length - 1)) * 66) + "%";
+      const now = queue.length || !done ? last : "";
+      $("#lbLoadText").textContent = here.broke || (done ? (n === PLACES.length ? "Everything is ready." : "Ready, but one of the places could not load.") : !here.ready ? (bay < .34 ? "Filling the bay…" : bay < .84 ? "People are arriving…" : "Lighting the lamps…") : `Opening the ${ROOM_NAMES[now] || "doors"}… (${n} of ${PLACES.length})`);
+      $("#lbNow").hidden = done || !here.ready;
+      const btn = $("#lbEnter"); btn.disabled = !(done && here.ready); if (!btn.disabled && !btn.dataset.on) { btn.dataset.on = "1"; btn.focus(); }
+    }
+    const loadTimer = setInterval(loadProgress, 300);
+    const showPlace = () => PLACES.forEach((k) => { if (FR[k]) FR[k].el.classList.toggle("off", k !== place); });
+    // you are in this place now: tell it who else is about, then let it start
+    function wake(from, near) {
+      const f = FR[place]; f.want = null; meNow = {};
+      post("me", { id: B.me.id, name: B.me.name, again: 1, people: Object.values(peopleNow).map((p) => ({ id: p.id, s: p.s })) });
+      post("wake", { from: from || "", near: near || "" });
+      try { f.el.contentWindow.focus(); } catch (e) { /* not there yet */ }
+      pushScreens();
     }
     // walking through a door (or the host bringing everyone): a short fade, then the other place, already loaded
-    function go(k, why) {
-      if (!FRAMED[k] || k === place || closed) return;
-      const from = place, old = apiOf(from);
-      if (old) { if (old.leave) old.leave(); else old.letGo(); old.setPeople([]); }
-      if (why) toast(why);
-      const fade = $("#lbFade"); fade.classList.add("on");
-      setTimeout(() => {
-        if (closed) return;
-        place = k; others = {}; stage.classList.remove("covered", "filled"); showPlace(); PLACES.forEach(hush);
-        const a = cur();
-        if (a) { if (a.arrive) a.arrive(from); a.setPeople([]); if (started) a.begin(); }
-        if (!loaded(k)) toast(`The ${ROOM_NAMES[k]} is still getting ready…`);
-        pushScreens(); sync();
-        setTimeout(() => fade.classList.remove("on"), 80);
-      }, 360);
+    function go(k, near, why) {
+      if (!PLACES.includes(k) || closed) k = "boardwalk";
+      const from = place, old = cur();
+      if (FR[k] && FR[k].broke) { toast(`The ${ROOM_NAMES[k]} could not load. Reload the page to try again.`); k = place; }
+      if (old && started) old.sleep();
+      state = null; place = k; const fade = $("#lbFade"); fade.classList.add("on"); showPlace();
+      if (FR[k] && FR[k].ready) { wake(from, near); setTimeout(() => fade.classList.remove("on"), 90); if (why) setTimeout(() => toast(why), 1200); } else {
+        const i = queue.indexOf(k); if (i > 0) { queue.splice(i, 1); queue.unshift(k); }
+        const wait = $("#lbToast"); wait.textContent = `The ${ROOM_NAMES[k]} is still getting ready…`; wait.hidden = false;
+        const t = setInterval(() => { if (closed || place !== k || (FR[k] && (FR[k].ready || FR[k].broke))) { clearInterval(t); if (closed) return; if (place === k && FR[k].broke) go("boardwalk"); else if (place === k) { wait.hidden = true; wake(from, near); fade.classList.remove("on"); } } }, 150);
+      }
+      soon();
     }
-    on(document, "fullscreenchange", () => { const a = cur(); if (a) a.onFull(); });
 
-    // ---------- the 4 screens: Cinema 1, 2, 3 and the dock-in at the marina ----------
-    let screens = {}, placesNow = {}; const scrRef = {};
+    // ---------- the people, and everything the places say to each other ----------
+    let state = null, out = [], batch = null, batchN = 0, gotN = 0, peopleNow = {}; // state = what my place last said about me; peopleNow = account id -> { id, name, s }
+    const chatKept = [];
+    on(window, "message", (e) => {
+      if (e.origin !== location.origin || !e.data || !e.data.gf) return;
+      const m = e.data, k = PLACES.find((q) => FR[q] && FR[q].el.contentWindow === e.source); if (!k) return;
+      if (m.t === "hi") { post("me", { id: B.me.id, name: B.me.name, chat: chatKept.slice(-12), people: [] }, k); return; }
+      if (m.t === "g") { const to = (Array.isArray(m.to) ? m.to : [m.to]).map(String).filter((id) => peopleNow[id]); if (to.length && out.length < 200) { out.push({ to, k: m.k, e: m.e, d: m.d === undefined ? null : m.d }); soon(); } return; }
+      if (k !== place) return;
+      if (m.t === "s") { const s = Object.assign({}, m.s); delete s.lk; const tab = JSON.stringify(s.tb), was = state && JSON.stringify(state.tb); state = s; if (tab !== was) soon(); }
+      if (m.t === "go") go(m.place, m.near);
+      if (m.t === "say") { const text = String(m.text || "").trim(); if (text) api("POST", code + "/say", { text }).then(soon).catch((er) => toast(B.say(er))); }
+    });
+
+    // ---------- the screens: Cinema 1, 2 and 3, the Lounge, the dock-in at the marina, and the cabins' TVs ----------
+    let screens = {}; const scrRef = {};
     const wantPos = (k) => { const s = screens[k], r = scrRef[k]; if (!s || !r) return 0; return r.pos + (s.playing ? (performance.now() - r.t) / 1000 : 0); };
     const preLen = (s) => (s.pre || []).reduce((a, t) => a + t.len, 0);
-    function gotScreens(map, rtt) {
+    function gotScreens(map, rtt, all) {
+      if (all) Object.keys(screens).forEach((k) => { if (!map[k]) { delete screens[k]; delete scrRef[k]; } });
       Object.entries(map || {}).forEach(([k, s]) => {
         const old = screens[k], p = s.pos + (s.playing ? (rtt || 0) / 2000 : 0);
         screens[k] = s;
@@ -327,9 +294,9 @@
       for (const t of s.pre || []) { if (p < t.len) return { item: t.item, at: p, trailer: true }; p -= t.len; }
       return { item: s.item, at: p, trailer: false };
     }
-    // the screen you're in front of (the Cinema room you're in, or the dock-in when you're down at the marina)
+    // the screen you're in front of: the place says which
     let meNow = {};
-    const activeKey = () => (meNow.scr && SCREEN_KEYS.includes(meNow.scr) && (place === "cinema" ? meNow.scr !== "dock" : place === "boardwalk" && meNow.scr === "dock") ? meNow.scr : "");
+    const activeKey = () => (started && isScreen(meNow.scr || "") ? meNow.scr : "");
     function screenInfo(k) {
       const s = screens[k]; if (!s || !s.item) return { state: "off" };
       const info = screenInfo0(k, s); info.watching = s.watching || []; return info;
@@ -343,9 +310,8 @@
       return { state: "movie", title: s.title + yr, line: live ? "" : player.key === k && player.err ? player.err : player.key === k ? "Getting it ready…" : who ? `Now showing · ${who} watching` : "Now showing", video: live };
     }
     function pushScreens() {
-      const all = {}; SCREEN_KEYS.forEach((k) => (all[k] = screenInfo(k)));
+      const all = {}; Object.keys(screens).concat(SCREEN_KEYS).forEach((k) => (all[k] = screenInfo(k)));
       PLACES.forEach((k) => { const a = apiOf(k); if (a && a.setScreens) try { a.setScreens(all); } catch (e) {} });
-      const bw = apiOf("boardwalk"); if (bw && bw.setPlaces) try { bw.setPlaces(placesNow); } catch (e) {}
     }
     const screenSend = (key, action, extra) => api("POST", code + "/screen", Object.assign({ screen: key, action, pos: +wantPos(key).toFixed(2) }, extra || {}))
       .then((s) => { gotScreens({ [key]: s }, 0); pushScreens(); return s; }).catch((e) => { toast(B.say(e)); throw e; });
@@ -419,15 +385,18 @@
       else video.playbackRate = 1;
       if (playing && video.paused && started) video.play().catch(() => {});
       if (!playing && !video.paused) video.pause();
-      // sound: full in your seat, a little softer standing (in the Cinema room, or down at the marina for the dock-in)
-      video.volume = Math.max(0, Math.min(1, meNow.vol == null ? (meNow.sit >= 0 ? 1 : 0.8) : meNow.vol));
-      $("#lbSub").classList.toggle("big", meNow.sit >= 0);
+      // sound: the place says how loud, by how close you are and whether you sit
+      video.volume = Math.max(0, Math.min(1, meNow.vol == null ? 0.8 : meNow.vol));
+      $("#lbSub").classList.toggle("big", !!meNow.sit);
     }
     const stepTimer = setInterval(() => { if (!closed) keepInStep(); }, 250);
     const progressTimer = setInterval(() => { if (player.item && !player.trailer && !video.paused) report("/Progress"); }, 20000);
 
-    // ---------- picking a movie: the poster wall (E on a poster), the kiosks, or Tab ----------
-    const freeScreen = () => (place === "boardwalk" ? "dock" : meNow.scr && meNow.scr !== "dock" && !(screens[meNow.scr] || {}).item ? meNow.scr : ["1", "2", "3"].find((k) => !(screens[k] || {}).item) || meNow.scr || "1");
+    // ---------- picking a movie: the poster wall (E on a poster), the kiosks, or your cabin's TV ----------
+    const freeScreen = () => (place === "boardwalk" ? "dock" : place === "lounge" ? "lounge" : place === "cabin" ? "cabin:" + B.me.id : meNow.scr && !(screens[meNow.scr] || {}).item ? meNow.scr : ["1", "2", "3"].find((k) => !(screens[k] || {}).item) || meNow.scr || "1");
+    const pickable = (prefer) => { const mine = "cabin:" + B.me.id, tv = place === "cabin" || /"k":"tv"/.test(JSON.stringify((saves["bay-cabin"] || {}).room || "")), l = SCREEN_KEYS.concat(tv ? mine : []); // your own TV, once you have put one in your cabin
+      if (prefer && !l.includes(prefer)) l.push(prefer); return prefer ? [prefer].concat(l.filter((k) => k !== prefer)) : l; };
+    const longName = (k) => SCREEN_LONG[k] || cabinName(k).replace(/^./, (c) => c.toUpperCase());
     const screenState = (k) => {
       const s = screens[k] || {};
       if (s.locked && !hostNow) return { txt: `Locked by ${first.host_name}`, off: true };
@@ -452,7 +421,7 @@
       } catch (e) { return []; }
     }
     const letGo = () => { const a = cur(); if (a) a.letGo(); };
-    const backIn = () => { const a = cur(); if (a && started) a.begin(); };
+    const backIn = () => { const a = cur(); if (a && started) { try { FR[place].el.contentWindow.focus(); } catch (e) { /* gone */ } a.back(); } };
     async function pickPanel(id, prefer) {
       letGo();
       let it = await B.get(`/Users/${B.uid()}/Items/${id}?Fields=Overview,OfficialRating`).catch(() => null);
@@ -464,6 +433,7 @@
         show = it; it = Object.assign(next, { OfficialRating: next.OfficialRating || it.OfficialRating });
       }
       const slots = (() => { const out = [], d = new Date(); d.setSeconds(0, 0); d.setMinutes(Math.ceil((d.getMinutes() + 5) / 15) * 15); for (let i = 0; i < 4; i++) { out.push(d.getTime() / 1000); d.setMinutes(d.getMinutes() + 15); } return out; })();
+      const list = pickable(prefer || (place === "cabin" ? "cabin:" + B.me.id : ""));
       const st = { screen: prefer || freeScreen(), start: "now", at: slots[0], trailers: !it.Type || it.Type === "Movie" };
       const mins = it.RunTimeTicks ? Math.round(it.RunTimeTicks / B.TICKS / 60) : 0;
       const opt = (k, v, label, sub, onIt, off) => `<button class="opt ${onIt ? "on" : ""}" data-${k}="${esc(String(v))}" ${off ? "disabled" : ""}>${esc(label)}${sub ? `<br><span class="dim" style="font-size:13px">${esc(sub)}</span>` : ""}</button>`;
@@ -473,11 +443,11 @@
           <div class="lb-pick-top">${B.poster(show || it, 300) ? `<img src="${esc(B.poster(show || it, 300))}" alt="">` : ""}<div><h3>${esc(show ? L.titleOf(it) : it.Name)}</h3>
           <p class="dim">${[it.ProductionYear, mins ? `${Math.floor(mins / 60) ? Math.floor(mins / 60) + " h " : ""}${mins % 60} min` : "", it.OfficialRating].filter(Boolean).map(esc).join(" · ")}</p>
           <p class="lb-pick-ov">${esc((show || it).Overview || "")}</p></div></div>
-          <h4 class="dim">Which screen</h4>${SCREEN_KEYS.map((k) => { const q = screenState(k); return opt("scr", k, SCREEN_LONG[k], q.txt, st.screen === k, q.off); }).join("")}
+          <h4 class="dim">Which screen</h4>${list.map((k) => { const q = screenState(k); return opt("scr", k, longName(k), q.txt, st.screen === k, q.off); }).join("")}
           <h4 class="dim">Start</h4><div class="lb-opts">${opt("start", "now", "Now", "", st.start === "now")}${opt("start", "two", "When 2 people sit down", "", st.start === "two")}${opt("start", "time", "At a time", "", st.start === "time")}</div>
           ${st.start === "time" ? `<div class="lb-opts">${slots.map((t) => opt("at", t, fmtTime(t), "", st.at === t)).join("")}</div>` : ""}
           <h4 class="dim">Trailers first</h4><div class="lb-opts">${opt("tr", "1", "2 trailers", "", st.trailers)}${opt("tr", "0", "No trailers", "", !st.trailers)}</div>
-          <div class="acts"><button class="btn white" data-go>${I("play")} ${ss.busy ? "Change it on" : "Put it on"} ${esc(SCREEN_NAMES[st.screen])}</button></div>
+          <div class="acts"><button class="btn white" data-go>${I("play")} ${ss.busy ? "Change it on" : "Put it on"} ${esc(screenName(st.screen))}</button></div>
           <p class="dim lb-pick-err" id="lbPickErr"></p></div>`;
       };
       const p = B.side(draw(), backIn);
@@ -493,7 +463,7 @@
         try {
           await api("POST", code + "/screen", Object.assign({ screen: st.screen, action: "set" }, body)).then((s) => { gotScreens({ [st.screen]: s }, 0); pushScreens(); });
           B.closeAll(); backIn();
-          toast(st.screen === "dock" ? `${body.title} is on the dock-in screen. Sit in a boat at the marina to watch.` : `${body.title} is on ${SCREEN_NAMES[st.screen]}. Find a seat!`);
+          toast(st.screen === "dock" ? `${body.title} is on the dock-in screen. Sit in a boat at the marina to watch.` : `${body.title} is on ${screenName(st.screen)}. Find a seat!`);
         } catch (er) { const el = $("#lbPickErr"); if (el) el.textContent = B.say(er); b.disabled = false; b.textContent = "Try again"; }
       };
     }
@@ -516,213 +486,120 @@
       };
       $("#lbFind").focus();
     }
-    // the poster wall: newest first, then favourites, then a few surprises (the Cinema shows 14)
+    // the poster walls: newest first, then favourites, then a few surprises (the Cinema has room for 23)
     async function loadPosters() {
-      const q = (extra) => B.get(`/Users/${B.uid()}/Items?IncludeItemTypes=Movie&Recursive=true&Limit=8&Fields=PrimaryImageAspectRatio${extra}`).then((r) => r.Items || []).catch(() => []);
+      const q = (extra) => B.get(`/Users/${B.uid()}/Items?IncludeItemTypes=Movie&Recursive=true&Limit=14&Fields=PrimaryImageAspectRatio${extra}`).then((r) => r.Items || []).catch(() => []);
       const [fresh, fav, rnd] = await Promise.all([q("&SortBy=DateCreated&SortOrder=Descending"), q("&Filters=IsFavorite&SortBy=Random"), q("&SortBy=Random")]);
       const seen = new Set(), list = [];
-      [fresh.slice(0, 6), fav.slice(0, 4), rnd, fresh.slice(6), fav.slice(4)].flat().forEach((it) => { if (seen.has(it.Id) || !B.poster(it, 512) || list.length >= 14) return; seen.add(it.Id); list.push({ id: it.Id, title: it.Name, url: new URL(B.poster(it, 512), location.href).href }); }); // a full address: the Cinema page lives in web/
+      [fresh.slice(0, 12), fav.slice(0, 6), rnd, fav.slice(6), fresh.slice(12)].flat().forEach((it) => { if (seen.has(it.Id) || !B.poster(it, 512) || list.length >= 23) return; seen.add(it.Id); list.push({ id: it.Id, title: it.Name, url: new URL(B.poster(it, 512), location.href).href }); }); // a full address: the places live in web/
       return list;
     }
-    let posters = null, postersSent = false;
-    loadPosters().then((l) => { posters = l; });
+    let posters = null;
+    loadPosters().then((l) => { posters = l; const a = apiOf("cinema"); if (a && !closed) a.setPosters(l); });
 
-    // ---------- games in the Cinema: Hide and seek, and Tag. Tower keeps the round; the host starts it and picks the rules ----------
-    const GAME_NAMES = { hide: "Hide and seek", tag: "Tag" };
-    let game = { n: 0, mode: "", state: "idle", it: [], found: [], safe: [], left: 0, set: {}, score: {}, result: "" }, gameAt = performance.now(), squeakK = -1;
-    const gameKey = () => "benflix.lobby.games." + B.me.id;
-    const gameSet = () => { const d = { mode: "hide", it: "", hide: { count: 45, minutes: 5, squeak: 75, join: 0 }, tag: { minutes: 3, noback: 3, infection: 0 } }, g = loadJson(gameKey(), {}); return { mode: g.mode === "tag" ? "tag" : "hide", it: "", hide: Object.assign(d.hide, g.hide), tag: Object.assign(d.tag, g.tag) }; };
-    const gameOn = () => game.state === "count" || game.state === "play";
-    const gameLeft = () => Math.max(0, game.left - (performance.now() - gameAt) / 1000);
-    const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
-    function gotGame(g) {
-      if (!g || !g.it) return;
-      const fresh = g.state !== game.state || g.n !== game.n;
-      game = g; gameAt = performance.now();
-      const iAmIt = g.it.includes(B.me.id), iAmFound = g.found.includes(B.me.id);
-      const c = apiOf("cinema"); if (c) c.setGame({ mode: g.mode, state: g.state, it: g.it, found: g.found, safe: g.safe, iAmIt, iAmFound, frozen: g.state === "count" && iAmIt });
-      if (fresh && g.state === "over" && g.result) toast(g.result);
-      if (g.mode === "hide" && g.state === "play" && g.set.squeak) { const k = Math.floor((g.set.minutes * 60 - g.left) / g.set.squeak); if (squeakK >= 0 && k > squeakK && c) c.hint(); squeakK = k; } else squeakK = -1;
-      if (fresh && $(".lb-games")) playPanel();
-      drawGame();
-    }
-    function drawGame() {
-      const pill = $("#lbGame"), cnt = $("#lbCount"); if (!pill) return;
-      const on = place === "cinema" && gameOn(), iAmIt = game.it.includes(B.me.id), left = gameLeft();
-      $("#lbPlay").hidden = place !== "cinema";
-      pill.hidden = !on; pill.classList.toggle("it", on && iAmIt);
-      if (on) {
-        const hiding = Object.keys(others).concat(B.me.id).filter((id) => !game.it.includes(id) && !game.found.includes(id)).length;
-        let role;
-        if (game.mode === "hide") role = iAmIt ? (game.state === "count" ? "You're counting" : `You're seeking · ${hiding} still hiding`) : game.found.includes(B.me.id) ? "You were found" : game.state === "count" ? "Go and hide!" : "Stay hidden";
-        else role = game.state === "count" ? (iAmIt ? "You're It · get ready" : `${nameOf(game.it[0])} is It · run!`) : iAmIt ? "You're It! Catch someone" : `${game.it.map(nameOf).join(", ")} ${game.it.length > 1 ? "are" : "is"} It`;
-        pill.innerHTML = `<b>${GAME_NAMES[game.mode] || "Game"}</b> · ${esc(role)} · ${clock(left)}`;
-      }
-      const blind = on && game.mode === "hide" && game.state === "count" && iAmIt;
-      cnt.hidden = !blind;
-      if (blind) cnt.innerHTML = `<div><div class="lb-big">You're the seeker</div><div class="lb-num">${Math.ceil(left)}</div><p class="dim">No peeking. Everyone else is hiding.</p></div>`;
-    }
-    const gameTimer = setInterval(drawGame, 250);
-    function playPanel() {
-      if (place !== "cinema") return;
-      letGo();
-      const st = gameSet();
-      const pick = (k, cur0, list) => `<div class="lb-opts">${list.map(([v, l]) => `<button class="opt ${String(cur0) === String(v) ? "on" : ""}" data-gk="${k}" data-gv="${esc(String(v))}">${esc(l)}</button>`).join("")}</div>`;
-      const draw = () => {
-        if (gameOn()) return `<h3>${GAME_NAMES[game.mode]} is on</h3><p class="dim">${esc(game.it.map(nameOf).join(", "))} ${game.mode === "hide" ? (game.it.length > 1 ? "are seeking" : "is seeking") : (game.it.length > 1 ? "are It" : "is It")}. ${clock(gameLeft())} left.</p>
-          ${hostNow ? `<div class="acts"><button class="btn white" data-gstop>Stop the game</button></div>` : ""}`;
-        const rules = `<h4 class="dim">How they work</h4><p class="dim" style="font-size:14px"><b>Hide and seek:</b> the seeker waits at the front doors with a dark screen while everyone hides, then walks up to people to find them. A squeak now and then gives a hint. Anyone still hidden when the time runs out wins.</p>
-          <p class="dim" style="font-size:14px"><b>Tag:</b> whoever is It (pink marker) runs into someone to make them It. The person who was It for the shortest time wins.</p>
-          <p class="dim" style="font-size:14px">Everyone in the Cinema plays. People out on the Boardwalk or in the Lounge sit it out.</p>`;
-        if (!hostNow) return `<h3>Games</h3><p>${esc(first.host_name)} starts the games and picks the rules.</p>${rules}`;
-        const m = st.mode, people0 = [["", "Surprise us"], [B.me.id, B.me.name]].concat(Object.entries(others).map(([id, n]) => [id, n]));
-        return `<h3>Games</h3>${pick("mode", m, [["hide", "Hide and seek"], ["tag", "Tag"]])}
-          ${m === "hide" ? `<h4 class="dim">Who seeks first</h4>${pick("it", st.it, people0)}
-            <h4 class="dim">Counting time (seeker can't see or move)</h4>${pick("count", st.hide.count, [[20, "20 s"], [30, "30 s"], [45, "45 s"], [60, "1 min"], [90, "1½ min"]])}
-            <h4 class="dim">Round length</h4>${pick("minutes", st.hide.minutes, [[3, "3 min"], [5, "5 min"], [8, "8 min"], [10, "10 min"], [15, "15 min"]])}
-            <h4 class="dim">When you're found</h4>${pick("join", st.hide.join, [[0, "You're out and can wander"], [1, "You become a seeker too"]])}
-            <h4 class="dim">Squeak hint for the seeker</h4>${pick("squeak", st.hide.squeak, [[0, "Off"], [45, "Every 45 s"], [75, "Every 75 s"], [120, "Every 2 min"]])}`
-          : `<h4 class="dim">Who is It first</h4>${pick("it", st.it, people0)}
-            <h4 class="dim">Round length</h4>${pick("minutes", st.tag.minutes, [[2, "2 min"], [3, "3 min"], [5, "5 min"], [8, "8 min"], [10, "10 min"]])}
-            <h4 class="dim">Kind of tag</h4>${pick("infection", st.tag.infection, [[0, "Classic: least time as It wins"], [1, "Infection: everyone tagged is It too"]])}
-            ${st.tag.infection ? "" : `<h4 class="dim">No tag-backs</h4>${pick("noback", st.tag.noback, [[0, "Off"], [3, "3 s"], [5, "5 s"], [10, "10 s"]])}`}`}
-          <div class="acts"><button class="btn white" data-gstart>${I("play")} Start ${GAME_NAMES[m]}</button></div>
-          ${Object.keys(others).length ? "" : `<p class="dim" style="font-size:14px">You need at least two people in the Cinema to play.</p>`}${rules}`;
-      };
-      const p = B.side(`<div class="lb-games">${draw()}</div>`, backIn);
-      p.addEventListener("click", (e) => {
-        if (e.target.closest("[data-gstop]")) { B.closeAll(); api("POST", code + "/game", { action: "stop" }).then(gotGame).catch((er) => toast(B.say(er))); backIn(); return; }
-        if (e.target.closest("[data-gstart]")) { B.closeAll(); api("POST", code + "/game", { action: "start", mode: st.mode, set: st[st.mode], it: st.it }).then(gotGame).catch((er) => toast(B.say(er))); backIn(); return; }
-        const b = e.target.closest("[data-gk]"); if (!b) return;
-        const k = b.dataset.gk, v = b.dataset.gv;
-        if (k === "mode") st.mode = v; else if (k === "it") st.it = v; else st[st.mode][k] = +v;
-        store(gameKey(), JSON.stringify({ mode: st.mode, hide: st.hide, tag: st.tag }));
-        $(".lb-games", p).innerHTML = draw();
-      });
-    }
-
-    // ---------- settings (gear): your character and quality; the host also gets the host tools ----------
+    // ---------- the host's tools (Lobby in the Tab menu) ----------
     let hostNow = first.host, popcornOn = first.popcorn !== false, pauseLock = !!first.pause_lock;
     function gearPanel() {
       letGo();
       const opt = (k, v, label, onIt) => `<button class="opt ${onIt ? "on" : ""}" data-${k}="${v}">${esc(label)}</button>`;
-      const screenRow = (k) => { const s = screens[k] || {}; return `<div class="lb-scr-row"><span><b>${esc(SCREEN_NAMES[k])}</b> · ${s.item ? esc(s.title) + (s.watching && s.watching.length ? ` <span class="dim">(${esc(s.watching.join(", "))})</span>` : "") : '<span class="dim">free</span>'}</span>
-        <span>${s.item ? `<button class="chip" data-stop="${k}">Stop</button>` : ""}<button class="chip ${s.locked ? "on" : ""}" data-lock="${k}">${s.locked ? "Locked" : "Lock"}</button></span></div>`; };
-      const draw = () => `<h3>Lobby settings</h3>
-        <h4 class="dim">Your character</h4><div class="lb-me"><span>${lookPic(person)}</span><button class="opt" data-fit>Change your look</button></div>
-        ${hostNow ? `<h4 class="dim">Bring everyone to</h4>${PLACES.map((k) => opt("room", k, ROOM_NAMES[k], k === lastRoom)).join("")}
+      const screenRow = (k) => { const s = screens[k] || {}; return `<div class="lb-scr-row"><span><b>${esc(SCREEN_LONG[k])}</b> · ${s.item ? esc(s.title) + (s.watching && s.watching.length ? ` <span class="dim">(${esc(s.watching.join(", "))})</span>` : "") : '<span class="dim">free</span>'}</span>
+        ${hostNow ? `<span>${s.item ? `<button class="chip" data-stop="${k}">Stop</button>` : ""}<button class="chip ${s.locked ? "on" : ""}" data-lock="${k}">${s.locked ? "Locked" : "Lock"}</button></span>` : ""}</div>`; };
+      const draw = () => (hostNow ? `<h3>Host tools</h3>
+          <h4 class="dim">Bring everyone to</h4>${PLACES.map((k) => opt("room", k, k === "cabin" ? "Your own cabins" : k === "boardwalk" || k === "warehouse" ? "The " + ROOM_NAMES[k] : ROOM_NAMES[k], false)).join("")}
           <h4 class="dim">Screens (a locked screen only you can change)</h4>${SCREEN_KEYS.map(screenRow).join("")}
           <h4 class="dim">Popcorn throwing</h4>${opt("pop", "1", "On", popcornOn)}${opt("pop", "0", "Off", !popcornOn)}
-          <h4 class="dim">Who can pause a screen</h4>${opt("pl", "0", "Anyone watching it", !pauseLock)}${opt("pl", "1", "Only me", pauseLock)}` : ""}
-        <h4 class="dim">Sounds of the place you're in (movies always have sound)</h4>${opt("snd", "1", "On", look.sound)}${opt("snd", "0", "Off", !look.sound)}
-        <h4 class="dim">Drawing quality</h4>${opt("q", "auto", "Auto", look.quality === "auto")}${opt("q", "full", "Full", look.quality === "full")}${opt("q", "lite", "Lite (older computers)", look.quality === "lite")}`;
+          <h4 class="dim">Who can pause a screen</h4>${opt("pl", "0", "Anyone watching it", !pauseLock)}${opt("pl", "1", "Only me", pauseLock)}`
+        : `<h3>${esc(first.host_name)}'s lobby</h3><p>${esc(first.host_name)} is the host. Popcorn throwing is ${popcornOn ? "on" : "off"}. ${pauseLock ? `Only ${esc(first.host_name)} can pause a movie.` : "Anyone watching a movie can pause it."}</p><h4 class="dim">What's on</h4>${SCREEN_KEYS.map(screenRow).join("")}`);
       const p = B.side(draw(), backIn);
+      const redraw = () => { if (p.isConnected) p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button>` + draw(); };
       p.onclick = (e) => {
-        const b = e.target.closest("[data-room],[data-stop],[data-lock],[data-pop],[data-pl],[data-fit],[data-snd],[data-q]"); if (!b) return;
+        const b = e.target.closest("[data-room],[data-stop],[data-lock],[data-pop],[data-pl]"); if (!b) return;
         const d = b.dataset;
-        const settings = (body) => api("POST", code + "/settings", body).then((r) => { popcornOn = r.popcorn; pauseLock = r.pause_lock; (r.locked ? SCREEN_KEYS : []).forEach((k) => { if (screens[k]) screens[k].locked = r.locked.includes(k); }); redraw(); }).catch((er) => toast(B.say(er)));
-        if (d.room) { settings({ room: d.room }); B.closeAll(); return; }
+        const settings = (body) => api("POST", code + "/settings", body).then((r) => { popcornOn = r.popcorn; pauseLock = r.pause_lock; Object.keys(screens).forEach((k) => { screens[k].locked = r.locked.includes(k); }); redraw(); }).catch((er) => toast(B.say(er)));
+        if (d.room) { settings({ room: d.room }); B.closeAll(); backIn(); return; }
         if (d.stop) { screenSend(d.stop, "stop").then(redraw, () => {}); }
         if (d.lock) settings({ lock: d.lock });
         if (d.pop) settings({ popcorn: d.pop === "1" });
         if (d.pl) settings({ pause_lock: d.pl === "1" });
-        if (d.fit != null) { B.closeAll(); L.fitting((on) => { const w = apiOf("boardwalk"); if (on && w && w.setLook) w.setLook(person.look); backIn(); }); return; }
-        if (d.snd) setSound(d.snd === "1");
-        if (d.q) { look.quality = d.q; PLACES.forEach((k) => { const a = apiOf(k); if (a) a.setFast(quality() === "lite"); }); }
-        saveLook(look); redraw();
       };
-      const redraw = () => { if (p.isConnected) p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button>` + draw(); };
     }
-
-    // ---------- chat ----------
-    const openChat = () => {
-      letGo();
-      if (kids) {
-        const p = B.side(`<h3>Say something</h3><div class="lb-phrases">${(first.kids_phrases || []).map((t) => `<button class="opt" data-say="${esc(t)}">${esc(t)}</button>`).join("")}</div>`, backIn);
-        p.onclick = (e) => { const b = e.target.closest("[data-say]"); if (b) { say(b.dataset.say); B.closeAll(); } };
-        return;
-      }
-      chatIn.hidden = false; chatIn.focus();
-    };
-    on(window, "keydown", (e) => {
-      if (!typing()) return;
-      if (e.key === "Enter") { say(chatIn.value); chatIn.value = ""; chatIn.hidden = true; backIn(); }
-      else if (e.key === "Escape") { chatIn.hidden = true; backIn(); }
-    });
 
     // ---------- buttons ----------
-    const begin = () => { if (!loaded(place)) return; started = true; $("#lbStart").hidden = true; clearInterval(loadTimer); const a = cur(); if (a) a.begin(); };
-    $("#lbEnter").onclick = begin;
+    const begin = () => { if (started || !(FR[place] && FR[place].ready)) return; started = true; $("#lbStart").hidden = true; wake("", ""); soon(); };
+    $("#lbEnter").onclick = begin; $("#lbNow").onclick = begin;
     $("#lbBack").onclick = () => B.go("#/lobby");
-    $("#lbOut").onclick = () => go("boardwalk");
-    $("#lbGear").onclick = () => gearPanel();
-    $("#lbPlay").onclick = () => playPanel();
 
-    // ---------- talking to Tower: send my spot, get the people in the same place back ----------
-    let chatN = 0, popN = 0, syncing = false, fails = 0, skew = 0;
-    const people = () => Object.values(peopleNow);
-    let peopleNow = {}, roomN = -1;
+    // ---------- talking to Tower: send my spot and what my game says, get everyone else's back ----------
+    let chatN = first.chat_n || 0, fails = 0, skew = null, roomN = first.room_n || 0, brought = -9999, syncing = false, again = false, timer = 0, lastAt = 0;
     const looksKnown = {}, looksOf = {}; // account id -> which version of their look we have, and the look
+    // a message for a friend shouldn't wait for the next round, but never more than about 25 rounds a second
+    function soon() { if (closed) return; if (syncing) { again = true; return; } clearTimeout(timer); timer = setTimeout(sync, Math.max(0, 40 - (performance.now() - lastAt))); }
+    function gotPeople(list) {
+      const next = {};
+      list.forEach((p) => {
+        const was = peopleNow[p.id], s = Object.assign({}, p.s, { n: p.name, lk: looksOf[p.id] || null, rd: readyFor(p.id) });
+        const key = JSON.stringify(s.p === place ? s : [s.p, s.n, s.tb]); // somebody in another place: only what the People list shows
+        next[p.id] = { id: p.id, name: p.name, s, key, at: s.p || (was ? was.at : "") };
+        if (!started || (was && was.key === key)) return;
+        post("s", { id: p.id, s, fresh: !was });
+        if (s.p && was && was.at && was.at !== s.p && performance.now() - brought > 4000) post("note", { text: `${p.name} went to ${s.p === "cabin" ? "the cabins" : s.p === "boardwalk" || s.p === "warehouse" ? "the " + ROOM_NAMES[s.p] : ROOM_NAMES[s.p]}` });
+      });
+      Object.keys(peopleNow).forEach((id) => { if (!next[id] && started) post("gone", { id }); });
+      peopleNow = next;
+    }
     async function sync() {
       if (closed || syncing) return;
-      syncing = true;
-      const sent = performance.now();
+      syncing = true; again = false; lastAt = performance.now();
+      const sent = lastAt;
+      if (!batch && out.length) batch = { b: ++batchN, out: out.splice(0, 40) }; // kept until Tower has it, so nothing gets lost or counts twice
       try {
-        const a = cur();
-        meNow = a ? Object.assign({ x: 0, z: 0, yaw: 0, sit: -1 }, a.me()) : { x: 0, z: 0, yaw: 0, sit: -1 };
-        const act = myActUntil > sent ? myAct : "";
-        const me = Object.assign({}, meNow, { place, style: look.style, color: topColor(), act: act || meNow.act || "" });
-        const d = await api("POST", code + "/sync", { me, chat_since: chatN, pop_since: popN, pool_since: 0, looks: looksKnown });
+        const a = started && cur();
+        meNow = a ? a.me() : {};
+        const d = await api("POST", code + "/sync", { cid, s: started && state ? Object.assign({}, state, { p: place }) : { p: "" }, scr: meNow.scr || "", sit: meNow.sit ? 1 : 0, got: gotN, ...(batch || {}), chat_since: chatN, looks: looksKnown });
         if (closed) return;
-        fails = 0;
+        fails = 0; batch = null;
         const rtt = performance.now() - sent;
-        skew = d.now ? d.now - (Date.now() - rtt / 2) / 1000 : 0;
-        hostNow = d.host; first.host_name = d.host_name;
-        if (d.popcorn != null) popcornOn = d.popcorn; if (d.pause_lock != null) pauseLock = d.pause_lock;
-        // the host brought everyone somewhere
-        if (d.room !== lastRoom || (d.room_n || 0) !== roomN) { const first1 = roomN < 0; lastRoom = d.room; roomN = d.room_n || 0; if (!first1 && d.room !== place) go(d.room, `${first.host_name} brought everyone to the ${ROOM_NAMES[d.room]}.`); }
-        const fresh = chatN ? d.chat : d.chat.slice(-3);
-        fresh.forEach((c) => { addChat(c.name, c.color, c.text); if (a && a.hear && chatN && c.uid) a.hear(c.uid, c.text); });
-        chatN = d.chat_n;
-        // people in the same place as me
+        skew = d.now - (Date.now() - rtt / 2) / 1000;
+        hostNow = d.host; first.host_name = d.host_name; popcornOn = d.popcorn; pauseLock = d.pause_lock;
         Object.entries(d.looks || {}).forEach(([id, q]) => { looksKnown[id] = q.n; looksOf[id] = q.look; });
-        peopleNow = {}; others = {};
-        (d.people || []).forEach((p) => { others[p.id] = p.name; peopleNow[p.id] = { id: p.id, name: p.name, color: p.color, x: p.x, z: p.z, h: p.h || 0, yaw: p.yaw, cr: p.cr, act: p.act, sit: p.sit, ride: p.ride, hold: p.hold, look: looksOf[p.id] || null, ready: readyFor(p.id) }; });
-        if (a && FR[place].ready) a.setPeople(people());
-        if (d.game) gotGame(d.game);
-        if (d.places) placesNow = d.places;
-        if (d.screens) { gotScreens(d.screens, rtt); pushScreens(); }
-        // popcorn other people threw in here
-        (d.pop || []).forEach((q) => { const c = apiOf(place); if (c && c.throwFrom) c.throwFrom(q.from, q.dir); });
-        if (d.pop_n != null) popN = d.pop_n;
-        if (posters && !postersSent) { const c = apiOf("cinema"); if (c && c.setPosters) { c.setPosters(posters); postersSent = true; } }
+        if (d.room_n !== roomN) brought = performance.now(); // everybody moves at once: no "went to" line for each
+        gotPeople(d.people || []);
+        d.chat.forEach((c) => { chatKept.push(c); if (chatKept.length > 40) chatKept.shift(); if (started) post(c.uid ? "say" : "note", c.uid ? { id: c.uid, n: c.name, text: c.text } : { text: c.text }); });
+        chatN = d.chat_n;
+        d.g.forEach((m) => { if (m.n <= gotN) return; gotN = m.n; if (started) post("g", m); });
+        gotScreens(d.screens, rtt, true); pushScreens();
+        if (d.room_n !== roomN) { roomN = d.room_n; if (d.room !== place) { if (started) { B.closeAll(); go(d.room, "", `${first.host_name} brought everyone here.`); } else if (FR[d.room] && FR[d.room].ready) { place = d.room; showPlace(); } } }
       } catch (e) {
         if (closed) return;
-        if (e.status === 404 || e.status === 403) { closed = true; showGone(B.say(e)); }
+        if ([403, 404, 409].includes(e.status)) { closed = true; showGone(B.say(e)); }
         else if (++fails === 5) toast("Lost touch with Tower. Trying again…");
-      } finally { syncing = false; }
+      } finally {
+        syncing = false;
+        if (!closed) { const quick = state && state.tb && state.tb.n && state.tb.n.length > 1; clearTimeout(timer); timer = setTimeout(sync, Math.max(again || out.length ? 10 : 30, (fails ? 1500 : quick ? (state.tb.n.length < 3 ? 45 : 65) : 120) - (performance.now() - sent))); }
+      }
     }
-    const syncTimer = setInterval(sync, 120);
     const showGone = (why) => {
-      $("#lbStart").hidden = false;
+      const a = cur(); if (a && started) a.sleep();
+      $("#lbStart").hidden = false; $$(".lb-load,.lb-keys,.lb-small").forEach((el) => { el.hidden = true; }); $("#lbNow").hidden = true; $("#lbBack").hidden = true; $("#lbLoadText").textContent = "";
       $("#lbStartTitle").textContent = why || "This lobby has closed.";
       $("#lbEnter").disabled = false; $("#lbEnter").textContent = "Back to the Lobby page"; $("#lbEnter").onclick = () => B.go("#/lobby");
-      letGo(); unload();
+      unload();
     };
 
-    showPlace();
+    loadNext();
     gotScreens(first.screens || {}, 0);
     sync();
 
     B.onLeave(() => {
-      closed = true;
-      [syncTimer, progressTimer, stepTimer, gameTimer, loadTimer].forEach(clearInterval);
+      const a = cur(); if (a && started && !closed) a.sleep();
+      saveAll(); closed = true;
+      [progressTimer, stepTimer, loadTimer].forEach(clearInterval); clearTimeout(timer);
       cleanups.forEach((f) => f());
-      letGo(); unload();
+      unload(); B.closeAll();
       PLACES.forEach((k) => { if (FR[k]) FR[k].el.remove(); });
-      delete window.GF_CINEMA_HOST; delete window.GF_LOUNGE_HOST; delete window.GF_BOARDWALK_HOST; delete window.GF_ARCADE_HOST; delete window.GF_BOWL_HOST; delete window.GF_SKATE_HOST; delete window.GF_WAREHOUSE_HOST;
+      delete window.GF_LOBBY_HOST;
       if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
-      api("POST", code + "/leave").catch(() => {});
+      api("POST", code + "/leave", { cid }).catch(() => {});
     });
   }
 })();
