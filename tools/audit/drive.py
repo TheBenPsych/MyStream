@@ -1211,25 +1211,27 @@ def screen_colours(across=8, down=5):
 def fish_tank():
     """The fish tank screensaver draws with the graphics chip, which only a running device can check.
     Starts from the open Settings page. It is looked at twice: inside the app, and as Android's own screensaver"""
-    if press(r"^Screensaver settings$", timeout=8):
-        if MODE == "tv":
-            started = tv_focus_down_to(r"^Start screensaver$", presses=15)
-        else:
-            button = find_scrolling(r"^Start screensaver$")
-            started = button is not None
-            if started:
-                tap(button)
-        if started:
+    if MODE == "tv":  # inside the app the screensaver only exists on a TV
+        opened = tv_focus_down_to(r"^Screensaver settings$", presses=15)
+        time.sleep(2)
+        shot("screensaver settings")
+        if opened and tv_focus_down_to(r"^Start screensaver$", presses=25):
             watch_tank("in the app")
             key("BACK", wait=2)
             check_crash("leaving the fish tank")
         else:
-            log("fish tank: could not find Start screensaver")
+            shot("no Start screensaver")
+            log(f"fish tank: could not press Start screensaver (its settings opened: {opened})")
     before = sh("settings get secure screensaver_components").strip()
     sh(f"settings put secure screensaver_components {PKG}/com.github.damontecres.wholphin.WholphinDreamService")
     sh("settings put secure screensaver_enabled 1")
     # Newer Androids only let the root user start it like this; older ones have a hidden page for it
     said = sh("su 0 cmd dreams start-dreaming 2>&1").strip()
+    if "not found" in said:
+        said = adb("root").strip()
+        time.sleep(4)
+        reconnect()
+        said += " " + sh("cmd dreams start-dreaming 2>&1").strip()
     if said:
         log(f"starting Android's screensaver: {said[:200]}")
         sh("am start -n com.android.systemui/.Somnambulator")
