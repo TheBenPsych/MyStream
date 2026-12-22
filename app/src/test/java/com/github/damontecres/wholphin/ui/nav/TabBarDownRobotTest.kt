@@ -127,6 +127,9 @@ class TabBarDownRobotTest {
     fun moviesShowsAnimeMusicBooksLiveTvTabs_otherTheme() = doorTabs(SlateLook, wholePageOneBox = true)
 
     @Test
+    fun filtersInsideAll_calm() = allFilters(CalmLook)
+
+    @Test
     fun requestsTabsAndSearchLine_calm() = requests(CalmLook, wholePageOneBox = false)
 
     @Test
@@ -199,6 +202,18 @@ class TabBarDownRobotTest {
             val sections = remember { doorSections(BenflixDoor.MOVIES, easy = false) }
             DoorFrame(state, sections, tabs = true, tabsInHeader = true) { inner ->
                 FakeRowsPage(inner, top = LocalTopBarOverlap.current, wholePageOneBox = wholePageOneBox)
+            }
+        }
+    }
+
+    /** New UI 4: inside All the line of filters sits between the tabs and the page, and Down and Up pass through it */
+    private fun allFilters(look: ThemeLook) {
+        GlowfinTheme.look = look
+        walk("Movies filters inside All") {
+            val state = remember { DoorFrameState(BenflixDoor.MOVIES, "all", jumps = false) }
+            val sections = remember { doorSections(BenflixDoor.MOVIES, easy = false) }
+            DoorFrame(state, sections, tabs = true, tabsInHeader = true) { inner ->
+                FakeRowsPage(inner, top = LocalTopBarOverlap.current, wholePageOneBox = false)
             }
         }
     }

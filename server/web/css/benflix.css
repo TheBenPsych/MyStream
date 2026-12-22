@@ -5037,3 +5037,14 @@ html.calm:not(.kids) .oppanel { background: linear-gradient(180deg, transparent 
     -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.8) 45%, rgba(0,0,0,.25) 100%), linear-gradient(90deg, transparent 80px, #000 420px); mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.8) 45%, rgba(0,0,0,.25) 100%), linear-gradient(90deg, transparent 80px, #000 420px);
   }
 }
+
+/* ---------- New UI 4 (Ben 2026-12-21): one layout everywhere ---------- */
+/* Movies, Shows, Anime, Music, Books and Games: the tabs For you | All | My List, and inside All one line of filters
+   (Collections, Genres, Famous lists...). The filter you're on has a lighter box, the one you point at is white. */
+.pfilters { display: flex; gap: 8px; padding: 8px var(--gutter) 10px; overflow-x: auto; scrollbar-width: none; position: relative; z-index: 3; }
+.pfilters::-webkit-scrollbar { display: none; }
+.pfilters a { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: var(--r-c); background: var(--deep); color: var(--ink2); font-size: var(--fs-2); text-decoration: none; white-space: nowrap; }
+.pfilters a.on { background: var(--raise); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
+.pfilters a:focus-visible { background: #fff; color: #101010; outline: 0; box-shadow: none; }
+@media (hover: hover) { .pfilters a:hover { background: #fff; color: #101010; box-shadow: none; } }
+@media (hover: none), (max-width: 900px) { .pfilters a { height: 44px; } }

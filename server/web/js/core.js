@@ -1175,9 +1175,11 @@ B.top = (place, color, opts) => {
 // Every page calls this once its top is drawn. Full check 2J (Ben 2026-12-21): when the tabs don't all fit (phones), the
 // line slides so the tab you're on is in view (My List was off the side).
 B.wireTop = () => {
-  const line = $("#page > .ptabs"), on = line && $("a.on", line);
-  if (!on || line.scrollWidth <= line.clientWidth) return;
-  line.scrollLeft += on.getBoundingClientRect().left - line.getBoundingClientRect().left - (line.clientWidth - on.offsetWidth) / 2;
+  $$("#page > .ptabs, #page > .pfilters").forEach((line) => {
+    const on = $("a.on", line);
+    if (!on || line.scrollWidth <= line.clientWidth) return;
+    line.scrollLeft += on.getBoundingClientRect().left - line.getBoundingClientRect().left - (line.clientWidth - on.offsetWidth) / 2;
+  });
 };
 setInterval(() => {
   const c = $("#clock"); if (!c) return;
@@ -1904,44 +1906,60 @@ B.t10num = (n) => {
 };
 B.top10 = (items) => items.slice(0, 10).map((it, i) => `<div class="top10">${B.t10num(i + 1)}${B.posterCard(it)}</div>`);
 
-// Glowfin (ui-7): the word tabs along the top of every page (Movies, Shows, Anime, Live TV, Music, Games, Books) (the same places as the TV and phones)
+// Glowfin (ui-7): the word tabs along the top of every page (the same places as the TV and phones).
+// New UI 4 (Ben 2026-12-21): Movies, Shows, Anime, Music, Books and Games all have the same three tabs, For you | All |
+// My List. The places marked true (every movie, Collections, Genres...) are a line of filters inside the All tab.
 B.PAGE_TABS = {
-  movies: [["For you", "#/movies"], ["All movies", "#/grid/movies?anime=hide&title=All%20movies"], ["Collections", "#/grid/movies?type=BoxSet&title=Collections"], ["Genres", "#/browse/movies/genres"], ["Famous lists", "#/famous/movies"], ["My List", "#/grid/movies?mine=1&title=My%20List"]],
-  shows: [["For you", "#/shows"], ["All shows", "#/grid/shows?anime=hide&title=All%20shows"], ["Genres", "#/browse/shows/genres"], ["Famous lists", "#/famous/shows"], ["My List", "#/grid/shows?mine=1&title=My%20List"]],
-  anime: [["For you", "#/anime"], ["Shows", "#/grid/shows?anime=only&title=Anime%20shows"], ["Movies", "#/grid/movies?anime=only&title=Anime%20movies"], ["Genres and tags", "#/browse/anime/genres"]],
-  // Glowfin Music (M1)
-  music: [["For you", "#/music"], ["Albums", "#/mlibrary?c=albums"], ["Artists", "#/mlibrary?c=artists"], ["Playlists", "#/mlibrary?c=playlists"], ["Songs", "#/songs"]],
-  // Glowfin Books (B1)
-  books: [["For you", "#/books"], ["Books", "#/books?p=book"], ["Audiobooks", "#/books?p=audiobook"], ["Manga", "#/books?p=manga"], ["Series", "#/books?p=series"], ["Want to read", "#/books?p=want"]],
+  movies: [["For you", "#/movies"], ["All movies", "#/grid/movies?anime=hide&title=All%20movies", true], ["Collections", "#/grid/movies?type=BoxSet&title=Collections", true], ["Genres", "#/browse/movies/genres", true], ["Famous lists", "#/famous/movies", true], ["My List", "#/grid/movies?mine=1&title=My%20List"]],
+  shows: [["For you", "#/shows"], ["All shows", "#/grid/shows?anime=hide&title=All%20shows", true], ["Genres", "#/browse/shows/genres", true], ["Famous lists", "#/famous/shows", true], ["My List", "#/grid/shows?mine=1&title=My%20List"]],
+  anime: [["For you", "#/anime"], ["Shows", "#/grid/shows?anime=only&title=Anime%20shows", true], ["Movies", "#/grid/movies?anime=only&title=Anime%20movies", true], ["Genres and tags", "#/browse/anime/genres", true], ["My List", "#/grid/shows?mine=1&anime=only&title=My%20List"]],
+  // Glowfin Music (M1); My List = your liked songs
+  music: [["For you", "#/music"], ["Albums", "#/mlibrary?c=albums", true], ["Artists", "#/mlibrary?c=artists", true], ["Playlists", "#/mlibrary?c=playlists", true], ["Songs", "#/songs", true], ["My List", "#/liked"]],
+  // Glowfin Books (B1); My List = the books marked Want to read
+  books: [["For you", "#/books"], ["Books", "#/books?p=book", true], ["Audiobooks", "#/books?p=audiobook", true], ["Manga", "#/books?p=manga", true], ["Series", "#/books?p=series", true], ["My List", "#/books?p=want"]],
   // Ben 2026-11-18: Live TV has tabs too (no slide-out menu any more)
   live: [["Guide", "#/live"], ["Favourites", "#/live?v=fav"], ["Recently watched", "#/live?v=recent"]],
-  // Glowfin Games (G1)
-  games: [["For you", "#/games"], ["Ember Road", "#/games?p=ember"], ["Movie games", "#/games?p=movie"], ["Consoles", "#/games?p=consoles"], ["Party", "#/games?p=party"], ["Table", "#/games?p=table"], ["Scores", "#/games?p=scores"]],
+  // Glowfin Games (G1); My List = the console games with a heart
+  games: [["For you", "#/games"], ["Ember Road", "#/games?p=ember", true], ["Movie games", "#/games?p=movie", true], ["Consoles", "#/games?p=consoles", true], ["Party", "#/games?p=party", true], ["Table", "#/games?p=table", true], ["Scores", "#/games?p=scores", true], ["My List", "#/games?p=mine"]],
 };
-// Which page's tabs a link belongs to, and which tab is on
+// Which page's tabs a link belongs to, and which place is on
 B.tabsFor = (hash) => {
   hash = hash || location.hash;
-  for (const page of ["anime", "movies", "shows", "music", "books", "games", "live"]) {
-    const list = B.PAGE_TABS[page];
-    const on = list.findIndex(([, link]) => hash === link || (link !== "#/" + page && hash.split("&")[0] === link.split("&")[0]));
-    if (on >= 0) return { page, on };
+  const pages = Object.keys(B.PAGE_TABS);
+  const at = (page, label) => ({ page, on: B.PAGE_TABS[page].findIndex(([l]) => l === label) });
+  const find = (test) => {
+    for (const page of pages) {
+      const on = B.PAGE_TABS[page].findIndex(([, link]) => test(link, page));
+      if (on >= 0) return { page, on };
+    }
+    return null;
+  };
+  const same = find((link) => hash === link);
+  if (same) return same;
+  const grid = hash.match(/^#\/(?:grid|browse)\/(movies|shows|anime)/);
+  if (grid) {
+    const has = (x) => hash.includes(x);
+    if (grid[1] === "anime") return at("anime", "Genres and tags");
+    if (has("anime=only")) return at("anime", has("mine=1") ? "My List" : grid[1] === "movies" ? "Movies" : "Shows");
+    return at(grid[1], has("mine=1") ? "My List" : /genre/.test(hash) ? "Genres" : has("BoxSet") ? "Collections" : grid[1] === "movies" ? "All movies" : "All shows");
   }
-  if (/^#\/books(\?|$)/.test(hash)) return { page: "books", on: 0 };
-  if (/^#\/console\//.test(hash)) return { page: "games", on: B.PAGE_TABS.games.findIndex(([l]) => l === "Consoles") };
-  if (/^#\/games(\?|$)/.test(hash)) return { page: "games", on: 0 };
-  if (/^#\/grid\/(movies|shows)\?(.*&)?anime=only/.test(hash)) return { page: "anime", on: /movies/.test(hash) ? 2 : 1 };
-  if (/^#\/browse\/anime/.test(hash)) return { page: "anime", on: 3 };
-  const m = hash.match(/^#\/(?:grid|browse)\/(movies|shows)/);
-  if (m) return { page: m[1], on: /genre/.test(hash) ? (m[1] === "movies" ? 3 : 2) : /mine=1/.test(hash) ? (m[1] === "movies" ? 5 : 4) : /BoxSet/.test(hash) ? 2 : 1 };
-  return null;
+  if (/^#\/console\//.test(hash)) return at("games", "Consoles");
+  const own = hash.match(/^#\/(books|games)(\?|$)/);
+  return find((link, page) => link !== "#/" + page && hash.split("&")[0] === link) || (own ? { page: own[1], on: 0 } : null);
 };
+const lastFilter = {}; // the filter you last had open on each page: All opens on it again
 B.pageTabs = (hash) => {
   const t = B.tabsFor(hash);
   if (!t) return "";
-  const kids = B.me && B.me.kids;
+  const kids = B.me && B.me.kids, now = B.PAGE_TABS[t.page][t.on];
   const list = B.PAGE_TABS[t.page].filter(([label]) => !(kids && (label === "Collections" || label === "Manga" || label === "Famous lists")));
-  const short = (l) => (l.startsWith("All ") ? "All" : l.startsWith("Genres") ? "Genres" : l === "Recently watched" ? "Recent" : l);
-  return `<nav class="ptabs" aria-label="${esc(t.page)} places">${list.map(([label, link]) => `<a class="${B.PAGE_TABS[t.page][t.on] && B.PAGE_TABS[t.page][t.on][0] === label ? "on" : ""}" href="${esc(link)}"><span class="lg">${esc(label)}</span><span class="sm">${esc(short(label))}</span></a>`).join("")}</nav>`;
+  const filters = list.filter((x) => x[2]), tabs = list.filter((x) => !x[2]);
+  if (now[2]) lastFilter[t.page] = now[0];
+  if (filters.length) tabs.splice(1, 0, ["All", (filters.find((x) => x[0] === lastFilter[t.page]) || filters[0])[1], true]);
+  const link = (x, on, words) => `<a class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} href="${esc(x[1])}">${words}</a>`;
+  const short = (l) => (l === "Recently watched" ? "Recent" : l);
+  return `<nav class="ptabs" aria-label="${esc(t.page)} places">${tabs.map((x) => link(x, x[2] ? now[2] : x === now, `<span class="lg">${esc(x[0])}</span><span class="sm">${esc(short(x[0]))}</span>`)).join("")}</nav>`
+    + (now[2] ? `<nav class="pfilters" aria-label="What to show">${filters.map((x) => link(x, x === now, esc(x[0]))).join("")}</nav>` : "");
 };
 // Glowfin (Idea Box 27, Ben 2026-11-22): every score's number sits in a box in its site's own colour
 // (IMDb yellow, Rotten Tomatoes red, Metacritic green, AniList light blue, MyAnimeList dark blue, user scores grey)

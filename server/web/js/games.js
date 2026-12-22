@@ -165,7 +165,7 @@ const saveFav = (id, on) => {
 // Glowfin G1 (Ben's pick, Nov 2026): the same word tabs as Movies and Music: For you | Consoles | Movie games |
 // Party | Scores. For you = the top area (the game you're on and what it works with), then Continue playing,
 // Movie puzzles, Favourites and Arcade. Each other tab holds one kind of game.
-const GAME_PLACES = ["home", "ember", "movie", "consoles", "party", "table", "scores"];
+const GAME_PLACES = ["home", "ember", "movie", "consoles", "party", "table", "scores", "mine"];
 const worksWith = (remote) => `<span class="gw-chips">${[remote ? "Remote" : "", "Controller", "Phone"].filter(Boolean).map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>`;
 const describeGame = (g, kick) => `<div class="kick">${esc(kick || [g.console, g.year || ""].filter(Boolean).join(" · "))}</div><div class="t">${esc(g.name)}</div><div class="ov">Plays in your browser. Use the keyboard or a controller.</div>${worksWith(false)}`;
 
@@ -261,17 +261,23 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     rows.innerHTML = B.row(`Games matching “${B.q("q")}”`, all.filter((g) => g.name.toLowerCase().includes(text)).slice(0, 60).map((g) => gameCard(g))) || `<div class="wrap empty">No games match that.</div>`;
     return;
   }
+  // New UI 4: My List = the console games with a heart, as a wall
+  if (place === "mine") {
+    rows.innerHTML = fav.length ? `<div class="wrap"><div class="grid">${fav.map((g) => gameCard(g)).join("")}</div></div>`
+      : `<div class="wrap empty">Nothing on your list yet. Open a console game and press its heart.</div>`;
+    return;
+  }
   if (home) {
     const own = B.bgRows ? await B.bgRows(["puzzles"]).catch(() => "") : "";
     if (!B.alive(nav)) return;
     rows.innerHTML = [
-      B.row("Continue playing", cont.map((g) => gameCard(g, "Continue playing"))),
+      B.row("Keep playing", cont.map((g) => gameCard(g, "Keep playing"))),
       own,
       B.row("Favourites", fav.map((g) => gameCard(g))),
     ].join("");
     if (B.bgWire) B.bgWire(rows, $("#gInfo"));
     const first = cont[0] || fav[0];
-    if (first) { $("#gInfo").innerHTML = describeGame(first, "Continue playing · " + first.console); setGameCover(cover(first)); }
+    if (first) { $("#gInfo").innerHTML = describeGame(first, "Keep playing · " + first.console); setGameCover(cover(first)); }
     else { const f = $("#rows .poster img, #rows [data-bg] img"); if (f) setGameCover(f.currentSrc || f.src); }
   } else {
     const arcade = consoles.filter((c) => EJS_CORES[c.slug] === "arcade").flatMap((c) => c.games);

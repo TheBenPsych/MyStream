@@ -182,7 +182,7 @@
     // Left off the edge of a page opens the side menu on the page you're in, not on whatever icon is level with you
     if (best && best.closest(".brail") && !from.closest(".brail")) best = $(".brail .rl-i.on") || best;
     // V14 (Ben 2026-12-14): coming into a line of tabs from the page lands on the tab you're on, not whichever is above
-    const tabLine = best && !horiz && best.closest(".ptabs, .tabs, .tp-tabs, [role='tablist']");
+    const tabLine = best && !horiz && best.closest(".ptabs, .pfilters, .tabs, .tp-tabs, [role='tablist']");
     if (tabLine && !tabLine.contains(from)) {
       const onTab = $$("a.on, button.on, .on, [aria-selected='true'], [aria-current='page']", tabLine).find((x) => x.matches(FOCUSABLE) && visible(x));
       if (onTab) best = onTab;

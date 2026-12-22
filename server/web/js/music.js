@@ -231,7 +231,7 @@
   M.spreadShuffle = spread;
   M.playList = (songs, start, shuffle, title, place, picked) => {
     gen++;
-    // Music redesign 3: what you played from goes to the top of Jump back in and Recently played (on every screen)
+    // Music redesign 3: what you played from goes to the top of Keep listening and Recently played (on every screen)
     if (place && place.kind) B.musicPlayed(place);
     songs = (songs || []).filter((s) => s.Type === "Audio");
     if (!songs.length) return;
@@ -1356,7 +1356,7 @@
     return { byId, byKey };
   };
   const hrefOf = (p) => ({ album: `#/album/${p.id}`, playlist: `#/playlist/${p.id}`, artist: `#/artist/${p.id}`, mix: `#/mix/${enc(p.id)}`, liked: "#/liked", songs: "#/songs" }[p.kind] || "#/music");
-  // A card for a place you played (Jump back in): null when it's gone (an old mix, a deleted playlist)
+  // A card for a place you played (Keep listening): null when it's gone (an old mix, a deleted playlist)
   const placeCard = (p, r, liked) => {
     if (p.kind === "mix") return r.byKey[p.id] ? mixCard(r.byKey[p.id]) : null;
     if (p.kind === "liked") return likedCard(liked);
@@ -1493,10 +1493,11 @@
       season.concat(mixes).forEach((x) => { r.byKey[x.key] = x; });
       const jump = recents.map((p) => placeCard(p, r, liked)).filter(Boolean).slice(0, 20);
       const rows = [];
+      // New UI 4: every page opens on what you were in the middle of
+      if (jump.length >= 2) rows.push(B.row("Keep listening", jump));
       if (mixes.length) rows.push(B.row("Made for you", mixes.map(mixCard)));
       else if (waiting) rows.push(`<div class="sk" aria-busy="true" aria-label="Loading"><div class="sk-row"><i class="sk-h"></i><div class="sk-line">${"<i class=\"sk-p\"></i>".repeat(12)}</div></div></div>`);
       rows.push(B.row("Your playlists", [likedCard(liked)].concat(pls.map(playlistCard), [askTile()], B.me.admin ? [importTile()] : [])));
-      if (jump.length >= 2) rows.push(B.row("Jump back in", jump));
       rows.push(themeRow(themes, "season"));
       // Find new music (Ben's picks B3, B4, D5, D1): lists of songs not on Glowfin yet, with previews and Ask for it
       rows.push(themeRow(themes, "find"));

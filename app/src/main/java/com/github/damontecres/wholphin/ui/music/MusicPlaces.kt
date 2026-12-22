@@ -40,6 +40,9 @@ const val MUSIC_ARTISTS = "artists"
 const val MUSIC_PLAYLISTS = "playlists"
 const val MUSIC_SONGS = "songs"
 
+/** New UI 4: My List in Music is your liked songs */
+const val MUSIC_MY_LIST = "mylist"
+
 /** The teal Requests colour, for Ask for music */
 val MusicAskColor = Color(0xFF4FD1C5)
 

@@ -257,14 +257,15 @@ fun GamesPage(
         remember(library) {
             buildList {
                 add(DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME))
-                // Ben 2026-11-22: Ember Road moves up as its own tab, right after For you
-                add(DoorSection(TAB_EMBER, "Ember Road", BenflixIcon.PAD))
-                add(DoorSection(TAB_MOVIE, "Movie games", BenflixIcon.FILM))
-                if (library != LibraryState.Hidden) add(DoorSection(TAB_CONSOLES, "Consoles", BenflixIcon.PAD))
-                add(DoorSection(TAB_PARTY, "Party", BenflixIcon.PHONE))
+                // New UI 4 (Ben 2026-12-21): For you, All and My List like every page; the rest are filters inside All
+                add(DoorSection(TAB_EMBER, "Ember Road", BenflixIcon.PAD, inAll = true))
+                add(DoorSection(TAB_MOVIE, "Movie games", BenflixIcon.FILM, inAll = true))
+                if (library != LibraryState.Hidden) add(DoorSection(TAB_CONSOLES, "Consoles", BenflixIcon.PAD, inAll = true))
+                add(DoorSection(TAB_PARTY, "Party", BenflixIcon.PHONE, inAll = true))
                 // Ben 2026-11-28: board, card and dice games for the living room
-                add(DoorSection(TAB_TABLE, "Table", BenflixIcon.DICE))
-                add(DoorSection(TAB_SCORES, "Scores", BenflixIcon.STATS))
+                add(DoorSection(TAB_TABLE, "Table", BenflixIcon.DICE, inAll = true))
+                add(DoorSection(TAB_SCORES, "Scores", BenflixIcon.STATS, inAll = true))
+                add(DoorSection(TAB_MINE, "My List", BenflixIcon.HEART))
             }
         }
     // A game picked in Search opens its page as soon as the game list is here
@@ -488,7 +489,7 @@ fun GamesPage(
                             // Glowfin new look (Ben 2026-11-22): phones have no big card at the top either, the rows
                             // start right under the tabs
                             if (forYou && recent.isEmpty() && waitingRecent) {
-                                RowName("Continue playing", isTv)
+                                RowName("Keep playing", isTv)
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
                                     modifier =
@@ -505,7 +506,7 @@ fun GamesPage(
                             if (rowRecent.isNotEmpty()) {
                                 // TV: the row name comes into view with the row
                                 Column(verticalArrangement = Arrangement.spacedBy(rowNameGap), modifier = Modifier.scrollAsOneBlock()) {
-                                    RowName("Continue playing", isTv)
+                                    RowName("Keep playing", isTv)
                                     LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
                                         contentPadding = PaddingValues(vertical = rowPad, horizontal = 8.dp),
@@ -810,6 +811,20 @@ fun GamesPage(
                                             subtitle = "After adding games in RomM",
                                             onClick = { viewModel.reload() },
                                         )
+                                    }
+                                }
+                            }
+                            // New UI 4: My List is the games you gave a heart
+                            if (tab == TAB_MINE) {
+                                if (favRefs.isEmpty()) {
+                                    InfoText("Nothing on your list yet. Open a console game and press Favourite it.")
+                                } else {
+                                    androidx.compose.foundation.layout.FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = rowPad),
+                                    ) {
+                                        favRefs.forEach { Card(it, nameUnder = namesUnder) }
                                     }
                                 }
                             }
@@ -1129,6 +1144,7 @@ private const val TAB_MOVIE = "movie"
 private const val TAB_PARTY = "party"
 private const val TAB_TABLE = "table"
 private const val TAB_SCORES = "scores"
+private const val TAB_MINE = "mylist"
 
 /** A row's name in the Glowfin look (the same as Music and Books rows) */
 @Composable

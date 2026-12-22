@@ -232,11 +232,12 @@ fun MusicDoorPage(
         return
     }
 
-    // For you (M1): Made for you, Your playlists, then the rest (Artists has its own tab now)
+    // For you (M1): Keep listening, Made for you, Your playlists, then the rest (Artists has its own tab now)
     val rows =
         remember(state.rows, viewModel.isAdmin) {
             val kept = state.rows.filter { it.key != "artists" }
-            val order = listOf("mixes", "playlists")
+            // New UI 4: every page starts with what you were in the middle of
+            val order = listOf("jump", "mixes", "playlists")
             val sorted = kept.sortedBy { r -> order.indexOf(r.key).let { if (it < 0) order.size else it } }
             sorted.map { r ->
                 if (r.key == "playlists") {
@@ -464,14 +465,18 @@ private const val FOCUS_SETTLE_MS = 80L
 /** The Import tile at the end of Your playlists (Ben only): opens Import a playlist on Ask for music */
 private const val IMPORT_KIND = "import"
 
-/** Glowfin (M1): the Music tabs, the same everywhere (TV, phones, the browser) */
+/**
+ * Glowfin (M1): the Music tabs, the same everywhere (TV, phones, the browser). New UI 4 (Ben 2026-12-21): For you, All
+ * and My List like every page; Albums, Artists, Playlists and Songs are filters inside All. My List is your liked songs.
+ */
 private fun musicSections(): List<DoorSection> =
     listOf(
         DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME),
-        DoorSection(MUSIC_ALBUMS, "Albums", BenflixIcon.NOTE),
-        DoorSection(MUSIC_ARTISTS, "Artists", BenflixIcon.PERSON),
-        DoorSection(MUSIC_PLAYLISTS, "Playlists", BenflixIcon.LIST),
-        DoorSection(MUSIC_SONGS, "Songs", BenflixIcon.HEADPHONES),
+        DoorSection(MUSIC_ALBUMS, "Albums", BenflixIcon.NOTE, inAll = true),
+        DoorSection(MUSIC_ARTISTS, "Artists", BenflixIcon.PERSON, inAll = true),
+        DoorSection(MUSIC_PLAYLISTS, "Playlists", BenflixIcon.LIST, inAll = true),
+        DoorSection(MUSIC_SONGS, "Songs", BenflixIcon.HEADPHONES, inAll = true),
+        DoorSection(MUSIC_MY_LIST, "My List", BenflixIcon.HEART),
     )
 
 /** A tab other than For you: Albums, Artists, Playlists (Your library) or Songs (every song, A to Z) */
@@ -483,6 +488,16 @@ private fun MusicSectionPage(
     modifier: Modifier,
 ) {
     when (key) {
+        MUSIC_MY_LIST -> {
+            MusicCollectionPage(
+                kind = CollectionKind.LIKED,
+                id = null,
+                title = "Liked songs",
+                preferences = preferences,
+                modifier = modifier,
+            )
+        }
+
         MUSIC_SONGS -> {
             MusicCollectionPage(
                 kind = CollectionKind.SONGS,

@@ -479,7 +479,7 @@ class MusicDoorViewModel
                     val rows = st.rows.filter { it.key != "jump" }.toMutableList()
                     if (jump.size >= 2) {
                         val at = rows.indexOfFirst { it.key == "mixes" }.let { if (it >= 0) it + 1 else 0 }
-                        rows.add(at, MusicRow("jump", "Jump back in", jump))
+                        rows.add(at, MusicRow("jump", "Keep listening", jump))
                     }
                     st.copy(
                         rows = rows,

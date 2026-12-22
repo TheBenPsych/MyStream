@@ -656,7 +656,9 @@ const SORTS = {
 };
 B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   const doorKey = m[1], door = DOORS[doorKey];
-  const type = B.q("type") || (doorKey === "movies" ? "Movie" : "Series");
+  // New UI 4: Anime's My List holds shows and movies together
+  const animeList = B.q("mine") === "1" && B.q("anime") === "only";
+  const type = B.q("type") || (animeList ? "Series,Movie" : doorKey === "movies" ? "Movie" : "Series");
   const title = B.q("title") || (doorKey === "movies" ? "All movies" : "All shows");
   const saved = B.webSettings()["grid-" + doorKey] || {};
   const st = {
@@ -687,7 +689,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   // Polish round 4 L5 (Ben 2026-12-15): when the lit tab already says this page's name ("All movies"), the big name
   // under it goes, so the page stops saying it three times and the filters sit right under the tabs. (tabH() only
   // caught a tab whose link was this exact address, and the All movies tab carries extra words in its link.)
-  const litTab = $("#page > .ptabs a.on .lg"), bigName = $("#page > .wrap > .h1");
+  const litTab = $("#page > .pfilters a.on") || $("#page > .ptabs a.on .lg"), bigName = $("#page > .wrap > .h1");
   if (bigName && ((litTab && litTab.textContent.trim().toLowerCase() === title.toLowerCase()) || place.toLowerCase() === title.toLowerCase())) bigName.classList.add("tabh");
   B.wireTop();
   const labels = { all: "Anime: All", only: "Anime only", hide: "Hide anime" };
@@ -705,7 +707,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
 
   // My List also holds titles that aren't on Glowfin yet (2026-11-21): a row on top with where each ask is.
   // When one arrives Tower puts it on the real My List by itself.
-  if (st.mine && type !== "BoxSet" && !B.me.kids) {
+  if (st.mine && !animeList && type !== "BoxSet" && !B.me.kids) {
     B.call("GET", "api/asks/wish").then((w) => {
       const mine = ((w && w.items) || []).filter((x) => x.type === (type === "Movie" ? "movie" : "tv"));
       const bar = $(".gridbar");
@@ -716,7 +718,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
 
   // Everything in the door, once, with which items are anime
   const all = await B.cached(`grid-${doorKey}-${type}-${st.mine}-${st.studio}-${st.tag}`, 300000, async () => {
-    const libs = await B.libs(doorKey);
+    const libs = animeList ? (await B.views()).filter(B.isAnimeLib) : await B.libs(doorKey);
     // Speed batch 14 (14A): no descriptions (the wall never shows one, and they were most of the download), and
     // every library asked at once instead of one after another
     const F = "Genres,ProductionYear,DateCreated,DateLastContentAdded,CommunityRating,CriticRating,RunTimeTicks,OfficialRating,ChildCount,Status,EndDate,SortName";

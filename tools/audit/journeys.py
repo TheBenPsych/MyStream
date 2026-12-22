@@ -249,8 +249,14 @@ def tabs_trip():
                 break
             word = re.sub(r"[^A-Za-z]", "", rx.split("(")[0])
             name = f"{door}-{word}"
+            # Collections, Genres and Anime's Shows are filters inside the All tab (December 2026)
+            if not rx.startswith("^All"):
+                tops = [n for n in d.nodes(d.dump()) if n.get("text") == "All" and 0 < d.bounds(n)[1] < 500]
+                if tops:
+                    d.tap(tops[0])
+                    time.sleep(3)
             # the tab line is at the top; the bottom bar and the side menu say Shows too
-            hits = [n for n in d.nodes(d.dump()) if re.search(rx, n.get("text") or "", re.I) and 0 < d.bounds(n)[1] < 500]
+            hits = [n for n in d.nodes(d.dump()) if re.search(rx, n.get("text") or "", re.I) and 0 < d.bounds(n)[1] < 700]
             if not hits:
                 problem("could not find the tab", name)
                 continue

@@ -54,9 +54,11 @@ import com.github.damontecres.wholphin.ui.theme.lightAmount
  */
 @Composable
 fun DoorTabs(
-    state: DoorFrameState,
+    /** The key of the tab that is open */
+    open: String,
     sections: List<DoorSection>,
     wide: Boolean,
+    onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
     /** Where Down goes: the page under the tabs (the tab bar rule, see [tabLineDown]) */
     down: FocusRequester? = null,
@@ -64,7 +66,7 @@ fun DoorTabs(
     endRoom: Dp = 0.dp,
 ) {
     val picked = remember(sections) { sections.associate { it.key to FocusRequester() } }
-    val on = sections.firstOrNull { it.key == state.section } ?: sections.firstOrNull()
+    val on = sections.firstOrNull { it.key == open } ?: sections.firstOrNull()
     LazyRow(
         // DT2: calm tabs sit a little closer together, so more of them fit before the clock
         horizontalArrangement =
@@ -100,20 +102,83 @@ fun DoorTabs(
         itemsIndexed(sections, key = { _, it -> it.key }) { _, section ->
             DoorTab(
                 label = if (wide) section.label else shortTabName(section.label),
-                selected = section.key == state.section,
+                selected = section.key == open,
                 wide = wide,
-                onClick = {
-                    if (section.key == state.section) {
-                        if (section.key == DOOR_HOME) state.toTop()
-                    } else {
-                        state.pick(section.key)
-                    }
-                },
+                onClick = { onPick(section.key) },
                 modifier = picked[section.key]?.let { Modifier.focusRequester(it) } ?: Modifier,
             )
         }
     }
 }
+
+/**
+ * New UI 4 (Ben 2026-12-21): the filters inside the All tab (All movies, Collections, Genres, Famous lists), one line
+ * of small gray buttons under the tabs, the same on every page. The one you're on is lighter with a thin ring.
+ */
+@Composable
+internal fun DoorFilters(
+    state: DoorFrameState,
+    filters: List<DoorSection>,
+    wide: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val picked = remember(filters) { filters.associate { it.key to FocusRequester() } }
+    val on = picked[state.section] ?: picked.getValue(filters.first().key)
+    val side = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = side),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(FILTER_LINE)
+                .focusRequester(state.filterLine)
+                .tabLineDown(state.content)
+                .focusRestorer(on),
+    ) {
+        itemsIndexed(filters, key = { _, it -> it.key }) { _, section ->
+            val selected = section.key == state.section
+            val shape = BenflixShapes.Pill
+            Surface(
+                onClick = { if (!selected) state.pick(section.key) },
+                shape = ClickableSurfaceDefaults.shape(shape),
+                colors =
+                    ClickableSurfaceDefaults.colors(
+                        containerColor = if (selected) BenflixColors.Raised else BenflixColors.Panel,
+                        contentColor = if (selected) BenflixColors.Text else BenflixColors.Soft,
+                        focusedContainerColor = BenflixColors.FocusFill,
+                        focusedContentColor = BenflixColors.OnFocusFill,
+                        pressedContainerColor = BenflixColors.FocusFill,
+                        pressedContentColor = BenflixColors.OnFocusFill,
+                    ),
+                border =
+                    ClickableSurfaceDefaults.border(
+                        border =
+                            if (selected) {
+                                Border(BorderStroke(1.dp, BenflixColors.Muted), shape = shape)
+                            } else {
+                                Border.None
+                            },
+                        focusedBorder = Border.None,
+                    ),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                modifier = Modifier.focusRequester(picked.getValue(section.key)),
+            ) {
+                Text(
+                    text = section.label,
+                    fontSize = BenflixType.small,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = TAB_PAD, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/** How tall the line of filters is */
+internal val FILTER_LINE = 44.dp
 
 @Composable
 internal fun DoorTab(

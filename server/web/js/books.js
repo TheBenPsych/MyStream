@@ -1,5 +1,5 @@
 /* Glowfin web: Books (ebooks, audiobooks and manga, from Tower's own folders; manga back 2026-11-21, never on Kids).
-   The same tabs as the TV (For you, Books, Audiobooks, Manga, Series, Want to read), book pages, the ebook reader
+   The same tabs as the TV (For you, All with its filters, My List), book pages, the ebook reader
    (js/reader.js, keys: arrows / Page Up / Page Down / Space), the manga page reader (one page, two pages or long
    scroll; arrows or the page edges turn pages), audiobooks in a bar along the bottom (every button:
    Back 15, Pause, Ahead 30, Speed, Sleep, Chapters, volume, Stop), and Requests > Books.
@@ -46,17 +46,17 @@
   };
   const grid = (tiles) => tiles.length ? `<div class="bk-grid">${tiles.map((t) => card(t)).join("")}</div>` : "";
 
-  // ---------- the Books page (Glowfin B1): tabs For you | Books | Audiobooks | Series | Want to read ----------
-  // For you: a top area about the book you're on (its cover fades in on the right), then Keep going (books and
+  // ---------- the Books page (Glowfin B1): tabs For you | All | My List ----------
+  // For you: a top area about the book you're on (its cover fades in on the right), then Keep reading (books and
   // audiobooks together), New for you, the top book lists and the rest. The other tabs are grids with chips.
-  const PLACES = [["home", "For you"], ["book", "Books"], ["audiobook", "Audiobooks"], ["manga", "Manga"], ["series", "Series"], ["want", "Want to read"]];
+  const PLACES = [["home", "For you"], ["book", "Books"], ["audiobook", "Audiobooks"], ["manga", "Manga"], ["series", "Series"], ["want", "My List"]];
   const CHIPS = [["all", "All"], ["not", "Not started"], ["reading", "In progress"], ["done", "Finished"]];
   const SORTS = [["added", "Recently added"], ["name", "A to Z"], ["author", "Author"], ["read", "Last read"]];
   const sortName = (s) => String(s || "").toLowerCase().replace(/^(the|a|an) /, "");
-  // For you's rows: Keep going first, then New for you, then the top lists and the rest (Want to read has its own tab)
+  // For you's rows: Keep reading first, then New for you, then the top lists and the rest (My List has its own tab)
   B.booksForYou = (rows) => {
     const kept = (rows || []).filter((r) => r.key !== "want" && r.tiles && r.tiles.length)
-      .map((r) => (r.key === "deck" ? Object.assign({}, r, { title: "Keep going" }) : r));
+      .map((r) => (r.key === "deck" ? Object.assign({}, r, { title: "Keep reading" }) : r));
     const at = (k) => (k === "deck" ? 0 : k === "new" ? 1 : 2);
     return kept.map((r, i) => [r, i]).sort((a, b) => at(a[0].key) - at(b[0].key) || a[1] - b[1]).map(([r]) => r);
   };
@@ -143,7 +143,7 @@
     tiles.sort(by);
     main.innerHTML = `<div class="row bk-chips">${CHIPS.map(([k, l]) => `<a class="chip ${k === chip ? "on" : ""}" style="--accent:${LIME}" href="${link({ c: k })}">${l}</a>`).join("")}
         <select class="field" id="bkSort" aria-label="Sort by">${SORTS.map(([k, l]) => `<option value="${k}" ${k === sort ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing in Want to read yet. Press Want to read on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
+      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing on your list yet. Press Want to read on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
     $("#bkSort").onchange = (e) => B.go(link({ s: e.target.value }));
   });
 

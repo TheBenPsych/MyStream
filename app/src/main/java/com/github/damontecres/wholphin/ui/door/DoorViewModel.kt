@@ -1275,7 +1275,17 @@ class DoorViewModel
             }
             return when (key) {
                 MY_LIST -> {
-                    data.myList(userId, type, limit = FULL)
+                    if (door == BenflixDoor.ANIME) {
+                        // New UI 4: Anime has a My List too, its shows and movies together
+                        val ids =
+                            data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_SHOWS), BaseItemKind.SERIES) +
+                                data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE)
+                        val list =
+                            data.myList(userId, BaseItemKind.SERIES, limit = FULL) + data.myList(userId, BaseItemKind.MOVIE, limit = FULL)
+                        list.filter { it.id in ids }.sortedByDescending { it.data.dateCreated }
+                    } else {
+                        data.myList(userId, type, limit = FULL)
+                    }
                 }
 
                 HISTORY -> {

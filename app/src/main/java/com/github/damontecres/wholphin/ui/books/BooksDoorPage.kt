@@ -176,6 +176,8 @@ fun BooksDoorPage(
                     label = p.label,
                     icon = placeIcon(p),
                     count = p.kind?.let { home.counts[it] },
+                    // New UI 4: For you, All and My List are the tabs; the rest are filters inside All
+                    inAll = p != BooksPlace.HOME && p != BooksPlace.WANT,
                 )
             }
         }
@@ -236,7 +238,7 @@ fun forYouRows(rows: List<BookRow>): List<BookRow> {
     val kept =
         rows
             .filter { it.key != "want" && it.tiles.isNotEmpty() }
-            .map { if (it.key == "deck") it.copy(title = "Keep going") else it }
+            .map { if (it.key == "deck") it.copy(title = "Keep reading") else it }
     return kept.sortedBy {
         when (it.key) {
             "deck" -> 0
@@ -569,7 +571,7 @@ private fun SectionGrid(
                         if (place == BooksPlace.MANGA && filter == BookFilter.ALL) {
                             "No manga on Glowfin yet. Manga that Harbor downloads shows up here within 10 minutes."
                         } else if (place == BooksPlace.WANT && filter == BookFilter.ALL) {
-                            "Nothing in Want to read yet. Press Want to read on any book's page."
+                            "Nothing on your list yet. Press Want to read on any book's page."
                         } else {
                             when (filter) {
                                 BookFilter.READING -> "Nothing in progress. A book you start shows up here."

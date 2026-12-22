@@ -208,9 +208,9 @@ private const val SEC_ANIME_SHOWS = "animeshows"
 private const val SEC_ANIME_MOVIES = "animemovies"
 
 /**
- * Glowfin's tabs (ui-7, Wholphin-like). Movies: For you, All movies, Collections, Genres, My List.
- * Shows: For you, All shows, Genres, My List (no Networks). Anime: For you, Shows, Movies, Genres and tags.
- * Kids and Easy read: no Collections.
+ * New UI 4 (Ben 2026-12-21): the same three tabs as every page, For you, All and My List. Inside All a line of
+ * filters: Movies has All movies, Collections, Genres and Famous lists; Shows has All shows, Genres and Famous lists;
+ * Anime has Shows, Movies, and Genres and tags. Kids and Easy read: no Collections and no Famous lists.
  */
 internal fun doorSections(
     door: BenflixDoor,
@@ -221,19 +221,20 @@ internal fun doorSections(
         BenflixDoor.ANIME -> {
             listOf(
                 forYou,
-                DoorSection(SEC_ANIME_SHOWS, "Shows", BenflixIcon.TV),
-                DoorSection(SEC_ANIME_MOVIES, "Movies", BenflixIcon.FILM),
-                DoorSection(SEC_GENRES, "Genres and tags", BenflixIcon.LIST),
+                DoorSection(SEC_ANIME_SHOWS, "Shows", BenflixIcon.TV, inAll = true),
+                DoorSection(SEC_ANIME_MOVIES, "Movies", BenflixIcon.FILM, inAll = true),
+                DoorSection(SEC_GENRES, "Genres and tags", BenflixIcon.LIST, inAll = true),
+                DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
             )
         }
 
         BenflixDoor.MOVIES -> {
             listOfNotNull(
                 forYou,
-                DoorSection(SEC_ALL, "All movies", BenflixIcon.FILM),
-                if (easy) null else DoorSection(SEC_COLLECTIONS, "Collections", BenflixIcon.IMAGE),
-                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST),
-                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR),
+                DoorSection(SEC_ALL, "All movies", BenflixIcon.FILM, inAll = true),
+                if (easy) null else DoorSection(SEC_COLLECTIONS, "Collections", BenflixIcon.IMAGE, inAll = true),
+                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST, inAll = true),
+                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR, inAll = true),
                 DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
             )
         }
@@ -241,9 +242,9 @@ internal fun doorSections(
         else -> {
             listOfNotNull(
                 forYou,
-                DoorSection(SEC_ALL, "All shows", BenflixIcon.TV),
-                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST),
-                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR),
+                DoorSection(SEC_ALL, "All shows", BenflixIcon.TV, inAll = true),
+                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST, inAll = true),
+                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR, inAll = true),
                 DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
             )
         }
