@@ -229,6 +229,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -246,3 +247,43 @@ jobs:
           git add -A
           git commit -qm "Audit run ${{ github.run_id }}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" audit-results
+      # A crash used to sit in the report without anyone hearing about it (full check batch 12, 2026-12-21).
+      # One open issue holds them; the same crash is written down only once.
+      - name: Write down any crash the robot found
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - > crash.md <<'PY'
+          import glob, json, re
+          seen = set()
+          for path in sorted(glob.glob("results/*/report*.json")):
+              try:
+                  report = json.load(open(path))
+              except ValueError:
+                  continue
+              for p in report.get("problems", []):
+                  if p.get("type") != "crash":
+                      continue
+                  trace = p.get("trace", "")
+                  # "java.lang.Something: what happened", without ids, so the same crash looks the same next time
+                  m = re.search(r"AndroidRuntime: ((?:[\w$]+\.)+[\w$]*(?:Exception|Error)[^\n]*)", trace)
+                  what = m.group(1)[:300] if m else trace[:300]
+                  key = re.sub(r"[0-9a-f-]{8,}|\d+", "#", what)
+                  if key in seen:
+                      continue
+                  seen.add(key)
+                  print(f"**{report.get('mode')}**, near `{p.get('where')}`\n\n```\n{what}\n```\n<!-- {key} -->\n")
+          PY
+          [ -s crash.md ] || { echo "No crash this time."; exit 0; }
+          title="The test robot found a crash in Glowfin"
+          printf 'Run: %s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> crash.md
+          n="$(gh issue list --state open --limit 200 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")"
+          if [ -z "$n" ]; then
+            gh issue create --title "$title" --body-file crash.md
+          else
+            gh issue view "$n" --json body,comments --jq '.body, .comments[].body' > told.txt
+            new=no
+            while IFS= read -r key; do grep -qF -- "$key" told.txt || new=yes; done < <(grep '^<!-- ' crash.md)
+            if [ "$new" = yes ]; then gh issue comment "$n" --body-file crash.md; else echo "Issue $n already has this one."; fi
+          fi

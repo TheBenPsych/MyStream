@@ -1022,35 +1022,22 @@ def main():
     if not out_of_time():
         ember_road()
 
-    # Open each door from Home, and Search
-    tabs = [r"^Movies$", r"^Shows$", r"^Live TV$", r"^Games$", r"^Search$"]
-    for tab in tabs:
+    # Open every place in the menu (full check batch 12, 2026-12-21). This used to look for the names on the page
+    # itself, but on a TV they only show while the side menu is open, and on a phone half of them sit under More,
+    # so the robot had not opened a single tab on the TV since the redesign.
+    # Search goes last: its text box can hold on to the remote.
+    REPORT["places"] = {}
+    for name in ["Movies", "Shows", "Anime", "Live TV", "Music", "Games", "Books", "Requests", "Search"]:
         if out_of_time():
             break
-        back_to_home()
         start = time.time()
-        if not press(tab, timeout=8):
+        opened = open_place(name)
+        REPORT["places"][name] = opened
+        if not opened:
+            shot(f"no-{name}")
             continue
-        time.sleep(6)
-        name = re.sub(r"[^A-Za-z ]", "", tab).strip() or "tab"
-        root = shot(f"tab-{name}")
-        if tab in (r"Browse", r"^More$"):
-            # a pop-up list: open each entry
-            entries = [n.get("text") for n in nodes(root) if n.get("text") and n.get("clickable") != "false"]
-            entries = [e for e in entries if e not in ("Browse", "More")][:8]
-            for e in entries:
-                if not press(re.escape(e), timeout=5):
-                    continue
-                time.sleep(3)
-                shot(f"{name}-{e}")
-                if MODE == "tv":
-                    focus_sweep(f"{name}/{e}")
-                key("BACK", wait=1.5)
-                back_to_home()
-                press(tab, timeout=6)
-                time.sleep(1.5)
-            key("BACK", wait=1)
-            continue
+        shot(f"tab-{name}")
+        check_crash(f"opening {name}")
         REPORT["timings"][f"open {name} (s)"] = round(time.time() - start, 1)
         if MODE == "tv":
             focus_sweep(name)
@@ -1060,10 +1047,9 @@ def main():
     t = wait_for(r"^Play$|Resume|Episodes|More like this", 30)
     REPORT["timings"]["details page (s)"] = t
     shot("details")
-    if MODE == "tv":
-        focus_sweep("details")
     time.sleep(4)
     shot("details-trailer")
+    # Play comes before the button sweep: the sweep ends inside the side menu, which hid the Play button
     if press(r"^Play$|^Resume$", timeout=8):
         time.sleep(6)
         shot("playing-start")
@@ -1078,19 +1064,17 @@ def main():
         shot("player-controls")
         key("BACK", 2, wait=1.5)
         shot("after-player")
+    if MODE == "tv" and not SMOKE and not out_of_time():
+        open_video_details()
+        focus_sweep("details")
 
-    # Settings, from the profile menu (your picture, top right)
+    # Settings: your picture at the bottom of the side menu (TV) or of the More page (phone), then Settings
     back_to_home()
     if MODE == "tv":
-        key("DPAD_UP", 2, wait=0.6)
-        key("DPAD_CENTER", wait=1.5)
-    else:
-        n = find(dump(), r"^Search$")
-        if n is not None:
-            a, b, c, d = bounds(n)
-            sh(f"input tap {c + 60} {(b + d) // 2}")
-            time.sleep(1.5)
-    press(r"^Settings$", timeout=6)
+        tv_open_profile()
+    elif press(r"^More$", timeout=6):
+        press(rf"^{re.escape(USER)}$", timeout=6)
+    REPORT["places"]["Settings"] = press(r"^Settings$", timeout=8)
     time.sleep(2)
     shot("settings")
 
@@ -1163,19 +1147,9 @@ def ember_shot(name):
 
 
 def ember_road():
-    back_to_home()
-    if not press(r"^Games$", timeout=6):
-        if not press(r"My (?:Benflix|Glowfin)", timeout=4) and MODE != "tv":
-            # the phone menu bar can be shrunk to icons: My Benflix is the last thing on it
-            m = re.search(r"(\d+)x(\d+)", sh("wm size"))
-            height = int(m.group(2)) if m else 2400
-            bar = [c for c in nodes(dump()) if c.get("clickable") == "true" and center(c)[1] > height - 300]
-            if bar:
-                sh("input tap %d %d" % center(max(bar, key=lambda c: center(c)[0])))
-        time.sleep(2)
-        if find_scrolling(r"^Games$") is None or not press(r"^Games$", timeout=6):
-            log("Ember Road: no Games page found")
-            return
+    if not open_place("Games"):
+        log("Ember Road: no Games page found")
+        return
     time.sleep(4)
     if MODE == "tv":
         if not tv_focus_down_to(r"^Ember Road$"):
@@ -1290,6 +1264,14 @@ if __name__ == "__main__":
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
                 f.write(f"### Tricky-video shelf ({MODE})\n\n" + "\n".join(lines) + "\n")
+    places = REPORT.get("places") or {}
+    if places:
+        shut = [k for k, v in places.items() if not v]
+        line = f"The {MODE} robot opened {len(places) - len(shut)} of {len(places)} places." + (f" Not opened: {', '.join(shut)}." if shut else "")
+        print(line, flush=True)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                f.write(line + "\n")
     crashed = [p for p in REPORT["problems"] if p.get("type") == "crash"]
     if (SMOKE or SHELF) and crashed:
         print(f"[{MODE}] Benflix CRASHED during the quick check:", flush=True)
