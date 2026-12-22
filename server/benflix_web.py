@@ -42,6 +42,7 @@ TYPES = {
     ".txt": "text/plain; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".jpg": "image/jpeg",
     ".ico": "image/x-icon",
     ".ttf": "font/ttf",
     ".woff2": "font/woff2",
@@ -53,6 +54,26 @@ TYPES = {
 _lock = threading.Lock()
 _live = None  # folder the helper serves from right now (newest download, or None = the setup copy)
 _status = {"source": "setup", "checked": None, "problem": None, "build": None}
+
+
+_etags = {}  # file name -> GitHub's mark for the copy in _live, so the hourly check only downloads what changed
+
+
+def _fetch_kept(name, folder):
+    """A web file's newest content. When GitHub says it is still the same, the copy from last time is used (the Lobby's
+    3D files are 15 MB together, no need to bring them in again every hour)."""
+    old = os.path.join(folder, name) if folder else ""
+    tag = _etags.get(name) if old and os.path.isfile(old) else None
+    req = urllib.request.Request(RAW + "/" + name, headers={"User-Agent": "benflix-helper", "Cache-Control": "no-cache", **({"If-None-Match": tag} if tag else {})})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = r.read()
+            return data, r.headers.get("ETag")
+    except urllib.error.HTTPError as e:
+        if e.code != 304 or not tag:
+            raise
+        with open(old, "rb") as f:
+            return f.read(), tag
 
 
 def _fetch(url, timeout=30):
@@ -79,8 +100,9 @@ def update():
         # A fingerprint of every file, so an open browser tab can tell when a newer version is here
         # (it then shows Update in the side menu; no pop-up)
         build = hashlib.sha1()
+        tags = {}
         for n in names:
-            data = _fetch(RAW + "/" + n)
+            data, tags[n] = _fetch_kept(n, _live)
             build.update(n.encode() + b"\0" + data)
             dest = os.path.join(folder, n)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -88,6 +110,8 @@ def update():
                 f.write(data)
         with _lock:
             old, _live = _live, folder
+            _etags.clear()
+            _etags.update({k: v for k, v in tags.items() if v})
             _status.update(source="github", checked=int(time.time()), problem=None, build=build.hexdigest()[:12])
         if old and old != folder:
             shutil.rmtree(old, ignore_errors=True)

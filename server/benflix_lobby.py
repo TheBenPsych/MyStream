@@ -2,8 +2,8 @@
 Benflix Lobby: a 3D room in web Benflix where the family walks around together, watches one movie on the
 big TV in step, plays pool and chats (designed 2026-11-13, thread "Design a 3D watch-together lobby").
 
-This file is Tower's "room helper". It keeps things in memory (the one thing saved to disk is each person's Tidepool
-Arcade wallet and Bayside Bowl stats, see "The arcade wallet" and "Bayside Bowl stats" below):
+This file is Tower's "room helper". It keeps things in memory (only what belongs to a person is saved to disk: arcade
+wallet, bowling, skating and warehouse results, and their look, each in its own small file, see below):
 - Who is in each lobby and where they are standing (every browser sends its spot about 8 times a second
   and gets everyone else's back in the same answer).
 - The chat (the last 60 lines).
@@ -290,6 +290,106 @@ def warehouse_stats(method, read_json, user_id):
         return 200, {"ok": True}
 
 
+# ---------- Your look (2026-12-21, the new Boardwalk) ----------
+# Each Jellyfin account's Lobby character (face, hair, clothes, colours) and up to 24 looks they saved in the Fitting
+# room, in one small file like the wallets. Everyone in a lobby gets each other's look. The games helper sets LOOK_FILE.
+LOOK_FILE = None
+_looks = None
+LOOK_SLOTS = ("face", "hair", "body", "legs", "feet", "hat", "glasses", "back")
+MAX_SAVED_LOOKS = 24
+
+
+def _looks_load():
+    global _looks
+    if _looks is None:
+        _looks = {}
+        if LOOK_FILE:
+            try:
+                with open(LOOK_FILE, encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    _looks = d
+            except (OSError, ValueError):
+                pass
+    return _looks
+
+
+def _hex(v, default):
+    return v if isinstance(v, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", v) else default
+
+
+def _clean_look(d):
+    """Only the parts a look is made of, each one checked, or None when it isn't a look."""
+    if not isinstance(d, dict) or d.get("sex") not in ("m", "w"):
+        return None
+    out = {"sex": d["sex"]}
+    for s in LOOK_SLOTS:
+        v = d.get(s)
+        out[s] = v if isinstance(v, str) and re.fullmatch(r"[a-z0-9]{1,16}", v) else None
+    if not (out["face"] and out["body"] and out["legs"] and out["feet"]):
+        return None
+    out["beard"] = d.get("beard") if d.get("beard") in ("tache", "full") else ""
+    out["skin"], out["hairc"], out["eyes"] = _hex(d.get("skin"), "#e0a07a"), _hex(d.get("hairc"), "#4a2a1c"), _hex(d.get("eyes"), "#1d120c")
+    out["height"], out["build"] = round(_num(d.get("height"), 0.85, 1.12, 1.0), 3), round(_num(d.get("build"), 0.85, 1.22, 1.0), 3)
+    part = r"[a-z]{1,10}\.[A-Za-z0-9_ ]{1,24}"
+    col = d.get("col") if isinstance(d.get("col"), dict) else {}
+    out["col"] = {k: v for k, v in list(col.items())[:60] if re.fullmatch(part, str(k)) and _hex(v, "")}
+    off = d.get("off") if isinstance(d.get("off"), list) else []
+    out["off"] = [v for v in off[:40] if isinstance(v, str) and re.fullmatch(part, v)]
+    return out
+
+
+def _clean_pic(v):
+    """The small picture of a look (made by the Fitting room), or nothing."""
+    return v if isinstance(v, str) and len(v) <= 40_000 and re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+", v) else ""
+
+
+def look_of(method, read_json, user_id):
+    """GET: this person's look and saved looks. POST {look, pic, ready}: wear it. POST {keep: {...}} / {drop: id}: the saved ones."""
+    if not user_id:
+        raise LobbyError(401, "Sign in again to keep your look.")
+    body = (read_json() or {}) if method == "POST" else {}
+    if not isinstance(body, dict):
+        raise LobbyError(400, "That isn't a look.")
+    with _wallet_lock:
+        ls = _looks_load()
+        mine = ls.get(user_id) or {"look": None, "pic": "", "ready": -1, "n": 0, "saved": []}
+        if method == "GET":
+            return 200, mine
+        mine = dict(mine, saved=list(mine.get("saved") or []))
+        if "look" in body:
+            look = _clean_look(body["look"])
+            if not look:
+                raise LobbyError(400, "That isn't a look.")
+            mine.update(look=look, pic=_clean_pic(body.get("pic")), ready=int(_num(body.get("ready"), -1, 99, -1)), n=mine.get("n", 0) + 1)
+        if isinstance(body.get("keep"), dict):
+            k, look = body["keep"], _clean_look(body["keep"].get("look"))
+            kid = _text(k.get("id"), 24)
+            if not look or not kid:
+                raise LobbyError(400, "That isn't a look.")
+            row = {"id": kid, "name": _text(k.get("name"), 30) or "My look", "look": look, "pic": _clean_pic(k.get("pic")), "at": int(_num(k.get("at"), 0, 1e14))}
+            mine["saved"] = ([row] + [s for s in mine["saved"] if s.get("id") != kid])[:MAX_SAVED_LOOKS]
+        if body.get("drop"):
+            mine["saved"] = [s for s in mine["saved"] if s.get("id") != str(body["drop"])]
+        ls[user_id] = mine
+        if LOOK_FILE:
+            try:
+                os.makedirs(os.path.dirname(LOOK_FILE), exist_ok=True)
+                tmp = LOOK_FILE + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(ls, f)
+                os.replace(tmp, LOOK_FILE)
+            except OSError:
+                raise LobbyError(500, "Tower couldn't save your look just now.")
+        return 200, {"ok": True, "n": mine["n"]}
+
+
+def _look_for(uid):
+    """(number, look) for someone in a lobby. The number goes up with every change, so browsers only fetch a look once."""
+    m = _looks_load().get(uid) or {}
+    return m.get("n", 0), m.get("look")
+
+
 class LobbyError(Exception):
     def __init__(self, status, message):
         super().__init__(message)
@@ -316,6 +416,13 @@ def _colour(v):
     return v if re.fullmatch(r"#[0-9A-Fa-f]{6}", v) else "#FFB547"
 
 
+def _pass_host(lob):
+    """The host left: whoever has been here the longest becomes the host, so someone is always in charge."""
+    new = min(lob["people"].items(), key=lambda kv: kv[1]["came"])
+    lob["host"], lob["host_name"] = new[0], new[1]["name"]
+    _say(lob, None, f"{new[1]['name']} is the host now")
+
+
 def _tidy():
     """Drops people who stopped answering and lobbies that have been empty for a while. Call with _lock held."""
     now = time.time()
@@ -325,10 +432,7 @@ def _tidy():
             name = lob["people"].pop(uid)["name"]
             _say(lob, None, f"{name} left the lobby")
             if lob["host"] == uid and lob["people"]:
-                # The longest-here person becomes the host, so the TV still has someone in charge
-                new = min(lob["people"].items(), key=lambda kv: kv[1]["came"])
-                lob["host"], lob["host_name"] = new[0], new[1]["name"]
-                _say(lob, None, f"{new[1]['name']} is the host now")
+                _pass_host(lob)
         if lob["people"]:
             lob["empty_since"] = None
         elif lob["empty_since"] is None:
@@ -584,7 +688,7 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                     code = "".join(random.choice(LETTERS) for _ in range(4))
                 lob = {
                     "code": code, "host": user_id, "host_name": user_name or "Someone", "made": time.time(),
-                    "room": "boardwalk", "anyone_remote": False, "people": {}, "chat": [], "chat_n": 0, "empty_since": None,
+                    "room": "boardwalk", "room_n": 0, "anyone_remote": False, "people": {}, "chat": [], "chat_n": 0, "empty_since": None,
                     "pool": {"n": 0, "shot": None},
                     "game": _new_game(),
                     "screens": {k: _new_screen() for k in SCREEN_KEYS},
@@ -592,9 +696,11 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                     "pop": [], "pop_n": 0,
                 }
                 _lobbies[code] = lob
-            if body.get("room") in ROOMS:
+            if body.get("room") in ROOMS and not lob["people"]:  # opening it again never moves the people already inside
                 lob["room"] = body["room"]
             return 200, _summary(lob, user_id)
+    if parts == ["look"] and method in ("GET", "POST"):
+        return look_of(method, read_json, user_id)
     if parts == ["wallet"] and method in ("GET", "POST"):
         return wallet(method, read_json, user_id)
     if parts == ["bowl"] and method in ("GET", "POST"):
@@ -616,6 +722,8 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
             if me:
                 lob["people"].pop(user_id)
                 _say(lob, None, f"{me['name']} left the lobby")
+                if lob["host"] == user_id and lob["people"]:
+                    _pass_host(lob)
             return 200, {"ok": True}
         if what == "sync" and method == "POST":
             if me is None:
@@ -631,11 +739,13 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                 "z": round(_num(spot.get("z"), -1000, 1000), 3),
                 "yaw": round(_num(spot.get("yaw"), -100, 100), 3),
                 "sit": int(_num(spot.get("sit"), -1, 99, -1)),
-                "h": round(_num(spot.get("h"), 0, 20), 2),  # how high up they stand (the cinema has stairs and an upstairs)
+                "h": round(_num(spot.get("h"), -10, 80), 2),  # how high up they stand (the cinema has an upstairs, the Boardwalk a beach below it and tall rides)
                 "cr": 1 if spot.get("cr") else 0,  # crouching
                 "style": spot.get("style") if spot.get("style") in STYLES else "pebble",
                 "color": _colour(spot.get("color")),
                 "act": _text(spot.get("act"), 12),
+                "ride": spot.get("ride") if re.fullmatch(r"[a-z]{1,12}:[0-9]{1,2}", str(spot.get("ride") or "")) else "",  # which Boardwalk ride and seat
+                "hold": spot.get("hold") if re.fullmatch(r"[a-z]{1,8}(:[0-9])?", str(spot.get("hold") or "")) else "",  # ice cream, candy floss or a prize in their hand
                 "place": spot.get("place") if spot.get("place") in PLACES else lob["room"],
                 "scr": spot.get("scr") if spot.get("scr") in SCREEN_KEYS else "",
                 "seen": time.time(),
@@ -645,19 +755,27 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
             since = int(_num(body.get("chat_since"), 0, 1e9))
             pool_since = int(_num(body.get("pool_since"), 0, 1e9))
             pop_since = int(_num(body.get("pop_since"), 0, 1e9))
+            known = body.get("looks") if isinstance(body.get("looks"), dict) else {}
+            looks = {}
             places = {k: [] for k in PLACES}
             for uid, p in lob["people"].items():
                 if p.get("place") in places:
                     places[p["place"]].append(p["name"])
+                if uid != user_id:
+                    n, look = _look_for(uid)
+                    if look and known.get(uid) != n:
+                        looks[uid] = {"n": n, "look": look}
             return 200, {
                 "now": time.time(),
                 "room": lob["room"],
+                "room_n": lob["room_n"],  # goes up every time the host brings everyone somewhere, also to the same place again
+                "looks": looks,
                 "host": lob["host"] == user_id,
                 "host_name": lob["host_name"],
                 "anyone_remote": lob["anyone_remote"],
                 "may_control": _may_control(lob, user_id),
                 "people": [
-                    {"id": uid, "name": p["name"], "color": p["color"], "style": p["style"], "x": p["x"], "z": p["z"], "yaw": p["yaw"], "sit": p["sit"], "h": p.get("h", 0), "cr": p.get("cr", 0), "act": p["act"], "kids": p["kids"]}
+                    {"id": uid, "name": p["name"], "color": p["color"], "style": p["style"], "x": p["x"], "z": p["z"], "yaw": p["yaw"], "sit": p["sit"], "h": p.get("h", 0), "cr": p.get("cr", 0), "act": p["act"], "ride": p.get("ride", ""), "hold": p.get("hold", ""), "kids": p["kids"]}
                     for uid, p in lob["people"].items() if uid != user_id and "x" in p and p.get("place") == me["place"]
                 ],
                 "places": places,
@@ -698,8 +816,9 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
         if what == "settings" and method == "POST":
             if lob["host"] != user_id:
                 raise LobbyError(403, "Only the host can change the lobby.")
-            if body.get("room") in ROOMS and body["room"] != lob["room"]:
+            if body.get("room") in ROOMS:
                 lob["room"] = body["room"]
+                lob["room_n"] += 1
                 _say(lob, None, f"{me['name']} brought everyone to the {dict(cinema='Glowfin Cinema', lounge='Harbor Lounge', boardwalk='Boardwalk', arcade='Tidepool Arcade', bowl='Bayside Bowl', skate='Low Tide Skate Park', warehouse='Big Crate Warehouse')[body['room']]}")
             if "anyone_remote" in body:
                 lob["anyone_remote"] = bool(body["anyone_remote"])
@@ -713,7 +832,7 @@ def route(method, path, read_json, user_id, user_name, is_admin, is_kids):
                     lob["locked"].remove(k)
                 else:
                     lob["locked"].append(k)
-            return 200, {"room": lob["room"], "anyone_remote": lob["anyone_remote"], "popcorn": lob["popcorn"], "pause_lock": lob["pause_lock"], "locked": lob["locked"]}
+            return 200, {"room": lob["room"], "anyone_remote": lob["anyone_remote"], "popcorn": lob["popcorn"], "pause_lock": lob["pause_lock"], "locked": lob["locked"], "room_n": lob["room_n"]}
         if what == "game" and method == "POST":
             # Hide and seek and Tag in the Cinema. The host starts and stops; whoever is It reports a tag and Tower checks it.
             action = body.get("action")
