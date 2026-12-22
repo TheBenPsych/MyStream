@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.key.KeyEvent
@@ -62,6 +63,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -228,6 +230,25 @@ internal object LogoTone {
         }
 }
 
+/** The line you're on turns white with black words, like every other list (the guide's channel names already did) */
+@Composable
+private fun channelLineColors(rest: Color) =
+    ClickableSurfaceDefaults.colors(
+        containerColor = rest,
+        contentColor = Glowfin.Text,
+        focusedContainerColor = if (GlowfinTheme.calm) BenflixColors.FocusFill else Glowfin.FocusRow,
+        focusedContentColor = if (GlowfinTheme.calm) BenflixColors.OnFocusFill else Glowfin.Text,
+    )
+
+@Composable
+private fun channelLineBorder() =
+    if (GlowfinTheme.calm) {
+        ClickableSurfaceDefaults.border()
+    } else {
+        com.github.damontecres.wholphin.ui.nav
+            .focusRing(BenflixShapes.Small)
+    }
+
 /** One line for a channel: logo, number and name, and what's on now. Used by search and the side guide */
 @Composable
 internal fun ChannelRow(
@@ -243,16 +264,8 @@ internal fun ChannelRow(
         onClick = onClick,
         onLongClick = { ChannelPrefs.toggleFavourite(schedule.key) },
         shape = ClickableSurfaceDefaults.shape(BenflixShapes.Small),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (playing) Glowfin.Raise else Color.Transparent,
-                contentColor = Glowfin.Text,
-                focusedContainerColor = Glowfin.FocusRow,
-                focusedContentColor = Glowfin.Text,
-            ),
-        border =
-            com.github.damontecres.wholphin.ui.nav
-                .focusRing(BenflixShapes.Small),
+        colors = channelLineColors(if (playing) Glowfin.Raise else Color.Transparent),
+        border = channelLineBorder(),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier.fillMaxWidth().height(52.dp),
     ) {
@@ -375,23 +388,17 @@ internal fun HideTypesDialog(
             ) {
                 items(groups, key = { it }) { group ->
                     val shown = group !in hidden
+                    var lit by remember { mutableStateOf(false) }
                     Surface(
                         onClick = { ChannelPrefs.setHidden(group, shown) },
                         shape = ClickableSurfaceDefaults.shape(BenflixShapes.Small),
-                        colors =
-                            ClickableSurfaceDefaults.colors(
-                                containerColor = Color.Transparent,
-                                contentColor = Glowfin.Text,
-                                focusedContainerColor = Glowfin.FocusRow,
-                                focusedContentColor = Glowfin.Text,
-                            ),
-                        border =
-                            com.github.damontecres.wholphin.ui.nav
-                                .focusRing(BenflixShapes.Small),
+                        colors = channelLineColors(Color.Transparent),
+                        border = channelLineBorder(),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                         modifier =
                             Modifier
                                 .fillMaxWidth()
+                                .onFocusChanged { lit = it.isFocused }
                                 .then(if (group == groups.first()) Modifier.focusRequester(first) else Modifier),
                     ) {
                         Row(
@@ -408,7 +415,12 @@ internal fun HideTypesDialog(
                                 text = if (shown) "Shown" else "Hidden",
                                 fontSize = BenflixType.tag,
                                 fontWeight = FontWeight.Medium,
-                                color = if (shown) Glowfin.Aqua else Muted,
+                                color =
+                                    when {
+                                        lit && GlowfinTheme.calm -> BenflixColors.OnFocusFill
+                                        shown -> Glowfin.Aqua
+                                        else -> Muted
+                                    },
                             )
                         }
                     }

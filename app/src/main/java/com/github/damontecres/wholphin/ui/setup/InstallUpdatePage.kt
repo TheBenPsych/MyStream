@@ -515,13 +515,9 @@ fun InstallUpdatePage(
         LoadingState.Success -> {
             val release = state.release
             if (release != null) {
-                // Came here from the "Update" button on the pop-up, so start right away
                 LaunchedEffect(release) {
-                    // ...or "After this show" was pressed and the show has ended
-                    if (viewModel.updater.installWhenOpened ||
-                        com.github.damontecres.wholphin.services.UpdateAfterShow.startWhenOpened
-                    ) {
-                        viewModel.updater.installWhenOpened = false
+                    // "After this show" was pressed and the show has ended, so start right away
+                    if (com.github.damontecres.wholphin.services.UpdateAfterShow.startWhenOpened) {
                         com.github.damontecres.wholphin.services.UpdateAfterShow.startWhenOpened = false
                         if (release.version.isUpdateFor(viewModel.currentVersion)) startUpdate(release)
                     }

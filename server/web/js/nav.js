@@ -42,6 +42,7 @@
     books: {"s":["M3.4 5.4h5.4a3.2 3.2 0 0 1 3.2 3.2V20a2.2 2.2 0 0 0-2.2-2H3.4z","M20.6 5.4h-5.4a3.2 3.2 0 0 0-3.2 3.2V20a2.2 2.2 0 0 1 2.2-2h6.4z"],"f":["M2.8 4.8h6a3.6 3.6 0 0 1 3.2 2v14a2.6 2.6 0 0 0-2.4-1.6H2.8z","M21.2 4.8h-6a3.6 3.6 0 0 0-3.2 2v14a2.6 2.6 0 0 1 2.4-1.6h6.8z"],"ct":[["M12 7v13.6",1.2]],"m":[0.0,-0.7]},
     requests: {"s":["M12 3.6a8.4 8.4 0 1 0 0 16.8a8.4 8.4 0 1 0 0-16.8z","M12 8.4v7.2","M8.4 12h7.2"],"f":["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z"],"ct":[["M12 8v8",2.2],["M8 12h8",2.2]]},
     settings: {"s":["M10.3 2.5h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z","M12 9.9a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4z"],"f":["M10.3 2.5h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"],"c":["M12 10.1a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"],"m":[0.0,-1.1],"k":0.82},
+    update: {"s":["M12 3.6a8.4 8.4 0 1 0 0 16.8a8.4 8.4 0 1 0 0-16.8z","M12 8v7.6","M8.8 12.4 12 15.6l3.2-3.2"],"f":["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z"],"ct":[["M12 7.6v8",2.2],["M8.6 12.4 12 15.8l3.4-3.4",2.2]]},
     more: {"s":[],"dots":[[5,12],[12,12],[19,12]],"r":1.8,"f":[],"fd":[[5,12],[12,12],[19,12]]},
   };
   const P = (d, a) => `<path d="${d}"${a || ""}/>`;
@@ -121,7 +122,7 @@
   };
 
   // ---------- the rail ----------
-  let rail, panel, bar, openDoor = null, reqCount = 0, nowSong = null;
+  let rail, panel, bar, openDoor = null, reqCount = 0, nowSong = null, updateReady = false;
   // music.js tells the menu what's playing ({ name, artist, art, playing }, or null when nothing is)
   B.railNow = (n) => {
     const same = JSON.stringify(n || null) === JSON.stringify(nowSong);
@@ -148,6 +149,7 @@
       ${doors().map((d) => `<button type="button" class="rl-i rl-door ${spot === d.key ? "on" : ""} ${openDoor === d.key ? "open" : ""}" data-door="${d.key}" title="${esc(d.name)}">${G(d.key)}<span class="rl-t">${esc(d.name)}</span></button>${d.key === "shows" && !kids ? item("anime", "anime", "Anime", ANIME) : ""}`).join("")}
       ${kids ? "" : item("requests", "requests", "Requests", "", `<b class="rl-count" ${reqCount ? "" : "hidden"}>${reqCount}</b>`)}
       <div class="rl-gap"></div>
+      ${updateReady && !kids ? `<button type="button" class="rl-i" data-k="update" title="Update">${G("update")}<span class="rl-t">Update</span></button>` : ""}
       <button type="button" class="rl-i rl-me ${spot === "me" ? "on" : ""}" data-k="me" title="${esc(B.me ? B.me.name : "")}">${B.me ? B.picHtml(B.me, "", 100) : ""}<span class="rl-t">${esc(B.me ? B.me.name : "")}</span></button>`;
   };
   const paint = () => {
@@ -236,6 +238,7 @@
       if (B.music && B.music.openNow) B.music.openNow();
       return;
     }
+    if (k.dataset.k === "update") { e.preventDefault(); location.reload(); return; }
     if (k.dataset.k === "me") {
       // Ben 2026-11-18: your picture tucks the menu away and lands on the Me page's first tile (My watching),
       // with the mouse too. The menu stays tucked until the pointer leaves it.
@@ -307,6 +310,7 @@
     const rest = doors().filter((d) => !shown.includes(d.key));
     B.page().innerHTML = `<div class="morepage">
       <h1>More</h1>
+      ${updateReady && !kids ? `<button type="button" class="mo-me mo-update" data-update>${G("update")}<span><b>Update</b><small>A newer Glowfin is ready</small></span>${I("right")}</button>` : ""}
       ${kids ? "" : `<a class="mo-search" href="#/search">${I("search")}<span>Search</span></a>`}
       <div class="mo-list">
         ${rest.map((d) => moreLine("#/" + d.key, d.key, d.name)).join("")}
@@ -317,6 +321,8 @@
     </div>`;
     const me = B.page().querySelector("[data-me]");
     if (me) me.onclick = () => B.openMenu();
+    const up = B.page().querySelector("[data-update]");
+    if (up) up.onclick = () => location.reload();
   });
   // ---------- Requests: the teal number (requests that are ready for you) ----------
   B.setRailCount = (n) => {
@@ -325,6 +331,22 @@
     reqCount = n;
     paint();
   };
+
+  // ---------- Update (Ben 2026-12-03): no pop-up, ever. When Tower has a newer browser Glowfin than the one this tab
+  // opened with, Update shows in the side menu (and on the phone's More page). It loads the page again.
+  let firstBuild;
+  const checkUpdate = async () => {
+    if (!B.me || document.hidden) return;
+    try {
+      const build = ((await B.call("GET", "api/web/version")) || {}).build;
+      if (!build) return; // the helper has just started and is still looking
+      if (!firstBuild) { firstBuild = build; return; }
+      if (updateReady !== (build !== firstBuild)) { updateReady = !updateReady; paint(); }
+    } catch (e) { /* Tower is busy or away: the next look finds it */ }
+  };
+  B.checkUpdate = checkUpdate;
+  setTimeout(checkUpdate, 5000);
+  setInterval(checkUpdate, 20 * 60 * 1000);
 
   // ---------- start-up: the icons light up one after another (replaces the doors growing on Home) ----------
   let lighting = false;
