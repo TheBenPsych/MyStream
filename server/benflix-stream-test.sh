@@ -24,7 +24,7 @@ BUILDBOT=https://buildbot.libretro.com
 RULES=/etc/udev/rules.d/85-wolf.rules
 MODE=${1:-on}
 SPEEDS=$APP/speed        # which round of speed settings is in place
-SPEED=3
+SPEED=4
 READY=$APP/ready        # the PlayStation 2 and GameCube players are in place
 SET=$APP/cfg/fenced     # which card, threads and menu the settings were written for
 # The game menu (ES-DE), from its own maker. The copy inside the games-on-whales download can be the one for ARM
@@ -502,6 +502,9 @@ if [ "$(cat "$SPEEDS" 2>/dev/null)" != "$SPEED" ]; then
   # it, and the next game Ben opened had picture faults (not yet proven to be the cause).
   opt pcsx2_renderer Auto
   echo "  ok  Drawing back to the player's own choice"
+  # Round 4: a game that only draws every other line (made for old TVs) came out with black lines in between
+  opt pcsx2_deinterlace_mode "Bob TFF"
+  echo "  ok  Missing picture lines filled in"
   CFG=$RA/retroarch.cfg
   sed -i '/^fps_show/d' "$CFG"
   echo 'fps_show = "true"' >>"$CFG"
