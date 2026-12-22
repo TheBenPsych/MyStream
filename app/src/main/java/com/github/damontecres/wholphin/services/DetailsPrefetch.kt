@@ -59,6 +59,9 @@ class DetailsPrefetch
         /** The prefetched details for [itemId], if fresh. Each prefetch is handed out once. */
         fun take(itemId: UUID): BaseItemDto? = fresh(itemId)?.also { cache.remove(itemId) }
 
+        /** The same, but left in place, so the title's own page can still take it (a title opened on Home) */
+        fun peek(itemId: UUID): BaseItemDto? = fresh(itemId)
+
         private fun fresh(itemId: UUID): BaseItemDto? {
             val entry = cache[itemId] ?: return null
             // Design check (Ben 2026-11-24): details fetched before something was played don't know the new

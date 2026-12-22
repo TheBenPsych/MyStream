@@ -29,10 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +65,7 @@ import com.github.damontecres.wholphin.ui.detail.title.rememberImageLight
 import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
 import com.github.damontecres.wholphin.ui.music.CoverGlow
 import com.github.damontecres.wholphin.ui.music.CoverGlowColors
+import com.github.damontecres.wholphin.ui.nav.LocalRailPush
 import com.github.damontecres.wholphin.ui.nav.stayPut
 import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -107,12 +111,16 @@ internal fun DoorArt(
     pageHeight: Dp,
     onBright: (Boolean) -> Unit = {},
     shadeFrom: Float = BOTTOM_SHADE_FROM,
+    /** New UI 1: the bigger picture of Home, Movies, Shows and Anime */
+    big: Boolean = false,
+    /** New UI 1: how far a title is opened on this page, 0 to 1 (only read while drawing) */
+    open: () -> Float = CLOSED,
 ) {
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
     // Loaded at the screen's own height (TV size), never bigger. While a new picture is being picked the old one stays.
     var url by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(item?.id, pageHeight) {
+    LaunchedEffect(item?.id, pageHeight, big) {
         val title = item
         if (title == null) {
             url = null
@@ -120,7 +128,8 @@ internal fun DoorArt(
         }
         // Speed batch 1 (Ben 2026-12-06, A1): the picture only fills its box in the top right corner (ART_BOX_SHARE of
         // the page's height), so it is loaded at that size instead of the whole page (about a third of the pixels)
-        val fill = with(density) { (if (KidsLook.on) pageHeight else pageHeight * ART_BOX_SHARE).roundToPx() }
+        val share = if (big) BIG_BOX_SHARE else ART_BOX_SHARE
+        val fill = with(density) { (if (KidsLook.on) pageHeight else pageHeight * share).roundToPx() }
         val backdrop = imageUrlService.getItemImageUrl(title, ImageType.BACKDROP, fillHeight = fill)
         // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture, so you know exactly
         // where you'll land. Blurry episode fix (Ben 2026-12-03): only when that picture is big enough to fill the
@@ -139,7 +148,7 @@ internal fun DoorArt(
             }
         url = episodePicture ?: backdrop
     }
-    DoorArtUrl(url = url, onBright = onBright, shadeFrom = shadeFrom)
+    DoorArtUrl(url = url, onBright = onBright, shadeFrom = shadeFrom, big = big, open = open)
 }
 
 /** [DoorArt] for a picture that isn't a library title (Search's Ask for it titles) */
@@ -149,6 +158,8 @@ internal fun DoorArtUrl(
     onBright: (Boolean) -> Unit = {},
     shadeFrom: Float = BOTTOM_SHADE_FROM,
     tall: Boolean = false,
+    big: Boolean = false,
+    open: () -> Float = CLOSED,
 ) {
     // Another episode of the same show has the same picture, so it just stays. A new picture fades straight over the
     // old one. Calm H14 (Ben 2026-12-02): the page already waits until you stop, then one short 0.2 s fade.
@@ -202,8 +213,22 @@ internal fun DoorArtUrl(
     // (Kids keeps its own look until its own batch). The fades use the theme's own background colour.
     if (!KidsLook.on) {
         val ink = Glowfin.Ink
-        val boxLeft = remember(ink, tall) { if (tall) tallLeft(ink) else boxLeft(ink) }
-        val boxBottom = remember(ink, tall) { if (tall) tallBottom(ink) else boxBottom(ink) }
+        val boxLeft =
+            remember(ink, tall, big) {
+                when {
+                    tall -> tallLeft(ink)
+                    big -> bigLeft(ink)
+                    else -> boxLeft(ink)
+                }
+            }
+        val boxBottom =
+            remember(ink, tall, big) {
+                when {
+                    tall -> tallBottom(ink)
+                    big -> bigBottom(ink)
+                    else -> boxBottom(ink)
+                }
+            }
         val topBand = remember { BenflixShade.topBand(BOX_TOP_BAND) }
         // Picture up and right (Ben 2026-12-02): the whole picture sits in the top right corner, sized to the space
         // above the rows, instead of filling the screen with its bottom half hidden under the rows. It fades into
@@ -211,12 +236,16 @@ internal fun DoorArtUrl(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .stayPut(),
+                .stayPut()
+                .then(if (big) Modifier.clearOfMenu() else Modifier),
         ) {
-            val boxHeight = maxHeight * ART_BOX_SHARE
+            val boxHeight = maxHeight * (if (big) BIG_BOX_SHARE else ART_BOX_SHARE)
             // Manga covers (Ben 2026-12-14): a tall cover in the wide box lost its top and bottom, so a tall cover gets a
             // cover-shaped box and shows whole
-            val boxWidth = (boxHeight * (if (tall) TALL_BOX_RATIO else ART_BOX_RATIO)).coerceAtMost(maxWidth * ART_BOX_MAX_WIDTH)
+            val boxWidth =
+                (boxHeight * (if (tall) TALL_BOX_RATIO else ART_BOX_RATIO)).coerceAtMost(
+                    maxWidth * (if (big) BIG_BOX_MAX_WIDTH else ART_BOX_MAX_WIDTH),
+                )
             // Finish W2 (Ben 2026-12-15): a soft colour from this picture behind the words on the default look. The
             // picture's faded edges are rubbed out (not painted black), so it melts into that colour.
             if (calmWash) {
@@ -224,6 +253,7 @@ internal fun DoorArtUrl(
                     url = shownUrl,
                     bright = bright,
                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(boxHeight),
+                    open = open,
                 )
             }
             Box(
@@ -231,8 +261,15 @@ internal fun DoorArtUrl(
                     .align(Alignment.TopEnd)
                     .width(boxWidth)
                     .height(boxHeight)
-                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                    .drawWithContent {
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                        // New UI 1: opening a title makes its picture a little bigger, out of its own corner. The
+                        // finished picture is only stretched, never drawn again, so it is light work for an old TV.
+                        val grow = 1f + BIG_BOX_GROW * open()
+                        scaleX = grow
+                        scaleY = grow
+                        transformOrigin = TransformOrigin(1f, 0f)
+                    }.drawWithContent {
                         drawContent()
                         // Finish F2: the same dark band along the top as every other top picture, so the last tabs
                         // and the clock stay easy to read on any art. Drawn BEFORE the edge fades (Ben 2026-12-16):
@@ -273,6 +310,40 @@ internal fun DoorArtUrl(
     }
 }
 
+/**
+ * New UI 1 (Ben 2026-12-21: the picture must not run into the left menu). The tucked menu already has plain charcoal
+ * behind it, because the page starts to its right. When the menu opens over the page's left side, the same charcoal
+ * goes with it and melts away past its edge, so the names are never on top of a picture. The Glass theme's menu has
+ * its own glass pill and keeps it.
+ */
+private fun Modifier.clearOfMenu(): Modifier =
+    composed {
+        val push = LocalRailPush.current
+        val ink = Glowfin.Ink
+        if (GlowfinTheme.glass) {
+            this
+        } else {
+            drawWithContent {
+                drawContent()
+                val menu = push()
+                if (menu > 0f) {
+                    val end = menu + MENU_MELT.toPx()
+                    drawRect(
+                        brush =
+                            Brush.horizontalGradient(
+                                0f to ink,
+                                menu / end to ink,
+                                1f to Color.Transparent,
+                                startX = 0f,
+                                endX = end,
+                            ),
+                        size = Size(end, size.height),
+                    )
+                }
+            }
+        }
+    }
+
 /** Finish F2: the picture box is the top 58% of the page, so the top band (a fifth of the page) is this share of it */
 private const val BOX_TOP_BAND = .38f
 
@@ -291,10 +362,14 @@ internal fun DoorInfo(
     name: String = item.title.orEmpty(),
     /** The space between the lines (For you on Movies, Shows and Anime is a little tighter: its tabs take room) */
     gap: Dp = 6.dp,
+    storyLines: Int = 2,
+    storyWidth: Dp = 500.dp,
+    /** An opened title on a phone writes its own name, in the phone's size */
+    showName: Boolean = true,
 ) {
     val edge = if (brightArt) WORD_EDGE else SOFT_EDGE
     Column(verticalArrangement = Arrangement.spacedBy(gap), modifier = modifier) {
-        DoorName(name, easy = easy, edge = edge)
+        if (showName) DoorName(name, easy = easy, edge = edge)
         val facts = remember(item, com.github.damontecres.wholphin.services.AnimeSubDub.items) { doorFacts(item) }
         if (facts.isNotEmpty()) {
             Text(
@@ -329,9 +404,9 @@ internal fun DoorInfo(
                 fontWeight = if (BenflixType.body.value >= 18f) FontWeight.Light else FontWeight.Normal,
                 lineHeight = BenflixType.body * 1.4f,
                 style = LocalTextStyle.current.copy(shadow = edge),
-                maxLines = 2,
+                maxLines = storyLines,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp).widthIn(max = 500.dp),
+                modifier = Modifier.padding(top = 2.dp).widthIn(max = storyWidth),
             )
         }
     }
@@ -585,6 +660,35 @@ private val CALM_LEFT: Brush
 private const val ART_BOX_SHARE = .58f
 private const val ART_BOX_RATIO = 16f / 9f
 private const val ART_BOX_MAX_WIDTH = .62f
+
+/**
+ * New UI 1 (Ben 2026-12-21: "the background image is being hidden too much"): on Home, Movies, Shows and Anime the
+ * picture is bigger and stays clear further left and further down. It grows a little more while its title is open.
+ */
+private const val BIG_BOX_SHARE = .685f
+private const val BIG_BOX_MAX_WIDTH = .74f
+private const val BIG_BOX_GROW = .15f
+
+/** How far past the open menu the charcoal melts away */
+private val MENU_MELT = 180.dp
+
+private val CLOSED: () -> Float = { 0f }
+
+/** The big box stays faint until the story's words end (about a third in), then clears quickly */
+private fun bigLeft(ink: Color) =
+    Brush.horizontalGradient(
+        0f to ink,
+        .32f to ink.copy(alpha = .7f),
+        .56f to Color.Transparent,
+    )
+
+/** ...and only melts under the first row's covers, so most of its height is clear */
+private fun bigBottom(ink: Color) =
+    Brush.verticalGradient(
+        .6f to Color.Transparent,
+        .8f to ink.copy(alpha = .85f),
+        .9f to ink,
+    )
 
 /** A tall cover (manga) keeps its own shape: 2 wide by 3 tall */
 private const val TALL_BOX_RATIO = 2f / 3f

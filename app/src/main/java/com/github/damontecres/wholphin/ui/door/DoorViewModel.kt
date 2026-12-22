@@ -70,6 +70,12 @@ data class DoorBrowseTile(
     val destination: Destination,
 )
 
+/** New UI 1: which card is opened in place */
+data class OpenedCard(
+    val row: String,
+    val id: UUID,
+)
+
 data class DoorPageState(
     val rows: List<DoorRowData> = emptyList(),
     val browse: List<DoorBrowseTile> = emptyList(),
@@ -134,7 +140,16 @@ class DoorViewModel
         /** False until you press a button or touch the page; until then the door keeps you on the first card of the top row */
         var userMoved = false
 
+        /**
+         * New UI 1: a title is opened in place on this page. Kept here so coming back from its video finds it still
+         * open: the row and card it was opened from, and whether it stands for that one episode (the holiday row).
+         */
+        val opened = androidx.compose.runtime.mutableStateOf<OpenedCard?>(null)
+
         private var door: BenflixDoor? = null
+
+        /** Names this page's own opened title ("home", "MOVIES"...) */
+        val pageKey: String get() = door?.name ?: "home"
 
         /** Glowfin: this model is Home's rows (no door) */
         private var home = false
@@ -317,6 +332,7 @@ class DoorViewModel
             // The first start keeps a spot recalled from DoorMemory; another profile starts at the top
             if (loadedFor != null && loadedFor != key) {
                 _state.value = DoorPageState()
+                opened.value = null
                 focusedRow = null
                 focusedIndex = 0
                 userMoved = false

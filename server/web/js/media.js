@@ -169,6 +169,8 @@ B.wireDescribe = (first, opts) => {
   const pointAt = (e) => {
     const card = e.target.closest("[data-id]");
     if (!card || !B.items[card.dataset.id]) return;
+    // New UI 1: a title is open on this page, so the top stays on it (open.js)
+    if (!opts.describe && B.openHolds(e, card)) { clearTimeout(timer); return; }
     clearTimeout(timer);
     const it = B.items[card.dataset.id];
     // Calm H7 (Ben 2026-12-02): the name changes at once; the facts, story and picture change together once you stop
@@ -187,7 +189,8 @@ B.wireDescribe = (first, opts) => {
   // behind it (as on the TV), so on a wide monitor it isn't left small with a black gap above the rows
   const fit = () => {
     if (!rows) return;
-    const rowsTop = rows.getBoundingClientRect().top;
+    // (where the rows stand when no title is open: an open one slides them down)
+    const rowsTop = rows.getBoundingClientRect().top - (document.body.classList.contains("title-open") ? new DOMMatrixReadOnly(getComputedStyle(rows).transform).m42 : 0);
     rows.style.height = Math.max(200, window.innerHeight - rowsTop - (window.scrollY || 0)) + "px";
     top.style.setProperty("--art-h", Math.round(Math.max(window.innerHeight * 0.5, rowsTop + window.innerHeight * 0.11)) + "px");
   };
@@ -205,9 +208,11 @@ B.wireDescribe = (first, opts) => {
     window.removeEventListener("resize", fit); document.body.classList.remove("locked-top");
   });
   show(first);
+  if (!opts.describe) B.wireOpen(top, rows, (it) => { clearTimeout(timer); show(it); });
 };
 // Calm H13: until the first poster is described, dark grey bars stand where the name, facts and story will be
-const doorTop = () => `<section class="door-top" id="doorTop"><div class="art"></div><div class="info">${[[300, 34], [240, 16], [120, 14], [420, 14], [360, 14]].map(([w, h]) => `<i class="sk-b" style="width:min(${w}px,80%);height:${h}px"></i>`).join("")}</div></section>`;
+// New UI 1: opens = a movie or show opens in place on this page (open.js)
+const doorTop = (opens) => `<section class="door-top" id="doorTop"${opens ? " data-open=\"1\"" : ""}><div class="art"></div><div class="info">${[[300, 34], [240, 16], [120, 14], [420, 14], [360, 14]].map(([w, h]) => `<i class="sk-b" style="width:min(${w}px,80%);height:${h}px"></i>`).join("")}</div></section>`;
 B.doorTop = doorTop;
 
 // ---------- top 10: what's trending (from Requests), on the server; otherwise the best rated lately ----------
@@ -442,7 +447,7 @@ const rowsAsTheyCome = (nav, list) => {
 };
 
 B.route(/^\/movies$/, async (m, nav) => {
-  B.page().innerHTML = B.top("Movies", DOORS.movies.color) + doorTop() + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
+  B.page().innerHTML = B.top("Movies", DOORS.movies.color) + doorTop(!B.me.kids) + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
   const u = B.uid(), F = B.ROW_FIELDS;
   const libs = await B.libs("movies");
@@ -471,7 +476,7 @@ B.route(/^\/movies$/, async (m, nav) => {
 });
 
 B.route(/^\/shows$/, async (m, nav) => {
-  B.page().innerHTML = B.top("Shows", DOORS.shows.color) + doorTop() + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
+  B.page().innerHTML = B.top("Shows", DOORS.shows.color) + doorTop(!B.me.kids) + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
   const u = B.uid(), F = B.ROW_FIELDS;
   const libs = await B.libs("shows");
@@ -524,7 +529,7 @@ B.route(/^\/shows$/, async (m, nav) => {
 
 // Glowfin (ui-7, Ben's pick A): Anime's own page. Anime shows and movies together, no requests tab
 B.route(/^\/anime$/, async (m, nav) => {
-  B.page().innerHTML = B.top("Anime", DOORS.shows.color) + doorTop() + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
+  B.page().innerHTML = B.top("Anime", DOORS.shows.color) + doorTop(!B.me.kids) + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
   const u = B.uid(), F = B.ROW_FIELDS;
   const showLibs = (await B.libs("shows")).filter(B.isAnimeLib), movieLibs = (await B.libs("movies")).filter(B.isAnimeLib);

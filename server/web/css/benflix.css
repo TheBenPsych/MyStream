@@ -4273,6 +4273,140 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
   html.calm:not(.th-glass):not(.kids) #glassWash::after { content: none; }
 }
 
+/* ---------- New UI 1 (Ben 2026-12-21, "Yes to all"): titles open in place, a bigger picture, a clean menu ----------
+   Home, Movies, Shows and Anime (#doorTop[data-open], js/open.js), the same as the TV. The words start at the same
+   height on all four, the picture is bigger and stays clear further left and down, and nothing of it runs into the
+   side menu. An open title: the picture grows out of its corner, its buttons and one line of episodes sit under the
+   story, and the rows slide down by --opdrop. Only finished layers move (transform and opacity), so it is light work. */
+@media (min-width: 761px) {
+  html:not(.kids):not(.touch) #page #doorTop[data-open] {
+    --opsay: min(560px, 44vw); --opw: min(74vw, 121.8vh); --opdrop: 196px;
+    height: min(calc(100vh - var(--poster-w) * 1.5 - 120px), calc(54vh - 37px)); min-height: 300px; padding-top: calc(var(--bar) + 14px); padding-bottom: 0;
+  }
+  /* Home has no tabs, so its words start where the other pages' words do */
+  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] { height: min(calc(100vh - var(--poster-w) * 1.5 - 89px), calc(54vh - 6px)); min-height: 331px; padding-top: calc(var(--bar) + 45px); }
+  .home.ghome:has(> #doorTop[data-open]) { min-height: 0; padding-bottom: 0; }
+  #doorTop[data-open] .info > *, #doorTop[data-open] .dt-name, #doorTop[data-open] .ov { max-width: var(--opsay); }
+  html:not(.kids):not(.touch) #page #doorTop[data-open] .ov { -webkit-line-clamp: 3; }
+  #doorTop[data-open] .dt-name .t { padding-bottom: .14em; margin-bottom: -.14em; }
+  html:not(.kids):not(.touch) #page #doorTop[data-open] .info:has(.t.long) .ov { -webkit-line-clamp: 2; }
+  html:not(.kids):not(.touch) #page #doorTop[data-open] .art, html:not(.kids):not(.touch) #page #doorTop[data-open] .art.tall {
+    inset: 0 0 auto auto; width: var(--opw); height: calc(var(--opw) * 9 / 16); max-width: none; background-size: cover; background-position: center top;
+    /* faint behind the story, clear 150 past its end, and gone just under the first row's covers */
+    --opa: max(60px, calc(82px + var(--opsay) - 100vw + var(--opw)));
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.3) var(--opa), #000 max(34%, calc(var(--opa) + 150px))), linear-gradient(0deg, transparent 12%, #000 40%);
+    mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.3) var(--opa), #000 max(34%, calc(var(--opa) + 150px))), linear-gradient(0deg, transparent 12%, #000 40%);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+    transform-origin: 100% 0; transition: opacity var(--t-in) linear, scale var(--t-slow) ease-out, translate var(--t-in) ease-out;
+  }
+  html:not(.kids):not(.touch) #page #doorTop[data-open] .art::after { background: radial-gradient(420px 130px at 100% 0, rgba(0,0,0,.45), rgba(0,0,0,0)); }
+  html:not(.touch) body.title-open #page #doorTop[data-open] .art { scale: 1.15; }
+  /* The rows slide down for an open title, and its own row is the bright one */
+  html:not(.touch) body.title-open.locked-top #page { overflow: clip; }
+  #doorTop[data-open] ~ .rows { transition: transform var(--t-slow) cubic-bezier(.2,.8,.25,1); }
+  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows { transform: translateY(196px); scroll-snap-type: none; }
+  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .poster { transition: opacity var(--t-in) linear; }
+  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .poster:not(.opened):not(:hover):not(:focus-visible) { opacity: .42; }
+  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .rowx:not(.openrow) { opacity: .5; }
+  /* The open side menu pushes the page over: the picture and the row's right arrow stay where they are, so nothing
+     hangs off the right side */
+  body.nav-on.rail-push #page #doorTop[data-open] .art { translate: calc(var(--nrail) - var(--nopen)) 0; }
+  .rowx .arrow.r { transition: opacity var(--t-in), translate var(--t-in) ease-out; }
+  body.nav-on.rail-push .rowx .arrow.r { translate: calc(var(--nrail) - var(--nopen)) 0; }
+  /* the same for the filter line of All movies and All shows: its count stays in sight */
+  body.nav-on.rail-push #page > .gridbar { padding-right: calc(var(--gutter) + var(--nopen) - var(--nrail)); }
+}
+/* Plain charcoal behind the side menu: the picture's soft colour only starts past it */
+@media (min-width: 901px) and (hover: hover) {
+  html.calm:not(.th-glass):not(.kids):not(.touch):not(.lite) body:has(#doorTop[data-open]) #glassWash {
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.75) 38%, rgba(0,0,0,0) 72%), linear-gradient(90deg, transparent 80px, #000 420px); mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.75) 38%, rgba(0,0,0,0) 72%), linear-gradient(90deg, transparent 80px, #000 420px);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+  }
+  html.calm:not(.th-glass):not(.kids) body.title-open:has(#doorTop.washed) #glassWash .pic.on { opacity: .52; }
+}
+/* The open title's own pieces. The dock takes no room itself: it stands where the rows were. */
+#doorTop[data-open] ~ #opdock { position: relative; z-index: 3; height: 0; }
+#opdock .opin { position: absolute; left: 0; right: 0; top: -8px; opacity: 0; visibility: hidden; transition: opacity var(--t-in) linear, visibility var(--t-in); }
+#opdock.on .opin { opacity: 1; visibility: visible; transition: opacity var(--t-in) linear; }
+.opbtns { display: flex; align-items: flex-start; gap: 12px; padding: 0 var(--gutter); }
+@media (min-width: 901px) { #opdock { --gutter: 16px; } }
+.opb { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 56px; padding: 0; border: 0; background: none; color: var(--ink2); font: inherit; font-size: var(--fs-1); line-height: 16px; white-space: nowrap; cursor: pointer; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.opb > i { position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; height: 44px; min-width: 48px; border-radius: var(--r-c); background: var(--raise, var(--pg3)); color: var(--ink); font-style: normal; overflow: hidden; text-shadow: none; }
+.opb > i svg { width: 21px; height: 21px; flex: none; }
+.opplay > i { padding: 0 22px 0 17px; background: #fff; color: #000; font-size: var(--fs-3); }
+.opplay > i b { font-weight: 600; }
+.opplay > i em { font-style: normal; font-weight: 400; opacity: .72; }
+.opplay > i u { position: absolute; left: 0; bottom: 0; height: 3px; background: #0b9db4; }
+.opb.off { opacity: .42; }
+.opb:focus-visible { outline: 0; color: #fff; }
+.opb:focus-visible > i { background: #fff; color: #000; }
+.opbtns:has(.opb:not(.opplay):focus-visible) .opplay > i { background: #BFC2C7; }
+@media (hover: hover) {
+  .opb:hover { color: #fff; }
+  .opb:hover > i { background: #fff; color: #000; }
+  .opbtns:has(.opb:not(.opplay):hover) .opplay > i { background: #BFC2C7; }
+}
+.opeps { position: relative; margin: 6px 0 0; }
+.opeps .strip { gap: 14px; padding-top: 8px; padding-bottom: 6px; }
+.opeps .arrow { top: 8px; bottom: 30px; }
+.opep { flex: none; width: 150px; padding: 0; border: 0; background: none; color: var(--ink2); font: inherit; font-size: var(--fs-1); line-height: 18px; font-style: normal; text-align: left; text-decoration: none; }
+.opep .th { display: block; position: relative; aspect-ratio: 16/9; border-radius: var(--r-s); overflow: hidden; background: var(--pg3); margin-bottom: 4px; transition: transform var(--t-out) linear; }
+.opep .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.opep .th u { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--aqua); }
+.opep .seen { position: absolute; right: 6px; top: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.65); color: #fff; }
+.opep .seen svg { width: 13px; height: 13px; }
+.opep .nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opep.on .nm { color: #fff; font-weight: 500; }
+.opep.soon { opacity: .5; }
+.opseason { display: grid; align-content: center; justify-items: start; gap: 1px; height: 84px; padding: 0 16px; border-radius: var(--r-s); background: var(--raise, var(--pg3)); color: var(--ink); cursor: pointer; }
+.opseason:disabled { cursor: default; }
+.opseason b { font-size: var(--fs-3); font-weight: 500; }
+.opseason small { font-size: var(--fs-1); color: var(--ink2); }
+a.opep:focus-visible { outline: 0; color: #fff; }
+a.opep:focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
+.opseason:focus-visible { outline: 0; background: #fff; color: #000; }
+.opseason:focus-visible small { color: #444; }
+@media (hover: hover) {
+  a.opep:hover { color: #fff; }
+  a.opep:hover .th { transform: scale(1.06); }
+  .opseason:not(:disabled):hover { background: #fff; color: #000; }
+  .opseason:not(:disabled):hover small { color: #444; }
+}
+/* Phones and tablets: the panel right under the row you tapped */
+.oppanel { position: relative; margin: -8px 0 26px; }
+.oppic { aspect-ratio: 16/9; overflow: hidden; -webkit-mask-image: linear-gradient(0deg, transparent, #000 46%); mask-image: linear-gradient(0deg, transparent, #000 46%); }
+.oppic:empty { aspect-ratio: auto; height: 20px; }
+.oppic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.opclose { position: absolute; right: 8px; top: 8px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff; }
+.opwords { position: relative; margin-top: -34px; padding: 0 var(--gutter); }
+.oppic:empty ~ .opwords { margin-top: 0; }
+.oppanel .info { display: flex; flex-direction: column; gap: 7px; }
+.oppanel .dt-name .t { font-size: var(--fs-5); font-weight: 500; line-height: 1.2; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+.oppanel .meta { display: flex; flex-wrap: wrap; color: var(--ink2); font-size: var(--fs-2); }
+.oppanel .meta span + span::before { content: "·"; margin: 0 8px; }
+.oppanel .dt-icons .tp-scores span[data-s] { font-size: 0; }
+.oppanel .dt-left > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oppanel .dt-left { display: flex; align-items: center; gap: 10px; font-size: var(--fs-2); color: #E3E5E8; }
+.oppanel .dt-left > b { flex: none; position: relative; width: 90px; height: 3px; border-radius: var(--r-pill); background: rgba(255,255,255,.18); }
+.oppanel .dt-left > b > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--aqua); }
+.oppanel .dt-left > .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--aqua); }
+.oppanel .ov { color: #D8DADD; font-size: var(--fs-3); font-weight: 300; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.oppanel .opbtns { flex-wrap: wrap; justify-content: space-between; gap: 12px 8px; padding: 0; margin-top: 16px; }
+.oppanel .opb:not(.opplay) { flex: 1 1 0; }
+.oppanel .opb:not(.opplay) > i { align-self: stretch; }
+.oppanel .opplay { flex: 1 0 100%; align-items: stretch; }
+.oppanel .opplay > i { height: 50px; }
+.oppanel .opeps { margin-top: 14px; }
+.oppanel .opep { width: 168px; font-size: var(--fs-2); }
+.oppanel .opseason { height: 95px; }
+body.title-open .rows:has(.oppanel) { scroll-snap-type: none; }
+body.title-open .rows:has(.oppanel) .openrow .poster:not(.opened) { opacity: .45; }
+@media (min-width: 700px) {
+  /* a tablet has room for the picture beside the words */
+  .oppic { position: absolute; right: 0; top: 0; width: 60%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%), linear-gradient(0deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 50%), linear-gradient(0deg, transparent, #000 40%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+  .oppanel .opwords { margin-top: 0; padding-top: 22px; max-width: 480px; min-height: min(30vw, 330px); }
+}
+
 /* P1 + polish round 4 L4: Search. A row's name sits above its covers at every size, like every other page,
    instead of beside them (the row shares the class name .srow with the music song rows, whose rule laid it out
    sideways). The covers start on the left line. The row turning white under the mouse stays (Ben said No to V5). */

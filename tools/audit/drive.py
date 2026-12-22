@@ -971,6 +971,31 @@ def shelf():
     check_crash("end")
 
 
+def open_in_place():
+    """New UI 1: a title on Home opens without leaving the page. Pictures of it open, then Back closes it."""
+    if MODE == "tv":
+        key("DPAD_CENTER", wait=5)
+        shot("home-opened")
+        key("DPAD_DOWN", wait=1.5)
+        shot("home-opened-episodes")
+    else:
+        # The first cover: something tappable and taller than wide in the middle of the screen
+        covers = []
+        for n in nodes(dump()):
+            b = [int(x) for x in re.findall(r"\d+", n.get("bounds", ""))]
+            if len(b) == 4 and n.get("clickable") == "true" and b[2] - b[0] > 200 and b[1] > 250 and b[3] - b[1] > 200:
+                covers.append(n)
+        if not covers:
+            log("no cover to open on Home")
+            return
+        tap(covers[0])
+        time.sleep(5)
+        shot("home-opened")
+    check_crash("title opened on Home")
+    key("BACK", wait=2)
+    shot("home-closed")
+
+
 def main():
     global focus_sweep, monkey
     if SHELF:
@@ -1004,6 +1029,7 @@ def main():
         REPORT["problems"].append({"type": "robot could not sign in"})
         return
     save_report()
+    open_in_place()
     monkey()
     save_report()
     home = dump()

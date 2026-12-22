@@ -1063,7 +1063,7 @@ window.addEventListener("hashchange", B.render);
       waiting = true;
     }
     if (!waiting || document.hidden || !LIVE.test(location.hash) || Date.now() - lastTouch < 8000) return;
-    if (document.querySelector("#pl, .sheet.open, .modal.open")) return;
+    if (document.querySelector("#pl, .sheet.open, .modal.open, body.title-open")) return;
     waiting = false;
     B.render();
   };
