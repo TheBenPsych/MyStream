@@ -196,7 +196,14 @@ fun BooksDoorPage(
             }
 
             place == BooksPlace.SERIES -> {
-                GroupGrid(state.series, wide, onGroup = { viewModel.group.value = it }, modifier = inner.padding(top = top))
+                GroupGrid(
+                    state.series,
+                    wide,
+                    missed = state.missed,
+                    onRetry = viewModel::retry,
+                    onGroup = { viewModel.group.value = it },
+                    modifier = inner.padding(top = top),
+                )
             }
 
             else -> {
@@ -553,7 +560,7 @@ private fun SectionGrid(
         }
         if (lib == null) {
             item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
-                Text("Loading…", color = BenflixColors.Muted, fontSize = BenflixType.body)
+                StillLoading(state.missed, viewModel::retry)
             }
         } else if (tiles.isEmpty()) {
             item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
@@ -564,7 +571,11 @@ private fun SectionGrid(
                         } else if (place == BooksPlace.WANT && filter == BookFilter.ALL) {
                             "Nothing in Want to read yet. Press Want to read on any book's page."
                         } else {
-                            "Nothing here with this chip."
+                            when (filter) {
+                                BookFilter.READING -> "Nothing in progress. A book you start shows up here."
+                                BookFilter.DONE -> "Nothing finished yet."
+                                else -> "Nothing here."
+                            }
                         },
                     color = BenflixColors.Muted,
                     fontSize = BenflixType.body,
@@ -577,11 +588,29 @@ private fun SectionGrid(
     }
 }
 
+/** While a tab's books are on their way, or Try again when Tower didn't send them */
+@Composable
+private fun StillLoading(
+    missed: Boolean,
+    onRetry: () -> Unit,
+) {
+    if (!missed) {
+        Text("Loading…", color = BenflixColors.Muted, fontSize = BenflixType.body)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Your books didn't load. Tower may be busy.", color = BenflixColors.Text, fontSize = BenflixType.body)
+        MusicButton("Try again", BenflixIcon.REFRESH, onClick = onRetry)
+    }
+}
+
 /** Series: one card each (the first book's cover), opening a grid of its books */
 @Composable
 private fun GroupGrid(
     groups: List<BookGroup>?,
     wide: Boolean,
+    missed: Boolean,
+    onRetry: () -> Unit,
     onGroup: (BookGroup) -> Unit,
     modifier: Modifier,
 ) {
@@ -597,7 +626,7 @@ private fun GroupGrid(
         when {
             groups == null -> {
                 item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
-                    Text("Loading…", color = BenflixColors.Muted, fontSize = BenflixType.body)
+                    StillLoading(missed, onRetry)
                 }
             }
 
@@ -638,6 +667,8 @@ private fun GroupGrid(
                             ),
                         width = w,
                         onClick = { onGroup(g) },
+                        // The cover is only the first book's, so a series says its name (phones)
+                        nameUnder = true,
                     )
                 }
             }

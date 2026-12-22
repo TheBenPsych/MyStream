@@ -75,12 +75,22 @@ fun BookCoverImage(
             )
         }
         if (url != null && !failed) {
+            // An audiobook's cover is square: all of it shows, on the same picture dimmed (its sides were cut off)
+            if (audio) {
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = .35f,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             AsyncImage(
                 model =
                     com.github.damontecres.wholphin.ui.cards
                         .rememberFadeIn(url),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = if (audio) ContentScale.Fit else ContentScale.Crop,
                 onError = { failed = true },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -90,7 +100,7 @@ fun BookCoverImage(
 
 /**
  * One book in a row or grid: the cover (with an aqua bar for how far through, "+2" for new volumes, a
- * headphones mark for audiobooks), then its name and a small line ("Vol 4 of 12", "40%", the author).
+ * headphones mark for audiobooks). Its name and a small line go under it only where the cover can't say it.
  */
 @Composable
 fun BookCard(
@@ -100,6 +110,8 @@ fun BookCard(
     modifier: Modifier = Modifier,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    /** Full check 6B: no names under covers (Ben), on phones too. A series and a picked cover's edition say theirs */
+    nameUnder: Boolean = !GlowfinTheme.calm,
 ) {
     // Back from a book puts the remote on this card again
     Column(modifier = Modifier.returnHere("book-" + tile.id).then(modifier).width(width)) {
@@ -134,6 +146,7 @@ fun BookCard(
                     when {
                         tile.newCount > 0 -> BookTag("+${tile.newCount}", BenflixColors.Books, BenflixColors.OnBooks)
                         tile.isNew -> BookTag("NEW", BenflixColors.Text, BenflixColors.Tray)
+                        tile.notHere -> BookTag("ASKED", BenflixColors.Text, BenflixColors.Tray)
                     }
                     if (tile.sent) BookTag("ON PHONE", BenflixColors.Books, BenflixColors.OnBooks)
                 }
@@ -168,12 +181,11 @@ fun BookCard(
                 }
             }
         }
-        // Redesign 2 (rc-family): on TV the name is on the cover, so none under it. Phones get the name in up
-        // to 2 lines, then the author or "Vol 4 of 12" in grey.
+        // Redesign 2 (rc-family): on TV the name is on the cover, so none under it
         val isTv =
             com.github.damontecres.wholphin.ui.touch
                 .rememberIsTv()
-        if (!isTv) {
+        if (!isTv && nameUnder) {
             com.github.damontecres.wholphin.ui.cards.CardNameUnder(
                 name = tile.name,
                 line = if (tile.notHere) "Not on Glowfin yet" else tile.line,

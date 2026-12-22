@@ -4541,7 +4541,7 @@ html.calm:not(.kids) .mnp { background: var(--tray); }
 html.calm:not(.kids) .mnp-card { background: var(--pg2); }
 html.calm:not(.kids) .mlib-row:hover, html.calm:not(.kids) .mlib-row:focus-visible { background: var(--pg2); }
 /* 5F: an album's name sits with its facts and buttons (it hung far above them), and no hole above the tabs on a phone */
-@media (min-width: 701px) { .tp .tp-hero.covered:has(.tp-cover.sq) .tp-name { align-self: end; } }
+@media (min-width: 701px) { .tp:not(.tp-rows) .tp-hero.covered:has(.tp-cover.sq) .tp-name { align-self: end; } }
 @media (max-width: 700px) { .tp .tp-why:empty { display: none; } }
 /* 5G: phones. Their own buttons set how loud it is, so no speaker button on a line by itself; songs in the queue can be moved */
 html.touch .np .np-ctl .volw { display: none; }
@@ -4558,3 +4558,42 @@ html.touch .np .np-ctl .volw { display: none; }
 html.calm:not(.kids) .mpage:not(.mhome) .mcard, html.calm:not(.kids) .tp .mcard { padding: 0; margin-bottom: 0; background: none; }
 @media (max-width: 700px) { .mhero-art { width: 44vw; } }
 html.calm:not(.kids) .mpage:not(.mhome) .strip:has(> .mcard) { gap: 14px; }
+
+/* ---------- Full check, batch 6: Books and manga (2026-12-21) ---------- */
+/* 6A: the audiobook bar on a phone. Half its buttons were past the side of the screen, Stop too */
+.bk-mbar .bk-speed { width: 84px; min-width: 0; flex: none; padding: 6px 8px; }
+.bk-mbar .mbar-line i, .bk-bar i, .bktop .bkbar b { background: var(--aqua); }
+html.touch .bk-mbar .volw { display: none; }
+@media (max-width: 700px) {
+  .bk-mbar .mbar-open { padding-right: 48px; }
+  .bk-mbar .mbar-ctl { overflow: visible; justify-content: space-between; gap: 2px; }
+  .bk-mbar .bk-speed { width: 68px; }
+  .bk-mbar .mbar-ctl [data-a=stop] { position: absolute; right: 10px; top: 10px; }
+}
+/* 6B: no names under covers (Ben). A series keeps its name: the cover is only its first book's */
+html.calm:not(.kids) .bk-grid .poster.bk:not(.named) .cap, html.calm:not(.kids) .tp .poster.bk .cap { display: none; }
+html.calm:not(.kids) .bk-grid .poster.bk, html.calm:not(.kids) .tp .tp-pane .poster.bk { background: none; padding: 0; margin: 0; }
+.bk-grid .poster.bk .noart .nt, .tp .poster.bk .noart .nt, .strip .poster.bk .noart .nt { hyphens: auto; overflow-wrap: break-word; }
+/* 6C: an audiobook's square cover shows whole, with the same picture dimmed behind it */
+.bk-sq { position: absolute; inset: 0; background: center/170% no-repeat; }
+.bk-sq::after { content: ""; position: absolute; inset: 0; background: rgba(var(--trayrgb), .62); }
+.poster.bk.aud .im .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* 6D: a book's page. The rows under it line up with the words, and the name sits with its facts and buttons */
+.tp.tp-rows .tp-pane > .grid.tp-grid { padding: 0; }
+.tp .tp-pane > .bk-chs { margin: 0 var(--gutter); }
+@media (min-width: 701px) { .tp.tp-rows .tp-hero.covered .tp-name { margin-top: auto; margin-bottom: 0; height: auto; } }
+.tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)), .tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)) .main { min-height: 46vh; }
+@media (max-width: 700px) {
+  .tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)) { padding-top: calc(var(--bar) + 24px); }
+  .tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)), .tp.tp-rows .tp-hero.covered:not(:has(.tp-cover)) .main { min-height: 0; }
+  .bk-grid .poster.bk .noart, .tp .poster.bk .noart { font-size: var(--fs-1); padding: 22px 6px 6px; }
+}
+/* 6E: the chips above the books fit on one line on a phone */
+.bk-chips .field { width: auto; min-width: 0; max-width: 200px; padding: 7px 12px; border-radius: var(--r-pill); }
+@media (max-width: 700px) { .bk-chips { gap: 6px 2px; } .bkpage .bk-chips .chip { padding-left: 9px; padding-right: 9px; } }
+/* 6F: the manga reader's bar is charcoal, and the picked way of reading is plain white words like the tabs */
+.bk-pbar { background: var(--pg2); }
+.bk-pbar .chip { background: none; border: 0; color: var(--ink2); }
+.bk-pbar .chip.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--aqua); border-radius: 0; }
+body:has(.bk-pages) .side { z-index: 96; }
+.side .opt .i { margin-left: auto; }

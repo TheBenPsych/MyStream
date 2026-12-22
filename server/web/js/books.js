@@ -6,12 +6,14 @@
    Everything comes from the helper's /api/books. Your place is saved per profile, so it follows you to the TV and phone. */
 
 (() => {
-  const LIME = "#7AA7FF", ON_LIME = "#0F1521"; // the one Glowfin area colour (Ben 2026-11-18)
+  const LIME = "var(--books)", ON_LIME = "#0F1521"; // the area colour, from the theme you picked (it was always the old blue here)
   const ICON = {
     book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/>',
     ears: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/>',
     b15: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">15</text>',
     f30: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">30</text>',
+    // Skip the pauses: a voice, then on past the quiet part (it had the same picture as Ahead 30)
+    skip: '<path d="M3 10v4M6.5 6.5v11M10 10v4"/><path d="M14 7l5 5-5 5M21 7v10"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
     chapters: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/>',
   };
@@ -33,11 +35,13 @@
 
   // ---------- cards ----------
   const card = (t, href) => {
-    const tag = t.newCount > 0 ? `<span class="tag" style="background:${LIME};color:${ON_LIME}">+${t.newCount}</span>` : t.new ? '<span class="tag">NEW</span>' : "";
+    const tag = t.newCount > 0 ? `<span class="tag" style="background:${LIME};color:${ON_LIME}">+${t.newCount}</span>` : t.new ? '<span class="tag">NEW</span>' : t.notHere ? '<span class="tag">ASKED</span>' : "";
     const bar = t.status === "reading" && t.progress > 0.005 ? `<span class="bk-bar"><i style="width:${Math.max(3, t.progress * 100)}%"></i></span>` : "";
     const done = t.status === "done" ? `<span class="bk-tick">${B.I("check")}</span>` : "";
     const ears = t.kind === "audiobook" ? `<span class="bk-ears">${I("ears")}</span>` : "";
-    return `<a class="poster bk" href="${href || (t.notHere ? "#/requests?tab=books" : "#/book/" + enc(t.id))}"><div class="im">${t.cover ? `<img class="art" src="${pic(t.cover)}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)"><span class="nt">${esc(t.name)}</span></div>`}${tag}${ears}${done}${bar}</div>
+    // An audiobook's cover is square: all of it shows, with the same picture dimmed behind it (its sides were cut off)
+    const sq = t.kind === "audiobook" && t.cover ? `<span class="bk-sq" style="background-image:url('${esc(pic(t.cover))}')"></span>` : "";
+    return `<a class="poster bk${sq ? " aud" : ""}${href ? " named" : ""}" title="${esc(t.name)}" href="${href || (t.notHere ? "#/requests?tab=books" : "#/book/" + enc(t.id))}"><div class="im">${sq}${t.cover ? `<img class="art" src="${pic(t.cover)}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)"><span class="nt">${esc(t.name)}</span></div>`}${tag}${ears}${done}${bar}</div>
       <div class="cap"><span class="nm">${esc(t.name)}</span><small>${esc(t.notHere ? "Not on Glowfin yet" : t.line || "")}</small></div></a>`;
   };
   const grid = (tiles) => tiles.length ? `<div class="bk-grid">${tiles.map((t) => card(t)).join("")}</div>` : "";
@@ -74,7 +78,8 @@
       home = await B.cached("books-home", 15000, () => api("GET", "home"));
     } catch (e) {
       if (!B.alive(nav)) return;
-      $("#bkMain").innerHTML = `<div class="h1">Books can't reach Tower</div><p class="sub">Try again in a moment. If it keeps happening, ask Ben to check Tower.</p>`;
+      if ($("#bkTop")) $("#bkTop").remove();
+      $("#bkMain").innerHTML = B.loadFail(e, "Your books didn't load");
       return;
     }
     if (!B.alive(nav)) return;
@@ -101,7 +106,8 @@
       return;
     }
     if (place === "series") {
-      const list = await B.cached("books-series", 60000, async () => (await api("GET", "series")).series || []);
+      const list = await B.cached("books-series", 60000, async () => (await api("GET", "series")).series || []).catch((e) => { if (B.alive(nav)) main.innerHTML = B.loadFail(e, "Your series didn't load"); });
+      if (!list) return;
       if (!B.alive(nav)) return;
       const g = group != null ? list.find((x) => x.name === group) : null;
       if (g) {
@@ -111,7 +117,8 @@
       main.innerHTML = list.length ? `<div class="bk-grid">${list.map((x) => card({ id: x.name, name: x.name, cover: x.cover, line: x.line, kind: x.kind }, link({ g: x.name }))).join("")}</div>` : `<p class="sub">Books in a series show up here.</p>`;
       return;
     }
-    const lib = await B.cached("books-lib", 15000, () => api("GET", "library"));
+    const lib = await B.cached("books-lib", 15000, () => api("GET", "library")).catch((e) => { if (B.alive(nav)) main.innerHTML = B.loadFail(e, "Your books didn't load"); });
+    if (!lib) return;
     if (!B.alive(nav)) return;
     let tiles = (lib.titles || []).filter((t) => (place === "want" ? t.want : t.kind === place));
     if (place === "want") tiles = tiles.concat(lib.asked || []);
@@ -135,8 +142,8 @@
     }[sort] || ((a, b) => b.added - a.added);
     tiles.sort(by);
     main.innerHTML = `<div class="row bk-chips">${CHIPS.map(([k, l]) => `<a class="chip ${k === chip ? "on" : ""}" style="--accent:${LIME}" href="${link({ c: k })}">${l}</a>`).join("")}
-        <select class="field" id="bkSort" style="max-width:200px;padding:7px 12px;border-radius:99px">${SORTS.map(([k, l]) => `<option value="${k}" ${k === sort ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing in Want to read yet. Press Want to read on any book's page." : "Nothing here with this chip."}</p>`}`;
+        <select class="field" id="bkSort" aria-label="Sort by">${SORTS.map(([k, l]) => `<option value="${k}" ${k === sort ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing in Want to read yet. Press Want to read on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
     $("#bkSort").onchange = (e) => B.go(link({ s: e.target.value }));
   });
 
@@ -189,7 +196,7 @@
     // the author and More like this, one row after another.
     let main = null;
     if (audio) {
-      main = { label: place.pos ? "Keep listening" : "Listen", icon: "ears", onClick: () => BK.play(t), note: t.secondsLeft && t.secondsLeft < t.seconds ? hm(t.secondsLeft) + " left" : "" };
+      main = { label: place.pos ? "Keep listening" : "Listen", icon: "ears", onClick: () => (BK.now && BK.now.t.id === t.id ? BK.resume() : BK.play(t)), note: t.secondsLeft && t.secondsLeft < t.seconds ? hm(t.secondsLeft) + " left" : "" };
     } else if (t.readable) {
       main = t.file === ".pdf"
         ? { label: "Open the PDF", icon: "book", onClick: () => window.open(`api/books/file/${enc(t.id)}?api_key=${enc(B.me.token)}`, "_blank", "noopener") }
@@ -200,15 +207,15 @@
     const grid = (list) => (list.length ? `<div class="grid tp-grid">${list.map((x) => card(x)).join("")}</div>` : "");
     const strip = B.tpStrip([...(t.scores || []).map((s) => [s.site, (+s.score).toFixed(1)]), t.narrator ? ["Read by", t.narrator, true] : null]);
     const notes = [t.missing ? `<p class="sub" style="color:#E8D44D">Tower is missing ${t.missing} part${t.missing === 1 ? "" : "s"} of this audiobook.</p>` : "",
-      audio && (t.chapters || []).length > 1 ? `<h4 style="margin:12px 0 8px">${t.chapters.length} chapters</h4><div class="row" style="flex-wrap:wrap;gap:8px">${t.chapters.slice(0, 80).map((c, i) => `<button class="chip" data-ch="${i}">${i + 1}. ${esc(c.title)}${c.seconds ? " · " + hm(c.seconds) : ""}</button>`).join("")}</div>` : ""].join("");
+      audio && (t.chapters || []).length > 1 ? `${t.desc ? `<h4 style="margin:12px 0 8px">${t.chapters.length} chapters</h4>` : ""}<div class="row" style="flex-wrap:wrap;gap:8px">${t.chapters.slice(0, 80).map((c, i) => `<button class="chip" data-ch="${i}">${i + 1}. ${esc(c.title)}${c.seconds ? " · " + hm(c.seconds) : ""}</button>`).join("")}</div>` : ""].join("");
     const tp = B.titlePage({
       title: t.name,
       color: LIME,
       rows: true,
       aboutFirst: true,
-      aboutName: "About this book",
+      aboutName: t.desc || !(audio && (t.chapters || []).length > 1) ? "About this book" : `${t.chapters.length} chapters`,
       aboutStory: t.desc || "",
-      cover: { url: t.cover ? pic(t.cover.replace("w=320", "w=640")) : "", ratio: 2 / 3 },
+      cover: { url: t.cover ? pic(t.cover.replace("w=320", "w=640")) : "", ratio: audio ? 1 : 2 / 3 },
       info: [kindWord(t.kind), t.author, t.year || "", audio && t.seconds ? hm(t.seconds) : "", !audio && t.minutes ? "About " + hm(t.minutes * 60) + " to read" : "", t.series ? t.series + (t.seriesIndex ? " #" + t.seriesIndex : "") : ""],
       // "Listening is at the same spot" (in aqua under the buttons)
       status: t.placeLine || "",
@@ -258,7 +265,7 @@
     const chapter = (v) => `<a class="bk-ch ${v.done ? "done" : ""} ${v.id === t.next ? "next" : ""}" href="#/books/pages/${enc(v.id)}" data-vol="${esc(v.id)}" title="${esc([v.name, v.title, v.source ? (v.official ? "Official · " : "") + v.source : ""].filter(Boolean).join(" · "))}">
       <b>${esc(v.name === "Read" ? "Read" : v.name.replace(/^(Chapter|Volume) /, many ? "" : "$1 "))}</b>${!many && v.title ? `<small>${esc(v.title)}</small>` : ""}${v.new ? '<span class="tag">NEW</span>' : ""}${v.done ? B.I("check") : ""}${!v.done && v.progress > 0.01 ? `<span class="bk-bar"><i style="width:${Math.max(4, v.progress * 100)}%"></i></span>` : ""}</a>`;
     const left = vols.filter((v) => !v.done).length;
-    const chaptersHtml = `<p class="dim wrap0" style="margin-bottom:10px">${vols.length} ${unit}${vols.length === 1 ? "" : "s"}${t.totalChapters > vols.length && t.unit === "ch" ? " of " + t.totalChapters : ""}${left && left < vols.length ? " · " + left + " left" : ""} · right-click one to mark it read</p>
+    const chaptersHtml = `<p class="dim wrap0" style="margin-bottom:10px">${vols.length} ${unit}${vols.length === 1 ? "" : "s"}${t.totalChapters > vols.length && t.unit === "ch" ? " of " + t.totalChapters : ""}${left && left < vols.length ? " · " + left + " left" : ""} · ${B.touchScreen() ? "hold" : "right-click"} one to mark it read</p>
       <div class="bk-chs ${many ? "many" : ""}">${vols.map(chapter).join("")}</div>`;
     const markAll = async (done) => { await api("POST", "mark", { id: t.id, done }); B.cache = {}; B.render(); };
     const tp = B.titlePage({
@@ -284,16 +291,36 @@
         { name: "More like this", id: "tpLike", html: grid((t.moreLike || []).concat(t.moreBy || [])) },
       ],
     });
-    tp.root.addEventListener("contextmenu", async (e) => {
+    // Right-click (or hold, on a touch screen) a chapter: mark it read, on its own or with every one before it
+    const mark = async (body) => { try { await api("POST", "mark", body); B.cache = {}; B.render(); } catch (e) { B.toast(B.say(e)); } };
+    const markMenu = (el) => {
+      const i = vols.findIndex((x) => x.id === el.dataset.vol), v = vols[i];
+      if (!v) return;
+      const p = B.side(`<h3>${esc(v.name === "Read" ? t.name : v.name)}</h3><p class="dim">${esc(v.name === "Read" ? "" : t.name)}</p>`
+        + (v.done ? '<button class="opt" data-m="un">Mark not read</button>' : `<button class="opt" data-m="one">Mark read</button>${i > 0 ? `<button class="opt" data-m="before">Mark read, with every ${unit} before it</button>` : ""}`));
+      p.addEventListener("click", (e) => {
+        const o = e.target.closest("[data-m]");
+        if (!o) return;
+        B.closeAll();
+        mark({ id: v.id, done: o.dataset.m !== "un", before: o.dataset.m === "before" });
+      });
+    };
+    let holdT = null, held = false;
+    tp.root.addEventListener("contextmenu", (e) => {
       const v = e.target.closest("[data-vol]");
       if (!v) return;
       e.preventDefault();
-      const was = vols.find((x) => x.id === v.dataset.vol);
-      if (was && was.done) await api("POST", "mark", { id: v.dataset.vol, done: false });
-      else await api("POST", "mark", { id: v.dataset.vol, done: true, before: confirm("Mark as read.\n\nOK = this one and every one before it\nCancel = just this one") });
-      B.cache = {};
-      B.render();
+      clearTimeout(holdT);
+      if (!held) markMenu(v);
     });
+    tp.root.addEventListener("touchstart", (e) => { // an iPhone never sends a right-click for a hold
+      const v = e.target.closest("[data-vol]");
+      clearTimeout(holdT);
+      held = false;
+      if (v) holdT = setTimeout(() => { held = true; markMenu(v); }, 550);
+    }, { passive: true });
+    ["touchmove", "touchend"].forEach((n) => tp.root.addEventListener(n, () => clearTimeout(holdT), { passive: true }));
+    tp.root.addEventListener("click", (e) => { if (held && e.target.closest("[data-vol]")) { e.preventDefault(); held = false; } }, true);
     const cur = tp.root.querySelector(".bk-ch.next");
     if (cur && many) { const box = cur.parentElement; box.scrollTop = Math.max(0, cur.offsetTop - box.offsetTop - 80); }
     api("POST", "opened/" + enc(t.id)).catch(() => {});
@@ -342,9 +369,28 @@
     };
     const saveMode = () => api("POST", "place/" + enc(id), { readerMode: { mode, dir: rtl ? "rtl" : "ltr" } }).catch(() => {});
     let saveT, countT;
-    const bar = () => `<div class="bk-pbar"><button class="btn small" data-back>${B.I("left")} Back</button><span>${esc([v.series, v.name === "Read" ? "" : v.name, v.chapterName].filter(Boolean).join(" · "))}${mode === "scroll" ? "" : ` · page ${Math.min(page + 1, v.pages)} of ${v.pages}`}</span>
-        ${PAGE_MODES.map(([k, l]) => `<button class="chip ${k === mode ? "on" : ""}" style="--accent:${LIME}" data-mode="${k}">${l}</button>`).join("")}
-        ${mode === "scroll" ? "" : `<button class="chip" data-dir>${rtl ? "Right to left" : "Left to right"}</button>`}</div>`;
+    // Phones (2026-12-21): Back, where you are, and one View button. The four choices ran off the side and hid the page number
+    const small = () => window.innerWidth <= 700;
+    const where = () => {
+      const name = v.name === "Read" ? v.series : v.name, at = mode === "scroll" ? "" : `${Math.min(page + 1, v.pages)} of ${v.pages}`;
+      return small() ? [name, at].filter(Boolean).join(" · ") : [v.series, v.name === "Read" ? "" : v.name, v.chapterName, at ? "page " + at : ""].filter(Boolean).join(" · ");
+    };
+    const dirWord = () => (rtl ? "Right to left" : "Left to right");
+    const bar = () => `<div class="bk-pbar"><button class="btn small" data-back>${B.I("left")} Back</button><span>${esc(where())}</span>
+        ${small() ? '<button class="btn small" data-view>View</button>' : PAGE_MODES.map(([k, l]) => `<button class="chip ${k === mode ? "on" : ""}" data-mode="${k}">${l}</button>`).join("") + (mode === "scroll" ? "" : `<button class="chip" data-dir>${dirWord()}</button>`)}</div>`;
+    const setMode = (k) => { mode = k; if (mode === "scroll") rtl = false; saveMode(); draw(); };
+    const flip = () => { rtl = !rtl; saveMode(); draw(); };
+    const viewMenu = () => {
+      const p = B.side(`<h3>View</h3><p class="dim">For ${esc(v.series || v.name)}</p>`
+        + PAGE_MODES.map(([k, l]) => `<button class="opt" data-vm="${k}"><span>${l}</span>${k === mode ? B.I("check") : ""}</button>`).join("")
+        + (mode === "scroll" ? "" : `<button class="opt" data-vd>${rtl ? "Read left to right" : "Read right to left"}</button>`));
+      p.addEventListener("click", (e) => {
+        const k = e.target.closest("[data-vm]"), d = e.target.closest("[data-vd]");
+        if (!k && !d) return;
+        B.closeAll();
+        if (k) setMode(k.dataset.vm); else flip();
+      });
+    };
     const endCard = () => {
       ended = true;
       save(true);
@@ -390,14 +436,25 @@
       if (e.target.closest("[data-back]")) return home();
       if (e.target.closest("[data-stay]")) { clearInterval(countT); const a = $("#bkNext"); if (a) a.textContent = "Read it"; e.target.closest("[data-stay]").remove(); return; }
       if (e.target.closest("[data-end]")) { page = v.pages; return draw(); }
+      if (e.target.closest("[data-view]")) return viewMenu();
       const mb = e.target.closest("[data-mode]");
-      if (mb) { mode = mb.dataset.mode; if (mode === "scroll") rtl = false; saveMode(); return draw(); }
-      if (e.target.closest("[data-dir]")) { rtl = !rtl; saveMode(); return draw(); }
+      if (mb) return setMode(mb.dataset.mode);
+      if (e.target.closest("[data-dir]")) return flip();
       if (mode === "scroll" || ended || e.target.closest("a,button")) return;
       const left = e.clientX < window.innerWidth / 2;
       step(left === rtl ? 1 : -1);
     };
+    // A swipe turns the page too
+    let sx = null, sy = 0;
+    box.addEventListener("touchstart", (e) => { sx = e.touches.length === 1 ? e.touches[0].clientX : null; sy = e.touches[0].clientY; }, { passive: true });
+    box.addEventListener("touchend", (e) => {
+      if (sx == null || mode === "scroll" || ended || (window.visualViewport && visualViewport.scale > 1.05)) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) step((dx < 0) === rtl ? -1 : 1);
+    }, { passive: true });
     const keys = (e) => {
+      if ($(".side")) return;
       if (e.key === "Escape") { e.preventDefault(); return home(); }
       if (mode === "scroll" && !ended) return;
       if (e.key === "ArrowRight") step(rtl ? -1 : 1);
@@ -553,10 +610,6 @@
     audio.playbackRate = rate;
     audio.addEventListener("loadedmetadata", function once() { audio.removeEventListener("loadedmetadata", once); if (at) audio.currentTime = at; }, { once: true });
     audio.play().catch(() => {});
-    if ("mediaSession" in navigator) {
-      const t = BK.now.t;
-      navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: t.author || "", album: t.name, artwork: t.cover ? [{ src: pic(t.cover), sizes: "320x480" }] : [] });
-    }
   };
   const pos = () => (BK.now ? (BK.now.starts[BK.file] || 0) + (audio.currentTime || 0) : 0);
   const chapterAt = (p) => { const c = BK.now.chapters; let i = 0; c.forEach((x, j) => { if ((x.at || 0) <= p + 0.5) i = j; }); return i; };
@@ -567,7 +620,26 @@
     BK.listened = 0; lastSave = Date.now();
     api("POST", "place/" + enc(BK.now.t.id), body).catch(() => {});
   };
-  BK.stop = () => { if (!BK.now) return; BK.save(); audio.pause(); BK.now = null; draw(); };
+  // Media keys, headphones and a phone's lock screen work the audiobook (they still worked the music): next and
+  // back move a chapter, and music gets them back when the book is closed
+  BK.keys = (on) => {
+    if (!B.videoKeys || !("mediaSession" in navigator)) return;
+    const seek = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch (e) {} };
+    if (!on) { seek("seekbackward", null); seek("seekforward", null); return B.videoKeys(null); }
+    const t = BK.now.t;
+    const hop = (d) => () => {
+      const c = BK.now ? BK.now.chapters : [];
+      if (c.length < 2) return BK.seek(d * 30);
+      const i = chapterAt(pos());
+      // Back goes to the start of this chapter first, like a CD player
+      const to = d < 0 && pos() - (c[i].at || 0) > 5 ? i : Math.min(c.length - 1, Math.max(0, i + d));
+      BK.seek((c[to].at || 0) - pos());
+    };
+    B.videoKeys(audio, { title: t.name, artist: t.author || "", art: t.cover ? pic(t.cover) : "", next: hop(1), prev: hop(-1) });
+    seek("seekbackward", () => BK.seek(-15));
+    seek("seekforward", () => BK.seek(30));
+  };
+  BK.stop = () => { if (!BK.now) return; BK.save(); audio.pause(); BK.now = null; BK.keys(false); draw(); };
   BK.seek = (d) => {
     if (!BK.now) return;
     const target = Math.max(0, pos() + d);
@@ -577,10 +649,11 @@
   audio.addEventListener("ended", () => {
     if (!BK.now) return;
     if (BK.file + 1 < BK.now.starts.length) BK.load(BK.file + 1, 0);
-    else { BK.save(true); BK.now = null; draw(); }
+    else { BK.save(true); BK.now = null; BK.keys(false); draw(); }
   });
   audio.addEventListener("play", () => {
     if (B.music && B.music.audio && !B.music.audio.paused) B.music.audio.pause();
+    if (BK.now) BK.keys(true);
     // Skip the pauses stays on between visits; its listening part can only start once something plays
     if (skipOn && !skipT) skipPauses(true);
     if (ear && ear.ctx.state === "suspended") ear.ctx.resume().catch(() => {});
@@ -603,6 +676,7 @@
   const resume = () => {
     if (audio.error && BK.now) { errTries = 0; BK.load(BK.file, lastAt); } else audio.play().catch(() => {});
   };
+  BK.resume = resume;
   setInterval(() => {
     if (!BK.now) return;
     if (!audio.paused) BK.listened += 1;
@@ -627,7 +701,7 @@
       bar.innerHTML = `<button class="mbar-open" data-open title="Open the book"><span class="mbar-cover"></span><span class="mbar-words"><b></b><small></small></span></button>
         <div class="mbar-ctl"><button class="circle" data-a="b15" title="Back 15 seconds">${I("b15")}</button><button class="circle white" data-a="toggle" title="Play or pause"></button><button class="circle" data-a="f30" title="Ahead 30 seconds">${I("f30")}</button>
         <select class="field bk-speed" title="Speed">${[0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((s) => `<option value="${s}">${s}x</option>`).join("")}</select>
-        <button class="circle" data-a="skip" title="Skip the pauses">${I("f30")}</button><button class="circle" data-a="sleep" title="Sleep timer">${I("moon")}</button><button class="circle" data-a="chapters" title="Chapters">${I("chapters")}</button>${B.volume("", "circle")}<button class="circle" data-a="stop" title="Stop">${B.I("x")}</button></div>
+        <button class="circle" data-a="skip" title="Skip the pauses">${I("skip")}</button><button class="circle" data-a="sleep" title="Sleep timer">${I("moon")}</button><button class="circle" data-a="chapters" title="Chapters">${I("chapters")}</button>${B.volume("", "circle")}<button class="circle" data-a="stop" title="Stop">${B.I("x")}</button></div>
         <div class="mbar-line"><i></i></div>`;
       bar.addEventListener("click", (e) => {
         const a = e.target.closest("[data-a]");
@@ -679,15 +753,22 @@
   function chapterList(btn) {
     const old = $(".bk-chlist");
     if (old) { old.remove(); return; }
-    if (!BK.now || !BK.now.chapters.length) { B.toast("This audiobook has no chapters"); return; }
-    const at = chapterAt(pos());
+    if (!BK.now) return;
+    // A book with no chapters gets a spot every 15 minutes, so there's a way to move through it
+    let list = BK.now.chapters, len = BK.now.t.seconds || 0;
+    const made = list.length < 2 && len > 1800;
+    if (made) list = Array.from({ length: Math.ceil(len / 900) }, (_, i) => ({ title: clock(i * 900), at: i * 900 }));
+    if (!list.length) { B.toast("This audiobook has no chapters"); return; }
+    const p = pos();
+    let at = 0;
+    list.forEach((c, i) => { if ((c.at || 0) <= p + 0.5) at = i; });
     const box = document.createElement("div");
     box.className = "bk-chlist";
-    box.innerHTML = `<b>Chapters</b>` + BK.now.chapters.map((c, i) => `<button class="${i === at ? "on" : ""}" data-chi="${i}"><span>${esc(c.title || "Chapter " + (i + 1))}</span><small>${c.seconds ? hm(c.seconds) : ""}</small></button>`).join("");
+    box.innerHTML = `<b>${made ? "Jump to" : "Chapters"}</b>` + list.map((c, i) => `<button class="${i === at ? "on" : ""}" data-chi="${i}"><span>${esc(c.title || "Chapter " + (i + 1))}</span><small>${c.seconds ? hm(c.seconds) : ""}</small></button>`).join("");
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-chi]");
       if (!b) return;
-      const c = BK.now && BK.now.chapters[+b.dataset.chi];
+      const c = BK.now && list[+b.dataset.chi];
       if (c) BK.seek((c.at || 0) - pos());
       box.remove();
     });
@@ -1080,7 +1161,7 @@
         }).join("")}</div><button class="arrow r" data-scroll="1" aria-label="Scroll right">${B.I("right")}</button></section>` : "";
       const back = `<div class="back"><b style="color:${LIME}">${esc((a.name || "").toUpperCase())}</b><p>${esc((a.back && a.back.blurb) || "No blurb yet.")}</p>${((a.back && a.back.quotes) || []).slice(0, 2).map((q) => `<p class="q">“${esc(q.text)}”</p>`).join("")}</div>`;
       el.innerHTML = `<div class="wrap bq-top"><div><button class="bq-flip" data-act="flip" title="Turn the cover over"><div class="front" style="${a.cover ? `background-image:url('${esc(outPic(a.cover))}')` : ""}">${a.cover ? "" : `<span class="bk-name">${esc(a.name)}</span>`}</div>${back}</button>
-          <div class="dim" style="font-size:13px;margin-top:8px;text-align:center">Click the cover to turn it over</div></div>
+          <div class="dim" style="font-size:13px;margin-top:8px;text-align:center">${B.touchScreen() ? "Tap" : "Click"} the cover to turn it over</div></div>
         <div class="grow"><div class="kick" style="color:${LIME}">${audioOnly ? "AUDIOBOOK" : "BOOK"}</div><div class="h1" style="font-size:40px;margin:4px 0">${esc(a.name)}</div>
           <div class="meta">${esc([a.author, a.year, (a.genres || []).slice(0, 2).join(", ")].filter(Boolean).join(" · "))}</div>
           ${scores ? `<div class="scores">${scores}</div>` : ""}

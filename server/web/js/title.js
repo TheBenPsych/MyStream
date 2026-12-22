@@ -35,7 +35,8 @@
     const rows = !!opts.rows && !calm;
     const listed = !!opts.rows;
     // Books (B1): opts.aboutFirst puts "About this book" (opts.aboutName) right under the buttons, story in big text
-    const about = { name: opts.aboutName || "About", id: "tpOverview", keep: true };
+    // (nothing to say about it = no empty "About this book" heading)
+    const about = { name: opts.aboutName || "About", id: "tpOverview", keep: true, skip: !!opts.aboutFirst && !opts.aboutStory && !opts.strip && !opts.overviewExtra };
     const tabs = listed
       ? (opts.aboutFirst ? [about, ...(opts.tabs || [])] : [...(opts.tabs || []), about]).filter((t) => !t.skip)
       : [{ name: "Overview", id: "tpOverview", keep: true }, ...(opts.tabs || [])].filter((t) => !t.skip);
@@ -71,7 +72,7 @@
     const overview = `${rows ? `<h3 class="tp-h">${esc(about.name)}</h3>` : ""}<div class="tp-ov"><div class="tp-ovl">${rows ? (opts.aboutStory ? `<div class="ov tp-about">${esc(opts.aboutStory)}</div>` : "") : `<div class="ov">${esc(opts.story || "")}</div>`}
       <div class="scores tp-strip">${opts.strip || ""}</div>${opts.overviewExtra || ""}</div><div class="tp-ovr" id="tpOvDetails"></div></div>`;
     // A pane, with any calm tabs that sit inside it ("under") added after its own words
-    const paneHtml = (t) => `<div class="tp-pane" id="${t.id}" hidden>${t.id === "tpOverview" ? overview : t.html || ""}${calm ? tabs.filter((x) => x.under === t.id).map((x) => `<div class="tp-sub" id="${x.id}">${x.html || ""}</div>`).join("") : ""}</div>`;
+    const paneHtml = (t) => `<div class="tp-pane" id="${t.id}" hidden>${t.id === "tpOverview" ? overview : (rows && opts.aboutFirst && t.html ? `<h3 class="tp-h">${esc(t.name)}</h3>` : "") + (t.html || "")}${calm ? tabs.filter((x) => x.under === t.id).map((x) => `<div class="tp-sub" id="${x.id}">${x.html || ""}</div>`).join("") : ""}</div>`;
     const tabWords = tabs.filter((t) => !(calm && t.under));
     B.page().innerHTML = B.top("") + `<div class="details tp ${rows ? "tp-rows" : ""}${calm ? " tp-calm" : ""}" style="--door:${opts.color || "var(--ink)"}">
       <div class="tp-hero ${opts.cover ? "covered" : ""}" style="${opts.picture ? `background-image:url('${opts.picture}')` : ""}">${pic}
@@ -80,7 +81,7 @@
           <div class="meta">${meta}${opts.infoExtra || ""}</div>
           ${listed && !kids && (opts.rating || opts.scores) ? B.scoreIcons(opts.rating, opts.scores, "tp-icons") : ""}
           ${chips.length ? `<div class="tp-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
-          ${rows ? `<button type="button" class="tp-story tp-open" id="tpStory">${opts.story ? `<span class="tp-st">${esc(opts.story)}</span>` : ""}<b>Story and details ›</b></button>` : ""}
+          ${rows && !opts.aboutFirst ? `<button type="button" class="tp-story tp-open" id="tpStory">${opts.story ? `<span class="tp-st">${esc(opts.story)}</span>` : ""}<b>Story and details ›</b></button>` : ""}
           <div class="btns">${buttons.map(btn).join("")}</div>
           <div class="tp-why" id="tpWhy">${esc(opts.status || "")}</div>
           <div class="tp-tabs" role="tablist" ${rows ? "hidden" : ""}>${tabWords.map((t) => `<button role="tab" class="tp-tab" data-tab="${t.id}">${esc(t.name)}</button>`).join("")}</div>
@@ -91,6 +92,12 @@
     </div>`;
     B.wireTop();
     const root = $(".details.tp");
+    // A cover that won't load (a PDF has none) leaves no thin line and no hole where it would stand
+    const cov = root.querySelector(".tp-cover");
+    if (cov) {
+      const gone = () => { cov.remove(); const bl = root.querySelector(".tp-blur"); if (bl) bl.remove(); };
+      if (cov.complete && !cov.naturalWidth) gone(); else cov.addEventListener("error", gone);
+    }
     // Logo art instead of the typed name, only when it loads and has a sensible shape (very long or very tall
     // logos, common with anime, keep the typed name)
     // Ben 2026-11-24 (missing logos): no logo, or one that won't load, asks Tower to find one. Tower says if Jellyfin
