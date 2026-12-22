@@ -28,7 +28,9 @@ const PAGES = {};
 // Tower cards (benflix_keeper.py): jobs, safety copy, away check, Test drive and the Fix list all come in one shape, drawn here once.
 // {level, headline, reason, acts: [{label, do}], rows: [{light, t, s, acts}]}
 const cardLight = (l) => (l === "ok" ? "" : l === "warn" ? "warn" : l === "bad" ? "bad" : "off");
-const cardActs = (name, acts, white) => (acts || []).map((a, i) => `<button class="btn small ${white && i === 0 ? "white" : ""}" data-card="${esc(name)}" data-do="${esc(a.do)}">${esc(a.label)}</button>`).join("");
+const cardActs = (name, acts, white) => (acts || []).map((a, i) => `<button class="btn small ${white && i === 0 && !a.ask ? "white" : ""}" data-card="${esc(name)}" data-do="${esc(a.do)}"${a.ask ? ` data-sure="${esc(a.ask)}"` : ""}>${esc(a.label)}</button>`).join("");
+// Some buttons come with a question from Tower ("Update Tower's apps now?"): it is asked before anything happens
+const cardSure = async (b) => !b.dataset.sure || !!await B.ask(b.dataset.sure);
 // Where Jellyfin's own pages live, seen from this browser: the same machine at home, the internet name when away
 function jellyfinPage(c) {
   const host = location.hostname, port = c.port || 8096;
@@ -73,26 +75,30 @@ function saveCardFile(btn) {
   });
 }
 // One page for a card: loads it, redraws after a button, and again every 20 seconds while it's open
-function cardPage(name, el, into) {
+function cardPage(name, el, into, onCard) {
   const box = into || el;
   const draw = async () => {
     try {
       const c = await call("GET", `api/admin/card/${name}`);
       if (!box.isConnected) return;
+      if (onCard) onCard(c);
       box.innerHTML = (into ? "" : `<p class="sub">${esc(c.intro || "")}</p>`) + cardHtml(name, c);
     } catch (err) { if (box.isConnected) box.innerHTML = `<div class="note">${esc(B.say(err))}</div>`; }
   };
-  box.addEventListener("click", (e) => {
+  box.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-card]"), cp = e.target.closest("[data-copy]");
     if (cp) { B.copy(cp.dataset.copy); return; }
     const fl = e.target.closest("[data-file]");
     if (fl) { saveCardFile(fl); return; }
     if (!b || b.dataset.card !== name) return;
     e.stopPropagation();
+    if (!await cardSure(b)) return;
     busy(b, async () => { const r = await call("POST", `api/admin/card/${name}/do`, { do: b.dataset.do }); setTimeout(draw, 600); setTimeout(draw, 4000); return (r && r.message) || "Done."; });
   });
   box.innerHTML = loading();
-  draw(); every(20000, draw);
+  // A folded part (Health) only needs its headline, so it asks less often
+  let at = Date.now();
+  draw(); every(20000, () => { if (box.closest("details:not([open])") && Date.now() - at < 55000) return; at = Date.now(); draw(); });
 }
 PAGES.backup = (el) => cardPage("backup", el);
 PAGES.away = (el) => cardPage("away", el);
@@ -119,9 +125,21 @@ PAGES.jellyfin = (el) => cardPage("jellyfin", el);
 // Server > Health (Ben's picks, 2026-11-22, benflix_health.py): Tower's parts, the black box, the crash notebook and
 // the changes diary, all as Tower cards on one page
 const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"], ["speed", "Speed"], ["apphealth", "Glowfin problems"], ["devicechecks", "Device checks"], ["sources", "Outside sites"]];
+// Full check batch 10 (Ben 2026-12-21): how Tower is doing now stays open; every other part is one line with its dot and
+// headline, and opens when you press it. The ones you open stay open while you move around the Server page.
+const healthOpen = new Set();
 PAGES.health = (el) => {
-  el.innerHTML = `<p class="sub">How Tower's parts are doing, and what happened just before a crash.</p>` + HEALTH_CARDS.map(([n, t]) => `${t ? `<h3 class="section-title">${esc(t)}</h3>` : ""}<div id="hc-${n}"></div>`).join("");
-  HEALTH_CARDS.forEach(([n]) => cardPage(n, el, el.querySelector(`#hc-${n}`)));
+  el.innerHTML = `<p class="sub">How Tower's parts are doing, and what happened just before a crash.</p>` + HEALTH_CARDS.map(([n, t]) => t
+    ? `<details class="srv-fold" id="hf-${n}" ${healthOpen.has(n) ? "open" : ""}><summary><span class="dot off"></span><span class="ft">${esc(t)}</span><span class="fw"></span>${B.I("down")}</summary><div id="hc-${n}"></div></details>`
+    : `<div id="hc-${n}"></div>`).join("");
+  HEALTH_CARDS.forEach(([n, t]) => {
+    const fold = t && el.querySelector(`#hf-${n}`);
+    if (fold) fold.addEventListener("toggle", () => { if (fold.open) healthOpen.add(n); else healthOpen.delete(n); });
+    cardPage(n, el, el.querySelector(`#hc-${n}`), fold ? (c) => {
+      fold.querySelector("summary .dot").className = `dot ${cardLight(c.level)}`;
+      fold.querySelector(".fw").textContent = c.headline === t ? "" : c.headline || "";
+    } : null);
+  });
 };
 // Redesign 2 (Server and Settings, approved sv2-glance): the five sections sit on the doors' side menu
 // (js/doors.js draws it). Overview puts the answer first; Tools are grouped by job in five tiles.
@@ -236,6 +254,8 @@ document.addEventListener("click", async (e) => {
 
 // The list keeps its place while you move between pages (the whole page is drawn again on every move)
 let navScroll = 0;
+// Phones: each heading in the list folds; the ones you opened stay open while you move around (full check batch 10)
+const navOpen = new Set();
 B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
   if (!B.me.admin) return B.go("#/home");
   let sec = SECTIONS.find((s) => s.id === m[1]) || SECTIONS[0];
@@ -248,7 +268,7 @@ B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
   // D1: the list on the left never moves, and every page is one click away. The page on the right is the same as before.
   B.page().innerHTML = B.top("Server", null, { solid: true }) + `<div class="srv-page srv-dash ${home ? "home" : ""}">
     <nav class="srv-nav" aria-label="Server pages"><input class="field srv-find" type="search" placeholder="Find a tool" aria-label="Find a tool" autocomplete="off">
-      ${NAV.map((g) => `<div class="navg"><div class="navh">${esc(g.label)}</div>${g.items.map(([s, id, name]) => `<a href="#/server/${s}/${id}" data-nav="${id}" data-find="${esc(words(id, name))}" class="${id === sub ? "on" : ""}"><span class="nm">${esc(name)}</span></a>`).join("")}</div>`).join("")}
+      ${NAV.map((g) => `<div class="navg${navOpen.has(g.label) ? " open" : ""}" data-navg="${esc(g.label)}"><div class="navh"><span class="nm">${esc(g.label)}</span></div>${g.items.map(([s, id, name]) => `<a href="#/server/${s}/${id}" data-nav="${id}" data-find="${esc(words(id, name))}" class="${id === sub ? "on" : ""}"><span class="nm">${esc(name)}</span></a>`).join("")}</div>`).join("")}
       <div class="navnone" hidden>No tool by that name</div></nav>
     <main class="srv">
       ${home ? "" : `<a class="srv-back" href="#/server">${B.I("left")}Server</a><div class="srv-toolhead"><div class="grow"><div class="crumb">${esc(NAV_GROUP[sub] || "")}</div><h2>${esc(label)}</h2>${TOOL_LINES[sub] ? `<div class="s">${esc(TOOL_LINES[sub])}</div>` : ""}</div></div>`}
@@ -261,11 +281,24 @@ B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
   nav.scrollTop = navScroll;
   const on = nav.querySelector("a.on");
   if (on && (on.offsetTop < nav.scrollTop + 60 || on.offsetTop > nav.scrollTop + nav.clientHeight - 60)) nav.scrollTop = Math.max(0, on.offsetTop - nav.clientHeight / 2);
+  const small = matchMedia("(max-width: 900px)");
+  nav.querySelectorAll(".navh").forEach((h) => {
+    const g = h.parentElement, say = () => h.setAttribute("aria-expanded", g.classList.contains("open"));
+    const flip = () => {
+      if (!small.matches) return;
+      if (g.classList.toggle("open")) navOpen.add(g.dataset.navg); else navOpen.delete(g.dataset.navg);
+      say();
+    };
+    if (small.matches) { h.setAttribute("role", "button"); h.tabIndex = 0; h.insertAdjacentHTML("beforeend", B.I("down")); say(); }
+    h.addEventListener("click", flip);
+    h.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+  });
   nav.addEventListener("scroll", () => { navScroll = nav.scrollTop; }, { passive: true });
   // D4: typing narrows the list; Enter opens the first one left
   find.addEventListener("input", () => {
     const q = find.value.trim().toLowerCase();
     let any = false;
+    nav.classList.toggle("finding", !!q);
     nav.querySelectorAll(".navg").forEach((g) => {
       let shown = 0;
       g.querySelectorAll("a").forEach((a) => { const hit = !q || a.dataset.find.includes(q); a.hidden = !hit; if (hit) shown++; });
@@ -313,11 +346,17 @@ async function navBadges(fresh) {
     if (had) had.remove();
     if (b) a.insertAdjacentHTML("beforeend", `<span class="nb">${b[0] ? `<span class="dot ${b[0]}"></span>` : ""}${esc(b[1])}</span>`);
   });
+  // Phones: a folded heading says how many of its pages need you
+  document.querySelectorAll(".srv-nav .navg").forEach((g) => {
+    const lit = [...g.querySelectorAll("a[data-nav]")].map((a) => navSeen[a.dataset.nav]).filter((b) => b && b[0]), h = g.querySelector(".navh");
+    h.querySelectorAll(".nb").forEach((x) => x.remove());
+    if (lit.length) h.querySelector(".nm").insertAdjacentHTML("afterend", `<span class="nb"><span class="dot ${lit.some((b) => b[0] === "bad") ? "bad" : "warn"}"></span>${lit.length === 1 ? esc(lit[0][1]) : `${lit.length} need a look`}</span>`);
+  });
 }
 
 // ---------- Tools > Tower > Setup command ----------
 PAGES.setup = (el) => {
-  el.innerHTML = `<p class="sub">Tower keeps itself up to date every hour. When an update needs the setup command, a yellow card shows here and on Overview.</p><div id="su">${loading()}</div>`;
+  el.innerHTML = `<p class="sub">Tower keeps itself up to date every hour. When an update needs the setup command, a yellow card shows here and on the Dashboard.</p><div id="su">${loading()}</div>`;
   const sinceWords = (iso) => {
     const d = new Date(iso);
     return isNaN(d) ? "" : ` since ${d.toLocaleDateString([], { month: "short", day: "numeric" })} at ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
@@ -466,7 +505,7 @@ PAGES.overview = (el) => {
     if (cp) { B.copy(cp.dataset.copy); return; }
     const fl = e.target.closest("[data-file]");
     if (fl) { saveCardFile(fl); return; }
-    if (tc) { B.busy(tc, async () => { const a = await call("POST", `api/admin/card/${tc.dataset.card}/do`, { do: tc.dataset.do }); draw(false); return (a && a.message) || "Done."; }); return; }
+    if (tc) { if (!await cardSure(tc)) return; B.busy(tc, async () => { const a = await call("POST", `api/admin/card/${tc.dataset.card}/do`, { do: tc.dataset.do }); draw(false); return (a && a.message) || "Done."; }); return; }
     if (sg) {
       const out = !!sg.dataset.out;
       if (out && !await B.ask(`Sign out ${sg.dataset.dev || "this device"}? It will need the password to come back.`)) return;
@@ -972,6 +1011,20 @@ PAGES.activity = (el) => {
   draw();
 };
 
+// Watched this week, one line for each person and show (it was one line for every press of play, so one evening of one
+// show filled the page): "Ben · Severance" with how many episodes, and where and when last
+function watchedLines(list) {
+  const out = new Map();
+  list.forEach((e) => {
+    const m = /^(.+?) is playing (.+) on (.+?)$/.exec(e.Name || "");
+    if (!m) { out.set(e.Name + e.Date, { t: e.Name || "", s: when(e.Date) }); return; }
+    const cut = m[2].indexOf(" - "), show = cut > 0 ? m[2].slice(0, cut) : m[2], key = `${m[1]}|${show}`;
+    const x = out.get(key) || { t: `${m[1]} · ${show}`, what: new Set(), last: m[2].slice(cut > 0 ? cut + 3 : 0), at: e.Date, on: m[3], ep: cut > 0 };
+    x.what.add(m[2]);
+    out.set(key, x);
+  });
+  return [...out.values()].map((x) => (x.what ? { t: x.t, s: [x.ep ? (x.what.size > 1 ? `${x.what.size} episodes, last ${x.last}` : x.last) : "", x.on, when(x.at)].filter(Boolean).join(" · ") } : x));
+}
 PAGES.now = (el) => {
   el.innerHTML = `<h2>Right now</h2><p class="sub">Who's watching, and how hard the server works for it. Updates every 10 seconds.</p>
     <div id="nw">${loading()}</div><h3 class="section-title">Watched this week</h3><div id="hist">${loading()}</div>`;
@@ -1007,10 +1060,14 @@ PAGES.now = (el) => {
     try {
       const since = new Date(Date.now() - 7 * 86400000).toISOString();
       const r = await jf("GET", `/System/ActivityLog/Entries?startIndex=0&limit=300&minDate=${encodeURIComponent(since)}&hasUserId=true`);
-      const plays = ((r && r.Items) || []).filter((e) => e.Type === "VideoPlayback").slice(0, 60);
       if (current !== "now") return;
-      $("#hist").innerHTML = `<div class="list">` + (plays.map((e) => `<div class="item"><div class="grow"><div class="t">${esc(e.Name)}</div><div class="s">${esc(when(e.Date))}</div></div></div>`).join("")
-        || `<div class="empty">Nothing watched this week.</div>`) + `</div>`;
+      const plays = watchedLines(((r && r.Items) || []).filter((e) => e.Type === "VideoPlayback"));
+      const fill = (all) => {
+        $("#hist").innerHTML = `<div class="list">` + (plays.slice(0, all ? 999 : 12).map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.t)}</div><div class="s">${esc(x.s)}</div></div></div>`).join("")
+          || `<div class="empty">Nothing watched this week.</div>`) + `</div>${!all && plays.length > 12 ? `<button class="btn small" id="histAll" style="margin-top:12px">Show all ${plays.length}</button>` : ""}`;
+        if ($("#histAll")) $("#histAll").onclick = () => fill(true);
+      };
+      fill(false);
     } catch (err) { if (current === "now") $("#hist").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; }
   };
   el.onclick = async (e) => {

@@ -180,7 +180,7 @@
         b.hidden = !t.keep && (calm || !t.load) && empty(pane);
       });
       const on = $(".tp-tab.on");
-      if (on && on.hidden) show(tabs.find((t) => !$(`.tp-tab[data-tab="${t.id}"]`).hidden));
+      if (on && on.hidden) show(tabs.find((t) => { const b = $(`.tp-tab[data-tab="${t.id}"]`); return b && !b.hidden; }));
     };
     const show = (t) => {
       if (!t) return;
@@ -251,7 +251,7 @@
       refresh();
       show(opening);
     }
-    if (first) first.focus({ preventScroll: true });
+    B.startOn(first);
     return {
       root,
       pane: (id) => $("#" + id),

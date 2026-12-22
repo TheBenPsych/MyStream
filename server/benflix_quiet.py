@@ -18,6 +18,11 @@ import sys
 import threading
 import time
 
+try:
+    from benflix_sources import plain as _plain
+except ImportError:  # the helper's files arrive one by one
+    _plain = str
+
 STATE_DIRS = ("/saves/.benflix", "/skips/quiet", "/tmp/benflix-quiet")
 LOG_EVERY = 3600  # seconds between log lines for the same place and kind
 KEEP_DAYS = 8
@@ -161,6 +166,12 @@ def _area(where):
     return AREAS.get(mod, mod.replace("_", " ").capitalize())
 
 
+def _known(r):
+    """True when the problem has plain words of its own"""
+    raw = f"{r['kind']} {r['words']}"
+    return _plain(raw) != " ".join(raw.split())
+
+
 def card():
     rows = week()
     card = {
@@ -168,17 +179,32 @@ def card():
         "intro": "Places on Tower that carried on after a small problem. Only ones that keep coming back show here. "
         "They're in the Fix list for Claude too.",
         "level": "warn" if rows else "ok",
-        "headline": (f"{len(rows)} small problem keeps coming back" if len(rows) == 1 else f"{len(rows)} small problems keep coming back") if rows else "No repeating small problems",
+        "headline": "No repeating small problems",
         "reason": "",
         "acts": [],
         "rows": [],
     }
-    for r in rows[:12]:
+    # The same trouble in many places (one site that's out breaks every list that reads it) is one line here;
+    # the Fix list for Claude still has each place on its own
+    same = {}
+    for r in rows:
+        says = f"{_area(r['where'])}: {_plain(r['kind'] + ' ' + r['words']) if _known(r) else r['words'] or 'Something small went wrong'}"
+        g = same.setdefault(says, {"n": 0, "days": 0, "last": 0, "places": 0, "most": 0})
+        g["n"] += r["n"]
+        g["places"] += 1
+        g["days"] = max(g["days"], r["days"])
+        g["last"] = max(g["last"], r["last"])
+        g["most"] = max(g["most"], r["n"])
+    if same:
+        card["headline"] = "1 small problem keeps coming back" if len(same) == 1 else f"{len(same)} small problems keep coming back"
+    for says, g in list(same.items())[:12]:
         card["rows"].append(
             {
-                "light": "warn" if r["n"] >= 20 else "off",
-                "t": f"{_area(r['where'])}: {r['kind']} ({r['n']} times, {r['days']} day{'' if r['days'] == 1 else 's'})",
-                "s": (r["words"] or "No words") + " · " + time.strftime("last %b %d %I:%M %p", time.localtime(r["last"])) + f" · {r['where']}",
+                "light": "warn" if g["most"] >= 20 else "off",
+                "t": says,
+                "s": f"{g['n']} times on {g['days']} day{'' if g['days'] == 1 else 's'}"
+                + (f", in {g['places']} places" if g["places"] > 1 else "")
+                + time.strftime(", last %b %-d at %-I:%M %p", time.localtime(g["last"])),
             }
         )
     return card

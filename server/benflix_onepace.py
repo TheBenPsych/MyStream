@@ -5,7 +5,7 @@ One Pace (onepace.net) is a fan edit of the One Piece anime. It has no listing o
 and every season is a story arc (Season 1 Romance Dawn ... Season 36 Egghead, Specials as Season 0).
 
 Ben drops One Pace files (any names, loose or in folders) into Media/One Pace Drop and presses
-"Sort One Pace now" on Server > Tools > Library > One Pace. Nothing runs on a timer (Ben: "I will rarely grab
+"Sort One Pace now" on Server > Library > One Pace. Nothing runs on a timer (Ben: "I will rarely grab
 content"). One press:
   * reads the free One Pace data list (github.com/ladyisatis/one-pace-metadata, kept up to date every hour from
     One Pace's own release feed and episode spreadsheets),
@@ -1033,7 +1033,7 @@ def sort_now():
         _save()
 
 
-# ---------------------------------------------------------------- Server page card (Server > Tools > Library > One Pace)
+# ---------------------------------------------------------------- Server page card (Server > Library > One Pace)
 
 
 def _size_mib(text):
@@ -1279,7 +1279,7 @@ def bad_copy(arc, num):
     key = _key(arc, num)
     path = _have().get(key)
     if not path:
-        return "This One Pace episode isn't on Tower any more. Get it from the One Pace card (Server > Tools > Library)."
+        return "This One Pace episode isn't on Tower any more. Get it from the One Pace card (Server > Library)."
     data = _load_data()
     a = data["arcs"].get(arc) or {}
     ep = next((e for e in a.get("episodes") or [] if str(e.get("episode")) == str(num)), None) or {}
@@ -1319,7 +1319,7 @@ def bad_copy(arc, num):
         return f"Moved the bad copy of {label} to Replaced, but couldn't start the new download: {e}"
     log(f"bad copy: {label} ({crc or 'unread'}) moved to Replaced, fresh copy asked for")
     return (f"Tower moved the bad copy of {label} aside and is downloading a fresh one. {started} "
-            "(Server > Tools > Library > One Pace).")
+            "(Server > Library > One Pace).")
 
 
 def card_do(do):

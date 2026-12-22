@@ -22,6 +22,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:
+    from benflix_sources import plain as _plain
+except ImportError:  # the helper's files arrive one by one
+    _plain = str
+
 RAW = "https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/web"
 SHIPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 CACHE = "/tmp/benflix-web"
@@ -84,7 +89,7 @@ def update():
         return True
     except (urllib.error.URLError, OSError, ValueError) as e:
         with _lock:
-            _status.update(checked=int(time.time()), problem=f"Couldn't get the newest web version: {e}")
+            _status.update(checked=int(time.time()), problem=f"Couldn't get the newest web version from GitHub: {_plain(e)}. Tower tries again every hour.")
         return False
 
 
