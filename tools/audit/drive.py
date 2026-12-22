@@ -439,6 +439,18 @@ def check_crash(where):
                 crash_seen.add(sig)
                 REPORT["problems"].append({"type": "crash", "where": where, "trace": block[:4000]})
                 log(f"CRASH near '{where}'")
+    # The app catches its own crashes to send a report to Tower (ACRA), so Android's crash list never hears of them.
+    # That hid Settings closing on every TV (2026-12-21): the report said "no problems".
+    out = sh(f"logcat -d -v brief '*:E' | grep -A 14 'ACRA caught a .* for {PKG}'")
+    for block in re.split(r"(?=^.*ACRA caught a )", out, flags=re.M):
+        if "ACRA caught a " not in block:
+            continue
+        trace = re.sub(r"^\S+\s*\(\s*\d+\): ?", "", block, flags=re.M).strip()
+        sig = "\n".join(trace.splitlines()[:4])
+        if sig not in crash_seen:
+            crash_seen.add(sig)
+            REPORT["problems"].append({"type": "crash", "where": where, "trace": trace[:4000]})
+            log(f"CRASH near '{where}': " + " / ".join(trace.splitlines()[1:2]))
     anr = sh("ls /data/anr 2>/dev/null")
     if anr.strip() and "anr" not in crash_seen:
         crash_seen.add("anr")
@@ -547,6 +559,14 @@ def open_place(name):
     Presses Back one step at a time only when the menu can't be reached (never mashes Back: on Home that leaves the app)."""
     rx = rf"^{name}$"
     for _ in range(4):
+        # The app went back to Who's watching: pick the profile again
+        if find(dump(), r"^Who's watching") is not None:
+            sign_in()
+        # The phone offers its keyboard while a TV on the same account is on Search (the TV robot is)
+        n = find(dump(), r"^Done$") if MODE != "tv" and find(dump(), r"^Type for ") is not None else None
+        if n is not None:
+            tap(n)
+            time.sleep(2)
         if MODE == "tv":
             for _ in range(10):
                 root = dump()
@@ -687,6 +707,15 @@ def sign_in():
             else:
                 key("BACK", wait=1.5)
             time.sleep(2)
+            continue
+        # Signed in, but the demo server was too slow for Home's rows: the page looks again by itself, and so do we
+        if find(root, r"^Tower is restarting or offline$") is not None:
+            n = find(root, r"^Try again$")
+            if n is not None and step % 3 == 0:
+                tap(n)
+            if step % 3 == 1:
+                shot(f"login-{step}")
+            time.sleep(6)
             continue
         if root is None:
             # the screen can't be read right now (it never "settles" while something animates); wait and look again
@@ -1004,6 +1033,7 @@ def main():
         focus_sweep = lambda *_args, **_kw: None  # noqa: E731
         monkey = lambda *_args, **_kw: None  # noqa: E731
     sh("pm grant %s android.permission.POST_NOTIFICATIONS" % PKG)
+    adb("logcat", "-G", "16M")
     adb("logcat", "-c")
     adb("logcat", "-b", "crash", "-c")
     out = sh(f"am start -W -n {PKG}/com.github.damontecres.wholphin.MainActivity", timeout=90)
@@ -1065,7 +1095,8 @@ def main():
         shot(f"tab-{name}")
         check_crash(f"opening {name}")
         REPORT["timings"][f"open {name} (s)"] = round(time.time() - start, 1)
-        if MODE == "tv":
+        # A page with nothing but Try again (the demo server has no books or channels) needs no walk
+        if MODE == "tv" and find(dump(), r"^Try again$") is None:
             focus_sweep(name)
 
     # Open a real movie's details page, then play it for a bit
@@ -1100,9 +1131,11 @@ def main():
         tv_open_profile()
     elif press(r"^More$", timeout=6):
         press(rf"^{re.escape(USER)}$", timeout=6)
-    REPORT["places"]["Settings"] = press(r"^Settings$", timeout=8)
+    pressed = press(r"^Settings$", timeout=8)
     time.sleep(2)
     shot("settings")
+    check_crash("opening Settings")
+    REPORT["places"]["Settings"] = pressed and find(dump(), r"^Find a setting") is not None
 
     # Save the app's log
     with open(f"{OUT}/logcat.txt", "w") as f:
@@ -1177,18 +1210,29 @@ def ember_road():
         log("Ember Road: no Games page found")
         return
     time.sleep(4)
+    # Since New UI 4 it sits under All, where "Ember Road" is first a filter and then the cover below it
+    press(r"^All$", timeout=8)
+    time.sleep(2)
     if MODE == "tv":
-        if not tv_focus_down_to(r"^Ember Road$"):
-            log("Ember Road: the remote could not reach the tile")
-            REPORT["problems"].append({"type": "could not reach with remote", "text": "Ember Road"})
-            return
+        for _ in range(2):
+            if not tv_focus_down_to(r"^Ember Road$"):
+                log("Ember Road: the remote could not reach the tile")
+                REPORT["problems"].append({"type": "could not reach with remote", "text": "Ember Road"})
+                return
+            if wait_for(r"New journey|Continue the journey", 8) is not None:
+                break
+            key("DPAD_DOWN", wait=0.8)
     else:
-        tile = find_scrolling(r"^Ember Road$")
-        if tile is None:
+        if find_scrolling(r"^Ember Road$") is None:
             log("Ember Road: tile not found")
             REPORT["problems"].append({"type": "Ember Road tile missing"})
             return
-        tap(tile)
+        for _ in range(2):
+            hits = [x for x in nodes(dump()) if re.search(r"^Ember Road$", x.get("text") or "")]
+            if hits:
+                tap(max(hits, key=lambda x: bounds(x)[1]))
+            if wait_for(r"New journey|Continue the journey", 8) is not None:
+                break
     if wait_for(r"New journey|Continue the journey", 20) is None:
         ember_shot("ember-title-missing")
         return

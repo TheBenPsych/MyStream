@@ -34,6 +34,7 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.services.dislikedTitles
 import com.github.damontecres.wholphin.ui.HomeItemFields
 import com.github.damontecres.wholphin.ui.cards.GridCard
 import com.github.damontecres.wholphin.ui.components.LoadingPage
@@ -52,9 +53,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
@@ -114,19 +113,7 @@ class MoodViewModel
         /** Titles this profile gave a thumbs down, so they never show up */
         private suspend fun dislikes(userId: java.util.UUID): Set<java.util.UUID> =
             try {
-                api.itemsApi
-                    .getItems(
-                        GetItemsRequest(
-                            enableTotalRecordCount = false,
-                            userId = userId,
-                            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-                            recursive = true,
-                            filters = listOf(ItemFilter.DISLIKES),
-                            limit = 300,
-                        ),
-                    ).content.items
-                    .map { it.id }
-                    .toSet()
+                api.dislikedTitles(userId)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

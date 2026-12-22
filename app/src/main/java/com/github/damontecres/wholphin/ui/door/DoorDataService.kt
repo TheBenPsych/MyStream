@@ -9,6 +9,7 @@ import com.github.damontecres.wholphin.services.LatestNextUpService
 import com.github.damontecres.wholphin.services.NextEpisode
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.services.SharedAnimeScores
+import com.github.damontecres.wholphin.services.dislikedTitles
 import com.github.damontecres.wholphin.ui.SlimItemFields
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -26,7 +27,6 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaType
@@ -70,22 +70,7 @@ class DoorDataService
                         return@withLock set
                     }
                 }
-                val set =
-                    safe {
-                        api.itemsApi
-                            .getItems(
-                                GetItemsRequest(
-                                    enableTotalRecordCount = false,
-                                    userId = userId,
-                                    includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-                                    recursive = true,
-                                    filters = listOf(ItemFilter.DISLIKES),
-                                    enableImages = false,
-                                    limit = 500,
-                                ),
-                            ).content.items
-                            .map { it.id }
-                    }.toSet()
+                val set = safe { api.dislikedTitles(userId).toList() }.toSet()
                 dislikes = Triple(userId, System.currentTimeMillis(), set)
                 set
             }
