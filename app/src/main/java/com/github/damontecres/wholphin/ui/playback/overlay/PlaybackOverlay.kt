@@ -300,7 +300,7 @@ fun PlaybackOverlay(
                         player = player,
                         modifier =
                             Modifier
-                                .padding(top = if (showClock) 0.dp else 16.dp, end = 24.dp)
+                                .padding(top = if (showClock) 0.dp else 16.dp, end = 36.dp)
                                 .offset(y = if (showClock) (-10).dp else 0.dp),
                     )
                 }

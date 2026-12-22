@@ -241,10 +241,27 @@ fun PlaybackPageContent(
     // Hold for 2x (Ben 2026-11-21, phones): press and hold the picture and it plays at double speed until you
     // let go. Not while the sound goes to a soundbar untouched (its speed can't change).
     var holdFast by remember { mutableStateOf(false) }
-    LaunchedEffect(playbackSpeed, holdFast) { player.setPlaybackSpeed(if (holdFast) 2f else playbackSpeed) }
     val canHoldFast by androidx.compose.runtime.rememberUpdatedState(
         playerBackend == PlayerBackend.MPV || state.currentPlayback?.audioDecoder != null,
     )
+    // Full check 3M: the speed you pick stays with the show (or movie), like in the browser. It went back to normal at
+    // every episode, and also when the player had to start again in the middle.
+    val speedContext = LocalContext.current
+    val speedId =
+        state.currentPlayback
+            ?.item
+            ?.takeIf { it.type != BaseItemKind.TV_CHANNEL }
+            ?.let { it.data.seriesId ?: it.id }
+    LaunchedEffect(speedId) { playbackSpeed = speedId?.let { BenflixPlayerPrefs.speedFor(speedContext, it) } ?: 1f }
+    LaunchedEffect(player, playbackSpeed, holdFast, canHoldFast) {
+        player.setPlaybackSpeed(
+            when {
+                holdFast -> 2f
+                canHoldFast -> playbackSpeed
+                else -> 1f
+            },
+        )
+    }
 
     LaunchedEffect(state.currentPlayback?.subtitleDelay) {
         val subtitleDelay = state.currentPlayback?.subtitleDelay ?: Duration.ZERO
@@ -286,11 +303,9 @@ fun PlaybackPageContent(
         if (playbackDialog != null) controllerViewState.pulseControls(Long.MAX_VALUE)
     }
     // Benflix end of episode screen (Idea Box 31): while the next episode or movie is offered, the credits
-    // shrink into a small window top right and the offer takes the screen. Watch credits or the controls
-    // bring the video back to full size.
-    var watchCredits by remember { mutableStateOf(false) }
+    // shrink into a small window top right and the offer takes the screen. The controls bring the video back to
+    // full size, and Watch credits puts the offer away until the video is over.
     val endOfferId = state.nextUp?.id ?: state.movieNext?.id
-    LaunchedEffect(endOfferId) { watchCredits = false }
     // Ben 2026-12-17 (E2): an episode stays full size until it is really over (end of its credits, or of the video
     // when it has none), since lots of anime play the ending song over the last scene
     val episodeLeftMs by produceState(0L, endOfferId) {
@@ -300,7 +315,7 @@ fun PlaybackPageContent(
         }
         value = 0L
     }
-    val endScreen = endOfferId != null && !watchCredits && !controllerViewState.controlsVisible && episodeLeftMs <= 0L
+    val endScreen = endOfferId != null && !controllerViewState.controlsVisible && episodeLeftMs <= 0L
 
     var skipIndicatorDuration by remember { mutableLongStateOf(0L) }
     com.github.damontecres.wholphin.util.PlayerBarTiming(
@@ -376,6 +391,7 @@ fun PlaybackPageContent(
         when (it) {
             is PlaybackAction.PlaybackSpeed -> {
                 playbackSpeed = it.value
+                speedId?.let { id -> BenflixPlayerPrefs.setSpeedFor(speedContext, id, it.value) }
             }
 
             is PlaybackAction.Scale -> {
@@ -459,6 +475,12 @@ fun PlaybackPageContent(
 
             is PlaybackAction.ReportProblem -> {
                 viewModel.reportProblem(it.problem)
+            }
+
+            is PlaybackAction.AlwaysSkip -> {
+                state.currentPlayback?.item?.data?.seriesId?.let { show ->
+                    if (it.intro) viewModel.setAlwaysSkipIntro(show, it.on) else viewModel.setAlwaysSkipOutro(show, it.on)
+                }
             }
 
             PlaybackAction.BadCopy -> {
@@ -1295,10 +1317,17 @@ fun PlaybackPageContent(
                             ?: preferences.appPreferences.playbackPreferences.autoPlayNextDelaySeconds
                     }.coerceAtLeast(1L)
                 var timeLeft by remember { mutableLongStateOf(nextCountdown) }
+                // Full check 3K: Watch credits (and Back) puts the card away, so the credits have the whole screen, and
+                // the next episode is offered again when they are over. The card used to stay on top of them with its
+                // countdown stopped, and nothing played after.
+                val onWatchCredits: () -> Unit = { scope.launch(ExceptionHandler()) { viewModel.cancelUpNextEpisode() } }
                 BackHandler(timeLeft > 0 && autoPlayEnabled) {
-                    timeLeft = -1
-                    autoPlayEnabled = false
-                    watchCredits = true
+                    if (state.noCreditsLeft) {
+                        timeLeft = -1
+                        autoPlayEnabled = false
+                    } else {
+                        onWatchCredits()
+                    }
                 }
                 if (autoPlayEnabled) {
                     LaunchedEffect(Unit) {
@@ -1333,16 +1362,7 @@ fun PlaybackPageContent(
                             runtime = it.data.runTimeTicks?.ticks,
                             totalCountdown = nextCountdown.seconds,
                             // Benflix: no "Watch credits" once the credits were skipped or the episode ended
-                            onWatchCredits =
-                                if (state.noCreditsLeft) {
-                                    null
-                                } else {
-                                    {
-                                        timeLeft = -1
-                                        autoPlayEnabled = false
-                                        watchCredits = true
-                                    }
-                                },
+                            onWatchCredits = onWatchCredits.takeUnless { state.noCreditsLeft },
                             big = true,
                         )
                     }
@@ -1365,16 +1385,7 @@ fun PlaybackPageContent(
                         runtime = it.data.runTimeTicks?.ticks,
                         totalCountdown = nextCountdown.seconds,
                         // Benflix: no "Watch credits" once the credits were skipped or the episode ended
-                        onWatchCredits =
-                            if (state.noCreditsLeft) {
-                                null
-                            } else {
-                                {
-                                    timeLeft = -1
-                                    autoPlayEnabled = false
-                                    watchCredits = true
-                                }
-                            },
+                        onWatchCredits = onWatchCredits.takeUnless { state.noCreditsLeft },
                         modifier =
                             Modifier
                                 .padding(horizontal = 32.dp, vertical = 40.dp)
@@ -1404,6 +1415,14 @@ fun PlaybackPageContent(
         }
         LaunchedEffect(state.notice == null) {
             if (state.notice == null && !controllerViewState.controlsVisible) focusRequester.tryRequestFocus()
+        }
+
+        // Full check 3L: when a Skip button, Watch next or Up next goes away, the remote goes back to the video. The
+        // button took the highlight with it, so the next press on the remote could do nothing.
+        val offerShows = showSegment || state.nextUp != null || movieNext != null || state.showDone != null
+        LaunchedEffect(offerShows) {
+            val free = state.notice == null && playbackDialog == null && !showSideGuide && !showStory
+            if (!offerShows && free && !controllerViewState.controlsVisible) focusRequester.tryRequestFocus()
         }
 
         // Benflix: "You finished the show!"
@@ -1495,6 +1514,11 @@ fun PlaybackPageContent(
         }
     }
 
+    val inAShow =
+        state.currentPlayback
+            ?.item
+            ?.data
+            ?.seriesId != null
     playbackDialog?.takeIf { it != PlaybackDialogType.EPISODES }?.let { type ->
         PlaybackDialog(
             type = type,
@@ -1540,6 +1564,8 @@ fun PlaybackPageContent(
                                 ?.item
                                 ?.type
                                 .let { it == BaseItemKind.MOVIE || it == BaseItemKind.EPISODE },
+                    alwaysSkipIntro = state.alwaysSkipIntro.takeIf { inAShow },
+                    alwaysSkipOutro = state.alwaysSkipOutro.takeIf { inAShow },
                 ),
             onDismissRequest = {
                 playbackDialog =

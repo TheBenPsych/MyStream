@@ -92,6 +92,9 @@ data class PlaybackSettings(
     val canAlsoCount: Boolean = false,
     /** Benflix (Idea Box 29): "This copy is bad" (movies and episodes on Tower, not Kids) */
     val canSwapCopy: Boolean = false,
+    /** Full check 3O: whether this show's intro and credits are always skipped (null when it isn't a show) */
+    val alwaysSkipIntro: Boolean? = null,
+    val alwaysSkipOutro: Boolean? = null,
 )
 
 /**
@@ -216,6 +219,24 @@ fun PlaybackDialog(
                                 onClick = { onClickPlaybackDialogType(PlaybackDialogType.ALSO_COUNTS) },
                             ),
                         )
+                    }
+                    // Full check 3O: this could only be turned on from the Skip button while it showed, and never seen
+                    // or turned off here (the browser has the same two under Settings)
+                    if (settings.alwaysSkipIntro != null && settings.alwaysSkipOutro != null) {
+                        add(PanelLine.Heading("This show"))
+                        listOf(
+                            Triple("Always skip the intro", true, settings.alwaysSkipIntro),
+                            Triple("Always skip the credits", false, settings.alwaysSkipOutro),
+                        ).forEach { (label, intro, on) ->
+                            add(
+                                PanelLine.Row(
+                                    label = label,
+                                    value = if (on) "On" else "Off",
+                                    closes = false,
+                                    onClick = { onPlaybackActionClick(PlaybackAction.AlwaysSkip(intro = intro, on = !on)) },
+                                ),
+                            )
+                        }
                     }
                     add(PanelLine.Heading("Fix a problem"))
                     add(

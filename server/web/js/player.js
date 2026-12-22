@@ -196,7 +196,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const pl = $("#pl"), v = $("#v");
   // Skip and Up next sit just above the controls, however tall they are (they wrap on small windows)
   const ctl = $(".controls", pl);
-  const placeCorner = () => { if (ctl.isConnected) pl.style.setProperty("--pctl", `${ctl.offsetHeight + 26 + 18}px`); };
+  const placeCorner = () => { if (ctl.isConnected) { pl.style.setProperty("--pctl", `${ctl.offsetHeight + 26 + 18}px`); document.documentElement.style.setProperty("--pctl", `${ctl.offsetHeight + 26}px`); } };
   placeCorner();
   if (window.ResizeObserver) { const ro = new ResizeObserver(placeCorner); ro.observe(ctl); B.onLeave(() => ro.disconnect()); } else window.addEventListener("resize", placeCorner);
   // Still this player? (true while it plays on in the pop-out window and you browse other pages)
@@ -212,6 +212,15 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   let lastTick = 0, uiTimer, pausedTimer, nextShown = false, upNextBack = null, skipped = new Set();
 
   const msg = (t) => { if (!$("#msg")) return; $("#msg").innerHTML = t ? `<div><div class="spin"></div><div>${esc(t)}</div></div>` : ""; };
+  // Full check 3J: a video that can't start says so and offers a way on, instead of a circle that spins for ever
+  const fail = (t) => {
+    const m = $("#msg"); if (!m) return;
+    m.innerHTML = `<div class="nogo"><div class="t">${esc(t)}</div><div class="row"><button class="btn white" data-again>Try again</button><button class="btn" data-leave>Back</button></div></div>`;
+    $("[data-again]", m).onclick = (e) => { e.stopPropagation(); netFails = 0; load(v.currentTime || startTicks / B.TICKS).catch((err) => fail(B.say(err))); };
+    $("[data-leave]", m).onclick = (e) => { e.stopPropagation(); leave(); };
+    $("[data-again]", m).focus();
+  };
+  let netFails = 0;
   const report = (what, extra) => B.jf("POST", `/Sessions/Playing${what}`, Object.assign({
     ItemId: it.Id, MediaSourceId: source && source.Id, PlaySessionId: playSession, PositionTicks: Math.round(v.currentTime * B.TICKS),
     IsPaused: v.paused, IsMuted: v.muted, PlayMethod: method, CanSeek: true, AudioStreamIndex: audioIndex, SubtitleStreamIndex: subIndex,
@@ -360,9 +369,10 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         hls.on(Hls.Events.ERROR, (e, d) => {
           if (!d.fatal) return;
           B.problem("fail", `${d.type} ${d.details || ""} (${method})`, it.Name);
-          if (d.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+          if (++netFails > 5) { hls.destroy(); hls = null; fail("This one stopped and won't start again here. Try again, or watch it on the TV or phone."); }
+          else if (d.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
           else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-          else msg("This one won't play in the browser. Try the TV or phone.");
+          else fail("This one won't play in the browser. Try the TV or phone.");
         });
       } else {
         v.src = url;
@@ -380,16 +390,22 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       v.appendChild(t);
     });
     showSubs();
-    v.play().catch(() => { msg(""); B.toast("Press play to start."); });
+    v.play().catch((e) => { if (e && e.name === "NotSupportedError") return; msg(""); B.toast("Press play to start."); });
     report("", {});
   };
   // Each subtitle line-up belongs to one <track> we added. Any other one (a track the stream player adds on its
   // own, or one left over from before a switch) is switched off, so "Off" really means off
   const showSubs = () => {
     const mine = new Map($$("track", v).map((tr) => [tr.track, +tr.dataset.index]));
-    Array.from(v.textTracks).forEach((t) => { t.mode = mine.has(t) && mine.get(t) === subIndex ? "showing" : "disabled"; });
+    Array.from(v.textTracks).forEach((t) => { const want = mine.has(t) && mine.get(t) === subIndex ? "showing" : "disabled"; if (t.mode !== want) t.mode = want; });
     moveCues();
   };
+  // Full check 3A: a browser turns on subtitles in its own language by itself, a moment after we chose. With two
+  // English ones in the file every line showed twice, and Off could come back on. Ours is put back each time.
+  v.textTracks.addEventListener("change", () => {
+    const mine = new Map($$("track", v).map((tr) => [tr.track, +tr.dataset.index]));
+    if (Array.from(v.textTracks).some((t) => (t.mode === "showing") !== (mine.has(t) && mine.get(t) === subIndex))) showSubs();
+  });
   // Subtitles Tower draws into the picture itself (picture subtitles) can only go away with a new stream
   const burnedIn = () => !!source && method !== "DirectPlay" && /SubtitleMethod=Encode/i.test(source.TranscodingUrl || "");
 
@@ -415,24 +431,26 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   }
   // Ben (clean-up): while the controls show, subtitles slide up to sit just above them, then back down.
   // Only plain lines that don't place themselves (styled ones with their own spot stay where they are).
+  // Full check 3A: counted in lines of words from the bottom. It used to set the spot in % with the line's bottom edge
+  // there, but Chrome only knows the top edge, so two lines of words still ran across the bar and the buttons.
   let cueLift = 0;
   const liftCue = (c) => {
     if (!("snapToLines" in c)) return;
-    if (c.bfLine === undefined) { if (c.line !== "auto") { c.bfLine = null; return; } c.bfLine = "auto"; }
+    if (c.bfLine === undefined) c.bfLine = c.line === "auto" ? "auto" : null;
     if (c.bfLine === null) return;
-    if (cueLift > 0) { c.snapToLines = false; c.lineAlign = "end"; c.line = Math.max(10, 100 - cueLift); }
-    else { c.snapToLines = true; c.lineAlign = "start"; c.line = "auto"; }
+    const line = cueLift > 0 ? -(cueLift + String(c.text || "").split("\n").length) : "auto";
+    if (c.line !== line) c.line = line;
   };
   const liftCues = () => {
-    const vh = v.getBoundingClientRect().height || 1;
-    const want = pl.classList.contains("ui") ? Math.min(45, ((ctl.offsetHeight + 12) / vh) * 100) : 0;
-    if (Math.abs(want - cueLift) < 0.5) return;
+    const box = v.getBoundingClientRect();
+    const oneLine = Math.min(box.width, box.height) * 0.0575 || 1; // the browser's own size for a line of subtitles
+    const want = pl.classList.contains("ui") ? Math.min(12, Math.ceil((ctl.offsetHeight + 20) / oneLine)) : 0;
+    if (want === cueLift) return;
     cueLift = want;
     Array.from(v.textTracks).forEach((t) => {
       if (t.mode !== "showing") return;
-      Array.from(t.cues || []).forEach(liftCue);
       // Lines already on screen are taken off and put back, so the browser redraws them in the new spot
-      Array.from(t.activeCues || []).forEach((c) => { try { t.removeCue(c); t.addCue(c); } catch (e) {} });
+      Array.from(t.activeCues || []).forEach((c) => { liftCue(c); try { t.removeCue(c); t.addCue(c); } catch (e) {} });
     });
   };
   new MutationObserver(liftCues).observe(pl, { attributes: true, attributeFilter: ["class"] });
@@ -477,15 +495,33 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   const drawBar = () => {
     const t = v.currentTime, T = total();
     let buf = 0; try { buf = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0; } catch (e) {}
-    $("#pDone").style.width = Math.max(0, Math.min(100, (t / T) * 100)) + "%";
+    if (dragAt == null) drawKnob(Math.max(0, Math.min(T, t)));
     $("#pBuf").style.width = Math.max(0, Math.min(100, (buf / T) * 100)) + "%";
-    $("#pKnob").style.left = Math.max(0, Math.min(100, (t / T) * 100)) + "%";
-    $("#pTime").textContent = B.hms(t);
     $("#pEnds").textContent = `Ends at ${B.clock(new Date(Date.now() + ((T - t) / (v.playbackRate || 1)) * 1000))}`;
     $("#pLeft").textContent = `−${B.hms(Math.max(0, T - t))}`;
   };
   const barTime = (e) => { const r = $("#pBar").getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total(); };
-  $("#pBar").onclick = (e) => { v.currentTime = barTime(e); poke(); };
+  // Full check 3C: press anywhere on the bar and slide (mouse or finger). The picture of that moment follows along,
+  // and the video jumps when you let go. Before, only a click worked, and a finger never saw the pictures.
+  let dragAt = null;
+  const drawKnob = (t) => { const w = (t / total()) * 100 + "%"; $("#pDone").style.width = w; $("#pKnob").style.left = w; $("#pTime").textContent = B.hms(t); };
+  $("#pBar").onpointerdown = (e) => {
+    if (e.button) return;
+    e.preventDefault();
+    try { $("#pBar").setPointerCapture(e.pointerId); } catch (x) {}
+    dragAt = barTime(e); drawKnob(dragAt); barHint(dragAt); poke();
+  };
+  $("#pBar").onpointermove = (e) => { if (dragAt == null) return; dragAt = barTime(e); drawKnob(dragAt); barHint(dragAt); };
+  const barDone = (jump) => (e) => {
+    if (dragAt == null) return;
+    const t = jump ? barTime(e) : null;
+    dragAt = null;
+    if (t != null) v.currentTime = t;
+    if (e.pointerType !== "mouse") hideHint();
+    drawBar(); poke();
+  };
+  $("#pBar").onpointerup = barDone(true);
+  $("#pBar").onpointercancel = barDone(false);
   // Picture previews while moving along the bar (Jellyfin's "trickplay" pictures, the same ones the TV and
   // phone show). Each picture file is a grid of small frames; we show the one for that moment.
   const trick = (() => {
@@ -514,15 +550,17 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     p.style.left = Math.max(ww / 2, Math.min(r.width - ww / 2, x)) + "px";
     p.classList.remove("hidden");
   };
-  $("#pBar").onmousemove = (e) => {
-    const t = barTime(e), h = $("#pHover"), ch = segs.find((s) => t >= s.start && t < s.end);
+  const barHint = (t) => {
+    const h = $("#pHover"), ch = segs.find((s) => t >= s.start && t < s.end);
     h.classList.remove("hidden"); h.textContent = B.hms(t) + (ch && ch.name ? " · " + ch.name : "");
     // Keep the whole bubble on screen near the two ends of the bar (long chapter names used to hang off)
     const br = $("#pBar").getBoundingClientRect(), hw = h.offsetWidth / 2, x = (t / total()) * br.width;
     h.style.left = Math.max(hw - br.left + 8, Math.min(br.width + (innerWidth - br.right) - hw - 8, x)) + "px";
     showPreview(t);
   };
-  $("#pBar").onmouseleave = () => { $("#pHover").classList.add("hidden"); $("#pPrev").classList.add("hidden"); };
+  const hideHint = () => { $("#pHover").classList.add("hidden"); $("#pPrev").classList.add("hidden"); };
+  $("#pBar").onmousemove = (e) => { if (mouseHover) barHint(barTime(e)); };
+  $("#pBar").onmouseleave = () => { if (dragAt == null) hideHint(); };
 
   // ---------- controls ----------
   const mouseHover = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -534,28 +572,61 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     // and look again every second so they still go once that ends.
     // (touch screens keep :hover stuck after a tap, so only a real mouse counts)
     const tick = () => {
-      if (v.paused || $("#pEps:not(.hidden)") || $(".player .panel") || (mouseHover && pl.querySelector(".controls:hover"))) uiTimer = setTimeout(tick, 1000);
+      if (v.paused || dragAt != null || $("#pEps:not(.hidden)") || $(".player .panel") || (mouseHover && pl.querySelector(".controls:hover"))) uiTimer = setTimeout(tick, 1000);
       else pl.classList.remove("ui");
     };
     uiTimer = setTimeout(tick, typeof ms === "number" ? ms : 1000);
   };
-  pl.addEventListener("mousemove", poke);
+  // (a finger's tap also sends a pretend mouse move; the tap itself decides what shows)
+  pl.addEventListener("mousemove", () => { if (!finger) poke(); });
   // Hold for 2x (2026-11-21): hold the mouse (or a finger) on the picture, or hold Space, and it plays at double
   // speed until you let go. A short click or tap still pauses.
+  let finger = false;
   let holdTimer = null, holding = false, holdWas = 1, holdSkipClick = false, spaceDown = false;
   const holdTag = document.createElement("div");
   holdTag.className = "hold2x hidden"; holdTag.textContent = "2× speed";
   pl.appendChild(holdTag);
-  const holdStart = () => { holdTimer = null; if (holding || v.paused) return; holding = true; holdWas = v.playbackRate || 1; v.playbackRate = 2; holdTag.classList.remove("hidden"); };
+  const holdStart = () => { holdTimer = null; if (holding || v.paused) return; holding = true; holdWas = v.playbackRate || 1; v.playbackRate = 2; holdTag.textContent = "2× speed"; holdTag.classList.remove("hidden"); };
   const holdEnd = () => { clearTimeout(holdTimer); holdTimer = null; if (!holding) return false; holding = false; v.playbackRate = holdWas; holdTag.classList.add("hidden"); return true; };
   v.addEventListener("pointerdown", (e) => { if (e.button === 0 && !v.paused) { clearTimeout(holdTimer); holdTimer = setTimeout(holdStart, 400); } });
   ["pointerup", "pointercancel", "pointerleave"].forEach((n) => v.addEventListener(n, () => { if (holdEnd()) { holdSkipClick = true; setTimeout(() => { holdSkipClick = false; }, 50); } }));
   v.addEventListener("contextmenu", (e) => { if (holding || holdTimer) e.preventDefault(); });
-  const keysUp = (e) => { if (e.key !== " " || !spaceDown) return; spaceDown = false; if (!holdEnd()) { v.paused ? v.play() : v.pause(); } };
+  const keysUp = (e) => { if (e.key !== " " || !spaceDown) return; e.preventDefault(); spaceDown = false; if (!holdEnd()) { v.paused ? v.play() : v.pause(); } };
   document.addEventListener("keyup", keysUp);
-  pl.addEventListener("click", (e) => { if (holdSkipClick) { holdSkipClick = false; return; } if (e.target === v || e.target.classList.contains("center-msg")) { v.paused ? v.play() : v.pause(); } poke(); });
-  v.addEventListener("dblclick", () => full());
-  const full = () => (document.fullscreenElement ? document.exitFullscreen() : pl.requestFullscreen().catch(() => {}));
+  // Full check 3C: a finger works like the phone app. One tap shows or hides the controls (it used to pause), two quick
+  // taps on the left or right side go back or ahead 10 seconds. A mouse click still pauses, two clicks = full screen.
+  let lastTap = 0, lastTapX = 0;
+  pl.addEventListener("pointerdown", (e) => { finger = e.pointerType === "touch"; }, true);
+  const jumpBy = (by) => {
+    v.currentTime = Math.max(0, Math.min(total(), v.currentTime + by));
+    holdTag.textContent = by < 0 ? "10 seconds back" : "10 seconds ahead";
+    holdTag.classList.remove("hidden");
+    clearTimeout(jumpBy.t); jumpBy.t = setTimeout(() => { if (!holding) holdTag.classList.add("hidden"); }, 700);
+  };
+  // An open menu or the Episodes list: the first click beside it (or Esc) only closes it
+  const closeMenus = () => {
+    const open = $(".player .panel"), eps = $("#pEps:not(.hidden)");
+    if (open) open.remove();
+    if (eps) eps.classList.add("hidden");
+    return !!(open || eps);
+  };
+  pl.addEventListener("click", (e) => {
+    if (holdSkipClick) { holdSkipClick = false; return; }
+    // Keys go back to the player after a mouse click, so Enter and Space don't press the same button again
+    const used = e.detail > 0 && e.target.closest(".controls button, .pcorner button");
+    if (used && document.activeElement === used) used.blur();
+    if (e.target !== v && !e.target.classList.contains("center-msg")) return poke();
+    if (closeMenus()) return poke();
+    if (!finger) { v.paused ? v.play() : v.pause(); return poke(); }
+    const now = Date.now(), w = pl.clientWidth, side = e.clientX < w / 3 ? -1 : e.clientX > (w * 2) / 3 ? 1 : 0;
+    if (side && now - lastTap < 320 && Math.abs(e.clientX - lastTapX) < w / 4) { lastTap = now; lastTapX = e.clientX; pl.classList.remove("ui"); return jumpBy(side * 10); }
+    lastTap = now; lastTapX = e.clientX;
+    if (pl.classList.contains("ui")) { clearTimeout(uiTimer); pl.classList.remove("ui"); } else poke();
+  });
+  v.addEventListener("dblclick", () => { if (!finger) full(); });
+  // Full check 3B: the whole page goes full screen, not only the player: messages and pop-ups show there now, and
+  // full screen stays on when the next episode starts
+  const full = () => B.fullScreen(v);
   $("#pFull").onclick = full;
   // Pop-out player: the video keeps playing in a small window on top of other tabs and apps
   if ($("#pPip")) $("#pPip").onclick = () => {
@@ -603,7 +674,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   })();
   let waitTimers = [], switchedOnce = false;
   const stopWaitTimers = () => { waitTimers.forEach(clearTimeout); waitTimers = []; };
-  v.addEventListener("playing", () => { stopWaitTimers(); msg(""); });
+  v.addEventListener("playing", () => { stopWaitTimers(); netFails = 0; msg(""); });
   v.addEventListener("waiting", () => {
     msg("Loading…");
     stopWaitTimers();
@@ -623,9 +694,11 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   v.addEventListener("error", () => {
     B.problem("fail", `${(v.error && v.error.code) || "?"} ${(v.error && v.error.message) || ""} (${method})`, it.Name);
     // Straight from Jellyfin didn't work: go back through Tower's helper for the rest of the visit, same file, same spot
-    if (method === "DirectPlay" && !stopped && jfDirect && String(v.currentSrc || v.src).startsWith(jfDirect)) { jfDirect = null; load(v.currentTime).catch((e) => msg(B.say(e))); return; }
-    if (method === "DirectPlay" && !stopped) { audioIndex = audioIndex ?? 0; settings.quality = settings.quality || "auto"; forceTranscode(); } });
-  const forceTranscode = () => { const at = v.currentTime; source = Object.assign({}, source, { DefaultAudioStreamIndex: -99 }); load(at).catch((e) => msg(B.say(e))); };
+    if (method === "DirectPlay" && !stopped && jfDirect && String(v.currentSrc || v.src).startsWith(jfDirect)) { jfDirect = null; load(v.currentTime).catch((e) => fail(B.say(e))); return; }
+    if (method === "DirectPlay" && !stopped) { audioIndex = audioIndex ?? 0; settings.quality = settings.quality || "auto"; forceTranscode(); return; }
+    // Tower's converted copy (or this browser's own way of playing it) broke too
+    if (!stopped && !hls && v.getAttribute("src")) fail("This one won't play in the browser. Try the TV or phone."); });
+  const forceTranscode = () => { const at = v.currentTime; source = Object.assign({}, source, { DefaultAudioStreamIndex: -99 }); load(at).catch((e) => fail(B.say(e))); };
 
   // ---------- skip intro / credits, Up next ----------
   const series = isEp ? it.SeriesId : null;
@@ -874,7 +947,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     if (!next) return B.toast("That's the lightest picture already. Report a problem so Ben can look at it.");
     settings.quality = next; B.setWebSetting("quality", next);
     B.toast(`Trying a lighter picture: ${QUALITY_WORDS[next]}. Change it back in Settings > Quality.`);
-    load(v.currentTime).catch((err) => msg(B.say(err)));
+    load(v.currentTime).catch((err) => fail(B.say(err)));
   };
   // ---------- Idea Box 25 "Also counts for": someone watching with Ben on his profile keeps up too ----------
   // Only the main profile (Jellyfin only lets an admin save someone else's spot). The ticks last until the player is left.
@@ -925,7 +998,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       <div class="pvol"><button class="circle" data-mute title="Sound on / off (M)">${I(volOn ? "vol" : "mute")}</button><input type="range" min="0" max="100" step="1" value="${volPct}" style="--v:${volPct}%" aria-label="Volume" data-vol><b data-volnum>${volPct}%</b></div>`;
     else p.innerHTML = head("Settings") + `
       <h4>Quality</h4>${QUALITY_STEPS.map((k) => `<button class="opt ${(settings.quality || "auto") === k ? "on" : ""}" data-q="${k}">${QUALITY_WORDS[k]}</button>`).join("")}
-      <h4>Play speed</h4><div class="delay-row">${SPEEDS.map((r) => `<button class="opt ${v.playbackRate === r ? "on" : ""}" data-speed="${r}">${r === 1 ? "Normal" : r + "×"}</button>`).join("")}</div>
+      <h4>Play speed</h4><div class="delay-row five">${SPEEDS.map((r) => `<button class="opt ${v.playbackRate === r ? "on" : ""}" data-speed="${r}">${r === 1 ? "Normal" : r + "×"}</button>`).join("")}</div>
       ${series ? `<h4>This show</h4><button class="opt ${alwaysSkip.intro.has(plain(series)) ? "on" : ""}" data-skip="intro">Always skip the intro</button><button class="opt ${alwaysSkip.outro.has(plain(series)) ? "on" : ""}" data-skip="outro">Always skip the credits</button>` : ""}
       ${alsoOk ? `<h4>Also counts for</h4><p class="dim" style="font-size:13px;margin:-4px 0 8px">Tick who's watching with you. When this ends, it's marked watched for them too.</p><div data-alsolist><p class="dim">Looking for family profiles…</p></div>` : ""}
       <h4>Fix a problem</h4>
@@ -984,14 +1057,14 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       if (e.target.closest("[data-report]")) { p.remove(); v.pause(); return B.report(B.lastPlayed); }
       if (e.target.closest("[data-badcopy]")) return $(".badask", p).classList.toggle("hidden");
       if (e.target.closest("[data-badyes]")) { p.remove(); v.pause(); return badCopy(); }
-      if (a) { audioIndex = +a.dataset.a; keepTrack("a"); p.remove(); return load(v.currentTime).catch((err) => msg(B.say(err))); }
+      if (a) { audioIndex = +a.dataset.a; keepTrack("a"); p.remove(); return load(v.currentTime).catch((err) => fail(B.say(err))); }
       if (s) {
         const idx = +s.dataset.s, st = subs.find((x) => x.Index === idx);
         subIndex = idx; keepTrack("s"); p.remove();
         if (!burnedIn() && (idx === -1 || (st && st.DeliveryMethod === "External"))) { showSubs(); return report("/Progress"); } // tell Tower straight away
-        return load(v.currentTime).catch((err) => msg(B.say(err))); // picture subtitles are drawn in by the server
+        return load(v.currentTime).catch((err) => fail(B.say(err))); // picture subtitles are drawn in by the server
       }
-      if (qq) { settings.quality = qq.dataset.q; B.setWebSetting("quality", qq.dataset.q); p.remove(); return load(v.currentTime).catch((err) => msg(B.say(err))); }
+      if (qq) { settings.quality = qq.dataset.q; B.setWebSetting("quality", qq.dataset.q); p.remove(); return load(v.currentTime).catch((err) => fail(B.say(err))); }
       if (sk) {
         const k = sk.dataset.skip, set = alwaysSkip[k], on = !set.has(plain(series));
         on ? set.add(plain(series)) : set.delete(plain(series));
@@ -1045,32 +1118,75 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     B.toast(job.message || "Done.");
     if (job.state !== "done" || !job.changed) return;
     const before = new Set(((source && source.MediaStreams) || []).map((x) => x.Index));
-    await load(v.currentTime).catch((err) => msg(B.say(err)));
+    await load(v.currentTime).catch((err) => fail(B.say(err)));
     // Subtitles that were inside the video come back as a new choice: switch to it
     const fresh = ((source && source.MediaStreams) || []).filter((x) => x.Type === "Subtitle" && x.IsExternal && !before.has(x.Index) && (!was.Language || (x.Language || "") === was.Language));
     if (fresh.length) { subIndex = fresh[fresh.length - 1].Index; await load(v.currentTime).catch(() => {}); }
   };
 
-  // ---------- episodes row in the player ----------
+  // ---------- episodes list in the player ----------
+  // Full check 3G: the same list as the TV and phone: every season on top, the one you're in lit. Picking an episode
+  // swaps this one for it (Back goes to the show's page, not to the one before) and starts where you left it.
+  const drawEps = async (seasonId) => {
+    const box = $("#pEps"), strip = $("[data-epstrip]", box);
+    $$("[data-season]", box).forEach((b) => b.classList.toggle("on", b.dataset.season === seasonId));
+    strip.innerHTML = `<p class="dim epwait">Looking for episodes…</p>`;
+    const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&SeasonId=${seasonId}&IsMissing=false&Fields=Overview`).catch(() => null);
+    if (!strip.isConnected || !$(`[data-season="${CSS.escape(seasonId)}"].on`, box)) return; // another season was picked meanwhile
+    const list = ((r && r.Items) || []).filter((e) => e.LocationType !== "Virtual");
+    strip.innerHTML = list.length
+      ? B.row("", list.map((e) => B.wideCard(e, { href: `#/play/${e.Id}`, title: `${e.IndexNumber != null ? e.IndexNumber + ". " : ""}${e.Name}`, tag: e.Id === it.Id ? "Playing now" : "" })))
+      : `<p class="dim epwait">${r ? "No episodes here yet." : "Couldn't load the episodes. Close this and try again."}</p>`;
+    strip.onclick = (e) => {
+      const a = e.target.closest("a[data-id]"); if (!a) return;
+      e.preventDefault();
+      if (a.dataset.id === it.Id) return box.classList.add("hidden");
+      const ep = list.find((x) => x.Id === a.dataset.id) || {}, spot = ep.UserData && ep.UserData.PlaybackPositionTicks > 0;
+      finish(); B.go(`#/play/${a.dataset.id}${spot ? "?resume=1" : ""}`, { replace: true });
+    };
+    const cur = $(`[data-id="${CSS.escape(it.Id)}"]`, strip); if (cur) cur.scrollIntoView({ inline: "center", block: "nearest" });
+  };
   if (isEp) $("#pList").onclick = async () => {
-    const box = $("#pEps");
-    if (!box.classList.contains("hidden")) return box.classList.add("hidden");
-    const r = await B.get(`/Shows/${it.SeriesId}/Episodes?userId=${u}&SeasonId=${it.SeasonId}&Fields=Overview`);
-    box.innerHTML = B.row(`Season ${it.ParentIndexNumber}`, (r.Items || []).map((e) => B.wideCard(e, { href: `#/play/${e.Id}`, title: `${e.IndexNumber}. ${e.Name}`, sub: e.Id === it.Id ? "Playing now" : "" })));
+    const box = $("#pEps"), was = !box.classList.contains("hidden");
+    closeMenus();
+    if (was) return;
+    const r = await B.get(`/Shows/${it.SeriesId}/Seasons?userId=${u}`).catch(() => null);
+    if (!here()) return;
+    const seasons = ((r && r.Items) || []).filter((x) => x.LocationType !== "Virtual");
+    box.innerHTML = `<div class="ephead"><b>${esc(it.SeriesName || "Episodes")}</b><button class="circle" data-epx title="Close (E or Esc)">${I("x")}</button></div>
+      ${seasons.length > 1 ? `<div class="epseasons">${seasons.map((x) => `<button class="chip" data-season="${esc(x.Id)}">${esc(x.Name || "")}</button>`).join("")}</div>` : `<span data-season="${esc(it.SeasonId)}" hidden></span>`}
+      <div data-epstrip></div>`;
     box.classList.remove("hidden");
-    const cur = $(`#pEps [data-id="${CSS.escape(it.Id)}"]`); if (cur) cur.scrollIntoView({ inline: "center", block: "nearest" });
+    $("[data-epx]", box).onclick = () => box.classList.add("hidden");
+    $$("button[data-season]", box).forEach((b) => { b.onclick = () => drawEps(b.dataset.season); });
+    await drawEps(it.SeasonId);
+    const on = $(".epseasons .on", box); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
   };
 
   // ---------- keyboard ----------
   const keys = (e) => {
     if (e.target.tagName === "INPUT" || $(".shade")) return;
     const k = e.key;
+    // Full check 3F: with a menu open the keys belong to the menu (Up and Down move in it, Enter and Space pick, Esc closes it)
+    const menu = $(".player .panel");
+    if (menu) {
+      if (k === "Escape") { e.preventDefault(); menu.remove(); return poke(); }
+      if ((k === "Enter" || k === " ") && menu.contains(e.target)) return;
+      if (k === "ArrowUp" || k === "ArrowDown") {
+        e.preventDefault();
+        const list = $$("button", menu).filter((b) => b.offsetParent), at = list.indexOf(document.activeElement);
+        const to = list[at < 0 ? 0 : Math.max(0, Math.min(list.length - 1, at + (k === "ArrowDown" ? 1 : -1)))];
+        if (to) to.focus();
+        return;
+      }
+    }
+    if (k === "Escape" && closeMenus()) { e.preventDefault(); return poke(); }
     // Space pauses when let go quickly, and plays at 2x for as long as it's held
     if (k === " ") { e.preventDefault(); if (!e.repeat && !spaceDown) { spaceDown = true; clearTimeout(holdTimer); holdTimer = setTimeout(holdStart, 400); } return; }
     if (k === "k") { e.preventDefault(); v.paused ? v.play() : v.pause(); return; } // play/pause set how long the controls stay
     else if (k === "ArrowLeft") { v.currentTime = Math.max(0, v.currentTime - 10); }
     else if (k === "ArrowRight") { v.currentTime = Math.min(total(), v.currentTime + 10); }
-    else if (k === "ArrowUp") { e.preventDefault(); v.volume = Math.min(1, v.volume + 0.1); B.setWebSetting("volume", v.volume); }
+    else if (k === "ArrowUp") { e.preventDefault(); v.muted = false; v.volume = Math.min(1, v.volume + 0.1); B.setWebSetting("volume", v.volume); }
     else if (k === "ArrowDown") { e.preventDefault(); v.volume = Math.max(0, v.volume - 0.1); B.setWebSetting("volume", v.volume); }
     else if (k === "j") { v.currentTime = Math.max(0, v.currentTime - 10); }
     else if (k === "l") { v.currentTime = Math.min(total(), v.currentTime + 10); }
@@ -1091,7 +1207,6 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     }
     else if (/^[0-9]$/.test(k) && !e.ctrlKey && !e.metaKey) { v.currentTime = (total() * +k) / 10; }
     else if (k === "?" || (k === "/" && e.shiftKey)) { e.preventDefault(); showKeys(); return; }
-    else if (k === "Escape" && $(".player .keys-help")) { $(".player .keys-help").remove(); return; }
     else if (k === "Escape" && !document.fullscreenElement) leave();
     else return;
     poke();
@@ -1103,7 +1218,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     if (!subs.length) return B.toast("No subtitles for this one.");
     if (subIndex !== -1) {
       lastSub = subIndex; subIndex = -1; keepTrack("s"); B.toast("Subtitles off");
-      if (burnedIn()) return load(v.currentTime).catch((err) => msg(B.say(err))); // drawn into the picture: new stream without them
+      if (burnedIn()) return load(v.currentTime).catch((err) => fail(B.say(err))); // drawn into the picture: new stream without them
       return showSubs();
     }
     const pick = subs.find((x) => x.Index === lastSub) || subs.find((x) => /^(en|eng)$/i.test(x.Language || "")) || subs[0];
@@ -1111,12 +1226,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     keepTrack("s");
     B.toast("Subtitles: " + B.subLabel(pick, (source && source.MediaStreams) || []));
     if (pick.DeliveryMethod === "External" && !burnedIn()) showSubs();
-    else load(v.currentTime).catch((err) => msg(B.say(err))); // picture subtitles are drawn in by the server
+    else load(v.currentTime).catch((err) => fail(B.say(err))); // picture subtitles are drawn in by the server
   };
   const KEYS = [
     ["Space or K", "Play / pause"], ["Hold Space or the mouse", "2× speed while held"], ["← / →  or  J / L", "Back / forward 10 seconds"], ["↑ / ↓", "Louder / quieter"],
     ["F", "Full screen"], ["M", "Sound on / off"], ["C or S", "Subtitles on / off"], ["G / H", "Subtitles earlier / later"], ["Enter", "Skip intro or credits"],
-    ["N / P", "Next / previous episode"], ["E", "Episodes"], ["0 to 9", "Jump to 0% to 90%"], ["Esc", "Leave the player"], ["?", "Show this list"],
+    ["N / P", "Next / previous episode"], ["E", "Episodes"], ["I", "Story and details"], ["0 to 9", "Jump to 0% to 90%"], ["Esc", "Leave the player"], ["?", "Show this list"],
   ];
   const showKeys = () => {
     const old = $(".player .keys-help");
@@ -1165,6 +1280,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     WT.send();
     if (hls) hls.destroy();
     v.removeAttribute("src"); try { v.load(); } catch (e) {}
+    B.videoKeys(null);
   };
   const leave = () => { if (!popped()) finish(); B.alsoFor = []; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); B.back(); };
   const unload = () => {
@@ -1208,6 +1324,13 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     setTimeout(() => { if (away()) (v.paused ? B.dropKept() : B.restoreKept()); }, 250);
   });
 
-  try { await load(startTicks / B.TICKS); } catch (e) { msg(""); $("#msg").innerHTML = `<div><div class="h1" style="font-size:24px">${esc(B.say(e))}</div></div>`; }
+  // Full check 3H: Play and Pause on a keyboard, headphones or a phone's lock screen work the video. They always went to
+  // the music player, so they did nothing here (or started an old song).
+  B.videoKeys(v, {
+    title: isEp ? `S${it.ParentIndexNumber} E${it.IndexNumber} · ${it.Name}` : it.Name, artist: isEp ? it.SeriesName : String(it.ProductionYear || ""), art: B.thumb(it, 560),
+    next: isEp ? () => { if (!away()) $("#pNx").click(); } : null, prev: isEp ? () => { if (!away() && prevEp) goNext(prevEp); } : null,
+  });
+
+  try { await load(startTicks / B.TICKS); } catch (e) { fail(B.say(e)); }
   poke();
 });

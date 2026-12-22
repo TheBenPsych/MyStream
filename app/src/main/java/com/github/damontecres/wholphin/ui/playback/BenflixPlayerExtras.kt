@@ -99,6 +99,7 @@ object BenflixPlayerPrefs {
     const val ALWAYS_SKIP_FILLER = "alwaysSkipFiller"
     private const val LOW_CAP = "stutterCap"
     private const val LOW_CAP_DAY = "stutterCapDay"
+    private const val SPEED = "speed-"
 
     /** Filler episodes the person said to play anyway (this app run only) */
     val fillerAllowed: MutableSet<UUID> =
@@ -136,6 +137,18 @@ object BenflixPlayerPrefs {
         putLong(LOW_CAP, bitrate)
         putString(LOW_CAP_DAY, LocalDate.now().toString())
     }
+
+    /** Full check 3M: the play speed picked for a show (or movie), kept until it's set back to normal */
+    fun speedFor(
+        context: Context,
+        id: UUID,
+    ): Float = prefs(context).getFloat("$SPEED$id", 1f)
+
+    fun setSpeedFor(
+        context: Context,
+        id: UUID,
+        speed: Float,
+    ) = prefs(context).edit { if (speed == 1f) remove("$SPEED$id") else putFloat("$SPEED$id", speed) }
 
     /** One step down in quality from [current] */
     fun lowerStep(current: Long): Long =

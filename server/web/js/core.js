@@ -1181,6 +1181,30 @@ B.dropdown = (anchor, options, current, onPick, opts = {}) => {
   const on = d.querySelector(".on") || d.querySelector("button");
   if (on) on.focus();
 };
+// Full screen for the players (full check 3B). The whole page goes full screen, not only the video, so messages and
+// pop-ups still show, and it stays full screen from one episode or channel to the next. Any other page ends it.
+B.fullScreen = (video) => {
+  if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+  const root = document.documentElement;
+  if (root.requestFullscreen) return root.requestFullscreen().then(() => { B.fullOn = true; }).catch(() => {});
+  if (video && video.webkitEnterFullscreen) try { video.webkitEnterFullscreen(); } catch (e) {} // iPhone: only the video can
+};
+window.addEventListener("hashchange", () => {
+  if (!B.fullOn || /^#\/(play|watch)\//.test(location.hash)) return;
+  B.fullOn = false;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+});
+// Media keys (keyboard, headphones, a phone's lock screen) for a video; null gives them back to the music player
+B.videoKeys = (v, about) => {
+  if (!("mediaSession" in navigator)) return;
+  const ms = navigator.mediaSession, set = (name, fn) => { try { ms.setActionHandler(name, fn); } catch (e) {} };
+  if (!v) { ms.metadata = null; if (B.music && B.music.mediaKeys) B.music.mediaKeys(); return; }
+  ms.metadata = new MediaMetadata({ title: about.title || "", artist: about.artist || "", artwork: about.art ? [{ src: about.art }] : [] });
+  set("play", () => v.play().catch(() => {}));
+  set("pause", () => v.pause());
+  set("nexttrack", about.next || null);
+  set("previoustrack", about.prev || null);
+};
 // Notices (Redesign 2, approved three levels): quick "done" words are one white pill at the bottom for 3 seconds
 let toastTimer;
 B.toast = (text, ms) => {
