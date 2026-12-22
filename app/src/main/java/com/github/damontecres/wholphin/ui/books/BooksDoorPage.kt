@@ -70,8 +70,16 @@ import com.github.damontecres.wholphin.ui.door.DoorFrame
 import com.github.damontecres.wholphin.ui.door.DoorFrameState
 import com.github.damontecres.wholphin.ui.door.DoorMemory
 import com.github.damontecres.wholphin.ui.door.DoorSection
+import com.github.damontecres.wholphin.ui.door.HereBack
+import com.github.damontecres.wholphin.ui.door.HereCard
+import com.github.damontecres.wholphin.ui.door.HereDock
+import com.github.damontecres.wholphin.ui.door.HereOpen
+import com.github.damontecres.wholphin.ui.door.HerePanel
 import com.github.damontecres.wholphin.ui.door.coverTopHeight
+import com.github.damontecres.wholphin.ui.door.hereCard
+import com.github.damontecres.wholphin.ui.door.hereRows
 import com.github.damontecres.wholphin.ui.door.rememberDoorFrameState
+import com.github.damontecres.wholphin.ui.door.rememberHere
 import com.github.damontecres.wholphin.ui.main.DoorWipe
 import com.github.damontecres.wholphin.ui.music.CoverGlow
 import com.github.damontecres.wholphin.ui.music.MusicButton
@@ -88,6 +96,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
@@ -312,7 +321,35 @@ private fun BooksForYou(
     LaunchedEffect(Unit) {
         snapshotFlow { listState.firstVisibleItemIndex == 0 && focusedRow == 0 }.collect { frame.atTop = it }
     }
+    // New UI 4 (Ben 2026-12-21): a book opens right here (BookHere.kt)
+    val here = rememberHere(isTv)
+    HereBack(here)
+    val hereCardOf: (BookRow, BookTile) -> HereCard? = { row, tile ->
+        if (KidsLook.on || tile.notHere) null else HereCard(row.key, tile.id, line = tile.hasLine)
+    }
+    val hereOpen: @Composable (HereCard) -> HereOpen? = { card ->
+        shownRows.firstOrNull { it.key == card.row }?.tiles?.firstOrNull { it.id == card.key }?.let { tile ->
+            bookHere(
+                tile,
+                onFullPage = {
+                    // Back from its page puts the remote on this book again
+                    if (isTv) {
+                        ReturnSpot.focusedKey = "book-" + tile.id
+                        ReturnSpot.focusedY = null
+                    }
+                    onTile(tile)
+                },
+            )
+        }
+    }
+    LaunchedEffect(here.isOpen, here.at) {
+        // Phones: the row goes to the top, so the panel under it has the screen
+        if (isTv || !here.isOpen) return@LaunchedEffect
+        val at = shownRows.indexOfFirst { it.key == here.at?.row }
+        if (at >= 0) listState.animateScrollToItem(at)
+    }
     frame.toTop = {
+        here.close()
         focusedRow = 0
         topRequest++
     }
@@ -333,6 +370,7 @@ private fun BooksForYou(
             // Glowfin new look: cover art only in the rows (the top says what the book is)
             LocalCardNamesOff provides true,
         ) {
+            if (isTv) HereDock(here, edge, hereOpen)
             LazyColumn(
                 state = listState,
                 verticalArrangement =
@@ -346,7 +384,7 @@ private fun BooksForYou(
                         },
                     ),
                 contentPadding = PaddingValues(top = if (wide) 4.dp else 10.dp, bottom = 48.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxWidth().hereRows(here),
             ) {
                 itemsIndexed(shownRows, key = { _, row -> row.key }) { rowIndex, row ->
                     // Jellyfin feel J1: the highlight stays on the row's left line
@@ -367,15 +405,23 @@ private fun BooksForYou(
                                     BookCard(
                                         tile,
                                         w,
-                                        onClick = { onTile(tile) },
+                                        onClick = {
+                                            val card = hereCardOf(row, tile)
+                                            if (card != null) here.pick(card, isTv) else onTile(tile)
+                                        },
                                         onFocus = {
                                             lit.value = tile
                                             focusedRow = rowIndex
+                                            here.onFocus(row.key, hereCardOf(row, tile))
                                         },
-                                        modifier = if (rowIndex == 0 && i == 0) Modifier.focusRequester(first) else Modifier,
+                                        modifier =
+                                            Modifier
+                                                .hereCard(here, row.key, tile.id)
+                                                .then(if (rowIndex == 0 && i == 0) Modifier.focusRequester(first) else Modifier),
                                     )
                                 }
                             }
+                            if (!isTv) HerePanel(here, row.key, edge, hereOpen)
                         }
                     }
                 }
@@ -468,7 +514,7 @@ internal val CALM_TOP_WORDS = 184.dp
 private val CALM_BOOK_WIDTH = 150.dp
 
 /** Name, author, "Book · 2019 · Book 2 of The Drift · ebook and audiobook", and how far you are in the tag */
-private fun bookTopWords(t: BookTile): CoverTopWords =
+internal fun bookTopWords(t: BookTile): CoverTopWords =
     CoverTopWords(
         title = t.name,
         by = t.author.takeIf { it.isNotBlank() },

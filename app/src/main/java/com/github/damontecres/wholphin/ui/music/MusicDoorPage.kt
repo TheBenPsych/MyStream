@@ -66,9 +66,17 @@ import com.github.damontecres.wholphin.ui.door.DOOR_HOME
 import com.github.damontecres.wholphin.ui.door.DoorFrame
 import com.github.damontecres.wholphin.ui.door.DoorMemory
 import com.github.damontecres.wholphin.ui.door.DoorSection
+import com.github.damontecres.wholphin.ui.door.HereBack
+import com.github.damontecres.wholphin.ui.door.HereCard
+import com.github.damontecres.wholphin.ui.door.HereDock
+import com.github.damontecres.wholphin.ui.door.HereOpen
+import com.github.damontecres.wholphin.ui.door.HerePanel
 import com.github.damontecres.wholphin.ui.door.coverTopHeight
 import com.github.damontecres.wholphin.ui.door.doorTag
+import com.github.damontecres.wholphin.ui.door.hereCard
+import com.github.damontecres.wholphin.ui.door.hereRows
 import com.github.damontecres.wholphin.ui.door.rememberDoorFrameState
+import com.github.damontecres.wholphin.ui.door.rememberHere
 import com.github.damontecres.wholphin.ui.main.DoorWipe
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
@@ -79,6 +87,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
@@ -139,7 +148,11 @@ fun MusicDoorPage(
             }
 
             is MusicTile.SeeAll -> {
-                nav.navigateTo(Destination.MusicList(tile.kind, title = tile.title))
+                if (tile.kind == IMPORT_KIND) {
+                    MusicPlaceNav.openAsk(import = true)
+                } else {
+                    nav.navigateTo(Destination.MusicList(tile.kind, title = tile.title))
+                }
             }
 
             is MusicTile.Browse -> {
@@ -274,6 +287,8 @@ fun MusicDoorPage(
         }
     }
 
+    // New UI 4 (Ben 2026-12-21): albums, mixes and playlists open right here (MusicHere.kt)
+    val here = rememberHere(isTv)
     // Back (approved dr-p-back): first up to the first mix, then out of Music
     val listState = rememberLazyListState()
     var topRequest by remember { mutableIntStateOf(0) }
@@ -291,6 +306,7 @@ fun MusicDoorPage(
         }
     }
     frame.toTop = {
+        here.close()
         viewModel.lastRow = 0
         viewModel.lastRowKey = null
         viewModel.lastIndex = 0
@@ -346,10 +362,25 @@ fun MusicDoorPage(
     }
     // The card the remote is on: only the top area reads it, so moving along a row doesn't rebuild the page
     val lit = remember { mutableStateOf<MusicTile?>(null) }
+    val hereCardOf: (MusicRow, MusicTile) -> HereCard? = { row, tile ->
+        if (KidsLook.on || !tile.opensHere()) null else HereCard(row.key, tile.key, line = true)
+    }
+    val hereOpen: @Composable (HereCard) -> HereOpen? = { card ->
+        rows.firstOrNull { it.key == card.row }?.tiles?.firstOrNull { it.key == card.key }?.let { tile ->
+            musicHere(tile, onFullPage = { onTile(tile) })
+        }
+    }
+    LaunchedEffect(here.isOpen, here.at) {
+        // Phones: the row goes to the top, so the panel under it has the screen
+        if (isTv || !here.isOpen) return@LaunchedEffect
+        val at = rows.indexOfFirst { it.key == here.at?.row }
+        if (at >= 0) listState.animateScrollToItem(at)
+    }
     DoorFrame(frame, sections, modifier, ready = state.loaded || ready, tabs = true, tabsInHeader = true) { inner ->
         if (frame.section != DOOR_HOME) {
             MusicSectionPage(frame.section, wide, preferences, inner)
         } else {
+            HereBack(here)
             Column(
                 inner
                     .fillMaxSize()
@@ -386,16 +417,19 @@ fun MusicDoorPage(
                     // Glowfin new look: cover art only in the rows (the top says what the card is)
                     LocalCardNamesOff provides true,
                 ) {
+                    if (isTv) HereDock(here, side(true), hereOpen)
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(top = listTop, bottom = 48.dp),
                         verticalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 20.dp),
-                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        modifier = Modifier.fillMaxWidth().weight(1f).hereRows(here),
                     ) {
                         rows.forEachIndexed { rowIndex, row ->
                             item(key = row.key) {
                                 // Jellyfin feel J1: the highlight stays on the row's left line
-                                CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, side(wide))) {
+                                CompositionLocalProvider(
+                                    LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, side(wide)),
+                                ) {
                                     // Design check (Ben 2026-11-24): on TV a row that has scrolled partly up under
                                     // the top is hidden, so no thin strip of covers shows above the row you're on
                                     val underTop by remember(row.key) {
@@ -425,11 +459,8 @@ fun MusicDoorPage(
                                                     tile = tile,
                                                     size = cardSize,
                                                     onClick = {
-                                                        if (tile is MusicTile.SeeAll && tile.kind == IMPORT_KIND) {
-                                                            MusicPlaceNav.openAsk(import = true)
-                                                        } else {
-                                                            onTile(tile)
-                                                        }
+                                                        val card = hereCardOf(row, tile)
+                                                        if (card != null) here.pick(card, isTv) else onTile(tile)
                                                     },
                                                     onFocus = {
                                                         viewModel.lastRow = rowIndex
@@ -437,17 +468,23 @@ fun MusicDoorPage(
                                                         viewModel.lastIndex = i
                                                         litRow = row.key
                                                         lit.value = tile
+                                                        here.onFocus(row.key, hereCardOf(row, tile))
                                                         frame.atTop = rowIndex == 0 && i == 0
                                                     },
                                                     modifier =
-                                                        if (isTarget(rowIndex, i, row.tiles.size)) {
-                                                            Modifier.focusRequester(firstFocus)
-                                                        } else {
-                                                            Modifier
-                                                        },
+                                                        Modifier
+                                                            .hereCard(here, row.key, tile.key)
+                                                            .then(
+                                                                if (isTarget(rowIndex, i, row.tiles.size)) {
+                                                                    Modifier.focusRequester(firstFocus)
+                                                                } else {
+                                                                    Modifier
+                                                                },
+                                                            ),
                                                 )
                                             }
                                         }
+                                        if (!isTv) HerePanel(here, row.key, side(wide), hereOpen)
                                     }
                                 }
                             }
@@ -558,7 +595,7 @@ private fun MusicTopArea(
 }
 
 /** What the top says: a mix's name and who's in it, an album's name, artist, year, songs and length */
-private fun musicTopWords(tile: MusicTile): CoverTopWords {
+internal fun musicTopWords(tile: MusicTile): CoverTopWords {
     if (tile is MusicTile.Item) {
         val item = tile.item
         val d = item.data
@@ -600,7 +637,7 @@ private fun musicTopWords(tile: MusicTile): CoverTopWords {
 
 /** A small copy of the tile's cover to take the glow colours from (a mix uses its first album) */
 @Composable
-private fun rememberTileGlowUrl(tile: MusicTile): String? {
+internal fun rememberTileGlowUrl(tile: MusicTile): String? {
     val imageUrlService = LocalImageUrlService.current
     return remember(tile) {
         when (tile) {

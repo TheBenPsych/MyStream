@@ -39,10 +39,14 @@ class BookTitleViewModel
         private var id: String? = null
 
         fun load(id: String) {
+            // (another book than the last one: what went wrong with that one is not about this one)
+            if (this.id != id) problem.value = null
             this.id = id
             viewModelScope.launchIO {
                 try {
                     val p = books.title(id)
+                    // (flipping through books: an older one that answers late never takes the place of the newer one)
+                    if (this@BookTitleViewModel.id != id) return@launchIO
                     _page.value = p
                     problem.value = null
                     // Manga: chapters finished (here or on another device) tick off on AniList and MyAnimeList
@@ -53,13 +57,14 @@ class BookTitleViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Book page")
+                    if (this@BookTitleViewModel.id != id) return@launchIO
                     // Batch list 3 J1: no internet, but the book is saved on this phone
                     booksOffline.page(id)?.let { saved ->
-                        if (_page.value == null) _page.value = saved
+                        if (_page.value?.tile?.id != id) _page.value = saved
                         problem.value = null
                         return@launchIO
                     }
-                    if (_page.value == null) problem.value = ex.message ?: "Couldn't reach Tower"
+                    if (_page.value?.tile?.id != id) problem.value = ex.message ?: "Couldn't reach Tower"
                 }
             }
         }

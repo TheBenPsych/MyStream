@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -607,6 +608,7 @@ internal fun WideDoor(
                                         scrollKey = if (row.key == targetRow) topRequest else 0,
                                         // Calm Home D4 (Ben 2026-12-02): the rows you're not on are a little darker
                                         dim = { rowsHaveFocus && focusedKey != null && focusedKey != row.key },
+                                        onUp = if (opened?.row == row.key) ({ playFocus.tryRequestFocus() }) else null,
                                         onClick = { openCard(row, it) },
                                         onSeeAll = { onSeeAll(row) },
                                         onFocus = { index, item ->
@@ -965,6 +967,8 @@ internal fun DoorRow(
     dim: (() -> Boolean)? = null,
     /** Finish B4: how wide a Keep watching or Up next card is here (the TV's size unless the page says) */
     wideWidth: Dp = WIDE_CARD_WIDTH,
+    /** New UI 1: a title of this row is open, so Up goes to its buttons (not to the row above, which would close it) */
+    onUp: (() -> Boolean)? = null,
 ) {
     val isTv = rememberIsTv()
     val wideHeight = if (wideWidth == WIDE_CARD_WIDTH) WIDE_CARD_HEIGHT else wideWidth * WIDE_RATIO
@@ -996,11 +1000,14 @@ internal fun DoorRow(
     // TV: the row name always comes into view with the posters (Ben: the Top 10 name was cut off)
     Column(
         modifier =
-            modifier.fillMaxWidth().scrollAsOneBlock().focusProperties {
-                onEnter = {
-                    if (LastRemoteKey.upDownJustNow()) spot.land()
-                }
-            },
+            modifier
+                .fillMaxWidth()
+                .scrollAsOneBlock()
+                .focusProperties {
+                    onEnter = {
+                        if (LastRemoteKey.upDownJustNow()) spot.land()
+                    }
+                }.then(if (onUp != null) Modifier.onArrow(Key.DirectionUp, onUp) else Modifier),
     ) {
         if (row.parts.isNotEmpty()) {
             PartNames(
