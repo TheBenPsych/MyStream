@@ -733,6 +733,7 @@ internal fun EpisodeCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     onFocus: () -> Unit,
+    modifier: Modifier = Modifier,
     lit: Boolean = false,
     /** Says whether this card's name was cut off, while it's the lit one */
     onLitNameCut: ((Boolean) -> Unit)? = null,
@@ -743,7 +744,7 @@ internal fun EpisodeCard(
     }
     val upcoming = episode.data.premiereDay?.isAfter(java.time.LocalDate.now()) == true
     val shape = BenflixShapes.Card
-    Column(Modifier.width(width)) {
+    Column(modifier.width(width)) {
         Surface(
             onClick = onClick,
             onLongClick = onLongClick,
@@ -972,7 +973,7 @@ private fun ShowProgress.words(): String? {
 private fun BaseItem.isSpecial(): Boolean = data.parentIndexNumber == 0
 
 /** "E5", "Special" for specials, or on anime "E12 · #57" (counting every episode of the seasons before) */
-private fun episodeNumber(
+internal fun episodeNumber(
     episode: BaseItem,
     offset: Int?,
 ): String? {

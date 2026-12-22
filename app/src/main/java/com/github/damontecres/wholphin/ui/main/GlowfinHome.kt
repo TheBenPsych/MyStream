@@ -54,11 +54,12 @@ fun GlowfinHome(
     // round) land straight on the rows; a tap opens the title's own page with its big art.
     if (isTv) {
         WideDoor(state, easy = false, isTv = isTv, viewModel = viewModel, frame = frame, onClick = onClick, onSeeAll = {
-        }, modifier = modifier, topFree = true)
+        }, modifier = modifier)
     } else {
         PhoneDoor(
             state,
             easy = false,
+            viewModel = viewModel,
             frame = frame,
             onClick = onClick,
             onSeeAll = {},

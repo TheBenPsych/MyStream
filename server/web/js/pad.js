@@ -227,7 +227,7 @@
   function back() {
     if (osk.el) return osk.close();
     const B = window.B;
-    if ($(".dropdown, .modal, .side, .menu-card, .shade, .keys-help, .sideguide, .player .panel")) { key("Escape", document.activeElement || document.body); quietUntil = Date.now() + 250; return; }
+    if ($(".dropdown, .modal, .side, .menu-card, .shade, .keys-help, .sideguide, .player .panel") || (B && B.titleOpen && B.titleOpen())) { key("Escape", document.activeElement || document.body); quietUntil = Date.now() + 250; return; }
     const a = document.activeElement;
     if (/^#\/(home|who|signin)/.test(hash()) || !hash()) { const m = $(".brail .rl-i.on") || $(".brail .rl-i"); if (m && !(a && a.closest && a.closest(".brail"))) focusEl(m); return; }
     if (B && B.back) B.back(); else history.back();
