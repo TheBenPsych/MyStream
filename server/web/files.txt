@@ -84,6 +84,10 @@ fonts/subtitle_atkinson_bold.ttf
 fonts/subtitle_atkinson_bolditalic.ttf
 fonts/atkinson_hyperlegible.LICENSE.txt
 img/glowfin-mark.svg
+img/lobby/bay.bin
+img/lobby/people.bin
+img/lobby/looks.jpg
+img/lobby/pieces.jpg
 img/games/actor.png
 img/games/quote.png
 img/games/role.png

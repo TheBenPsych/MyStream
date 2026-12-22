@@ -242,7 +242,7 @@
    "colour": 2
   },
   "main/ServerStatusPage.kt": {
-   "colour": 3,
+   "colour": 2,
    "see-through white": 2,
    "speed": 1
   },
@@ -299,9 +299,6 @@
   "preferences/GlowfinSettingsKit.kt": {
    "colour": 4,
    "see-through white": 4,
-   "text size": 1
-  },
-  "preferences/PreferencesContent.kt": {
    "text size": 1
   },
   "preferences/QuickConnectDialog.kt": {

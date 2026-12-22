@@ -1,7 +1,8 @@
 /* Benflix web: the Lobby (designed 2026-11-13, thread "Design a 3D watch-together lobby"; computers only).
    Four places to walk around together, each drawn by its own page in a frame over this one:
-   - the Boardwalk (web/boardwalk.html + js/boardwalk.js, Lobby batch 1, 2026-12-01): where everyone arrives. Shops,
-     arcade, fairground, the doors to the Cinema and the Lounge, and (batch 2) the dock-in movie screen at the marina,
+   - the Boardwalk (web/boardwalk.html + js/boardwalk.js, made new 2026-12-21): the bay where everyone arrives. A round
+     pier with a bandstand, shops, a fairground with 7 rides, the doors to every other place, the Fin Tailor (change your
+     look) and the dock-in movie screen on the water,
    - the Glowfin Cinema (web/cinema.html + js/cinema.js + js/cinema-movies.js): 3 screens that play real movies,
      a poster wall from your library, popcorn, and Hide and seek / Tag,
    - the Harbor Lounge (web/lounge.html + js/lounge.js): a boathouse full of games,
@@ -37,7 +38,6 @@
   const SCREEN_LONG = { 1: "Screen 1 · recliners", 2: "Screen 2", 3: "Screen 3", dock: "Dock-in at the marina" };
   // each place is drawn by its own page in a frame over the Lobby
   const FRAMED = { boardwalk: { src: "web/boardwalk.html", api: "GF_BOARDWALK" }, cinema: { src: "web/cinema.html", api: "GF_CINEMA" }, lounge: { src: "web/lounge.html", api: "GF_LOUNGE" }, arcade: { src: "web/arcade.html", api: "GF_ARCADE" }, bowl: { src: "web/bowl.html", api: "GF_BOWL" }, skate: { src: "web/skate.html", api: "GF_SKATE" }, warehouse: { src: "web/warehouse.html", api: "GF_WAREHOUSE" } };
-  const STYLE_NAMES = { pebble: "Pebble", facet: "Usher", glow: "Headphones" };
   const KIDS_RATINGS = ["G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG", "APPROVED"];
   L.kidsOk = (rating) => KIDS_RATINGS.includes(String(rating || "").toUpperCase());
   // Only on a computer (web browser or the desktop app), never on phones or tablets, and never for Kids (Ben, 2026-11-15)
@@ -51,8 +51,42 @@
   };
   const api = (method, path, body) => B.call(method, "api/lobby/" + path, body);
   const lookKey = () => "benflix.lobby.look." + (B.me ? B.me.id : "");
-  const myLook = () => Object.assign({ style: "pebble", color: B.picOf(B.me).color, quality: "auto", fullSound: false }, loadJson(lookKey(), {}));
+  // what this browser remembers for this person: drawing quality and the sound switch
+  const myLook = () => Object.assign({ style: "pebble", color: B.picOf(B.me).color, quality: "auto", sound: true }, loadJson(lookKey(), {}));
   const saveLook = (l) => store(lookKey(), JSON.stringify(l));
+
+  // ---------- your character: one look per account, kept on Tower and worn on the Boardwalk ----------
+  // someone who never picked one wears one of the 12 ready-made looks, always the same one for the same person
+  const READY_LOOKS = 12;
+  const readyFor = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % READY_LOOKS; };
+  L.person = null; // { id, look, pic, ready, saved } once Tower answered
+  L.loadPerson = async () => {
+    if (L.person && L.person.id === B.me.id) return L.person;
+    const id = B.me.id, got = await api("GET", "look").catch(() => ({}));
+    return (L.person = { id, look: got.look || null, pic: got.pic || "", ready: got.look ? (got.ready == null ? -1 : got.ready) : readyFor(id), saved: got.saved || [] });
+  };
+  const savePerson = (d) => { Object.assign(L.person, { look: d.look, pic: d.pic, ready: d.ready }); return api("POST", "look", { look: d.look, pic: d.pic, ready: d.ready }); };
+  // the Fitting room's "My looks", kept on Tower too, so they are there on every computer
+  const lookShelf = () => Promise.resolve({
+    doc: (path) => { const id = path.split("/")[1]; return {
+      set: (m) => { L.person.saved = [m].concat(L.person.saved.filter((q) => q.id !== id)); return api("POST", "look", { keep: Object.assign({}, m, { id }) }); },
+      delete: () => { L.person.saved = L.person.saved.filter((q) => q.id !== id); return api("POST", "look", { drop: id }); },
+    }; },
+    collection: () => ({ onSnapshot: (fn) => fn({ docs: L.person.saved.map((m) => ({ id: m.id, data: () => m })) }) }),
+  });
+  const lookPic = (p) => (p.pic ? `<img src="${esc(p.pic)}" alt="">` : p.ready >= 0 ? `<i style="background:url(web/img/lobby/looks.jpg) ${((p.ready % 6) / 5) * 100}% ${Math.floor(p.ready / 6) * 100}%/600% 200%"></i>` : "");
+  // the Fitting room over everything (from the Lobby page, or the gear button). Calls done() when a new look is on
+  L.fitting = async (done) => {
+    const p = await L.loadPerson();
+    if ($(".lb-fit")) return;
+    const box = document.createElement("div"); box.className = "lb-fit";
+    const el = document.createElement("iframe"); el.title = "Fitting room"; el.src = "web/boardwalk.html#fit"; box.appendChild(el);
+    const leave = () => { box.remove(); delete window.GF_LOOK_HOST; window.removeEventListener("hashchange", leave); };
+    window.GF_LOOK_HOST = { who: p.id, look: p.look, readyLook: p.ready, looks: lookShelf(), leave: () => { leave(); if (done) done(false); },
+      save: (d) => { leave(); savePerson(d).catch((e) => B.toast(B.say(e))); if (done) done(true); } };
+    window.addEventListener("hashchange", leave);
+    document.body.appendChild(box); el.focus();
+  };
 
   // ---------- opening a lobby (from a title page's More menu, or the Lobby page) ----------
   // everyone arrives on the Boardwalk; movies are picked inside, at the Cinema's poster wall or the dock-in kiosk (Ben, 2026-12-04)
@@ -80,12 +114,11 @@
   B.route(/^\/lobby$/, async (m, nav) => {
     if (!L.allowed()) return notHere();
     B.page().innerHTML = B.top("Lobby") + `<div class="lb-list"><div class="h1">The Lobby</div>
-      <p class="sub">3D places where everyone walks around together: the Boardwalk, where everyone arrives (ice cream, fairground and a dock-in movie screen at the marina), the Glowfin Cinema, with 3 screens that play your movies, a poster wall and popcorn to throw, the Harbor Lounge, a boathouse on the water full of games, the Tidepool Arcade, with skee ball, coin pushers and tickets you keep, Bayside Bowl, 8 bowling lanes at the fairground, Low Tide Skate Park, a lit concrete skate park past the east end, and the Big Crate Warehouse, a huge store with hide and seek, prop hunt and a kart race.</p>
+      <p class="sub">A place by the sea to walk around together, watch movies and play.</p>
       <div id="lbOpen">${B.spinner()}</div></div>`;
     B.wireTop();
-    const got = await api("GET", "list");
+    const [got, person] = await Promise.all([api("GET", "list"), L.loadPerson()]);
     if (!B.alive(nav)) return;
-    const look = myLook();
     const lobs = got.lobbies;
     const card = (l) => `<a class="lb-card" href="#/lobby/${esc(l.code)}"><b>${esc(l.mine ? "Your lobby" : l.host_name + "'s lobby")}</b>
       <span>${esc(ROOM_NAMES[l.room] || "")} · ${l.people.length ? esc(l.people.join(", ")) : "nobody inside yet"}</span>
@@ -93,14 +126,14 @@
     $("#lbOpen").innerHTML = `
       ${lobs.length ? `<h3>Open now</h3><div class="lb-cards">${lobs.map(card).join("")}</div>` : `<p class="dim">No lobbies are open right now.</p>`}
       ${B.me.kids ? "" : `<h3>Open your own</h3><div class="lb-rooms"><button class="chip" data-room="boardwalk">Open my lobby</button></div>
-        <p class="dim" style="font-size:14px">Everyone arrives on the Boardwalk. Pick a movie at the Cinema's poster wall, or at the kiosk by the marina for the dock-in screen.</p>`}
-      <h3>Have a code?</h3><form class="lb-code-form" id="lbCode"><input id="lbCodeIn" maxlength="4" autocomplete="off" placeholder="ABCD" aria-label="Lobby code"><button class="btn white">Join</button></form>
-      <h3>Your character</h3><div class="lb-rooms" id="lbStyle">${Object.entries(STYLE_NAMES).map(([k, n]) => `<button class="chip ${look.style === k ? "on" : ""}" data-style="${k}">${esc(n)}</button>`).join("")}</div>`;
+        <p class="dim lb-small">Everyone arrives on the Boardwalk. Doors there lead to the Cinema, Lounge, Arcade, Bowl, Skate Park and Warehouse.</p>`}
+      <h3>Your character</h3><div class="lb-me"><span id="lbMePic">${lookPic(person)}</span><button class="btn white" id="lbFit">Change your look</button></div>
+      <h3>Have a code?</h3><form class="lb-code-form" id="lbCode"><input id="lbCodeIn" maxlength="4" autocomplete="off" placeholder="ABCD" aria-label="Lobby code"><button class="btn white">Join</button></form>`;
     $("#lbOpen").onclick = (e) => {
       const r = e.target.closest("[data-room]");
       if (r) return B.busy(r, () => L.open());
-      const s = e.target.closest("[data-style]");
-      if (s) { const l = myLook(); l.style = s.dataset.style; saveLook(l); $$("#lbStyle .chip").forEach((c) => c.classList.toggle("on", c === s)); }
+      const f = e.target.closest("#lbFit");
+      if (f) B.busy(f, () => L.fitting(() => { if ($("#lbMePic")) { $("#lbMePic").innerHTML = lookPic(L.person); $("#lbFit").focus(); } }));
     };
     $("#lbCode").onsubmit = (e) => { e.preventDefault(); const c = $("#lbCodeIn").value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) B.go("#/lobby/" + c); else B.toast("Codes are 4 letters."); };
   });
@@ -109,8 +142,9 @@
     if (!L.allowed()) return notHere();
     const code = m[1].toUpperCase();
     B.page().innerHTML = `<div class="center"><div>${B.spinner()}<p class="dim">Opening the lobby…</p></div></div>`;
+    await L.loadPerson(); // your look
     // First answer from Tower: are we allowed in?
-    const first = await api("POST", code + "/sync", { me: { x: 80, z: 11, yaw: 0, sit: -1 }, chat_since: 0, pool_since: 0 });
+    const first = await api("POST", code + "/sync", { me: { x: 0, z: -9.4, yaw: 0, sit: -1 }, chat_since: 0, pool_since: 0 });
     if (!B.alive(nav)) { api("POST", code + "/leave").catch(() => {}); return; }
     room(code, first, nav);
   });
@@ -121,7 +155,9 @@
   // =====================================================================================================
   function room(code, first, nav) {
     const kids = !!B.me.kids;
-    const look = myLook();
+    const look = myLook(), person = L.person;
+    // the older places only know a colour for each person: the colour of your top
+    const topColor = () => { const l = person.look; return (l && l.col && l.col["body.Main"]) || look.color; };
     const weak = (navigator.hardwareConcurrency || 8) <= 4;
     let closed = false;
     const cleanups = [];
@@ -140,9 +176,10 @@
         <div class="lb-start" id="lbStart"><div class="lb-card-in">
           <div class="lb-big" id="lbStartTitle">${esc(first.host ? "Your lobby" : first.host_name + "'s lobby")} · code ${esc(code)}</div>
           <div class="lb-load" aria-hidden="true"><i id="lbLoadBar"></i></div>
-          <p class="dim" id="lbLoadText">Getting the Boardwalk, the Cinema, the Lounge, the Arcade, the Bowl, the Skate Park and the Warehouse ready…</p>
+          <p class="dim" id="lbLoadText">Filling the bay…</p>
           <button class="btn white" id="lbEnter" disabled>Walk in</button>
-          <div class="lb-keys"><span><kbd>W A S D</kbd>walk</span><span><kbd>Mouse</kbd>look</span><span><kbd>Shift</kbd>hurry</span><span><kbd>E</kbd>use, sit, go through doors</span><span><kbd>F</kbd>fill the screen (sitting)</span><span><kbd>Space</kbd>pause the movie (sitting)</span><span><kbd>Enter</kbd>chat</span><span><kbd>1 2 3</kbd>wave, clap, laugh</span><span><kbd>Esc</kbd>free the mouse</span><span><kbd>G</kbd>games (in the Cinema)</span></div>
+          <div class="lb-keys"><span><kbd>W A S D</kbd>walk</span><span><kbd>Mouse</kbd>look</span><span><kbd>Shift</kbd>hurry</span><span><kbd>E</kbd>use, sit, go through doors</span><span><kbd>Tab</kbd>map and menu</span><span><kbd>Enter</kbd>chat</span><span><kbd>1 2 3</kbd>wave, dance, cheer</span><span><kbd>Esc</kbd>free the mouse</span></div>
+          <p class="dim lb-small">At a movie, <kbd>F</kbd> fills the screen and <kbd>Space</kbd> pauses it once you sit down.</p>
         </div></div>
       </div>
     </div>`;
@@ -150,7 +187,7 @@
 
     // ---------- little helpers ----------
     let toastTimer = 0;
-    const toast = (text) => { const el = $("#lbToast"); if (!el) return; el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 5000); };
+    const toast = (text) => { const a = started && cur(); if (a && a.toast) return a.toast(text); const el = $("#lbToast"); if (!el) return; el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 5000); };
     const chatEl = $("#lbChat"), chatIn = $("#lbChatIn");
     const addChat = (name, color, text) => {
       const mm = document.createElement("div"); mm.className = "m";
@@ -194,12 +231,33 @@
       skate: (s) => (s ? api("POST", "skate", s) : api("GET", "skate")),
       // Big Crate Warehouse: games played, wins and best kart lap, kept on Tower for your Jellyfin account
       warehouse: (s) => (s ? api("POST", "warehouse", s) : api("GET", "warehouse")),
+      // your look, for the Boardwalk (the Fin Tailor and the Look tab change it)
+      who: B.me.id, looks: lookShelf(),
+      get look() { return person.look; }, get readyLook() { return person.ready; },
+      saveLook: (d) => savePerson(d).catch((e) => toast(B.say(e))),
+      // a menu or the Fitting room is open in the place: our own buttons step aside
+      covered: (on) => stage.classList.toggle("covered", !!on),
+      filled: (on) => stage.classList.toggle("filled", !!on), // the dock-in movie fills the window
+      gear: () => gearPanel(),
+      sound: (on) => setSound(on),
+      now: () => (skew ? Date.now() / 1000 + skew : 0), // Tower's clock, so the rides go round at the same moment for everyone
+    };
+    // One sound switch for every place, and a place you walked out of is silent. Each place makes its own sound player;
+    // they are kept here so they can all be paused and started from one spot.
+    const setSound = (on) => { look.sound = !!on; saveLook(look); const b = apiOf("boardwalk"); if (b && b.setSound) b.setSound(look.sound); PLACES.forEach(hush); };
+    const hush = (k) => { const f = FR[k]; if (!f) return; const on = k === place && started && look.sound && !closed; f.sounds.forEach((c) => { if (c.state === "closed") return; (on ? c.resume() : c.suspend()).catch(() => {}); }); };
+    const catchSound = (k) => {
+      try {
+        const w = FR[k].el.contentWindow;
+        ["AudioContext", "webkitAudioContext"].forEach((n) => { const Real = w[n]; if (!Real || Real.gfCaught) return; const C = function (o) { const c = new Real(o); FR[k].sounds.push(c); setTimeout(() => hush(k), 0); return c; }; C.prototype = Real.prototype; C.gfCaught = true; w[n] = C; });
+      } catch (e) { /* the page isn't there yet: ready() tries again */ }
     };
     const hostFor = (k) => Object.assign(Object.create(common), {
       ready: () => {
-        FR[k].ready = true;
+        FR[k].ready = true; catchSound(k);
         const a = apiOf(k); if (!a) return;
         if (quality() === "lite") a.setFast(true);
+        if (a.setSound) a.setSound(look.sound);
         if (k === place) { a.setPeople(people()); if (started) a.begin(); }
         if (k === "cinema") gotGame(game);
         pushScreens(); loadProgress();
@@ -211,15 +269,18 @@
       el.className = "lb-cine" + (k === place ? "" : " off"); el.title = ROOM_NAMES[k]; el.setAttribute("allow", "fullscreen; autoplay");
       el.src = FRAMED[k].src;
       stage.insertBefore(el, video);
-      FR[k] = { el, ready: false };
+      FR[k] = { el, ready: false, sounds: [] };
+      el.addEventListener("load", () => catchSound(k));
     });
     // a place counts as loaded once its page has drawn everything once (the Boardwalk's own loading screen, the Cinema's movie part)
     const loaded = (k) => { const f = FR[k]; if (!f || !f.ready) return false; try { const w = f.el.contentWindow; return k === "boardwalk" ? !!w.BW_READY : k === "cinema" ? !!(w.GF_CINEMA && w.GF_CINEMA.setScreens) : k === "arcade" ? !!w.AR_READY : k === "bowl" ? !!w.BB_READY : k === "skate" ? !!w.SK_READY : k === "warehouse" ? !!w.WH_READY : true; } catch (e) { return false; } };
     function loadProgress() {
       if (started) return;
       const n = PLACES.filter(loaded).length, here = loaded(place);
-      $("#lbLoadBar").style.width = Math.round((n / PLACES.length) * 100) + "%";
-      $("#lbLoadText").textContent = n === PLACES.length ? "Everything is ready." : `Getting the Boardwalk, the Cinema, the Lounge, the Arcade, the Bowl, the Skate Park and the Warehouse ready (${n} of ${PLACES.length})…`;
+      let bay = 0, broke = ""; try { const w = FR.boardwalk.el.contentWindow; bay = loaded("boardwalk") ? 1 : (w.BW_PROGRESS || 0) / 100; broke = w.BW_ERROR || ""; } catch (e) {}
+      // the bay is by far the biggest of the seven, so it counts for half of the bar
+      $("#lbLoadBar").style.width = Math.round(bay * 50 + ((n - (bay === 1 ? 1 : 0)) / (PLACES.length - 1)) * 50) + "%";
+      $("#lbLoadText").textContent = broke || (n === PLACES.length ? "Everything is ready." : bay < .34 ? "Filling the bay…" : bay < .84 ? "People are arriving…" : bay < 1 ? "Lighting the lamps…" : `The Boardwalk is ready. Opening the other doors (${n - 1} of ${PLACES.length - 1})…`);
       const btn = $("#lbEnter"); btn.disabled = !here; if (here && !btn.dataset.on) { btn.dataset.on = "1"; btn.focus(); }
     }
     const loadTimer = setInterval(loadProgress, 400);
@@ -233,12 +294,12 @@
     function go(k, why) {
       if (!FRAMED[k] || k === place || closed) return;
       const from = place, old = apiOf(from);
-      if (old) { old.letGo(); old.setPeople([]); }
+      if (old) { if (old.leave) old.leave(); else old.letGo(); old.setPeople([]); }
       if (why) toast(why);
       const fade = $("#lbFade"); fade.classList.add("on");
       setTimeout(() => {
         if (closed) return;
-        place = k; others = {}; showPlace();
+        place = k; others = {}; stage.classList.remove("covered", "filled"); showPlace(); PLACES.forEach(hush);
         const a = cur();
         if (a) { if (a.arrive) a.arrive(from); a.setPeople([]); if (started) a.begin(); }
         if (!loaded(k)) toast(`The ${ROOM_NAMES[k]} is still getting ready…`);
@@ -548,16 +609,16 @@
       const screenRow = (k) => { const s = screens[k] || {}; return `<div class="lb-scr-row"><span><b>${esc(SCREEN_NAMES[k])}</b> · ${s.item ? esc(s.title) + (s.watching && s.watching.length ? ` <span class="dim">(${esc(s.watching.join(", "))})</span>` : "") : '<span class="dim">free</span>'}</span>
         <span>${s.item ? `<button class="chip" data-stop="${k}">Stop</button>` : ""}<button class="chip ${s.locked ? "on" : ""}" data-lock="${k}">${s.locked ? "Locked" : "Lock"}</button></span></div>`; };
       const draw = () => `<h3>Lobby settings</h3>
+        <h4 class="dim">Your character</h4><div class="lb-me"><span>${lookPic(person)}</span><button class="opt" data-fit>Change your look</button></div>
         ${hostNow ? `<h4 class="dim">Bring everyone to</h4>${PLACES.map((k) => opt("room", k, ROOM_NAMES[k], k === lastRoom)).join("")}
           <h4 class="dim">Screens (a locked screen only you can change)</h4>${SCREEN_KEYS.map(screenRow).join("")}
           <h4 class="dim">Popcorn throwing</h4>${opt("pop", "1", "On", popcornOn)}${opt("pop", "0", "Off", !popcornOn)}
           <h4 class="dim">Who can pause a screen</h4>${opt("pl", "0", "Anyone watching it", !pauseLock)}${opt("pl", "1", "Only me", pauseLock)}` : ""}
-        <h4 class="dim">Your character</h4>${Object.entries(STYLE_NAMES).map(([k, n]) => opt("style", k, n, k === look.style)).join("")}
-        <div class="lb-swatches">${["#FFB547", "#7AA7FF", "#3DD6C6", "#FF6F91", "#B69CFF", "#B9E36A"].map((c) => `<button class="lb-sw ${c === look.color ? "on" : ""}" data-color="${c}" style="background:${c}" aria-label="Colour"></button>`).join("")}</div>
+        <h4 class="dim">Sounds of the place you're in (movies always have sound)</h4>${opt("snd", "1", "On", look.sound)}${opt("snd", "0", "Off", !look.sound)}
         <h4 class="dim">Drawing quality</h4>${opt("q", "auto", "Auto", look.quality === "auto")}${opt("q", "full", "Full", look.quality === "full")}${opt("q", "lite", "Lite (older computers)", look.quality === "lite")}`;
       const p = B.side(draw(), backIn);
       p.onclick = (e) => {
-        const b = e.target.closest("[data-room],[data-stop],[data-lock],[data-pop],[data-pl],[data-style],[data-color],[data-q]"); if (!b) return;
+        const b = e.target.closest("[data-room],[data-stop],[data-lock],[data-pop],[data-pl],[data-fit],[data-snd],[data-q]"); if (!b) return;
         const d = b.dataset;
         const settings = (body) => api("POST", code + "/settings", body).then((r) => { popcornOn = r.popcorn; pauseLock = r.pause_lock; (r.locked ? SCREEN_KEYS : []).forEach((k) => { if (screens[k]) screens[k].locked = r.locked.includes(k); }); redraw(); }).catch((er) => toast(B.say(er)));
         if (d.room) { settings({ room: d.room }); B.closeAll(); return; }
@@ -565,8 +626,8 @@
         if (d.lock) settings({ lock: d.lock });
         if (d.pop) settings({ popcorn: d.pop === "1" });
         if (d.pl) settings({ pause_lock: d.pl === "1" });
-        if (d.style) look.style = d.style;
-        if (d.color) look.color = d.color;
+        if (d.fit != null) { B.closeAll(); L.fitting((on) => { const w = apiOf("boardwalk"); if (on && w && w.setLook) w.setLook(person.look); backIn(); }); return; }
+        if (d.snd) setSound(d.snd === "1");
         if (d.q) { look.quality = d.q; PLACES.forEach((k) => { const a = apiOf(k); if (a) a.setFast(quality() === "lite"); }); }
         saveLook(look); redraw();
       };
@@ -600,7 +661,8 @@
     // ---------- talking to Tower: send my spot, get the people in the same place back ----------
     let chatN = 0, popN = 0, syncing = false, fails = 0, skew = 0;
     const people = () => Object.values(peopleNow);
-    let peopleNow = {};
+    let peopleNow = {}, roomN = -1;
+    const looksKnown = {}, looksOf = {}; // account id -> which version of their look we have, and the look
     async function sync() {
       if (closed || syncing) return;
       syncing = true;
@@ -609,8 +671,8 @@
         const a = cur();
         meNow = a ? Object.assign({ x: 0, z: 0, yaw: 0, sit: -1 }, a.me()) : { x: 0, z: 0, yaw: 0, sit: -1 };
         const act = myActUntil > sent ? myAct : "";
-        const me = Object.assign({}, meNow, { place, style: look.style, color: look.color, act });
-        const d = await api("POST", code + "/sync", { me, chat_since: chatN, pop_since: popN, pool_since: 0 });
+        const me = Object.assign({}, meNow, { place, style: look.style, color: topColor(), act: act || meNow.act || "" });
+        const d = await api("POST", code + "/sync", { me, chat_since: chatN, pop_since: popN, pool_since: 0, looks: looksKnown });
         if (closed) return;
         fails = 0;
         const rtt = performance.now() - sent;
@@ -618,13 +680,14 @@
         hostNow = d.host; first.host_name = d.host_name;
         if (d.popcorn != null) popcornOn = d.popcorn; if (d.pause_lock != null) pauseLock = d.pause_lock;
         // the host brought everyone somewhere
-        if (d.room !== lastRoom) { lastRoom = d.room; if (d.room !== place) go(d.room, `${first.host_name} brought everyone to the ${ROOM_NAMES[d.room]}.`); }
+        if (d.room !== lastRoom || (d.room_n || 0) !== roomN) { const first1 = roomN < 0; lastRoom = d.room; roomN = d.room_n || 0; if (!first1 && d.room !== place) go(d.room, `${first.host_name} brought everyone to the ${ROOM_NAMES[d.room]}.`); }
         const fresh = chatN ? d.chat : d.chat.slice(-3);
-        fresh.forEach((c) => addChat(c.name, c.color, c.text));
+        fresh.forEach((c) => { addChat(c.name, c.color, c.text); if (a && a.hear && chatN && c.uid) a.hear(c.uid, c.text); });
         chatN = d.chat_n;
         // people in the same place as me
+        Object.entries(d.looks || {}).forEach(([id, q]) => { looksKnown[id] = q.n; looksOf[id] = q.look; });
         peopleNow = {}; others = {};
-        (d.people || []).forEach((p) => { others[p.id] = p.name; peopleNow[p.id] = { id: p.id, name: p.name, color: p.color, x: p.x, z: p.z, h: p.h || 0, yaw: p.yaw, cr: p.cr, act: p.act, sit: p.sit }; });
+        (d.people || []).forEach((p) => { others[p.id] = p.name; peopleNow[p.id] = { id: p.id, name: p.name, color: p.color, x: p.x, z: p.z, h: p.h || 0, yaw: p.yaw, cr: p.cr, act: p.act, sit: p.sit, ride: p.ride, hold: p.hold, look: looksOf[p.id] || null, ready: readyFor(p.id) }; });
         if (a && FR[place].ready) a.setPeople(people());
         if (d.game) gotGame(d.game);
         if (d.places) placesNow = d.places;

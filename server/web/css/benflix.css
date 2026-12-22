@@ -1458,9 +1458,14 @@ html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 6
 .lb-tbtns button { width: 64px; height: 64px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(11,12,16,.6); color: var(--ink); font-weight: 600; }
 .lb-touch:not([hidden]) ~ .lb-chat, .lb-stage:has(.lb-touch:not([hidden])) .lb-chat { bottom: 150px; }
 .lb-stage:has(.lb-touch:not([hidden])) .lb-prompt { bottom: auto; top: 110px; white-space: normal; text-align: center; }
-.lb-swatches { display: flex; gap: 10px; margin: 6px 0 12px; }
-.lb-sw { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-.lb-sw.on { border-color: #fff; }
+.lb-stage.filled > .lb-hud, .lb-stage.covered > .lb-hud, .lb-stage.covered > .lb-chat, .lb-stage.covered > .lb-toast { display: none; } /* a place's own menu is open: nothing sits on top of it */
+.lb-small { font-size: var(--fs-2); margin: 6px 0 0; }
+.lb-small kbd { font: inherit; font-weight: 600; background: var(--ink); color: var(--tray); border-radius: var(--r-s); padding: 1px 6px; }
+.lb-me { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.lb-me img, .lb-me i { display: block; width: 84px; height: 128px; object-fit: cover; border-radius: var(--r-c); background-color: var(--pg3); }
+.lb-me .opt { width: auto; margin: 0; }
+.lb-fit { position: fixed; inset: 0; z-index: 90; background: var(--bg); }
+.lb-fit iframe { display: block; width: 100%; height: 100%; border: 0; }
 .side h4 { margin: 18px 0 8px; }
 @media (max-width: 700px) { .lb-list { padding-left: 16px; padding-right: 16px; } .lb-hud.tl { max-width: 60%; } .lb-hud.tl .lb-pill:last-child { display: none; } }
 

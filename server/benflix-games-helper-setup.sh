@@ -92,7 +92,7 @@ if curl -fsSL -4 --connect-timeout 15 -m 60 --retry 3 "$RAW/web/files.txt" -o "$
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     mkdir -p "$APP/web/$(dirname "$f")"
-    curl -fsSL -4 --connect-timeout 15 -m 60 --retry 3 "$RAW/web/$f" -o "$APP/web/$f" || bad=1
+    curl -fsSL -4 --connect-timeout 15 -m 300 --retry 3 "$RAW/web/$f" -o "$APP/web/$f" || bad=1
   done < "$APP/web/files.txt"
   if [ "$bad" = 0 ]; then echo "  ok  $(grep -c . "$APP/web/files.txt") files"; else echo "  PROBLEM  Some web files didn't download. Run this command again."; fi
 else
