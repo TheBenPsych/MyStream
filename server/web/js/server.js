@@ -207,7 +207,7 @@ const SETUP_WAITING = {
   3: ["Kids accounts in the web browser only see titles rated for kids", "Games in more console folders (like ps1 or fds) play everywhere"],
   4: ["Kids game choices, and the \"Games that didn't start\" list", "Games on more than one disc, and browser play for games made of several files", "Drive health from Scrutiny on the Server page"],
   5: ["The family can ask for music (it waits for Ben's Approve)"],
-  6: ["The Lobby: a 3D room in web Glowfin to watch together, chat and play pool"],
+  6: ["The Lobby: a 3D room in web Glowfin to watch together, chat and play games"],
   7: ["TVs find Tower on the Wi-Fi by themselves, even after Tower's address changes"],
   8: ["Phones and TVs learn every way to reach Tower (home, internet name, Tailscale) so they never get stuck on one"],
   9: ["Tower installs helper updates by itself, only when nobody is watching (this is the last time you'll need this command)"],

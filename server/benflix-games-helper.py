@@ -285,8 +285,10 @@ CORES = {
 # For games that are a folder of files, the file to start from (best first)
 START_FILES = (".m3u", ".cue", ".gdi", ".chd", ".iso", ".rvz", ".wbfs", ".cso", ".pbp")
 
-try:  # The Lobby: a 3D room to walk around in and watch together (who's where, chat, the TV, pool), in benflix_lobby.py
+try:  # The Lobby: a 3D room to walk around in and watch together (who's where, chat, the screens, scores), in benflix_lobby.py
     import benflix_lobby as lobby
+    lobby.SAVES_DIR = os.path.join(SAVES, ".benflix", "lobby")  # what each account won, scored and built in the Lobby, one file each
+    # The next three and WAREHOUSE_FILE are the old Lobby's, only read the first time someone comes in
     lobby.ARCADE_FILE = os.path.join(SAVES, ".benflix", "arcade-wallets.json")  # Tidepool Arcade tickets/tokens per account
     lobby.BOWL_FILE = os.path.join(SAVES, ".benflix", "bowl-stats.json")  # Bayside Bowl best game, strikes, shoes per account
     lobby.SKATE_FILE = os.path.join(SAVES, ".benflix", "skate-stats.json")  # Low Tide Skate Park best combo, challenges, speed per account
@@ -1615,11 +1617,11 @@ class Handler(BaseHTTPRequestHandler):
             data += chunk
         return data
 
-    def read_json(self):
+    def read_json(self, most=64 * 1024):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0:
             return {}
-        if length > 64 * 1024:
+        if length > most:
             raise HelperError(413, "That's too big.")
         try:
             return json.loads(self.rfile.read(length) or b"{}")
@@ -1909,11 +1911,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(status, answer, kind, etag='"' + hashlib.sha1(answer).hexdigest()[:20] + '"')
                 return self.send(status, answer)
             if path.startswith("/api/lobby/"):
-                # The Lobby (everyone signed in; Kids only join lobbies showing something for Kids)
+                # The Lobby (everyone signed in, never Kids)
                 if lobby is None:
                     raise HelperError(503, "The Lobby isn't on the server yet. Run the Glowfin setup command again.")
                 try:
-                    status, answer = lobby.route(method, path, self.read_json, user_id, _names.get(user_id, ""), is_admin, is_kids)
+                    read = self.read_json if path != "/api/lobby/saves" else lambda: self.read_json(600 * 1024)  # a cabin with its own painting is big
+                    status, answer = lobby.route(method, path, read, user_id, _names.get(user_id, ""), is_admin, is_kids)
                 except lobby.LobbyError as e:
                     raise HelperError(e.status, e.message)
                 return self.send(status, answer)

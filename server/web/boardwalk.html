@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Boardwalk</title>
 <!--
   The Boardwalk, where everyone arrives in the Glowfin Lobby (computers only). The Lobby page (js/lobby.js) shows this
-  page in a frame and talks to it through GF_BOARDWALK (this page) and GF_BOARDWALK_HOST (the Lobby page).
+  page in a frame. They talk through GF_PLACE (made by this page), GF_LOBBY_HOST (made by the Lobby page) and messages.
   boardwalk.html#fit shows only the Fitting room (GF_LOOK_HOST), for changing your look from the Lobby page.
   Built by src/glowfin.py in /mnt/project-files/benflix/lobby/bay, so change it there and build again.
 -->
@@ -30,19 +30,16 @@ textarea{width:100%;min-height:96px;font:16px Lexend,sans-serif;background:#150a
 #fit{padding:clamp(0px,2vw,26px)}#fitbox{width:min(1280px,100%);height:min(860px,100%);border-radius:22px;overflow:hidden;background:var(--bg);position:relative}#fclose{position:absolute;right:clamp(8px,2.6vw,36px);top:clamp(8px,2.6vw,36px);z-index:7}
 @media(max-width:760px){#help{display:none}.pl{font-size:11px;padding:0 6px;min-height:30px}}
 #fade{position:fixed;inset:0;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .24s;z-index:3}#fade.on{opacity:1}#cross{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:3px solid var(--sun);border-radius:50%;pointer-events:none}#cross::after{content:"";position:absolute;left:8px;top:8px;width:4px;height:4px;border-radius:50%;background:var(--sun)}#score{position:fixed;right:20px;top:22px;background:var(--glass);border-radius:16px;padding:12px 20px;font-weight:600}
-#load h1,#load p,#load #lbar{display:none}#load{padding:0;place-items:center;align-content:center}
-#toast{top:20px}#score{top:70px}#go{display:none!important}#help{left:auto;right:236px;flex-wrap:nowrap;white-space:nowrap}#prompt{bottom:19%}#hint{bottom:11%}
-.friend{background:#120817e0;color:var(--ink)}.chat{white-space:normal;width:max-content;max-width:280px;text-align:center}
-.pal{position:absolute;width:0;height:0;z-index:2;pointer-events:none}.pal b{position:absolute;transform:translate(-50%,-50%);background:var(--sun);color:#2a1016;font:600 12px Lexend,sans-serif;border-radius:9px;padding:2px 7px;white-space:nowrap}
-body.fitonly #fit{background:var(--bg)}@media(max-width:1240px){#help{display:none}}
-</style></head>
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.rooms button{display:grid;gap:3px;text-align:left;padding:14px 16px;min-height:74px;background:var(--card)}.rooms button:hover{background:#4d2f5a}.rooms b{font-size:17px}.rooms small{font-weight:400;font-size:14px;color:var(--dim)}
+#load h1,#load p,#load #lbar{display:none}#load{padding:0;place-items:center;align-content:center}#go{display:none!important}
+body.fitonly #fit{background:var(--bg)}</style></head>
 <body>
 <canvas id="cv" tabindex="0" aria-label="The bay in 3D"></canvas><div id="tags"></div>
-<div id="hud" hidden><div id="prompt" hidden><kbd>E</kbd><span id="psay"></span></div><div id="hint">Click the picture, or drag it, to look around</div><div id="help"><span><kbd>W A S D</kbd>walk</span><span><kbd>Shift</kbd>run</span><span><kbd>E</kbd>use</span><span><kbd>1 2 3</kbd>wave, dance, cheer</span><span><kbd>Enter</kbd>chat</span></div><button id="mapb">Map and menu <kbd>Tab</kbd></button></div>
+<div id="hud" hidden><div id="prompt" hidden><kbd>E</kbd><span id="psay"></span></div><div id="hint">Click the picture, or drag it, to look around</div><div id="help"><span><kbd>W A S D</kbd>walk</span><span><kbd>Shift</kbd>run</span><span><kbd>E</kbd>use</span><span><kbd>1 2 3</kbd>wave, dance, cheer</span><span><kbd>Wheel</kbd>closer</span></div><button id="mapb">Map and settings <kbd>Tab</kbd></button></div>
 <div id="fade"></div><div id="cross" hidden></div><div id="score" role="status" hidden></div><div id="toast" role="status" hidden></div>
-<div id="menu" hidden><div id="mbox" role="dialog" aria-label="Lobby menu"><div id="mtop"><div id="tabs" class="row" style="min-height:0"><button data-t="map">Map</button><button data-t="look">Look</button><button data-t="set">Settings</button><button data-t="keys">Buttons</button></div><button id="lobset">Lobby settings</button><button id="mclose">Back to the bay</button></div><div id="mbody"></div></div></div>
+<div id="menu" hidden><div id="mbox" role="dialog" aria-label="Lobby menu"><div id="mtop"><div id="tabs" class="row" style="min-height:0"><button data-t="map">Map</button><button data-t="look">Look</button><button data-t="set">Settings</button><button data-t="keys">Buttons</button><button data-t="say">Yes or change it</button></div><button id="mclose">Back to the bay</button></div><div id="mbody"></div></div></div>
 <div id="fit" hidden><div id="fitbox"></div></div>
 <div id="load"><h1>The new Boardwalk</h1><p>A bay you can walk all the way around. Best on a computer with a mouse.</p><div id="lbar"><b id="lb"></b></div><button id="go" class="main" hidden>Walk in</button><div class="dim" id="lt">Getting ready</div></div>
-<script>window.BAY_FILES = { "bay.bin": "img/lobby/bay.bin", "people.bin": "img/lobby/people.bin", "looks.jpg": "img/lobby/looks.jpg", "pieces.jpg": "img/lobby/pieces.jpg" }; if (location.hash === "#fit") document.body.className = "fitonly";</script>
+<script>window.BAY_FILES = { "people.bin": "img/lobby/people.bin", "looks.jpg": "img/lobby/looks.jpg", "pieces.jpg": "img/lobby/pieces.jpg", "bay.bin": "img/lobby/bay.bin", "bay.hit": "img/lobby/bay.hit" }; if (location.hash === "#fit") document.body.className = "fitonly";</script>
 <script src="js/boardwalk.js"></script>
 </body></html>
