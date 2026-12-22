@@ -109,6 +109,9 @@ import json,sys
 p=json.load(sys.stdin)['Policy']; p['MaxParentalRating']=1; p['BlockUnratedItems']=['Movie','Series']
 print(json.dumps(p))" > /tmp/kidpolicy.json
 call POST "/Users/$KID/Policy" "$(cat /tmp/kidpolicy.json)" || echo "Kids limits could not be set"
+# Six pretend live channels with a guide, so the robots see Live TV as it really looks (it was always the empty page).
+# Full check batch 7. If this part fails the robots go on without channels.
+python3 "$(dirname "$0")/live_channels.py" "$J" "$TOKEN" "$MEDIA" || echo "No live channels for the robots this time"
 for i in $(seq 1 90); do
   n=$(curl -fs "$J/Items?Recursive=true&IncludeItemTypes=Movie,Episode" -H "$T" | python3 -c "import json,sys;print(json.load(sys.stdin)['TotalRecordCount'])" || echo 0)
   [ "$n" -ge 7 ] && break

@@ -11,9 +11,10 @@ B.touchScreen = () => {
     return matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0;
   } catch (e) { return false; }
 };
-// F3: phones, and touch tablets held upright, get the phone bar; a tablet on its side gets the side menu
+// F3: phones, and touch tablets held upright, get the phone bar; a tablet on its side gets the side menu. The look
+// file hides the side menu up to 900 wide, so this has to match: a phone on its side had no menu at all, just a gap
 B.phoneLayout = () => {
-  try { return matchMedia("(max-width: 760px)").matches || (B.touchScreen() && matchMedia("(orientation: portrait)").matches && innerWidth <= 1100); } catch (e) { return false; }
+  try { return matchMedia("(max-width: 900px)").matches || (B.touchScreen() && matchMedia("(orientation: portrait)").matches && innerWidth <= 1100); } catch (e) { return false; }
 };
 try { document.documentElement.classList.toggle("touch", B.touchScreen()); } catch (e) {}
 const $ = (s, r) => (r || document).querySelector(s);
@@ -1401,11 +1402,12 @@ B.cardMenu = (it, href, card) => {
   }
 };
 (() => {
-  const CARDS = "a.poster[data-id], a.wide[data-id], a.mcard[data-id], a.chcard[data-id]";
+  const CARDS = "a.poster[data-id], a.wide[data-id], a.mcard[data-id], a.chcard[data-id], a.nnrow[data-id], .guide a.ch[data-id]";
   let timer = null, held = null;
   const open = (card) => {
     const it = B.items && B.items[card.dataset.id];
     if (!it || !it.Type) return false;
+    if (it.Type === "TvChannel" && B.channelMenu) { B.channelMenu(it); return true; }
     B.cardMenu(it, card.getAttribute("href"), card);
     return true;
   };

@@ -4596,4 +4596,83 @@ html.calm:not(.kids) .bk-grid .poster.bk, html.calm:not(.kids) .tp .tp-pane .pos
 .bk-pbar .chip { background: none; border: 0; color: var(--ink2); }
 .bk-pbar .chip.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--aqua); border-radius: 0; }
 body:has(.bk-pages) .side { z-index: 96; }
-.side .opt .i { margin-left: auto; }
+.side .opt span + .i { margin-left: auto; }
+
+/* ---------- Full check, batch 7: Live TV (2026-12-21) ---------- */
+/* 7C: the words at the top get their full width (they were squeezed into a narrow column, and a long type was cut) */
+.live-top .info { width: min(640px, 60%); }
+.live-top .info > * { max-width: 100%; }
+html.calm:not(.kids) .lt-round.on svg.i { fill: currentColor; color: var(--aqua); }
+html.calm:not(.kids) .lt-round.on:hover svg.i, html.calm:not(.kids) .lt-round.on:focus-visible svg.i { color: inherit; }
+/* Down in the guide the picture behind turns well down, like on the TV */
+.live-top.deep .art.on { opacity: .22; }
+/* The times stay under the chips (the chips covered them), and the chips are plain words like the tabs: a line under
+   the picked one, no arrow (nothing opens) */
+.lt-guide .ghead { top: calc(var(--bar) + var(--gbar, 52px)); }
+html.calm:not(.kids) .lt-guide .gridbar .chip::after { content: none; }
+html.calm:not(.kids) .lt-guide .gridbar .chip.on { font-weight: 500; border-radius: 0; box-shadow: inset 0 -2px 0 #fff; }
+.guide .prog svg.i { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; }
+.lt-none { grid-column: 1 / -1; padding: 28px 0; }
+.guide .ch, .nnrow { -webkit-touch-callout: none; }
+/* Phone rows: how far in the show is, and a channel with no logo says its name (it was only a number) */
+.nnrow .nnnow { padding-bottom: 7px; position: relative; }
+.nnbar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: var(--r-pill); background: rgba(255,255,255,.14); }
+.nnbar b { display: block; height: 100%; border-radius: var(--r-pill); background: var(--aqua); }
+.nnname { width: 66px; flex: none; font-size: var(--fs-1); font-weight: 500; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Side lists: Channel types and Coming up */
+.lt-types .opt, .side .opt.lt-soon { background: none; margin-bottom: 0; font-weight: 500; }
+.lt-types .opt small { margin-left: auto; color: var(--ink3); font-weight: 400; }
+.lt-types .opt.on, .side .opt.lt-soon.on { box-shadow: none; }
+.lt-types .opt.on small { color: var(--aqua); }
+.lt-types .opt:not(.on) { color: var(--ink3); }
+.lt-types .opt:hover, .lt-types .opt:focus-visible, .side .opt.lt-soon:hover, .side .opt.lt-soon:focus-visible { background: #fff; color: #000; outline: none; }
+.lt-types .opt:hover small, .lt-types .opt:focus-visible small, .side .opt.lt-soon:hover small, .side .opt.lt-soon:focus-visible small { color: #444; }
+.lt-soon span { min-width: 0; }
+.lt-soon small { display: block; margin: 0; color: var(--ink2); font-weight: 400; }
+.lt-soon svg.i { color: var(--ink3); }
+.lt-soon.on svg.i { fill: currentColor; color: var(--aqua); }
+.lt-tip { font-size: var(--fs-2); }
+.lt-remind { left: auto; right: 24px; top: auto; bottom: 24px; transform: none; width: min(360px, calc(100vw - 48px)); }
+/* 7B: the player's own bits on the movie bar */
+.lt-player .p4 .srow { cursor: default; }
+.lt-player .p4 .srow .bar { cursor: default; pointer-events: none; }
+.lt-player.noguide .p4 .srow { display: none; }
+.lt-player .p4 .sp1 #pStar.on svg.i { fill: currentColor; color: var(--aqua); }
+.lt-player .p4 .sp1 #pStar.on:hover svg.i, .lt-player .p4 .sp1 #pStar.on:focus-visible svg.i { color: inherit; }
+.player .livepill { display: inline-flex; align-items: center; gap: 7px; background: none; font-weight: 500; font-size: var(--fs-2); white-space: nowrap; }
+.player .livepill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #E5484D; }
+.player .livepill.behind { background: rgba(255,255,255,.16); }
+.player .livepill.behind::before { background: var(--ink3); }
+.player .livepill:hover, .player .livepill:focus-visible { background: #fff; color: #000; filter: none; outline: none; }
+.lt-player .p4 .sp1 .p1r { align-items: center; }
+@media (hover: none) and (pointer: coarse) { .lt-player .p4 .sp1 .vlab { display: none; } }
+/* The side guide: charcoal, a heading with Close and a find box, and nothing from the player shows through */
+.sideguide { z-index: 9; display: flex; flex-direction: column; padding: 0; background: var(--deep); border-right: 0; overflow: hidden; }
+.sg-top { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 18px 20px 12px; }
+.sg-top b { font-size: var(--fs-4); font-weight: 500; }
+.sideguide .sg-top .circle { width: 40px; height: 40px; padding: 0; justify-content: center; background: var(--raise); }
+.sg-top .search-in { grid-column: 1 / -1; width: 100%; padding: 10px 14px; border: 0; border-radius: var(--r-pill); background: var(--pg3); color: var(--ink); font-size: var(--fs-2); }
+.sg-top .search-in:focus { background: #fff; color: #000; outline: none; }
+.sg-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 20px; }
+.sg-list > .dim { padding: 14px 10px; }
+.sideguide .sg-list button { padding: 9px 10px; border-radius: var(--r-c); }
+.sg-list button.on { background: var(--raise); }
+.sideguide .sg-list button:hover { background: none; box-shadow: none; }
+.sideguide .sg-list button.on:hover { background: var(--raise); }
+.sideguide .sg-list button:focus-visible { background: #fff; color: #000; box-shadow: none; outline: none; }
+@media (hover: hover) { .sideguide .sg-list button:hover, .sideguide .sg-list button.on:hover { background: #fff; color: #000; } .sg-list button:hover small { color: #444; } }
+.sg-list button > span { min-width: 0; flex: 1; }
+.sg-list button b, .sg-list button small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-list button b { font-weight: 500; }
+.sg-list button small { color: var(--ink2); font-size: var(--fs-2); }
+.sg-list button:focus-visible small { color: #444; }
+.sg-list .star { color: var(--aqua); font-style: normal; }
+.sg-nologo { width: 72px; flex: none; }
+/* The white notes use the width of a phone (they were a tall narrow block), and three buttons sit in the middle */
+#toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); }
+.player .nogo .row { flex-wrap: wrap; justify-content: center; }
+@media (max-width: 700px) { .player .nogo .row { gap: 8px; } .player .nogo .btn { padding: 9px 14px; } .lt-remind { bottom: 88px; } }
+/* A phone or tablet on its side drops the describing top too, and on a low window it never reaches the tabs */
+@media (hover: none) and (pointer: coarse) { .live-top { display: none; } }
+@media (max-height: 760px) { .live-top .t { -webkit-line-clamp: 1; font-size: var(--fs-6); } .live-top .ov { display: none; } }
+@media (hover: none) and (pointer: coarse) { .lt-guide .gridbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .lt-guide .gridbar::-webkit-scrollbar { display: none; } .lt-guide .gridbar > * { flex: none; } }
