@@ -450,6 +450,7 @@ fun MusicCollectionPage(
                     }
                 }
                 var lastDisc: Int? = null
+                val timesShown = HashMap<String, Int>()
                 shownIdx.forEachIndexed { pos, index ->
                     val song = songs[index]
                     val disc = song.data.parentIndexNumber
@@ -465,8 +466,13 @@ fun MusicCollectionPage(
                             )
                         }
                     }
-                    // A playlist entry keeps its key when it moves, so focus stays on it while editing
-                    item(key = "song-" + (song.data.playlistItemId ?: "$index-${song.id}")) {
+                    // A playlist entry keeps its key when it moves, so focus stays on it while editing. A song that is
+                    // in the playlist twice has the same entry id both times, and two equal keys crash the app
+                    // (found by the test robot, 2026-12-21), so the second one gets a number behind it
+                    val entry = song.data.playlistItemId ?: "$index-${song.id}"
+                    val again = timesShown[entry] ?: 0
+                    timesShown[entry] = again + 1
+                    item(key = if (again == 0) "song-$entry" else "song-$entry-again$again") {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
