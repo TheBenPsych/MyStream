@@ -24,7 +24,7 @@ BUILDBOT=https://buildbot.libretro.com
 RULES=/etc/udev/rules.d/85-wolf.rules
 MODE=${1:-on}
 SPEEDS=$APP/speed        # which round of speed settings is in place
-SPEED=4
+SPEED=5
 READY=$APP/ready        # the PlayStation 2 and GameCube players are in place
 SET=$APP/cfg/fenced     # which card, threads and menu the settings were written for
 # The game menu (ES-DE), from its own maker. The copy inside the games-on-whales download can be the one for ARM
@@ -495,16 +495,12 @@ if [ "$(cat "$SPEEDS" 2>/dev/null)" != "$SPEED" ]; then
   mkdir -p "$(dirname "$OPTS")"
   touch "$OPTS"
   opt() { sed -i "/^$1 = /d" "$OPTS"; echo "$1 = \"$2\"" >>"$OPTS"; }
-  # The PS2's second processor gets its own thread (off by default)
-  opt pcsx2_mtvu enabled
-  echo "  ok  One more processor thread per game"
-  # Round 3: paraLLEl-GS (the whole PS2 graphics chip on the Arc card) is off again. Call of Duty 2 stayed slow with
-  # it, and the next game Ben opened had picture faults (not yet proven to be the cause).
-  opt pcsx2_renderer Auto
-  echo "  ok  Drawing back to the player's own choice"
-  # Round 4: a game that only draws every other line (made for old TVs) came out with black lines in between
-  opt pcsx2_deinterlace_mode "Bob TFF"
-  echo "  ok  Missing picture lines filled in"
+  # Round 5: the most exact way it can run, to find out where wrong colours and flickering dots come from. They showed
+  # with both ways of drawing on the Arc card (paraLLEl-GS and Auto), and both times with the extra thread (mtvu) on.
+  opt pcsx2_mtvu disabled
+  opt pcsx2_renderer "Software (SW)"
+  opt pcsx2_deinterlace_mode Automatic
+  echo "  ok  Most exact picture (drawn by the processor)"
   CFG=$RA/retroarch.cfg
   sed -i '/^fps_show/d' "$CFG"
   echo 'fps_show = "true"' >>"$CFG"
