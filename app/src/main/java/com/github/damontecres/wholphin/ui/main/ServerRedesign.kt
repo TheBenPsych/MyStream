@@ -297,12 +297,15 @@ internal fun ServerStatusLine(
     reason: String?,
     status: String?,
     onRefresh: () -> Unit,
+    /** New UI 5: how many things need you, said in the same line */
+    needs: Int = 0,
 ) {
     val isTv = rememberIsTv()
+    val things = if (needs == 1) "One thing needs you" else "$needs things need you"
     val headline =
         when (light) {
-            Light.GOOD -> "Everything is running"
-            Light.WARN -> "Something needs a look"
+            Light.GOOD -> if (needs == 0) "Tower is fine. Nothing needs you" else "Tower is fine. $things"
+            Light.WARN -> if (needs == 0) "Something needs a look" else things
             Light.BAD -> "Something isn't working"
             Light.UNKNOWN -> "Checking everything…"
         }
@@ -589,14 +592,9 @@ internal fun ServerRowName(
 
 /** "Needs you": every to-do on its own roomy line, with its buttons on the right */
 internal fun LazyListScope.needsYouItems(needs: List<NeedLine>) {
-    item(key = "needs-title") {
-        ServerRowName("Needs you", needs.size.takeIf { it > 0 }?.let { if (it == 1) "1 thing" else "$it things" })
-    }
-    if (needs.isEmpty()) {
-        item(key = "needs-none") {
-            NeedRow(NeedLine("none", "All good! Nothing needs you right now.", Light.GOOD))
-        }
-    }
+    // (nothing at all when nothing does: the big line already says so)
+    if (needs.isEmpty()) return
+    item(key = "needs-title") { ServerRowName("Needs you") }
     items(needs, key = { "need-" + it.key }) { NeedRow(it) }
 }
 

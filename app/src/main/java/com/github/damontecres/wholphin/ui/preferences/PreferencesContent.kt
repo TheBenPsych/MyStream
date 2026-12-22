@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
@@ -82,6 +81,7 @@ import com.github.damontecres.wholphin.ui.main.ParentalControlsDialog
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.playOnClickSound
 import com.github.damontecres.wholphin.ui.playSoundOnFocus
+import com.github.damontecres.wholphin.ui.playback.SurroundPassthrough
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings
 import com.github.damontecres.wholphin.ui.serverSupportedMessage
 import com.github.damontecres.wholphin.ui.setup.ReleaseNotes
@@ -91,6 +91,7 @@ import com.github.damontecres.wholphin.ui.setup.seerr.SeerrDialogMode
 import com.github.damontecres.wholphin.ui.setup.seerr.SwitchSeerrViewModel
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
+import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.toChoice
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -111,15 +112,14 @@ fun PreferencesContent(
     seerrVm: SwitchSeerrViewModel = hiltViewModel(),
     bedtimeViewModel: BedtimeViewModel = hiltViewModel(),
     onFocus: (Int, Int) -> Unit = { _, _ -> },
-    // Benflix: when the new Settings page hosts this, it shows one section (or search results)
-    // as cards, with the section menu drawn beside it
-    hostedGroup: PreferenceGroup<AppPreferences>? = null,
+    // Benflix: the Settings page hosts this. New UI 5 (Ben 2026-12-21): one list, the settings changed most first and
+    // then every group folded; or, while something is typed in "Find a setting", the settings that match
+    hostedFolds: List<SettingsFold>? = null,
     hostedQuery: String? = null,
-    // Glowfin (S1): Behind the scenes shows all its groups on the right of Settings
-    hostedGroups: List<PreferenceGroup<AppPreferences>>? = null,
-    hostedTitle: Int? = null,
 ) {
-    val hosted = hostedGroup != null || hostedQuery != null || hostedGroups != null
+    val hosted = hostedFolds != null || hostedQuery != null
+    // The groups that are open (by their name), so they are still open when you come back from a setting's own page
+    var openFolds by rememberSaveable { mutableStateOf(listOf<Int>()) }
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -234,9 +234,22 @@ fun PreferencesContent(
                 )
             }
         }
+
+    // Which of the list's groups each fold starts at, so its line is drawn right above it
+    val folds = hostedFolds?.takeIf { searchResults == null }
+    val foldAt =
+        remember(folds) {
+            buildMap<Int, SettingsFold> {
+                var at = 0
+                folds?.forEach { fold ->
+                    put(at, fold)
+                    at += fold.groups.size
+                }
+            }
+        }
     val prefList =
         when (preferenceScreenOption) {
-            PreferenceScreenOption.BASIC -> searchResults ?: hostedGroups ?: hostedGroup?.let { listOf(it) } ?: basicPreferences
+            PreferenceScreenOption.BASIC -> searchResults ?: folds?.flatMap { it.shownGroups(it.title in openFolds) } ?: basicPreferences
             PreferenceScreenOption.ADVANCED -> advancedPreferences
             PreferenceScreenOption.EXO_PLAYER -> ExoPlayerPreferences
             PreferenceScreenOption.MPV -> MpvPreferences
@@ -245,17 +258,8 @@ fun PreferencesContent(
             PreferenceScreenOption.EXPERIMENTAL -> experimentalPreferences
             PreferenceScreenOption.HDR_FORMATS -> HdrFormatPreferences
         }
-    val screenTitle =
-        when (preferenceScreenOption) {
-            PreferenceScreenOption.BASIC -> R.string.settings
-            PreferenceScreenOption.ADVANCED -> R.string.advanced_settings
-            PreferenceScreenOption.EXO_PLAYER -> R.string.exoplayer_options
-            PreferenceScreenOption.MPV -> R.string.mpv_options
-            PreferenceScreenOption.SCREENSAVER -> R.string.screensaver_settings
-            PreferenceScreenOption.SKIP_SEGMENTS -> R.string.skip_behavior
-            PreferenceScreenOption.EXPERIMENTAL -> R.string.experimental_settings
-            PreferenceScreenOption.HDR_FORMATS -> R.string.hdr_formats
-        }
+    // Behind the scenes holds several groups, which keep their small grey names
+    val severalGroups = folds.orEmpty().filter { it.groups.size > 1 }.flatMap { it.groups }
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -284,8 +288,8 @@ fun PreferencesContent(
             preferenceScreenOption == PreferenceScreenOption.BASIC &&
             preferences.autoCheckForUpdates &&
             updateAvailable &&
-            // Benflix: on the new Settings page the update lives only in Help (and not in search)
-            (!hosted || (searchResults == null && hostedGroup?.title == R.string.benflix_settings_help))
+            // Benflix: on the Settings page the update is the line in Help
+            !hosted
 
     AnimatedVisibility(
         visible = visible,
@@ -295,28 +299,19 @@ fun PreferencesContent(
         modifier = modifier,
     ) {
         LaunchedEffect(Unit) {
-            // The new Settings page keeps focus on its section menu until you move right
-            if (!hosted) focusRequester.tryRequestFocus()
+            // (while something is typed, the remote stays on "Find a setting")
+            if (!hosted || folds != null) focusRequester.tryRequestFocus()
         }
         Column {
             // Benflix: big Benflix-font title on every settings page
-            BenflixSettingsTitle(
-                text =
-                    if (hosted && searchResults != null) {
-                        stringResource(R.string.benflix_settings_search_results)
-                    } else if (hosted) {
-                        stringResource(hostedTitle ?: hostedGroup?.title ?: screenTitle)
-                    } else {
-                        stringResource(preferenceScreenOption.benflixPageInfo().title)
-                    },
-            )
-            // Calm K5 (Ben 2026-12-02): Behind the scenes says plainly that only Ben sees it
-            if (hostedGroups != null && searchResults == null && calmKit) {
-                androidx.tv.material3.Text(
-                    text = "Only you see this",
-                    color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
+            if (folds == null) {
+                BenflixSettingsTitle(
+                    text =
+                        if (hosted) {
+                            stringResource(R.string.benflix_settings_search_results)
+                        } else {
+                            stringResource(preferenceScreenOption.benflixPageInfo().title)
+                        },
                 )
             }
             LazyColumn(
@@ -398,6 +393,30 @@ fun PreferencesContent(
                     }
                 }
                 prefList.forEachIndexed { groupIndex, group ->
+                    foldAt[groupIndex]?.let { fold ->
+                        // The first one is always open and has a heading; the next ones are lines that fold
+                        if (fold.hint == null) {
+                            item(key = "fold-${fold.title}") { SettingsBigHeading(stringResource(fold.title)) }
+                            return@let
+                        }
+                        if (groupIndex == foldAt.keys.first { foldAt.getValue(it).hint != null }) {
+                            item(key = "fold-rest") { SettingsBigHeading(stringResource(R.string.benflix_settings_rest)) }
+                        }
+                        item(key = "fold-${fold.title}") {
+                            val open = fold.title in openFolds
+                            GlowfinListRow(
+                                label = stringResource(fold.title),
+                                icon = fold.icon,
+                                selected = open,
+                                labelColor = if (fold.adminOnly) GlowfinAdminYellow else Glowfin.Text,
+                                supporting = stringResource(fold.hint),
+                                note = fold.note ?: fold.count(preferences, ::isShown).toString(),
+                                chevron = true,
+                                open = open,
+                                onClick = { openFolds = if (open) openFolds - fold.title else openFolds + fold.title },
+                            )
+                        }
+                    }
                     val groupPreferences =
                         (
                             group.preferences +
@@ -419,17 +438,23 @@ fun PreferencesContent(
                         return@forEachIndexed
                     }
                     // Benflix: a small grey heading between groups, only when a page has more than one
-                    if ((!hosted || hostedGroups != null) && prefList.size > 1) {
+                    val named = if (folds == null) !hosted && prefList.size > 1 else group in severalGroups
+                    if (named) {
                         item {
                             BenflixSettingsHeading(stringResource(group.title))
                         }
                     }
                     groupPreferences.forEachIndexed { prefIndex, pref ->
                         pref as AppPreference<AppPreferences, Any>
-                        val isFirst = groupIndex == 0 && prefIndex == 0 && !showUpdate && !showSearchBox
+                        // The soundbar switch lives in the player too; here it sits with the settings changed most
+                        if (isTv && folds != null && groupIndex == 0 && pref == AppPreference.AutoPlayNextUp) {
+                            item(key = "surround") { SurroundRow(benflixSettingCard()) }
+                        }
+                        // (the Settings page has "Find a setting" above its first line, so Up doesn't jump to the end there)
+                        val isFirst = !hosted && groupIndex == 0 && prefIndex == 0 && !showUpdate && !showSearchBox
                         val isLast =
-                            groupIndex == prefList.lastIndex && prefIndex == groupPreferences.lastIndex
-                        item {
+                            !hosted && groupIndex == prefList.lastIndex && prefIndex == groupPreferences.lastIndex
+                        item(key = "set-$groupIndex-$prefIndex") {
                             val interactionSource = remember { MutableInteractionSource() }
                             val focused = interactionSource.collectIsFocusedAsState().value
                             val focusModifier =
@@ -1235,4 +1260,21 @@ private fun SpeedMeter(ping: Long?) {
             summaryOff = "Off",
         )
     }
+}
+
+/** Whether Dolby sound goes to the soundbar as it is (the same switch as in the player's Settings) */
+@Composable
+private fun SurroundRow(modifier: Modifier) {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(SurroundPassthrough.isOn(context)) }
+    SwitchPreference(
+        title = stringResource(R.string.surround_passthrough),
+        value = on,
+        summary = stringResource(R.string.surround_passthrough_summary),
+        onClick = {
+            SurroundPassthrough.toggle(context)
+            on = SurroundPassthrough.isOn(context)
+        },
+        modifier = modifier,
+    )
 }

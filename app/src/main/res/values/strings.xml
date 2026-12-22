@@ -1098,6 +1098,7 @@
     <string name="studios_row">Studios</string>
     <string name="new_on_benflix">New on Glowfin</string>
     <string name="games">Games</string>
+    <string name="surround_passthrough">Surround to soundbar</string>
     <string name="surround_passthrough_on">Surround to soundbar: On</string>
     <string name="surround_passthrough_off">Surround to soundbar: Off</string>
     <string name="surround_passthrough_summary">Dolby goes to the TV or soundbar as it is, for real 5.1. Turn off if the sound drops out</string>

@@ -908,7 +908,7 @@ B.nav = 0;
 // Back (or opening the same door again within 10 minutes) comes back where you were on the page, like the TV
 const spots = {};
 let shownHash = "";
-const KEEPS_PLACE = /^#\/(home|movies|shows|music|books|live|games|requests|search|grid|mgrid|browse|songs|liked|mine)\b/;
+const KEEPS_PLACE = /^#\/(home|movies|shows|music|books|live|games|requests|search|grid|mgrid|browse|songs|liked|mine|settings)\b/;
 // Pop-out player (picture in picture): leaving the player while the video is popped out keeps the
 // player page alive but hidden (nothing is removed, so the small window keeps playing, like YouTube).
 // B.kept = { el, hash, stop(), back(), pause() } while that is happening.
@@ -1128,9 +1128,8 @@ B.where = (hash) => {
   // V12 (Ben 2026-12-14): a tab under a door (All movies, Genres, Shows under Anime...) and Settings, Help and Server
   // start a new line too, so tabs don't add the door again ("Anime > Shows > Anime") and Me pages don't chain on
   if ((B.tabsFor && B.tabsFor(hash)) || /^#\/(settings|help|server)(\/|$)/.test(page)) trail = [];
-  // A phone shows Settings and Help as a list first, so one of their pages goes back to it (full check 9B)
-  const list = B.phoneLayout() && page.match(/^#\/(settings|help)\/\w/);
-  if (list) trail = [{ h: "#/" + list[1], n: list[1] === "help" ? "Help" : "Settings" }];
+  // A phone shows Help as a list first, so one of its pages goes back to it (full check 9B)
+  if (B.phoneLayout() && /^#\/help\/\w/.test(page)) trail = [{ h: "#/help", n: "Help" }];
   const name = B.placeName || "";
   const at = trail.findIndex((t) => t.h === hash);
   if (at >= 0) trail = trail.slice(0, at + 1);

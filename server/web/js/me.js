@@ -123,19 +123,23 @@ B.route(/^\/history/, async (m, nav) => {
 });
 
 // ---------- Settings ----------
-// [line] = where these are kept, under the page's name; [hint] = what is inside, on the phone's list of groups
+// New UI 5 (Ben 2026-12-21, "Yes to all"): one page. The box to find a setting, the five that get changed most, then
+// every group folded with how many things it holds. [n] = things inside, [line] = where they are kept
 const GROUPS = [
-  { id: "you", label: "You", icon: "user", line: "Follows you on every TV, phone and browser", hint: "Your picture and password" },
-  { id: "watching", label: "Watching", icon: "play", line: "", hint: "Subtitles, languages, next episode, skip intros" },
-  { id: "picture", label: "Picture and sound", icon: "tv", line: "Only in this browser", hint: "Video quality, music bars, fade between songs" },
-  { id: "look", label: "Look", icon: "look", line: "", hint: "Theme and text size" },
-  { id: "family", label: "Family", icon: "people", line: "", hint: "People, their limits, what Kids watched", adminOnly: true },
-  { id: "devices", label: "Phones and TVs", icon: "phone", line: "", hint: "Sign in a TV or phone with a code" },
-  { id: "install", label: "Install Glowfin", icon: "dl", line: "", hint: "Its own icon and window" },
-  { id: "help", label: "Help", icon: "help", line: "", hint: "How to use Glowfin and what's new" },
-  { id: "behind", label: "Behind the scenes", icon: "gear", line: "Main profile only", hint: "For fixing things", adminOnly: true },
+  { id: "you", label: "You", icon: "user", n: 3, line: "Follows you on every TV, phone and browser", hint: "Your picture and password" },
+  { id: "watching", label: "Watching", icon: "play", n: 5, line: "", hint: "Subtitles, languages, next episode, skip intros" },
+  { id: "picture", label: "Picture and sound", icon: "tv", n: 3, line: "Only in this browser", hint: "Video quality, music bars, fade between songs" },
+  { id: "look", label: "Look", icon: "look", n: 2, line: "", hint: "Theme and text size" },
+  { id: "family", label: "Family", icon: "people", n: 2, line: "", hint: "People, their limits, what Kids watched", adminOnly: true },
+  { id: "devices", label: "Phones and TVs", icon: "phone", n: 1, line: "", hint: "Sign in a TV or phone with a code" },
+  { id: "install", label: "Install Glowfin", icon: "dl", n: 1, line: "", hint: "Its own icon and window" },
+  { id: "help", label: "Help", icon: "help", n: 5, line: "", hint: "How to use Glowfin and what's new" },
+  { id: "behind", label: "Behind the scenes", icon: "gear", n: 2, line: "Main profile only", hint: "For fixing things", adminOnly: true },
 ];
-// Full check 9B (Ben 2026-12-21): a phone shows Settings and Help as a list first, and one page at a time after it,
+// The groups that are open stay open while you change things, and the person's own choices are read once
+const setOpen = new Set();
+let setMe = null;
+// Full check 9B (Ben 2026-12-21): a phone shows Help as a list first, and one page at a time after it,
 // like the phone app. The old line of tabs ran off the side, so the open one was often out of sight.
 const phoneList = (base, list) => `<div class="mo-list setlist">${list.map((x) => `<a class="mo-row" href="#/${base}/${x.id}">${B.I(x.icon)}<span><b>${esc(x.label)}</b>${x.hint ? `<small>${esc(x.hint)}</small>` : ""}</span>${B.I("right")}</a>`).join("")}</div>`;
 const setHead = (t) => `<h3 class="sethead">${esc(t)}</h3>`;
@@ -150,12 +154,13 @@ const valBtn = (key, label) => `<button class="valbtn${label === "On" ? " on" : 
 B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   if (B.me.kids) return B.go("#/home");
   const groups = GROUPS.filter((g) => !g.adminOnly || B.me.admin);
-  const phone = B.phoneLayout();
-  const g = groups.find((x) => x.id === m[1]) || (phone ? { id: "", label: "" } : groups[0]);
-  const findBox = `<input class="field navsearch" id="setSearch" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off"><div class="find-hits" id="findHits"></div>`;
-  B.page().innerHTML = B.top(phone && g.id ? g.label : "Settings", null, { solid: true }) + (phone ? `<div class="setphone">${g.id ? `<h2>${esc(g.label)}</h2>${g.line ? `<div class="group-line">${esc(g.line)}</div>` : ""}<div id="sp">${B.spinner()}</div>` : `${findBox}${phoneList("settings", groups)}`}</div>` : `<div class="split">
-    <nav><div class="splith">Settings</div>${findBox}${groups.map((x) => `<a href="#/settings/${x.id}" class="wi${x === g ? " on" : ""}${x.id === "behind" ? " admin" : ""}">${B.I(x.icon, "seti")}${esc(x.label)}</a>`).join("")}</nav>
-    <main><h2>${esc(g.label)}</h2>${g.line ? `<div class="group-line" style="margin-top:4px">${esc(g.line)}</div>` : ""}<div id="sp">${B.spinner()}</div></main></div>`);
+  const landed = groups.find((x) => x.id === m[1]);
+  if (landed) setOpen.add(landed.id);
+  B.page().innerHTML = B.top("Settings", null, { solid: true }) + `<div class="setone">
+    <input class="field navsearch" id="setSearch" type="search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off"><div class="find-hits" id="findHits"></div>
+    <div id="setAll"><h3 class="sethead">You change these most</h3><div id="setMost"></div>
+      <h3 class="sethead">Everything else</h3>
+      ${groups.map((x) => `<section class="foldbox" data-g="${x.id}"><button type="button" class="foldhead" aria-expanded="false">${B.I(x.icon)}<span class="nm">${esc(x.label)}<small>${esc(x.hint)}</small></span><span class="n">${x.n}</span>${B.I("down")}</button><div class="foldin" hidden></div></section>`).join("")}</div></div>`;
   B.wireTop();
   // Approved ss-family + ss-q-find: "Find a setting" lists matches as you type. For Ben it also finds Server tools.
   // Full check 9C (Ben 2026-12-21): each match says which group it is in and lands on its own line, and Server tools
@@ -173,6 +178,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   if ($("#setSearch")) {
     $("#setSearch").oninput = (e) => {
       const t = e.target.value.trim().toLowerCase();
+      $("#setAll").hidden = t.length > 1;
       $("#findHits").innerHTML = findHits(t).map((f) => `<a href="${esc(f.hash)}"><span>${esc(f.label)}</span><small>${esc(f.place)}</small></a>`).join("") || (t.length > 1 ? `<div class="dim none">Nothing by that name</div>` : "");
     };
     $("#setSearch").onkeydown = (e) => {
@@ -181,154 +187,172 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
       if (hit) B.go(hit.hash); else B.toast("No setting by that name.");
     };
   }
-  if (!g.id) return; // the phone's list of groups
-  // Coming from "Find a setting": its line comes into view and lights up for a moment
-  const showRow = () => {
-    const want = B.q("row"), row = want && $$(".setrow", $("#sp")).find((x) => x.dataset.title === want);
-    if (!row) return;
-    row.scrollIntoView({ block: "center" }); row.classList.add("found"); setTimeout(() => row.classList.remove("found"), 2200);
-  };
   const ws = B.webSettings();
-  const sp = $("#sp");
-  if (g.id === "you") {
-    sp.innerHTML = `<div class="row" style="gap:18px;margin-bottom:18px">${B.picHtml(B.me, "", 220).replace('class="pic', 'style="width:96px;height:96px;font-size:36px" class="pic')}<div><div style="font-size:24px;font-weight:800">${esc(B.me.name)}</div><div class="dim">${B.me.admin ? "Main profile" : "Profile"}</div></div></div>
-      ${setRow("Profile picture", `Pick a picture from this ${HERE()}. It shows on every TV and phone.`, `<label class="valbtn" style="display:inline-block;cursor:pointer">Change<input type="file" accept="image/*" id="picFile" hidden></label>`)}
-      ${setRow("Password", "Change the password you sign in with.", `<button class="valbtn" id="pwBtn">Change</button>`)}
-      ${B.seaPic ? `<h3 style="margin:22px 0 10px">Pick your sea friend</h3>
-      <div class="seapick" id="seaAnimals">${B.SEA_KEYS.map((k, i) => `<button type="button" class="seabtn" data-a="${i}" title="${esc(B.SEA_LABEL[k])}">${B.seaPic(i, 0)}</button>`).join("")}</div>
-      <div class="seadots" id="seaColours">${B.SEA_COLOURS.map(([a, b], i) => `<button type="button" class="seadot ${i === 0 ? "on" : ""}" data-c="${i}" style="background:linear-gradient(45deg,${a},${b})" title="Colour ${i + 1}"></button>`).join("")}</div>
-      <p class="dim" style="margin:8px 0 0">Pick a colour, then press an animal to save it. It shows on every TV and phone.</p>` : ""}`;
-    // Glowfin sea friends (ui-5): pick a colour, then an animal; the picture is drawn here and saved to your account
-    let seaColour = 0;
-    const seaBox = document.getElementById("seaAnimals");
-    if (seaBox) {
-      document.getElementById("seaColours").onclick = (e) => {
-        const d = e.target.closest("[data-c]"); if (!d) return;
-        seaColour = +d.dataset.c;
-        sp.querySelectorAll(".seadot").forEach((x) => x.classList.toggle("on", x === d));
-        seaBox.querySelectorAll(".seabtn").forEach((b) => { b.innerHTML = B.seaPic(+b.dataset.a, seaColour); });
-      };
-      seaBox.onclick = (e) => {
-        const b = e.target.closest("[data-a]"); if (!b) return;
-        const svg = B.seaPic(+b.dataset.a, seaColour).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" ');
-        B.busy(null, async () => {
-          const img = new Image();
-          img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-          await img.decode();
-          const c = document.createElement("canvas"); c.width = 256; c.height = 256;
-          c.getContext("2d").drawImage(img, 0, 0, 256, 256);
-          const b64 = c.toDataURL("image/png").split(",")[1];
-          const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": "image/png" }, body: b64 });
-          if (!res.ok) throw new Error("Couldn't save that picture. Try again in a moment.");
+  // ---------- the choices ----------
+  const subModes = [["Default", "Only for other languages"], ["Always", "Always"], ["OnlyForced", "Only signs and songs"], ["None", "Off"]];
+  const langs = [["", "The original language"], ["eng", "English"], ["jpn", "Japanese"], ["spa", "Spanish"], ["fre", "French"], ["ger", "German"], ["kor", "Korean"]];
+  // Subtitles are English unless someone picks another language
+  const subLangs = langs.slice(1);
+  const qualities = [["auto", "Best (no limit)"], ["1080", "1080p"], ["720", "720p"], ["480", "480p (slow internet)"]];
+  const label = (list, v) => (list.find((x) => x[0] === v) || list[0])[1];
+  const cfg = () => (setMe && setMe.id === B.uid() ? setMe.cfg : null);
+  // Kept with your profile on Tower: read when the page opens, "…" until then
+  const mine = (key, words) => valBtn(key, cfg() ? words(cfg()) : "…");
+  const size = ws.textSize || 100;
+  const ROW = {
+    subMode: () => setRow("Subtitles", "When subtitles turn on by themselves.", mine("subMode", (c) => label(subModes, c.SubtitleMode || "Default"))),
+    subLang: () => setRow("Subtitle language", "", mine("subLang", (c) => label(subLangs, c.SubtitleLanguagePreference || "eng"))),
+    audioLang: () => setRow("Audio language", "", mine("audioLang", (c) => label(langs, c.AudioLanguagePreference || ""))),
+    autoplay: () => setRow("Play the next episode by itself", "When an episode ends, the next one starts.", valBtn("autoplay", ws.autoplay === false ? "Off" : "On")),
+    autoskip: () => setRow("Skip intros and credits by themselves", "Otherwise a Skip button shows. You can also pick this for one show in the player.", valBtn("autoskip", ws.autoskip ? "On" : "Off")),
+    quality: () => setRow("Quality", "Lower it if videos keep stopping to load.", valBtn("quality", label(qualities, ws.quality || "auto"))),
+    musicBars: () => setRow("Music bars", "The towers of coloured squares that move with the music on Now playing.", valBtn("musicBars", ws.musicBarsOff ? "Off" : "On")),
+    musicFade: () => setRow("Fade between songs", "Songs fade into each other. Songs of one album still play straight on.", valBtn("musicFade", ws.musicFadeOn ? "On" : "Off")),
+    theme: () => setRow("Theme", "The colours of Glowfin.", valBtn("theme", (B.THEMES.find((t) => t.value === B.theme()) || B.THEMES[0]).label)),
+    // Glass theme upgrade (Ben 2026-12-12, D5): what shows behind the glass (only on the Glass theme)
+    glass: () => (B.theme() === "glass" ? setRow("Glass colour", "What shows behind the glass in this browser.", valBtn("glasscolour", (B.GLASS_COLOURS.find((t) => t.value === B.glassColour()) || B.GLASS_COLOURS[0]).label)) : ""),
+    textSize: () => setRow("Text size", "Makes everything in Glowfin bigger or smaller.", `<div class="stepper"><button data-step="-10"${size <= 80 ? " disabled" : ""}>−</button><span>${size}%</span><button data-step="10"${size >= 150 ? " disabled" : ""}>+</button></div>`),
+  };
+  const page = $(".setone");
+  page.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pick]"), step = e.target.closest("[data-step]");
+    if (step) { B.setWebSetting("textSize", Math.max(80, Math.min(150, size + +step.dataset.step))); B.applyLook(); return B.render(); }
+    if (!b) return;
+    const k = b.dataset.pick, opts = (list) => list.map(([value, l]) => ({ value, label: l }));
+    const keep = (key, v) => { B.setWebSetting(key, v); B.render(); };
+    if (k === "autoplay") keep("autoplay", ws.autoplay === false);
+    if (k === "autoskip") keep("autoskip", !ws.autoskip);
+    if (k === "musicBars") keep("musicBarsOff", !ws.musicBarsOff);
+    if (k === "musicFade") keep("musicFadeOn", !ws.musicFadeOn);
+    if (k === "quality") pickFrom(b, opts(qualities), ws.quality || "auto", (v) => keep("quality", v));
+    if (k === "theme") pickFrom(b, B.THEMES, B.theme(), (v) => { B.setTheme(v); B.render(); });
+    if (k === "glasscolour") pickFrom(b, B.GLASS_COLOURS, B.glassColour(), (v) => { B.setGlassColour(v); B.render(); });
+    const c = cfg();
+    if (!c) return;
+    const saveCfg = (change) => B.busy(null, async () => {
+      const next = Object.assign({}, c); change(next);
+      await B.jf("POST", `/Users/Configuration?userId=${B.uid()}`, next).catch(() => B.jf("POST", `/Users/${B.uid()}/Configuration`, next));
+      setMe.cfg = next; B.render();
+    });
+    if (k === "subMode") pickFrom(b, opts(subModes), c.SubtitleMode || "Default", (v) => saveCfg((x) => { x.SubtitleMode = v; }));
+    if (k === "subLang") pickFrom(b, opts(subLangs), c.SubtitleLanguagePreference || "eng", (v) => saveCfg((x) => { x.SubtitleLanguagePreference = v; }));
+    if (k === "audioLang") pickFrom(b, opts(langs), c.AudioLanguagePreference || "", (v) => saveCfg((x) => { x.AudioLanguagePreference = v; x.PlayDefaultAudioTrack = !v; }));
+  });
+  // ---------- what is inside each group ----------
+  const fill = (g, sp) => {
+    if (g.id === "you") {
+      sp.innerHTML = `<div class="row" style="gap:18px;margin-bottom:18px">${B.picHtml(B.me, "", 220).replace('class="pic', 'style="width:96px;height:96px;font-size:36px" class="pic')}<div><div style="font-size:24px;font-weight:800">${esc(B.me.name)}</div><div class="dim">${B.me.admin ? "Main profile" : "Profile"}</div></div></div>
+        ${setRow("Profile picture", `Pick a picture from this ${HERE()}. It shows on every TV and phone.`, `<label class="valbtn" style="display:inline-block;cursor:pointer">Change<input type="file" accept="image/*" id="picFile" hidden></label>`)}
+        ${setRow("Password", "Change the password you sign in with.", `<button class="valbtn" id="pwBtn">Change</button>`)}
+        ${B.seaPic ? `<h3 style="margin:22px 0 10px">Pick your sea friend</h3>
+        <div class="seapick" id="seaAnimals">${B.SEA_KEYS.map((k, i) => `<button type="button" class="seabtn" data-a="${i}" title="${esc(B.SEA_LABEL[k])}">${B.seaPic(i, 0)}</button>`).join("")}</div>
+        <div class="seadots" id="seaColours">${B.SEA_COLOURS.map(([a, b], i) => `<button type="button" class="seadot ${i === 0 ? "on" : ""}" data-c="${i}" style="background:linear-gradient(45deg,${a},${b})" title="Colour ${i + 1}"></button>`).join("")}</div>
+        <p class="dim" style="margin:8px 0 0">Pick a colour, then press an animal to save it. It shows on every TV and phone.</p>` : ""}`;
+      // Glowfin sea friends (ui-5): pick a colour, then an animal; the picture is drawn here and saved to your account
+      let seaColour = 0;
+      const seaBox = document.getElementById("seaAnimals");
+      if (seaBox) {
+        document.getElementById("seaColours").onclick = (e) => {
+          const d = e.target.closest("[data-c]"); if (!d) return;
+          seaColour = +d.dataset.c;
+          sp.querySelectorAll(".seadot").forEach((x) => x.classList.toggle("on", x === d));
+          seaBox.querySelectorAll(".seabtn").forEach((b) => { b.innerHTML = B.seaPic(+b.dataset.a, seaColour); });
+        };
+        seaBox.onclick = (e) => {
+          const b = e.target.closest("[data-a]"); if (!b) return;
+          const svg = B.seaPic(+b.dataset.a, seaColour).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" ');
+          B.busy(null, async () => {
+            const img = new Image();
+            img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+            await img.decode();
+            const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+            c.getContext("2d").drawImage(img, 0, 0, 256, 256);
+            const b64 = c.toDataURL("image/png").split(",")[1];
+            const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": "image/png" }, body: b64 });
+            if (!res.ok) throw new Error("Couldn't save that picture. Try again in a moment.");
+            const me = await B.get(`/Users/${B.uid()}`);
+            B.me.image = me.PrimaryImageTag; B.addProfile(B.me); B.render();
+            return "New picture saved.";
+          });
+        };
+      }
+      $("#picFile").onchange = (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => B.busy(null, async () => {
+          // Jellyfin takes the picture as base64 text
+          const b64 = String(r.result).split(",")[1];
+          const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": f.type || "image/png" }, body: b64 });
+          if (!res.ok) throw new Error("Couldn't save that picture (it may be too big; try one under 700 KB).");
           const me = await B.get(`/Users/${B.uid()}`);
           B.me.image = me.PrimaryImageTag; B.addProfile(B.me); B.render();
           return "New picture saved.";
         });
+        r.readAsDataURL(f);
+      };
+      $("#pwBtn").onclick = async () => {
+        const cur = await B.askText("Your current password", "", "", { password: true, ok: "Next" }); if (cur == null) return;
+        const nw = await B.askText("Your new password", "", "", { password: true, ok: "Save" }); if (nw == null) return;
+        B.busy(null, async () => { await B.jf("POST", `/Users/Password?userId=${B.uid()}`, { CurrentPw: cur, NewPw: nw }).catch(() => B.jf("POST", `/Users/${B.uid()}/Password`, { CurrentPw: cur, NewPw: nw })); return "Password changed."; });
       };
     }
-    $("#picFile").onchange = (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = () => B.busy(null, async () => {
-        // Jellyfin takes the picture as base64 text
-        const b64 = String(r.result).split(",")[1];
-        const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": f.type || "image/png" }, body: b64 });
-        if (!res.ok) throw new Error("Couldn't save that picture (it may be too big; try one under 700 KB).");
-        const me = await B.get(`/Users/${B.uid()}`);
-        B.me.image = me.PrimaryImageTag; B.addProfile(B.me); B.render();
-        return "New picture saved.";
-      });
-      r.readAsDataURL(f);
-    };
-    $("#pwBtn").onclick = async () => {
-      const cur = await B.askText("Your current password", "", "", { password: true, ok: "Next" }); if (cur == null) return;
-      const nw = await B.askText("Your new password", "", "", { password: true, ok: "Save" }); if (nw == null) return;
-      B.busy(null, async () => { await B.jf("POST", `/Users/Password?userId=${B.uid()}`, { CurrentPw: cur, NewPw: nw }).catch(() => B.jf("POST", `/Users/${B.uid()}/Password`, { CurrentPw: cur, NewPw: nw })); return "Password changed."; });
-    };
-  }
-  if (g.id === "watching") {
-    const me = await B.get(`/Users/${B.uid()}`);
+    // Full check 9F (Ben 2026-12-21): the page said everything here follows you, but the last two are kept in this browser
+    if (g.id === "watching") sp.innerHTML = setHead("Follows you on every TV, phone and browser") + ROW.subMode() + ROW.subLang() + ROW.audioLang() + setHead("Only in this browser") + ROW.autoplay() + ROW.autoskip();
+    if (g.id === "picture") sp.innerHTML = ROW.quality() + ROW.musicBars() + ROW.musicFade();
+    if (g.id === "look") sp.innerHTML = setHead("Follows you on every TV, phone and browser") + ROW.theme() + setHead("Only in this browser") + ROW.glass() + ROW.textSize();
+    if (g.id === "family") {
+      sp.innerHTML = setRow("People and their limits", "Add people, set screens, libraries and passwords.", `<a class="valbtn" href="#/server/people/people">Open</a>`)
+        + setRow("What Kids watched", "On the Server page, under Watching.", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
+    }
+    if (g.id === "devices") {
+      sp.innerHTML = `<p class="dim">On the TV or phone you want to sign in, pick Quick Connect on its sign-in page. It shows a 6-digit code. Type it here.</p>
+        <form id="qcf" class="row qcf"><input class="field" id="qcCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="The 6-digit code"><button class="btn white big">Sign it in</button></form>`;
+      $("#qcf").onsubmit = (e) => { e.preventDefault(); const c = $("#qcCode").value.trim().toUpperCase(); if (!c) { $("#qcCode").focus(); return B.toast("Type the 6-digit code from the TV or phone first."); } B.busy(null, async () => { await B.jf("POST", `/QuickConnect/Authorize?code=${enc(c)}&userId=${B.uid()}`); $("#qcCode").value = ""; return "Done. That TV or phone is signing in as " + B.me.name + "."; }); };
+    }
+    if (g.id === "install") {
+      sp.innerHTML = setRow(`Install Glowfin on this ${HERE()}`, B.installLine(), `<button class="valbtn" id="installBtn">${B.installed() ? "Installed" : "Install"}</button>`);
+      $("#installBtn").onclick = () => B.install();
+    }
+    if (g.id === "help") sp.innerHTML = setRow("Help and updates", "Everything in one place.", `<a class="valbtn" href="#/help">Open</a>`)
+      + HELP.filter((h) => /^(how|qa|new|report)$/.test(h.id)).map((h) => setRow(h.label, h.hint, `<a class="valbtn" href="#/help/${h.id}">Open</a>`)).join("");
+    if (g.id === "behind") {
+      sp.innerHTML = `<div class="warnbox">These are for fixing things. Changing them can make Glowfin act oddly in this browser.</div>
+        ${setRow("Get the newest web version now", "Normally Tower checks every hour by itself.", `<a class="valbtn" href="#/server/tools/webversion">Open</a>`)}
+        ${setRow("Reset this browser", "Forgets every profile and setting saved in this browser. Nothing on Tower changes.", `<button class="valbtn" id="resetAll">Reset</button>`)}`;
+      $("#resetAll").onclick = async () => {
+        if (!(await B.ask("Reset Glowfin in this browser?", "Everyone will need to sign in again here.", "Reset"))) return;
+        try { Object.keys(localStorage).filter((k) => /^(benflix|glowfin|gf[._-]|bf[._-]|wh_)/.test(k)).forEach((k) => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
+        location.hash = "#/signin"; location.reload();
+      };
+    }
+  };
+  const draw = () => {
+    $("#setMost").innerHTML = ROW.subMode() + ROW.quality() + ROW.autoplay() + ROW.autoskip() + ROW.textSize();
+    $$(".foldbox", page).forEach((box) => {
+      const g = groups.find((x) => x.id === box.dataset.g), body = $(".foldin", box), open = setOpen.has(g.id);
+      box.classList.toggle("open", open); body.hidden = !open; $(".foldhead", box).setAttribute("aria-expanded", String(open));
+      if (!open) { body.innerHTML = ""; return; }
+      fill(g, body);
+      if (g.line) body.insertAdjacentHTML("afterbegin", `<div class="group-line">${esc(g.line)}</div>`);
+    });
+  };
+  page.addEventListener("click", (e) => {
+    const h = e.target.closest(".foldhead"); if (!h) return;
+    const id = h.parentElement.dataset.g;
+    if (setOpen.has(id)) setOpen.delete(id); else setOpen.add(id);
+    draw();
+  });
+  draw();
+  if (!cfg()) {
+    const id = B.uid(), me = await B.get(`/Users/${id}`).catch(() => null);
     if (!B.alive(nav)) return;
-    const cfg = me.Configuration || {};
-    const subModes = [["Default", "Only for other languages"], ["Always", "Always"], ["OnlyForced", "Only signs and songs"], ["None", "Off"]];
-    const langs = [["", "The original language"], ["eng", "English"], ["jpn", "Japanese"], ["spa", "Spanish"], ["fre", "French"], ["ger", "German"], ["kor", "Korean"]];
-    // Subtitles are English unless someone picks another language
-    const subLangs = langs.slice(1);
-    const subLang = cfg.SubtitleLanguagePreference || "eng";
-    const label = (list, v) => (list.find((x) => x[0] === v) || list[0])[1];
-    // Full check 9F (Ben 2026-12-21): the page said everything here follows you, but these last two are kept in this browser
-    sp.innerHTML = setHead("Follows you on every TV, phone and browser")
-      + setRow("Subtitles", "When subtitles turn on by themselves.", valBtn("subMode", label(subModes, cfg.SubtitleMode || "Default")))
-      + setRow("Subtitle language", "", valBtn("subLang", label(subLangs, subLang)))
-      + setRow("Audio language", "", valBtn("audioLang", label(langs, cfg.AudioLanguagePreference || "")))
-      + setHead("Only in this browser")
-      + setRow("Play the next episode by itself", "When an episode ends, the next one starts.", valBtn("autoplay", ws.autoplay === false ? "Off" : "On"))
-      + setRow("Skip intros and credits by themselves", "Otherwise a Skip button shows. You can also pick this for one show in the player.", valBtn("autoskip", ws.autoskip ? "On" : "Off"));
-    sp.onclick = (e) => {
-      const b = e.target.closest("[data-pick]"); if (!b) return;
-      const k = b.dataset.pick;
-      const saveCfg = (change) => B.busy(null, async () => { change(cfg); await B.jf("POST", `/Users/Configuration?userId=${B.uid()}`, cfg).catch(() => B.jf("POST", `/Users/${B.uid()}/Configuration`, cfg)); B.render(); });
-      if (k === "autoplay") { B.setWebSetting("autoplay", ws.autoplay === false); B.render(); }
-      if (k === "autoskip") { B.setWebSetting("autoskip", !ws.autoskip); B.render(); }
-      if (k === "subMode") pickFrom(b, subModes.map(([value, l]) => ({ value, label: l })), cfg.SubtitleMode || "Default", (v) => saveCfg((c) => { c.SubtitleMode = v; }));
-      if (k === "subLang") pickFrom(b, subLangs.map(([value, l]) => ({ value, label: l })), subLang, (v) => saveCfg((c) => { c.SubtitleLanguagePreference = v; }));
-      if (k === "audioLang") pickFrom(b, langs.map(([value, l]) => ({ value, label: l })), cfg.AudioLanguagePreference || "", (v) => saveCfg((c) => { c.AudioLanguagePreference = v; c.PlayDefaultAudioTrack = !v; }));
-    };
+    if (me) { setMe = { id, cfg: me.Configuration || {} }; draw(); }
   }
-  if (g.id === "picture") {
-    const q = [["auto", "Best (no limit)"], ["1080", "1080p"], ["720", "720p"], ["480", "480p (slow internet)"]];
-    sp.innerHTML = setRow("Quality", "Lower it if videos keep stopping to load.", valBtn("quality", (q.find((x) => x[0] === (ws.quality || "auto")) || q[0])[1]))
-      + setRow("Music bars", "The towers of coloured squares that move with the music on Now playing.", valBtn("musicBars", ws.musicBarsOff ? "Off" : "On"))
-      + setRow("Fade between songs", "Songs fade into each other. Songs of one album still play straight on.", valBtn("musicFade", ws.musicFadeOn ? "On" : "Off"));
-    sp.onclick = (e) => {
-      const b = e.target.closest("[data-pick]"); if (!b) return;
-      if (b.dataset.pick === "quality") pickFrom(b, q.map(([value, label]) => ({ value, label })), ws.quality || "auto", (v) => { B.setWebSetting("quality", v); B.render(); });
-      if (b.dataset.pick === "musicBars") { B.setWebSetting("musicBarsOff", !ws.musicBarsOff); B.render(); }
-      if (b.dataset.pick === "musicFade") { B.setWebSetting("musicFadeOn", !ws.musicFadeOn); B.render(); }
-    };
+  // Coming from "Find a setting" or a link to one group: it comes into view, and its line lights up for a moment
+  if (landed) {
+    const box = page.querySelector(`[data-g="${landed.id}"]`), want = B.q("row"), row = want && $$(".setrow", box).find((x) => x.dataset.title === want);
+    if (row) { row.scrollIntoView({ block: "center" }); row.classList.add("found"); setTimeout(() => row.classList.remove("found"), 2200); } else box.scrollIntoView({ block: "start" });
   }
-  if (g.id === "look") {
-    const size = ws.textSize || 100;
-    // Glass theme upgrade (Ben 2026-12-12, D5): what shows behind the glass (only on the Glass theme)
-    const glassRow = B.theme() === "glass" ? setRow("Glass colour", "What shows behind the glass in this browser.", valBtn("glasscolour", (B.GLASS_COLOURS.find((t) => t.value === B.glassColour()) || B.GLASS_COLOURS[0]).label)) : "";
-    sp.innerHTML = setHead("Follows you on every TV, phone and browser")
-      + setRow("Theme", "The colours of Glowfin.", valBtn("theme", (B.THEMES.find((t) => t.value === B.theme()) || B.THEMES[0]).label))
-      + setHead("Only in this browser") + glassRow
-      + setRow("Text size", "Makes everything in Glowfin bigger or smaller.", `<div class="stepper"><button data-step="-10"${size <= 80 ? " disabled" : ""}>−</button><span>${size}%</span><button data-step="10"${size >= 150 ? " disabled" : ""}>+</button></div>`);
-    sp.onclick = (e) => {
-      const t = e.target.closest('[data-pick="theme"]');
-      if (t) return pickFrom(t, B.THEMES, B.theme(), (v) => { B.setTheme(v); B.render(); });
-      const gc = e.target.closest('[data-pick="glasscolour"]');
-      if (gc) return pickFrom(gc, B.GLASS_COLOURS, B.glassColour(), (v) => { B.setGlassColour(v); B.render(); });
-      const b = e.target.closest("[data-step]"); if (!b) return; const v = Math.max(80, Math.min(150, size + +b.dataset.step)); B.setWebSetting("textSize", v); B.applyLook(); B.render();
-    };
-  }
-  if (g.id === "family") {
-    sp.innerHTML = setRow("People and their limits", "Add people, set screens, libraries and passwords.", `<a class="valbtn" href="#/server/people/people">Open</a>`)
-      + setRow("What Kids watched", "On the Server page, under Watching.", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
-  }
-  if (g.id === "devices") {
-    sp.innerHTML = `<p class="dim">On the TV or phone you want to sign in, pick Quick Connect on its sign-in page. It shows a 6-digit code. Type it here.</p>
-      <form id="qcf" class="row qcf"><input class="field" id="qcCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="The 6-digit code"><button class="btn white big">Sign it in</button></form>`;
-    $("#qcf").onsubmit = (e) => { e.preventDefault(); const c = $("#qcCode").value.trim().toUpperCase(); if (!c) { $("#qcCode").focus(); return B.toast("Type the 6-digit code from the TV or phone first."); } B.busy(null, async () => { await B.jf("POST", `/QuickConnect/Authorize?code=${enc(c)}&userId=${B.uid()}`); $("#qcCode").value = ""; return "Done. That TV or phone is signing in as " + B.me.name + "."; }); };
-  }
-  if (g.id === "install") {
-    sp.innerHTML = setRow(`Install Glowfin on this ${HERE()}`, B.installLine(), `<button class="valbtn" id="installBtn">${B.installed() ? "Installed" : "Install"}</button>`);
-    $("#installBtn").onclick = () => B.install();
-  }
-  if (g.id === "help") sp.innerHTML = setRow("Help and updates", "Everything in one place.", `<a class="valbtn" href="#/help">Open</a>`)
-    + HELP.filter((h) => /^(how|qa|new|report)$/.test(h.id)).map((h) => setRow(h.label, h.hint, `<a class="valbtn" href="#/help/${h.id}">Open</a>`)).join("");
-  if (g.id === "behind") {
-    sp.innerHTML = `<div class="warnbox">These are for fixing things. Changing them can make Glowfin act oddly in this browser.</div>
-      ${setRow("Get the newest web version now", "Normally Tower checks every hour by itself.", `<a class="valbtn" href="#/server/tools/webversion">Open</a>`)}
-      ${setRow("Reset this browser", "Forgets every profile and setting saved in this browser. Nothing on Tower changes.", `<button class="valbtn" id="resetAll">Reset</button>`)}`;
-    $("#resetAll").onclick = async () => {
-      if (!(await B.ask("Reset Glowfin in this browser?", "Everyone will need to sign in again here.", "Reset"))) return;
-      try { Object.keys(localStorage).filter((k) => /^(benflix|glowfin|gf[._-]|bf[._-]|wh_)/.test(k)).forEach((k) => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
-      location.hash = "#/signin"; location.reload();
-    };
-  }
-  showRow();
 });
 // Text size (Settings > Look) zooms the whole page in this browser
 B.applyLook = () => { const w = B.me ? B.webSettings() : {}; const s = w.textSize || 100; document.body.style.zoom = s === 100 ? "" : s / 100; B.kidsLook(); B.themeLook(); };
