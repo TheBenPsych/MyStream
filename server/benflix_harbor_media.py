@@ -307,8 +307,9 @@ def _hours(seconds):
 def get_book(body):
     """Get it for me: one format of a book (on the shelf or from a search)"""
     fmt = str(body.get("format") or "")
-    if fmt not in ("ebook", "audiobook"):
+    if fmt not in ("ebook", "audiobook", "both"):
         raise MediaError(400, "Ebook or audiobook?")
+    types = ["ebook", "audiobook"] if fmt == "both" else [fmt]
     tid = str(body.get("id") or "")
     key = str(body.get("key") or "")
     name, author, cover = str(body.get("name") or ""), str(body.get("author") or ""), body.get("cover")
@@ -319,7 +320,7 @@ def get_book(body):
         key, name, author = "ol:" + page["ol"], page["name"], page["author"]
     if not key:
         raise MediaError(400, "Which book?")
-    got = books.ask(ben() or "harbor", "Ben", True, {"key": key, "name": name, "author": author, "cover": cover, "types": [fmt]})
+    got = books.ask(ben() or "harbor", "Ben", True, {"key": key, "name": name, "author": author, "cover": cover, "year": body.get("year"), "types": types})
     return {"words": got.get("words") or "Asked for.", "request": got.get("request")}
 
 
@@ -1119,6 +1120,9 @@ def route(method, path, query, read_json):
     try:
         if method == "GET" and path == "/api/harbor-media/books":
             return 200, shelf()
+        if method == "GET" and path == "/api/harbor-media/books/search":
+            # Harbor's Discover box finds books too, marked when they're here or asked for (2026-12-22)
+            return 200, books.search(q("q"), False)
         m = re.fullmatch(r"/api/harbor-media/book/(\w+)", path)
         if method == "GET" and m:
             return 200, book_page(m.group(1))
