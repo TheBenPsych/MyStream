@@ -23,6 +23,8 @@ BIOS=$GAMES/bios
 BUILDBOT=https://buildbot.libretro.com
 RULES=/etc/udev/rules.d/85-wolf.rules
 MODE=${1:-on}
+SPEEDS=$APP/speed        # which round of speed settings is in place
+SPEED=2
 READY=$APP/ready        # the PlayStation 2 and GameCube players are in place
 SET=$APP/cfg/fenced     # which card, threads and menu the settings were written for
 # The game menu (ES-DE), from its own maker. The copy inside the games-on-whales download can be the one for ARM
@@ -91,6 +93,33 @@ chips_busy() {
   rm -f "$a" "$b"
 }
 
+# 4 threads for games, each on its own core: a PlayStation 2 game has 3 or 4 busy threads, and two of them on one
+# core slow each other down. Everything else on Tower may still use all 12.
+pick_threads() {
+  CPUS=$(cat /sys/devices/system/cpu/cpu[0-9]*/topology/thread_siblings_list 2>/dev/null | sed 's/[,-].*//' | sort -un | tail -4 | paste -sd, -)
+  [ -n "$CPUS" ] || CPUS=$(($(nproc) - 4))-$(($(nproc) - 1))
+}
+
+# Work done so far by every thread of the game box: "id name|ticks", then by each processor thread games may use
+thread_reading() {
+  local p
+  for p in $(docker top "$1" -eo pid 2>/dev/null | grep -E '^ *[0-9]+$'); do cat "$PROC/$p"/task/*/stat 2>/dev/null; done |
+    awk '{ id = $1; a = index($0, "("); b = match($0, /\) [A-Za-z] /); n = substr($0, a + 1, b - a - 1); split(substr($0, b + 2), f, " "); print id " " n "|" f[12] + f[13] }'
+}
+
+# What holds a game back: a thread near 100% can't go any faster, whatever else is free
+busy_threads() {
+  local a b box
+  box=$(docker ps --format '{{.Names}}' | grep '^WolfES-DE' | head -1)
+  [ -n "$box" ] || return
+  a=$(mktemp); b=$(mktemp)
+  thread_reading "$box" >"$a"; sleep 3; thread_reading "$box" >"$b"
+  awk -F'|' -v hz="$(getconf CLK_TCK)" 'NR == FNR { was[$1] = $2; next } ($1 in was) { d = 100 * ($2 - was[$1]) / hz / 3; if (d >= 3) { sub(/^[0-9]+ /, "", $1); printf "%d%% %s\n", d, $1 } }' "$a" "$b" |
+    sort -rn | head -7 | sed 's/^/  /'
+  rm -f "$a" "$b"
+  echo "  Fence: threads $(docker inspect -f '{{.HostConfig.CpusetCpus}}' "$box"), speed now $(cat /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq 2>/dev/null | sort -rn | head -4 | awk '{ printf "%.1f ", $1 / 1e6 }')GHz, top speed $(awk '{ printf "%.1f", $1 / 1e6 }' /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null) GHz, power plan $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)"
+}
+
 # ---------- off: take the whole test away ----------
 if [ "$MODE" = off ]; then
   say "Stopping the test"
@@ -120,6 +149,8 @@ numbers() {
   chips_busy
   say "The game and the streaming app"
   docker stats --no-stream --format '  {{.Name}}: processor {{.CPUPerc}}, memory {{.MemUsage}}' $NAME $(game_boxes) 2>/dev/null
+  say "The game's own busiest threads (3 seconds)"
+  busy_threads
   say "Everything else that is busy"
   docker stats --no-stream --format '{{.CPUPerc}} {{.Name}}' 2>/dev/null | sort -rn | head -6 | sed 's/^/  /'
   say "Videos Jellyfin is converting right now"
@@ -142,7 +173,11 @@ if [ "$MODE" = numbers ]; then numbers; exit 0; fi
 
 # ---------- on ----------
 # Everything is in place and a game is open: this run is for the numbers
-if [ -f "$READY" ] && game_open; then numbers; exit 0; fi
+if [ -f "$READY" ] && game_open; then
+  numbers
+  [ "$(cat "$SPEEDS" 2>/dev/null)" = "$SPEED" ] && exit 0
+  say "There are faster settings to try, so the game closes now"
+fi
 
 stop() { echo "  STOPPED  $1"; [ -n "$2" ] && echo "           $2"; echo "  Nothing was added or changed."; exit 1; }
 
@@ -181,9 +216,7 @@ fi
 echo "  ok"
 
 say "Picking 4 processor threads for games"
-# Two whole cores (each core is two threads). Everything else on Tower keeps the rest.
-CPUS=$(cat /sys/devices/system/cpu/cpu[0-9]*/topology/thread_siblings_list 2>/dev/null | sort -u -t, -k1,1n | tail -2 | paste -sd, -)
-[ -n "$CPUS" ] || CPUS=$(($(nproc) - 4))-$(($(nproc) - 1))
+pick_threads
 echo "  ok  Threads $CPUS of $(nproc)"
 
 say "Letting game controllers through (until Tower's next restart)"
@@ -453,6 +486,31 @@ EOF
   touch "$READY"
 fi
 
+# Round 2 (2026-12-22): Call of Duty 2 was choppy in play at about 200% processor, with the Arc card only at 6%.
+if [ "$(cat "$SPEEDS" 2>/dev/null)" != "$SPEED" ]; then
+  say "Faster settings for PlayStation 2 games"
+  for c in $(game_boxes | grep '^WolfES-DE'); do docker rm -f "$c" >/dev/null 2>&1; done
+  OPTS=$(grep -ls '^pcsx2_' "$RA"/config/*/*.opt 2>/dev/null | head -1)
+  [ -n "$OPTS" ] || OPTS=$RA/config/LRPS2/LRPS2.opt
+  mkdir -p "$(dirname "$OPTS")"
+  touch "$OPTS"
+  opt() { sed -i "/^$1 = /d" "$OPTS"; echo "$1 = \"$2\"" >>"$OPTS"; }
+  # The PS2's second processor gets its own thread (off by default)
+  opt pcsx2_mtvu enabled
+  echo "  ok  One more processor thread per game"
+  # The whole PS2 graphics chip runs on the Arc card, when its Vulkan driver is in the download
+  if docker run --rm --entrypoint ls ghcr.io/games-on-whales/es-de:fedora /usr/share/vulkan/icd.d 2>/dev/null | grep -qi intel; then
+    opt pcsx2_renderer paraLLEl-GS
+    echo "  ok  Drawing moved to the Arc card (paraLLEl-GS)"
+  else echo "  --  No Vulkan driver in the download, so drawing stays as it was"; fi
+  CFG=$RA/retroarch.cfg
+  sed -i '/^fps_show/d' "$CFG"
+  echo 'fps_show = "true"' >>"$CFG"
+  echo "  ok  Frames per second show on the TV"
+  chown -R "$OWNER" "$H/.config"
+  echo "$SPEED" >"$SPEEDS"
+fi
+
 # On every run, so a BIOS added later is picked up
 say "PlayStation 2 start-up file (BIOS)"
 cp -n "$BIOS"/ps2/* "$SYS/pcsx2/bios/" 2>/dev/null
@@ -469,7 +527,7 @@ On the living room TV, in the Moonlight app:
   2. Open Wolf UI > your profile > EmulationStation, and play a PlayStation 2 game for about ten minutes.
   3. While it is playing, start a movie on another device that Tower has to convert (a phone on mobile data works well),
      take a phone photo of the numbers in the corner of the TV, and run THIS SAME COMMAND again here. It prints
-     Tower's numbers.
+     Tower's numbers. (The PlayStation 2's own full speed is 60 frames a second in the US, 50 in Europe.)
   4. Do the same with one GameCube game. To leave a game: press Start and Select together.
 Send Claude the photos, what the command printed, and how it felt.
 EOF
