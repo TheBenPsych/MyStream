@@ -143,30 +143,42 @@ internal enum class ServerGroup(
                 ServerPart.LIBRARY -> LIBRARY
             }
 
-        /** Where the page opens when Settings' "Find a setting" sent you here */
-        fun start(
-            section: ServerSection?,
-            toolGroup: ServerToolGroup?,
-        ): ServerGroup =
-            when {
-                toolGroup != null -> of(toolGroup)
-                section == ServerSection.NOW -> WATCHING
-                section == ServerSection.LIBRARY -> LIBRARY
-                section == ServerSection.PEOPLE -> PEOPLE
-                section == ServerSection.HEALTH -> SERVER
-                else -> DASHBOARD
-            }
-
         fun line(key: String): ServerLine? = entries.firstNotNullOfOrNull { g -> g.lines.firstOrNull { it.key == key } }
 
-        /** D4 "Find a tool": every line whose name, short line or heading has the words */
+        /** D4 "Find a tool", and Settings' "Find a setting": every line whose name, short line, heading or extra words have it */
         fun find(query: String): List<ServerLine> {
             val q = query.trim().lowercase()
             if (q.isEmpty()) return emptyList()
-            return entries.flatMap { it.lines }.filter { "${it.title} ${it.line} ${it.group.title}".lowercase().contains(q) }
+            return entries
+                .flatMap {
+                    it.lines
+                }.filter { "${it.title} ${it.line} ${it.group.title} ${FIND_WORDS[it.key].orEmpty()}".lowercase().contains(q) }
         }
     }
 }
+
+/** Other words people look for a page by, on top of its name and short line */
+private val FIND_WORDS =
+    mapOf(
+        ServerPart.NOW.asLine().key to "streams stop pause",
+        ServerPart.PEOPLE.asLine().key to "users add person password account limits screens",
+        ServerPart.LIBRARY.asLine().key to "disks full storage folders",
+        ServerTool.HEALTH_NOW.name to "crash freeze watchdog temperature battery memory",
+        ServerTool.SCAN.name to "refresh new files",
+        ServerTool.CHECKUP.name to "low quality",
+        ServerTool.POSTERS.name to "pictures art",
+        ServerTool.DOWNLOADS.name to "sonarr radarr harbor",
+        ServerTool.MESSAGES.name to "note",
+        ServerTool.VERSIONS.name to "out of date",
+        ServerTool.KIDS_RATINGS.name to "age allowed",
+        ServerTool.TRACKS.name to "audio labels languages",
+        ServerTool.SPEED.name to "internet stutter",
+        ServerTool.SETUP.name to "helper terminal",
+        ServerTool.CHORES.name to "reboot tasks scheduled",
+        ServerTool.BACKUP.name to "backup save",
+        ServerTool.AWAY.name to "internet remote",
+        ServerTool.BOOKS.name to "nyt bestsellers",
+    )
 
 /** What sits beside a heading in the TV's list: a number, or a dot in the colour of what's wrong (D2) */
 internal data class GroupNote(

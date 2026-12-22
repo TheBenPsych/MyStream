@@ -4676,3 +4676,105 @@ html.calm:not(.kids) .lt-guide .gridbar .chip.on { font-weight: 500; border-radi
 @media (hover: none) and (pointer: coarse) { .live-top { display: none; } }
 @media (max-height: 760px) { .live-top .t { -webkit-line-clamp: 1; font-size: var(--fs-6); } .live-top .ov { display: none; } }
 @media (hover: none) and (pointer: coarse) { .lt-guide .gridbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .lt-guide .gridbar::-webkit-scrollbar { display: none; } .lt-guide .gridbar > * { flex: none; } }
+
+/* ===== Full check, batch 8: Games (2026-12-21) ===== */
+/* 8A: a game's screen is charcoal like every other page (it was still navy), with the round, points and best in one quiet line */
+.bgplay { background: radial-gradient(circle at 50% -10%, color-mix(in srgb, var(--g1) 22%, var(--night)), var(--night) 62%); }
+.bgq-head { background: none; border: 0; padding: 2px 0; justify-content: center; }
+.bgq-head span { justify-content: center; gap: 8px; }
+.bgq-head span i, .bgq-head em i { background: var(--raise); font-weight: 500; font-size: var(--fs-2); }
+.bgq-head u { background: var(--pg4); }
+.bg-vs { border-color: var(--night); }
+.bg-pickcell { background: rgba(var(--trayrgb), .95); }
+.bg-clock i { background: var(--aqua); }
+.bgscore { min-height: 1px; }
+/* 8B: a finger has no Esc key and no number keys */
+html.touch .keysonly, html.touch .bg-choice .n { display: none; }
+/* 8C: game boxes in a grid: every tile the same size, the whole box on its own picture dimmed, no names under covers */
+.gbk { display: none; }
+.pbadge { position: absolute; top: 6px; left: 6px; z-index: 1; padding: 2px 8px; border-radius: var(--r-pill); background: rgba(var(--trayrgb), .82); color: var(--ink); font-size: var(--fs-1); font-weight: 500; }
+.grid .poster.gm .im { height: auto; aspect-ratio: 3/4; overflow: hidden; border-radius: var(--r); background: var(--pg3); }
+.grid .poster.gm .im > img.art { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.grid .poster.gm .gbk { display: block; position: absolute; inset: 0; background: center/170% no-repeat; }
+.grid .poster.gm .gbk::after { content: ""; position: absolute; inset: 0; background: rgba(var(--trayrgb), .66); }
+html.calm:not(.kids) .grid .poster.gm { padding: 0; margin: 0; }
+html.calm:not(.kids) .grid .poster.gm .cap, html.calm:not(.kids) .bg-more .poster .cap { display: none; }
+.poster.gm .im:has(.noart) { aspect-ratio: 3/4; }
+.poster.gm .noart .nt { hyphens: auto; }
+/* 8D: "2 players" is a switch, not a list */
+html.calm:not(.kids) .gridbar .chip.onoff::after { content: none; }
+html.calm:not(.kids) .gridbar .chip.onoff.on:not(:hover):not(:focus-visible) { color: var(--aqua); font-weight: 600; }
+/* 8E: what this computer can run sits quietly under the rows */
+.gpower { padding-top: 8px; }
+.gpower p { font-size: var(--fs-2); }
+/* 8F: Scores: one line when nobody has played */
+.gscore small.none { color: var(--ink2); font-weight: 400; }
+/* 8G: the small heading over a game's name and the step numbers use the page's own greys and aqua, not the old blue */
+html.calm:not(.kids) .tp .tp-kick { color: var(--ink2); }
+html.calm:not(.kids) .bg-step > b { color: var(--aqua); font-weight: 500; }
+html.calm:not(.kids) .bg-board .you { color: var(--aqua); }
+.gridbar .search-in#cq { flex: 0 1 340px; min-width: 200px; }
+.tp .tp-kick { max-width: none; white-space: nowrap; }
+/* 8H: the puzzles: gold reads on dark only, and the 60-second blitz fills a computer's window better */
+.bg-mode:hover em, .bg-mode:focus-visible em { color: inherit; }
+@media (min-width: 901px) and (min-height: 700px) { .bg-blitz { min-height: 320px; } .bg-blitz img { width: 200px; } .bg-blitz b { font-size: var(--fs-6); font-weight: 600; } }
+
+/* ---------- Full check, batch 9: Me, Settings and Kids (Ben 2026-12-21, "go with your picks") ---------- */
+/* 9A: opening the side menu slides the page over. Pages with buttons on their right side get narrower instead, so
+   nothing falls off the edge of the window. */
+body.nav-on.rail-push #page > .split { padding-right: calc(var(--gutter) + var(--nopen) - var(--nrail)); }
+body.nav-on.rail-push #page > .mepage, body.nav-on.rail-push #wh, body.nav-on.rail-push #mw { padding-right: calc(var(--gutter) + var(--nopen) - var(--nrail)); }
+/* 9B: a phone shows Settings and Help as a list, then one page at a time */
+.setphone { padding: 8px 16px 110px; max-width: 720px; margin: 0 auto; }
+.setphone h2 { font-size: var(--fs-5); font-weight: 600; margin: 8px 0 14px; }
+.setphone .group-line { margin: -10px 0 14px; }
+.setphone .navsearch { width: 100%; border-radius: var(--r-pill); margin-bottom: 10px; }
+.setlist .mo-row { min-height: 60px; }
+.setlist .mo-row b { display: block; font-weight: 500; }
+.setlist .mo-row small { display: block; color: var(--ink2); margin-top: 2px; }
+.setphone .setrow { padding: 12px 0; }
+html.kids .setphone .setrow { padding: 12px 14px; }
+.setphone .setrow .s { display: block; }
+.setphone .setrow .valbtn { max-width: 46%; overflow-wrap: anywhere; text-align: right; }
+html.touch.calm:not(.kids) .setrow:hover, html.touch.calm:not(.kids) .setrow:focus-within { background: none; color: var(--ink); }
+html.touch.calm:not(.kids) .setrow:hover .s, html.touch.calm:not(.kids) .setrow:focus-within .s { color: var(--ink2); }
+html.touch.calm:not(.kids) .setrow:hover .valbtn, html.touch.calm:not(.kids) .setrow:focus-within .valbtn { color: var(--ink2) !important; }
+html.touch.calm:not(.kids) .setrow:hover .t, html.touch.calm:not(.kids) .setrow:focus-within .t { font-weight: 500; }
+html.touch .setrow .s { display: block; }
+.sethead { margin: 26px 0 6px; font-size: var(--fs-2); font-weight: 500; color: var(--ink2); }
+.sethead:first-child { margin-top: 10px; }
+/* 9C: Find a setting: the name, and where it lives under it; the line it lands on lights up for a moment */
+.split nav .find-hits a { display: block; padding: 8px 14px; font-weight: 400; }
+.find-hits a span { display: block; }
+.find-hits .none { padding: 8px 14px; font-size: var(--fs-2); }
+.setphone .find-hits a { font-size: var(--fs-3); padding: 10px 14px; }
+.setrow.found { box-shadow: 0 0 0 2px var(--aqua) !important; }
+.qcf .field { max-width: 240px; font-size: var(--fs-6); letter-spacing: .3em; font-weight: 600; text-align: center; }
+/* 9D: My watching: quiet colours that mean something, and only what is really counted */
+.mw-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+.mw-head .bigweek { font-weight: 600; font-size: var(--fs-6); margin-top: 4px; }
+.mw-f { background: var(--aqua); }
+.mw-e { background: rgba(var(--aquargb), .42); }
+#mw .doorbar { gap: 3px; height: 10px; }
+.mw-tiles { margin-top: 22px; max-width: 720px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mw-tiles .tile { color: var(--ink); text-decoration: none; }
+.mw-tiles .tile .v { font-size: var(--fs-4); font-weight: 500; overflow-wrap: anywhere; }
+.mw-tiles a.tile:hover, .mw-tiles a.tile:focus-visible { background: var(--pg4); outline: none; }
+.mw-foot { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 4px 0 20px; font-size: var(--fs-2); }
+/* 9E: Watch history: a heading for each day, one line per title, the whole line opens it */
+#wh { max-width: 980px; }
+.wh-say { margin: 6px 0 4px; font-size: var(--fs-2); }
+.wh-day { margin: 24px 0 6px; font-size: var(--fs-3); font-weight: 500; }
+.wh-row { display: flex; align-items: center; gap: 8px; border-radius: var(--r-c); }
+.wh-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 7px 10px; border-radius: var(--r-c); color: var(--ink); text-decoration: none; }
+.wh-pic { width: 40px; height: 60px; flex: none; border-radius: var(--r-s); background: var(--pg3) center/cover no-repeat; }
+.wh-tx { flex: 1; min-width: 0; }
+.wh-tx b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.wh-tx small { display: block; color: var(--ink2); font-size: var(--fs-2); margin-top: 2px; overflow-wrap: anywhere; }
+.wh-at { flex: none; color: var(--ink2); font-size: var(--fs-2); }
+.wh-x { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-c); background: none; color: var(--ink2); font: inherit; font-size: var(--fs-2); cursor: pointer; }
+.wh-row.off .wh-open { opacity: .4; }
+.wh-row.off .wh-x { color: var(--aqua); font-weight: 600; }
+html:not(.touch) .wh-open:hover, .wh-open:focus-visible, html:not(.touch) .wh-x:hover, .wh-x:focus-visible { background: var(--pg3); color: var(--ink); outline: none; }
+#whEnd { margin: 20px 0 40px; }
+@media (max-width: 700px) { .wh-at { display: none; } .wh-open { padding: 7px 0; gap: 12px; } .wh-x { padding: 0 0 0 8px; } }

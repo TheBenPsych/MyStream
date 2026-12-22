@@ -13,6 +13,7 @@ import com.github.damontecres.wholphin.games.GameSaves
 import com.github.damontecres.wholphin.games.LocalGames
 import com.github.damontecres.wholphin.services.BenflixHighScores
 import com.github.damontecres.wholphin.services.GameConsole
+import com.github.damontecres.wholphin.services.GameFavourites
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.GameLibraryException
 import com.github.damontecres.wholphin.services.HighScore
@@ -59,6 +60,7 @@ class GamesViewModel
         val navigationManager: NavigationManager,
         private val games: GameLibraryClient,
         private val highScores: BenflixHighScores,
+        private val gameFavourites: GameFavourites,
         val localGames: LocalGames,
     ) : ViewModel() {
         private val prefs = context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE)
@@ -85,7 +87,7 @@ class GamesViewModel
         private val _towerRecent = MutableStateFlow<List<Pair<Int, Long>>>(emptyList())
         val towerRecent: StateFlow<List<Pair<Int, Long>>> = _towerRecent
 
-        /** Favourite games (the heart), per account; Kids have their own, like scores */
+        /** Favourite games (the heart), the same on every device; Kids have their own on this device, like scores */
         private val _favourites = MutableStateFlow<Set<Int>>(emptySet())
         val favourites: StateFlow<Set<Int>> = _favourites
 
@@ -95,6 +97,30 @@ class GamesViewModel
             val now = if (id in _favourites.value) _favourites.value - id else _favourites.value + id
             _favourites.value = now
             prefs.edit().putString(favKey(), now.joinToString(",")).apply()
+            val user = serverRepository.currentUser ?: return
+            if (KidsMode.isActive) return
+            val joinedKey = "${favKey()}_joined"
+            // Not saved: next time this device's hearts are added to the profile's again, so none are lost
+            gameFavourites.set(user.id, id, id in now) { prefs.edit().putBoolean(joinedKey, false).apply() }
+        }
+
+        /** The hearts pressed on other TVs, phones and in the browser */
+        private fun refreshFavourites() {
+            val user = serverRepository.currentUser ?: return
+            if (KidsMode.isActive) return
+            val key = favKey()
+            val before = _favourites.value
+            viewModelScope.launch {
+                val fresh = gameFavourites.sync(user.id, before, prefs.getBoolean("${key}_joined", false)) ?: return@launch
+                // A heart pressed while this was on its way wins
+                if (_favourites.value != before || key != favKey()) return@launch
+                _favourites.value = fresh
+                prefs
+                    .edit()
+                    .putString(key, fresh.joinToString(","))
+                    .putBoolean("${key}_joined", true)
+                    .apply()
+            }
         }
 
         /** The details page's story, year, players… for the game that's open */
@@ -225,6 +251,7 @@ class GamesViewModel
                     .split(',')
                     .mapNotNull { it.toIntOrNull() }
                     .toSet()
+            refreshFavourites()
             // Benflix speed: show the games from last time straight away (if there are any), then
             // swap in the fresh list when it arrives
             val hadGames = _library.value is LibraryState.Ready

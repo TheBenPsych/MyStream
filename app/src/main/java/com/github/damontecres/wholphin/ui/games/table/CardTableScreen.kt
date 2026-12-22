@@ -166,7 +166,7 @@ private fun CardTable(
     redrawOn(ui.version)
     val tvSeat = ui.seats.indexOfFirst { it.kind == SeatKind.TV }
     val turnSeat = ui.seats.indices.firstOrNull { g.turn(it) != null }
-    val pageColour = if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) Color.Black else Color(0xFF0B0D1A)
+    val pageColour = BenflixColors.PlainPage
     BoxWithConstraints(Modifier.fillMaxSize().background(pageColour)) {
         val handH = if (tvSeat >= 0) minOf(maxHeight * .36f, 200.dp) else 0.dp
         Column(Modifier.fillMaxSize()) {

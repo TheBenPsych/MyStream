@@ -83,7 +83,7 @@ const WT = {
   key: () => "device-web" + B.browserId().slice(0, 5),
   local: () => loadJson("benflix.wt." + B.me.id, { since: Date.now(), months: {} }),
   add(ms) {
-    const l = WT.local(), month = new Date().toISOString().slice(0, 7);
+    const l = WT.local(), now = new Date(), month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     l.months[month] = (l.months[month] || 0) + ms;
     store("benflix.wt." + B.me.id, JSON.stringify(l));
     if (Date.now() - WT.last > 300000) WT.send();
