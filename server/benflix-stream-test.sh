@@ -24,7 +24,12 @@ BUILDBOT=https://buildbot.libretro.com
 RULES=/etc/udev/rules.d/85-wolf.rules
 MODE=${1:-on}
 READY=$APP/ready        # the PlayStation 2 and GameCube players are in place
-SET=$APP/cfg/fenced     # which card and threads the settings were written for
+SET=$APP/cfg/fenced     # which card, threads and menu the settings were written for
+# The game menu (ES-DE), from its own maker. The copy inside the games-on-whales download can be the one for ARM
+# processors, which can't start on Tower: "cannot execute binary file", and the TV stays black (2026-12-22).
+MENU=$APP/esde.AppImage
+MENU_URL=https://packages.es-de.org/release/3.5.0/ES-DE_x64.AppImage
+MENU_MD5=f1b13e453d62ca1842c1253e20e37a0a
 PROC=${PROC:-/proc}
 DRM=${DRM:-/sys/class/drm}
 
@@ -196,7 +201,9 @@ HOST_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\
 [ -n "$HOST_IP" ] || HOST_IP=192.168.1.105
 
 start_wolf() {
-  docker rm -f $NAME >/dev/null 2>&1
+  local c
+  # The boxes an earlier start left open go too: the TV has to open them fresh
+  for c in $NAME $(game_boxes | grep '^Wolf'); do docker rm -f "$c" >/dev/null 2>&1; done
   # Only the Arc card is handed over. Given the whole /dev/dri folder, this app picks the first chip it sees for
   # packing the picture, which is the built-in one Jellyfin uses (its own setting for that misses Arc cards).
   docker run -d --name $NAME --network=host --restart no --cpu-shares 512 --memory 4g \
@@ -210,6 +217,19 @@ start_wolf() {
     --device-cgroup-rule "c 13:* rmw" \
     ghcr.io/games-on-whales/wolf:stable >/dev/null
 }
+
+say "Getting the game menu"
+menu_ok() { [ "$(md5sum "$MENU" 2>/dev/null | cut -d' ' -f1)" = "$MENU_MD5" ]; }
+if ! menu_ok; then
+  curl -fL --retry 3 -# -o "$MENU" "$MENU_URL"
+  if ! menu_ok; then
+    rm -f "$MENU"
+    echo "  STOPPED  The game menu didn't download properly. Run the same command again in a few minutes."
+    exit 1
+  fi
+fi
+chmod 755 "$MENU"
+echo "  ok"
 
 CFGT=$APP/cfg/config.toml
 if [ ! -f "$CFGT" ]; then
@@ -225,7 +245,7 @@ if [ ! -f "$CFGT" ]; then
   echo "  ok"
 fi
 
-if running $NAME && [ "$(cat "$SET" 2>/dev/null)" = "$ARC $CPUS" ]; then
+if running $NAME && [ "$(cat "$SET" 2>/dev/null)" = "$ARC $CPUS $MENU_MD5" ]; then
   say "The streaming app is already running"
   echo "  ok"
 else
@@ -233,8 +253,8 @@ else
   docker stop $NAME >/dev/null 2>&1
   [ -f "$CFGT.first" ] || cp "$CFGT" "$CFGT.first"
   cp "$CFGT" "$CFGT.bak"
-  docker run --rm -i -v "$APP/cfg:/cfg" -e ROMS="$ROMS" -e CPUS="$CPUS" python:3.12-alpine python - <<'PYEOF'
-import os, re, tomllib
+  docker run --rm -i -v "$APP/cfg:/cfg" -e ROMS="$ROMS" -e CPUS="$CPUS" -e MENU="$MENU" python:3.12-alpine python - <<'PYEOF'
+import json, os, re, tomllib
 p = "/cfg/config.toml"
 lines = open(p).read().split("\n")
 def is_header(l):
@@ -256,7 +276,7 @@ for s in reversed(starts):
             continue
         m = re.match(r"(\s*)mounts\s*=\s*\[", l)
         if m:
-            out.append(f"{m.group(1)}mounts = [ '{os.environ['ROMS']}:/ROMs:ro' ]")
+            out.append(f"{m.group(1)}mounts = [ '{os.environ['ROMS']}:/ROMs:ro', '{os.environ['MENU']}:/Applications/esde.AppImage:ro' ]")
             skip = "]" not in l[l.index("["):]
             continue
         if '"HostConfig"' in l and "{" in l:
@@ -273,7 +293,15 @@ for s in reversed(starts):
 if not done:
     raise SystemExit("  PROBLEM  EmulationStation wasn't in the streaming app's settings")
 text = "\n".join(lines)
-tomllib.loads(text)
+# Read it back: every EmulationStation must have the games, the menu and the fence
+for prof in tomllib.loads(text)["profiles"]:
+    for app in prof.get("apps", []):
+        if app.get("title") != "EmulationStation":
+            continue
+        run = app["runner"]
+        fence = json.loads(run["base_create_json"])["HostConfig"]
+        if len(run["mounts"]) != 2 or fence.get("CpusetCpus") != os.environ["CPUS"] or fence.get("Memory") != 8589934592:
+            raise SystemExit("  PROBLEM  EmulationStation's settings didn't take")
 open(p, "w").write(text)
 print("  ok")
 PYEOF
@@ -289,7 +317,7 @@ PYEOF
     docker logs --tail 15 $NAME 2>&1 | sed 's/^/    /'
     exit 1
   fi
-  echo "$ARC $CPUS" >"$SET"
+  echo "$ARC $CPUS $MENU_MD5" >"$SET"
   echo "  ok  Streaming app running"
 fi
 
@@ -309,8 +337,8 @@ if [ -z "$(es_log)" ]; then
   cat <<EOF
   You need a game controller connected to the TV.
   1. On the living room TV open the Moonlight app (install "Moonlight Game Streaming" from the
-     app store if it isn't there). Pick "Add PC" and type: $HOST_IP
-  2. Pick the new PC in Moonlight. The TV shows a 4 digit PIN, and a link shows up here.
+     app store if it isn't there). First time only: pick "Add PC" and type: $HOST_IP
+  2. Pick the PC in Moonlight. The first time, the TV shows a 4 digit PIN, and a link shows up here.
      Open that link on your computer and type the PIN.
   3. In Moonlight open Wolf UI > your profile > EmulationStation. The first time it downloads for a few
      minutes behind a black screen. Leave it open: the TV drops back to a menu when this window is done.
@@ -345,6 +373,11 @@ EOF
   fi
   echo "  ok  EmulationStation opened on the TV"
   sleep 20
+  # The other programs in that download, made for the wrong kind of processor (3e = the kind Tower has)?
+  for c in $(docker ps --format '{{.Names}}' | grep '^WolfES-DE'); do
+    docker exec "$c" sh -c 'for f in /Applications/*.AppImage; do echo "$(od -An -tx1 -j18 -N1 "$f" | tr -d " ") $f"; done' 2>/dev/null |
+      awk '$1 != "3e" { sub(".*/", "", $2); print "  PROBLEM  " $2 " is made for another kind of processor. Send this line to Claude." }'
+  done
 fi
 
 # ---------- the emulators (only once EmulationStation has been opened one time) ----------
