@@ -1,5 +1,5 @@
 /* Benflix web: Check this browser (Ben 2026-12-09, "an all in one tester ... then it creates a report to give to you").
-   Server > Tools > Check this browser. The same checks as the TV and phone where a browser can see them: Tower's test
+   Server > Playback > Check this browser. The same checks as the TV and phone where a browser can see them: Tower's test
    clips (benflix_devicecheck.py) played muted, the line to Tower, a sleeping drive, Wi-Fi drops, freezes and what the
    browser says it can play. The report goes to Tower (Server > Health > Device checks) and can be copied for Claude. */
 "use strict";

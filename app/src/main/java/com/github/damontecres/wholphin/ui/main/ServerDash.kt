@@ -293,6 +293,40 @@ internal fun ServerLineRow(
     }
 }
 
+/**
+ * Phone: a heading in the list of pages. Press it to open or fold its pages; folded, it says how many need you (or
+ * just how many there are).
+ */
+@Composable
+internal fun ServerFoldRow(
+    title: String,
+    pages: Int,
+    waiting: List<ToolStatus>,
+    open: Boolean,
+    onClick: () -> Unit,
+) {
+    val bad = waiting.any { it.light == Light.BAD }
+    val words =
+        when {
+            open -> "Close"
+            waiting.size == 1 -> waiting[0].words
+            waiting.isNotEmpty() -> "${waiting.size} need a look"
+            pages == 1 -> "1 page"
+            else -> "$pages pages"
+        }
+    if (!open && waiting.isNotEmpty()) {
+        GlowfinSettingRow(
+            title = title,
+            value = words,
+            explain = null,
+            onClick = onClick,
+            valueColor = lightColor(if (bad) Light.BAD else Light.WARN),
+        )
+    } else {
+        GlowfinSettingRow(title = title, value = words, explain = null, onClick = onClick)
+    }
+}
+
 /** D3: the two things pressed most on a TV, right under the big status line (they used to be a few pages deep) */
 @Composable
 internal fun ServerQuickButtons(

@@ -78,6 +78,46 @@ data class WatchedEntry(
     val time: String,
 )
 
+/** One line of "Watched today": a person and a title, however many times they pressed play */
+internal data class WatchedLine(
+    val title: String,
+    val sub: String,
+)
+
+private val PLAYING = Regex("^(.+?) is playing (.+) on (.+?)$")
+
+/**
+ * Jellyfin's list has one line for every press of play, so one evening of one show filled the page. This makes one
+ * line for each person and show: "Ben · Severance", then how many episodes, the last one, where and when. [entries]
+ * is newest first, and the lines stay in that order.
+ */
+internal fun watchedLines(entries: List<WatchedEntry>): List<WatchedLine> {
+    class Group(
+        val title: String,
+        val last: String?,
+        val where: String?,
+        val time: String,
+    ) {
+        val what = mutableSetOf<String>()
+    }
+    val groups = linkedMapOf<String, Group>()
+    entries.forEachIndexed { i, e ->
+        val m = PLAYING.find(e.text)
+        if (m == null) {
+            groups["line $i"] = Group(e.text, null, null, e.time)
+        } else {
+            val (who, what, where) = m.destructured
+            val show = what.substringBefore(" - ")
+            val episode = what.substringAfter(" - ", "").ifBlank { null }
+            groups.getOrPut("$who|$show") { Group("$who · $show", episode, where, e.time) }.what += what
+        }
+    }
+    return groups.values.map { g ->
+        val episodes = if (g.last != null && g.what.size > 1) "${g.what.size} episodes, last ${g.last}" else g.last
+        WatchedLine(g.title, listOfNotNull(episodes, g.where, g.time).joinToString(" · "))
+    }
+}
+
 /** Benflix: one server problem from Jellyfin's log, in plain English, with repeats counted */
 @Serializable
 data class ServerProblem(

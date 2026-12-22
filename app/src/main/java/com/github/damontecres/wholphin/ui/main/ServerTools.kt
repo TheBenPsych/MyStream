@@ -583,6 +583,9 @@ sealed interface ServerToolsDialog {
     ) : ServerToolsDialog
 }
 
+/** A button with this many letters or fewer fits beside a row's words on a phone */
+private const val SHORT_BUTTON = 12
+
 /**
  * Benflix: one row on the Server page with its actions as real buttons (no hidden "hold OK").
  * TV: the buttons sit to the right of the row, so pressing right reaches them.
@@ -634,7 +637,8 @@ fun ServerActionRow(
             .background(ServerCardColor)
     if (actions.isEmpty()) {
         row(card)
-    } else if (isTv) {
+    } else if (isTv || (actions.size == 1 && actions[0].first.length <= SHORT_BUTTON)) {
+        // Phones: one short button ("Run now") sits beside the words too, so a long list is half as long
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

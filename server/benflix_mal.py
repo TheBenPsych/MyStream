@@ -6,7 +6,7 @@ official MyAnimeList site (api.myanimelist.net) still answers. Two things here:
 - When Jikan can't be reached, Tower stops asking it for a while (10 minutes, then 20, 40... up to 6 hours) instead of
   trying every few seconds. That was thousands of errors a week on the Fix list.
 - While Jikan is out, the same answer is made from the official MyAnimeList site, once Ben has saved a free
-  MyAnimeList Client ID (Server > Tools > Book lists). The answers are made to look like Jikan's, so the rest of
+  MyAnimeList Client ID (Server > Tower > Book lists). The answers are made to look like Jikan's, so the rest of
   Tower doesn't need to know which one answered.
 
 get(path) is used by the helper (anime scores, Top 10, Requests rows, title extras) and the books helper (manga).

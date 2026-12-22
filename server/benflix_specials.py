@@ -1431,7 +1431,7 @@ def card():
         rows.append({"light": "bad", "t": f"{b['show']} special {b['ep']}: Jellyfin doesn't agree with TheTVDB", "s": b.get("problem") or f"TheTVDB says special {b['ep']} is \"{b['tvdb_title']}\".", "acts": [{"label": "Fix it", "do": f"fix:{key}"}]})
     for r in v["ready"]:
         if r.get("has_file"):
-            rows.append({"light": "warn", "t": f"{r['movie']} is in Movies and in {r['show']} Specials", "s": f"Special {r['ep']} already has a file, so the Movies copy is a double. Remove it to keep only the Specials copy.", "acts": [{"label": "Remove the Movies copy", "do": f"double:{r['tmdb']}"}, {"label": "Keep in Movies", "do": f"keep:{r['tmdb']}"}]})
+            rows.append({"light": "warn", "t": f"{r['movie']} is in Movies and in {r['show']} Specials", "s": f"Special {r['ep']} already has a file, so the Movies copy is a double. Remove it to keep only the Specials copy.", "acts": [{"label": "Remove the Movies copy", "do": f"double:{r['tmdb']}", "ask": f"Remove {r['movie']} from Movies? The copy in {r['show']} Specials stays."}, {"label": "Keep in Movies", "do": f"keep:{r['tmdb']}"}]})
         else:
             rows.append({"light": "warn", "t": f"{r['movie']} → {r['show']}", "s": f"Specials episode {r['ep']} on TheTVDB ({r.get('ep_title') or ''}), {r.get('where') or ''}".strip(" ,"), "acts": [{"label": "Move", "do": f"move:{r['tmdb']}"}, {"label": "Keep in Movies", "do": f"keep:{r['tmdb']}"}]})
     for h in heads[-5:]:

@@ -731,10 +731,10 @@ def notes():
     out = []
     away = _read("away.json", {})
     if away.get("level") in ("warn", "bad"):
-        out.append({"light": away["level"], "t": away.get("headline") or "The away check found a problem", "s": "Server > Tools > Tower > Away check", "go": "away"})
+        out.append({"light": away["level"], "t": away.get("headline") or "The away check found a problem", "s": "Server > Tower > Away check", "go": "away"})
     b = _read("backup.json", {})
     if b.get("at") and (not b.get("ok") or time.time() - b["at"] > 60 * 3600):
-        out.append({"light": "warn", "t": "The nightly safety copy hasn't worked lately", "s": "Server > Tools > Tower > Safety copy", "go": "backup"})
+        out.append({"light": "warn", "t": "The nightly safety copy hasn't worked lately", "s": "Server > Tower > Safety copy", "go": "backup"})
     return out
 
 
@@ -750,11 +750,14 @@ def _try_list():
     return [i for i in items if isinstance(i, dict) and i.get("id") and i.get("title")]
 
 
+TRY_MANY = 20  # this many untried steps or more, and the card offers to put the old ones away
+
+
 def _try_card():
     """Test drive (Batch list 1, E1; replaces the "Try these" list): the same new things, one at a time, in a
     guided walk on any screen. Works / Not right / Skip moves on; skipped ones come back at the end."""
-    items = _try_list()
     marks = _read("try-marks.json", {})
+    items = [i for i in _try_list() if (marks.get(i["id"]) or {}).get("mark") != "away"]
     mark = lambda i: (marks.get(i["id"]) or {}).get("mark")  # noqa: E731
     todo = [i for i in items if i["id"] not in marks]
     skipped = [i for i in items if mark(i) == "skip"]
@@ -777,7 +780,10 @@ def _try_card():
         rows.append({"light": "bad", "t": "Not right: " + i["title"], "s": "On the Fix list for Claude.", "acts": [{"label": "It works now", "do": "works:" + i["id"]}]})
     step = total - len(todo) + 1
     tally = f"{len(works)} work" + (f", {len(wrong)} not right" if wrong else "") + (f", {len(skipped)} skipped" if skipped else "")
-    acts = [{"label": "Start over", "do": "restart", "ask": "Start the test drive from the first step again?"}] if marks else []
+    acts = []
+    if len(todo) > TRY_MANY:
+        acts.append({"label": "Start fresh", "do": "fresh", "ask": f"Put away the {len(todo)} old steps? The ones you marked stay, and new things show up here as they arrive."})
+    acts += [{"label": "Start over", "do": "restart", "ask": "Start the test drive from the first step again?"}] if marks else []
     return {
         "title": "Test drive",
         "intro": "New things the test robot checked, one at a time. Try each one on a real screen and say how it went.",
@@ -797,6 +803,16 @@ def _try_mark(what, item_id):
     marks[item_id] = {"mark": what, "at": int(time.time())}
     _write("try-marks.json", marks)
     return {"works": "Works. Next step.", "skip": "Skipped for now. It comes back at the end."}.get(what, "Not right. It's on the Fix list for Claude.")
+
+
+def _try_fresh():
+    """Start fresh (full check batch 10): a long pile of old steps is put away, so only what arrives next shows here"""
+    marks = _read("try-marks.json", {})
+    left = [i["id"] for i in _try_list() if i["id"] not in marks]
+    for i in left:
+        marks[i] = {"mark": "away", "at": int(time.time())}
+    _write("try-marks.json", marks)
+    return f"Put away {len(left)} old steps. New things show up here as they arrive."
 
 
 def _try_restart():
@@ -1131,7 +1147,7 @@ def _addons_card():
     if behind > 1:
         acts.append({"label": f"Update the {behind} that are behind", "do": "updateall"})
     if restart or waiting:
-        acts.append({"label": "Restart Jellyfin now", "do": "restart"})
+        acts.append({"label": "Restart Jellyfin now", "do": "restart", "ask": "Restart Jellyfin now? Everyone watching is cut off for about a minute."})
     if broken:
         level, headline = "bad", f"{broken} add-on{'' if broken == 1 else 's'} stopped working"
         reason = "Updating it usually fixes this. If there is no Update button, look in Jellyfin (Tools > Tower > Rarely needed)."
@@ -1550,6 +1566,8 @@ def admin_route(method, path, read_json, token=None):
                     return 502, {"message": _plain(e)}
             if name == "try" and do == "restart":
                 return 200, {"message": _try_restart()}
+            if name == "try" and do == "fresh":
+                return 200, {"message": _try_fresh()}
             if name == "try" and do.split(":")[0] in ("works", "bad", "skip") and ":" in do:
                 return 200, {"message": _try_mark(*do.split(":", 1))}
             return 400, {"message": "Glowfin didn't understand that button."}
