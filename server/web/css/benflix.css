@@ -4676,3 +4676,45 @@ html.calm:not(.kids) .lt-guide .gridbar .chip.on { font-weight: 500; border-radi
 @media (hover: none) and (pointer: coarse) { .live-top { display: none; } }
 @media (max-height: 760px) { .live-top .t { -webkit-line-clamp: 1; font-size: var(--fs-6); } .live-top .ov { display: none; } }
 @media (hover: none) and (pointer: coarse) { .lt-guide .gridbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .lt-guide .gridbar::-webkit-scrollbar { display: none; } .lt-guide .gridbar > * { flex: none; } }
+
+/* ===== Full check, batch 8: Games (2026-12-21) ===== */
+/* 8A: a game's screen is charcoal like every other page (it was still navy), with the round, points and best in one quiet line */
+.bgplay { background: radial-gradient(circle at 50% -10%, color-mix(in srgb, var(--g1) 22%, var(--night)), var(--night) 62%); }
+.bgq-head { background: none; border: 0; padding: 2px 0; justify-content: center; }
+.bgq-head span { justify-content: center; gap: 8px; }
+.bgq-head span i, .bgq-head em i { background: var(--raise); font-weight: 500; font-size: var(--fs-2); }
+.bgq-head u { background: var(--pg4); }
+.bg-vs { border-color: var(--night); }
+.bg-pickcell { background: rgba(var(--trayrgb), .95); }
+.bg-clock i { background: var(--aqua); }
+.bgscore { min-height: 1px; }
+/* 8B: a finger has no Esc key and no number keys */
+html.touch .keysonly, html.touch .bg-choice .n { display: none; }
+/* 8C: game boxes in a grid: every tile the same size, the whole box on its own picture dimmed, no names under covers */
+.gbk { display: none; }
+.pbadge { position: absolute; top: 6px; left: 6px; z-index: 1; padding: 2px 8px; border-radius: var(--r-pill); background: rgba(var(--trayrgb), .82); color: var(--ink); font-size: var(--fs-1); font-weight: 500; }
+.grid .poster.gm .im { height: auto; aspect-ratio: 3/4; overflow: hidden; border-radius: var(--r); background: var(--pg3); }
+.grid .poster.gm .im > img.art { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.grid .poster.gm .gbk { display: block; position: absolute; inset: 0; background: center/170% no-repeat; }
+.grid .poster.gm .gbk::after { content: ""; position: absolute; inset: 0; background: rgba(var(--trayrgb), .66); }
+html.calm:not(.kids) .grid .poster.gm { padding: 0; margin: 0; }
+html.calm:not(.kids) .grid .poster.gm .cap, html.calm:not(.kids) .bg-more .poster .cap { display: none; }
+.poster.gm .im:has(.noart) { aspect-ratio: 3/4; }
+.poster.gm .noart .nt { hyphens: auto; }
+/* 8D: "2 players" is a switch, not a list */
+html.calm:not(.kids) .gridbar .chip.onoff::after { content: none; }
+html.calm:not(.kids) .gridbar .chip.onoff.on:not(:hover):not(:focus-visible) { color: var(--aqua); font-weight: 600; }
+/* 8E: what this computer can run sits quietly under the rows */
+.gpower { padding-top: 8px; }
+.gpower p { font-size: var(--fs-2); }
+/* 8F: Scores: one line when nobody has played */
+.gscore small.none { color: var(--ink2); font-weight: 400; }
+/* 8G: the small heading over a game's name and the step numbers use the page's own greys and aqua, not the old blue */
+html.calm:not(.kids) .tp .tp-kick { color: var(--ink2); }
+html.calm:not(.kids) .bg-step > b { color: var(--aqua); font-weight: 500; }
+html.calm:not(.kids) .bg-board .you { color: var(--aqua); }
+.gridbar .search-in#cq { flex: 0 1 340px; min-width: 200px; }
+.tp .tp-kick { max-width: none; white-space: nowrap; }
+/* 8H: the puzzles: gold reads on dark only, and the 60-second blitz fills a computer's window better */
+.bg-mode:hover em, .bg-mode:focus-visible em { color: inherit; }
+@media (min-width: 901px) and (min-height: 700px) { .bg-blitz { min-height: 320px; } .bg-blitz img { width: 200px; } .bg-blitz b { font-size: var(--fs-6); font-weight: 600; } }

@@ -1835,7 +1835,7 @@ B.tabsFor = (hash) => {
     if (on >= 0) return { page, on };
   }
   if (/^#\/books(\?|$)/.test(hash)) return { page: "books", on: 0 };
-  if (/^#\/console\//.test(hash)) return { page: "games", on: 1 };
+  if (/^#\/console\//.test(hash)) return { page: "games", on: B.PAGE_TABS.games.findIndex(([l]) => l === "Consoles") };
   if (/^#\/games(\?|$)/.test(hash)) return { page: "games", on: 0 };
   if (/^#\/grid\/(movies|shows)\?(.*&)?anime=only/.test(hash)) return { page: "anime", on: /movies/.test(hash) ? 2 : 1 };
   if (/^#\/browse\/anime/.test(hash)) return { page: "anime", on: 3 };

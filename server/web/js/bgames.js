@@ -143,7 +143,7 @@
     const card = ([board, title, key]) => {
       const top = ((server && server.board[board]) || []).slice().sort((a, b) => b.score - a.score).slice(0, 5);
       const mine = B.bgBest(board);
-      return `<a class="gscore" href="#/bgame/${key}"><b>${esc(title)}</b>${top.length ? `<ol>${top.map((e) => `<li><span>${esc(e.name.toUpperCase())}</span><span>${e.score.toLocaleString()}</span></li>`).join("")}</ol>` : `<span class="dim">No scores yet</span>`}<small>${mine ? `Your best ${mine.toLocaleString()}` : "You haven't played yet"}</small></a>`;
+      return `<a class="gscore" href="#/bgame/${key}"><b>${esc(title)}</b>${top.length ? `<ol>${top.map((e) => `<li><span>${esc(e.name.toUpperCase())}</span><span>${e.score.toLocaleString()}</span></li>`).join("")}</ol>` : ""}<small${mine ? "" : ` class="none"`}>${mine ? `Your best ${mine.toLocaleString()}` : top.length ? "You haven't played yet" : "No scores yet. Be the first!"}</small></a>`;
     };
     return `<section class="rowx"><h3>Leaderboards · all time</h3><div class="gscores">${games.map(card).join("")}</div></section>`;
   };
@@ -153,9 +153,11 @@
     const key = m[1];
     if (key === "EMBER") {
       B.titlePage({
-        title: "Ember Road", color: DOORS.games.color, cover: { url: art({ key: "EMBER" }), ratio: 2 / 3 },
-        info: ["Adventure", "1 player"],
+        title: "Ember Road", color: DOORS.games.color, rows: true, kicker: "Glowfin adventure", cover: { url: art({ key: "EMBER" }), ratio: 2 / 3 },
+        info: ["Adventure", "1 player", "One chapter at a time"],
+        status: "Plays on the TV · your Android phone is the controller",
         buttons: [{ label: "Play on the TV", icon: "tv", off: "Ember Road plays on the TV, with your Android phone as the controller. Open Games on the TV to play it." }],
+        aboutStory: "Carry a dragon egg across a wild land. Walk the road, make choices and keep the fire going.",
         story: "Glowfin's own adventure game: walk the road, make choices and keep the fire going. It plays on the TV, with your phone in your hand.",
       });
       return;
@@ -189,11 +191,11 @@
       cover: { url: art(g), ratio: 2 / 3 },
       info: [table ? g.group : party ? "Party" : "Movie puzzle", party ? "Needs phones · 3 to 8 players" : table ? g.players : "1 player", g.minutes || "", best ? `Your best ${best.toLocaleString()}` : ""],
       story: g.about || g.short,
-      status: party ? "Plays on the TV · everyone answers on their Android phone" : table ? (g.versus ? "Works with: Mouse · Keyboard · Touch · Play Glowfin or a friend" : "Works with: Mouse · Keyboard · Touch") : "Works with: Mouse · Keyboard · Touch",
+      status: party ? "Plays on the TV · everyone answers on their Android phone" : (B.touchScreen() ? "" : "Works with: Mouse · Keyboard · Touch") + (table && g.versus ? (B.touchScreen() ? "" : " · ") + "Play Glowfin or a friend" : ""),
       buttons: [
         party
           ? { label: "Host on the TV", icon: "tv", off: "Party games run on the TV, and everyone answers on their own Android phone. Start it from Games on the TV." }
-          : { label: best ? "Play again" : "Play", icon: "play", href: `#/playb/${g.key}`, note: table ? "Click to pick, or use the arrow keys and Enter. Esc opens the menu." : "Click an answer, or use the arrow keys and Enter. Number keys pick a choice too." },
+          : { label: best ? "Play again" : "Play", icon: "play", href: `#/playb/${g.key}`, note: B.touchScreen() ? "" : table ? "Click to pick, or use the arrow keys and Enter. Esc opens the menu." : "Click an answer, or use the arrow keys and Enter. Number keys pick a choice too." },
         g.board ? { label: "Leaderboard", icon: "chart", onClick: () => { const r = $("#tpBoard"); if (r) r.scrollIntoView({ behavior: "smooth", block: "center" }); } } : null,
       ].filter(Boolean),
       tabs: [
@@ -230,7 +232,13 @@
     const ctx = {
       game: g, stage, nav, kids: kids(),
       alive: () => B.alive(nav),
-      setScore: (html) => { const s = $("#bgScore"); if (s) s.innerHTML = html; },
+      // Table games keep their Menu button at the end of the top bar, so the board gets the room
+      setMenu: (open) => {
+        const s = $("#bgScore");
+        if (!s) return;
+        if (!s.firstChild) s.innerHTML = `<button class="btn small" id="bgMenu">Menu</button>`;
+        s.firstChild.onclick = open;
+      },
       best: () => B.bgBest(g.board),
       submit: (score) => B.bgSubmit(g.board, score),
       quit,

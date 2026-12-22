@@ -332,8 +332,8 @@ const QA = [
   ["Can I install it like an app?", "Yes. Settings > Install Glowfin. It gets its own window and icon in the dock or Start menu."],
   ["Can I put Glowfin on a Fire TV stick?", "Older Fire TV sticks, Fire TV Cubes and TVs with Fire TV built in work (their About page says Fire OS). The newest sticks run Vega OS, which can't install Glowfin: that's the Fire TV Stick 4K Select (2025), the Fire TV Stick HD (2026) and newer. Check in Settings › My Fire TV › About before you try. Google TV devices always work."],
   ["How do I add someone to Who's watching here?", "Press “Add someone” under the pictures on Who's watching and sign in with their name and password, or with a code from a TV or phone."],
-  ["Where are the Glowfin games?", "The Glowfin games (puzzles, party games, Ember Road) are on the TV and phone app. The browser has live channels and console games."],
-  ["Do my lists and progress follow me?", "Yes. My List, what you've watched, where you stopped, and your favourite channels are saved on Tower, so they're the same on the TV, phone and here."],
+  ["Where are the Glowfin games?", "In Games. The movie puzzles, board games, card games and console games all play right here. Party games and Ember Road play on the TV, with your Android phone as the controller."],
+  ["Do my lists and progress follow me?", "Yes. My List, what you've watched, where you stopped, and your favourite channels and games are saved on Tower, so they're the same on the TV, phone and here."],
   ["How do I skip intros by themselves?", "Settings > Watching > Skip intros and credits by themselves. Or open the player's Audio and subtitles panel and pick Always skip the intro for that show."],
   ["Keyboard keys in the player?", "Space pauses, the left and right arrows jump 10 seconds, up and down change the sound, F is full screen, M mutes, S turns subtitles on and off, Enter skips the intro, N is the next episode, Esc goes back. Press ? in the player to see them all."],
 ];
