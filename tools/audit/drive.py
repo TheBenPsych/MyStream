@@ -133,6 +133,11 @@ def find(root, pattern):
     return None
 
 
+def find_all(root, pattern):
+    rx = re.compile(pattern, re.I)
+    return [n for n in nodes(root) if rx.search(n.get("text") or "") or rx.search(n.get("content-desc") or "")]
+
+
 def center(n):
     a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
     return (a + c) // 2, (b + d) // 2
@@ -1168,8 +1173,8 @@ def tv_focus_down_to(pattern, presses=30, right_of=None):
     for _ in range(presses):
         root = dump(dismiss=False)
         f = focused_node(root)
-        label = find(root, pattern)
-        if f is not None and label is not None and contains(f, label):
+        # The same words can stand on a filter, a row name and a cover: any of them inside the lit thing counts
+        if f is not None and any(contains(f, label) for label in find_all(root, pattern)):
             key("DPAD_CENTER", wait=1.5)
             return True
         if right_of and f is not None:
@@ -1228,7 +1233,7 @@ def ember_road():
             REPORT["problems"].append({"type": "Ember Road tile missing"})
             return
         for _ in range(2):
-            hits = [x for x in nodes(dump()) if re.search(r"^Ember Road$", x.get("text") or "")]
+            hits = find_all(dump(), r"^Ember Road$")
             if hits:
                 tap(max(hits, key=lambda x: bounds(x)[1]))
             if wait_for(r"New journey|Continue the journey", 8) is not None:
