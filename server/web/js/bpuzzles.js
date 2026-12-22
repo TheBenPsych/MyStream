@@ -74,9 +74,9 @@
   };
   // The scoreboard bar (Ben's pick: the new game look): the game's colour square and name, then round, points
   // and best as chips, and dots for guesses left when the game has them
-  const chips = (line) => line.split("·").map((x) => x.trim()).filter(Boolean).map((x) => `<i class="${/best/i.test(x) ? "best" : ""}">${esc(x)}</i>`).join("");
+  const chips = (line) => line.split("·").map((x) => x.trim()).filter((x) => x && !/best 0$/i.test(x)).map((x) => `<i class="${/best/i.test(x) ? "best" : ""}">${esc(x)}</i>`).join("");
   const dots = (left, of) => `<i class="gs">Guesses ${Array.from({ length: of }, (_, k) => `<u class="${k < left ? "on" : ""}"></u>`).join("")}</i>`;
-  const head = (title, line, guesses) => `<div class="bgq-head"><s></s><b>${esc(title)}</b><span id="bgLine">${chips(line)}${guesses ? `<em id="bgGs">${dots(guesses[0], guesses[1])}</em>` : ""}</span></div>`;
+  const head = (title, line, guesses) => `<div class="bgq-head" aria-label="${esc(title)}"><span id="bgLine">${chips(line)}${guesses ? `<em id="bgGs">${dots(guesses[0], guesses[1])}</em>` : ""}</span></div>`;
   /** Points a run earned, for the end screen's "Your run" posters */
   const runPick = (t, badge) => ({ t, badge });
   /** Choice buttons; number keys pick them too. Returns a function that turns them off. */

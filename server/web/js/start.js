@@ -476,8 +476,8 @@ const homeNotices = async (c, ready) => {
 // big tiles for My watching, Settings, Server, Lobby, Help and Report a problem. Requests isn't listed: it has
 // its own spot on the rail and in More. [where, icon, name, short line]
 B.profileItems = () => [
-  ["#/mine", "chart", "My watching", "Your hours, top shows and streaks"],
-  ["#/settings", "gear", "Settings", "Picture, sound, subtitles, Home rows"],
+  ["#/mine", "chart", "My watching", "Your hours, top shows and history"],
+  ["#/settings", "gear", "Settings", "Subtitles, sound, theme, text size"],
   B.offline && B.offline.can() ? ["#/downloads", "dl", "Downloads", "Watch on this computer with no connection"] : null,
   B.me && B.me.admin ? ["#/server", "server", "Server", "Who's watching and how Tower is doing"] : null,
   B.lobby && B.lobby.allowed() ? ["#/lobby", "tv", "Lobby: watch together", "Start or join a room"] : null,
@@ -524,13 +524,11 @@ B.route(/^\/me$/, async (m, nav) => {
     B.profileGo(b.dataset.go);
   });
   if (B.meByKeys) { B.meByKeys = false; const first = $(".me-tile", page); if (first) first.focus({ preventScroll: true }); }
-  // The month in one line (Idea Box 31): time watched, plus films and shows finished when Tower knows them
-  B.watchTime().then((w) => {
+  // The month in one line (Idea Box 31), the same numbers My watching shows
+  B.watched("month").then((w) => {
     const el = $("#meWt"); if (!el || !B.alive(nav)) return;
-    const bits = [`This month: ${B.hm(w.month)} watched`];
-    if (w.showsFinished) bits.push(`${w.showsFinished} show${w.showsFinished === 1 ? "" : "s"} finished`);
-    if (w.films) bits.push(`${w.films} film${w.films === 1 ? "" : "s"}`);
-    el.textContent = bits.join(" · ");
+    const n = (x, word) => (x.n ? `${x.n} ${word}${x.n === 1 ? "" : "s"}` : "");
+    el.textContent = w.secs < 60 ? "Nothing watched yet this month" : ["This month: " + B.hm(w.secs), n(w.films, "movie"), n(w.episodes, "episode")].filter(Boolean).join(" · ");
   }).catch(() => {});
 });
 

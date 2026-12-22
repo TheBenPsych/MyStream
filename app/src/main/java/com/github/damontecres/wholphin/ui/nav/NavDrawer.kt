@@ -565,7 +565,7 @@ fun NavDrawer(
                 ProfileMenuItem(
                     icon = com.github.damontecres.wholphin.ui.components.BenflixIcon.STATS,
                     title = "My watching",
-                    line = "Your hours, top shows and streaks",
+                    line = "Your hours, top shows and history",
                     onClick = { go(Destination.MyBenflix) },
                 ),
             )

@@ -491,8 +491,8 @@ fun TablePlayPage(
     Box(
         modifier
             .fillMaxSize()
-            // DT15: the calm black page like the rest of Games (the old night blue on other themes)
-            .background(if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) Color.Black else Color(0xFF0B0D1A)),
+            // DT15: the plain page like the rest of Games (charcoal on the calm look)
+            .background(BenflixColors.PlainPage),
     ) {
         val s = seats
         if (s == null) {

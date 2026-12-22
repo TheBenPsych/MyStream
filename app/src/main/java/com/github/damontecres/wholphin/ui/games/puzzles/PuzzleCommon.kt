@@ -57,6 +57,7 @@ import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.games.FitScreen
 import com.github.damontecres.wholphin.ui.nav.Destination
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixRed
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -74,7 +75,7 @@ import javax.inject.Singleton
 
 val PuzzleGreen = Color(0xFF46D37A)
 val PuzzleGold = Color(0xFFFFC94D)
-val PuzzleBg = Color(0xFF0B0C10)
+val PuzzleBg get() = BenflixColors.PlainPage
 val PuzzlePanel = Color(0xFF1C1C1F)
 val PuzzleAqua get() = Glowfin.Aqua
 private val BarFill get() = Glowfin.Raise
@@ -344,8 +345,8 @@ fun ChoiceGrid(
                             ButtonDefaults.colors(
                                 containerColor = if (isRight) Color(0xFF2E8B57) else BarFill,
                                 contentColor = Color.White,
-                                focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                                focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
+                                focusedContainerColor = BenflixColors.FocusFill,
+                                focusedContentColor = BenflixColors.OnFocusFill,
                                 disabledContainerColor = Color(0xFF161618),
                                 disabledContentColor = Color.White.copy(alpha = .3f),
                             ),

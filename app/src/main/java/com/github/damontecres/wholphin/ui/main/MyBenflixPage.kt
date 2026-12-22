@@ -332,22 +332,23 @@ fun MyBenflixPage(
             PreloadServerPage(isAdmin = (userDto?.policy?.isAdministrator == true) && !kids)
             // Approved redesign: My watching is only your own watching. Server lives in the profile menu,
             // and Parental controls, AniList and MyAnimeList live in Settings. Wrapped = December pop-up + this button.
-            if (!kids) {
+            // Watch history (Ben 2026-11-21): everything watched, newest first. Hold a poster to mark it not watched.
+            // Side by side (full check 9D, 2026-12-21): one line instead of two, so the first row starts higher.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 8.dp)) {
                 Button(
-                    onClick = { BenflixWrappedButton.press() },
-                    modifier = Modifier.padding(start = 8.dp),
+                    onClick = { viewModel.navigationManager.navigateTo(WatchHistoryPage) },
                     scale = ButtonDefaults.scale(focusedScale = 1f),
                 ) {
-                    Text("Your year so far")
+                    Text("Watch history")
                 }
-            }
-            // Watch history (Ben 2026-11-21): everything watched, newest first. Hold a poster to mark it not watched.
-            Button(
-                onClick = { viewModel.navigationManager.navigateTo(WatchHistoryPage) },
-                modifier = Modifier.padding(start = 8.dp),
-                scale = ButtonDefaults.scale(focusedScale = 1f),
-            ) {
-                Text("Watch history")
+                if (!kids) {
+                    Button(
+                        onClick = { BenflixWrappedButton.press() },
+                        scale = ButtonDefaults.scale(focusedScale = 1f),
+                    ) {
+                        Text("Your year so far")
+                    }
+                }
             }
             // Benflix: this month so far
             if (!KidsMode.isActive) {

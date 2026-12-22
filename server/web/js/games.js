@@ -131,17 +131,43 @@ const playableHere = (c) => B.webPlayable(c.slug);
 const slowNote = (slug) => (B.gameFit(slug) === "slow" ? `May be slow on this ${powerNow ? powerNow.kind : "computer"}` : "");
 const gameCard = (g, sub) => {
   B.items["g" + g.id] = g;
-  return `<a class="poster gm" href="#/game/${g.id}" data-id="g${g.id}" title="${esc(g.name)}"><div class="im" style="position:relative">${g.players >= 2 ? `<span class="pbadge" style="position:absolute;top:6px;left:6px;z-index:1;background:#fff;color:#000;font-size:12px;padding:2px 8px">${g.players}P</span>` : ""}${cover(g) ? `<img class="art" src="${cover(g)}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--games)"><span class="nt">${esc(g.name)}</span></div>`}</div><div class="cap"><span class="nm">${esc(g.name)}</span><small>${esc(sub || g.console || "")}</small></div></a>`;
+  return `<a class="poster gm" href="#/game/${g.id}" data-id="g${g.id}" title="${esc(g.name)}"><div class="im" style="position:relative">${g.players >= 2 ? `<span class="pbadge">${g.players}P</span>` : ""}${cover(g) ? `<i class="gbk" style="background-image:url('${cover(g)}')"></i><img class="art" src="${cover(g)}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--games)"><span class="nt">${esc(g.name)}</span></div>`}</div><div class="cap"><span class="nm">${esc(g.name)}</span><small>${esc(sub || g.console || "")}</small></div></a>`;
 };
 const favKey = () => "benflix.gamefavs." + B.me.id;
 const favs = () => loadJson(favKey(), []);
+// Hearts used to stay in the browser (or on the TV) they were pressed in. They now live on the person's profile, in the
+// same place the TV and phone app keep them ("benflix_gamefavs": the game numbers, "0" when there are none).
+// The first time, the hearts already in this browser are added to the ones on the profile.
+const FAV_PREF = "benflix_gamefavs";
+const favList = (v) => String(v || "").split(",").map((x) => +x).filter((x) => x > 0);
+const favWords = (l) => l.join(",") || "0";
+let favSaving = 0; // hearts on their way to the profile
+const favJoined = () => favKey() + ".joined";
+const syncFavs = () => (B.me.kids ? Promise.resolve() : B.cached("game-favs-" + B.me.id, 60000, async () => {
+  const before = JSON.stringify(favs());
+  const c = ((await B.prefs()) || {}).CustomPrefs || {};
+  const saved = favList(c[FAV_PREF]);
+  const joined = loadJson(favJoined(), false) && c[FAV_PREF] != null;
+  const all = joined ? saved : [...new Set([...saved, ...favs()])];
+  if (favWords(all) !== favWords(saved)) await B.savePrefs((p) => { p[FAV_PREF] = favWords([...new Set([...favList(p[FAV_PREF]), ...all])]); });
+  // A heart pressed while this was on its way wins
+  if (JSON.stringify(favs()) === before && !favSaving) store(favKey(), JSON.stringify(all));
+  store(favJoined(), "true");
+  return true;
+})).catch((e) => console.warn("Couldn't read the game hearts", e));
+const saveFav = (id, on) => {
+  if (B.me.kids) return;
+  favSaving++;
+  B.savePrefs((p) => { const l = favList(p[FAV_PREF]).filter((x) => x !== id); if (on) l.unshift(id); p[FAV_PREF] = favWords(l); })
+    .catch((e) => { console.warn("Couldn't save the heart", e); store(favJoined(), "false"); }).finally(() => { favSaving--; });
+};
 
 // Glowfin G1 (Ben's pick, Nov 2026): the same word tabs as Movies and Music: For you | Consoles | Movie games |
 // Party | Scores. For you = the top area (the game you're on and what it works with), then Continue playing,
 // Movie puzzles, Favourites and Arcade. Each other tab holds one kind of game.
 const GAME_PLACES = ["home", "ember", "movie", "consoles", "party", "table", "scores"];
 const worksWith = (remote) => `<span class="gw-chips">${[remote ? "Remote" : "", "Controller", "Phone"].filter(Boolean).map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>`;
-const describeGame = (g, kick) => `<div class="kick">${esc(kick || [g.console, g.year || ""].filter(Boolean).join(" · "))}</div><div class="t">${esc(g.name)}</div><div class="ov">Plays in your browser. Use the keyboard or plug in a controller.</div>${worksWith(false)}`;
+const describeGame = (g, kick) => `<div class="kick">${esc(kick || [g.console, g.year || ""].filter(Boolean).join(" · "))}</div><div class="t">${esc(g.name)}</div><div class="ov">Plays in your browser. Use the keyboard or a controller.</div>${worksWith(false)}`;
 
 // Under the console tiles: what this computer is, and which consoles were left out for being too much for it
 const powerLine = (consoles) => {
@@ -163,7 +189,7 @@ const setGameCover = (src) => {
   art.classList.remove("on");
   const probe = new Image();
   probe.onload = () => {
-    if (art.dataset.src !== src) return;
+    if (art.dataset.src !== src || !art.isConnected) return;
     art.style.aspectRatio = probe.naturalWidth && probe.naturalHeight ? Math.min(1.5, Math.max(0.5, probe.naturalWidth / probe.naturalHeight)) : "";
     art.style.backgroundImage = `url('${src.replace(/'/g, "%27")}')`;
     requestAnimationFrame(() => art.classList.add("on"));
@@ -181,7 +207,8 @@ const wireGameCover = () => {
   };
   B.page().addEventListener("mouseover", point);
   B.page().addEventListener("focusin", point);
-  B.onLeave(() => { B.page().removeEventListener("mouseover", point); B.page().removeEventListener("focusin", point); });
+  // The wait stops with the page: a cover you had just passed used to turn up on the next tab
+  B.onLeave(() => { clearTimeout(timer); B.page().removeEventListener("mouseover", point); B.page().removeEventListener("focusin", point); });
 };
 
 B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
@@ -207,12 +234,12 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
       rows.innerHTML = place === "scores" ? await B.bgScores() : await B.bgRows(place === "movie" ? ["puzzles"] : place === "table" ? ["table"] : ["party"]);
     } catch (e) { rows.innerHTML = `<div class="wrap empty">${esc(B.say(e))}</div>`; }
     if (place === "party") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Party games run on the TV. Everyone opens Glowfin on their Android phone, goes to Games and presses Join a party, then answers on the phone. 3 to 8 players.</p></div>`);
-    if (place === "table") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Table games play right here with the mouse, keyboard or touch. Pass the device to a friend, or play against Glowfin. Card games for phones are coming next.</p></div>`);
+    if (place === "table") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Every table game plays right here. Pass the ${powerNow ? powerNow.kind : powerKind()} to a friend, or play against Glowfin. On the TV app, friends can join a card game with their phones.</p></div>`);
     if (B.bgWire) B.bgWire(rows, null);
     return;
   }
   let data, recent;
-  try { [data, recent] = await Promise.all([B.gamesList(), B.call("GET", "api/saves/recent").catch(() => ({ games: [] })), B.power()]); }
+  try { [data, recent] = await Promise.all([B.gamesList(), B.call("GET", "api/saves/recent").catch(() => ({ games: [] })), B.power(), syncFavs()]); }
   catch (e) {
     if (!B.alive(nav)) return;
     // For you still has Glowfin's own games when the console games can't load
@@ -250,11 +277,11 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     const arcade = consoles.filter((c) => EJS_CORES[c.slug] === "arcade").flatMap((c) => c.games);
     rows.innerHTML = [
       `<section class="rowx"><h3>Consoles</h3><div class="tiles2">${consoles.map((c) => `<a class="tile2" href="#/console/${enc(c.slug)}" style="flex-direction:column;align-items:flex-start;justify-content:flex-end"><span class="tname">${esc(c.name)}</span><small class="dim" style="font-size:14px;font-weight:600">${c.games.length} games${slowNote(c.slug) ? " · may be slow" : ""}</small></a>`).join("") || '<div class="empty">No consoles that play in a browser yet.</div>'}</div></section>`,
-      powerLine(data.consoles),
-      all.length > 1 ? `<div class="wrap"><button class="btn" id="gSpin" style="white-space:normal;max-width:100%">${I("pad")} ${B.isCalm() ? "Surprise me" : "Game roulette"} <span class="dim" style="font-weight:500">· ${B.isCalm() ? "a random game to play" : "spin for a random game"}</span></button></div>` : "",
       // Idea Box 25: the best-loved games two or more can play at once
       B.row("Games for two", all.filter((g) => g.players >= 2).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20).map((g) => gameCard(g))),
       B.row("Arcade machines", arcade.slice(0, 30).map((g) => gameCard(g))),
+      all.length > 1 ? `<div class="wrap"><button class="btn" id="gSpin" style="white-space:normal;max-width:100%">${I("pad")} ${B.isCalm() ? "Surprise me" : "Game roulette"} <span class="dim" style="font-weight:500">· ${B.isCalm() ? "a random game to play" : "spin for a random game"}</span></button></div>` : "",
+      powerLine(data.consoles),
     ].join("");
     if ($("#gSpin")) $("#gSpin").onclick = () => B.gameRoulette(all);
     // Checking again measures this computer afresh (after closing other programs, or on a new computer)
@@ -275,19 +302,21 @@ B.route(/^\/console\/([^?]+)/, async (m, nav) => {
   if (!c) return B.go("#/games");
   const games = c.games.map((g) => Object.assign({ console: c.name, slug }, g));
   B.page().innerHTML = B.top("Games", DOORS.games.color) + `<div class="wrap" style="padding-bottom:0"><div class="h1">${esc(c.name)}</div>${slowNote(slug) ? `<p class="dim" style="margin:6px 0 0">${esc(slowNote(slug))}. Closing other programs can help.</p>` : ""}</div>
-    <div class="gridbar" style="--accent:${DOORS.games.color}"><input class="search-in" id="cq" placeholder="Search ${esc(c.name)}">${games.some((g) => g.players >= 2) ? `<button class="chip" id="cTwo">2 players</button>` : ""}</div><div class="grid-wrap"><div class="grid-body" id="cg"></div></div>`;
+    <div class="gridbar" style="--accent:${DOORS.games.color}"><input class="search-in" id="cq" placeholder="Search ${esc(c.name)}">${games.some((g) => g.players >= 2) ? `<button class="chip onoff" id="cTwo" aria-pressed="false">2 players</button>` : ""}</div><div class="grid-wrap"><div class="grid-body" id="cg"></div></div>`;
   B.wireTop();
+  // Letters only help when there are pages of games; with a few dozen they left one or two covers on each line
+  const letters = games.length > 80;
   const draw = (t) => {
     let html = "", last = null;
     games.filter((g) => (!t || g.name.toLowerCase().includes(t)) && (!twoOnly || g.players >= 2)).forEach((g) => {
-      const h = /[a-z]/i.test(g.name[0]) ? g.name[0].toUpperCase() : "#";
-      if (h !== last) { html += (last ? "</div>" : "") + `<div class="grid-head">${h}</div><div class="grid">`; last = h; }
+      const h = !letters ? "all" : /[a-z]/i.test(g.name[0]) ? g.name[0].toUpperCase() : "#";
+      if (h !== last) { html += (last ? "</div>" : "") + (letters ? `<div class="grid-head">${h}</div>` : "") + `<div class="grid">`; last = h; }
       html += gameCard(g, g.year || "");
     });
     $("#cg").innerHTML = html ? html + "</div>" : `<div class="empty">No games match that.</div>`;
   };
   let twoOnly = false;
-  if ($("#cTwo")) $("#cTwo").onclick = (e) => { twoOnly = !twoOnly; e.currentTarget.classList.toggle("on", twoOnly); draw($("#cq").value.toLowerCase()); };
+  if ($("#cTwo")) $("#cTwo").onclick = (e) => { twoOnly = !twoOnly; e.currentTarget.classList.toggle("on", twoOnly); e.currentTarget.setAttribute("aria-pressed", twoOnly); draw($("#cq").value.toLowerCase()); };
   $("#cq").oninput = (e) => { $("#cBest") && ($("#cBest").hidden = !!e.target.value); draw(e.target.value.toLowerCase()); };
   draw("");
   // "Best on <console>": the 10 best-loved games, from RomM's ratings (only when at least 5 are rated)
@@ -325,7 +354,7 @@ B.gameRoulette = (all) => {
 // ---------- a game's own page ----------
 B.route(/^\/game\/(\d+)/, async (m, nav) => {
   const id = +m[1];
-  const [data, info, saves] = await Promise.all([B.gamesList(), B.call("GET", `api/info/${id}`).catch(() => ({})), B.call("GET", `api/save/${id}`).catch(() => ({})), B.power()]);
+  const [data, info, saves] = await Promise.all([B.gamesList(), B.call("GET", `api/info/${id}`).catch(() => ({})), B.call("GET", `api/save/${id}`).catch(() => ({})), B.power(), syncFavs()]);
   if (!B.alive(nav)) return;
   let g = null, c = null;
   data.consoles.forEach((x) => { const f = x.games.find((y) => y.id === id); if (f) { g = f; c = x; } });
@@ -349,14 +378,15 @@ B.route(/^\/game\/(\d+)/, async (m, nav) => {
     info: [info.year || g.year || "", genres.slice(0, 2).join(", "), info.players ? `${info.players} player${info.players > 1 ? "s" : ""}` : "1 player"],
     story: info.summary || "",
     aboutStory: info.summary || "",
-    status: "Works with: Keyboard · Controller" + (ok && fit === "slow" ? ` · May be slow on this ${kindWord}` : ok && fit === "no" ? ` · Too much for this ${kindWord}, it will stutter` : ""),
+    status: (B.touchScreen() ? "Works with: Touch · Controller" : "Works with: Keyboard · Controller") + (ok && fit === "slow" ? ` · May be slow on this ${kindWord}` : ok && fit === "no" ? ` · Too much for this ${kindWord}, it will stutter` : ""),
     buttons: [
-      { label: kept ? "Keep playing" : "Play", icon: "play", href: ok ? `#/playgame/${id}` : "", off: ok ? "" : "This console doesn't play in a browser. Play it on the TV or phone.", note: "Arrow keys move. Z and X are the main buttons, Enter is Start. A controller works too." },
+      { label: kept ? "Keep playing" : "Play", icon: "play", href: ok ? `#/playgame/${id}` : "", off: ok ? "" : "This console doesn't play in a browser. Play it on the TV or phone.", note: B.touchScreen() ? "The buttons show on the screen. A controller works too." : "Arrow keys move. Z and X are the main buttons, Enter is Start. A controller works too." },
       kept ? { label: "Saves", icon: "list", onClick: () => { const r = $("#tpSaves"); if (r) r.scrollIntoView({ behavior: "smooth", block: "center" }); } } : null,
       { id: "gFav", label: isFav ? "Favourite" : "Add to favourites", icon: isFav ? "check" : "heart", onClick: (e, el) => {
         const l = favs(), i = l.indexOf(id);
         i >= 0 ? l.splice(i, 1) : l.unshift(id);
         store(favKey(), JSON.stringify(l));
+        saveFav(id, i < 0);
         el.innerHTML = `${I(i >= 0 ? "heart" : "check")} <span>${i >= 0 ? "Add to favourites" : "Favourite"}</span>`;
       } },
       { label: "More", icon: "more", onClick: () => B.tpMore(g.name, [

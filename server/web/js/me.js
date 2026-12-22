@@ -2,95 +2,143 @@
    list on the left, page on the right; choices pop out beside the row; saves straight away. */
 "use strict";
 
+// What this screen is called in a sentence: "on this phone"
+const HERE = () => (B.phoneLayout() && B.touchScreen() ? "phone" : B.touchScreen() ? "tablet" : "computer");
+
 // ---------- My watching ----------
+// Full check 9D (Ben 2026-12-21): the big number and the bar agree now. Glowfin counts real playing time, and things
+// watched before it started counting add their own length (the same sum the TV and phone app make).
+B.watched = async (range, fields) => {
+  const u = B.uid(), now = new Date();
+  const from = range === "year" ? new Date(now.getFullYear(), 0, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
+  const [wt, played] = await Promise.all([
+    B.watchTime().catch(() => ({ month: 0, byMonth: {}, since: null })),
+    B.get(`/Items?userId=${u}&IncludeItemTypes=Movie,Episode&Recursive=true&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=400&EnableTotalRecordCount=false&Fields=${fields || "SeriesId"}`).then((r) => r.Items || []),
+  ]);
+  const at = (x) => (x.UserData && x.UserData.LastPlayedDate ? Date.parse(x.UserData.LastPlayedDate) : 0);
+  const length = (x) => (x.RunTimeTicks || 0) / B.TICKS;
+  const items = played.filter((x) => at(x) >= from.getTime());
+  const counted = range === "year" ? Object.entries(wt.byMonth).filter(([k]) => k.startsWith(String(now.getFullYear()))).reduce((n, [, v]) => n + v, 0) : wt.month;
+  const before = items.filter((x) => !wt.since || at(x) < wt.since).reduce((n, x) => n + length(x), 0);
+  const split = (type) => { const l = items.filter((x) => x.Type === type); return { n: l.length, secs: l.reduce((a, x) => a + length(x), 0) }; };
+  return { secs: counted + before, items, played, films: split("Movie"), episodes: split("Episode") };
+};
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 B.route(/^\/mine/, async (m, nav) => {
-  const range = B.q("range") || "month";
+  const range = B.q("range") === "year" ? "year" : "month";
   B.page().innerHTML = B.top("My watching", null) + `<div class="wrap" id="mw">${B.spinner("rows")}</div>`;
   B.wireTop();
   const u = B.uid();
-  const since = range === "month" ? new Date(new Date().getFullYear(), new Date().getMonth(), 1) : new Date(new Date().getFullYear(), 0, 1);
-  const [wt, played, liked] = await Promise.all([
-    B.watchTime().catch(() => ({ month: 0, byMonth: {} })),
-    B.get(`/Items?userId=${u}&IncludeItemTypes=Movie,Episode&Recursive=true&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=400&Fields=Genres,RunTimeTicks,SeriesName,SeriesId`).then((r) => r.Items || []).catch(() => []),
+  const [w, liked] = await Promise.all([
+    B.watched(range, "Genres,SeriesName,SeriesId").catch(() => null),
     B.get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series&Recursive=true&Filters=Likes&Limit=30&Fields=${B.FIELDS}`).then((r) => B.keep(r.Items || [])).catch(() => []),
   ]);
   if (!B.alive(nav)) return;
-  const inRange = played.filter((x) => x.UserData && x.UserData.LastPlayedDate && new Date(x.UserData.LastPlayedDate) >= since);
-  const secs = range === "month" ? wt.month : Object.entries(wt.byMonth).filter(([k]) => k.startsWith(String(new Date().getFullYear()))).reduce((a, [, v]) => a + v, 0);
-  const movieSecs = inRange.filter((x) => x.Type === "Movie").reduce((a, x) => a + (x.RunTimeTicks || 0) / B.TICKS, 0);
-  const showSecs = inRange.filter((x) => x.Type === "Episode").reduce((a, x) => a + (x.RunTimeTicks || 0) / B.TICKS, 0);
-  const sum = movieSecs + showSecs || 1;
-  const count = {}; inRange.filter((x) => x.SeriesName).forEach((x) => { count[x.SeriesName] = (count[x.SeriesName] || 0) + 1; });
-  const most = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-  const g = {}; inRange.forEach((x) => (x.Genres || []).forEach((n) => { g[n] = (g[n] || 0) + 1; }));
-  const genre = Object.entries(g).sort((a, b) => b[1] - a[1])[0];
+  if (!w) { $("#mw").innerHTML = `<div class="note">Couldn't load what you've watched. Check the connection and open this page again.</div>`; return; }
+  const top = (list) => { const n = {}; list.forEach((k) => { n[k] = (n[k] || 0) + 1; }); return (Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [null])[0]; };
+  const most = top(w.items.filter((x) => x.SeriesId).map((x) => x.SeriesId));
   const seen = new Set(), lately = [];
-  played.forEach((x) => { const key = x.SeriesId || x.Id; if (!seen.has(key)) { seen.add(key); lately.push(x); } });
+  w.played.forEach((x) => { const key = x.SeriesId || x.Id; if (!seen.has(key)) { seen.add(key); lately.push(x); } });
   const latelyItems = lately.slice(0, 20);
-  const series = latelyItems.filter((x) => x.SeriesId).map((x) => x.SeriesId);
+  const series = [...new Set([most, ...latelyItems.map((x) => x.SeriesId)].filter(Boolean))];
   const sItems = series.length ? await B.get(`/Items?userId=${u}&Ids=${series.join(",")}&Fields=${B.FIELDS}`).then((r) => B.keep(r.Items || [])).catch(() => []) : [];
   const byId = {}; sItems.forEach((s) => { byId[s.Id] = s; });
   if (!B.alive(nav)) return;
-  $("#mw").innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:10px">
-      <div><div class="dim" style="font-weight:700">${range === "month" ? "This month" : "This year"}</div><h1 class="bigweek">${esc(B.hm(secs))}</h1></div>
+  // Episodes often have no genres of their own, so they count as their show's
+  const genre = top(w.items.flatMap((x) => ((x.Genres || []).length ? x.Genres : (byId[x.SeriesId] || {}).Genres || [])));
+  const mostName = most && ((byId[most] || {}).Name || (w.items.find((x) => x.SeriesId === most) || {}).SeriesName);
+  const sum = w.films.secs + w.episodes.secs;
+  const part = (cls, x, word) => (x.n ? `<span><i class="${cls}"></i>${plural(x.n, word)}</span>` : "");
+  $("#mw").innerHTML = `<div class="mw-head">
+      <div><div class="dim">${range === "month" ? "This month" : "This year"}</div><h1 class="bigweek">${w.secs < 60 ? "Nothing yet" : esc(B.hm(w.secs))}</h1></div>
       <div class="row"><a class="chip ${range === "month" ? "on" : ""}" href="#/mine?range=month">This month</a><a class="chip ${range === "year" ? "on" : ""}" href="#/mine?range=year">This year</a></div></div>
-    <div class="doorbar"><i style="width:${(movieSecs / sum) * 100}%;background:#FFB547"></i><i style="width:${(showSecs / sum) * 100}%;background:#7AA7FF"></i></div>
-    <div class="legend">${["movies", "shows", "live", "games"].map((k) => `<span><i style="background:${({ movies: "#FFB547", shows: "#7AA7FF", live: "#3DD6C6", games: "#FF6F91" })[k]}"></i>${DOORS[k].name}</span>`).join("")}</div>
-    <div class="tiles" style="margin-top:22px">
-      <div class="tile"><div class="k">Most watched</div><div class="v" style="font-size:20px">${esc(most ? most[0] : "–")}</div></div>
-      <div class="tile"><div class="k">Top genre</div><div class="v" style="font-size:20px">${esc(genre ? genre[0] : "–")}</div></div>
-      <div class="tile"><div class="k">Things watched</div><div class="v" style="font-size:20px">${inRange.length}</div></div>
-      <div class="tile"><div class="k">See your year</div><div class="v" style="font-size:20px">${new Date().getMonth() === 11 ? "Wrapped" : "In December"}</div></div>
-    </div>
-    <p class="dim" style="font-size:14px">Time counts every TV, phone and browser where you watch Glowfin.</p>
-    <p><a class="btn small" href="#/history">Watch history</a></p></div>
+    ${sum ? `<div class="doorbar">${w.films.secs ? `<i class="mw-f" style="flex:${w.films.secs}"></i>` : ""}${w.episodes.secs ? `<i class="mw-e" style="flex:${w.episodes.secs}"></i>` : ""}</div>
+    <div class="legend">${part("mw-f", w.films, "movie")}${part("mw-e", w.episodes, "episode")}</div>` : ""}
+    ${mostName || genre ? `<div class="tiles mw-tiles">
+      ${mostName ? `<a class="tile" href="#/show/${esc(most)}"><div class="k">Most watched</div><div class="v">${esc(mostName)}</div></a>` : ""}
+      ${genre ? `<div class="tile"><div class="k">Top genre</div><div class="v">${esc(genre)}</div></div>` : ""}
+    </div>` : ""}
+    <div class="mw-foot"><a class="btn small" href="#/history">Watch history</a><span class="dim">Counts every TV, phone and browser where you watch Glowfin.</span></div></div>
     <div class="rows">${B.row("Watched lately", latelyItems.map((x) => B.posterCard(byId[x.SeriesId] || x)))}${B.row("You liked", liked.map((x) => B.posterCard(x)))}</div>`;
 });
 
 // ---------- Watch history (2026-11-21): everything watched, newest first, with Remove (not for Kids) ----------
+// Full check 9E (Ben 2026-12-21): under a heading for each day, the whole line opens the title, Remove can be undone,
+// and older things load at the bottom instead of the list stopping at 300.
 B.route(/^\/history/, async (m, nav) => {
   B.page().innerHTML = B.top("Watch history", null) + `<div class="wrap" id="wh">${B.spinner("list")}</div>`;
   B.wireTop();
-  const u = B.uid();
-  const played = await B.get(`/Items?userId=${u}&IncludeItemTypes=Movie,Episode&Recursive=true&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=300&Fields=SeriesName,SeriesId,ParentIndexNumber,IndexNumber,ProductionYear&EnableUserData=true`).then((r) => B.keep(r.Items || [])).catch(() => null);
+  const u = B.uid(), STEP = 100;
+  let at = 0, lastDay = "";
+  const load = () => B.get(`/Items?userId=${u}&IncludeItemTypes=Movie,Episode&Recursive=true&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&StartIndex=${at}&Limit=${STEP}&EnableTotalRecordCount=false&Fields=SeriesName,SeriesId,ParentIndexNumber,IndexNumber,ProductionYear&EnableUserData=true`).then((r) => B.keep(r.Items || []));
+  const first = await load().catch(() => null);
   if (!B.alive(nav)) return;
   const box = $("#wh");
-  if (!played) { box.innerHTML = `<div class="note">Couldn't load your history. Check the connection and open this page again.</div>`; return; }
-  if (!played.length) { box.innerHTML = `<p class="dim">Nothing watched yet. Whatever you finish shows up here.</p>`; return; }
+  if (!first) { box.innerHTML = `<div class="note">Couldn't load your history. Check the connection and open this page again.</div>`; return; }
+  if (!first.length) { box.innerHTML = B.emptyPage("chart", "Nothing watched yet", "Whatever you finish shows up here.", `<a class="btn white" href="#/movies">Go to Movies</a>`); return; }
   const kids = !!B.me.kids;
+  const dayName = (d) => {
+    const today = new Date(), ago = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  };
   const line = (x) => {
     const ep = x.Type === "Episode";
-    const title = ep ? x.SeriesName || x.Name : x.Name;
-    const sub = [ep ? `S${x.ParentIndexNumber || 0} E${x.IndexNumber || 0} · ${x.Name}` : x.ProductionYear, x.UserData && x.UserData.LastPlayedDate ? "Watched " + B.when(x.UserData.LastPlayedDate) : ""].filter(Boolean).join(" · ");
-    return `<div class="item" data-h="${esc(x.Id)}"><div class="rqthumb" style="background-image:url('${B.poster(x, 200)}')"></div>
-      <div class="grow"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div>
-      <div class="acts"><a class="btn small" href="#/${ep ? `show/${esc(x.SeriesId)}?ep=${esc(x.Id)}` : `movie/${esc(x.Id)}`}">Open</a>${kids ? "" : `<button class="btn small" data-hx="${esc(x.Id)}">Remove</button>`}</div></div>`;
+    const when = x.UserData && x.UserData.LastPlayedDate ? new Date(x.UserData.LastPlayedDate) : null;
+    const day = when ? dayName(when) : "Some time ago";
+    const head = day === lastDay ? "" : `<h3 class="wh-day">${esc(day)}</h3>`;
+    lastDay = day;
+    return `${head}<div class="wh-row"><a class="wh-open" href="#/${ep ? `show/${esc(x.SeriesId)}?ep=${esc(x.Id)}` : `movie/${esc(x.Id)}`}">
+        <span class="wh-pic" style="background-image:url('${B.poster(x, 200)}')"></span>
+        <span class="wh-tx"><b>${esc(ep ? x.SeriesName || x.Name : x.Name)}</b><small>${esc(ep ? `S${x.ParentIndexNumber || 0} E${x.IndexNumber || 0} · ${x.Name}` : x.ProductionYear || "Movie")}</small></span>
+        ${when ? `<span class="wh-at">${esc(B.clock(when))}</span>` : ""}</a>${kids ? "" : `<button type="button" class="wh-x" data-hx="${esc(x.Id)}" data-at="${esc((x.UserData || {}).LastPlayedDate || "")}">Remove</button>`}</div>`;
   };
-  box.innerHTML = `<p class="dim" style="margin:6px 0 14px">${kids ? "Everything you've watched, newest first." : "Everything you've watched, newest first. Remove takes one off and marks it as not watched."}</p><div class="list">${played.map(line).join("")}</div>`;
+  const more = (n) => (n < STEP ? "" : `<button type="button" class="btn" id="whMore">Show older</button>`);
+  at = first.length;
+  box.innerHTML = `${kids ? "" : `<p class="dim wh-say">Remove takes one off and marks it as not watched.</p>`}<div id="whList">${first.map(line).join("")}</div><div id="whEnd">${more(first.length)}</div>`;
   box.onclick = (e) => {
+    if (e.target.closest("#whMore")) {
+      return void B.busy(e.target.closest("#whMore"), async () => {
+        const next = await load();
+        if (!B.alive(nav)) return "";
+        at += next.length;
+        $("#whList").insertAdjacentHTML("beforeend", next.map(line).join(""));
+        $("#whEnd").innerHTML = more(next.length);
+        return "";
+      });
+    }
     const b = e.target.closest("[data-hx]");
     if (!b) return;
+    const id = b.dataset.hx, row = b.closest(".wh-row"), undo = row.classList.contains("off");
     B.busy(b, async () => {
-      const id = b.dataset.hx;
-      await B.jf("DELETE", `/UserPlayedItems/${id}?userId=${u}`).catch(() => B.jf("DELETE", `/Users/${u}/PlayedItems/${id}`));
-      const row = b.closest(".item"); if (row) row.remove();
-      return "Taken off your history.";
+      if (undo) {
+        const when = b.dataset.at ? `&datePlayed=${enc(b.dataset.at)}` : "";
+        await B.jf("POST", `/UserPlayedItems/${id}?userId=${u}${when}`).catch(() => B.jf("POST", `/Users/${u}/PlayedItems/${id}${when.replace("&", "?")}`));
+      } else await B.jf("DELETE", `/UserPlayedItems/${id}?userId=${u}`).catch(() => B.jf("DELETE", `/Users/${u}/PlayedItems/${id}`));
+      at += undo ? 1 : -1; // the list on Tower is one longer or shorter now, so "Show older" goes on in the right place
+      row.classList.toggle("off", !undo);
+      b.textContent = undo ? "Remove" : "Undo";
+      return undo ? "Back in your history." : "Taken off. Press Undo to put it back.";
     });
   };
 });
 
 // ---------- Settings ----------
+// [line] = where these are kept, under the page's name; [hint] = what is inside, on the phone's list of groups
 const GROUPS = [
-  { id: "you", label: "You", icon: "user", line: "Follows you on every TV, phone and browser" },
-  { id: "watching", label: "Watching", icon: "play", line: "Follows you on every TV, phone and browser" },
-  { id: "picture", label: "Picture and sound", icon: "tv", line: "Only this browser" },
-  { id: "look", label: "Look", icon: "look", line: "Only this browser" },
-  { id: "family", label: "Family", icon: "people", line: "Follows you", adminOnly: true },
-  { id: "devices", label: "Phones and TVs", icon: "phone", line: "Sign in a TV or phone with a code" },
-  { id: "install", label: "Install Glowfin", icon: "dl", line: "Only this computer" },
-  { id: "help", label: "Help", icon: "help", line: "" },
-  { id: "behind", label: "Behind the scenes", icon: "gear", line: "Main profile only", adminOnly: true },
+  { id: "you", label: "You", icon: "user", line: "Follows you on every TV, phone and browser", hint: "Your picture and password" },
+  { id: "watching", label: "Watching", icon: "play", line: "", hint: "Subtitles, languages, next episode, skip intros" },
+  { id: "picture", label: "Picture and sound", icon: "tv", line: "Only in this browser", hint: "Video quality, music bars, fade between songs" },
+  { id: "look", label: "Look", icon: "look", line: "", hint: "Theme and text size" },
+  { id: "family", label: "Family", icon: "people", line: "", hint: "People, their limits, what Kids watched", adminOnly: true },
+  { id: "devices", label: "Phones and TVs", icon: "phone", line: "", hint: "Sign in a TV or phone with a code" },
+  { id: "install", label: "Install Glowfin", icon: "dl", line: "", hint: "Its own icon and window" },
+  { id: "help", label: "Help", icon: "help", line: "", hint: "How to use Glowfin and what's new" },
+  { id: "behind", label: "Behind the scenes", icon: "gear", line: "Main profile only", hint: "For fixing things", adminOnly: true },
 ];
+// Full check 9B (Ben 2026-12-21): a phone shows Settings and Help as a list first, and one page at a time after it,
+// like the phone app. The old line of tabs ran off the side, so the open one was often out of sight.
+const phoneList = (base, list) => `<div class="mo-list setlist">${list.map((x) => `<a class="mo-row" href="#/${base}/${x.id}">${B.I(x.icon)}<span><b>${esc(x.label)}</b>${x.hint ? `<small>${esc(x.hint)}</small>` : ""}</span>${B.I("right")}</a>`).join("")}</div>`;
+const setHead = (t) => `<h3 class="sethead">${esc(t)}</h3>`;
 // Glowfin (S1): the setting's name, its current choice in aqua on the right, and one explaining line while it's lit
 const setRow = (t, s, control, id) => `<div class="setrow" data-title="${esc(t)}" ${id ? `id="${id}"` : ""}><div class="grow"><div class="t">${esc(t)}</div>${s ? `<div class="s">${esc(s)}</div>` : ""}</div>${control}</div>`;
 // Choices open in the small list on the right (like the TV), and save straight away
@@ -102,48 +150,49 @@ const valBtn = (key, label) => `<button class="valbtn${label === "On" ? " on" : 
 B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   if (B.me.kids) return B.go("#/home");
   const groups = GROUPS.filter((g) => !g.adminOnly || B.me.admin);
-  const g = groups.find((x) => x.id === m[1]) || groups[0];
-  B.page().innerHTML = B.top("Settings", null, { solid: true }) + `<div class="split">
-    <nav><div class="splith">Settings</div><input class="field navsearch" id="setSearch" placeholder="Find a setting" autocomplete="off"><div class="find-hits" id="findHits"></div>${groups.map((x) => `<a href="#/settings/${x.id}" class="wi${x === g ? " on" : ""}${x.id === "behind" ? " admin" : ""}">${B.I(x.icon, "seti")}${esc(x.label)}</a>`).join("")}</nav>
-    <main><h2>${esc(g.label)}</h2>${g.line ? `<div class="group-line" style="margin-top:4px">${esc(g.line)}</div>` : ""}<div id="sp">${B.spinner()}</div></main></div>`;
+  const phone = B.phoneLayout();
+  const g = groups.find((x) => x.id === m[1]) || (phone ? { id: "", label: "" } : groups[0]);
+  const findBox = `<input class="field navsearch" id="setSearch" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off"><div class="find-hits" id="findHits"></div>`;
+  B.page().innerHTML = B.top(phone && g.id ? g.label : "Settings", null, { solid: true }) + (phone ? `<div class="setphone">${g.id ? `<h2>${esc(g.label)}</h2>${g.line ? `<div class="group-line">${esc(g.line)}</div>` : ""}<div id="sp">${B.spinner()}</div>` : `${findBox}${phoneList("settings", groups)}`}</div>` : `<div class="split">
+    <nav><div class="splith">Settings</div>${findBox}${groups.map((x) => `<a href="#/settings/${x.id}" class="wi${x === g ? " on" : ""}${x.id === "behind" ? " admin" : ""}">${B.I(x.icon, "seti")}${esc(x.label)}</a>`).join("")}</nav>
+    <main><h2>${esc(g.label)}</h2>${g.line ? `<div class="group-line" style="margin-top:4px">${esc(g.line)}</div>` : ""}<div id="sp">${B.spinner()}</div></main></div>`);
   B.wireTop();
   // Approved ss-family + ss-q-find: "Find a setting" lists matches as you type. For Ben it also finds Server tools.
+  // Full check 9C (Ben 2026-12-21): each match says which group it is in and lands on its own line, and Server tools
+  // come from the Server page's own list, so a new tool can always be found here too.
   const FIND = [
-    ["Subtitles", "subtitle captions", "#/settings/watching"], ["Audio language", "audio language dub", "#/settings/watching"],
-    ["Skip intros by themselves", "skip intro credits", "#/settings/watching"], ["Next episode by itself", "autoplay next episode", "#/settings/watching"],
-    ["Quality", "quality picture slow", "#/settings/picture"], ["Sounds", "sound volume notes music bars fade songs gapless", "#/settings/picture"],
-    ["Text size", "text size bigger zoom", "#/settings/look"], ["Password", "password", "#/settings/you"], ["Profile picture", "picture photo avatar", "#/settings/you"],
-    ["Sign in a TV or phone", "code quick connect sign in tv phone", "#/settings/devices"], ["Install Glowfin", "install app", "#/settings/install"],
-    ["Help and updates", "help update how", "#/settings/help"],
-  ].concat(B.me.admin ? [
-    ["People and their limits", "people family kids limits", "#/settings/family"], ["Reset this browser", "reset behind", "#/settings/behind"],
-    ["Server: Who's watching now", "watching streams stop", "#/server/watching/now"], ["Server: People and accounts", "users add person account", "#/server/people/people"],
-    ["Server: Library checkup", "checkup tidy unwatched biggest", "#/server/tools/tidy"], ["Server: Fix posters", "poster pictures art", "#/server/tools/posters"],
-    ["Server: Missing episodes", "missing episodes sonarr wanted specials", "#/server/tools/missing"], ["Server: Find copies", "find better copy missing episodes", "#/server/tools/find"], ["Server: Downloads", "download stuck sonarr radarr", "#/server/tools/downloads"],
-    ["Server: Messages", "message note send", "#/server/tools/messages"], ["Server: Glowfin versions", "versions update out of date", "#/server/tools/versions"],
-    ["Server: Track names", "track names audio subtitle labels", "#/server/tools/tracks"], ["Server: Setup command", "setup command tower helper terminal", "#/server/tools/setup"],
-    ["Server: Apps on Tower", "apps docker restart", "#/server/tools/apps"], ["Server: Jobs and restart", "jobs chores restart jellyfin tasks", "#/server/tools/chores"],
-    ["Server: Safety copy", "backup safety copy save", "#/server/tools/backup"], ["Server: Away check", "away outside internet remote lock certificate", "#/server/tools/away"],
-    ["Server: Live TV lists", "live tv channels guide", "#/server/tools/livetv"], ["Server: Book lists", "books nyt hardcover keys", "#/server/tools/booklists"],
-  ] : []);
-  const findHits = (t) => FIND.filter(([label, words]) => t.length > 1 && (label.toLowerCase().includes(t) || words.split(" ").some((w) => w.startsWith(t)))).slice(0, 8);
-  $("#setSearch").oninput = (e) => {
-    const t = e.target.value.trim().toLowerCase();
-    $("#findHits").innerHTML = findHits(t).map(([label, , hash]) => {
-      const server = label.startsWith("Server: ");
-      return `<a href="${esc(hash)}">${esc(server ? label.slice(8) : label)}<small>${server ? "On the Server page" : "Settings"}</small></a>`;
-    }).join("") || (t.length > 1 ? `<div class="dim" style="padding:8px 14px;font-size:14px">Nothing by that name</div>` : "");
-  };
-  $("#setSearch").onkeydown = (e) => {
-    if (e.key !== "Enter") return;
-    const hit = findHits(e.target.value.trim().toLowerCase())[0];
-    if (hit) B.go(hit[2]); else B.toast("No setting by that name.");
+    ["Subtitles", "subtitle captions words", "watching"], ["Subtitle language", "subtitle language english", "watching"], ["Audio language", "audio language dub", "watching"],
+    ["Play the next episode by itself", "autoplay next episode", "watching"], ["Skip intros and credits by themselves", "skip intro credits", "watching"],
+    ["Quality", "quality picture slow", "picture"], ["Music bars", "music bars sound", "picture"], ["Fade between songs", "fade songs music gapless sound", "picture"],
+    ["Theme", "theme colours colors look dark", "look"], ["Text size", "text size bigger zoom", "look"], ["Password", "password", "you"], ["Profile picture", "picture photo avatar", "you"],
+    ["Sign in a TV or phone", "code quick connect sign in tv phone", "devices"], ["Install Glowfin", "install app", "install"], ["Help and updates", "help update how new", "help"],
+    ["People and their limits", "people family kids limits", "family"], ["What Kids watched", "kids watched", "family"], ["Reset this browser", "reset behind", "behind"],
+  ].map(([label, words, id]) => ({ label, words, group: groups.find((x) => x.id === id), hash: `#/settings/${id}?row=${enc(label)}` })).filter((f) => f.group);
+  const findHits = (t) => (t.length < 2 ? [] : FIND.map((f) => Object.assign({ place: f.group.label }, f)).concat(B.me.admin && B.serverPages ? B.serverPages() : [])
+    .filter((f) => f.label.toLowerCase().includes(t) || f.words.split(" ").some((w) => w.startsWith(t))).slice(0, 8));
+  if ($("#setSearch")) {
+    $("#setSearch").oninput = (e) => {
+      const t = e.target.value.trim().toLowerCase();
+      $("#findHits").innerHTML = findHits(t).map((f) => `<a href="${esc(f.hash)}"><span>${esc(f.label)}</span><small>${esc(f.place)}</small></a>`).join("") || (t.length > 1 ? `<div class="dim none">Nothing by that name</div>` : "");
+    };
+    $("#setSearch").onkeydown = (e) => {
+      if (e.key !== "Enter") return;
+      const hit = findHits(e.target.value.trim().toLowerCase())[0];
+      if (hit) B.go(hit.hash); else B.toast("No setting by that name.");
+    };
+  }
+  if (!g.id) return; // the phone's list of groups
+  // Coming from "Find a setting": its line comes into view and lights up for a moment
+  const showRow = () => {
+    const want = B.q("row"), row = want && $$(".setrow", $("#sp")).find((x) => x.dataset.title === want);
+    if (!row) return;
+    row.scrollIntoView({ block: "center" }); row.classList.add("found"); setTimeout(() => row.classList.remove("found"), 2200);
   };
   const ws = B.webSettings();
   const sp = $("#sp");
   if (g.id === "you") {
     sp.innerHTML = `<div class="row" style="gap:18px;margin-bottom:18px">${B.picHtml(B.me, "", 220).replace('class="pic', 'style="width:96px;height:96px;font-size:36px" class="pic')}<div><div style="font-size:24px;font-weight:800">${esc(B.me.name)}</div><div class="dim">${B.me.admin ? "Main profile" : "Profile"}</div></div></div>
-      ${setRow("Profile picture", "Pick a picture from this computer. It shows on every TV and phone.", `<label class="valbtn" style="display:inline-block;cursor:pointer">Change<input type="file" accept="image/*" id="picFile" hidden></label>`)}
+      ${setRow("Profile picture", `Pick a picture from this ${HERE()}. It shows on every TV and phone.`, `<label class="valbtn" style="display:inline-block;cursor:pointer">Change<input type="file" accept="image/*" id="picFile" hidden></label>`)}
       ${setRow("Password", "Change the password you sign in with.", `<button class="valbtn" id="pwBtn">Change</button>`)}
       ${B.seaPic ? `<h3 style="margin:22px 0 10px">Pick your sea friend</h3>
       <div class="seapick" id="seaAnimals">${B.SEA_KEYS.map((k, i) => `<button type="button" class="seabtn" data-a="${i}" title="${esc(B.SEA_LABEL[k])}">${B.seaPic(i, 0)}</button>`).join("")}</div>
@@ -202,21 +251,24 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     if (!B.alive(nav)) return;
     const cfg = me.Configuration || {};
     const subModes = [["Default", "Only for other languages"], ["Always", "Always"], ["OnlyForced", "Only signs and songs"], ["None", "Off"]];
-    const langs = [["", "The film's own language"], ["eng", "English"], ["jpn", "Japanese"], ["spa", "Spanish"], ["fre", "French"], ["ger", "German"], ["kor", "Korean"]];
+    const langs = [["", "The original language"], ["eng", "English"], ["jpn", "Japanese"], ["spa", "Spanish"], ["fre", "French"], ["ger", "German"], ["kor", "Korean"]];
     // Subtitles are English unless someone picks another language
     const subLangs = langs.slice(1);
     const subLang = cfg.SubtitleLanguagePreference || "eng";
     const label = (list, v) => (list.find((x) => x[0] === v) || list[0])[1];
-    sp.innerHTML = setRow("Play the next episode by itself", "When an episode ends, the next one starts after 10 seconds.", valBtn("autoplay", ws.autoplay === false ? "Off" : "On"))
-      + setRow("Skip intros and credits by themselves", "Otherwise a Skip button shows. You can also pick this per show in the player.", valBtn("autoskip", ws.autoskip ? "On" : "Off"))
+    // Full check 9F (Ben 2026-12-21): the page said everything here follows you, but these last two are kept in this browser
+    sp.innerHTML = setHead("Follows you on every TV, phone and browser")
       + setRow("Subtitles", "When subtitles turn on by themselves.", valBtn("subMode", label(subModes, cfg.SubtitleMode || "Default")))
       + setRow("Subtitle language", "", valBtn("subLang", label(subLangs, subLang)))
-      + setRow("Audio language", "", valBtn("audioLang", label(langs, cfg.AudioLanguagePreference || "")));
+      + setRow("Audio language", "", valBtn("audioLang", label(langs, cfg.AudioLanguagePreference || "")))
+      + setHead("Only in this browser")
+      + setRow("Play the next episode by itself", "When an episode ends, the next one starts.", valBtn("autoplay", ws.autoplay === false ? "Off" : "On"))
+      + setRow("Skip intros and credits by themselves", "Otherwise a Skip button shows. You can also pick this for one show in the player.", valBtn("autoskip", ws.autoskip ? "On" : "Off"));
     sp.onclick = (e) => {
       const b = e.target.closest("[data-pick]"); if (!b) return;
       const k = b.dataset.pick;
       const saveCfg = (change) => B.busy(null, async () => { change(cfg); await B.jf("POST", `/Users/Configuration?userId=${B.uid()}`, cfg).catch(() => B.jf("POST", `/Users/${B.uid()}/Configuration`, cfg)); B.render(); });
-      if (k === "autoplay") { B.setWebSetting("autoplay", ws.autoplay === false); cfg.EnableNextEpisodeAutoPlay = ws.autoplay === false; saveCfg(() => {}); }
+      if (k === "autoplay") { B.setWebSetting("autoplay", ws.autoplay === false); B.render(); }
       if (k === "autoskip") { B.setWebSetting("autoskip", !ws.autoskip); B.render(); }
       if (k === "subMode") pickFrom(b, subModes.map(([value, l]) => ({ value, label: l })), cfg.SubtitleMode || "Default", (v) => saveCfg((c) => { c.SubtitleMode = v; }));
       if (k === "subLang") pickFrom(b, subLangs.map(([value, l]) => ({ value, label: l })), subLang, (v) => saveCfg((c) => { c.SubtitleLanguagePreference = v; }));
@@ -239,9 +291,10 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     const size = ws.textSize || 100;
     // Glass theme upgrade (Ben 2026-12-12, D5): what shows behind the glass (only on the Glass theme)
     const glassRow = B.theme() === "glass" ? setRow("Glass colour", "What shows behind the glass in this browser.", valBtn("glasscolour", (B.GLASS_COLOURS.find((t) => t.value === B.glassColour()) || B.GLASS_COLOURS[0]).label)) : "";
-    sp.innerHTML = setRow("Theme", "The colours of Glowfin. It follows you to your TVs and phones.", valBtn("theme", (B.THEMES.find((t) => t.value === B.theme()) || B.THEMES[0]).label))
-      + glassRow
-      + setRow("Text size", "Makes everything in Glowfin bigger or smaller in this browser.", `<div class="stepper"><button data-step="-10"${size <= 80 ? " disabled" : ""}>−</button><span>${size}%</span><button data-step="10"${size >= 150 ? " disabled" : ""}>+</button></div>`);
+    sp.innerHTML = setHead("Follows you on every TV, phone and browser")
+      + setRow("Theme", "The colours of Glowfin.", valBtn("theme", (B.THEMES.find((t) => t.value === B.theme()) || B.THEMES[0]).label))
+      + setHead("Only in this browser") + glassRow
+      + setRow("Text size", "Makes everything in Glowfin bigger or smaller.", `<div class="stepper"><button data-step="-10"${size <= 80 ? " disabled" : ""}>−</button><span>${size}%</span><button data-step="10"${size >= 150 ? " disabled" : ""}>+</button></div>`);
     sp.onclick = (e) => {
       const t = e.target.closest('[data-pick="theme"]');
       if (t) return pickFrom(t, B.THEMES, B.theme(), (v) => { B.setTheme(v); B.render(); });
@@ -252,28 +305,30 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   }
   if (g.id === "family") {
     sp.innerHTML = setRow("People and their limits", "Add people, set screens, libraries and passwords.", `<a class="valbtn" href="#/server/people/people">Open</a>`)
-      + setRow("What Kids watched", "", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
+      + setRow("What Kids watched", "On the Server page, under Watching.", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
   }
   if (g.id === "devices") {
-    sp.innerHTML = `<p class="dim">On the TV or phone you want to sign in, choose “Sign in with my phone” or Quick Connect. It shows a 6-letter code. Type it here.</p>
-      <form id="qcf" class="row"><input class="field" id="qcCode" maxlength="6" placeholder="Code" style="max-width:240px;font-size:32px;letter-spacing:.3em;text-transform:uppercase;font-weight:800;text-align:center"><button class="btn white big">Sign it in</button></form>`;
-    $("#qcf").onsubmit = (e) => { e.preventDefault(); const c = $("#qcCode").value.trim().toUpperCase(); if (!c) { $("#qcCode").focus(); return B.toast("Type the 6-letter code from the TV or phone first."); } B.busy(null, async () => { await B.jf("POST", `/QuickConnect/Authorize?code=${enc(c)}&userId=${B.uid()}`); $("#qcCode").value = ""; return "Done. That TV or phone is signing in as " + B.me.name + "."; }); };
+    sp.innerHTML = `<p class="dim">On the TV or phone you want to sign in, pick Quick Connect on its sign-in page. It shows a 6-digit code. Type it here.</p>
+      <form id="qcf" class="row qcf"><input class="field" id="qcCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="The 6-digit code"><button class="btn white big">Sign it in</button></form>`;
+    $("#qcf").onsubmit = (e) => { e.preventDefault(); const c = $("#qcCode").value.trim().toUpperCase(); if (!c) { $("#qcCode").focus(); return B.toast("Type the 6-digit code from the TV or phone first."); } B.busy(null, async () => { await B.jf("POST", `/QuickConnect/Authorize?code=${enc(c)}&userId=${B.uid()}`); $("#qcCode").value = ""; return "Done. That TV or phone is signing in as " + B.me.name + "."; }); };
   }
   if (g.id === "install") {
-    sp.innerHTML = setRow("Install Glowfin on this computer", B.installLine(), `<button class="valbtn" id="installBtn">${B.installed() ? "Installed" : "Install"}</button>`);
+    sp.innerHTML = setRow(`Install Glowfin on this ${HERE()}`, B.installLine(), `<button class="valbtn" id="installBtn">${B.installed() ? "Installed" : "Install"}</button>`);
     $("#installBtn").onclick = () => B.install();
   }
-  if (g.id === "help") sp.innerHTML = setRow("Help and updates", "How to use Glowfin, questions and answers, and what's new.", `<a class="valbtn" href="#/help">Open</a>`);
+  if (g.id === "help") sp.innerHTML = setRow("Help and updates", "Everything in one place.", `<a class="valbtn" href="#/help">Open</a>`)
+    + HELP.filter((h) => /^(how|qa|new|report)$/.test(h.id)).map((h) => setRow(h.label, h.hint, `<a class="valbtn" href="#/help/${h.id}">Open</a>`)).join("");
   if (g.id === "behind") {
     sp.innerHTML = `<div class="warnbox">These are for fixing things. Changing them can make Glowfin act oddly in this browser.</div>
       ${setRow("Get the newest web version now", "Normally Tower checks every hour by itself.", `<a class="valbtn" href="#/server/tools/webversion">Open</a>`)}
       ${setRow("Reset this browser", "Forgets every profile and setting saved in this browser. Nothing on Tower changes.", `<button class="valbtn" id="resetAll">Reset</button>`)}`;
     $("#resetAll").onclick = async () => {
       if (!(await B.ask("Reset Glowfin in this browser?", "Everyone will need to sign in again here.", "Reset"))) return;
-      try { Object.keys(localStorage).filter((k) => k.startsWith("benflix")).forEach((k) => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
+      try { Object.keys(localStorage).filter((k) => /^(benflix|glowfin|gf[._-]|bf[._-]|wh_)/.test(k)).forEach((k) => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
       location.hash = "#/signin"; location.reload();
     };
   }
+  showRow();
 });
 // Text size (Settings > Look) zooms the whole page in this browser
 B.applyLook = () => { const w = B.me ? B.webSettings() : {}; const s = w.textSize || 100; document.body.style.zoom = s === 100 ? "" : s / 100; B.kidsLook(); B.themeLook(); };
@@ -291,7 +346,7 @@ B.themeLook = () => {
   // Glass (Ben 2026-12-07): clear glass pieces on top of the calm look, so it keeps every calm rule too
   root.classList.toggle("calm", t === "glowfin" || t === "glass");
   const bar = document.querySelector('meta[name="theme-color"]');
-  if (bar) bar.content = (B.me && B.me.kids ? null : { glowfin: "#000000", glass: "#000000", sunset: "#140B12", slate: "#141B29", classic: "#101010", ocean: "#07141A", berry: "#150A17", dark: "#0E0E10", marquee: "#0C0A08", neon: "#0A0714" }[t]) || "#0B0C10";
+  if (bar) bar.content = (B.me && B.me.kids ? null : { glowfin: "#101010", glass: "#000000", sunset: "#140B12", slate: "#141B29", classic: "#101010", ocean: "#07141A", berry: "#150A17", dark: "#0E0E10", marquee: "#0C0A08", neon: "#0A0714" }[t]) || "#0B0C10";
   // Once per person per visit: pick up a theme chosen on a TV or phone
   if (B.me && B.themeAsked !== B.me.id) {
     B.themeAsked = B.me.id;
@@ -319,12 +374,22 @@ setInterval(() => B.kidsLook(), 60000);
 
 // ---------- Help and updates ----------
 const HELP = [
-  { id: "updates", label: "Updates", icon: "dl" },
-  { id: "new", label: "What's new", icon: "plus" },
-  { id: "how", label: "How to use Glowfin", icon: "help" },
-  { id: "qa", label: "Questions and answers", icon: "search" },
-  { id: "report", label: "Report a problem", icon: "flag" },
-  { id: "about", label: "About this app", icon: "info" },
+  { id: "updates", label: "Updates", icon: "dl", hint: "Get the newest version" },
+  { id: "new", label: "What's new", icon: "plus", hint: "The latest changes" },
+  { id: "how", label: "How to use Glowfin", icon: "help", hint: "The basics, one page" },
+  { id: "qa", label: "Questions and answers", icon: "search", hint: "Playing, keys, away from home" },
+  { id: "report", label: "Report a problem", icon: "flag", hint: "Tell Ben what went wrong" },
+  { id: "about", label: "About this app", icon: "info", hint: "Versions and thanks" },
+];
+// How to use Glowfin: [name, words for a mouse, words for a finger]
+const HOW = [
+  ["Getting around", "The menu is down the left side. Point at it to see the names.", "The buttons along the bottom open Home, Movies, Shows and more. More has Search, Live TV, Games, Books, Requests and your own page."],
+  ["Covers", "Point at a cover to see what it is at the top of the page. Click it to open its page. The arrows at the ends of a row move it along.", "Tap a cover to open its page. Swipe a row sideways to see more of it."],
+  ["Playing", "Press Play or Resume. Move the mouse to see the buttons. Space pauses, the left and right arrows jump 10 seconds.", "Tap Play or Resume. Tap the picture to see the buttons."],
+  ["Live TV", "Click a channel to watch it. Up and down change the channel, left opens the guide, and typing a number goes to that channel.", "Tap a channel to watch it. Hold your finger on a channel for its choices."],
+  ["Search and Requests", "Search looks through everything, and shows what you can ask for when it isn't on Glowfin yet.", null],
+  ["My List", "Press My List on a movie or show page to keep it for later. The Movies, Shows and Anime pages each have a My List tab.", null],
+  ["Your own page", "Your picture at the bottom of the menu has My watching, Settings and Switch profile.", "More, then your name, has My watching, Settings and Switch profile."],
 ];
 const QA = [
   ["Why won't a video play?", "Some files need Tower to convert them for a browser. If one won't start, try lowering Quality in Settings > Picture and sound, or watch it on the TV or phone app."],
@@ -332,21 +397,23 @@ const QA = [
   ["Can I install it like an app?", "Yes. Settings > Install Glowfin. It gets its own window and icon in the dock or Start menu."],
   ["Can I put Glowfin on a Fire TV stick?", "Older Fire TV sticks, Fire TV Cubes and TVs with Fire TV built in work (their About page says Fire OS). The newest sticks run Vega OS, which can't install Glowfin: that's the Fire TV Stick 4K Select (2025), the Fire TV Stick HD (2026) and newer. Check in Settings › My Fire TV › About before you try. Google TV devices always work."],
   ["How do I add someone to Who's watching here?", "Press “Add someone” under the pictures on Who's watching and sign in with their name and password, or with a code from a TV or phone."],
-  ["Where are the Glowfin games?", "The Glowfin games (puzzles, party games, Ember Road) are on the TV and phone app. The browser has live channels and console games."],
-  ["Do my lists and progress follow me?", "Yes. My List, what you've watched, where you stopped, and your favourite channels are saved on Tower, so they're the same on the TV, phone and here."],
+  ["Where are the Glowfin games?", "In Games. The movie puzzles, board games, card games and console games all play right here. Party games and Ember Road play on the TV, with your Android phone as the controller."],
+  ["Do my lists and progress follow me?", "Yes. My List, what you've watched, where you stopped, and your favourite channels and games are saved on Tower, so they're the same on the TV, phone and here."],
   ["How do I skip intros by themselves?", "Settings > Watching > Skip intros and credits by themselves. Or open the player's Audio and subtitles panel and pick Always skip the intro for that show."],
-  ["Keyboard keys in the player?", "Space pauses, the left and right arrows jump 10 seconds, up and down change the sound, F is full screen, M mutes, S turns subtitles on and off, Enter skips the intro, N is the next episode, Esc goes back. Press ? in the player to see them all."],
+  ["Which keys work in the player?", "Space pauses, the left and right arrows jump 10 seconds, up and down change the sound, F is full screen, M mutes, S turns subtitles on and off, Enter skips the intro, N is the next episode, Esc goes back. Press ? in the player to see them all."],
 ];
 B.route(/^\/help(?:\/(\w+))?/, async (m, nav) => {
-  const sec = HELP.find((h) => h.id === m[1]) || HELP[0];
-  B.page().innerHTML = B.top("Help and updates", null, { solid: true }) + `<div class="split">
+  const phone = B.phoneLayout(), touch = B.touchScreen();
+  const sec = HELP.find((h) => h.id === m[1]) || (phone ? null : HELP[0]);
+  if (!sec) { B.page().innerHTML = B.top("Help and updates", null, { solid: true }) + `<div class="setphone">${phoneList("help", HELP)}</div>`; return B.wireTop(); }
+  B.page().innerHTML = B.top(phone ? sec.label : "Help and updates", null, { solid: true }) + (phone ? `<div class="setphone"><h2>${esc(sec.label)}</h2><div id="hp">${B.spinner("list")}</div></div>` : `<div class="split">
     <nav><div class="splith">Help</div>${HELP.map((h) => `<a href="#/help/${h.id}" class="${h === sec ? "on" : ""}">${esc(h.label)}</a>`).join("")}</nav>
-    <main><h2>${esc(sec.label)}</h2><div id="hp" style="margin-top:14px">${B.spinner("list")}</div></main></div>`;
+    <main><h2>${esc(sec.label)}</h2><div id="hp" style="margin-top:14px">${B.spinner("list")}</div></main></div>`);
   B.wireTop();
   const hp = $("#hp");
   if (sec.id === "updates") {
     const s = await B.call("GET", "api/web/version").catch(() => ({}));
-    hp.innerHTML = `<p class="dim">Glowfin in a browser updates itself: Tower checks for a new version when it starts and then every hour. Reload the page to use the newest one.</p>
+    hp.innerHTML = `<p class="dim">Glowfin in a browser updates itself: Tower checks for a new version when it starts and then every hour. Reload to use the newest one.</p>
       <div class="list"><div class="item"><div class="grow"><div class="t">Last checked</div><div class="s">${s.checked ? esc(B.when(new Date(s.checked * 1000).toISOString())) : "Not yet"}</div></div><div class="acts"><button class="btn small white" onclick="location.reload()">Reload now</button></div></div></div>
       <p class="dim">The TV and phone app update from Settings > Help and updates on each device.</p>`;
   }
@@ -359,12 +426,11 @@ B.route(/^\/help(?:\/(\w+))?/, async (m, nav) => {
     } catch (e) { hp.innerHTML = `<p class="dim">Couldn't get the list of changes right now.</p>`; }
   }
   if (sec.id === "how") {
-    hp.innerHTML = `<div class="list">
-      ${[["Home", "Pick a door: Movies, Shows, Live TV or Games. Your picture in the top corner opens your menu."], ["Rows", "Point at a poster to see what it is at the top. Press it to open its page. Arrows at the sides of a row scroll it."], ["Playing", "Press Play or Resume. Move the mouse to see the controls. Space pauses, arrows jump 10 seconds."], ["Live TV", "Press a channel to watch. Up and down change channel, left opens the guide, typing a number jumps to that channel."], ["Search", "The magnifying glass at the top looks through everything, and shows what you can ask for if it isn't on Glowfin."], ["My List", "Press My List on any movie or show page to save it for later."]].map(([t, s]) => `<div class="item"><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div></div>`).join("")}</div>`;
+    hp.innerHTML = `<div class="list">${HOW.map(([t, mouse, finger]) => `<div class="item"><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc((touch && finger) || mouse)}</div></div></div>`).join("")}</div>`;
   }
   if (sec.id === "qa") {
     hp.innerHTML = `<input class="field" id="qaSearch" placeholder="Search questions" style="margin-bottom:14px"><div id="qaList"></div>`;
-    const draw = (t) => { $("#qaList").innerHTML = `<div class="list">${QA.filter(([q2, a]) => !t || (q2 + a).toLowerCase().includes(t.toLowerCase())).map(([q2, a]) => `<div class="item"><div class="grow"><div class="t">${esc(q2)}</div><div class="s">${esc(a)}</div></div></div>`).join("") || '<div class="empty">No answer for that yet. Use Report a problem to ask Ben.</div>'}</div>`; };
+    const draw = (t) => { $("#qaList").innerHTML = `<div class="list">${QA.filter(([q2]) => !(touch && /keys/.test(q2))).filter(([q2, a]) => !t || (q2 + a).toLowerCase().includes(t.toLowerCase())).map(([q2, a]) => `<div class="item"><div class="grow"><div class="t">${esc(q2)}</div><div class="s">${esc(a)}</div></div></div>`).join("") || '<div class="empty">No answer for that yet. Use Report a problem to ask Ben.</div>'}</div>`; };
     $("#qaSearch").oninput = (e) => draw(e.target.value);
     draw("");
   }

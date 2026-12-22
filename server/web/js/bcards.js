@@ -846,23 +846,31 @@
   const css = `
   .ct{width:100%;height:100%;display:flex;flex-direction:column;gap:8px;padding:6px 12px 12px;box-sizing:border-box;user-select:none}
   .ct-felt{position:relative;flex:1;min-height:240px;background:#0F4A56;border:6px solid #0B3640;border-radius:min(120px,18vw)}
-  .ct-seat{position:absolute;transform:translate(-50%,-50%);width:min(170px,30vw);padding:4px 6px;border-radius:10px;background:rgba(0,0,0,.35);border:2px solid transparent;box-sizing:border-box;text-align:center}
+  .ct-seat{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:clamp(104px,16vw,230px);max-width:30vw;padding:4px 6px;border-radius:10px;background:rgba(0,0,0,.35);border:2px solid transparent;box-sizing:border-box;text-align:center}
   .ct-seat.on{background:rgba(255,255,255,.2);border-color:#3FE0E8}
-  .ct-seat b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ct-seat small{display:block;font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ct-seat .rv{display:flex;gap:3px;justify-content:center;margin-top:4px}.ct-seat .rv .tb-card{width:30px}
+  .ct-seat b{display:block;font-size:clamp(14px,1.15vw,18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ct-seat small{display:block;font-size:clamp(12px,1vw,15px);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ct-seat .rv{display:flex;gap:3px;justify-content:center;margin-top:4px}.ct-seat .rv .tb-card{width:clamp(30px,min(3.4vw,5vh),52px)}
   .ct-mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56%;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
-  .ct-mid .msg{font-weight:600;font-size:14px}.ct-mid .lbl{color:#FFC94D;font-size:13px}
+  .ct-mid .msg{font-weight:600;font-size:clamp(14px,1.3vw,20px)}.ct-mid .lbl{color:#FFC94D;font-size:clamp(13px,1.1vw,17px)}
+  .ct-felt.sides .ct-mid{width:52%}
+  @media (max-width:700px){.ct-felt.sides .ct-mid{width:34%}.ct-felt.sides .ct-mid .msg{font-size:13px}.ct-seat small{white-space:normal}}
   .ct-row{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
-  .ct-mid .tb-card,.ct-trick .tb-card{width:min(52px,9vw)}
+  .ct-mid .tb-card,.ct-trick .tb-card{width:min(clamp(52px,5.6vw,88px),9vw,11vh)}
   .ct-deck{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--ink2)}
-  .ct-meld{position:relative;height:calc(min(30px,6vw) * 1.4);flex:none}.ct-meld .tb-card{position:absolute;top:0;width:min(30px,6vw)}
+  .ct-meld{--mw:min(clamp(30px,3.6vw,56px),6vw);position:relative;height:calc(var(--mw) * 1.4);flex:none}.ct-meld .tb-card{position:absolute;top:0;width:var(--mw)}
   .ct-trick{position:absolute;transform:translate(-50%,-50%)}
-  .ct-hand{background:rgba(0,0,0,.4);border-radius:14px;padding:8px 12px}
-  .ct-hand .say{font-weight:600;margin-bottom:6px}.ct-hand .say.dim{font-weight:400;color:var(--ink2)}
-  .ct-cards{display:flex;flex-wrap:wrap;gap:4px;padding-top:8px}
-  .ct-cards .tb-card{width:min(58px,11vw);transition:transform .12s}.ct-cards .tb-card.up{transform:translateY(-8px)}.ct-cards .tb-card.no{opacity:.42}
-  .ct-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ct-btns .btn.ready{background:#fff;color:#000}.ct-btns .btn.cur{box-shadow:0 0 0 3px #3FE0E8}
-  .ct-cards .tb-card.cur{box-shadow:0 0 0 4px #3FE0E8}
+  .ct-hand{background:var(--pg2);border-radius:14px;padding:8px 12px}
+  .ct-hand .say{font-weight:600;margin-bottom:6px;text-align:center}.ct-hand .say.dim{font-weight:400;color:var(--ink2)}
+  .ct-cards{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;justify-content:center}
+  .ct-cards .tb-card{width:min(clamp(48px,6.4vw,100px),11vw,14vh);transition:transform .12s}.ct-cards .tb-card.up{transform:translateY(-8px)}.ct-cards .tb-card.no{opacity:.42}
+  .ct-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;justify-content:center}.ct-btns .btn:not(.ready){opacity:.45}
+  html:not(.touch) .ct-btns .btn.cur{background:#fff;color:#000}
+  @media (max-height:480px){.ct{padding:0 12px 6px;gap:6px}.ct-felt{min-height:130px;border-width:4px}
+    .ct-hand{padding:4px 10px 6px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}.ct-hand .say{margin-bottom:0;font-size:13px;grid-column:1/-1}.ct-cards{padding-top:6px}.ct-btns{margin-top:0;max-width:52vw}
+    .ct-seat{padding:2px 6px;top:clamp(20px,var(--y),calc(100% - 20px))}.ct-seat:has(.rv){display:grid;grid-template-columns:1fr auto;gap:0 6px;width:clamp(150px,20vw,190px)}.ct-seat .rv{margin:0;grid-area:1/2/3/3}.ct-seat .rv .tb-card{width:24px}
+    .ct-cards .tb-card{width:min(5.4vw,46px)}
+    .ct-mid{gap:2px}.ct-mid .tb-card,.ct-trick .tb-card{width:32px}}
+  html:not(.touch) .ct-cards .tb-card.cur{box-shadow:0 0 0 4px #3FE0E8}
   `;
   let styled = false;
   const style = () => { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); };
@@ -940,22 +948,22 @@
         spot = Math.max(0, Math.min(spot, (row === 0 ? hand.length : buttons.length) - 1));
         const seatsHtml = names.map((nm, i) => {
           const [x0, y] = spotAt(i, 1), x = Math.min(84, Math.max(16, x0)), rv = c.reveal && c.reveal.get(i);
-          return `<div class="ct-seat${i === turnSeat ? " on" : ""}" style="left:${x}%;top:${y}%"><b>${esc(nm)}${i ? " ✦" : ""}</b><small>${esc(game.seatLine(i))}</small>${rv && i ? `<div class="rv">${rv.map((k) => cardHtml(k)).join("")}</div>` : ""}</div>`;
+          return `<div class="ct-seat${i === turnSeat ? " on" : ""}" style="--x:${x}%;--y:${y}%"><b>${esc(nm)}${i ? " ✦" : ""}</b><small>${esc(game.seatLine(i))}</small>${rv && i ? `<div class="rv">${rv.map((k) => cardHtml(k)).join("")}</div>` : ""}</div>`;
         }).join("");
         const trick = c.played ? [...c.played.entries()].map(([s, card]) => { const [x, y] = spotAt(s, 0.5); return `<div class="ct-trick" style="left:${x}%;top:${y}%">${cardHtml(card)}</div>`; }).join("") : "";
         const mid = `<div class="ct-mid">${game.message ? `<div class="msg">${esc(game.message)}</div>` : ""}
           ${(c.shared && c.shared.length) || c.deck >= 0 || c.hidden ? `<div class="ct-row">${c.deck >= 0 ? `<div class="ct-deck">${cardHtml(null)}<span>${c.deck} left</span></div>` : ""}${(c.shared || []).map((k) => cardHtml(k)).join("")}${range(c.hidden || 0).map(() => cardHtml(null)).join("")}</div>` : ""}
-          ${c.melds && c.melds.length ? `<div class="ct-row">${c.melds.map((m) => `<div class="ct-meld" style="width:calc(min(30px,6vw) + ${(m.length - 1) * 12}px)">${m.map((k, j) => cardHtml(k, "", `style="left:${j * 12}px"`)).join("")}</div>`).join("")}</div>` : ""}
+          ${c.melds && c.melds.length ? `<div class="ct-row">${c.melds.map((m) => `<div class="ct-meld" style="width:calc(var(--mw) * ${1 + (m.length - 1) * 0.4})">${m.map((k, j) => cardHtml(k, "", `style="left:calc(var(--mw) * ${j * 0.4})"`)).join("")}</div>`).join("")}</div>` : ""}
           ${c.label ? `<div class="lbl">${esc(c.label)}</div>` : ""}</div>`;
         const say = t ? t.prompt : turnSeat !== undefined ? `Waiting for ${names[turnSeat]}…` : "";
         const cards = hand.map((k, i) => cardHtml(k, `${picked.includes(i) ? "up" : ""}${t && !t.playable.includes(i) && t.playable.length ? " no" : ""}${row === 0 && spot === i && t ? " cur" : ""}`, `data-i="${i}"`)).join("");
         const btns = buttons.map((b, i) => { const ready = b.cards === 0 || (b.cards === -1 && picked.length) || b.cards === picked.length; return `<button class="btn small${ready ? " ready" : ""}${row === 1 && spot === i ? " cur" : ""}" data-b="${esc(b.id)}">${esc(b.label)}</button>`; }).join("");
-        stage.innerHTML = `<div class="ct"><div style="display:flex;align-items:center;gap:10px"><b style="flex:1">${esc(g.title)}</b><button class="btn small" id="ctMenu">Menu</button></div>
-          <div class="ct-felt">${mid}${trick}${seatsHtml}</div>
+        stage.innerHTML = `<div class="ct">
+          <div class="ct-felt${n % 4 === 0 ? " sides" : ""}">${mid}${trick}${seatsHtml}</div>
           <div class="ct-hand"><div class="say${t ? "" : " dim"}">${esc(say)}</div><div class="ct-cards">${cards}</div>${btns ? `<div class="ct-btns">${btns}</div>` : ""}</div></div>`;
         stage.querySelectorAll("[data-i]").forEach((el) => { el.onclick = () => tap(+el.dataset.i); });
         stage.querySelectorAll("[data-b]").forEach((el) => { el.onclick = () => press(el.dataset.b); });
-        $("#ctMenu").onclick = openMenu;
+        ctx.setMenu(openMenu);
         tick();
       };
       // Glowfin's seats, the pause after a trick, and the end

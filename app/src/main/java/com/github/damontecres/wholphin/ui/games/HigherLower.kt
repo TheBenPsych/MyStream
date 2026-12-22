@@ -563,7 +563,7 @@ private fun HigherLowerRound(
                         .size(if (isTv) 64.dp else 48.dp)
                         .clip(CircleShape)
                         .background(Brush.linearGradient(listOf(Color(0xFF22C55E), Color(0xFFEF4444))))
-                        .border(3.dp, Color(0xFF0B0C10), CircleShape),
+                        .border(3.dp, BenflixColors.PlainPage, CircleShape),
             ) {
                 Text(
                     "VS",

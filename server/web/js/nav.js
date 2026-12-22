@@ -313,7 +313,7 @@
         ${kids ? "" : moreLine("#/requests", "requests", "Requests", reqCount ? `${reqCount} ready` : "")}
         ${kids ? "" : moreLine("#/grid/movies?mine=1&title=My%20List", "plus", "My List")}
       </div>
-      <button type="button" class="mo-me" data-me>${B.me ? B.picHtml(B.me, "", 100) : ""}<span><b>${esc(B.me ? B.me.name : "")}</b><small>Your page, Settings, Server page</small></span>${I("right")}</button>
+      <button type="button" class="mo-me" data-me>${B.me ? B.picHtml(B.me, "", 100) : ""}<span><b>${esc(B.me ? B.me.name : "")}</b><small>${kids ? "Switch profile" : `My watching, Settings, Help${B.me && B.me.admin ? ", Server" : ""}`}</small></span>${I("right")}</button>
     </div>`;
     const me = B.page().querySelector("[data-me]");
     if (me) me.onclick = () => B.openMenu();

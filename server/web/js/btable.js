@@ -4,15 +4,15 @@
 "use strict";
 (() => {
   const css = `
-  .tb-wrap{width:100%;max-width:1100px;padding:8px 16px 20px;display:flex;gap:28px;align-items:center;justify-content:center;flex-wrap:wrap;overflow-y:auto}
+  .tb-wrap{width:100%;max-height:100%;max-width:1100px;padding:8px 16px 20px;display:flex;gap:28px;align-items:center;align-content:safe center;justify-content:center;flex-wrap:wrap;overflow-y:auto;box-sizing:border-box}
   .tb-side{flex:1 1 240px;max-width:340px;display:flex;flex-direction:column;gap:10px}
   .tb-side h2{margin:0;font-size:26px}
   .tb-tag{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:2px solid transparent}
   .tb-tag.on{background:rgba(255,255,255,.1);border-color:var(--c)}
-  .tb-tag i{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}
+  .tb-tag i{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
   .tb-tag small{display:block;color:var(--ink2)}
   .tb-say{font-weight:600}.tb-say.bad{color:#F87171}
-  .tb-board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:min(72vh,92vw,600px);aspect-ratio:1;border:6px solid #0B3640;border-radius:6px;user-select:none}
+  .tb-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:min(76vh,100%,760px);aspect-ratio:1;box-sizing:border-box;border:6px solid var(--pg3);border-radius:6px;user-select:none}
   .tb-sq{position:relative;display:grid;place-items:center;cursor:pointer}
   .tb-sq.l{background:#C9D3EC}.tb-sq.d{background:#3B5A8C}
   .tb-sq.last::before{content:"";position:absolute;inset:0;background:rgba(255,216,74,.3)}
@@ -20,41 +20,50 @@
   .tb-sq.check{background:#E2607A}
   .tb-sq.cur::after{content:"";position:absolute;inset:0;border:4px solid #fff}
   .tb-dot{position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(0,0,0,.35);z-index:2}
-  .tb-pc{position:relative;width:78%;height:78%;border-radius:50%;border:3px solid rgba(255,255,255,.55);display:grid;place-items:center;font-size:min(4vh,30px);color:#14172B;z-index:1}
-  .tb-cp{position:relative;z-index:1;font-size:min(6.4vh,52px);line-height:1;font-family:"DejaVu Sans","Segoe UI Symbol",sans-serif}
+  .tb-pc{position:relative;width:78%;height:78%;border-radius:50%;border:3px solid rgba(255,255,255,.55);display:grid;place-items:center;font-size:min(4vh,5vw,38px);color:#14172B;z-index:1}
+  .tb-cp{position:relative;z-index:1;font-size:min(6.6vh,8vw,66px);line-height:1;font-family:"DejaVu Sans","Segoe UI Symbol",sans-serif}
   .tb-cp.w{color:#fff;text-shadow:0 0 4px #000,0 0 2px #000}.tb-cp.b{color:#14172B;text-shadow:0 0 3px rgba(255,255,255,.5)}
-  .tb-four{display:flex;flex-direction:column;gap:6px;user-select:none}
-  .tb-four .top,.tb-four .row{display:grid;grid-template-columns:repeat(7,min(10vh,12vw,64px))}
+  .tb-four{display:flex;flex-direction:column;gap:6px;user-select:none;width:min(84vh,100%,680px)}
+  .tb-four .fr-top,.tb-four .row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.tb-four .fr-top{padding:0 6px}
   .tb-four .frame{background:#2346A8;border-radius:16px;padding:6px}
   .tb-four .cell{aspect-ratio:1;display:grid;place-items:center;cursor:pointer}
   .tb-four .cell i{width:80%;height:80%;border-radius:50%;background:#0B0D1A}
   html.calm .tb-four .row .cell i:not(.p1):not(.p2){background:#000}
   .tb-four .cell i.p1{background:#3FE0E8}.tb-four .cell i.p2{background:#FFC94D}.tb-four .cell i.win{box-shadow:0 0 0 4px #fff}
-  .tb-four .top .cell i{background:transparent}.tb-four .top .cell.cur i{background:var(--c)}
+  .tb-four .fr-top .cell i{background:transparent}.tb-four .fr-top .cell.cur i{background:var(--c)}
   .tb-dice{display:flex;gap:min(12px,2.4vw);justify-content:center}
-  .tb-die{width:min(9vh,15vw,64px);aspect-ratio:1;border-radius:18%;background:#fff;box-sizing:border-box;cursor:pointer;position:relative;flex:none}
+  .tb-die{width:min(10vh,14vw,76px);aspect-ratio:1;border-radius:18%;background:#fff;box-sizing:border-box;cursor:pointer;position:relative;flex:none}
   .tb-die b{position:absolute;width:19%;height:19%;border-radius:50%;transform:translate(-50%,-50%);background:#14172B}
   .tb-die.kept{background:#FFF3C4;box-shadow:0 0 0 4px #FFC94D}.tb-die.blank{opacity:.35}.tb-die.cur{outline:4px solid #3FE0E8;outline-offset:2px}
   .tb-die.kept::after{content:"Kept";position:absolute;bottom:-22px;left:0;right:0;text-align:center;color:#FFC94D;font-size:13px;font-weight:700}
   .tb-roll{margin-top:22px}.tb-roll.cur{box-shadow:0 0 0 3px #3FE0E8}
-  .tb-sheet{border-collapse:collapse;background:rgba(255,255,255,.06);border-radius:12px;font-size:14px}
-  .tb-sheet td,.tb-sheet th{padding:4px 8px;text-align:left;white-space:nowrap}
+  .tb-sheet{border-collapse:collapse;background:var(--pg2);border-radius:12px;font-size:clamp(14px,1.9vh,17px)}
+  .tb-sheet td,.tb-sheet th{padding:clamp(4px,.7vh,7px) 12px;text-align:left;white-space:nowrap}
   .tb-sheet tr.box{cursor:pointer}.tb-sheet tr.box:hover,.tb-sheet tr.cur{background:rgba(255,255,255,.18)}
   .tb-sheet th.on{color:#3FE0E8}.tb-sheet .pv{color:rgba(255,201,77,.85)}.tb-sheet .dim{color:var(--ink2)}
-  .tb-sol{background:#0F4A56;border-radius:14px;padding:12px;user-select:none;width:min(100%,780px)}
+  .tb-sol{background:#0F4A56;border-radius:14px;padding:12px;user-select:none;width:min(100%,1040px,max(420px,112vh))}
+  html.calm .tb-sol{background:#0D2A1F}
+  .tb-solbar{display:flex;gap:12px;align-items:center;width:min(100%,1040px,max(420px,112vh))}
   .tb-sol .tr,.tb-sol .cols{display:grid;grid-template-columns:repeat(7,1fr);gap:min(1.6vw,12px)}
   .tb-sol .cols{margin-top:14px;min-height:50vh}
   .tb-sol .col{position:relative;cursor:pointer}
-  .tb-card{width:100%;aspect-ratio:5/7;border-radius:9%;background:#fff;position:relative;box-sizing:border-box;cursor:pointer;font-weight:700;color:#14172B}
+  .tb-card{container-type:inline-size;width:100%;aspect-ratio:5/7;border-radius:9%;background:#fff;position:relative;box-sizing:border-box;cursor:pointer;font-weight:700;color:#14172B}
   .tb-card.red{color:#D7263D}.tb-card.back{background:linear-gradient(135deg,#1FA3B5,#233C8C);border:2px solid rgba(255,255,255,.5)}
   .tb-card.empty{background:transparent;border:2px solid rgba(255,255,255,.28)}
-  .tb-card .r{position:absolute;left:8%;top:3%;font-size:min(2.6vw,20px)}.tb-card .s{position:absolute;inset:0;display:grid;place-items:center;font-size:min(5vw,38px);padding-top:18%;font-family:"DejaVu Sans","Segoe UI Symbol",sans-serif}
+  .tb-card .r{position:absolute;left:8%;top:3%;font-size:min(2.6vw,20px);font-size:27cqw;line-height:1.15}.tb-card .s{position:absolute;inset:0;display:grid;place-items:center;font-size:min(5vw,38px);font-size:54cqw;padding-top:18%;font-family:"DejaVu Sans","Segoe UI Symbol",sans-serif}
   .tb-card.pick{background:#FFF3C4;box-shadow:0 0 0 3px #FFD84A}.tb-card.cur{box-shadow:0 0 0 4px #3FE0E8}
   .tb-sol .col .tb-card{position:absolute;left:0;right:0}
   .tb-setup{margin:auto;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;max-width:460px;padding:16px}
-  .tb-setup .lv{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.tb-setup .lv .btn.on{background:#fff;color:#000}
+  .tb-setup .lv{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.tb-setup h2,.tb-setup p{margin:0}.tb-setup .btn[data-a=go]{margin-top:8px}
+  .tb-setup .lv .btn.on:not(:hover):not(:focus-visible){background:var(--raise);color:var(--aqua);box-shadow:inset 0 0 0 2px var(--aqua)}
+  .tb-setup [data-a=go]{min-width:200px;justify-content:center}
   .tb-step{display:flex;align-items:center;gap:12px}.tb-step b{min-width:28px;text-align:center;font-size:20px}
-  .tb-menu{position:absolute;top:10px;right:16px;z-index:2}
+  /* A finger has no marker to move, so nothing looks picked before you touch it */
+  html.touch .tb-sq.cur::after{content:none}html.touch .tb-card.cur:not(.pick),html.touch .tb-roll.cur{box-shadow:none}html.touch .tb-die.cur{outline:0}
+  @media (max-width:700px){
+    .tb-wrap{gap:14px;padding:4px 12px 14px}.tb-side{max-width:none;flex-basis:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .tb-side>:not(.tb-tag){grid-column:1/-1}.tb-sheet td,.tb-sheet th{padding:2px 12px}.tb-side .tb-dice{margin-bottom:8px}.tb-side .tb-roll{justify-self:center;margin-top:12px}
+  }
   `;
   let styled = false;
   const style = () => { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); };
@@ -489,6 +498,8 @@
       return close;
     };
     const restart = () => ctx.again();
+    // The end card waits a moment, so you see the move that won before the card covers the board
+    const finish = (title, lines) => later(() => overlay(title, lines, [["Play again", restart], ["Leave", ctx.quit]]), 1100);
     const menu = (title, extra) => overlay(title, [], [["Keep playing", () => {}], ...(extra || []), ["New game", restart], ["Leave", ctx.quit]]);
 
     // ---------- who's playing ----------
@@ -500,7 +511,7 @@
         stage.innerHTML = `<div class="tb-setup"><h2>${esc(g.title)}</h2><p class="dim">Who's playing?</p>${dice
           ? `<div class="tb-step"><span>People</span><button class="btn small" data-a="p-">−</button><b>${people}</b><button class="btn small" data-a="p+">+</button></div>
              <div class="tb-step"><span>Glowfin players</span><button class="btn small" data-a="g-">−</button><b>${glowfin}</b><button class="btn small" data-a="g+">+</button></div>`
-          : ""}<div class="lv">${["Easy", "Medium", "Hard"].map((l, i) => `<button class="btn${level === i + 1 ? " on" : ""}" data-a="l${i + 1}">${l}</button>`).join("")}</div>
+          : ""}<div class="lv">${["Easy", "Medium", "Hard"].map((l, i) => `<button class="btn${level === i + 1 ? " on" : ""}" data-a="l${i + 1}" aria-pressed="${level === i + 1}">${l}</button>`).join("")}</div>
           <button class="btn white" data-a="go">${dice ? "Start" : "Play Glowfin"}</button>${dice ? "" : `<button class="btn" data-a="two">Two people</button>`}<button class="btn" data-a="back">Back</button></div>`;
         stage.querySelectorAll("[data-a]").forEach((b) => {
           b.onclick = () => {
@@ -547,15 +558,15 @@
         const moves = game.moves(), res = game.result();
         const targets = new Set(picked >= 0 ? moves.filter((m) => m.path[0] === picked).map((m) => m.path[m.path.length - 1]) : []);
         const jumps = moves.some((m) => m.jumped.length);
-        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side"><h2>Checkers</h2>${tag(names[0], P1, game.turn === 1 && !res, `${game.count(1)} pieces`)}${tag(names[1], P2, game.turn === 2 && !res, `${game.count(2)} pieces`)}
-          <div class="tb-say">${glowfinTurn() ? "Glowfin is thinking…" : picked >= 0 ? "Now pick where it goes." : jumps ? `${esc(names[game.turn - 1])}: you must jump.` : `${esc(names[game.turn - 1])}'s move. Pick a piece.`}</div>
-          <div class="dim">Esc opens the menu.</div><button class="btn small" id="tbMenu">Menu</button></div>
+        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side">${tag(names[0], P1, game.turn === 1 && !res, `${game.count(1)} pieces`)}${tag(names[1], P2, game.turn === 2 && !res, `${game.count(2)} pieces`)}
+          <div class="tb-say">${res ? (res === 3 ? "It's a draw" : `${esc(names[res - 1])} wins!`) : glowfinTurn() ? "Glowfin is thinking…" : picked >= 0 ? "Now pick where it goes." : jumps ? `${esc(names[game.turn - 1])}: you must jump.` : `${esc(names[game.turn - 1])}'s move. Pick a piece.`}</div>
+          <div class="dim keysonly">Esc opens the menu.</div></div>
           <div class="tb-board">${game.board.map((p, sq) => `<div class="tb-sq ${Checkers.dark(sq) ? "d" : "l"}${picked === sq ? " pick" : ""}${last && last.path.includes(sq) ? " last" : ""}${cursor === sq ? " cur" : ""}" data-sq="${sq}">${p ? `<div class="tb-pc" style="background:${p > 0 ? P1 : P2}">${Math.abs(p) === 2 ? "♚" : ""}</div>` : ""}${targets.has(sq) ? '<i class="tb-dot"></i>' : ""}</div>`).join("")}</div></div>`;
         stage.querySelectorAll("[data-sq]").forEach((el) => { el.onclick = () => act(+el.dataset.sq); });
-        $("#tbMenu").onclick = openMenu;
+        ctx.setMenu(openMenu);
         if (res && !over) {
           over = true;
-          overlay(res === 3 ? "It's a draw" : `${names[res - 1]} wins!`, [res === 3 ? "Too many moves with no jumps." : `No moves left for ${names[2 - res]}.`], [["Play again", restart], ["Leave", ctx.quit]]);
+          finish(res === 3 ? "It's a draw" : `${names[res - 1]} wins!`, [res === 3 ? "Too many moves with no jumps." : `No moves left for ${names[2 - res]}.`]);
         } else if (glowfinTurn() && !thinking) {
           thinking = true;
           later(() => { const m = game.copy().bestMove(seats.level); thinking = false; if (m) play(m); }, 450);
@@ -594,16 +605,16 @@
         const targets = new Set(picked >= 0 ? moves.filter((m) => from(m) === picked).map(to) : []);
         const lm = game.played[game.played.length - 1], lastSq = lm != null ? [from(lm), to(lm)] : [];
         const king = check ? game.kingOf(game.side) : -1;
-        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side"><h2>Chess</h2>${tag(names[1], "#1E2238", turn === 1 && state === "PLAYING", "Black")}${tag(names[0], "#FFFFFF", turn === 0 && state === "PLAYING", "White")}
-          <div class="tb-say${check ? " bad" : ""}">${glowfinTurn() ? "Glowfin is thinking…" : check ? `${esc(names[turn])}: your king is in check!` : picked >= 0 ? "Now pick where it goes." : `${esc(names[turn])}'s move.`}</div>
-          ${lm != null ? `<div class="dim">Last move: ${sqName(from(lm))} → ${sqName(to(lm))}</div>` : ""}<div class="dim">Esc opens the menu.</div><button class="btn small" id="tbMenu">Menu</button></div>
+        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side">${tag(names[1], "#1E2238", turn === 1 && state === "PLAYING", "Black")}${tag(names[0], "#FFFFFF", turn === 0 && state === "PLAYING", "White")}
+          <div class="tb-say${check ? " bad" : ""}">${state === "CHECKMATE" ? `Checkmate! ${esc(names[1 - turn])} wins` : state !== "PLAYING" ? "It's a draw" : glowfinTurn() ? "Glowfin is thinking…" : check ? `${esc(names[turn])}: your king is in check!` : picked >= 0 ? "Now pick where it goes." : `${esc(names[turn])}'s move.`}</div>
+          ${lm != null ? `<div class="dim">Last move: ${sqName(from(lm))} → ${sqName(to(lm))}</div>` : ""}<div class="dim keysonly">Esc opens the menu.</div></div>
           <div class="tb-board" style="border-color:#1E2238">${game.board.map((p, sq) => `<div class="tb-sq ${sq === king ? "check" : ((sq >> 3) + (sq & 7)) % 2 ? "d" : "l"}${picked === sq ? " pick" : ""}${lastSq.includes(sq) ? " last" : ""}${cursor === sq ? " cur" : ""}" data-sq="${sq}">${p ? `<span class="tb-cp ${p > 0 ? "w" : "b"}">${GLYPH[Math.abs(p)]}&#xFE0E;</span>` : ""}${targets.has(sq) ? '<i class="tb-dot"></i>' : ""}</div>`).join("")}</div></div>`;
         stage.querySelectorAll("[data-sq]").forEach((el) => { el.onclick = () => act(+el.dataset.sq); });
-        $("#tbMenu").onclick = openMenu;
+        ctx.setMenu(openMenu);
         if (state !== "PLAYING" && !over) {
           over = true;
           const why = { STALEMATE: "No legal moves, but no check: stalemate.", FIFTY: "50 moves each with no capture or pawn move.", REPEAT: "The same position came up three times.", MATERIAL: "Not enough pieces left to checkmate." }[state] || "Well played.";
-          overlay(state === "CHECKMATE" ? `Checkmate! ${names[1 - turn]} wins` : "It's a draw", [why], [["Play again", restart], ["Leave", ctx.quit]]);
+          finish(state === "CHECKMATE" ? `Checkmate! ${names[1 - turn]} wins` : "It's a draw", [why]);
         } else if (glowfinTurn() && !thinking) {
           thinking = true;
           later(() => { const m = game.copy().bestMove(seats.level); thinking = false; if (m != null) play(m); }, 450);
@@ -623,15 +634,15 @@
       const act = (c) => { if (thinking || over || glowfinTurn()) return; column = c; drop(c); };
       const draw = () => {
         const res = game.result(), line = new Set(game.winLine() || []);
-        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side"><h2>Four in a Row</h2>${tag(names[0], colors[0], game.turn === 1 && !res)}${tag(names[1], colors[1], game.turn === 2 && !res)}
-          <div class="tb-say">${glowfinTurn() ? "Glowfin is thinking…" : `${esc(names[game.turn - 1])}: pick a column.`}</div><div class="dim">Esc opens the menu.</div><button class="btn small" id="tbMenu">Menu</button></div>
-          <div class="tb-four" style="--c:${colors[game.turn - 1]}"><div class="top">${[0, 1, 2, 3, 4, 5, 6].map((c) => `<div class="cell${c === column && !res && !glowfinTurn() ? " cur" : ""}" data-c="${c}"><i></i></div>`).join("")}</div>
+        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side">${tag(names[0], colors[0], game.turn === 1 && !res)}${tag(names[1], colors[1], game.turn === 2 && !res)}
+          <div class="tb-say">${res ? (res === 3 ? "It's a draw" : `${esc(names[res - 1])} wins!`) : glowfinTurn() ? "Glowfin is thinking…" : `${esc(names[game.turn - 1])}: pick a column.`}</div><div class="dim keysonly">Esc opens the menu.</div></div>
+          <div class="tb-four" style="--c:${colors[game.turn - 1]}"><div class="fr-top">${[0, 1, 2, 3, 4, 5, 6].map((c) => `<div class="cell${c === column && !res && !glowfinTurn() ? " cur" : ""}" data-c="${c}"><i></i></div>`).join("")}</div>
           <div class="frame">${[0, 1, 2, 3, 4, 5].map((r) => `<div class="row">${[0, 1, 2, 3, 4, 5, 6].map((c) => { const v = game.cells[r * 7 + c]; return `<div class="cell" data-c="${c}"><i class="${v ? "p" + v : ""}${line.has(r * 7 + c) ? " win" : ""}"></i></div>`; }).join("")}</div>`).join("")}</div></div></div>`;
-        stage.querySelectorAll("[data-c]").forEach((el) => { el.onclick = () => act(+el.dataset.c); el.onmouseenter = () => { if (column !== +el.dataset.c && !glowfinTurn() && !over) { column = +el.dataset.c; stage.querySelectorAll(".top .cell").forEach((t, i) => t.classList.toggle("cur", i === column)); } }; });
-        $("#tbMenu").onclick = openMenu;
+        stage.querySelectorAll("[data-c]").forEach((el) => { el.onclick = () => act(+el.dataset.c); el.onmouseenter = () => { if (column !== +el.dataset.c && !glowfinTurn() && !over) { column = +el.dataset.c; stage.querySelectorAll(".fr-top .cell").forEach((t, i) => t.classList.toggle("cur", i === column)); } }; });
+        ctx.setMenu(openMenu);
         if (res && !over) {
           over = true;
-          overlay(res === 3 ? "It's a draw" : `${names[res - 1]} wins!`, [res === 3 ? "The frame is full." : "Four in a row."], [["Play again", restart], ["Leave", ctx.quit]]);
+          finish(res === 3 ? "It's a draw" : `${names[res - 1]} wins!`, [res === 3 ? "The frame is full." : "Four in a row."]);
         } else if (glowfinTurn() && !thinking) {
           thinking = true;
           later(() => { const c = game.copy().bestColumn(seats.level); thinking = false; if (c >= 0) drop(c); }, 450);
@@ -673,19 +684,19 @@
       };
       const draw = () => {
         const p = game.player, gt = glowfinTurn(), canRoll = game.canRoll() && !gt;
-        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side" style="align-items:center;text-align:center;max-width:420px"><h2>Five Dice</h2>
+        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side" style="align-items:center;text-align:center;max-width:420px">
           <div class="tb-say">${game.over ? "Game over" : gt ? `${esc(p.name)} is playing…` : `${esc(p.name)}'s turn`}</div>
           <div class="tb-dice">${game.dice.map((d, i) => `<div class="tb-die${game.held[i] && game.rolls ? " kept" : ""}${!game.rolls ? " blank" : ""}${zone === "dice" && spot === i ? " cur" : ""}" data-d="${i}">${game.rolls ? PIPS[d].map((k) => `<b style="left:${24 + (k % 3) * 26}%;top:${24 + Math.floor(k / 3) * 26}%"></b>`).join("") : ""}</div>`).join("")}</div>
           <button class="btn ${canRoll ? "white" : ""} tb-roll${zone === "roll" ? " cur" : ""}" id="tbRoll" ${canRoll ? "" : "disabled"}>${gt ? "Glowfin is rolling" : game.rolls === 0 ? "Roll" : game.canRoll() ? `Roll again (${3 - game.rolls} left)` : "Pick a box"}</button>
-          <div class="dim">${gt ? "Watch Glowfin pick its dice." : game.rolls === 0 ? "Roll up to 3 times. Keep the dice you like." : "Click a die to keep it. Then pick a box on the sheet."}</div>
-          <button class="btn small" id="tbMenu">Menu</button></div>
+          <div class="dim">${gt ? "Watch Glowfin pick its dice." : game.rolls === 0 ? "Roll up to 3 times. Keep the dice you like." : `${B.touchScreen() ? "Tap" : "Click"} a die to keep it. Then pick a box on the sheet.`}</div>
+          </div>
           <table class="tb-sheet"><tr><th></th>${game.players.map((x, i) => `<th class="${i === game.current && !game.over ? "on" : ""}">${esc(x.name)}</th>`).join("")}</tr>
           ${BOXES.map(([label], bi) => `<tr class="box${zone === "sheet" && spot === bi ? " cur" : ""}" data-b="${bi}"><td>${label}</td>${game.players.map((x, pi) => { const f = x.sheet[bi]; const pv = pi === game.current && !game.over && !gt && f === null && game.rolls > 0; return `<td class="${f === null ? "pv" : ""}">${f !== null ? f : pv ? boxScore(bi, game.dice) : ""}</td>`; }).join("")}</tr>${bi === 5 ? `<tr><td class="dim">Bonus (63+)</td>${game.players.map((x) => `<td class="dim">${upper(x) >= 63 ? 35 : upper(x) + "/63"}</td>`).join("")}</tr>` : ""}`).join("")}
           <tr><td><b>Total</b></td>${game.players.map((x) => `<td><b style="color:${GOLD}">${total(x)}</b></td>`).join("")}</tr></table></div>`;
         stage.querySelectorAll("[data-d]").forEach((el) => { el.onclick = () => { zone = "dice"; spot = +el.dataset.d; act(); }; });
         stage.querySelectorAll("[data-b]").forEach((el) => { el.onclick = () => { zone = "sheet"; spot = +el.dataset.b; act(); }; });
         $("#tbRoll").onclick = () => { zone = "roll"; act(); };
-        $("#tbMenu").onclick = openMenu;
+        ctx.setMenu(openMenu);
         if (game.over && !over) {
           over = true;
           const top = Math.max(...game.players.map(total)), win = game.players.filter((x) => total(x) === top);
@@ -749,7 +760,7 @@
           }).join("");
           return `<div class="col" data-col="${ci}">${col.length ? "" : cardHtml(null, true, !cur.top && cur.slot === ci ? " cur" : "", "")}${cards}</div>`;
         }).join("");
-        stage.innerHTML = `<div class="tb-wrap" style="flex-direction:column;gap:8px"><div style="display:flex;gap:12px;align-items:center;width:min(100%,780px)"><b>Solitaire</b><span class="dim" style="flex:1">${finishing ? "Finishing by itself…" : picked ? "Now pick where it goes. Click it again to send it up." : "Click the deck to turn a card. Esc opens the menu."}</span><span class="dim">Moves: ${game.moves}</span><button class="btn small" id="tbMenu">Menu</button></div>
+        stage.innerHTML = `<div class="tb-wrap" style="flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;gap:8px"><div class="tb-solbar"><span class="dim" style="flex:1">${finishing ? "Finishing by itself…" : picked ? `Now pick where it goes. ${B.touchScreen() ? "Tap" : "Click"} it again to send it up.` : B.touchScreen() ? "Tap the deck to turn a card." : "Click the deck to turn a card. Esc opens the menu."}</span><span class="dim">Moves: ${game.moves}</span></div>
           <div class="tb-sol"><div class="tr">${top}</div><div class="cols">${cols}</div></div></div>`;
         // Squeeze long columns so they fit
         const sol = stage.querySelector(".tb-sol"), w = sol.querySelector(".tr > *").getBoundingClientRect().width || 80;
@@ -761,7 +772,7 @@
         stage.querySelectorAll("[data-t]").forEach((el) => { el.onclick = () => act({ top: true, slot: +el.dataset.t }); el.ondblclick = () => { if (+el.dataset.t === 1 && game.sendHome({ k: "w" })) { picked = null; draw(); } }; });
         stage.querySelectorAll("[data-c]").forEach((el) => { el.onclick = (e) => { e.stopPropagation(); act({ top: false, slot: +el.dataset.c, i: +el.dataset.i }); }; el.ondblclick = (e) => { e.stopPropagation(); if (game.sendHome({ k: "c", i: +el.dataset.c }, +el.dataset.i)) { picked = null; draw(); } }; });
         stage.querySelectorAll("[data-col]").forEach((el) => { el.onclick = () => act({ top: false, slot: +el.dataset.col, i: Math.max(0, game.columns[+el.dataset.col].length - 1) }); });
-        $("#tbMenu").onclick = openMenu;
+        ctx.setMenu(openMenu);
         if (game.won() && !over) { over = true; overlay("You won!", [`Every card is home in ${game.moves} moves.`], [["Play again", restart], ["Leave", ctx.quit]]); }
         else if (game.canFinish() && !finishing) {
           finishing = true; picked = null;

@@ -105,7 +105,7 @@ enum class ServerSection(
     HEALTH("Health", "Tower's parts, the black box before a crash, and the changes diary", BenflixIcon.HEART.vector),
     TOOLS(
         "Tools",
-        "Scan for new stuff, the server's chores, tidy track names, Home's weather town, and restarting Jellyfin",
+        "Scan for new stuff, the server's chores, tidy track names, and restarting Jellyfin",
         BenflixIcon.WRENCH.vector,
     ),
     ;
@@ -337,13 +337,13 @@ fun ServerStatusPage(
         onPauseOrDispose { data.stopWatching() }
     }
     // Server like Jellyfin's dashboard (Ben 2026-12-16): one list of headings with every page under them, instead
-    // of tabs and tool tiles. Settings' "Find a setting" can still open the page on a heading.
+    // of tabs and tool tiles. Settings' "Find a setting" opens one of its pages straight away.
     val jump = remember { ServerPageJump.take() }
-    val jumped = jump.first != null || jump.second != null
-    var groupName by rememberSaveable { mutableStateOf(ServerGroup.start(jump.first, jump.second).name) }
+    val jumped = jump != null
+    var groupName by rememberSaveable { mutableStateOf((jump?.let { ServerGroup.line(it) }?.group ?: ServerGroup.DASHBOARD).name) }
     val group = ServerGroup.entries.firstOrNull { it.name == groupName } ?: ServerGroup.DASHBOARD
     // The page that is open (a tool, or a part like Right now); null shows the Dashboard or a heading's list
-    var openKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var openKey by rememberSaveable { mutableStateOf(jump) }
     val openLine = openKey?.let { ServerGroup.line(it) }
     val shownTool = openLine?.tool
     val shownPart = openLine?.part
