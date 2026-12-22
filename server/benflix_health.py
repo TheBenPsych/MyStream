@@ -233,6 +233,12 @@ def _samples(hours=26):
     return out
 
 
+def graphics_busy():
+    """How busy the Arc card was in the newest reading, in %, or None when there is none from the last 5 minutes"""
+    s = (_samples(1) or [{}])[-1]
+    return s.get("ag") if time.time() - s.get("t", 0) < 300 else None
+
+
 def _samples_around(t, before=90, st=None):
     """Readings in the [before] seconds up to t, from only the day files that can have them"""
     off = _offset(st)

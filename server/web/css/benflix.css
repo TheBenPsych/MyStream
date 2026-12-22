@@ -484,6 +484,9 @@ body.has-mbar #doorTop ~ .rows::after { height: 124px; }
 .item { display: flex; gap: 14px; align-items: center; padding: 13px 16px; border-top: 1px solid var(--line); }
 .item:first-child { border-top: 0; }
 .item .grow { flex: 1; min-width: 0; }
+/* a small heading inside a Tower card's list (Game streaming's "Rules") */
+.card-head { padding: 16px 16px 4px; border-top: 1px solid var(--line); color: var(--ink2); font-size: var(--fs-2); font-weight: 600; }
+.card-head:first-child { border-top: 0; } .card-head + .item { border-top: 0; }
 .item .t { font-weight: 700; overflow-wrap: anywhere; }
 .item .s { color: var(--ink2); font-size: var(--fs-2); overflow-wrap: anywhere; }
 .item .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

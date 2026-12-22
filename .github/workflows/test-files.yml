@@ -1,0 +1,74 @@
+name: Keep the test files
+
+# 2026-12-22: a new pull request can only use files kept by main or by itself. Main never kept the big Android files
+# the screen tests need, so every new pull request downloaded them again, and a busy Maven Central (HTTP 429) failed
+# its build for no fault of its own. This keeps one full set on main. When the set is there it stops after seconds.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx7g -XX:MaxMetaspaceSize=1024m' -Dkotlin.daemon.jvm.options=-Xmx3g"
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Only a help for later checks, so a busy download site never shows up as a failure here
+    continue-on-error: true
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # Need the tags to build
+      - name: Bring back the test robot's Android files
+        id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-full
+          restore-keys: |
+            robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-
+            robolectric-
+      - name: Setup
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup
+      # One test for each Android version the tests use (30 and 34), which downloads what is missing
+      - name: Download what is missing
+        id: download
+        if: steps.kept.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          for try in 1 2 3; do
+            ./gradlew testDefaultDebugUnitTest --tests '*TestSoundLikeJellyfin' --tests '*TabBarDownRobotTest' --no-daemon && exit 0
+            echo "Try $try didn't get everything, waiting before the next one"
+            sleep $((try * 120))
+          done
+          exit 1
+      - name: Name the files
+        id: files
+        if: always() && steps.kept.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          # Half-downloaded files are left out, so a cut-off download is never kept
+          find ~/.m2/repository/org/robolectric -type f \( -name '*.tmp' -o -name '*.part' -o -name '*.lock' \) -delete 2>/dev/null || true
+          echo "count=$(find ~/.m2/repository/org/robolectric -type f -name '*.jar' 2>/dev/null | wc -l)" >> "$GITHUB_OUTPUT"
+          sum=$(find ~/.m2/repository/org/robolectric -type f -name '*.jar' 2>/dev/null | sort | sha1sum | cut -c1-12)
+          [ "${{ steps.download.outcome }}" = "success" ] && sum=full
+          echo "sum=$sum" >> "$GITHUB_OUTPUT"
+      - name: Keep them for the next pull requests
+        if: always() && steps.kept.outputs.cache-hit != 'true' && steps.files.outputs.count != '0' && steps.files.outputs.count != ''
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-${{ steps.files.outputs.sum }}

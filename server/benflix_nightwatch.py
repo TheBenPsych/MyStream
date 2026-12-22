@@ -38,7 +38,7 @@ LET_GO_AFTER = 20 * 60
 LOST_AT_ONCE = 5  # this many titles from one drive gone at once = the drive is missing, not Ben tidying up
 GROUP_STRIKES = 2
 PROFILE_NAME = "Glowfin: skipped groups"
-SKIP_APPS = ("benflix-games", "harbor", "mariadb", "mysql", "postgres", "redis", "valkey", "mongo")
+SKIP_APPS = ("benflix-games", "harbor", "mariadb", "mysql", "postgres", "redis", "valkey", "mongo", "glowfin-", "wolfpulse")
 UPDATES_PER_NIGHT = 4
 # Deep check 2026-11-29 (Ben: "fix all"): these never update by themselves. A big new Jellyfin, Sonarr or Radarr
 # rewrites its own library notes, which putting the old version back can't undo, and Glowfin has to match Jellyfin.
@@ -51,6 +51,7 @@ _dir = None
 _jf = None  # helper's jellyfin_call(method, path, token=None, body=None) -> (status, bytes, type)
 _admin = None  # () -> (token, user id)
 _tools = None  # benflix_server_tools
+GAME_ON = None  # benflix_gamestream.playing, set by the helper
 _paused = {}  # session id -> first time seen paused
 _let_go = set()  # play session ids already let go
 _fronted = {}  # torrent hash -> time it was moved to the front
@@ -598,7 +599,7 @@ def night_updates(forced=False):
         if _held(name, c.get("Image") or ""):
             held.append(name)
             continue
-        if _watching():
+        if _watching() or (GAME_ON is not None and GAME_ON()):
             log("someone started watching, so the rest of the updates wait for tomorrow night")
             break
         try:
@@ -763,7 +764,7 @@ def _night_loop():
         if now.tm_hour == 2 and mapped != now.tm_yday:
             mapped = now.tm_yday
             _safe(map_drives)
-        if 3 <= now.tm_hour < 5 and updated != now.tm_yday and not _watching():
+        if 3 <= now.tm_hour < 5 and updated != now.tm_yday and not _watching() and not (GAME_ON is not None and GAME_ON()):
             updated = now.tm_yday
             _safe(night_updates)
         if now.tm_min < 10:

@@ -59,6 +59,8 @@ data class TowerCardRow(
     /** Ben 2026-12-09: a row's own text to copy for Claude (a device check's report), phones only */
     val copy: String? = null,
     val copyLabel: String? = null,
+    /** A small heading above this row, when it starts a group of its own (Game streaming's "Rules") */
+    val head: String? = null,
 )
 
 /**
@@ -112,6 +114,7 @@ private fun cardOf(j: JSONObject): TowerCard =
                         },
                         it.optString("copy").takeIf { c -> c.isNotBlank() },
                         it.optString("copy_label").takeIf { c -> c.isNotBlank() },
+                        it.optString("head").takeIf { h -> h.isNotBlank() },
                     )
                 },
         copy = j.optString("copy").takeIf { it.isNotBlank() },
@@ -274,6 +277,7 @@ private fun TowerCardRows(
                             ),
                 )
                 card.rows.take(max).forEach { r ->
+                    r.head?.let { SectionTitle(it) }
                     ServerActionRow(
                         headline = r.title,
                         supporting = r.sub.takeIf { it.isNotBlank() },

@@ -58,6 +58,9 @@ APP_NAMES = (
     ("bazarr", "Bazarr"),
     ("trailarr", "Trailarr"),
     ("romm", "Games library (RomM)"),
+    ("glowfin-stream-players", "Game streaming's download (never runs)"),
+    ("glowfin-stream", "Game streaming"),
+    ("wolfpulse", "Game streaming's sound"),
     ("mariadb", "Games database"),
     ("benflix-games", "Glowfin helper"),
 )

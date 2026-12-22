@@ -54,6 +54,7 @@ _running = set()
 _addresses = None
 _docker = None
 _jellyfin = None  # the helper's jellyfin_call(method, path, token, body)
+GAME_ON = None  # benflix_gamestream.playing, set by the helper: is someone streaming a game right now?
 _admin = {"token": None}  # the admin's sign-in from their last Server page visit, used for Jellyfin's own settings
 
 
@@ -135,6 +136,13 @@ def _plain(e):
 # --------------------------------------------------------------------------- jobs
 
 
+def _after_the_game():
+    """Heavy night jobs wait while someone streams a game (up to 3 hours, so the night still gets done)"""
+    until = time.time() + 3 * 3600
+    while GAME_ON is not None and GAME_ON() and time.time() < until:
+        time.sleep(60)
+
+
 def job(job_id, title, when, module=None, name=None, run=None):
     """Lists one of Tower's own jobs. With module + name, that function is wrapped so every run is noted
     (when, how long, did it work) without changing the module. run, when given, is what Run now calls."""
@@ -142,6 +150,8 @@ def job(job_id, title, when, module=None, name=None, run=None):
         inner = getattr(module, name)
 
         def noted(*args, **kwargs):
+            if when.startswith("Every night"):
+                _after_the_game()
             started = time.time()
             try:
                 out = inner(*args, **kwargs)
@@ -596,6 +606,7 @@ def _backup_card():
 
 
 def _backup_job():
+    _after_the_game()
     try:
         return backup_now("night")
     except Exception as e:
