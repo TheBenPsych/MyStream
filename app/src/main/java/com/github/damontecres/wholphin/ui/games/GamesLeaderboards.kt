@@ -631,7 +631,7 @@ internal fun StorageCard(
                     // Asks once more: it sits right under the tidy-up button, and a big library takes long to get back
                     ChoiceButton(
                         if (sureAll) "Yes, remove all ${games.size} games" else "Remove all",
-                        if (sureAll) "Press again to remove them. Saves are kept." else "Every downloaded game on this device. Saves are kept.",
+                        (if (sureAll) "Press again to remove them." else "Every downloaded game on this device.") + " Saves are kept.",
                     ) {
                         if (sureAll) {
                             onRemoveAll()
