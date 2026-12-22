@@ -18,6 +18,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -253,7 +254,7 @@ class DoorViewModel
             } else if (libraryJob?.isActive != true) {
                 libraryJob =
                     viewModelScope.launch {
-                        kotlinx.coroutines.delay(wait)
+                        delay(wait)
                         lastLibraryLoad = System.currentTimeMillis()
                         if (onScreen) loadAgain() else changedWhileAway = true
                     }
@@ -400,7 +401,12 @@ class DoorViewModel
                             (libraries().isEmpty() || data.lastRowFailureAt >= loadStartedAt)
                     loadedAt = if (offline) 0L else System.currentTimeMillis()
                     _state.update { it.copy(loaded = true, offline = offline, pending = emptySet()) }
-                    if (!offline) save(snapKey)
+                    if (offline) {
+                        tryAgainSoon()
+                    } else {
+                        triesAlone = 0
+                        save(snapKey)
+                    }
                     fromSnapshot = false
                     freshShuffled.clear()
                 }
@@ -446,11 +452,34 @@ class DoorViewModel
             userId: UUID,
         ) = "door-${door?.name ?: "HOME"}-$userId-${KidsMode.level}-all-$SNAPSHOT_FORMAT"
 
+        private var retryJob: Job? = null
+
+        /** How many times in a row this page looked again by itself */
+        private var triesAlone = 0
+
+        /**
+         * Full check (2026-12-21): the test robot's TV sat on "Tower is restarting or offline" for minutes after the
+         * server was back, because only the button loaded the page again. Now the page looks again by itself. Coming
+         * back to a page that isn't on screen loads it anyway (see [start]).
+         */
+        private fun tryAgainSoon() {
+            val wait = RETRY_WAITS_MS[triesAlone.coerceAtMost(RETRY_WAITS_MS.lastIndex)]
+            triesAlone++
+            retryJob?.cancel()
+            retryJob =
+                viewModelScope.launch {
+                    delay(wait)
+                    if (onScreen && _state.value.offline && loadJob?.isActive != true) loadAgain()
+                }
+        }
+
         /** "Try again" on the can't-reach-the-server note */
         fun retry() {
             val door = door
             if (door == null && !home) return
             loadedAt = 0L
+            retryJob?.cancel()
+            triesAlone = 0
             loadJob?.cancel()
             loadedFor = null
             _state.update { it.copy(loaded = false, offline = false) }
@@ -1373,6 +1402,9 @@ class DoorViewModel
             const val BROWSE_ANIME_MOVIES = "animemovies"
 
             private const val REFRESH_MS = 60_000L
+
+            /** How long an out-of-reach page waits before it looks again by itself (the last one repeats) */
+            private val RETRY_WAITS_MS = longArrayOf(5_000L, 10_000L, 20_000L, 30_000L)
 
             /** Last time's snapshot is shown for up to a week (fresh rows replace it as they load) */
             private const val SNAPSHOT_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000

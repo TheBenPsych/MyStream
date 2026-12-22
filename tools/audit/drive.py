@@ -688,6 +688,15 @@ def sign_in():
                 key("BACK", wait=1.5)
             time.sleep(2)
             continue
+        # Signed in, but the demo server was too slow for Home's rows: the page looks again by itself, and so do we
+        if find(root, r"^Tower is restarting or offline$") is not None:
+            n = find(root, r"^Try again$")
+            if n is not None and step % 3 == 0:
+                tap(n)
+            if step % 3 == 1:
+                shot(f"login-{step}")
+            time.sleep(6)
+            continue
         if root is None:
             # the screen can't be read right now (it never "settles" while something animates); wait and look again
             shot(f"login-unreadable-{step}")
