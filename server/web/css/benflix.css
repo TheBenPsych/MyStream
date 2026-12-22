@@ -4860,6 +4860,8 @@ html.calm:not(.kids) .gridbar .chip.onoff.on:not(:hover):not(:focus-visible) { c
 /* 8E: what this computer can run sits quietly under the rows */
 .gpower { padding-top: 8px; }
 .gpower p { font-size: var(--fs-2); }
+.gcheck p { max-width: 80ch; margin: 0 0 10px; }
+.gcheck b { color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
 /* 8F: Scores: one line when nobody has played */
 .gscore small.none { color: var(--ink2); font-weight: 400; }
 /* 8G: the small heading over a game's name and the step numbers use the page's own greys and aqua, not the old blue */

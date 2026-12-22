@@ -14,6 +14,9 @@ POST /api/devicecheck/report                     {device, kind, version, level, 
                                                  7 days of crashes, failed plays and slow starts for that device, keeps
                                                  it and answers with the whole report
 GET  /api/devicecheck/reports                    the newest report from each device (Ben only)
+POST /api/devicecheck/game                       {device, label, level, headline, detail}: this device's game check
+                                                 (Games: Download or Stream, piece 2). The newest one per device is
+                                                 kept and listed on the "gamechecks" card, Server > Health > Game checks
 
 Clips are made once with ffmpeg, in the background at low priority, and kept until the recipe changes. Without
 ffmpeg (or before they're made) the device falls back to asking itself what it can play, and the report says so.
@@ -41,6 +44,7 @@ DIRS = ("/skips/devicecheck", "/saves/.benflix/devicecheck", "/tmp/benflix-devic
 MEDIA = "/media"
 RECIPE = "3"  # bump when a clip recipe changes, so Tower makes them again
 KEEP_REPORTS = 60
+KEEP_GAME = 40
 MAX_TEXT = 40_000
 CHUNK = os.urandom(1024 * 1024)
 
@@ -52,6 +56,18 @@ _HDR = (
     "hdr10=1:repeat-headers=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:"
     "master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400"
 )
+# The game check's clips are made like a streamed game's picture: 60 pictures a second, no picture waiting for a later
+# one (no B-frames, nothing held back), so the time a device takes to unpack each one is the delay a player would feel
+_GAME_264 = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-x264-params", "sliced-threads=0:bframes=0:scenecut=0",
+             "-g", "60", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+_GAME_265 = ["-an", "-c:v", "libx265", "-preset", "ultrafast", "-tune", "zerolatency", "-g", "60", "-pix_fmt", "yuv420p",
+             "-tag:v", "hvc1", "-x265-params", "bframes=0:scenecut=0:log-level=error", "-movflags", "+faststart"]
+
+
+def _rate(mbps):
+    return ["-b:v", f"{mbps}M", "-maxrate", f"{mbps}M", "-bufsize", f"{max(1, mbps // 4)}M"]
+
+
 CLIPS = {
     "h264": ("1080p H.264, stereo AAC", 30, 1920, 1080, "30",
              ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", "4.1", "-pix_fmt", "yuv420p",
@@ -74,8 +90,14 @@ CLIPS = {
     "hls_hevc": ("Tower's converted copy, HEVC (HLS)", 360, 1920, 1080, "24000/1001",
                  ["-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-b:v", "6M", "-g", "72",
                   "-x265-params", "log-level=error", "-c:a", "aac", "-ac", "2", "-b:a", "192k"], "hls"),
+    "game_h264_1080": ("A streamed game, 1080p H.264", 3, 1920, 1080, "60", _GAME_264 + _rate(20), "mp4"),
+    "game_hevc_1080": ("A streamed game, 1080p HEVC", 3, 1920, 1080, "60", _GAME_265 + _rate(20), "mp4"),
+    "game_h264_720": ("A streamed game, 720p H.264", 3, 1280, 720, "60", _GAME_264 + _rate(10), "mp4"),
+    "game_hevc_720": ("A streamed game, 720p HEVC", 3, 1280, 720, "60", _GAME_265 + _rate(10), "mp4"),
 }
-ORDER = ("h264", "hevc10", "hdr10", "av1", "ass", "hls_h264", "hls_hevc")
+# The small game clips come first, so they don't wait behind the 4K and 6-minute ones
+ORDER = ("game_h264_1080", "game_hevc_1080", "game_h264_720", "game_hevc_720",
+         "h264", "hevc10", "hdr10", "av1", "ass", "hls_h264", "hls_hevc")
 
 _lock = threading.Lock()
 _dir = None
@@ -110,6 +132,7 @@ def start(keeper=None):
     _keeper = keeper
     if keeper is not None and hasattr(keeper, "add_card"):
         keeper.add_card("devicechecks", card, _card_do)
+        keeper.add_card("gamechecks", game_card, _card_do)
     log(f"ready (kept in {_dir})")
     threading.Timer(600, _make_missing).start()
 
@@ -499,6 +522,78 @@ def card():
     }
 
 
+# ------------------------------------------------------------------------------------------------ game checks
+
+
+def _game_file():
+    return os.path.join(_dir, "gamechecks.json") if _dir else None
+
+
+def _read_game():
+    try:
+        with open(_game_file(), encoding="utf-8") as f:
+            rows = json.load(f)
+    except (OSError, ValueError, TypeError):
+        return []
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def save_game(body, who=""):
+    """One device's game check. The newest per device is kept, so this list never grows with every check"""
+    if not isinstance(body, dict):
+        return {"ok": False, "error": "That wasn't a game check."}
+    device = _clean(body.get("device") or "A screen", 80)
+    row = {
+        "at": time.time(),
+        "device": device,
+        "label": _clean(body.get("label") or device, 60),
+        "level": body.get("level") if body.get("level") in ("ok", "warn", "bad", "off") else "off",
+        "headline": _clean(body.get("headline"), 60),
+        "detail": _clean(body.get("detail"), 300),
+        "who": str(who)[:30],
+    }
+    with _lock:
+        rows = [r for r in _read_game() if r.get("device") != device] + [row]
+        path = _game_file()
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(rows[-KEEP_GAME:], f)
+        os.replace(path + ".tmp", path)
+    return {"ok": True}
+
+
+def game_card():
+    rows = [
+        {
+            "light": r.get("level", "off"),
+            "t": f"{r.get('label') or r.get('device')}: {r.get('headline') or 'Checked'}",
+            "s": " · ".join(x for x in (
+                r.get("detail"), time.strftime("%a %b %-d, %-I:%M %p", time.localtime(r.get("at", 0))), r.get("who")) if x),
+            "acts": [],
+        }
+        for r in sorted(_read_game(), key=lambda r: -r.get("at", 0))[:20]
+    ]
+    intro = "How well each device could play a game streamed from Tower. Streaming itself isn't built yet."
+    if not rows:
+        return {
+            "title": "Game checks",
+            "intro": intro,
+            "level": "off",
+            "headline": "No game checks yet",
+            "reason": "On a TV, phone or browser: Games > Consoles > Game check. The result lands here.",
+            "rows": [],
+        }
+    good = sum(1 for r in rows if r["light"] == "ok")
+    return {
+        "title": "Game checks",
+        "intro": intro,
+        # A device that can't stream is a fact about that device, not something wrong with Tower
+        "level": "ok" if good else "off",
+        "headline": f"{good} of {len(rows)} device{'s' if len(rows) != 1 else ''} ready for full quality",
+        "reason": "The delay leaves out Tower's own part, which the streaming test measures.",
+        "rows": rows,
+    }
+
+
 def _card_do(do):
     return "Nothing to do here."
 
@@ -567,6 +662,8 @@ def route(method, path, query, handler, user_id, is_admin, who=""):
         return None
     if method == "POST" and path == "/api/devicecheck/report":
         return 200, save_report(handler.read_json() or {}, who)
+    if method == "POST" and path == "/api/devicecheck/game":
+        return 200, save_game(handler.read_json() or {}, who)
     if method == "GET" and path == "/api/devicecheck/reports":
         if not is_admin:
             return 403, {"error": "Only Ben can see device checks."}

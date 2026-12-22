@@ -929,6 +929,11 @@ fun GamesPage(
                             }
                             if (tab == TAB_CONSOLES && library != LibraryState.Hidden) {
                                 DeviceCard(power, isTv)
+                                // Only for the person who sees Stream, until streaming is built
+                                if (viewModel.showsStream) {
+                                    val gameCheck by viewModel.gameCheckState.collectAsState()
+                                    GameCheckCard(gameCheck, power) { viewModel.runGameCheck() }
+                                }
                                 // Refreshes after a game is downloaded or removed, not only when the library reloads
                                 val downloadsVersion by viewModel.localGames.downloadsVersion.collectAsState()
                                 StorageCard(
@@ -1000,6 +1005,7 @@ fun GamesPage(
                     },
                 moreLikeCard = { Card(it) },
                 showStream = viewModel.showsStream,
+                gameCheck = viewModel.gameCheckState.collectAsState().value,
                 worksWith =
                     "Works with: " +
                         listOfNotNull(
