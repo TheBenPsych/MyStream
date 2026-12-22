@@ -428,7 +428,6 @@ PAGES.overview = (el) => {
       const hbAlerts = (hb && hb.alerts) || [];
       const bad = health.some((h) => h[0] === "bad") || hbAlerts.some((a) => a.level === "red");
       const level = !info && !sessions ? "bad" : bad ? "bad" : health.length || hbAlerts.length ? "warn" : "ok";
-      
       const reason = health.length ? health[0][1] + (health.length > 1 ? ` (and ${health.length - 1} more below)` : "") : hbAlerts.length ? hbAlerts[0].title : "";
       // Server redesign (Ben 2026-11-28): one big line, five glance tiles, then Needs you
       const used = (t.disks || []).reduce((n, d) => n + (d.used || 0), 0), free = (t.disks || []).reduce((n, d) => n + (d.free || 0), 0);
