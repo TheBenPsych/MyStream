@@ -102,7 +102,7 @@
       const all = {};
       rows.forEach((r) => r.tiles.forEach((t) => { all[t.id] = t; }));
       wireBooksTop(all, rows[0] && rows[0].tiles[0]);
-      const f = $("#bkMain .poster"); if (f) f.focus({ preventScroll: true });
+      B.startOn($("#bkMain .poster"));
       return;
     }
     if (place === "series") {

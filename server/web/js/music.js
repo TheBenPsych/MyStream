@@ -1469,7 +1469,7 @@
       $$("#mrows .rowx").forEach((x) => { const st = $(".strip", x), was = at[rowName(x)]; if (st && was) st.scrollLeft = was; });
       if (first || lit) {
         const f = (href && $$("#mrows .mcard").find((c) => c.getAttribute("href") === href)) || $("#mrows .mcard");
-        if (f) f.focus({ preventScroll: true });
+        B.startOn(f);
       }
       if (retop) retop(); else retop = wireMusicTop();
     };
@@ -1801,7 +1801,7 @@
   const hero = (o) => `<div class="mhero">
       <div class="mhero-art ${o.cover ? "plcov" : o.collage ? "collage" : ""}" ${o.art && !o.collage && !o.cover ? `style="background-image:url('${o.art}')"` : ""}>${o.cover || (o.collage ? o.collage.map((c) => `<span style="background-image:url('${c}')"></span>`).join("") : "")}</div>
       <div class="mhero-words"><div class="mkick">${esc(o.kick)}</div><h1>${esc(o.title)}</h1><div class="dim">${o.line}</div>
-        <div class="mhero-btns"><button class="btn white" data-h="play">${I("play")} Play</button><button class="btn" data-h="shuffle">${icon("shuffle")} Shuffle</button>${o.heart != null ? `<button class="btn mheart ${o.heart ? "on" : ""}" data-h="heart">${I("heart")}</button>` : ""}<button class="btn" data-h="more">${I("more")}</button></div>
+        <div class="mhero-btns"><button class="btn white" data-h="play">${I("play")} Play</button><button class="btn" data-h="shuffle">${icon("shuffle")} Shuffle</button>${o.heart != null ? `<button class="btn mheart ${o.heart ? "on" : ""}" data-h="heart">${I("heart")}</button>` : ""}<button class="btn" data-h="more" aria-label="More">${I("more")}</button></div>
       </div></div>`;
   // Music redesign 3 (part 4): Smart shuffle mixes in a song like these (from your music) after every 3 songs
   const smartShuffle = async (list, o) => {
@@ -1916,7 +1916,7 @@
         });
       }
     });
-    setTimeout(() => { const p = $("[data-h=play]"); if (p) p.focus({ preventScroll: true }); }, 30);
+    setTimeout(() => { B.startOn($("[data-h=play]")); }, 30);
   };
   B.route(/^\/album\/([\w-]+)/, async (m, nav) => {
     if (B.me.kids) return B.go("#/home"); // no music on Kids (like the TV and phone)
@@ -2319,7 +2319,7 @@
       <div class="martist" style="${pic ? `background-image:url('${pic}')` : ""}"><div class="martist-words"><div class="dim" id="mcounts">${esc(counts())}</div><h1>${esc(ar.Name)}</h1></div></div>
       <div class="mhero-btns"><button class="btn white" data-h="play">${I("play")} Play</button><button class="btn" data-h="shuffle">${icon("shuffle")} Shuffle</button>
         <button class="btn ${follow ? "on" : ""}" data-h="follow">${follow ? I("check") + " Following" : I("plus") + " Follow"}</button>
-        <button class="btn" data-h="radio">${I("note")} Artist radio</button><button class="btn" data-h="more">${I("more")}</button></div>
+        <button class="btn" data-h="radio">${I("note")} Artist radio</button><button class="btn" data-h="more" aria-label="More">${I("more")}</button></div>
       <h3 class="msub">Popular</h3><div class="msongs" id="ms">${top.slice(0, 5).map((s, i) => songRow(s, i, { cover: true })).join("")}</div>
       <div id="myours"></div><div id="mdisc"></div><div id="mfans"></div></div>`;
     B.wireTop();
@@ -2366,7 +2366,7 @@
         });
       }
     });
-    setTimeout(() => { const p = $("[data-h=play]"); if (p) p.focus({ preventScroll: true }); }, 30);
+    setTimeout(() => { B.startOn($("[data-h=play]")); }, 30);
     if (yours.length) {
       $("#myours").innerHTML = `<h3 class="msub">Your songs by ${esc(ar.Name)}</h3><div class="msongs" id="myrs">${yours.map((s, i) => songRow(s, i, { cover: true })).join("")}</div>`;
       wireSongs($("#myrs"), yours, `${ar.Name}: your songs`, ar.Id, null, arPlace);

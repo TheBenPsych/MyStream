@@ -17,6 +17,25 @@ B.phoneLayout = () => {
   try { return matchMedia("(max-width: 900px)").matches || (B.touchScreen() && matchMedia("(orientation: portrait)").matches && innerWidth <= 1100); } catch (e) { return false; }
 };
 try { document.documentElement.classList.toggle("touch", B.touchScreen()); } catch (e) {}
+// Touch screens have no mouse, so nothing should light up as if one were there (Ben 2026-12-02: phone and tablet = touch,
+// no hover). A tap used to leave the button, line or cover you pressed white or ringed until you tapped somewhere else.
+// Here every "mouse is over it" look is taken out of the styles once, except the few that show words or a button.
+B.noHover = () => {
+  const parts = (t) => { const out = []; let d = 0, w = ""; for (const c of t) { if (c === "(") d++; if (c === ")") d--; if (c === "," && !d) { out.push(w.trim()); w = ""; } else w += c; } return out.concat(w.trim()); };
+  const over = (x) => x.replace(/:not\(:hover\)/g, "").includes(":hover");
+  const walk = (box) => {
+    for (let i = box.cssRules.length - 1; i >= 0; i--) {
+      const r = box.cssRules[i];
+      if (r.selectorText) {
+        if (!r.selectorText.includes(":hover") || r.style.display || r.style.visibility || r.style.opacity) continue;
+        const keep = parts(r.selectorText).filter((x) => !over(x));
+        if (!keep.length) box.deleteRule(i); else r.selectorText = keep.join(", ");
+      } else if (r.cssRules && r.media) walk(r);
+    }
+  };
+  [...document.styleSheets].forEach((x) => { try { walk(x); } catch (e) {} });
+};
+if (document.documentElement.classList.contains("touch")) B.noHover();
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -409,9 +428,12 @@ B.call = async (method, path, body, opts) => {
   try {
     r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (e) {
+    B.towerLost();
     // Ben 2026-11-22: say Tower may be restarting (it comes back by itself) instead of a bare error
     const err = new Error("Couldn't reach Tower. It may be restarting, which takes a few minutes."); err.status = 0; throw err;
   }
+  // Tower answers but Jellyfin doesn't (it is restarting)
+  if (r.status >= 502 && r.status <= 504 && /^api\/web\/jf\//.test(path)) B.towerLost();
   const text = await r.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
@@ -426,6 +448,58 @@ B.call = async (method, path, body, opts) => {
   if (!r.ok) { const err = new Error(words || `Something went wrong (${r.status}).`); err.status = r.status; throw err; }
   return data;
 };
+// Tower stopped answering (full check batch 11, Ben 2026-12-21). Pages used to go blank or say "nothing here", and only
+// a reload brought them back. Now one line says so, Glowfin keeps trying by itself, and when Tower is back the page you
+// are on loads again (never while you watch, play, read or type). One lost question is not enough: it asks once more first.
+let lostTry = null, lostTimer = 0;
+const towerUp = async () => {
+  try {
+    const r = await fetch("api/web/jf/System/Info/Public", { cache: "no-store", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device || "" }, signal: AbortSignal.timeout(6000) });
+    return r.status < 500;
+  } catch (e) { return false; }
+};
+const lostCheck = async () => {
+  clearTimeout(lostTimer);
+  if (!B.me) { lostTry = null; lostDraw(); return; }
+  const up = await towerUp();
+  if (lostTry === null) return;
+  if (up) {
+    const shown = !!$("#lost");
+    lostTry = null; lostDraw();
+    const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value;
+    if (shown && !typing && !/^#\/(play|bgame|game|books\/(read|pages)|lobby\/|who|signin)/.test(location.hash)) { B.cache = {}; B.ahead = {}; B.render(); }
+    return;
+  }
+  lostTry++; lostDraw();
+  clearTimeout(lostTimer);
+  lostTimer = setTimeout(lostCheck, Math.min(20000, 4000 + lostTry * 2000));
+};
+function lostDraw() {
+  const had = $("#lost");
+  if (!lostTry) { if (had) had.remove(); return; }
+  if (!had) {
+    const d = document.createElement("div");
+    d.id = "lost"; d.setAttribute("role", "status");
+    d.innerHTML = `<span class="dot warn"></span><span class="lw"><b>Can't reach Tower</b> It may be restarting. Glowfin keeps trying by itself.</span><button type="button" class="btn small">Try now</button>`;
+    d.querySelector("button").onclick = (e) => B.busy(e.currentTarget, lostCheck);
+    document.body.appendChild(d);
+  }
+  B.lostPage();
+}
+// A page that drew nothing because Tower was away says so in its middle too
+B.lostPage = () => {
+  if (!lostTry) return;
+  const at = $("#rows") || $("#page > .rows");
+  const top = $("#doorTop .sk-b"); // the grey lines of a top that will not come
+  if (top) $("#doorTop").remove();
+  if (at && !at.innerText.trim() && !at.querySelector("img, .poster")) at.innerHTML = B.emptyPage("server", "Tower isn't answering", "It may be restarting, which takes a few minutes. This page fills in by itself when it's back.");
+};
+B.towerLost = () => {
+  if (lostTry !== null || !B.me) return;
+  lostTry = 0;
+  lostTimer = setTimeout(lostCheck, 1200);
+};
+addEventListener("online", () => { if (lostTry !== null) lostCheck(); });
 B.jf = (method, path, body, opts) => {
   // Issue hunt 2026-12-07 (R3): marking watched, My List, a thumb or the saved spot makes title details asked ahead old
   if (method !== "GET" && /\/(UserPlayedItems|UserFavoriteItems|PlayedItems|FavoriteItems|Rating|UserData)\b/.test(path)) B.ahead = {};
@@ -922,7 +996,7 @@ B.render = async () => {
       if (B.me) B.subDub().catch(() => {});
       try { await fn(m, nav); } catch (e) { if (nav === B.nav) B.fail(e); }
       if (nav === B.nav && B.sd && Object.keys(B.sd).length) B.paintSubDub(document);
-      if (nav === B.nav) B.where(hash);
+      if (nav === B.nav) { B.where(hash); B.tabName(); B.lostPage(); }
       const spot = spots[hash];
       if (spot && spot.y > 0 && Date.now() - spot.at < 6e5 && nav === B.nav) {
         // rows can still be loading in: try now and once more when they have
@@ -936,6 +1010,15 @@ B.render = async () => {
   B.go(B.me ? "#/home" : "#/who");
 };
 B.alive = (nav) => nav === B.nav;
+// The browser tab, its history and bookmarks say which page it is (every one said just "Glowfin")
+B.tabName = () => {
+  const h = location.hash, id = (h.match(/^#\/play\/([\w-]+)/) || [])[1], it = id && (B.items || {})[id];
+  const name = it ? it.SeriesName || it.Name : /^#\/(home|who|signin)?$/.test(h) ? "" : B.placeName;
+  document.title = name ? `${name} · Glowfin` : "Glowfin";
+};
+// Puts the remote or keyboard on a page's first button. A finger needs no starting place, and there the ring looked
+// like something was already picked.
+B.startOn = (el) => { if (el && !document.documentElement.classList.contains("touch")) el.focus({ preventScroll: true }); };
 // One safety net for every page: code words never reach the screen. Messages Tower wrote in plain words pass through.
 B.say = (e) => {
   const m = String((e && e.message) || e || "");
@@ -947,8 +1030,14 @@ B.say = (e) => {
 };
 B.fail = (e) => {
   console.error(e);
+  // An old link or bookmark to something that has been taken off Tower
+  if (e && e.status === 404 && /^#\/(movie|show|collection|person|album|artist|playlist|play|book|game)\//.test(location.hash)) {
+    B.page().innerHTML = B.top("") + B.emptyPage("info", "This isn't on Glowfin any more", "It may have been taken off, or swapped for a new copy. Search finds it if it's still here.", '<a class="btn white" href="#/search">Search</a><a class="btn" href="#/home">Go to Home</a>');
+    B.wireTop();
+    return;
+  }
   // New look: the soft picture, one plain sentence and one white button
-  B.page().innerHTML = B.top("") + B.emptyPage("info", "Something went wrong", B.say(e), `<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button>`);
+  B.page().innerHTML = B.top("") + B.emptyPage(e && e.status === 0 ? "server" : "info", e && e.status === 0 ? "Tower isn't answering" : "Something went wrong", B.say(e), `<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button>`);
   B.wireTop();
 };
 window.addEventListener("hashchange", B.render);
@@ -1056,12 +1145,12 @@ B.where = (hash) => {
   if (!top || trail.length < 2 || /^#\/(home|who|signin|play\/|playgame|playb|game|read)/.test(page)) return;
   const start = $(".hstart", top);
   if (!start) return;
-  const steps = B.phoneLayout() ? [] : trail.slice(-4);
+  const steps = B.phoneLayout() || !name ? [] : trail.slice(-4);
   const here = trail.findIndex((t) => t.h === hash);
   const prev = trail[(here >= 0 ? here : trail.length) - 1] || trail[trail.length - 2];
   start.innerHTML = `<button type="button" class="nback" id="nback" title="Back">${I("left")}<span>${esc(prev ? prev.n : "Back")}</span></button>
     ${steps.length ? `<span class="place where">${steps.map((t, i) => (i === steps.length - 1 || t.h === hash
-    ? `<b>${esc(t.n)}</b>`
+    ? `<b role="heading" aria-level="1">${esc(t.n)}</b>`
     : `<a href="${esc(t.h)}">${esc(t.n)}</a>`)).join('<span class="sep">›</span>')}</span>` : ""}`;
   $("#nback").onclick = () => B.back();
 };
@@ -1072,11 +1161,11 @@ B.where = (hash) => {
 // The logo, Search and your picture live in the rail now (js/nav.js).
 B.top = (place, color, opts) => {
   opts = opts || {};
-  if (place) B.placeName = place;
+  if (place) { B.placeName = place; B.tabName(); }
   const now = new Date();
   const t = B.clock(now).split(" ");
   return `<header class="top ${opts.solid ? "solid" : ""}">
-    <div class="hstart">${place ? `<span class="place" style="color:${color || "var(--ink)"}">${esc(place)}</span>` : ""}${B.me && B.me.kids ? '<span class="pbadge">Kids</span>' : ""}</div>
+    <div class="hstart">${place ? `<span class="place" role="heading" aria-level="1" style="color:${color || "var(--ink)"}">${esc(place)}</span>` : ""}${B.me && B.me.kids ? '<span class="pbadge">Kids</span>' : ""}</div>
     <div class="right">
       ${B.me && !B.me.kids ? `<button type="button" class="rflag" id="rflag" title="Report this page (Shift+R)" aria-label="Report this page">${I("flag")}<span>Report</span></button>` : ""}
       <span class="clock" id="clock">${esc(t[0])}<small>${esc(t[1] || "")}</small></span>
