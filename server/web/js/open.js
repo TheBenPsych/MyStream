@@ -3,20 +3,50 @@
    buttons and one line of episodes appear under its story, and the row you were on slides down but stays, so another
    cover in it is one click away. On phones and tablets a panel opens right under the row. Cast, watch order, extras and
    more like this stay on the title's own page: "Full page", or a click with Ctrl held. Kids keeps the title pages.
+   New UI 4: albums, playlists and mixes (Music), books and manga (Books) and console games (Games) open the same way.
+   Those pages hand over a "kind": what the card is, its buttons and its line of songs or chapters.
    Everything sits in one closure: the web scripts share one scope. */
 "use strict";
 
 (() => {
-  // The page you're on ({ top, rows, show }), the title that is open on it, and the one to open again after its video
+  // The page you're on ({ top, rows, show, kind }), the title that is open on it, and the one to open again after its video
   let page = null, now = null, again = null, early = null, leaveTimer = 0;
   const POPUP = ".shade, .modal, .side, .menu-card, .dropdown";
   const phoneSize = () => !page || getComputedStyle(page.top).display === "none";
   const rowName = (row) => (((row && row.querySelector("h3")) || {}).textContent || "").trim();
-  const opens = (card) => /^#\/(movie|show)\//.test(card.getAttribute("href") || "") && /^(Movie|Series|Episode)$/.test((B.items[card.dataset.id] || {}).Type || "");
+  const opens = (card) => (page && page.kind ? !!page.kind(card) : isTitle(card));
+  const isTitle = (card) => /^#\/(movie|show)\//.test(card.getAttribute("href") || "") && /^(Movie|Series|Episode)$/.test((B.items[card.dataset.id] || {}).Type || "");
   const partWay = (x) => !!x && ((x.UserData || {}).PlaybackPositionTicks || 0) > 0 && (x.Type !== "Movie" || !(x.UserData || {}).Played);
   const timeLeft = (x) => (partWay(x) && x.RunTimeTicks ? `${B.len(B.minutes(Math.max(0, x.RunTimeTicks - x.UserData.PlaybackPositionTicks)))} left` : "");
 
   B.titleOpen = () => !!now;
+
+  // ---------- an album, a book or a game: its page's "kind" says what stands there ----------
+  const op = (name, icon, word, opt) => `<button type="button" class="opb${(opt || {}).off ? " off" : ""}" data-op="${name}"${(opt || {}).off ? ` aria-disabled="true" title="${esc(opt.off)}"` : ""}><i>${I(icon)}</i><span>${esc(word)}</span></button>`;
+  const bigOp = (name, icon, word, left, pct) => `<button type="button" class="opb opplay" data-op="${name}"><i>${I(icon)}<b>${esc(word)}</b>${left ? `<em>${esc(left)}</em>` : ""}${pct ? `<u style="width:${Math.max(2, Math.min(100, pct))}%"></u>` : ""}</i></button>`;
+  const pageOps = (t) => `<a class="opb" href="${esc(t.href)}" data-op="page"><i>${I("right")}</i><span>Full page</span></a>` + (t.phone ? "" : op("close", "x", "Close"));
+  const kindButtons = (t) => t.kind.buttons(t.data).map((b, i) => (i ? op("k" + i, b.icon, b.word, b) : bigOp("k0", b.icon, b.word, b.left, b.pct))).join("") + pageOps(t);
+  const kindLine = (t) => {
+    if (!t.data) return t.kind.line ? `<div class="strip">${'<i class="opep wait"><span class="th"></span></i>'.repeat(8)}</div>` : "";
+    t.line = (t.kind.line && t.kind.line(t.data)) || [];
+    if (!t.line.length) return "";
+    const tiles = t.line.map((x, i) => `<button type="button" class="opep${x.on ? " on" : ""}" data-li="${i}" title="${esc(x.name)}">
+        <span class="th${x.img ? "" : " no"}">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" decoding="async">` : `<b class="big">${esc(x.no)}</b>`}${x.time ? `<small>${esc(x.time)}</small>` : ""}${x.pct ? `<u style="width:${x.pct}%"></u>` : ""}${x.seen ? `<b class="seen">${I("check")}</b>` : ""}</span>
+        <span class="nm">${esc(x.name)}</span></button>`).join("");
+    return `${t.phone ? "" : `<button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>`}<div class="strip">${tiles}</div>${t.phone ? "" : `<button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button>`}`;
+  };
+  const pressKind = async (t, e) => {
+    const li = e.target.closest("[data-li]"), el = e.target.closest("[data-op]");
+    if (li) { const x = t.line[+li.dataset.li]; return x && x.run(); }
+    if (!el || el.dataset.op === "page") return;
+    if (el.dataset.op === "close") return close(e.detail === 0);
+    if (!t.data) await t.loading;
+    const b = now === t && t.data && t.kind.buttons(t.data)[+el.dataset.op.slice(1)];
+    if (!b) return;
+    if (b.off) return B.toast(b.off);
+    await B.busy(null, async () => { await b.run(); });
+    if (now === t) paintButtons(t);
+  };
 
   // ---------- what the opened title shows ----------
   const playLabel = (t) => {
@@ -27,13 +57,11 @@
   const buttons = (t) => {
     const x = t.play, ud = t.full.UserData || {}, left = timeLeft(x), pct = partWay(x) ? (x.UserData || {}).PlayedPercentage || 0 : 0;
     const noTrailer = t.known && !(t.full.LocalTrailerCount || (t.full.RemoteTrailers || []).length);
-    const small = (op, icon, word, id, off) => `<button type="button" class="opb${off ? " off" : ""}" data-op="${op}"${id ? ` id="${id}"` : ""}${off ? ` aria-disabled="true" title="${esc(off)}"` : ""}><i>${I(icon)}</i><span>${esc(word)}</span></button>`;
-    return `<button type="button" class="opb opplay" data-op="play"><i>${I("play")}<b>${esc(playLabel(t))}</b>${left ? `<em>${esc(left)}</em>` : ""}${pct ? `<u style="width:${Math.max(2, Math.min(100, pct))}%"></u>` : ""}</i></button>`
-      + small("trailer", "trailer", "Trailer", "", noTrailer ? "No trailer for this one yet" : "")
-      + small("list", ud.IsFavorite ? "check" : "plus", "My List")
-      + small("rate", "thumb", B.rateLabel(t.full), "bRate")
-      + `<a class="opb" href="${esc(t.href)}" data-op="page"><i>${I("right")}</i><span>Full page</span></a>`
-      + (t.phone ? "" : small("close", "x", "Close"));
+    return bigOp("play", "play", playLabel(t), left, pct)
+      + op("trailer", "trailer", "Trailer", noTrailer ? { off: "No trailer for this one yet" } : null)
+      + op("list", ud.IsFavorite ? "check" : "plus", "My List")
+      + op("rate", "thumb", B.rateLabel(t.full)).replace("<button ", '<button id="bRate" ')
+      + pageOps(t);
   };
   const episodes = (t) => {
     if (!t.isShow) return "";
@@ -56,7 +84,7 @@
     const box = t.box && t.box.querySelector(".opbtns");
     if (!box) return;
     const on = box.contains(document.activeElement) ? document.activeElement.dataset.op : null;
-    const html = buttons(t);
+    const html = t.kind ? kindButtons(t) : buttons(t);
     if (box.dataset.html === html) return;
     box.innerHTML = html; box.dataset.html = html;
     const back = on && box.querySelector(`[data-op="${on}"]`);
@@ -65,8 +93,9 @@
   const paintEpisodes = (t) => {
     const line = t.box && t.box.querySelector(".opeps");
     if (!line) return;
-    line.innerHTML = episodes(t);
+    line.innerHTML = t.kind ? kindLine(t) : episodes(t);
     line.hidden = !line.innerHTML;
+    document.body.classList.toggle("no-line", !!t.kind && line.hidden);
     // The one before the episode you're up to stays in sight, so you can see there is more that way
     const strip = line.querySelector(".strip"), on = line.querySelector(".opep.on");
     if (strip && on && on.previousElementSibling) strip.scrollTo({ left: Math.max(0, on.previousElementSibling.offsetLeft - parseFloat(getComputedStyle(strip).paddingLeft)), behavior: "instant" });
@@ -121,6 +150,7 @@
     if (movie) B.story.askFirst(movie, href); else B.go(href);
   };
   const press = async (t, e) => {
+    if (t.kind) return pressKind(t, e);
     const ep = e.target.closest("a.opep[data-ep]");
     if (ep) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -159,12 +189,19 @@
   // ---------- opening and closing ----------
   const mark = (t, on) => {
     if (t.card) t.card.classList.toggle("opened", on);
+    if (!on && page && page.closed) page.closed();
     if (t.row) t.row.classList.toggle("openrow", on);
   };
+  // The row you're on goes to the top: inside its own scrolling part, or (phones, Music and Books) on the page itself
+  const toRow = (row, behavior) => {
+    if (/auto|scroll/.test(getComputedStyle(page.rows).overflowY)) page.rows.scrollTo({ top: row.offsetTop - 4, behavior });
+    else row.scrollIntoView({ block: "start", behavior });
+  };
   const open = (card, byKeys) => {
-    const it = B.items[card.dataset.id], row = card.closest(".rowx"), before = now;
+    const row = card.closest(".rowx"), before = now, kind = page && page.kind ? page.kind(card) : null;
+    const it = kind || B.items[card.dataset.id];
     if (!page || !it || !row) return;
-    const t = {
+    const t = kind ? { it, kind, card, row, href: card.getAttribute("href"), phone: phoneSize(), data: null, line: [], box: null } : {
       it, card, row, href: card.getAttribute("href"), phone: phoneSize(), isShow: it.Type !== "Movie",
       id: it.Type === "Episode" ? it.SeriesId : it.Id, pinned: /[?&]pick=1/.test(card.getAttribute("href") || ""),
       full: it.Type === "Episode" ? { Id: it.SeriesId, Name: it.SeriesName, UserData: {} } : it, play: it.Type === "Series" ? null : it,
@@ -172,14 +209,14 @@
     };
     if (before) mark(before, false);
     now = t;
-    again = { hash: location.hash, id: it.Id, row: rowName(row) };
+    again = { hash: location.hash, id: keyOf(card), row: rowName(row) };
     mark(t, true);
     document.body.classList.add("title-open");
     if (t.phone) {
       if (before && before.box) before.box.remove();
       panel(t);
     } else {
-      page.show(it);
+      page.show(kind ? card : it);
       let dock = $("#opdock");
       if (!dock) {
         page.top.insertAdjacentHTML("afterend", `<div id="opdock"><div class="opin"><div class="opbtns"></div><div class="opeps rowx"></div></div></div>`);
@@ -191,12 +228,22 @@
       t.box = dock;
       paintButtons(t);
       paintEpisodes(t);
-      if (!before || before.row !== row) page.rows.scrollTo({ top: row.offsetTop - 4, behavior: before ? "smooth" : "instant" });
+      if (!before || before.row !== row) toRow(row, before ? "smooth" : "instant");
       page.at = row.offsetTop - 4;
       if (byKeys) { const p = dock.querySelector(".opplay"); if (p) p.focus({ preventScroll: true }); }
     }
-    t.loading = load(t);
+    t.loading = kind ? loadKind(t) : load(t);
   };
+  const loadKind = async (t) => {
+    let data = null;
+    try { data = await t.kind.load(); } catch (e) { if (now === t) B.toast(B.say(e)); }
+    if (now !== t || !data) return;
+    t.data = data;
+    paintButtons(t);
+    paintEpisodes(t);
+  };
+  // What tells one card from another: its item, or where it leads
+  const keyOf = (card) => (page && page.kind ? card.getAttribute("href") : card.dataset.id);
   const close = (byKeys) => {
     const t = now;
     if (!t) return;
@@ -210,12 +257,12 @@
 
   // Phones and tablets: the picture, the words, the buttons and the episodes right under the row you tapped
   const panel = (t) => {
-    const it = t.it, pic = B.backdrop(it, Math.min(1600, Math.ceil(innerWidth * (devicePixelRatio || 1) / 160) * 160));
+    const it = t.it, pic = t.kind ? "" : B.backdrop(it, Math.min(1600, Math.ceil(innerWidth * (devicePixelRatio || 1) / 160) * 160));
     const el = document.createElement("section");
     el.className = "oppanel";
     el.innerHTML = `<div class="oppic">${pic ? `<img src="${pic}" alt="">` : ""}</div>
       <button type="button" class="opclose" data-op="close" aria-label="Close">${I("x")}</button>
-      <div class="opwords"><div class="info">${B.describe(it)}</div><div class="opbtns"></div></div><div class="opeps at0"></div>`;
+      <div class="opwords"><div class="info">${t.kind ? t.kind.words : B.describe(it)}</div><div class="opbtns"></div></div><div class="opeps at0"></div>`;
     el.addEventListener("click", (e) => { if (now === t) press(t, e); });
     t.row.after(el);
     t.box = el;
@@ -225,19 +272,20 @@
     paintButtons(t);
     paintEpisodes(t);
     // The row goes to the top, so the panel under it has the screen
-    requestAnimationFrame(() => { if (now === t) page.rows.scrollTo({ top: t.row.offsetTop - 4, behavior: "smooth" }); });
+    requestAnimationFrame(() => { if (now === t) toRow(t.row, "smooth"); });
   };
 
   // ---------- the page tells us it is ready (media.js, B.wireDescribe) ----------
-  B.wireOpen = (top, rows, show) => {
+  // o.kind(card): what an album, book or game card is (nothing = its own page). o.closed: called when it closes.
+  B.wireOpen = (top, rows, show, o) => {
     if (!rows || !top.dataset.open || (B.me && B.me.kids)) return;
-    page = { top, rows, show, at: 0 };
+    page = Object.assign({ top, rows, show, at: 0 }, o);
     // Scrolling on to other rows closes it, like moving down does on the TV
     const onScroll = () => { if (now && !now.phone && Math.abs(rows.scrollTop - page.at) > 90) { page.at = rows.scrollTop; close(false); } };
     rows.addEventListener("scroll", onScroll, { passive: true });
     B.onLeave(() => {
       // Back from its video or its own page, the title is still open; any other page closes it
-      const keep = now && (location.hash === again.hash || /^#\/(play|movie|show)\//.test(location.hash)) ? again : null;
+      const keep = now && (location.hash === again.hash || /^#\/(play|movie|show|album|playlist|mix|liked|book|books\/(read|pages)|game|playgame)(\/|$)/.test(location.hash)) ? again : null;
       if (now) close(false);
       again = keep; page = null; early = null;
       document.body.classList.remove("title-open");
@@ -245,7 +293,7 @@
     const want = early || (again && again.hash === location.hash ? again : null);
     early = null;
     if (!want) return;
-    const cards = [...rows.querySelectorAll("a.poster[data-id]")].filter((a) => a.dataset.id === want.id && opens(a));
+    const cards = [...rows.querySelectorAll(CARDS)].filter((a) => keyOf(a) === want.id && opens(a));
     const card = cards.find((a) => rowName(a.closest(".rowx")) === want.row) || cards[0];
     if (!card) { again = null; return; }
     open(card, false);
@@ -265,10 +313,11 @@
     return true;
   };
 
+  const CARDS = "a.poster, a.mcard";
   document.addEventListener("click", (e) => {
     if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    const card = e.target.closest && e.target.closest("#doorTop[data-open] ~ .rows a.poster[data-id]");
-    if (!card || !opens(card)) return;
+    const card = e.target.closest && e.target.closest(":is(#doorTop, .optop)[data-open] ~ .rows :is(a.poster, a.mcard)");
+    if (!card || (!page && !card.closest("#doorTop ~ .rows")) || !opens(card)) return;
     e.preventDefault();
     clearTimeout(leaveTimer);
     if (!page) { early = { id: card.dataset.id, row: rowName(card.closest(".rowx")) }; return; }

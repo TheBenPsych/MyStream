@@ -185,30 +185,29 @@ B.wireDescribe = (first, opts) => {
   B.page().addEventListener("focusin", pointAt);
   // Ben 2026-11-18 (Wholphin style): the top area stays locked; only the rows scroll, under it
   const rows = top.parentElement && top.parentElement.querySelector(":scope > .rows");
+  if (rows) B.lockTop(top, rows);
+  B.onLeave(() => { B.page().removeEventListener("mouseover", pointAt); B.page().removeEventListener("focusin", pointAt); });
+  show(first);
+  if (!opts.describe) B.wireOpen(top, rows, (it) => { clearTimeout(timer); show(it); });
+};
+// The top area stays and only the rows under it scroll (Home, Movies, Shows, Anime; New UI 4: Music, Books and Games too)
+B.lockTop = (top, rows) => {
   // Browser picture like the TV (Ben 2026-12-03): the top right picture reaches down to the first row and a little
   // behind it (as on the TV), so on a wide monitor it isn't left small with a black gap above the rows
   const fit = () => {
-    if (!rows) return;
     // (where the rows stand when no title is open: an open one slides them down)
     const rowsTop = rows.getBoundingClientRect().top - (document.body.classList.contains("title-open") ? new DOMMatrixReadOnly(getComputedStyle(rows).transform).m42 : 0);
     rows.style.height = Math.max(200, window.innerHeight - rowsTop - (window.scrollY || 0)) + "px";
     top.style.setProperty("--art-h", Math.round(Math.max(window.innerHeight * 0.5, rowsTop + window.innerHeight * 0.11)) + "px");
   };
-  if (rows) {
-    document.body.classList.add("locked-top");
-    fit();
-    window.addEventListener("resize", fit);
-    // (phones: the top area's height follows its words, so fit again when it changes)
-    if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(top); B.onLeave(() => ro.disconnect()); }
-    // The row you move to with the keyboard jumps up whole, name and all, right under the top area
-    rows.addEventListener("focusin", (e) => { const r = e.target.closest(".rowx"); if (r) rows.scrollTo({ top: r.offsetTop - 4, behavior: "smooth" }); });
-  }
-  B.onLeave(() => {
-    B.page().removeEventListener("mouseover", pointAt); B.page().removeEventListener("focusin", pointAt);
-    window.removeEventListener("resize", fit); document.body.classList.remove("locked-top");
-  });
-  show(first);
-  if (!opts.describe) B.wireOpen(top, rows, (it) => { clearTimeout(timer); show(it); });
+  document.body.classList.add("locked-top");
+  fit();
+  window.addEventListener("resize", fit);
+  // (phones: the top area's height follows its words, so fit again when it changes)
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(top); B.onLeave(() => ro.disconnect()); }
+  // The row you move to with the keyboard jumps up whole, name and all, right under the top area
+  rows.addEventListener("focusin", (e) => { const r = e.target.closest(".rowx"); if (r) rows.scrollTo({ top: r.offsetTop - 4, behavior: "smooth" }); });
+  B.onLeave(() => { window.removeEventListener("resize", fit); document.body.classList.remove("locked-top"); });
 };
 // Calm H13: until the first poster is described, dark grey bars stand where the name, facts and story will be
 // New UI 1: opens = a movie or show opens in place on this page (open.js)

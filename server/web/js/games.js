@@ -201,7 +201,7 @@ const wireGameCover = () => {
   const point = (e) => {
     const c = e.target.closest("#rows .poster, #rows [data-bg]");
     const img = c && c.querySelector("img");
-    if (!img) return;
+    if (!img || B.titleOpen()) return;
     clearTimeout(timer);
     timer = setTimeout(() => setGameCover(img.currentSrc || img.src), 250);
   };
@@ -216,7 +216,7 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
   const home = place === "home";
   // Glowfin new look (part 3): For you and Ember Road get the top, with the cover of the game you're on top right
   const withTop = home || place === "ember";
-  B.page().innerHTML = B.top("Games", DOORS.games.color) + (withTop ? `<section class="door-top gtop" id="gTop"><div class="art"></div><div class="info" id="gInfo"></div></section>` : "") + `<div class="rows gpage${withTop ? " ghome" : ""}" id="rows">${B.spinner("rows")}</div>`;
+  B.page().innerHTML = B.top("Games", DOORS.games.color) + (withTop ? `<section class="door-top gtop${home ? " optop" : ""}" id="gTop"${home && !B.me.kids ? ' data-open="1"' : ""}><div class="art"></div><div class="info" id="gInfo"></div></section>` : "") + `<div class="rows gpage${withTop ? " ghome" : ""}" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
   const rows = $("#rows");
   if (withTop) wireGameCover();
@@ -279,6 +279,8 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     const first = cont[0] || fav[0];
     if (first) { $("#gInfo").innerHTML = describeGame(first, "Keep playing · " + first.console); setGameCover(cover(first)); }
     else { const f = $("#rows .poster img, #rows [data-bg] img"); if (f) setGameCover(f.currentSrc || f.src); }
+    if (!B.phoneTop()) B.lockTop($("#gTop"), rows);
+    B.wireOpen($("#gTop"), rows, (a) => { const g = B.items[a.dataset.id]; if (g) { $("#gInfo").innerHTML = describeGame(g); setGameCover(cover(g)); } }, { kind: gameKind });
   } else {
     const arcade = consoles.filter((c) => EJS_CORES[c.slug] === "arcade").flatMap((c) => c.games);
     rows.innerHTML = [
@@ -293,7 +295,7 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     // Checking again measures this computer afresh (after closing other programs, or on a new computer)
     if ($("#gPower")) $("#gPower").onclick = async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = "Checking"; await B.power(true); B.render(); };
   }
-  const point = (e) => { const c = e.target.closest("[data-id^='g']"); if (!c || !$("#gInfo")) return; const g = B.items[c.dataset.id]; if (g) $("#gInfo").innerHTML = describeGame(g); };
+  const point = (e) => { const c = e.target.closest("[data-id^='g']"); if (!c || !$("#gInfo") || B.openHolds(e, c)) return; const g = B.items[c.dataset.id]; if (g) $("#gInfo").innerHTML = describeGame(g); };
   B.page().addEventListener("mouseover", point);
   B.page().addEventListener("focusin", point);
   B.onLeave(() => { B.page().removeEventListener("mouseover", point); B.page().removeEventListener("focusin", point); });
@@ -355,6 +357,29 @@ B.gameRoulette = (all) => {
   };
   p.addEventListener("click", (e) => { if (e.target.closest("#rlAgain")) spin(); if (e.target.closest("#rlPlay,#rlLook")) B.closeAll(); });
   spin();
+};
+
+// New UI 4 (Ben 2026-12-21): a console game opens in place (open.js): Play or Keep playing, My List, its own page.
+// Glowfin's own games start right away, as before.
+const gameKind = (card) => {
+  const m = (card.getAttribute("href") || "").match(/^#\/game\/(\d+)$/), g = m && B.items["g" + m[1]];
+  if (!g) return null;
+  const ok = !!EJS_CORES[g.slug];
+  return {
+    words: `<div class="dt-name"><div class="t">${esc(g.name)}</div></div><div class="meta">${[g.console, g.year || ""].filter(Boolean).map((x) => `<span>${esc(String(x))}</span>`).join("")}</div>`,
+    load: () => B.call("GET", `api/save/${g.id}`).catch(() => ({})),
+    buttons: (saves) => {
+      const kept = saves && (saves.srm || saves.state), on = favs().includes(g.id);
+      return [
+        { icon: "play", word: kept ? "Keep playing" : "Play", off: ok ? "" : "This console doesn't play in a browser. Play it on the TV or phone.", run: () => B.go(`#/playgame/${g.id}`) },
+        { icon: on ? "check" : "plus", word: "My List", run: () => {
+          const l = favs().filter((x) => x !== g.id);
+          store(favKey(), JSON.stringify(on ? l : [g.id].concat(l)));
+          saveFav(g.id, !on);
+        } },
+      ];
+    },
+  };
 };
 
 // ---------- a game's own page ----------

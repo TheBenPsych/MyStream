@@ -4303,11 +4303,11 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
   html:not(.touch) body.title-open #page #doorTop[data-open] .art { scale: 1.15; }
   /* The rows slide down for an open title, and its own row is the bright one */
   html:not(.touch) body.title-open.locked-top #page { overflow: clip; }
-  #doorTop[data-open] ~ .rows { transition: transform var(--t-slow) cubic-bezier(.2,.8,.25,1); }
-  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows { transform: translateY(196px); scroll-snap-type: none; }
-  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .poster { transition: opacity var(--t-in) linear; }
-  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .poster:not(.opened):not(:hover):not(:focus-visible) { opacity: .42; }
-  html:not(.touch) body.title-open #doorTop[data-open] ~ .rows .rowx:not(.openrow) { opacity: .5; }
+  :is(#doorTop, .optop)[data-open] ~ .rows { transition: transform var(--t-slow) cubic-bezier(.2,.8,.25,1); }
+  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows { transform: translateY(196px); scroll-snap-type: none; }
+  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows :is(.poster, .mcard) { transition: opacity var(--t-in) linear; }
+  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows :is(.poster, .mcard):not(.opened):not(:hover):not(:focus-visible) { opacity: .42; }
+  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows .rowx:not(.openrow) { opacity: .5; }
   /* The open side menu pushes the page over: the picture and the row's right arrow stay where they are, so nothing
      hangs off the right side */
   body.nav-on.rail-push #page #doorTop[data-open] .art { translate: calc(var(--nrail) - var(--nopen)) 0; }
@@ -4325,7 +4325,7 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
   html.calm:not(.th-glass):not(.kids) body.title-open:has(#doorTop.washed) #glassWash .pic.on { opacity: .52; }
 }
 /* The open title's own pieces. The dock takes no room itself: it stands where the rows were. */
-#doorTop[data-open] ~ #opdock { position: relative; z-index: 3; height: 0; }
+:is(#doorTop, .optop)[data-open] ~ #opdock { position: relative; z-index: 3; height: 0; }
 #opdock .opin { position: absolute; left: 0; right: 0; top: -8px; opacity: 0; visibility: hidden; transition: opacity var(--t-in) linear, visibility var(--t-in); }
 #opdock.on .opin { opacity: 1; visibility: visible; transition: opacity var(--t-in) linear; }
 .opbtns { display: flex; align-items: flex-start; gap: 12px; padding: 0 var(--gutter); }
@@ -4362,13 +4362,13 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
 .opseason:disabled { cursor: default; }
 .opseason b { font-size: var(--fs-3); font-weight: 500; }
 .opseason small { font-size: var(--fs-1); color: var(--ink2); }
-a.opep:focus-visible { outline: 0; color: #fff; }
-a.opep:focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
+:is(a, button).opep:not(.opseason):focus-visible { outline: 0; color: #fff; }
+:is(a, button).opep:not(.opseason):focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
 .opseason:focus-visible { outline: 0; background: #fff; color: #000; }
 .opseason:focus-visible small { color: #444; }
 @media (hover: hover) {
-  a.opep:hover { color: #fff; }
-  a.opep:hover .th { transform: scale(1.06); }
+  :is(a, button).opep:not(.opseason):hover { color: #fff; }
+  :is(a, button).opep:not(.opseason):hover .th { transform: scale(1.06); }
   .opseason:not(:disabled):hover { background: #fff; color: #000; }
   .opseason:not(:disabled):hover small { color: #444; }
 }
@@ -4400,7 +4400,7 @@ a.opep:focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
 .oppanel .opep { width: 168px; font-size: var(--fs-2); }
 .oppanel .opseason { height: 95px; }
 body.title-open .rows:has(.oppanel) { scroll-snap-type: none; }
-body.title-open .rows:has(.oppanel) .openrow .poster:not(.opened) { opacity: .45; }
+body.title-open .rows:has(.oppanel) .openrow :is(.poster, .mcard):not(.opened) { opacity: .45; }
 @media (min-width: 700px) {
   /* a tablet has room for the picture beside the words */
   .oppic { position: absolute; right: 0; top: 0; width: 60%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%), linear-gradient(0deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 50%), linear-gradient(0deg, transparent, #000 40%); -webkit-mask-composite: source-in; mask-composite: intersect; }
@@ -5048,3 +5048,27 @@ html.calm:not(.kids) .oppanel { background: linear-gradient(180deg, transparent 
 .pfilters a:focus-visible { background: #fff; color: #101010; outline: 0; box-shadow: none; }
 @media (hover: hover) { .pfilters a:hover { background: #fff; color: #101010; box-shadow: none; } }
 @media (hover: none), (max-width: 900px) { .pfilters a { height: 44px; } }
+/* Music, Books and Games open the same way as Movies: the top stays, only the rows under it scroll (computers), and an
+   album, a book or a console game opens under the top with its songs or chapters (js/open.js) */
+body.locked-top .optop ~ .rows { overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; scroll-padding-top: 14px; scrollbar-width: none; padding-top: 6px; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px); mask-image: linear-gradient(180deg, transparent 0, #000 14px); }
+body.locked-top .optop ~ .rows::-webkit-scrollbar { display: none; }
+body.locked-top .optop ~ .rows .rowx { scroll-snap-align: start; }
+body.locked-top .optop ~ .rows::after { content: ""; display: block; height: 40px; }
+body.locked-top.has-mbar .optop ~ .rows::after { height: 190px; }
+body.locked-top .mpage:has(> .optop) { padding-bottom: 0; min-height: 0; }
+body.locked-top .mpage > .optop ~ .rows { margin: 0 calc(-1 * var(--gutter)); }
+body.locked-top .mhome #mrows > .rowx, body.locked-top .bkhome #bkMain .rowx { margin-left: 0; margin-right: 0; }
+.mpage > #opdock { margin: 0 calc(-1 * var(--gutter)); }
+.rowx { scroll-margin-top: calc(var(--bar) + 4px); }
+/* A song, a chapter: its number on a plain box, or the song's own cover */
+button.opep { cursor: pointer; }
+.opep .th.no { background: var(--raise); }
+.opep .th .big { position: absolute; left: 12px; top: 8px; font-size: var(--fs-5); font-weight: 500; line-height: 1.2; color: var(--ink); }
+.opep .th small { position: absolute; right: 8px; bottom: 6px; font-size: var(--fs-1); line-height: 16px; color: var(--ink2); }
+.opep .th:not(.no) small { padding: 1px 6px; border-radius: var(--r-s); background: rgba(0,0,0,.65); color: #fff; }
+.opep.on .th.no { box-shadow: inset 0 0 0 1px var(--ink3); }
+/* A book or a game with no line of chapters under its buttons: the rows slide down less */
+@media (min-width: 761px) { html:not(.touch) body.title-open.no-line :is(#doorTop, .optop)[data-open] ~ .rows { transform: translateY(92px); } }
+.mpage .oppanel { margin-left: calc(-1 * var(--gutter)); margin-right: calc(-1 * var(--gutter)); }
+/* The tabs that slid up under the page's name don't show through it */
+body.title-open.scrolled #page:has(.oppanel) > .top { background: var(--tray); }
