@@ -290,7 +290,9 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
       B.row("Arcade machines", arcade.slice(0, 30).map((g) => gameCard(g))),
       all.length > 1 ? `<div class="wrap"><button class="btn" id="gSpin" style="white-space:normal;max-width:100%">${I("pad")} ${B.isCalm() ? "Surprise me" : "Game roulette"} <span class="dim" style="font-weight:500">· ${B.isCalm() ? "a random game to play" : "spin for a random game"}</span></button></div>` : "",
       powerLine(data.consoles),
+      '<div id="gCheck"></div>',
     ].join("");
+    if (B.gameCheckCard) B.gameCheckCard($("#gCheck"));
     if ($("#gSpin")) $("#gSpin").onclick = () => B.gameRoulette(all);
     // Checking again measures this computer afresh (after closing other programs, or on a new computer)
     if ($("#gPower")) $("#gPower").onclick = async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = "Checking"; await B.power(true); B.render(); };

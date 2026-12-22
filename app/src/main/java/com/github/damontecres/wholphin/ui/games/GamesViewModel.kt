@@ -10,8 +10,12 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.games.DownloadedGame
 import com.github.damontecres.wholphin.games.GameRef
 import com.github.damontecres.wholphin.games.GameSaves
+import com.github.damontecres.wholphin.games.LocalConsole
 import com.github.damontecres.wholphin.games.LocalGames
+import com.github.damontecres.wholphin.games.PowerNeed
 import com.github.damontecres.wholphin.services.BenflixHighScores
+import com.github.damontecres.wholphin.services.GameCheck
+import com.github.damontecres.wholphin.services.GameCheckState
 import com.github.damontecres.wholphin.services.GameConsole
 import com.github.damontecres.wholphin.services.GameFavourites
 import com.github.damontecres.wholphin.services.GameLibraryClient
@@ -62,6 +66,7 @@ class GamesViewModel
         private val highScores: BenflixHighScores,
         private val gameFavourites: GameFavourites,
         val localGames: LocalGames,
+        private val gameCheck: GameCheck,
     ) : ViewModel() {
         private val prefs = context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE)
 
@@ -206,6 +211,11 @@ class GamesViewModel
         val showsStream: Boolean
             get() = !KidsMode.isActive && serverRepository.currentUserDto?.policy?.isAdministrator == true
 
+        /** The game check: how well a streamed game would play on this device */
+        val gameCheckState: StateFlow<GameCheckState> = gameCheck.state
+
+        fun runGameCheck() = gameCheck.start()
+
         fun removeAllDownloads() {
             localGames.removeAll()
             com.github.damontecres.wholphin.ui.components.BenflixNotices
@@ -334,6 +344,8 @@ class GamesViewModel
         fun choose(ref: GameRef) {
             if (_starting.value != null) return
             loadInfo(ref.id)
+            // The first game that would stream runs the game check by itself (and again on another network)
+            if (showsStream && LocalConsole.forSlug(ref.slug)?.power == PowerNeed.HEAVY) gameCheck.ensure()
             val have = localGames.downloaded(ref.id)
             _choice.value =
                 GameChoice(

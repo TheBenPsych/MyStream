@@ -124,7 +124,7 @@ PAGES.tvready = (el) => cardPage("tvready", el);
 PAGES.jellyfin = (el) => cardPage("jellyfin", el);
 // Server > Health (Ben's picks, 2026-11-22, benflix_health.py): Tower's parts, the black box, the crash notebook and
 // the changes diary, all as Tower cards on one page
-const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"], ["speed", "Speed"], ["apphealth", "Glowfin problems"], ["devicechecks", "Device checks"], ["sources", "Outside sites"]];
+const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"], ["speed", "Speed"], ["apphealth", "Glowfin problems"], ["devicechecks", "Device checks"], ["gamechecks", "Game checks"], ["sources", "Outside sites"]];
 // Full check batch 10 (Ben 2026-12-21): how Tower is doing now stays open; every other part is one line with its dot and
 // headline, and opens when you press it. The ones you open stay open while you move around the Server page.
 const healthOpen = new Set();

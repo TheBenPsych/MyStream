@@ -38,6 +38,7 @@ import com.github.damontecres.wholphin.games.GameRef
 import com.github.damontecres.wholphin.games.GameWords
 import com.github.damontecres.wholphin.games.LocalConsole
 import com.github.damontecres.wholphin.games.LocalGames
+import com.github.damontecres.wholphin.services.GameCheckState
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
@@ -131,6 +132,8 @@ fun GameDetailsPage(
     worksWith: String? = null,
     /** Shows the Stream button (greyed, with why) beside Download */
     showStream: Boolean = false,
+    /** How the game check went on this device, for the line under Stream */
+    gameCheck: GameCheckState = GameCheckState(),
 ) {
     val context = LocalContext.current
     val ref = choice.ref
@@ -179,7 +182,13 @@ fun GameDetailsPage(
                         "Stream",
                         BenflixIcon.LIVE,
                         {},
-                        off = GameWords.streamOffReason(LocalConsole.forSlug(ref.slug)?.power),
+                        off =
+                            GameWords.streamOffReason(
+                                LocalConsole.forSlug(ref.slug)?.power,
+                                check = gameCheck.result,
+                                checking = gameCheck.running,
+                                fast = GameWords.isFast(info?.genres.orEmpty()),
+                            ),
                     ),
                 )
             }

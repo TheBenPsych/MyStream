@@ -242,6 +242,16 @@ enum class ServerTool(
         card = "devicechecks",
     ),
 
+    // Games "Download or Stream", piece 2: how well each device could play a streamed game (benflix_devicecheck.py)
+    HEALTH_GAMES(
+        ServerSection.HEALTH,
+        null,
+        "Game checks",
+        "Which devices could stream a big game",
+        BenflixIcon.PAD,
+        card = "gamechecks",
+    ),
+
     // Batch list 4 (M1): small problems that keep coming back (benflix_quiet.py)
     HEALTH_SMALL(
         ServerSection.HEALTH,

@@ -34,6 +34,7 @@ js/open.js
 js/extras.js
 js/fix.js
 js/games.js
+js/gamecheck.js
 js/bgames.js
 js/bpuzzles.js
 js/livetv.js
