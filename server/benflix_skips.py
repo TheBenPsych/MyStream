@@ -1032,7 +1032,12 @@ def _created(iso):
         return 0.0
 
 
+GAME_ON = None  # benflix_gamestream.playing, set by the helper
+
+
 def _someone_watching(token):
+    if GAME_ON is not None and GAME_ON():
+        return True  # a streamed game needs the same room as a movie
     sessions = _get("/Sessions?activeWithinSeconds=300", token) or []
     return any(s.get("NowPlayingItem") for s in sessions)
 

@@ -151,6 +151,16 @@ enum class ServerTool(
     SPEED(ServerSection.TOOLS, ServerToolGroup.FIXES, "Speed check-up", "How fast Tower can send video", BenflixIcon.SPEED),
     STARTUP(ServerSection.TOOLS, ServerToolGroup.FIXES, "Startup speed", "How long this device takes to open", BenflixIcon.HOME),
     GAMES(ServerSection.TOOLS, ServerToolGroup.FIXES, "Games that didn't start", "Games that failed to open", BenflixIcon.PAD),
+
+    // Games "Download or Stream", piece 3: what is being streamed, how busy Tower is and the rules (benflix_gamestream.py)
+    GAME_STREAM(
+        ServerSection.TOOLS,
+        ServerToolGroup.FIXES,
+        "Game streaming",
+        "Games Tower plays and sends to your TV",
+        BenflixIcon.PAD,
+        card = "gamestream",
+    ),
     VERSIONS(ServerSection.TOOLS, ServerToolGroup.PEOPLE, "Glowfin versions", "Who needs to update", BenflixIcon.PHONE),
     MESSAGES(ServerSection.TOOLS, ServerToolGroup.PEOPLE, "Pop-up messages", "Send a note to someone's screen", BenflixIcon.BELL),
     KIDS_RATINGS(ServerSection.TOOLS, ServerToolGroup.PEOPLE, "Kids ratings", "Kids titles with no rating", BenflixIcon.LOCK),

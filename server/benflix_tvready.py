@@ -122,7 +122,12 @@ def _post(path):
             _quiet.noted("tvready:_post", _qe)
 
 
+GAME_ON = None  # benflix_gamestream.playing, set by the helper
+
+
 def _watching():
+    if GAME_ON is not None and GAME_ON():
+        return True  # a streamed game needs the same room as a movie
     return any(isinstance(s, dict) and s.get("NowPlayingItem") for s in (_get("/Sessions?activeWithinSeconds=600") or []))
 
 

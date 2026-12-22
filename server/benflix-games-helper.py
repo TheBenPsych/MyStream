@@ -181,6 +181,11 @@ try:  # Batch list 2 (H1): unused app versions cleared at night, app logs kept s
 except ImportError:
     dockerspace = None
 
+try:  # Game streaming (Ben 2026-12-22): big console games play on Tower and stream to a screen, off until he turns it on
+    import benflix_gamestream as gamestream
+except ImportError:
+    gamestream = None
+
 ROMM_URL = os.environ.get("ROMM_URL", "http://127.0.0.1:8095").rstrip("/")
 ROMM_AUTH = "Basic " + base64.b64encode(
     f"{os.environ.get('ROMM_USER', '')}:{os.environ.get('ROMM_PASS', '')}".encode()
@@ -1358,6 +1363,9 @@ def busy_now():
     # Jellyfin first, so "playing" is always named when something plays (the hourly check holds an update back
     # for ever only for that; "used in the last 15 minutes" alone gives way after 3 hours)
     used = time.time() - _last_use["at"] < QUIET_FOR_S
+    if gamestream is not None and gamestream.playing():
+        # The video shrinker and the hourly update both wait for the word "playing"
+        return {"busy": True, "why": "A game is playing", "jellyfin": True}
     token = (getattr(skips, "_admin", None) or {}).get("token") if skips is not None else None
     if not token:
         if used:
@@ -1378,6 +1386,15 @@ def busy_now():
     if used:
         return {"busy": True, "why": "Glowfin was used in the last 15 minutes", "jellyfin": True}
     return {"busy": False, "why": "", "jellyfin": True}
+
+
+def stream_file(game_id):
+    """For game streaming: the game's file as its box sees it (/ROMs is the same folder there), and every disc when
+    there is more than one"""
+    _, path = game_path(game_id)
+    discs = disc_list(path)
+    names = discs.decode("utf-8").splitlines() if discs is not None else []
+    return start_file(path), [os.path.join(path, name) for name in names]
 
 
 def household_popular():
@@ -5029,6 +5046,20 @@ if __name__ == "__main__":
         devicecheck.start(keeper)
     if dockerspace is not None and tools is not None:
         dockerspace.start(tools, keeper)
+    if gamestream is not None and tools is not None:
+        for part in (keeper, skips, tvready, nightwatch):
+            if part is not None:
+                part.GAME_ON = gamestream.playing
+        gamestream.start(
+            tools,
+            keeper,
+            jellyfin_call,
+            lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
+            load_games,
+            stream_file,
+            cover,
+            health.graphics_busy if health is not None else None,
+        )
     if nightwatch is not None:
         nightwatch.start(
             jellyfin_call,

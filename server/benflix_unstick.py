@@ -31,7 +31,7 @@ EVERY = 120
 MISSES = 5
 MIN_UP = 600
 PER_DAY = 3
-SKIP = ("benflix-games",)
+SKIP = ("benflix-games", "glowfin-stream")  # restarting the streaming app would end a game
 
 _lock = threading.Lock()
 _dir = None

@@ -48,7 +48,7 @@ say "Downloading the helper"
 NEW=$APP/.new
 GOOD=$APP/.last-good
 rm -rf "$NEW"; mkdir -p "$NEW"
-for f in benflix-games-helper.py benflix_server_tools.py benflix_livetv.py benflix_livetv_lineup.py benflix_web.py benflix_skips.py benflix_music.py benflix_care.py benflix_arrivals.py benflix_specials.py benflix_watchorder.py benflix_subdub.py benflix_onepace.py benflix_onepace_get.py benflix_extras.py benflix_famous.py benflix_scenes.py benflix_posters.py benflix_keeper.py benflix_books.py benflix_booklists.py benflix_harbor_media.py benflix_lobby.py benflix_health.py benflix_nightwatch.py benflix_tvready.py benflix_unstick.py benflix_dockerspace.py benflix_reports.py benflix_quiet.py benflix_sources.py benflix_mal.py benflix_devicecheck.py benflix-fix-tracks.py benflix-web.html benflix-health.sh; do
+for f in benflix-games-helper.py benflix_server_tools.py benflix_livetv.py benflix_livetv_lineup.py benflix_web.py benflix_skips.py benflix_music.py benflix_care.py benflix_arrivals.py benflix_specials.py benflix_watchorder.py benflix_subdub.py benflix_onepace.py benflix_onepace_get.py benflix_extras.py benflix_famous.py benflix_scenes.py benflix_posters.py benflix_keeper.py benflix_books.py benflix_booklists.py benflix_harbor_media.py benflix_lobby.py benflix_health.py benflix_nightwatch.py benflix_tvready.py benflix_unstick.py benflix_dockerspace.py benflix_gamestream.py benflix_reports.py benflix_quiet.py benflix_sources.py benflix_mal.py benflix_devicecheck.py benflix-fix-tracks.py benflix-web.html benflix-health.sh; do
   if curl -fsSL -4 --connect-timeout 15 -m 120 --retry 3 "$RAW/$f" -o "$NEW/$f"; then echo "  ok  $f"; else
     echo "  PROBLEM  Couldn't download $f. Check the server has internet."
     rm -rf "$NEW"
@@ -436,13 +436,15 @@ if [ -f /boot/config/docker.cfg ] && ! grep -q '^DOCKER_LOG_ROTATION="yes"' /boo
   echo "  ok  app logs are kept under 50 MB (Unraid's Docker log rotation turned on)"
 fi
 start_helper() {
+  # Game streaming (benflix-stream.sh): the control file and the notes between the helper and a running game
+  mkdir -p /tmp/glowfin-stream
   # 4 GB memory limit (2026-12-04): if the helper ever runs away (its ffmpeg jobs count too), Docker restarts just the
   # helper instead of the whole of Tower running short. It normally uses far less.
   docker rm -f benflix-games >/dev/null 2>&1
   docker run -d --name benflix-games --restart unless-stopped --network host --memory=4g \
     --env-file "$ENV" --env-file "$TOOLS_ENV" --env-file "$MUSIC_ENV" $TZ_ARGS -e LC_ALL=C.UTF-8 -e ROMM_URL=http://127.0.0.1:8095 -e JELLYFIN_URL="$JF" \
     -v "$APP:/app:ro" -v "$ROMS:/ROMs:ro" -v "$BIOS:/bios:ro" -v "$SAVES:/saves:rw" \
-    -v /var/run/docker.sock:/var/run/docker.sock -v "$MEDIA:/media:rw" -v "$TRACKS:/tracks:rw" -v "$LIVETV:/livetv:rw" -v "$SKIPS:/skips:rw" -v "$MUSICDATA:/musicdata:rw" -v "$BOOKSDATA:/booksdata:rw" -v "$SLSK_DL:/slskd:rw" -v /mnt/user/appdata:/appdata:ro -v "$BACKUPS:/backups:rw" -v "$HEALTH:/towerhealth:rw" $DOCKERLOGS_ARGS \
+    -v /var/run/docker.sock:/var/run/docker.sock -v "$MEDIA:/media:rw" -v "$TRACKS:/tracks:rw" -v "$LIVETV:/livetv:rw" -v "$SKIPS:/skips:rw" -v "$MUSICDATA:/musicdata:rw" -v "$BOOKSDATA:/booksdata:rw" -v "$SLSK_DL:/slskd:rw" -v /mnt/user/appdata:/appdata:ro -v "$BACKUPS:/backups:rw" -v "$HEALTH:/towerhealth:rw" -v /tmp/glowfin-stream:/streamrun:rw $DOCKERLOGS_ARGS \
     "$HELPER_IMAGE" sh -c "[ -d /usr/share/zoneinfo/America ] && command -v tesseract >/dev/null || apk add --no-cache $HELPER_TOOLS >/dev/null 2>&1 || echo 'Track or skip tools missing (no internet?)'; exec python -u /app/benflix-games-helper.py" \
     >/dev/null && sleep 5
   # The first start also installs ffmpeg for the skip times, which can take a minute or two
@@ -579,6 +581,19 @@ install_autosetup() {
   echo "      You won't need to run this command again after updates. What it did: $APP/autosetup.log"
 }
 install_autosetup
+
+# Game streaming's own start-up check (only there once Ben turned streaming on with benflix-stream.sh) stays up to date
+STREAMING=/boot/config/glowfin/benflix-stream.sh
+if [ -f "$STREAMING" ]; then
+  say "Game streaming"
+  if curl -fsSL --retry 3 "$RAW/benflix-stream.sh" -o "$STREAMING.new" && bash -n "$STREAMING.new" && grep -q 'glowfin-stream' "$STREAMING.new"; then
+    mv "$STREAMING.new" "$STREAMING"
+    echo "  ok"
+  else
+    rm -f "$STREAMING.new"
+    echo "  ok  (kept the copy it has)"
+  fi
+fi
 
 say "Tower health (black box, crash check, freeze timer)"
 if [ -f "$APP/benflix-health.sh" ]; then
