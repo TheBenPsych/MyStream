@@ -169,6 +169,7 @@ class LocalGames
             start: String,
             bytes: Long,
             pinned: Boolean,
+            played: Long = System.currentTimeMillis(),
         ) {
             val j =
                 JSONObject()
@@ -178,7 +179,7 @@ class LocalGames
                     .put("cover", ref.coverUrl ?: "")
                     .put("start", start)
                     .put("bytes", bytes)
-                    .put("played", System.currentTimeMillis())
+                    .put("played", played)
                     .put("pinned", pinned)
                     .put("kids", ref.kids)
             prefs.edit().putString("game_${ref.id}", j.toString()).apply()
@@ -190,7 +191,8 @@ class LocalGames
             pinned: Boolean,
         ) {
             val g = downloaded(id) ?: return
-            record(g.ref, g.startFile, g.bytes, pinned)
+            // Ticking "Keep for trips" isn't playing it, so "last played" stays as it was
+            record(g.ref, g.startFile, g.bytes, pinned, played = g.lastPlayed)
         }
 
         /** Deletes a downloaded game (its saves stay) */

@@ -1,18 +1,18 @@
 #!/bin/bash
-# Glowfin game streaming: a SAFE TEST on Tower (Ben 2026-12-15). It answers two questions before anything is
-# built into Glowfin: how well the Arc graphics card runs PlayStation 2 and GameCube games, and how much
-# button delay a TV really gets.
+# Glowfin game streaming: a SAFE TEST on Tower (Ben 2026-12-15, checked again 2026-12-22). It answers two
+# questions before anything is built into Glowfin: how well the Arc graphics card runs PlayStation 2 and
+# GameCube games, and how much button delay a TV really gets.
 #
-# It adds ONE streaming app (Wolf) in its own folder, tied to the Arc card and fenced into 4 processor threads.
-# Nothing you already have is changed: Jellyfin, Harbor, RomM, the Glowfin helper and your game files are
-# only read. It does not come back by itself after a restart of Tower.
+# It adds ONE streaming app (Wolf) in its own folder. It is only given the Arc card, so it can't touch the chip
+# Jellyfin uses, and games are fenced into 4 processor threads and 8 GB of memory. Nothing you already have is
+# changed: Jellyfin, Harbor, RomM, the Glowfin helper and your game files are only read. It does not come back
+# by itself after a restart of Tower.
 #
-# Run on Tower (Unraid's web page > the >_ Terminal button at the top right):
-#   Add it, and run it a second time after step 3 on screen:
+# Run on Tower (Unraid's web page > the >_ Terminal button at the top right). The SAME command does every step:
+# it adds the test, waits for the TV, adds the PlayStation 2 and GameCube players, and, when you run it again
+# while a game is playing, prints the numbers.
 #     true; curl -fsSL https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/benflix-stream-test.sh | bash ; true
-#   Numbers while a game is playing:
-#     true; curl -fsSL https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/benflix-stream-test.sh | bash -s numbers ; true
-#   Take it all off again:
+# Take it all off again:
 #     true; curl -fsSL https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/benflix-stream-test.sh | bash -s off ; true
 
 APP=/mnt/user/appdata/glowfin-stream-test
@@ -23,11 +23,68 @@ BIOS=$GAMES/bios
 BUILDBOT=https://buildbot.libretro.com
 RULES=/etc/udev/rules.d/85-wolf.rules
 MODE=${1:-on}
+READY=$APP/ready        # the PlayStation 2 and GameCube players are in place
+SET=$APP/cfg/fenced     # which card and threads the settings were written for
+PROC=${PROC:-/proc}
+DRM=${DRM:-/sys/class/drm}
 
 say() { printf '\n== %s ==\n' "$1"; }
 
-# The app containers Wolf starts for a game (WolfES-DE_..., Wolf-UI_..., WolfPulseAudio...)
-game_boxes() { docker ps -a --format '{{.Names}}' | grep -E '^(Wolf|wolf-ui)' ; }
+# The app containers Wolf starts for a game (WolfES-DE_..., Wolf-UI_..., WolfPulseAudio...), never Wolf itself
+game_boxes() {
+  docker ps -a --format '{{.Names}}|{{.Image}}' |
+    awk -F'|' -v me="$NAME" '$1 != me && ($2 ~ /games-on-whales/ || $1 ~ /^Wolf/) {print $1}'
+}
+
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
+game_open() { docker ps --format '{{.Names}}' | grep -q '^WolfES-DE'; }
+
+# The Arc card: ARC=/dev/dri/renderDxxx, ARC_CARD=/dev/dri/cardN, ARC_PCI=0000:03:00.0 (empty when there is none).
+# Intel (0x8086) Arc A series are 0x56xx, Arc B series are 0xe2xx. The chip built into the processor is not.
+find_arc() {
+  ARC=""; ARC_CARD=""; ARC_PCI=""; CARDS=""
+  local d ven dev c
+  for d in "$DRM"/renderD*; do
+    [ -e "$d/device/vendor" ] || continue
+    ven=$(cat "$d/device/vendor"); dev=$(cat "$d/device/device")
+    CARDS="$CARDS  /dev/dri/$(basename "$d"): maker $ven, model $dev
+"
+    if [ "$ven" = 0x8086 ]; then
+      case "$dev" in 0x56* | 0xe2*)
+        ARC=/dev/dri/$(basename "$d")
+        ARC_PCI=$(basename "$(readlink -f "$d/device")")
+        for c in "$d"/device/drm/card[0-9]*; do [ -e "$c" ] && ARC_CARD=/dev/dri/$(basename "$c"); done
+        ;;
+      esac
+    fi
+  done
+}
+
+# One reading of how long each graphics chip has worked, per program: "chip|program|part|parts nanoseconds"
+chip_reading() {
+  find "$PROC"/[0-9]*/fd -lname '/dev/dri/*' 2>/dev/null | sed 's#/fd/#/fdinfo/#' | xargs -r awk '
+    FNR == 1 { pdev = ""; id = "" }
+    $1 == "drm-pdev:" { pdev = $2 }
+    $1 == "drm-client-id:" { id = $2 }
+    $1 ~ /^drm-engine-capacity-/ { p = $1; sub(/^drm-engine-capacity-/, "", p); sub(/:$/, "", p); cap[FILENAME, p] = $2; next }
+    $1 ~ /^drm-engine-/ { p = $1; sub(/^drm-engine-/, "", p); sub(/:$/, "", p); n++; f[n] = FILENAME; k[n] = pdev "|" id "|" p; part[n] = p; v[n] = $2 }
+    END { for (i = 1; i <= n; i++) { c = cap[f[i], part[i]]; print k[i] "|" (c ? c : 1), v[i] } }' 2>/dev/null | sort -u -k1,1
+}
+
+# How hard each chip is working right now, over 3 seconds
+chips_busy() {
+  local a b t0 t1
+  a=$(mktemp); b=$(mktemp)
+  chip_reading >"$a"; t0=$(date +%s%N); sleep 3; chip_reading >"$b"; t1=$(date +%s%N)
+  if [ ! -s "$b" ]; then echo "  Couldn't read it (nothing is using a graphics chip, or Tower doesn't share it)"; else
+    awk -v arc="$ARC_PCI" -v ns=$((t1 - t0)) '
+      NR == FNR { was[$1] = $2; next }
+      { split($1, q, "|"); d = ($1 in was) ? $2 - was[$1] : 0; if (d < 0) d = 0; seen[q[1]] = 1; use[q[1], q[3]] += d / q[4] }
+      END { for (c in seen) printf "  %s: drawing %d%%, video %d%%\n", (c == arc ? "Arc card (games)" : "Built-in chip (Jellyfin)"),
+              100 * use[c, "render"] / ns, 100 * use[c, "video"] / ns }' "$a" "$b" | sort
+  fi
+  rm -f "$a" "$b"
+}
 
 # ---------- off: take the whole test away ----------
 if [ "$MODE" = off ]; then
@@ -49,46 +106,73 @@ if [ "$MODE" = off ]; then
 fi
 
 # ---------- numbers: what Tower is doing right now (run while a game is playing) ----------
-if [ "$MODE" = numbers ]; then
+numbers() {
+  find_arc
   say "Tower right now"
   echo "  Load (1, 5, 15 minutes) on $(nproc) threads: $(cut -d' ' -f1-3 /proc/loadavg)"
   free -g | awk '/^Mem:/ {print "  Memory: " $3 " GB used of " $2 " GB"}'
+  say "Graphics chips (3 seconds)"
+  chips_busy
   say "The game and the streaming app"
   docker stats --no-stream --format '  {{.Name}}: processor {{.CPUPerc}}, memory {{.MemUsage}}' $NAME $(game_boxes) 2>/dev/null
   say "Everything else that is busy"
   docker stats --no-stream --format '{{.CPUPerc}} {{.Name}}' 2>/dev/null | sort -rn | head -6 | sed 's/^/  /'
   say "Videos Jellyfin is converting right now"
-  n=$(pgrep -fc 'jellyfin-ffmpeg|/ffmpeg .*-i file' 2>/dev/null)
-  echo "  ${n:-0}"
-  say "Anything Tower complained about in the last 10 minutes"
-  dmesg -T 2>/dev/null | tail -400 | grep -iE 'i915|xe |gpu hang|oom|mce|hardware error' | tail -8 | sed 's/^/  /'
+  echo "  $(pgrep -fc 'jellyfin-ffmpeg.*-i ' 2>/dev/null)"
+  say "How the picture is sent"
+  picture_lines
+  say "The newest things Tower complained about (if any)"
+  dmesg -T 2>/dev/null | tail -400 | grep -iE 'gpu hang|guc|oom|out of memory|mce:|hardware error|aer:' | tail -8 | sed 's/^/  /'
   echo
   echo "Copy everything above and send it to Claude."
-  exit 0
-fi
+}
+
+# Which chip and format the streaming app chose, from its own log
+picture_lines() {
+  docker logs $NAME 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Using (h264|h265) encoder|using va.* encoder|pipeline on|Software .* encoder' |
+    sed 's/.*| *//' | sort -u | sed 's/^/  /'
+}
+
+if [ "$MODE" = numbers ]; then numbers; exit 0; fi
 
 # ---------- on ----------
+# Everything is in place and a game is open: this run is for the numbers
+if [ -f "$READY" ] && game_open; then numbers; exit 0; fi
+
+stop() { echo "  STOPPED  $1"; [ -n "$2" ] && echo "           $2"; echo "  Nothing was added or changed."; exit 1; }
+
+say "Checking this is a good moment"
+H24=$(date +%-H)
+if [ "$H24" -ge 1 ] && [ "$H24" -lt 8 ]; then
+  stop "The video shrinker uses the Arc card from 1 to 8 AM, so the test would be slow and unfair." "Run this again between 8 AM and midnight."
+fi
+RESYNC=$(sed -n 's/^mdResyncPos="\{0,1\}\([0-9]*\).*/\1/p' /var/local/emhttp/var.ini 2>/dev/null)
+if [ -n "$RESYNC" ] && [ "$RESYNC" != 0 ]; then
+  stop "Unraid is checking the drives (a parity check), which slows everything down." "Run this again when it has finished."
+fi
+if ! docker image inspect ghcr.io/games-on-whales/es-de:fedora >/dev/null 2>&1; then
+  ROOM=$(df -BG --output=avail "$(docker info -f '{{.DockerRootDir}}' 2>/dev/null)" 2>/dev/null | tail -1 | tr -dc 0-9)
+  if [ -n "$ROOM" ] && [ "$ROOM" -lt 15 ]; then
+    stop "Unraid's app space (docker.img) has only $ROOM GB free. The test needs about 10 GB, and every app suffers when it fills up." "Send this line to Claude."
+  fi
+fi
+echo "  ok"
+
 say "Finding the Arc graphics card"
-ARC=""
-for d in /sys/class/drm/renderD*; do
-  [ -e "$d/device/vendor" ] || continue
-  ven=$(cat "$d/device/vendor"); dev=$(cat "$d/device/device")
-  echo "  /dev/dri/$(basename "$d"): maker $ven, model $dev"
-  # Intel (0x8086) Arc A series are 0x56xx, Arc B series are 0xe2xx. The chip built into the processor is not.
-  if [ "$ven" = 0x8086 ]; then case "$dev" in 0x56* | 0xe2*) ARC=/dev/dri/$(basename "$d") ;; esac; fi
-done
-if [ -z "$ARC" ]; then
-  echo "  STOPPED  Couldn't find the Arc card, so nothing was added. (The test never uses the chip Jellyfin uses.)"
-  echo "  Copy the lines above and send them to Claude."
-  exit 1
+find_arc
+printf '%s' "$CARDS"
+if [ -z "$ARC" ] || [ ! -e "$ARC_CARD" ]; then
+  stop "Couldn't find the Arc card. (The test never uses the chip Jellyfin uses.)" "Copy the lines above and send them to Claude."
 fi
 echo "  ok  Using $ARC for games"
 
 say "Checking nothing else is streaming games"
-for c in $(docker ps --format '{{.Names}}' | grep -i wolf | grep -v "^$NAME$"); do
-  echo "  STOPPED  An older streaming app is still running ($c). Send this line to Claude."
-  exit 1
-done
+OLD=$(docker ps --format '{{.Names}}' | grep -i '^wolf$' | head -1)
+[ -n "$OLD" ] && stop "An older streaming app is still running ($OLD)." "Send this line to Claude."
+if ! running $NAME; then
+  TAKEN=$(ss -Hlntu 2>/dev/null | awk '{print $5}' | grep -oE ':(47984|47989|47999|48010|48100|48200)$' | sort -u | tr -d '\n')
+  [ -n "$TAKEN" ] && stop "Another app already uses the streaming app's addresses ($TAKEN)." "Send this line to Claude."
+fi
 echo "  ok"
 
 say "Picking 4 processor threads for games"
@@ -101,7 +185,7 @@ say "Letting game controllers through (until Tower's next restart)"
 modprobe uinput 2>/dev/null
 modprobe uhid 2>/dev/null
 curl -fsSL https://raw.githubusercontent.com/games-on-whales/wolf/stable/85-wolf.rules -o "$RULES" &&
-  udevadm control --reload-rules && udevadm trigger
+  udevadm control --reload-rules && udevadm trigger --subsystem-match=misc --subsystem-match=input --subsystem-match=hidraw
 if [ -e /dev/uinput ] && [ -e /dev/uhid ]; then echo "  ok"; else
   echo "  STOPPED  Tower has no /dev/uinput or /dev/uhid. Send this line to Claude."
   exit 1
@@ -109,16 +193,19 @@ fi
 
 mkdir -p "$APP/cfg" /tmp/sockets
 HOST_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+[ -n "$HOST_IP" ] || HOST_IP=192.168.1.105
 
 start_wolf() {
   docker rm -f $NAME >/dev/null 2>&1
-  docker run -d --name $NAME --network=host --restart no --cpu-shares 512 \
+  # Only the Arc card is handed over. Given the whole /dev/dri folder, this app picks the first chip it sees for
+  # packing the picture, which is the built-in one Jellyfin uses (its own setting for that misses Arc cards).
+  docker run -d --name $NAME --network=host --restart no --cpu-shares 512 --memory 4g \
     -e WOLF_RENDER_NODE="$ARC" -e WOLF_DEFAULT_RUN_UID=99 -e WOLF_DEFAULT_RUN_GID=100 \
     -e HOST_APPS_STATE_FOLDER="$APP" -e XDG_RUNTIME_DIR=/tmp/sockets \
     -v /tmp/sockets:/tmp/sockets:rw \
     -v "$APP:/etc/wolf:rw" -v "$APP:$APP:rw" \
     -v /var/run/docker.sock:/var/run/docker.sock:rw \
-    --device /dev/dri/ --device /dev/uinput --device /dev/uhid \
+    --device "$ARC" --device "$ARC_CARD" --device /dev/uinput --device /dev/uhid \
     -v /dev/:/dev/:rw -v /run/udev:/run/udev:rw \
     --device-cgroup-rule "c 13:* rmw" \
     ghcr.io/games-on-whales/wolf:stable >/dev/null
@@ -138,11 +225,15 @@ if [ ! -f "$CFGT" ]; then
   echo "  ok"
 fi
 
-say "Pointing it at your games and fencing it into 4 threads"
-docker stop $NAME >/dev/null 2>&1
-[ -f "$CFGT.first" ] || cp "$CFGT" "$CFGT.first"
-cp "$CFGT" "$CFGT.bak"
-docker run --rm -i -v "$APP/cfg:/cfg" -e ROMS="$ROMS" -e CPUS="$CPUS" python:3.12-alpine python - <<'PYEOF'
+if running $NAME && [ "$(cat "$SET" 2>/dev/null)" = "$ARC $CPUS" ]; then
+  say "The streaming app is already running"
+  echo "  ok"
+else
+  say "Pointing it at your games and fencing it into 4 threads"
+  docker stop $NAME >/dev/null 2>&1
+  [ -f "$CFGT.first" ] || cp "$CFGT" "$CFGT.first"
+  cp "$CFGT" "$CFGT.bak"
+  docker run --rm -i -v "$APP/cfg:/cfg" -e ROMS="$ROMS" -e CPUS="$CPUS" python:3.12-alpine python - <<'PYEOF'
 import os, re, tomllib
 p = "/cfg/config.toml"
 lines = open(p).read().split("\n")
@@ -172,8 +263,9 @@ for s in reversed(starts):
             out.append(l)
             pad = re.match(r"\s*", l).group(0) + "  "
             out.append(f'{pad}"CpusetCpus": "{os.environ["CPUS"]}",')
+            out.append(f'{pad}"Memory": 8589934592,')
             continue
-        if '"CpusetCpus"' in l:
+        if '"CpusetCpus"' in l or '"Memory":' in l:
             continue
         out.append(l)
     lines[s:e] = out
@@ -185,27 +277,82 @@ tomllib.loads(text)
 open(p, "w").write(text)
 print("  ok")
 PYEOF
-if [ $? != 0 ]; then
-  echo "  Putting its settings back as they were. Send the lines above to Claude."
-  cp "$CFGT.bak" "$CFGT"
+  if [ $? != 0 ]; then
+    cp "$CFGT.bak" "$CFGT"
+    echo "  STOPPED  Its settings are back as they were and it is switched off. Send the lines above to Claude."
+    exit 1
+  fi
+  start_wolf || { echo "  STOPPED  It didn't start. Send this to Claude."; exit 1; }
+  sleep 8
+  if ! running $NAME; then
+    echo "  STOPPED  It started and closed again. Its last lines:"
+    docker logs --tail 15 $NAME 2>&1 | sed 's/^/    /'
+    exit 1
+  fi
+  echo "$ARC $CPUS" >"$SET"
+  echo "  ok  Streaming app running"
 fi
-start_wolf && echo "  ok  Streaming app running"
+
+say "Checking the Arc card packs the picture (not the processor)"
+picture_lines
+if docker logs $NAME 2>&1 | grep -qE 'Software (h264|h265) encoder|Using (h264|h265) encoder: x26'; then
+  docker stop $NAME >/dev/null 2>&1
+  echo "  STOPPED  It would use the processor for that, so the test is switched off. Send the lines above to Claude."
+  exit 1
+fi
+
+# EmulationStation writes this file the first time it opens on the TV
+es_log() { find "$APP" -path '*ES-DE/logs/es_log.txt' 2>/dev/null | head -1; }
+
+if [ -z "$(es_log)" ]; then
+  say "Now the TV (leave this window open, it carries on by itself)"
+  cat <<EOF
+  You need a game controller connected to the TV.
+  1. On the living room TV open the Moonlight app (install "Moonlight Game Streaming" from the
+     app store if it isn't there). Pick "Add PC" and type: $HOST_IP
+  2. Pick the new PC in Moonlight. The TV shows a 4 digit PIN, and a link shows up here.
+     Open that link on your computer and type the PIN.
+  3. In Moonlight open Wolf UI > your profile > EmulationStation. The first time it downloads for a few
+     minutes behind a black screen. Leave it open: the TV drops back to a menu when this window is done.
+
+  Waiting for the TV (up to 30 minutes)...
+EOF
+  LAST=""
+  for _ in $(seq 1 360); do
+    LINK=$(docker logs $NAME 2>&1 | grep -oE 'http://[^ ]+/pin/#[0-9A-Fa-f]+' | tail -1)
+    if [ -n "$LINK" ] && [ "$LINK" != "$LAST" ]; then
+      LAST=$LINK
+      echo "  Open this and type the PIN from the TV:  http://$HOST_IP:47989/pin/${LINK##*/pin/}"
+    fi
+    [ -n "$(es_log)" ] && break
+    running $NAME || { echo "  STOPPED  The streaming app closed. Its last lines:"; docker logs --tail 15 $NAME 2>&1 | sed 's/^/    /'; exit 1; }
+    sleep 5
+  done
+  if [ -z "$(es_log)" ]; then
+    echo "  The TV hasn't opened EmulationStation yet. Run the same command again when you're ready."
+    exit 0
+  fi
+  echo "  ok  EmulationStation opened on the TV"
+  sleep 20
+fi
 
 # ---------- the emulators (only once EmulationStation has been opened one time) ----------
-LOG=$(find "$APP" -path '*ES-DE/logs/es_log.txt' 2>/dev/null | head -1)
-if [ -n "$LOG" ]; then
-  H=$(dirname "$(dirname "$(dirname "$LOG")")")
-  OWNER=$(stat -c %u:%g "$H")
-  RA=$H/.config/retroarch
-  SYS=$RA/system
+H=$(dirname "$(dirname "$(dirname "$(es_log)")")")
+OWNER=$(stat -c %u:%g "$H")
+RA=$H/.config/retroarch
+SYS=$RA/system
+if [ ! -f "$READY" ]; then
+  # Close EmulationStation, so it reads the new settings the next time it opens
+  for c in $(game_boxes); do docker rm -f "$c" >/dev/null 2>&1; done
   mkdir -p "$RA/cores" "$SYS/pcsx2/bios" "$H/ES-DE/custom_systems"
 
   say "Downloading the PlayStation 2 and GameCube players"
   TMP=$(mktemp -d)
+  MISSED=""
   for c in pcsx2 dolphin; do
     if curl -fsSL "$BUILDBOT/nightly/linux/x86_64/latest/${c}_libretro.so.zip" -o "$TMP/$c.zip" && unzip -oq "$TMP/$c.zip" -d "$RA/cores"; then
       echo "  ok  $c"
-    else echo "  --  $c (download failed)"; fi
+    else echo "  --  $c (download failed)"; MISSED=1; fi
   done
   if curl -fsSL "$BUILDBOT/assets/system/Dolphin.zip" -o "$TMP/Dolphin.zip" && unzip -oq "$TMP/Dolphin.zip" -d "$SYS"; then
     echo "  ok  GameCube extra files"
@@ -248,45 +395,37 @@ if [ -n "$LOG" ]; then
 EOF
   echo "  ok"
 
-  say "Copying the PlayStation 2 start-up file (BIOS)"
-  cp -n "$BIOS"/ps2/* "$SYS/pcsx2/bios/" 2>/dev/null
-  if compgen -G "$SYS/pcsx2/bios/*" >/dev/null; then echo "  ok"; else
-    echo "  MISSING  PlayStation 2 games need it. Put it in \\\\TOWER\\Homelab\\Games\\bios\\ps2 and run this again."
-    echo "           GameCube games work without one."
-  fi
-
   CFG=$RA/retroarch.cfg
   touch "$CFG"
   sed -i '/^system_directory/d; /^input_joypad_driver/d' "$CFG"
   echo 'system_directory = "~/.config/retroarch/system"' >>"$CFG"
   echo 'input_joypad_driver = "sdl2"' >>"$CFG"
   chown -R "$OWNER" "$H/.config" "$H/ES-DE"
-
-  say "Ready to test"
-  cat <<EOF
-On the living room TV, in the Moonlight app:
-  1. Settings (the cog): turn on "Show performance stats while streaming". Set the video to 1080p, 60 FPS, HEVC.
-  2. Open Wolf > Wolf UI > your profile > EmulationStation.
-  3. Start a movie on another device that Tower has to convert (a phone on mobile data works well).
-  4. Play one PlayStation 2 game for about ten minutes, then one GameCube game.
-     To leave a game: press Start and Select together.
-  5. While a game is playing, take a phone photo of the numbers in the corner of the TV, and run the
-     "numbers" command (it's in the message from Claude) in this terminal.
-Send Claude the photo, what the numbers command printed, and how it felt.
-EOF
-  exit 0
+  for c in ps2 ngc wii; do echo "  $c: $(find "$ROMS/$c" -maxdepth 2 -type f 2>/dev/null | wc -l) game files found"; done
+  if [ -n "$MISSED" ]; then
+    echo "  STOPPED  A player didn't download. Run the same command again in a few minutes."
+    exit 1
+  fi
+  touch "$READY"
 fi
 
-say "Next: connect the TV, then run this same command once more"
+# On every run, so a BIOS added later is picked up
+say "PlayStation 2 start-up file (BIOS)"
+cp -n "$BIOS"/ps2/* "$SYS/pcsx2/bios/" 2>/dev/null
+chown -R "$OWNER" "$SYS/pcsx2"
+if compgen -G "$SYS/pcsx2/bios/*" >/dev/null; then echo "  ok"; else
+  echo "  MISSING  PlayStation 2 games need it. Put it in \\\\TOWER\\Homelab\\Games\\bios\\ps2 and run this again."
+  echo "           GameCube games work without one."
+fi
+
+say "Ready to test"
 cat <<EOF
-  1. On the living room TV open the Moonlight app (install "Moonlight Game Streaming" from the
-     app store if it isn't there). Pick "Add PC" and type: ${HOST_IP:-Tower's address}
-  2. The TV shows a 4 digit PIN. In this terminal run:
-       docker logs $NAME 2>&1 | grep -i pin | tail -1
-     Open the link it prints in a browser on your computer (change "localhost" to ${HOST_IP:-Tower's address}),
-     and type the PIN from the TV.
-  3. In Moonlight open Wolf > Wolf UI > your profile > EmulationStation. Wait for it to appear
-     (the first time it downloads for a few minutes behind a black screen), then press the
-     Moonlight quit combo: Start + Select + L1 + R1.
-  4. Run the same command again in this terminal. It adds the PlayStation 2 and GameCube players.
+On the living room TV, in the Moonlight app:
+  1. Settings (the cog): turn on "Show performance stats while streaming". Set the video to 1080p, 60 FPS, HEVC.
+  2. Open Wolf UI > your profile > EmulationStation, and play a PlayStation 2 game for about ten minutes.
+  3. While it is playing, start a movie on another device that Tower has to convert (a phone on mobile data works well),
+     take a phone photo of the numbers in the corner of the TV, and run THIS SAME COMMAND again here. It prints
+     Tower's numbers.
+  4. Do the same with one GameCube game. To leave a game: press Start and Select together.
+Send Claude the photos, what the command printed, and how it felt.
 EOF

@@ -18,13 +18,29 @@ object GameWords {
 
     /**
      * Why Stream is greyed on a game's page. Small consoles never stream (they download in seconds and play
-     * with no delay); for the heavier ones streaming isn't built yet.
+     * with no delay), and neither do PlayStation 1 sized ones (bigger downloads, so no "in seconds" there);
+     * for the heavier ones streaming isn't built yet.
      */
     fun streamOffReason(need: PowerNeed?): String =
-        if (need == PowerNeed.HEAVY) {
-            "Streaming is coming soon. For now this game downloads."
-        } else {
-            "This is a small game. It downloads in seconds and plays best that way, so it never streams."
+        when (need) {
+            PowerNeed.HEAVY -> "Streaming is coming soon. For now this game downloads."
+            PowerNeed.MEDIUM -> "This game plays best downloaded, with no delay, so it doesn't stream."
+            else -> "This is a small game. It downloads in seconds and plays best that way, so it never streams."
+        }
+
+    /**
+     * The quiet line under Keep playing and Start over. A game that isn't on this device any more (tidied away, or
+     * last played on another one) says that it downloads first; otherwise how long it has been played.
+     */
+    fun keepPlayingNote(
+        downloaded: Boolean,
+        size: String?,
+        played: String?,
+    ): String? =
+        when {
+            downloaded -> played
+            size != null -> "Downloads first ($size), then picks up where you stopped"
+            else -> "Downloads first, then picks up where you stopped"
         }
 
     /**
