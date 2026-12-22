@@ -275,10 +275,11 @@ fun GamesPage(
         remember(library) {
             buildList {
                 add(DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME))
-                // New UI 4 (Ben 2026-12-21): For you, All and My List like every page; the rest are filters inside All
+                // New UI 4 (Ben 2026-12-21): For you, All and My List like every page; the rest are filters inside All.
+                // Consoles keeps a tab of its own (Ben 2026-12-22: inside All it looked like the games were gone)
                 add(DoorSection(TAB_EMBER, "Ember Road", BenflixIcon.PAD, inAll = true))
                 add(DoorSection(TAB_MOVIE, "Movie games", BenflixIcon.FILM, inAll = true))
-                if (library != LibraryState.Hidden) add(DoorSection(TAB_CONSOLES, "Consoles", BenflixIcon.PAD, inAll = true))
+                if (library != LibraryState.Hidden) add(DoorSection(TAB_CONSOLES, "Consoles", BenflixIcon.PAD))
                 add(DoorSection(TAB_PARTY, "Party", BenflixIcon.PHONE, inAll = true))
                 // Ben 2026-11-28: board, card and dice games for the living room
                 add(DoorSection(TAB_TABLE, "Table", BenflixIcon.DICE, inAll = true))
