@@ -152,7 +152,9 @@ fun GameDetailsPage(
         buildList {
             val played = playTimeMs.takeIf { it >= 60_000 }?.let { "Played ${playTimeText(it)}" }
             if (choice.resume) {
-                add(TitleButton("Keep playing", BenflixIcon.PLAY, { onPlay(true) }, note = played))
+                val size = ref.size.takeIf { it > 0 }?.let { LocalGames.mb(it) }
+                val note = GameWords.keepPlayingNote(choice.downloaded, size, played)
+                add(TitleButton("Keep playing", BenflixIcon.PLAY, { onPlay(true) }, note = note))
                 // With save slots, starting over is the New game tile in Your saves instead
                 if (saves.isEmpty()) add(TitleButton("Start over", BenflixIcon.REFRESH, { onPlay(false) }))
             } else {

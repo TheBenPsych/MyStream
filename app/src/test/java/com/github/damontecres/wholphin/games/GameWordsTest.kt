@@ -43,4 +43,17 @@ class GameWordsTest {
         assertTrue(GameWords.streamOffReason(PowerNeed.LIGHT).contains("never streams"))
         assertTrue(GameWords.streamOffReason(PowerNeed.HEAVY).contains("coming soon"))
     }
+
+    @Test
+    fun playStationGamesAreNotCalledSmall() {
+        assertTrue(GameWords.streamOffReason(PowerNeed.MEDIUM).contains("doesn't stream"))
+        assertTrue(!GameWords.streamOffReason(PowerNeed.MEDIUM).contains("seconds"))
+    }
+
+    @Test
+    fun keepPlayingSaysWhenItDownloadsFirst() {
+        assertEquals("Played 2 h 5 min", GameWords.keepPlayingNote(true, "400 MB", "Played 2 h 5 min"))
+        assertTrue(GameWords.keepPlayingNote(false, "400 MB", "Played 2 h 5 min")!!.contains("400 MB"))
+        assertTrue(GameWords.keepPlayingNote(false, null, null)!!.startsWith("Downloads first"))
+    }
 }
