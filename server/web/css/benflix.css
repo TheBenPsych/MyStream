@@ -4983,6 +4983,11 @@ html.touch .where a::after { content: ""; position: absolute; inset: -11px -4px;
 html.touch a:active, html.touch button:active { filter: brightness(.8); }
 /* "or press /" is for a keyboard */
 html.touch .srch .sx-tip { display: none; }
+/* ---------- Full check, batch 12 (Ben 2026-12-21) ---------- */
+/* Update on the phone's More page: the aqua spot above Search while Tower has a newer Glowfin than this tab */
+.mo-update { width: 100%; margin: 0 0 14px; }
+.mo-update svg.gi { width: 26px; height: 26px; color: var(--aqua); flex: none; }
+.rl-i[data-k="update"]:not(:hover):not(:focus-visible) svg.gi { color: var(--aqua) !important; }
 
 /* ---------- New UI 3 (Ben 2026-12-21, "Yes to all"): color has a job ----------
    Aqua only says where you are, how far something got and what is playing. Everything you press is white or gray,
