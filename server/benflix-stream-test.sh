@@ -24,7 +24,7 @@ BUILDBOT=https://buildbot.libretro.com
 RULES=/etc/udev/rules.d/85-wolf.rules
 MODE=${1:-on}
 SPEEDS=$APP/speed        # which round of speed settings is in place
-SPEED=2
+SPEED=3
 READY=$APP/ready        # the PlayStation 2 and GameCube players are in place
 SET=$APP/cfg/fenced     # which card, threads and menu the settings were written for
 # The game menu (ES-DE), from its own maker. The copy inside the games-on-whales download can be the one for ARM
@@ -176,7 +176,7 @@ if [ "$MODE" = numbers ]; then numbers; exit 0; fi
 if [ -f "$READY" ] && game_open; then
   numbers
   [ "$(cat "$SPEEDS" 2>/dev/null)" = "$SPEED" ] && exit 0
-  say "There are faster settings to try, so the game closes now"
+  say "There are newer settings to try, so the game closes now"
 fi
 
 stop() { echo "  STOPPED  $1"; [ -n "$2" ] && echo "           $2"; echo "  Nothing was added or changed."; exit 1; }
@@ -488,7 +488,7 @@ fi
 
 # Round 2 (2026-12-22): Call of Duty 2 was choppy in play at about 200% processor, with the Arc card only at 6%.
 if [ "$(cat "$SPEEDS" 2>/dev/null)" != "$SPEED" ]; then
-  say "Faster settings for PlayStation 2 games"
+  say "New settings for PlayStation 2 games"
   for c in $(game_boxes | grep '^WolfES-DE'); do docker rm -f "$c" >/dev/null 2>&1; done
   OPTS=$(grep -ls '^pcsx2_' "$RA"/config/*/*.opt 2>/dev/null | head -1)
   [ -n "$OPTS" ] || OPTS=$RA/config/LRPS2/LRPS2.opt
@@ -498,11 +498,10 @@ if [ "$(cat "$SPEEDS" 2>/dev/null)" != "$SPEED" ]; then
   # The PS2's second processor gets its own thread (off by default)
   opt pcsx2_mtvu enabled
   echo "  ok  One more processor thread per game"
-  # The whole PS2 graphics chip runs on the Arc card, when its Vulkan driver is in the download
-  if docker run --rm --entrypoint ls ghcr.io/games-on-whales/es-de:fedora /usr/share/vulkan/icd.d 2>/dev/null | grep -qi intel; then
-    opt pcsx2_renderer paraLLEl-GS
-    echo "  ok  Drawing moved to the Arc card (paraLLEl-GS)"
-  else echo "  --  No Vulkan driver in the download, so drawing stays as it was"; fi
+  # Round 3: paraLLEl-GS (the whole PS2 graphics chip on the Arc card) is off again. Call of Duty 2 stayed slow with
+  # it, and the next game Ben opened had picture faults (not yet proven to be the cause).
+  opt pcsx2_renderer Auto
+  echo "  ok  Drawing back to the player's own choice"
   CFG=$RA/retroarch.cfg
   sed -i '/^fps_show/d' "$CFG"
   echo 'fps_show = "true"' >>"$CFG"
