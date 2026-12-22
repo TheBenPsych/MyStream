@@ -54,20 +54,16 @@ enum class ServerToolGroup(
 }
 
 /**
- * Opens the Server page on a section (and a tool group): set just before going to the page, read once by it.
- * Settings' "Find a setting" uses it to land on a Server tool.
+ * Opens the Server page on one of its pages ([ServerLine.key]): set just before going there, read once by it.
+ * Settings' "Find a setting" uses it to land right on a Server tool.
  */
 object ServerPageJump {
     @Volatile
-    var section: ServerSection? = null
+    var key: String? = null
 
-    @Volatile
-    var group: ServerToolGroup? = null
-
-    fun take(): Pair<ServerSection?, ServerToolGroup?> {
-        val out = section to group
-        section = null
-        group = null
+    fun take(): String? {
+        val out = key
+        key = null
         return out
     }
 }

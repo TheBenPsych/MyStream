@@ -1039,6 +1039,9 @@ B.where = (hash) => {
   // V12 (Ben 2026-12-14): a tab under a door (All movies, Genres, Shows under Anime...) and Settings, Help and Server
   // start a new line too, so tabs don't add the door again ("Anime > Shows > Anime") and Me pages don't chain on
   if ((B.tabsFor && B.tabsFor(hash)) || /^#\/(settings|help|server)(\/|$)/.test(page)) trail = [];
+  // A phone shows Settings and Help as a list first, so one of their pages goes back to it (full check 9B)
+  const list = B.phoneLayout() && page.match(/^#\/(settings|help)\/\w/);
+  if (list) trail = [{ h: "#/" + list[1], n: list[1] === "help" ? "Help" : "Settings" }];
   const name = B.placeName || "";
   const at = trail.findIndex((t) => t.h === hash);
   if (at >= 0) trail = trail.slice(0, at + 1);
@@ -2054,16 +2057,18 @@ B.wireVolume = (wrap, media, key) => {
 // Watch time this month (adds up every TV and phone, like the app's My watching)
 B.watchTime = async () => {
   const p = await B.prefs("benflix-watch-time").catch(() => null);
-  const month = new Date().toISOString().slice(0, 7);
+  const now = new Date(), month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const byMonth = {};
+  let since = null; // when the first screen started counting
   Object.entries((p && p.CustomPrefs) || {}).forEach(([k, v]) => {
     if (!k.startsWith("device-") || !v) return;
     String(v).split(";").forEach((part) => {
       const [key, n] = part.split("=");
-      if (key && key !== "since" && +n) byMonth[key] = (byMonth[key] || 0) + Math.round(+n / 1000);
+      if (key === "since") { if (+n && (!since || +n < since)) since = +n; return; }
+      if (key && +n) byMonth[key] = (byMonth[key] || 0) + Math.round(+n / 1000);
     });
   });
-  return { month: byMonth[month] || 0, byMonth };
+  return { month: byMonth[month] || 0, byMonth, since };
 };
 B.hm = (sec) => { const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 
@@ -2085,7 +2090,9 @@ B.install = async () => {
     return;
   }
   const edge = /Edg\//.test(navigator.userAgent), safari = /Safari\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
-  const steps = safari
+  const steps = B.touchScreen()
+    ? (/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? "In Safari: the Share button > Add to Home Screen." : "In Chrome: the ⋮ menu > Add to Home screen.")
+    : safari
     ? "In Safari on a Mac: File menu > Add to Dock."
     : edge
       ? "In Edge: the ⋯ menu (top right) > Apps > Install this site as an app."

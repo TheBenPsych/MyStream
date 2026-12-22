@@ -47,8 +47,9 @@ import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.advancedPreferences
 import com.github.damontecres.wholphin.preferences.basicPreferences
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
-import com.github.damontecres.wholphin.ui.main.ServerSection
-import com.github.damontecres.wholphin.ui.main.ServerToolGroup
+import com.github.damontecres.wholphin.ui.main.ServerGroup
+import com.github.damontecres.wholphin.ui.main.ServerLine
+import com.github.damontecres.wholphin.ui.main.ServerPageJump
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Glowfin
@@ -158,7 +159,7 @@ fun BenflixSettingsPage(
             Column(pageModifier) {
                 if (isAdmin && (query.isNotBlank())) {
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        ServerToolMatches(query, onOpen = { openServerTool(viewModel, it) })
+                        ServerToolMatches(query, onOpen = { openServerPage(viewModel, it) })
                     }
                 }
                 PreferencesContent(
@@ -351,59 +352,25 @@ internal fun FindBox(
     }
 }
 
-/** One Server tool "Find a setting" can find for Ben, and where it lives on the Server page */
-private data class ServerToolEntry(
-    val title: String,
-    val words: String,
-    val section: com.github.damontecres.wholphin.ui.main.ServerSection,
-    val group: com.github.damontecres.wholphin.ui.main.ServerToolGroup? = null,
-)
-
-private val serverToolEntries: List<ServerToolEntry> =
-    run {
-        listOf(
-            ServerToolEntry("Who's watching now", "watching streams stop pause message", ServerSection.NOW),
-            ServerToolEntry("Disk space", "disks full storage", ServerSection.LIBRARY),
-            ServerToolEntry("People and accounts", "users add person password account", ServerSection.PEOPLE),
-            ServerToolEntry("Tower health", "health crash black box freeze watchdog temperature ups memory diary", ServerSection.HEALTH),
-            ServerToolEntry("Scan for new stuff", "scan library refresh new files", ServerSection.TOOLS, ServerToolGroup.LIBRARY),
-            ServerToolEntry("Library checkup", "missing episodes low quality checkup", ServerSection.TOOLS, ServerToolGroup.LIBRARY),
-            ServerToolEntry("Fix posters", "poster pictures art blurry", ServerSection.TOOLS, ServerToolGroup.LIBRARY),
-            ServerToolEntry("Downloads", "stuck download find another sonarr radarr", ServerSection.TOOLS, ServerToolGroup.DOWNLOADS),
-            ServerToolEntry("Messages", "message note send pop-up", ServerSection.TOOLS, ServerToolGroup.PEOPLE),
-            ServerToolEntry("Glowfin versions", "versions update out of date", ServerSection.TOOLS, ServerToolGroup.PEOPLE),
-            ServerToolEntry("Kids ratings", "kids ratings age rating allowed", ServerSection.TOOLS, ServerToolGroup.PEOPLE),
-            ServerToolEntry("Track names", "audio subtitle tracks tidy labels languages", ServerSection.TOOLS, ServerToolGroup.FIXES),
-            ServerToolEntry("Speed check", "speed internet playback stutter", ServerSection.TOOLS, ServerToolGroup.FIXES),
-            ServerToolEntry("Setup command", "setup command tower helper terminal", ServerSection.TOOLS, ServerToolGroup.TOWER),
-            ServerToolEntry("Restart Jellyfin", "restart reboot jellyfin apps", ServerSection.TOOLS, ServerToolGroup.TOWER),
-            ServerToolEntry("Server chores", "chores tasks scheduled", ServerSection.TOOLS, ServerToolGroup.TOWER),
-            ServerToolEntry("Weather town", "weather town home", ServerSection.TOOLS, ServerToolGroup.TOWER),
-            ServerToolEntry("Book lists", "books lists nyt bestsellers", ServerSection.TOOLS, ServerToolGroup.TOWER),
-        )
-    }
-
-private fun openServerTool(
+private fun openServerPage(
     viewModel: PreferencesViewModel,
-    entry: ServerToolEntry,
+    line: ServerLine,
 ) {
-    com.github.damontecres.wholphin.ui.main.ServerPageJump.section = entry.section
-    com.github.damontecres.wholphin.ui.main.ServerPageJump.group = entry.group
+    ServerPageJump.key = line.key
     viewModel.navigationManager.navigateTo(Destination.ServerStatus)
 }
 
-/** Approved ss-q-find: for Ben, "Find a setting" also finds Server tools (shown above the matching settings) */
+/**
+ * Approved ss-q-find: for Ben, "Find a setting" also finds Server tools (shown above the matching settings). They come
+ * from the Server page's own list (full check 9C, 2026-12-21), so a new tool is always found, and OK opens it right away.
+ */
 @Composable
 private fun ServerToolMatches(
     query: String,
-    onOpen: (ServerToolEntry) -> Unit,
+    onOpen: (ServerLine) -> Unit,
 ) {
-    val q = query.trim().lowercase()
-    if (q.length < 2) return
-    val found =
-        serverToolEntries.filter { e ->
-            e.title.lowercase().contains(q) || e.words.split(" ").any { it.startsWith(q) }
-        }
+    if (query.trim().length < 2) return
+    val found = remember(query) { ServerGroup.find(query) }
     if (found.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
         Text(
@@ -413,16 +380,16 @@ private fun ServerToolMatches(
             color = Glowfin.Dim,
             modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
         )
-        found.take(MAX_SERVER_MATCHES).forEach { e ->
+        found.take(MAX_SERVER_MATCHES).forEach { line ->
             GlowfinListRow(
-                label = e.title,
+                label = line.title,
                 selected = false,
-                supporting = "Server › " + (e.group?.title ?: e.section.title),
+                supporting = "Server › " + line.group.title,
                 chevron = true,
-                onClick = { onOpen(e) },
+                onClick = { onOpen(line) },
             )
         }
     }
 }
 
-private const val MAX_SERVER_MATCHES = 4
+private const val MAX_SERVER_MATCHES = 5

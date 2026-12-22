@@ -176,6 +176,8 @@ const NAV_GROUP = {};
 NAV.forEach((g) => g.items.forEach(([, id]) => { NAV_GROUP[id] = g.label; }));
 const SUB_HOME = {};
 SECTIONS.forEach((s) => s.subs.forEach(([id]) => { SUB_HOME[id] = s.id; }));
+// Settings' "Find a setting" finds these pages too (full check 9C, Ben 2026-12-21)
+B.serverPages = () => NAV.flatMap((g) => g.items.map(([s, id, name]) => ({ label: name, words: `${TOOL_LINES[id] || ""} ${FIND_WORDS[id] || ""}`.toLowerCase(), place: "Server page", hash: `#/server/${s}/${id}` })));
 const go = (sub) => B.go(`#/server/${SUB_HOME[sub] || "overview"}/${sub}`);
 
 // Approved ss-p-setup: Tower's helper says which setup it came from (/health "setup"; older ones don't say = 0).
