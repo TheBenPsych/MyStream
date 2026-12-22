@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -190,8 +191,15 @@ fun BenflixSettingsPage(
     val page = if (isTv) modifier.fillMaxSize().glowfinDimmedPage() else modifier.fillMaxSize().benflixLookABackground()
     Box(page) {
         // TV: the list's words sit on the same left line as every other page, and the list stops before the lines
-        // get so long that a name and its value drift apart
-        Column(if (isTv) Modifier.padding(start = SIDE_LIST_START - LIST_EDGE, top = 14.dp).widthIn(max = LIST_WIDTH) else Modifier) {
+        // get so long that a name and its value drift apart. The list has its own edge, so the whole column moves left
+        // by the difference. That is below zero: offset can do that, padding can't (it closed the app on every TV).
+        Column(
+            if (isTv) {
+                Modifier.offset(x = SIDE_LIST_START - LIST_EDGE).padding(top = 14.dp).widthIn(max = LIST_WIDTH)
+            } else {
+                Modifier
+            },
+        ) {
             GlowfinPageHeading(stringResource(R.string.settings), Modifier.padding(start = LIST_EDGE + 6.dp))
             Box(Modifier.padding(horizontal = LIST_EDGE)) { FindBox(query = query, onClick = { showSearch = true }) }
             key(query) {
