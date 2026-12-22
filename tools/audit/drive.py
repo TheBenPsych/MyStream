@@ -1138,6 +1138,9 @@ def main():
     check_crash("opening Settings")
     REPORT["places"]["Settings"] = pressed and find(dump(), r"^Find a setting") is not None
 
+    # The fish tank screensaver: under a minute, and it leaves the app, so it goes after the pages
+    fish_tank()
+
     # Ember Road (the pixel adventure): walk through a short journey on both TV and phone. It goes last: it takes
     # minutes, and before the tabs it left no time to open them and Settings.
     if not out_of_time():
@@ -1188,6 +1191,101 @@ def tv_focus_down_to(pattern, presses=30, right_of=None, press_key="DPAD_DOWN"):
                 continue
         key(press_key, wait=0.5)
     return False
+
+
+def screen_colours(across=8, down=5):
+    """A few spots of the screen, as rrggbb, row by row"""
+    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True).stdout
+    if len(raw) < 16:
+        return ["000000"] * (across * down)
+    w, h = int.from_bytes(raw[0:4], "little"), int.from_bytes(raw[4:8], "little")
+    head = len(raw) - w * h * 4  # 12 bytes on old Androids, 16 on newer ones
+    out = []
+    for j in range(down):
+        for i in range(across):
+            at = head + (int((j + .5) * h / down) * w + int((i + .5) * w / across)) * 4
+            out.append(raw[at:at + 3].hex())
+    return out
+
+
+def fish_tank():
+    """The fish tank screensaver draws with the graphics chip, which only a running device can check.
+    Starts from the open Settings page. It is looked at twice: inside the app, and as Android's own screensaver"""
+    if MODE == "tv":  # inside the app the screensaver only exists on a TV
+        opened = tv_focus_down_to(r"^Screensaver settings$", presses=15)
+        time.sleep(2)
+        shot("screensaver settings")
+        if opened and tv_focus_down_to(r"^Start screensaver$", presses=25):
+            watch_tank("in the app")
+            key("BACK", wait=2)
+            check_crash("leaving the fish tank")
+        else:
+            shot("no Start screensaver")
+            log(f"fish tank: could not press Start screensaver (its settings opened: {opened})")
+    before = sh("settings get secure screensaver_components").strip()
+    sh(f"settings put secure screensaver_components {PKG}/com.github.damontecres.wholphin.WholphinDreamService")
+    sh("settings put secure screensaver_enabled 1")
+    # Newer Androids only let the root user start it like this; older ones have a hidden page for it
+    said = sh("su 0 cmd dreams start-dreaming 2>&1").strip()
+    if "not found" in said:
+        said = adb("root").strip()
+        time.sleep(4)
+        reconnect()
+        said += " " + sh("cmd dreams start-dreaming 2>&1").strip()
+    if said:
+        log(f"starting Android's screensaver: {said[:200]}")
+        sh("am start -n com.android.systemui/.Somnambulator")
+    watch_tank("as Android's screensaver")
+    sh("su 0 cmd dreams stop-dreaming")
+    key("BACK", wait=2)
+    check_crash("leaving Android's screensaver")
+    if before and before != "null":
+        sh(f"settings put secure screensaver_components {before}")
+    # A phone shows its lock screen after a screensaver
+    sh("input keyevent KEYCODE_WAKEUP")
+    sh("wm dismiss-keyguard")
+    sh(f"am start -n {PKG}/com.github.damontecres.wholphin.MainActivity")
+    time.sleep(3)
+
+
+def tank_says():
+    return [x.split("Fish tank:")[-1].strip() for x in sh("logcat -d | grep 'Fish tank:'").splitlines()]
+
+
+def watch_tank(where):
+    """Waits until the fish tank draws, then looks at the screen itself: the app can think it draws while
+    the screen stays black"""
+    old = len(tank_says())
+    said = []
+    for _ in range(12):
+        time.sleep(2)
+        said = tank_says()[old:]
+        if said:
+            break
+    if not said:
+        log(f"fish tank {where}: it did not start")
+        return
+    time.sleep(6)
+    seen = []
+    for i in range(3):
+        with open(f"{OUT}/fish-tank-{where.replace(' ', '-').replace(chr(39), '')}-{i}.png", "wb") as f:
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+        seen.append(screen_colours())
+        time.sleep(3)
+    log(f"fish tank {where}: " + " | ".join(tank_says()[old:]))
+    for row in range(5):
+        log("  colours: " + " ".join(seen[-1][row * 8:row * 8 + 8]))
+    wrong = None
+    if any("can't draw it" in x for x in said):
+        wrong = "it can't draw: " + sh("logcat -d | grep -A 12 \"can't draw it\"")[:2000]
+    elif sum(int(c[4:], 16) > 40 for c in seen[-1]) < len(seen[-1]) / 2:
+        wrong = "it drew, but the screen looks black"
+    elif seen[0] == seen[-1]:
+        wrong = "it drew, but nothing moves"
+    if wrong:
+        log(f"fish tank {where}: {wrong}")
+        REPORT["problems"].append({"type": "fish tank", "where": where, "what": wrong})
+    check_crash(f"fish tank {where}")
 
 
 def ember_fit(root, name):

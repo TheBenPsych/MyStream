@@ -138,7 +138,7 @@ fun AppScreensaverContent(
     waterSound: Boolean = false,
 ) {
     if (aquarium) {
-        // Glowfin: the Coral Reef aquarium (the default). Nothing to jump to with OK.
+        // Glowfin: the fish tank (the default). Nothing to jump to with OK.
         androidx.compose.runtime.SideEffect { ScreensaverJump.item = null }
         ReefScreensaver(showClock = showClock, waterSound = waterSound, modifier = modifier)
         return
