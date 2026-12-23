@@ -9,13 +9,18 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
+import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.LocationType
+import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetEpisodesRequest
+import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
+import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -283,6 +288,60 @@ object NextEpisode {
             }.distinctBy { it.id }
     }
 
+    /** The episodes this person played last, newest first (short: no pictures, no extras). Empty when it can't be asked. */
+    private suspend fun lastPlayed(
+        api: ApiClient,
+        userId: UUID?,
+    ): List<BaseItemDto> =
+        try {
+            api.itemsApi
+                .getItems(
+                    GetItemsRequest(
+                        userId = userId,
+                        includeItemTypes = listOf(BaseItemKind.EPISODE),
+                        recursive = true,
+                        isMissing = false,
+                        sortBy = listOf(ItemSortBy.DATE_PLAYED),
+                        sortOrder = listOf(SortOrder.DESCENDING),
+                        enableImages = false,
+                        enableUserData = true,
+                        enableTotalRecordCount = false,
+                        limit = LAST_PLAYED,
+                    ),
+                ).content.items
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Timber.w(ex, "NextEpisode: could not ask what was played last")
+            emptyList()
+        }
+
+    private const val LAST_PLAYED = 100
+
+    /**
+     * The episodes of [items] that are certainly their show's card: part way through, and the one of that show played
+     * most recently in [lastPlayed] ([choose]'s first rule, so the answer is the same without the show's whole list).
+     * Short specials never settle a show, because [choose] leaves them out.
+     */
+    fun settledByLastPlayed(
+        items: List<BaseItemDto>,
+        lastPlayed: List<BaseItemDto>,
+    ): Set<UUID> {
+        val latest =
+            lastPlayed
+                .filter { it.seriesId != null && it.userData?.lastPlayedDate != null }
+                .groupBy { it.seriesId }
+                .mapValues { (_, eps) -> eps.maxBy { it.userData?.lastPlayedDate ?: LocalDateTime.MIN }.id }
+        return items
+            .filter {
+                it.type == BaseItemKind.EPISODE &&
+                    (it.userData?.playbackPositionTicks ?: 0L) > 0L &&
+                    ((it.parentIndexNumber ?: 1) > 0 || isMovieSpecial(it)) &&
+                    it.seriesId != null &&
+                    latest[it.seriesId] == it.id
+            }.mapTo(HashSet()) { it.id }
+    }
+
     /**
      * Continue watching: an episode marked watched normally isn't "in progress" (old leftover progress), except the
      * one you went back to and are part way through rewatching ([choose] picks it for its show).
@@ -295,16 +354,22 @@ object NextEpisode {
         userId: UUID? = null,
     ): List<BaseItemDto> {
         if (items.none { it.type == BaseItemKind.EPISODE }) return items
-        // Speed batch 8 (H1): all the shows are checked at once
+        // Speed check 2026-12-23: one small question settles nearly every show, so its whole episode list isn't needed
+        val settled = settledByLastPlayed(items, lastPlayed(api, userId))
+        // Speed batch 8 (H1): all the other shows are checked at once
         val limit = Semaphore(AT_ONCE)
-        val ids = items.filter { it.type == BaseItemKind.EPISODE }.mapNotNull { it.seriesId }.distinct()
+        val ids =
+            items
+                .filter { it.type == BaseItemKind.EPISODE && it.id !in settled }
+                .mapNotNull { it.seriesId }
+                .distinct()
         val picks = coroutineScope { ids.map { async { findShared(api, it, userId, null, limit) } }.awaitAll() }
         val pickOf = ids.zip(picks).toMap()
         return items.filter { item ->
             val seriesId = item.seriesId
             val pick = seriesId?.let { pickOf[it] }
             when {
-                item.type != BaseItemKind.EPISODE -> true
+                item.type != BaseItemKind.EPISODE || item.id in settled -> true
                 isWatchedEpisode(item) -> pick?.id == item.id
                 else -> pick == null || pick.id == item.id
             }

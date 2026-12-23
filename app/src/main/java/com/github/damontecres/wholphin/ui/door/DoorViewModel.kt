@@ -818,6 +818,20 @@ class DoorViewModel
             limit: Int,
         ): List<BaseItem> {
             ensureSubDub()
+            val day =
+                java.time.LocalDate
+                    .now()
+                    .toEpochDay()
+            if (limit < FULL) {
+                // Speed check 2026-12-23: the row shows 20, so ask for a handful of the dubbed ones (Tower's list says
+                // which they are) and not for every anime title there is
+                val dubbed =
+                    com.github.damontecres.wholphin.services.AnimeSubDub
+                        .dubbedIds()
+                val some = data.byIds(userId, dubbed.shuffled(java.util.Random(day)).take(limit * 2))
+                if (some.size >= limit) return some.sortedBy { it.data.userData?.played == true }.take(limit)
+                // Too few came back (hidden from this person, or gone): look through the libraries as before
+            }
             val libs = libraries()
             val all =
                 data.fromLibrary(
@@ -834,10 +848,6 @@ class DoorViewModel
                         sortBy = ItemSortBy.SORT_NAME,
                         limit = FULL,
                     )
-            val day =
-                java.time.LocalDate
-                    .now()
-                    .toEpochDay()
             return all
                 .filter {
                     com.github.damontecres.wholphin.services.AnimeSubDub

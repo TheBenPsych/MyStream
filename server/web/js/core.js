@@ -640,11 +640,19 @@ B.fixNextUp = async (items, fields) => {
 B.keepResume = async (items) => {
   items = items || [];
   if (!items.some((it) => it.Type === "Episode")) return items;
+  // Speed check 2026-12-23: a part-way episode that is its show's most recently played one is always the pick (the first
+  // rule of B.pickNextEpisode). One small ask for the last 100 played settles those, so the shows' whole episode lists
+  // (over 1,000 for One Piece) are only asked for when there is a doubt.
+  const recent = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Episode&Recursive=true&IsMissing=false&SortBy=DatePlayed&SortOrder=Descending&Limit=100&EnableImages=false&EnableUserData=true&EnableTotalRecordCount=false`).then((r) => r.Items || []).catch(() => []);
+  const at = (e) => String((e.UserData || {}).LastPlayedDate || ""), latest = {};
+  recent.forEach((e) => { if (e.SeriesId && at(e) && (!latest[e.SeriesId] || at(e) > at(latest[e.SeriesId]))) latest[e.SeriesId] = e; });
+  const sure = (it) => (it.UserData || {}).PlaybackPositionTicks > 0 && (it.ParentIndexNumber !== 0 || B.isMovieSpecial(it)) && (latest[it.SeriesId] || {}).Id === it.Id;
   const pickOf = {};
   const pick = (id) => pickOf[id] || (pickOf[id] = B.nextEpisode(id));
   const ok = await Promise.all(items.map((it) => {
     if (it.Type !== "Episode") return true;
     if (!it.SeriesId) return !B.watchedEp(it);
+    if (sure(it)) return true;
     return pick(it.SeriesId).then((ep) => (B.watchedEp(it) ? !!ep && ep.Id === it.Id : !ep || ep.Id === it.Id));
   }));
   return items.filter((_, i) => ok[i]);
