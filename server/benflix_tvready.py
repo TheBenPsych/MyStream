@@ -6,12 +6,15 @@
            as it is. The original track stays in the file for anyone with a sound bar or receiver.
            Nothing else in the file changes. Files still being shared by the download app (a second copy
            "hardlinked" in the downloads folder) wait until that copy is cleaned up, so seeding never breaks.
-  subs     English subtitles that are pictures (PGS, copied from a Blu-ray) can't be moved, resized or shown
-           without converting the whole video. Overnight Tower reads the pictures (tesseract) and writes
-           the words next to the video as "<name>.en.srt" (or ".en.forced.srt"), a new English choice in
-           Subtitles. The picture subtitles stay too.
+  subs     English subtitles that are pictures (PGS from a Blu-ray, VobSub from a DVD) can't be moved, resized or
+           shown without converting the whole video, and the DVD ones look blocky on a big screen. Overnight
+           Tower reads the pictures (tesseract) and writes the words next to the video as "<name>.en.srt"
+           (or ".en.forced.srt"), a new English choice in Subtitles. The picture subtitles stay too.
 
 Both only run between 1 and 6 AM Tower time, a few files a night, and stop as soon as someone starts watching.
+Ben 2026-12-23 (blocky Family Guy subtitles): the episode someone is watching with picture subtitles doesn't wait
+for the night. Its words are made right away, then the next episodes' (_watch_loop, one file at a time, lowest
+priority). The browser player asks GET /api/subwords/<id> and switches to the words once they're there.
 Card: GET /api/admin/card/tvready (benflix_keeper.add_card), with Do a few now and Turn off.
 """
 
@@ -35,7 +38,10 @@ except ImportError:  # the setup command hasn't copied it to Tower yet
 
 STATE_DIRS = ("/skips/tvready", "/saves/.benflix/tvready", "/tmp/benflix-tvready")
 TV_HARD = {"dts", "dca", "truehd", "mlp"}  # sound most TVs and sticks can't play themselves
-PICTURE_SUBS = {"pgssub", "pgs", "hdmv_pgs_subtitle"}
+DVD_SUBS = {"dvdsub", "dvd_subtitle", "vobsub"}
+PICTURE_SUBS = {"pgssub", "pgs", "hdmv_pgs_subtitle"} | DVD_SUBS
+NOW_BYTES = 6 * 1024**3  # bigger files (whole Blu-rays) wait for the night: reading them could make the video stutter
+NEXT_EPISODES = 3  # words are also made for this many episodes after the one being watched
 NIGHT_FROM, NIGHT_TO = 1, 6
 SOUND_PER_NIGHT = 6
 SUBS_PER_NIGHT = 10
@@ -48,6 +54,8 @@ _dir = None
 _jf = None  # helper's jellyfin_call(method, path, token=None, body=None) -> (status, bytes, type)
 _admin = None  # () -> (token, user id)
 _running = threading.Lock()
+_reading = threading.Lock()  # one file's pictures are read at a time
+_now = {}  # item id -> True while its words are being made
 _log_lines = []
 _state = {"off": False, "sound": {}, "subs": {}, "failed": {}, "todo": {"sound": 0, "subs": 0, "seeding": 0}, "last_night": 0, "note": ""}
 _tess_tried = False
@@ -447,18 +455,193 @@ def read_pgs(data):
     return [tuple(c) for c in cues]
 
 
+# ---- DVD pictures (VobSub)
+
+
+def _hex_dump(text):
+    """The bytes in ffprobe's -show_data listing ("00000000: 7061 6c65  pale")"""
+    out = bytearray()
+    for ln in text.splitlines():
+        m = re.match(r"\s*[0-9a-f]{8}: ((?:[0-9a-f]{2,4} ?)+)", ln)
+        if m:
+            out += bytes.fromhex(m.group(1).replace(" ", ""))
+    return bytes(out)
+
+
+def dvd_palette(header):
+    """The 16 colours of a DVD subtitle track as brightness (0 to 255), or None when the file doesn't say"""
+    m = re.search(rb"palette:\s*((?:[0-9a-fA-F]{6}[,\s]*){16})", header or b"")
+    if not m:
+        return None
+    colours = [int(c, 16) for c in re.findall(rb"[0-9a-fA-F]{6}", m.group(1))]
+    return [((c >> 16) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114) // 1000 for c in colours]
+
+
+def _dvd_rows(data, at, width, rows):
+    """Every other line of a DVD picture: run lengths written in half bytes, 2 bits of colour each"""
+    pos, end = at * 2, len(data) * 2
+    out = []
+    for _ in range(rows):
+        line = bytearray()
+        while len(line) < width:
+            v = 0
+            for size in (1, 2, 3, 4):  # a longer code starts with more zero bits
+                if pos >= end:
+                    return out + [bytes(line).ljust(width, b"\0")] + [bytes(width)] * (rows - len(out) - 1)
+                v = v << 4 | (data[pos >> 1] >> (0 if pos & 1 else 4) & 15)
+                pos += 1
+                if v >= 1 << (2 * size):
+                    break
+            run = v >> 2 or width  # length 0 = the rest of the line
+            line += bytes([v & 3]) * min(run, width - len(line))
+        pos += pos & 1  # every line starts on a whole byte
+        out.append(bytes(line))
+    return out
+
+
+def _dvd_picture(data):
+    """One DVD subtitle packet -> (delay s, end s or None, forced, width, height, pixels 0-3, colours, see-through) or None"""
+    if len(data) < 4:
+        return None
+    size, ctrl = struct.unpack(">HH", data[:4])
+    if size > len(data) or ctrl >= size:
+        return None
+    colours, alpha, area, tops, start, stop, forced = [0, 1, 2, 3], [0, 15, 15, 15], None, None, None, None, False
+    at = ctrl
+    while at + 4 <= size:
+        delay, following = struct.unpack(">HH", data[at:at + 4])
+        when, i = delay * 1024 / 90000.0, at + 4
+        while i < size:
+            cmd = data[i]
+            i += 1
+            if cmd in (0x00, 0x01):
+                forced, start = forced or cmd == 0x00, when if start is None else start
+            elif cmd == 0x02:
+                stop = when
+            elif cmd in (0x03, 0x04) and i + 2 <= size:
+                four = [data[i + 1] & 15, data[i + 1] >> 4, data[i] & 15, data[i] >> 4]
+                if cmd == 0x03:
+                    colours = four
+                elif any(four) or area is None:  # a fade out ends fully see-through: keep the readable one
+                    alpha = four
+                i += 2
+            elif cmd == 0x05 and i + 6 <= size:
+                b = data[i:i + 6]
+                area = (b[0] << 4 | b[1] >> 4, (b[1] & 15) << 8 | b[2], b[3] << 4 | b[4] >> 4, (b[4] & 15) << 8 | b[5])
+                i += 6
+            elif cmd == 0x06 and i + 4 <= size:
+                tops = struct.unpack(">HH", data[i:i + 4])
+                i += 4
+            elif cmd == 0x07 and i + 2 <= size:
+                i += struct.unpack(">H", data[i:i + 2])[0]
+            else:  # 0xFF, the end of this list
+                break
+        if following <= at:
+            break
+        at = following
+    if not area or not tops or start is None:
+        return None
+    w, h = area[1] - area[0] + 1, area[3] - area[2] + 1
+    if w <= 0 or h <= 0 or w > 1920 or h > 1088:
+        return None
+    even, odd = _dvd_rows(data[:size], tops[0], w, (h + 1) // 2), _dvd_rows(data[:size], tops[1], w, h // 2)
+    return start, stop, forced, w, h, b"".join((odd if y & 1 else even)[y >> 1] for y in range(h)), colours, alpha
+
+
+def _letter_colours(w, h, px, colours, alpha, palette):
+    """Which of the 4 colours are the letters: the bright ones, or without a palette the one that touches the outside least"""
+    solid = [c for c in range(4) if alpha[c] >= 4 and c in px]
+    if not solid:
+        return []
+    if palette:
+        light = {c: palette[colours[c]] * alpha[c] // 15 for c in solid}
+        top = max(light.values())
+        if top >= 60 and (len(solid) == 1 or min(light.values()) < top * 0.6):
+            return [c for c in solid if light[c] >= top * 0.6]
+    if len(solid) == 1:
+        return solid
+    clear = [c for c in range(4) if c not in solid]
+    share = {}
+    for c in solid:
+        near = sum(px.count(bytes([c, o])) + px.count(bytes([o, c])) for o in clear)
+        share[c] = near / px.count(bytes([c]))
+    return [min(solid, key=share.get)]
+
+
+def read_dvd(packets, palette):
+    """[(time s, bytes)] of a DVD subtitle track -> the same list read_pgs gives"""
+    cues = []
+    for when, data in packets:
+        pic = _dvd_picture(data)
+        if not pic:
+            continue
+        start, stop, _, w, h, px, colours, alpha = pic
+        letters = _letter_colours(w, h, px, colours, alpha, palette)
+        begin = when + start
+        if cues and cues[-1][1] > begin:
+            cues[-1][1] = begin
+        if not letters:
+            continue
+        gray = px.translate(bytes(0 if c in letters else 255 for c in range(256)))
+        rows = [y for y in range(h) if b"\0" in gray[y * w:(y + 1) * w]]
+        if not rows:
+            continue
+        top, bottom = rows[0], rows[-1] + 1
+        # Sizes in steps, so only a few different ones have to be enlarged
+        pad = 10
+        W, H = -(-(w + 2 * pad) // 80) * 80, -(-(bottom - top + 2 * pad) // 20) * 20
+        blank = b"\xff" * W
+        lines = [b"\xff" * pad + gray[y * w:(y + 1) * w] + b"\xff" * (W - w - pad) for y in range(top, bottom)]
+        canvas = b"".join([blank] * pad + lines + [blank] * (H - pad - len(lines)))
+        cues.append([begin, when + stop if stop is not None and stop > start else begin + 5.0, W, H, canvas])
+    return [tuple(c) for c in cues if c[1] > c[0]]
+
+
+def _dvd_track(path, index, work):
+    """One DVD subtitle track out of the video, in one read of the file: its packets, their times and its colours"""
+    raw, times = os.path.join(work, "subs.raw"), os.path.join(work, "subs.crc")
+    pick = ["-map", f"0:{index}", "-c", "copy", "-copyts"]
+    code, _, err = _run(["nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", path, *pick, "-f", "data", raw, *pick, "-f", "framecrc", times], 1800)
+    if code != 0 or not os.path.isfile(raw) or not os.path.isfile(times):
+        raise RuntimeError("couldn't copy the subtitles out (" + (err.strip().splitlines() or ["?"])[-1][:120] + ")")
+    with open(raw, "rb") as f:
+        data = f.read()
+    packets, at, tick = [], 0, 1 / 1000
+    with open(times) as f:
+        for ln in f:
+            m = re.match(r"#tb 0: (\d+)/(\d+)", ln)
+            if m:
+                tick = int(m.group(1)) / int(m.group(2))
+            if ln.startswith("#") or not ln.strip():
+                continue
+            part = [x.strip() for x in ln.split(",")]
+            size = int(part[4])
+            packets.append((int(part[2]) * tick, data[at:at + size]))
+            at += size
+    _, out, _ = _run(["ffprobe", "-v", "error", "-select_streams", str(index), "-show_entries", "stream=extradata", "-show_data", "-of", "default", path], 120)
+    return packets, dvd_palette(_hex_dump(out))
+
+
 def _clean(text):
     lines = []
-    for ln in text.replace("\f", "").splitlines():
+    raw = text.replace("\f", "").splitlines()
+    # Two people talking ("-I like kangaroos." / "-Oh, sure you do."): their dashes stay
+    two = sum(1 for ln in raw if re.match(r"\s*[-\u2013\u2014]\s?\S", ln)) >= 2
+    for ln in raw:
         ln = re.sub(r"\s+", " ", ln).strip()
+        if two:
+            ln = re.sub(r"^[-\u2013\u2014]\s?(?=\S)", "- ", ln)
         ln = re.sub(r"(?<![A-Za-z])\|", "I", ln).replace("|", "l")
         ln = re.sub(r"^[-_~.,'`]+(?=\w)", "", ln) if not ln.startswith("- ") else ln
+        # The letter I read as i or l: "i said", "l'm", and "I'll" read as "il"
+        ln = re.sub(r"(?<![\w.'])[il](?=(?:'(?:m|ll|d|ve)\b|[\s,?!]|$))", "I", ln)
+        ln = re.sub(r"(?<![\w.'])il\b", "I'll", ln)
         if len(re.sub(r"[^A-Za-z0-9]", "", ln)) >= 1:
             lines.append(ln)
     return "\n".join(lines)
 
 
-def _ocr(pictures, workdir):
+def _ocr(pictures, workdir, bigger=1):
     """Reads every picture in one tesseract run (a list file), one page each"""
     names = []
     for k, (w, h, px) in enumerate(pictures):
@@ -466,10 +649,12 @@ def _ocr(pictures, workdir):
         with open(name, "wb") as f:
             f.write(b"P5\n%d %d\n255\n" % (w, h) + px)
         names.append(name)
+    if bigger > 1:
+        names = _enlarge(pictures, names, workdir, bigger)
     listing = os.path.join(workdir, "list.txt")
     with open(listing, "w") as f:
         f.write("\n".join(names) + "\n")
-    code, out, err = _run(["nice", "-n", "15", "tesseract", listing, "stdout", "-l", "eng", "--psm", "6", "-c", "page_separator=\f"], 3 * 3600)
+    code, out, err = _run(["nice", "-n", "15", "env", "OMP_THREAD_LIMIT=1", "tesseract", listing, "stdout", "-l", "eng", "--psm", "6", "-c", "page_separator=\f"], 3 * 3600)
     if code != 0:
         raise RuntimeError("tesseract: " + (err.strip().splitlines() or ["stopped"])[-1][:160])
     pages = out.split("\f")
@@ -479,6 +664,27 @@ def _ocr(pictures, workdir):
     return [_clean(_run(["tesseract", n, "stdout", "-l", "eng", "--psm", "6"], 60)[1]) for n in names]
 
 
+def _enlarge(pictures, names, workdir, times):
+    """DVD letters are only about 20 dots tall, too small to read well: smooth, bigger copies of every picture"""
+    sizes, out = {}, list(names)
+    for k, (w, h, px) in enumerate(pictures):
+        sizes.setdefault((w, h), []).append((k, px))
+    for (w, h), group in sizes.items():
+        raw = os.path.join(workdir, "group.raw")
+        with open(raw, "wb") as f:
+            for _, px in group:
+                f.write(px)
+        pattern = os.path.join(workdir, f"big-{w}x{h}-%05d.png")
+        code, _, err = _run(["nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}", "-i", raw,
+                             "-vf", f"scale={w * times}:{h * times}:flags=bicubic", "-start_number", "0", pattern], 1800)
+        if code != 0:
+            raise RuntimeError("couldn't enlarge the pictures (" + (err.strip().splitlines() or ["?"])[-1][:120] + ")")
+        for n, (k, _) in enumerate(group):
+            os.remove(names[k])
+            out[k] = pattern % n
+    return out
+
+
 def _stamp(t):
     ms = int(round(t * 1000))
     return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
@@ -486,26 +692,39 @@ def _stamp(t):
 
 def words_from_pictures(it, sub):
     """Writes <video>.en[.forced].srt from one picture subtitle track. True when it did."""
+    with _reading:  # one file at a time, whoever asked
+        return _words_from_pictures(it, sub)
+
+
+def _word_file(it, sub):
+    return os.path.splitext(it["Path"])[0] + (".en.forced.srt" if sub.get("IsForced") else ".en.srt")
+
+
+def _words_from_pictures(it, sub):
     path = it["Path"]
     if not os.path.isfile(path):
         _failed("subs", it, "Tower couldn't see the file")
         return False
     forced = bool(sub.get("IsForced"))
-    target = os.path.splitext(path)[0] + (".en.forced.srt" if forced else ".en.srt")
+    target = _word_file(it, sub)
     if os.path.exists(target):
         _done("subs", it, "already had a word copy beside it")
         return False
     work = tempfile.mkdtemp(prefix="ocr-", dir=_dir)
     try:
-        sup = os.path.join(work, "subs.sup")
-        code, _, err = _run(["nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", path, "-map", f"0:{sub.get('Index')}", "-c", "copy", "-f", "sup", sup], 1800)
-        if code != 0 or not os.path.isfile(sup):
-            raise RuntimeError("couldn't copy the subtitles out (" + (err.strip().splitlines() or ["?"])[-1][:120] + ")")
-        with open(sup, "rb") as f:
-            cues = read_pgs(f.read())
+        dvd = str(sub.get("Codec") or "").lower() in DVD_SUBS
+        if dvd:
+            cues = read_dvd(*_dvd_track(path, sub.get("Index"), work))
+        else:
+            sup = os.path.join(work, "subs.sup")
+            code, _, err = _run(["nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", path, "-map", f"0:{sub.get('Index')}", "-c", "copy", "-f", "sup", sup], 1800)
+            if code != 0 or not os.path.isfile(sup):
+                raise RuntimeError("couldn't copy the subtitles out (" + (err.strip().splitlines() or ["?"])[-1][:120] + ")")
+            with open(sup, "rb") as f:
+                cues = read_pgs(f.read())
         if len(cues) < (3 if forced else 20):
             raise RuntimeError(f"only {len(cues)} subtitle pictures in that track")
-        texts = _ocr([(w, h, px) for _, _, w, h, px in cues], work)
+        texts = _ocr([(w, h, px) for _, _, w, h, px in cues], work, 3 if dvd else 1)
         out, k = [], 0
         for (start, end, *_), text in zip(cues, texts):
             if text:
@@ -530,6 +749,97 @@ def words_from_pictures(it, sub):
     _post(f"/Items/{it['Id']}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None")
     _done("subs", it, f"{k} lines of English{' forced' if forced else ''} words made from pictures")
     return True
+
+
+# ---------------------------------------------------------------- the episode someone is watching
+
+
+def _allowed():
+    with _lock:
+        if _state["off"]:
+            return False
+    return not (GAME_ON is not None and GAME_ON()) and bool(shutil.which("ffmpeg"))
+
+
+def _item(item_id):
+    _, user = _admin() if _admin else (None, None)
+    it = _get(f"/Items/{item_id}?" + urllib.parse.urlencode({"userId": user or "", "Fields": "Path,MediaStreams"}))
+    return it if isinstance(it, dict) and it.get("Path") and it.get("Type") in ("Episode", "Movie") else None
+
+
+def _wanting(it):
+    """The picture tracks of this file whose words still have to be made (and may still be tried)"""
+    try:
+        if _tries("subs", it["Id"]) >= MAX_TRIES or os.path.getsize(it["Path"]) > NOW_BYTES:
+            return []
+    except OSError:
+        return []
+    return [s for s in needs_subs(it) if not os.path.exists(_word_file(it, s))]
+
+
+def _make_now(it):
+    """Words for one file, now. Nothing happens when it's already being done."""
+    key = it["Id"]
+    with _lock:
+        if key in _now:
+            return
+        _now[key] = True
+    try:
+        for s in _wanting(it):
+            if _allowed() and tesseract_ok():
+                words_from_pictures(it, s)
+    finally:
+        with _lock:
+            _now.pop(key, None)
+
+
+def words_status(item_id):
+    """GET /api/subwords/<id>, from the browser player showing picture subtitles. Starts the work when it's needed.
+    working = being made (or Jellyfin hasn't noticed the new file yet), ready = pick them now, none = there won't be any"""
+    it = _item(item_id)
+    if not it:
+        return {"state": "none"}
+    left = needs_subs(it)
+    if not left:
+        words = any(s.get("Type") == "Subtitle" and s.get("IsTextSubtitleStream") and str(s.get("Language") or "").lower() in ("eng", "en") for s in _streams(it))
+        return {"state": "ready" if words else "none"}
+    with _lock:
+        busy = it["Id"] in _now
+    if busy or any(os.path.exists(_word_file(it, s)) for s in left):
+        return {"state": "working"}
+    if not _wanting(it) or not _allowed():
+        return {"state": "none"}
+    threading.Thread(target=_safe, args=(_make_now, it), name="tvready-words", daemon=True).start()
+    return {"state": "working"}
+
+
+def watch_check():
+    """Someone is watching with subtitles on: words for this file first, then for the next few episodes"""
+    if not _allowed():
+        return
+    for sess in _get("/Sessions?activeWithinSeconds=120") or []:
+        playing = sess.get("NowPlayingItem") if isinstance(sess, dict) else None
+        picked = ((sess.get("PlayState") or {}).get("SubtitleStreamIndex")) if playing else None
+        if not playing or picked is None or picked < 0:
+            continue
+        it = _item(playing.get("Id"))
+        if not it:
+            continue
+        _make_now(it)
+        if it.get("Type") != "Episode" or not it.get("SeriesId"):
+            continue
+        _, user = _admin()
+        q = urllib.parse.urlencode({"userId": user or "", "StartItemId": it["Id"], "Limit": NEXT_EPISODES + 1, "Fields": "Path,MediaStreams", "IsMissing": "false"})
+        for ep in (_get(f"/Shows/{it['SeriesId']}/Episodes?{q}") or {}).get("Items") or []:
+            if ep.get("Id") != it["Id"] and ep.get("Path") and _allowed():
+                _make_now(ep)
+
+
+def _watch_loop():
+    time.sleep(60)
+    while True:
+        _safe(watch_check)
+        time.sleep(45)
 
 
 # ---------------------------------------------------------------- the night run
@@ -645,7 +955,7 @@ def card():
     acts = [{"label": "Turn on" if off else "Turn off", "do": "on" if off else "off"}]
     if not off:
         acts.insert(0, {"label": "Do a few now", "do": "now"})
-    return {"title": "TV sound and word subtitles", "intro": "At night Tower adds a sound track every TV can play to DTS and TrueHD-only files, and turns picture subtitles into word subtitles. The originals stay.",
+    return {"title": "TV sound and word subtitles", "intro": "At night Tower adds a sound track every TV can play to DTS and TrueHD-only files, and turns picture subtitles (from DVDs and Blu-rays) into word subtitles. The episode you're watching goes first. The originals stay.",
             "level": level, "headline": head, "reason": why, "acts": acts, "rows": rows}
 
 
@@ -674,6 +984,7 @@ def start(jellyfin_call, admin, keeper=None):
     _dir = _pick_dir()
     _load()
     threading.Thread(target=_night_loop, name="tvready-night", daemon=True).start()
+    threading.Thread(target=_watch_loop, name="tvready-watch", daemon=True).start()
     if keeper is not None:
         keeper.add_card("tvready", card, card_do)
         keeper.job("tvready", "Add TV sound and make word subtitles", "Every night between 1 and 6 AM", run=lambda: night_run(True))
