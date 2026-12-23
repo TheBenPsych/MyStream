@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.api.seerr
 import com.github.damontecres.wholphin.api.seerr.infrastructure.ApiClient
 import com.github.damontecres.wholphin.services.CantFindBlocked
 import com.github.damontecres.wholphin.services.RequestFor
+import com.github.damontecres.wholphin.ui.detail.discover.NOT_IN_SEERR
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import okhttp3.Call
 import okhttp3.Cookie
@@ -55,7 +56,7 @@ class SeerrApiClient(
                         .request(it.request())
                         .protocol(okhttp3.Protocol.HTTP_1_1)
                         .code(409)
-                        .message("Not in Seerr")
+                        .message(NOT_IN_SEERR)
                         .body(
                             notInSeerr(forWho.name)
                                 .toResponseBody("application/json".toMediaType()),
