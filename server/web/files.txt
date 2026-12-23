@@ -33,6 +33,8 @@ js/gamecheck.js
 js/bgames.js
 js/bpuzzles.js
 js/livetv.js
+js/home.js
+js/light.js
 js/lobby.js
 js/boardwalk.js
 js/lobby-place.js

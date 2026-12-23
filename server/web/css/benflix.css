@@ -1929,15 +1929,15 @@ body.nav-on:has(.brail.always) .np, body.nav-on:has(.brail.always) .lb, body.nav
    at is white with a plain shadow; nothing glows and nothing grows. The earlier night blue is still a theme
    ("Night blue", the plain :root above). Kids keeps its own look. */
 html.calm:not(.kids) {
-  /* Jellyfin feel C1 (Ben 2026-12-15): soft charcoal like Jellyfin's own app instead of pure black, plain greys
-     with no blue in them. The aqua stays. The video player keeps its own black. */
-  --tray: #101010; --trayrgb: 16,16,16; --pg2: #1C1C1C; --pg3: #262626; --pg4: #363636; --line: #303030;
+  /* Light Trails (Ben 2026-12-23): a dark ink with a little blue in it, the same as the floor the section pictures
+     stand on, so a picture has no edge. The aqua stays. The video player keeps its own black. */
+  --tray: #0C0D12; --trayrgb: 12,13,18; --pg2: #171920; --pg3: #232631; --pg4: #333744; --line: #2D303B;
   /* Calm C1 (Ben 2026-12-03): every grey word at least about 70% white */
   --ink: #F2F3F5; --ink2: #C2C5CA; --ink3: #AAAEB5; --dark: #000000;
-  --deep: #1C1C1C; --raise: #262626; --violet: #3FD8F0; --blue: #3FD8F0; --aqua: #3FD8F0;
+  --deep: #171920; --raise: #232631; --violet: #3FD8F0; --blue: #3FD8F0; --aqua: #3FD8F0;
   --glow: var(--aqua);
   --aquargb: 63,216,240; --violetrgb: 63,216,240; --bluergb: 63,216,240; --onwhite: #000000;
-  --night: #101010; --nightrgb: 16,16,16; --snow: #F2F3F5; --edge: #303030; --rowlit: #363636;
+  --night: #0C0D12; --nightrgb: 12,13,18; --snow: #F2F3F5; --edge: #2D303B; --rowlit: #333744;
   --movies: #F2F3F5; --shows: #F2F3F5; --live: #F2F3F5; --games: #F2F3F5; --music: #F2F3F5; --books: #F2F3F5;
   --onmusic: #000000;
   --r: 8px; --r2: 16px; --r-s: 4px; --r-c: 8px; --r-p: 16px; --r-pill: 8px;
@@ -4383,22 +4383,7 @@ body.title-open .rows:has(.oppanel) .openrow :is(.poster, .mcard):not(.opened) {
   .oppanel .opwords { margin-top: 0; padding-top: 22px; max-width: 480px; min-height: min(30vw, 330px); }
 }
 
-/* ---------- New UI 2 (Ben 2026-12-21, "Yes to all"): Home about tonight ----------
-   One first row holds what you're watching, what arrived and what's coming up (B.tonight in start.js). Each part's name
-   stands over its first card and waits at the left while the part goes by; only finished layers move. A line of words
-   stands where the other pages have their tabs, and the rarely opened rows are one line at the bottom. */
-.tline { margin: 0; color: var(--ink); font-size: var(--fs-3); font-weight: 500; line-height: 24px; min-height: 24px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
 html:not(.touch) .ghome { position: relative; }
-html:not(.touch) .tline { position: absolute; z-index: 4; left: var(--gutter); top: 5px; pointer-events: none; }
-html.touch .tline { padding: 0 var(--gutter) 12px; color: var(--ink2); }
-.rowx h3.pnames { position: relative; display: block; height: 1.3em; overflow: hidden; }
-.pnames > span { position: absolute; left: var(--gutter); top: 0; line-height: 1.3; white-space: nowrap; will-change: transform; }
-.hasparts .strip .partstart { margin-left: 18px; }
-.foldline { display: block; width: min(620px, calc(100% - 2 * var(--gutter))); margin: 6px var(--gutter) 40px; padding: 14px 18px; border: 0; border-radius: var(--r-c); background: var(--raise, var(--pg3)); color: var(--ink); font: inherit; text-align: left; cursor: pointer; scroll-snap-align: end; }
-.foldline b { display: block; font-size: var(--fs-3); font-weight: 500; }
-.foldline span { display: block; margin-top: 2px; font-size: var(--fs-2); line-height: 1.4; color: var(--ink2); }
-.foldline:focus-visible, html:not(.touch) .foldline:hover { background: #fff; color: #101010; outline: none; }
-.foldline:focus-visible span, html:not(.touch) .foldline:hover span { color: rgba(16,16,16,.75); }
 
 /* P1 + polish round 4 L4: Search. A row's name sits above its covers at every size, like every other page,
    instead of beside them (the row shares the class name .srow with the music song rows, whose rule laid it out
@@ -5110,3 +5095,158 @@ body.title-open.scrolled #page:has(.oppanel) > .top { background: var(--tray); }
   .foldin > :is(.row, .seapick, .seadots, h3, p, .qcf, .warnbox), .foldin .group-line, .setone .foldin .sethead { margin-left: 2px; }
   .srv-nav .navg a { padding-left: 14px; }
 }
+
+/* ---------- Light Trails, part 1 (Ben approved 2026-12-23): the menu ----------
+   A slim menu with every icon and name always showing; it never opens or slides over the page. Aqua: the place you're
+   on, with a short bar at the edge of the screen. White: the line you point at. Kids keeps its own menu. */
+html:not(.kids) body.nav-on:not(.nav-kids) { --nrail: 184px; --nopen: 184px; }
+html:not(.kids) .brail { gap: 2px; padding: 18px 10px 12px; }
+html:not(.kids):not(.th-glass) .brail::before, html:not(.kids):not(.th-glass) .brail.always::before { width: calc(var(--nrail) + 12px); background: linear-gradient(90deg, var(--tray) 0%, rgba(var(--trayrgb), .94) 78%, rgba(var(--trayrgb), 0) 100%); }
+html:not(.kids) .rl-logo { height: 40px; padding: 0 8px; margin-bottom: 14px; }
+html:not(.kids) .rl-i, html.calm:not(.kids) .rl-i { height: 42px; padding: 0 12px; gap: 13px; border-radius: var(--r-c); color: var(--ink2); font-size: var(--fs-3); font-weight: 400; }
+html:not(.kids) .rl-i svg.i, html.calm:not(.kids) .rl-i svg.i { width: 23px; height: 23px; color: inherit; }
+html:not(.kids) .rl-i.on, html:not(.kids) .rl-i.on svg.i, html.calm:not(.kids) .rl-i.on, html.calm:not(.kids) .rl-i.on svg.i { color: var(--aqua); font-weight: 500; }
+html:not(.kids) .rl-i.on:not(:hover):not(:focus-visible), html.calm:not(.kids) .rl-i.on:not(:hover):not(:focus-visible), html.th-glass.calm:not(.kids) .rl-i.on:not(:hover):not(:focus-visible) { background: none; box-shadow: none; }
+html:not(.kids) .rl-i.on::before { content: ""; display: block; position: absolute; left: -10px; top: 9px; bottom: auto; width: 4px; height: 24px; margin: 0; border-radius: 0 var(--r-s) var(--r-s) 0; background: var(--aqua); }
+html:not(.kids) .rl-i.on:focus-visible::before { display: block; }
+html.calm:not(.kids) .rl-i.on .rl-t::after { display: none; }
+html:not(.kids) .rl-i:focus-visible, html:not(.kids) .rl-i.on:focus-visible { background: #fff; color: var(--onwhite); outline: 0; box-shadow: none; }
+html:not(.kids) .rl-i:focus-visible svg.i, html:not(.kids) .rl-i.on:focus-visible svg.i { color: var(--onwhite); }
+@media (hover: hover) {
+  html:not(.kids) .rl-i:hover, html:not(.kids) .rl-i.on:hover { background: #fff; color: var(--onwhite); box-shadow: none; }
+  html:not(.kids) .rl-i:hover svg.i, html:not(.kids) .rl-i.on:hover svg.i { color: var(--onwhite); }
+  html:not(.kids) .rl-i.on:hover::before { display: block; }
+}
+html:not(.kids) .rl-me .pic { width: 28px; height: 28px; margin-left: -2px; margin-right: -3px; }
+/* The flat icons: a line drawing, and a filled twin on the place you're on and the lit line */
+svg.li .ls { display: none; }
+:is(.rl-i, .bt).on svg.li .ll, .rl-i:focus-visible svg.li .ll { display: none; }
+:is(.rl-i, .bt).on svg.li .ls, .rl-i:focus-visible svg.li .ls { display: inline; }
+@media (hover: hover) { .rl-i:hover svg.li .ll { display: none; } .rl-i:hover svg.li .ls { display: inline; } }
+/* A short window (or a lot of zoom) brings the lines closer together, so nothing is cut off */
+@media (max-height: 640px) { html:not(.kids) .rl-i, html.calm:not(.kids) .rl-i { height: 34px; } html:not(.kids) .rl-i.on::before { top: 5px; } html:not(.kids) .rl-logo { margin-bottom: 4px; } }
+/* The section picture: where the page is, words at the left, the picture at the right, never one on the other */
+.secdoor { position: fixed; z-index: 60; inset: 0 0 0 var(--nopen); background: var(--tray); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--t-in) linear, visibility 0s linear var(--t-in); }
+.secdoor.on { opacity: 1; visibility: visible; transition: opacity var(--t-in) linear; }
+.secdoor .lart { position: absolute; right: 0; top: 4vh; height: min(92vh, 51vw); width: auto; aspect-ratio: 4 / 3; object-fit: contain; animation: calmfade var(--t-in) linear; }
+.secdoor > div { position: absolute; left: 40px; top: 14vh; width: min(22vw, 360px); }
+.secdoor h2 { margin: 0 0 12px; font-size: var(--fs-6); font-weight: 500; line-height: 1.05; }
+.secdoor p { margin: 0; color: var(--ink2); font-size: var(--fs-4); line-height: 1.4; }
+/* Phones: aqua is the place you're on, no pill behind it */
+html:not(.kids):not(.th-glass) .bt.on, html:not(.kids):not(.th-glass) .bt.on i { background: none; color: var(--aqua); }
+html:not(.kids) .bbar { background: var(--tray); }
+.mo-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 14px 0 6px; }
+.mo-tile { display: block; padding: 0 12px 12px; border: 1px solid var(--line); border-radius: var(--r-c); color: var(--ink); text-decoration: none; }
+.mo-tile .lart { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.mo-tile b { font-size: var(--fs-3); font-weight: 500; }
+.mo-tile small { display: block; margin-top: 2px; color: var(--aqua); font-size: var(--fs-2); }
+
+/* The words along the top: aqua is the one you're on, no line under it; white the one you point at */
+html.calm:not(.kids):not(.th-glass) .ptabs a.on, html.calm:not(.kids):not(.th-glass) #page:has(#doorTop) .ptabs a.on { color: var(--aqua); font-weight: 500; }
+html.calm:not(.kids):not(.th-glass) .ptabs a.on::after { display: none; }
+html.calm:not(.kids):not(.th-glass) .ptabs a.on:focus-visible { color: #000; }
+@media (hover: hover) { html.calm:not(.kids):not(.th-glass) .ptabs a.on:hover { color: #000; } }
+
+/* ---------- Light Trails, part 1: Home ----------
+   One step (--u) is one step of the TV's picture, so Home keeps the TV's proportions on any window. The picture is
+   one finished picture cut on the logo's curve, and the five lines along its edge are another: nothing is blurred. */
+@media (min-width: 761px) {
+  html:not(.kids):not(.touch) .ghome { --u: min(calc((100vw - var(--nopen)) / 828), calc(100vh / 500)); }
+  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] { --opsay: min(620px, calc(var(--u) * 372)); position: relative; height: calc(var(--u) * 292 - 118px); min-height: 212px; margin-top: 0; padding-top: calc(var(--u) * 6); overflow: visible; }
+  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art, html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art.tall {
+    inset: calc(var(--u) * 46) 0 auto auto; width: calc(var(--u) * 596); height: calc(var(--u) * 241); background-size: cover; background-position: center top; -webkit-mask-image: none; mask-image: none;
+    clip-path: polygon(0% 100%, 6.28% 99.42%, 11.93% 97.94%, 16.99% 95.61%, 21.53% 92.45%, 25.58% 88.48%, 29.18% 83.74%, 32.4% 78.25%, 35.26% 72.05%, 37.83% 65.16%, 40.14% 57.6%, 42.25% 49.42%, 44.19% 40.63%, 46.03% 31.26%, 47.79% 21.35%, 49.54% 10.92%, 51.31% 0%, 100% 0%, 100% 100%);
+  }
+  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art::after { background: linear-gradient(90deg, var(--tray) 7%, rgba(var(--trayrgb), 0) 30%); }
+  html:not(.touch) body.title-open #page .ghome #doorTop[data-open] .art { scale: 1; }
+  .ghome .ribbon { position: fixed; z-index: 0; right: 0; top: calc(var(--u) * 46); width: calc(var(--u) * 806); height: calc(var(--u) * 257); pointer-events: none; }
+  /* Right after someone was picked: the lines are uncovered from left to right, and the picture comes with them */
+  .ghome.grow .ribbon { animation: lightwipe .7s cubic-bezier(.4, .1, .3, 1); }
+  .ghome.grow #doorTop .art.on { transition-duration: .6s; }
+  html.calm:not(.th-glass):not(.kids):not(.touch):not(.lite) body:has(.ghome) #glassWash { display: none; }
+  html:not(.kids):not(.touch) .ghome .dt-name .t { font-size: max(28px, calc(var(--u) * 34)); font-weight: 400; line-height: 1.12; -webkit-line-clamp: 1; }
+  html:not(.kids):not(.touch) .ghome .dt-name .t.long { font-size: max(22px, calc(var(--u) * 26)); -webkit-line-clamp: 1; }
+  .ghome .door-top .info { gap: calc(var(--u) * 5); }
+  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .ov { max-width: min(560px, calc(var(--u) * 330)); font-size: clamp(14px, calc(var(--u) * 13), 20px); line-height: 1.4; -webkit-line-clamp: 3; }
+}
+@keyframes lightwipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.hfacts { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
+.hfacts .meta, .hfacts .dt-icons { flex: none; margin: 0; }
+.hnote { margin: 0; color: var(--aqua); font-size: var(--fs-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.touch .ribbon { display: none; }
+@media (max-width: 760px) { .ribbon { display: none; } }
+.ghome > #opdock .opin { top: 10px; }
+.hrow:empty { display: none; }
+/* Coming up: the day stands over each cover, on one line in the logo's colours */
+.hrow[data-row="coming"] .strip { padding-top: 34px; }
+.dayo { position: absolute; left: 0; right: calc(-1 * var(--dayo-gap, 14px)); top: -34px; height: 24px; border-bottom: 3px solid var(--dayo); color: var(--ink); font-size: var(--fs-2); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hrow .poster:nth-child(5n + 1) .dayo { --dayo: #A855F7; } .hrow .poster:nth-child(5n + 2) .dayo { --dayo: #7C6CF8; } .hrow .poster:nth-child(5n + 3) .dayo { --dayo: #4C8DFA; } .hrow .poster:nth-child(5n + 4) .dayo { --dayo: #45B8F7; } .hrow .poster:nth-child(5n) .dayo { --dayo: #4FE8E0; }
+.hrow .poster:last-child .dayo { right: 0; }
+
+/* What fits tonight */
+.hpage { padding: 10px var(--gutter) 60px; }
+@media (min-width: 901px) { .hpage { padding-left: 16px; } }
+.fhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.fhead h1 { margin: 0; font-size: var(--fs-6); font-weight: 500; line-height: 1.2; }
+.fhead p { margin: 4px 0 0; color: var(--ink2); font-size: var(--fs-3); }
+.fwho { display: flex; align-items: flex-start; gap: 4px; }
+.fwho[hidden] { display: none; }
+.fwho em { margin: 14px 8px 0 0; color: var(--ink2); font-style: normal; font-size: var(--fs-3); white-space: nowrap; }
+.fface { width: 72px; padding: 4px; border: 0; border-radius: var(--r-c); background: none; color: var(--ink2); font: inherit; text-align: center; }
+button.fface { cursor: pointer; }
+.fface .pic { display: block; width: 40px; height: 40px; margin: 3px auto 7px; opacity: .45; }
+.fface.on .pic { opacity: 1; box-shadow: 0 0 0 3px var(--tray), 0 0 0 5px var(--aqua); }
+.fface.on { color: var(--ink); }
+.fface small { display: block; font-size: var(--fs-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fface:focus-visible { background: #fff; color: #000; outline: 0; }
+.fline { position: relative; height: 62px; margin: 30px 48px 18px 14px; }
+.fline > i { position: absolute; left: 0; top: 11px; height: 4px; border-radius: var(--r-s); }
+.fl0 { right: 0; background: var(--pg3); }
+.fl1 { background: linear-gradient(90deg, #A855F7, #4C8DFA 55%, var(--aqua)); }
+.fnow { position: absolute; left: 0; top: 30px; color: var(--ink3); font-size: var(--fs-2); transform: translateX(-14px); }
+.fline button { position: absolute; top: 0; min-width: 64px; height: 56px; padding: 0; border: 0; background: none; color: var(--ink2); font: inherit; font-size: var(--fs-2); white-space: nowrap; cursor: pointer; transform: translateX(-50%); }
+.fline button b { display: block; width: 10px; height: 10px; margin: 8px auto 12px; border-radius: 50%; background: var(--pg4); }
+.fline button.in b { background: var(--ink); }
+.fline button.on b { width: 22px; height: 22px; margin: 2px auto 6px; background: var(--aqua); box-shadow: 0 0 0 5px var(--tray); }
+.fline button.on span { color: var(--aqua); font-size: var(--fs-3); font-weight: 500; }
+.fline button:focus-visible { outline: 0; }
+.fline button:focus-visible b { background: #fff; }
+.fline button:focus-visible span { padding: 3px 10px; border-radius: var(--r-c); background: #fff; color: #000; }
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(28vw, 138px), 1fr)); gap: 18px 14px; }
+.fgrid > .loading, .fgrid > .fnone { grid-column: 1 / -1; }
+.fcard .poster { width: 100%; }
+.fcard .poster .cap { display: none; }
+.fcard > small { display: block; margin-top: 8px; color: var(--ink2); font-size: var(--fs-2); text-align: center; }
+.fnone { margin: 24px 0; color: var(--ink2); }
+@media (max-width: 760px) {
+  .fhead { display: block; }
+  .fwho { margin-top: 16px; overflow-x: auto; }
+  .fline { width: 520px; margin-right: 44px; }
+  .hpage.fits { overflow-x: clip; }
+  .fits { --gutter: 16px; }
+}
+
+/* Choose your rows */
+.rlist { max-width: 860px; }
+.rline { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-c); background: none; color: var(--ink); font: inherit; font-size: var(--fs-3); text-align: left; cursor: pointer; }
+.rline b { color: var(--ink3); font-weight: 400; }
+.rline b.yes { color: var(--aqua); }
+.rline.on { background: var(--pg2); }
+.rline:focus-visible { background: #fff; color: #000; outline: 0; }
+.rline:focus-visible b { color: #000; }
+@media (hover: hover) { .rline:hover { background: #fff; color: #000; } .rline:hover b { color: #000; } }
+.rpick { position: sticky; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: 860px; margin-top: 10px; padding: 14px; border-top: 1px solid var(--line); background: var(--tray); }
+.rpick > div { flex: 1; min-width: 200px; }
+.rpick > div b { display: block; font-weight: 500; }
+.rpick > div small { color: var(--ink2); font-size: var(--fs-2); }
+.rpick .btn:disabled { opacity: .35; }
+html.nav-phone .rpick { bottom: 68px; }
+
+/* ---------- Light Trails, part 1: Who's watching ----------
+   The logo's five lines are uncovered from left to right, and the people come up with them. */
+.wholt { display: none; }
+html:not(.kids) .who .wholt { display: block; position: fixed; inset: 0; width: 100%; height: 100%; opacity: .8; pointer-events: none; animation: lightwipe 1.1s cubic-bezier(.4, .1, .3, 1); }
+html:not(.kids) .who > :not(.wholt, .nsea) { position: relative; }
+html:not(.kids) .who > :is(h1, .people, .hint, .add) { animation: calmfade .5s linear .35s both; }
+@media (max-width: 760px) { html:not(.kids) .who .wholt { inset: auto 0 0; height: auto; aspect-ratio: 16 / 9; } }
+@media (prefers-reduced-motion: reduce) { html:not(.kids) .who .wholt, html:not(.kids) .who > *, .ghome.grow .ribbon { animation: none !important; } }

@@ -58,6 +58,7 @@ import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
+import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.door.DoorEntry
 import com.github.damontecres.wholphin.ui.door.DoorFrameState
 import com.github.damontecres.wholphin.ui.door.DoorPageState
@@ -74,7 +75,6 @@ import com.github.damontecres.wholphin.ui.door.doorFacts
 import com.github.damontecres.wholphin.ui.door.doorTag
 import com.github.damontecres.wholphin.ui.door.doorTimeLeft
 import com.github.damontecres.wholphin.ui.door.entries
-import com.github.damontecres.wholphin.ui.door.rankedLead
 import com.github.damontecres.wholphin.ui.door.titleArtUrl
 import com.github.damontecres.wholphin.ui.formatTime
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
