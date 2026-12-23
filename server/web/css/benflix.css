@@ -1434,6 +1434,7 @@ html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 6
 .lb-start { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(11,12,16,.4), rgba(11,12,16,.88)); z-index: 5; }
 .lb-card-in { text-align: center; display: grid; gap: 14px; justify-items: center; padding: 16px; }
 .lb-big { font-size: clamp(22px, 3vw, 32px); font-weight: 800; }
+.lb-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .lb-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; color: var(--ink2); font-size: 14px; max-width: 620px; }
 .lb-small { font-size: var(--fs-2); margin: 6px 0 0; }
 .lb-small kbd { font: inherit; font-weight: 600; background: var(--ink); color: var(--tray); border-radius: var(--r-s); padding: 1px 6px; }
