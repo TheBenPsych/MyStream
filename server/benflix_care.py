@@ -837,7 +837,7 @@ def _better_from_harbor(item_id, video, sub, lang, lang3):
     try:
         how = (tools._harbor_call("POST", "/harbor/subtitles/better", {"video": video["Path"], "subtitle": (sub or {}).get("Path") if (sub or {}).get("IsExternal") else "", "language": lang}, timeout=60) or {}).get("how")
     except tools.ToolError as e:
-        raise CareError(502, f"Harbor couldn't get different subtitles: {e.message}")
+        raise CareError(502, f"Angler couldn't get different subtitles: {e.message}")
     log(f"harbor {_nice_name(video)}: subtitles {how}")
     _post(f"/Items/{item_id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None")
     new = None
@@ -848,13 +848,13 @@ def _better_from_harbor(item_id, video, sub, lang, lang3):
             break
         new = None
     if not new:
-        return {"changed": how == "blocked", "message": "Harbor is looking for different subtitles. New ones show up in Subtitles when it finds some."}
+        return {"changed": how == "blocked", "message": "Angler is looking for different subtitles. New ones show up in Subtitles when it finds some."}
     try:
         lined = fix_subtitles(item_id, new.get("Index"))
         extra = " Tower moved them to line up with the voices too." if lined.get("changed") else " They already line up with the voices."
     except CareError:
         extra = ""
-    return {"changed": True, "message": "Harbor got new subtitles." + extra}
+    return {"changed": True, "message": "Angler got new subtitles." + extra}
 
 
 def _auto_sync(it):
@@ -910,7 +910,7 @@ def tell_harbor(item_id, index, problem, who=""):
                 json.dump({"reports": (keep + [report])[-200:]}, f, ensure_ascii=False, indent=1)
             os.replace(HARBOR_REPORTS + ".tmp", HARBOR_REPORTS)
         except OSError as e:
-            log(f"Couldn't tell Harbor about the subtitles: {e}")
+            log(f"Couldn't tell Angler about the subtitles: {e}")
 
 
 def sync_request(item_id, index, better=False, who=""):
@@ -925,7 +925,7 @@ def sync_request(item_id, index, better=False, who=""):
         job = {"state": "waiting", "message": "Tower is lining the subtitles up with the voices. It takes a minute or two.", "at": time.time()}
         _sync_jobs[item_id] = job
         if better:
-            job["message"] = "Tower asked " + ("Harbor" if _harbor_subs() else "Bazarr") + " for different subtitles. It can take a couple of minutes."
+            job["message"] = "Tower asked " + ("Angler" if _harbor_subs() else "Bazarr") + " for different subtitles. It can take a couple of minutes."
         _sync_queue.append((item_id, index, better, who))
     _sync_wake.set()
     return job

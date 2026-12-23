@@ -182,7 +182,7 @@ fun PlaybackDialog(
                             label = "Subtitles are wrong",
                             note =
                                 if (subtitlesOn) {
-                                    "Wrong words? Different ones are fetched, and Harbor is told"
+                                    "Wrong words? Different ones are fetched, and Angler is told"
                                 } else {
                                     "Tower looks for subtitles"
                                 },

@@ -406,9 +406,9 @@ harbor_mode() { # $1 = watch or full
     grep -q "Harbor install" "$tmp/i.sh"; then
     if HARBOR_MODE="$1" HARBOR_PORT="${port:-6262}" HARBOR_MEDIA="$media" HARBOR_IMAGE="$img" \
       timeout 900 bash "$tmp/i.sh" </dev/null >"$tmp/out.txt" 2>&1; then
-      note "Harbor asked: set up again in $1 mode (ok=1)"
+      note "Angler asked: set up again in $1 mode (ok=1)"
     else
-      note "Harbor asked: set up again in $1 mode (ok=0): $(tail -n 3 "$tmp/out.txt" | tr '\n' ' ')"
+      note "Angler asked: set up again in $1 mode (ok=0): $(tail -n 3 "$tmp/out.txt" | tr '\n' ' ')"
     fi
   fi
   rm -rf "$tmp"
@@ -423,7 +423,7 @@ recyclarr_point() { # $1 = radarr or sonarr, $2 = harbor or old (fixer 6: Recycl
     cfg=$(harbor_cfg); key=$(head -n1 "$cfg/arr-key-$1" 2>/dev/null | tr -cd 'a-f0-9')
     port=$(timeout 10 docker port harbor 2>/dev/null | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p' | head -n1)
     ip=$(sed -n "s:^$1_url\: http\://\([^:/]*\).*:\1:p" "$keep" | head -n1)
-    [ -n "$key" ] && [ -n "$ip" ] || { note "Harbor asked: Recyclarr to Harbor for $1 (ok=0, no key yet)"; return; }
+    [ -n "$key" ] && [ -n "$ip" ] || { note "Angler asked: Recyclarr to Angler for $1 (ok=0, no key yet)"; return; }
     grep -v "^$1_" "$sec" >"$sec.part"
     printf '%s_url: http://%s:%s/%s\n%s_key: %s\n' "$1" "$ip" "${port:-6262}" "$1" "$1" "$key" >>"$sec.part"
   else
@@ -431,7 +431,7 @@ recyclarr_point() { # $1 = radarr or sonarr, $2 = harbor or old (fixer 6: Recycl
     grep "^$1_" "$keep" >>"$sec.part"
   fi
   chown 99:100 "$sec.part" 2>/dev/null; chmod 600 "$sec.part"; mv "$sec.part" "$sec"
-  note "Harbor asked: Recyclarr $1 to $2 (ok=1)"
+  note "Angler asked: Recyclarr $1 to $2 (ok=1)"
   (timeout 600 docker exec recyclarr recyclarr sync >/dev/null 2>&1 &)
 }
 
@@ -473,7 +473,7 @@ harbor_asks() {
       start) timeout 120 docker start "$name" >/dev/null 2>&1 && ok=1 ;;
       stop) timeout 120 docker stop -t 30 "$name" >/dev/null 2>&1 && ok=1 ;;
     esac
-    note "Harbor asked: $action $name (ok=$ok)"
+    note "Angler asked: $action $name (ok=$ok)"
     echo "$(date +%s)|$name|$action|$ok" >>"$TMPD/asks-done"
     did=1
   done
@@ -523,11 +523,11 @@ copy_off() {
   done
   if [ -z "$to" ] || [ "$best" -lt $((${need:-0} + 52428800)) ]; then
     printf '{"disk":"%s","to":"%s","state":"no_room","t":%s}' "$from" "$to" "$(date +%s)" >"$TMPD/copyoff"
-    note "Harbor asked: copy off $from, but no healthy disk has room"
+    note "Angler asked: copy off $from, but no healthy disk has room"
     return
   fi
   printf '{"disk":"%s","to":"%s","state":"running","t":%s}' "$from" "$to" "$(date +%s)" >"$TMPD/copyoff"
-  note "Harbor asked: copying $from to $to"
+  note "Angler asked: copying $from to $to"
   (
     mkdir -p "/mnt/$to/Homelab/Media"
     if nice -n 19 ionice -c3 rsync -a --ignore-existing "/mnt/$from/Homelab/Media/" "/mnt/$to/Homelab/Media/" >>"$TMPD/health.log" 2>&1; then st=done; else st=failed; fi

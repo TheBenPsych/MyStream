@@ -223,7 +223,7 @@ const SETUP_WAITING = {
   17: ["Anime movies go into their show's Specials, in story order, and anime shows get Missing pieces"],
   18: ["Server > Health: Tower's black box, crash check, freeze timer and changes diary"],
   19: ["Specials & bonus: looking for missing story specials inside complete-series packs (connects Prowlarr)"],
-  20: ["Harbor: books, audiobook checks, just this song, playlists, follows and Drop folders"],
+  20: ["Angler: books, audiobook checks, just this song, playlists, follows and Drop folders"],
   21: ["TV sound and word subtitles: Tower fixes DTS-only sound and picture subtitles at night"],
   22: ["Night jobs run on your own clock, not 5 hours early", "Stuck apps: an app that stops answering gets one restart by itself"],
   23: ["App space: old app versions cleared at night, app logs kept under 50 MB, a warning at 80% full", "Report a problem keeps a picture of the screen and the last minute of the log"],
@@ -372,7 +372,7 @@ PAGES.setup = (el) => {
     if (current !== "setup") return;
     const row = (light, t, s) => `<div class="item"><span class="dot ${light}"></span><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div></div>`;
     // Harbor (Ben 2026-11-21): Tower's hourly update now also puts in a newer Harbor by itself
-    const harbor = hb && hb.installed ? row(hb.running ? "" : "warn", "Harbor", hb.running ? `Updates itself every hour. On this build${sinceWords(hb.since)}. No command needed.` : "Harbor is installed but not running. Start it in Unraid's Docker tab.") : "";
+    const harbor = hb && hb.installed ? row(hb.running ? "" : "warn", "Angler", hb.running ? `Updates itself every hour. On this build${sinceWords(hb.since)}. No command needed.` : "Angler is installed but not running. Start it in Unraid's Docker tab.") : "";
     $("#su").innerHTML = (waiting ? setupCard(waiting) : "") + `<div class="list">${waiting ? "" : row("", "Glowfin on Tower", "Up to date. You only need the setup command again when a yellow card asks.")}${harbor}</div>`;
   });
 };
@@ -514,7 +514,7 @@ PAGES.overview = (el) => {
       B.busy(hbq, async () => {
         await call("POST", "api/admin/harbor/answer", { id: Number(hbq.dataset.hb), yes });
         draw(false);
-        return yes ? "Approved. Harbor is on it." : "Turned down.";
+        return yes ? "Approved. Angler is on it." : "Turned down.";
       });
       return;
     }

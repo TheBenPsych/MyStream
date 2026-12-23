@@ -615,7 +615,7 @@ private fun SectionGrid(
                 Text(
                     text =
                         if (place == BooksPlace.MANGA && filter == BookFilter.ALL) {
-                            "No manga on Glowfin yet. Manga that Harbor downloads shows up here within 10 minutes."
+                            "No manga on Glowfin yet. Manga that Angler downloads shows up here within 10 minutes."
                         } else if (place == BooksPlace.WANT && filter == BookFilter.ALL) {
                             "Nothing on your list yet. Press Want to read on any book's page."
                         } else {

@@ -556,7 +556,7 @@ def requests_follow():
         return {"ok": False, "note": "The helper needs Ben's sign-in first (open Glowfin once as Ben)"}
     apps = tools.harbor_link(fresh=True) or {}
     if "seerr" not in apps:  # Harbor didn't answer (or is older): leave Requests where they are
-        return {"ok": False, "note": "Harbor didn't say where Requests go"}
+        return {"ok": False, "note": "Angler didn't say where Requests go"}
     door = apps.get("seerr") or {}
     base, _ = tools._harbor_where()
     with _door_lock:
@@ -569,7 +569,7 @@ def requests_follow():
         on_door = is_harbor_door((urls, key))
         if door.get("by") == "harbor":
             if not (base and door.get("path") and door.get("key")):
-                return {"ok": False, "note": "Harbor hasn't handed Glowfin its Requests door yet"}
+                return {"ok": False, "note": "Angler hasn't handed Glowfin its Requests door yet"}
             if not on_door:
                 state["old"] = {"urls": "\n".join(urls), "key": key, "enabled": bool(conf.get("JellyseerrEnabled"))}
             want = _door_address(urls or (state.get("old") or {}).get("urls", "").split("\n"), base)
@@ -582,13 +582,13 @@ def requests_follow():
                     return {"ok": False, "note": f"Jellyfin didn't save Jellyfin Enhanced's settings ({status})"}
                 state.update(on=True, at=time.time())
                 _door_save(state)
-                _doctor_log(f"Requests now go to Harbor ({want})")
+                _doctor_log(f"Requests now go to Angler ({want})")
             with _lock:
                 _family[0] = 0.0  # everyone's Requests number is Harbor's now
             try:
                 family_people(token)  # brings every grown-up profile into Harbor
             except Exception as e:
-                return {"ok": True, "note": f"Requests go to Harbor; bringing profiles in waits ({e})", "where": "harbor"}
+                return {"ok": True, "note": f"Requests go to Angler; bringing profiles in waits ({e})", "where": "harbor"}
             return {"ok": True, "where": "harbor"}
         old = state.get("old") or {}
         if on_door and old.get("urls") and old.get("key"):
@@ -628,7 +628,7 @@ def requests_door_test():
     base, _ = tools._harbor_where()
     row = {"by": door.get("by") or "old", "ok": False, "note": "", "checks": []}
     if not (base and door.get("path") and door.get("key")):
-        row["note"] = "Harbor hasn't handed Glowfin its Requests door yet."
+        row["note"] = "Angler hasn't handed Glowfin its Requests door yet."
         return row
     token = _admin_token()
     pid, conf = _je_config(token) if token else (None, None)
@@ -636,21 +636,21 @@ def requests_door_test():
     link = ([base + door["path"]], door["key"])
     try:
         users = (_seerr(link, "GET", "/user?take=1000") or {}).get("results") or []
-        row["checks"].append({"app": "seerr", "name": "Harbor's Requests door answers", "ok": True})
+        row["checks"].append({"app": "seerr", "name": "Angler's Requests door answers", "ok": True})
     except Exception as e:
-        row["checks"].append({"app": "seerr", "name": "Harbor's Requests door answers", "ok": False, "note": str(e)[:120]})
-        row["note"] = "Glowfin's helper couldn't reach Harbor's Requests door."
+        row["checks"].append({"app": "seerr", "name": "Angler's Requests door answers", "ok": False, "note": str(e)[:120]})
+        row["note"] = "Glowfin's helper couldn't reach Angler's Requests door."
         return row
     if not pid:
-        row["note"] = "Jellyfin Enhanced isn't installed in Jellyfin, so the TVs couldn't reach Harbor's Requests."
+        row["note"] = "Jellyfin Enhanced isn't installed in Jellyfin, so the TVs couldn't reach Angler's Requests."
         return row
     row["ok"] = True
     try:
         people = family_people(token) if token else []
         linked = {str(u.get("jellyfinUserId") or "").lower() for u in users}
         missing = [p["name"] for p in people if p["id"].replace("-", "").lower() not in linked]
-        row["note"] = ("Everyone's profile is ready in Harbor." if not missing else
-                       f"{len(missing)} profile(s) join Harbor when Seerr moves: {', '.join(missing[:6])}.")
+        row["note"] = ("Everyone's profile is ready in Angler." if not missing else
+                       f"{len(missing)} profile(s) join Angler when Seerr moves: {', '.join(missing[:6])}.")
     except Exception as _qe:
         _quiet.noted("helper:requests_door_test", _qe)
     return row
@@ -1862,9 +1862,9 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/harbor-media/"):
                 # Harbor's music, books and manga pages (Harbor redesign 3): Harbor signs with its own Glowfin key
                 if harbor_media is None or books is None or music is None or tools is None:
-                    raise HelperError(503, "Harbor's music and books pages need the helper's newest files. They arrive with Tower's next hourly update.")
+                    raise HelperError(503, "Angler's music and books pages need the helper's newest files. They arrive with Tower's next hourly update.")
                 if not harbor_media.harbor_key_ok(self.headers.get("X-Harbor-Key", ""), tools._harbor_where):
-                    raise HelperError(401, "Only Harbor can use this.")
+                    raise HelperError(401, "Only Angler can use this.")
                 answer = harbor_media.route(method, path, query, self.read_json)
                 if len(answer) == 3:
                     return self.send(answer[0], answer[1], answer[2])

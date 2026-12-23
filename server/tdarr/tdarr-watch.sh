@@ -106,7 +106,7 @@ if [ "$1" = "pause" ]; then
   now=$(date +%s)
   if read -r s e <"$SKIP" 2>/dev/null; then
     if [[ "$s" =~ ^[0-9]+$ ]] && [[ "$e" =~ ^[0-9]+$ ]] && [ "$now" -lt "$e" ]; then
-      [ "$now" -ge "$s" ] && why="Skipping tonight (asked in Harbor)"
+      [ "$now" -ge "$s" ] && why="Skipping tonight (asked in Angler)"
     else
       rm -f "${SKIP:?}"
     fi
@@ -140,7 +140,7 @@ if [ "$1" = "harbor" ]; then
       mkdir -p "$APP/benflix-installed"
       if [ -f "$HARBOR/settings.env" ]; then cp "$HARBOR/settings.env" "$APP/benflix-installed/settings.env"
       else rm -f "${APP:?}/benflix-installed/settings.env"; fi
-      run_setup "new settings from Harbor"
+      run_setup "new settings from Angler"
     fi
   fi
 
@@ -175,15 +175,15 @@ if [ "$1" = "harbor" ]; then
         "front /media/"*)
           path=${line#front }
           case "$path" in *..*) continue ;; esac
-          [ "$RUNNING" = true ] && tdarr_files front "$path" >/dev/null && note "Shrinking first (asked in Harbor): ${path#/media/}" ;;
+          [ "$RUNNING" = true ] && tdarr_files front "$path" >/dev/null && note "Shrinking first (asked in Angler): ${path#/media/}" ;;
         "fix unpause")
-          [ "$RUNNING" = true ] && set_paused false && rm -f "${FLAG:?}" "${SKIP:?}" && note "Carrying on (un-paused in Harbor)" ;;
+          [ "$RUNNING" = true ] && set_paused false && rm -f "${FLAG:?}" "${SKIP:?}" && note "Carrying on (un-paused in Angler)" ;;
         "fix hold")
-          [ "$RUNNING" = true ] && note "Released $(tdarr_files requeue Hold) files on hold (asked in Harbor)" && save_counts ;;
+          [ "$RUNNING" = true ] && note "Released $(tdarr_files requeue Hold) files on hold (asked in Angler)" && save_counts ;;
         "fix failed")
-          [ "$RUNNING" = true ] && note "Trying $(tdarr_files requeue 'Transcode error') failed files again (asked in Harbor)" && save_counts ;;
+          [ "$RUNNING" = true ] && note "Trying $(tdarr_files requeue 'Transcode error') failed files again (asked in Angler)" && save_counts ;;
         "fix setup")
-          run_setup "asked in Harbor" ;;
+          run_setup "asked in Angler" ;;
       esac
     done <"$APP/benflix-actions.work"
     rm -f "${APP:?}/benflix-actions.work"

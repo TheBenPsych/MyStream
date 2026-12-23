@@ -2172,7 +2172,7 @@ def lidarr_moved(url, key, music_path):
         _state["lidarr_at"] = url
         if _dir:
             _save()
-    log(f"music now goes through {'Harbor' if '/lidarr' in (url or '') else 'Lidarr'}; {moved} ask(s) on their way start again there")
+    log(f"music now goes through {'Angler' if '/lidarr' in (url or '') else 'Lidarr'}; {moved} ask(s) on their way start again there")
     _kick.set()
 
 

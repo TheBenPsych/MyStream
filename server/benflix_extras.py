@@ -898,7 +898,7 @@ def _hunt(series, show):
         try:
             pool = _harbor_packs(series)
         except Exception as e:  # noqa: BLE001
-            return f"Harbor's search for packs didn't work: {e}"
+            return f"Angler's search for packs didn't work: {e}"
         terms = []
         for r in pool:
             key = r.get("infoHash") or r.get("guid") or r.get("title")
