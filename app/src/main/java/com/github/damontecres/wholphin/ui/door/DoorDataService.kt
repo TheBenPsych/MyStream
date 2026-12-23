@@ -236,14 +236,6 @@ class DoorDataService
                     .mapNotNull { if (it.type == BaseItemKind.EPISODE) it.seriesId else it.id }
                     .distinct()
                     .take(limit)
-            return byIds(userId, order)
-        }
-
-        /** These titles, in this order (ones this person can't see, or that are gone, are left out) */
-        suspend fun byIds(
-            userId: UUID,
-            order: List<UUID>,
-        ): List<BaseItem> {
             if (order.isEmpty()) return emptyList()
             val found =
                 order
