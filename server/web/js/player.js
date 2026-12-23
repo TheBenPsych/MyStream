@@ -138,7 +138,8 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     } else {
       const st = streams.find((x) => x.Type === "Subtitle" && x.Index === subIndex);
       if (subIndex !== -1 && !st) return;
-      kept = Object.assign({}, kept, { s: subIndex === -1 ? "off" : { l: st.Language || "", f: !!st.IsForced, t: st.DisplayTitle || "" } });
+      // p: the picture ones were picked although there were words, so that stays for the show too
+      kept = Object.assign({}, kept, { s: subIndex === -1 ? "off" : { l: st.Language || "", f: !!st.IsForced, t: st.DisplayTitle || "", p: B.wordTwin(streams, subIndex) != null } });
     }
     saveKept();
   };
@@ -287,7 +288,8 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         const subs = (source.MediaStreams || []).filter((s) => s.Type === "Subtitle");
         const same = subs.find((s) => (s.Language || "") === kept.s.l && !!s.IsForced === kept.s.f && (s.DisplayTitle || "") === kept.s.t)
           || subs.find((s) => (s.Language || "") === kept.s.l && !!s.IsForced === kept.s.f);
-        if (same) subIndex = same.Index;
+        const words = same && !kept.s.p ? B.wordTwin(source.MediaStreams, same.Index) : null;
+        if (same) subIndex = words == null ? same.Index : words;
       }
     }
     if (audioIndex == null) {
@@ -390,6 +392,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       v.appendChild(t);
     });
     showSubs();
+    askWords();
     v.play().catch((e) => { if (e && e.name === "NotSupportedError") return; msg(""); B.toast("Press play to start."); });
     report("", {});
   };
@@ -406,6 +409,30 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const mine = new Map($$("track", v).map((tr) => [tr.track, +tr.dataset.index]));
     if (Array.from(v.textTracks).some((t) => (t.mode === "showing") !== (mine.has(t) && mine.get(t) === subIndex))) showSubs();
   });
+  // Ben 2026-12-23 (blocky Family Guy subtitles): only picture subtitles in this one? Tower reads the words out of them
+  // while it plays (benflix_tvready.py, a minute or so), and the clear ones take over. Asked once per video.
+  let askedWords = false;
+  const askWords = async () => {
+    const streams = () => (source && source.MediaStreams) || [];
+    const pictures = () => { const s = streams().find((x) => x.Type === "Subtitle" && x.Index === subIndex); return !!s && s.IsTextSubtitleStream === false; };
+    if (askedWords || !pictures() || B.wordTwin(streams(), subIndex) != null) return;
+    askedWords = true;
+    for (let i = 0; i < 60 && here(); i++) {
+      const r = await B.call("GET", `api/subwords/${enc(it.Id)}`).catch(() => null);
+      if (!here() || !pictures() || (r && r.state === "none")) return; // turned off or changed meanwhile, or can't be read
+      if (r && r.state === "ready") {
+        const fresh = await B.get(`/Users/${u}/Items/${it.Id}?Fields=MediaSources,MediaStreams`).catch(() => null);
+        const now = ((fresh && fresh.MediaSources) || []).find((x) => x.Id === source.Id);
+        const words = now ? B.wordTwin(now.MediaStreams, subIndex) : null;
+        while (here() && v.paused) await new Promise((r2) => setTimeout(r2, 1000)); // not while it's paused
+        if (!here() || words == null || !pictures()) return;
+        subIndex = words;
+        try { await load(v.currentTime); } catch (err) { return fail(B.say(err)); }
+        return B.toast("These subtitles were small pictures from a disc. Tower turned them into clear ones.");
+      }
+      await new Promise((r2) => setTimeout(r2, 5000));
+    }
+  };
   // Subtitles Tower draws into the picture itself (picture subtitles) can only go away with a new stream
   const burnedIn = () => !!source && method !== "DirectPlay" && /SubtitleMethod=Encode/i.test(source.TranscodingUrl || "");
 

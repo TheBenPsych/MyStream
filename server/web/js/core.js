@@ -217,7 +217,22 @@ const readable = (s, streams) => { const lang = (s.Language || "").toLowerCase()
 B.hiddenSigns = (s, streams) => !!s && s.Type === "Subtitle" && signsLike(s, streams)
   && (streams || []).some((o) => o.Type === "Subtitle" && o.Index !== s.Index && !signsLike(o, streams) && readable(o, streams));
 B.menuSubs = (streams, keepIndex) => (streams || []).filter((s) => s.Type === "Subtitle" && (s.Index === keepIndex || !B.hiddenSigns(s, streams)));
+// Ben 2026-12-23 (blocky Family Guy subtitles): subtitles copied from a disc are pictures, a DVD's are tiny and get
+// stretched over the whole screen. The word subtitles saying the same thing (same language, forced or not alike)
+// always go first; the index of those, or null when there are none. Same as the app (BenflixWordSubtitles).
+B.wordTwin = (streams, subIndex) => {
+  const pic = (streams || []).find((s) => s.Type === "Subtitle" && s.Index === subIndex);
+  if (!pic || pic.IsTextSubtitleStream !== false) return null;
+  const lang = (s) => (isEngSub(s) ? "eng" : (s.Language || "und").toLowerCase());
+  const same = streams.filter((s) => s.Type === "Subtitle" && s.IsTextSubtitleStream && lang(s) === lang(pic) && isSigns(s) === isSigns(pic));
+  const pick = same.find((s) => !!s.IsHearingImpaired === !!pic.IsHearingImpaired) || same[0];
+  return pick ? pick.Index : null;
+};
 B.autoSub = (streams, subIndex, audioIndex) => {
+  const pick = pickSub(streams, subIndex, audioIndex), words = B.wordTwin(streams, pick);
+  return words == null ? pick : words;
+};
+const pickSub = (streams, subIndex, audioIndex) => {
   if (subIndex == null || subIndex < 0) return -1;
   // Japanese voices + full English subtitles labelled "Japanese": pick those, not the signs and songs
   const audio = (streams || []).find((s) => s.Type === "Audio" && s.Index === audioIndex);

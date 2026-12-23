@@ -324,13 +324,21 @@ class StreamChoiceService
                         return@letNotEmpty it with StreamChoiceReason.UserPreferences
                     }
                 }
-                chooseSubtitleStream(
-                    audioStream?.language,
-                    candidates,
-                    itemPlayback,
-                    stc,
-                    prefs,
-                )
+                val chosen =
+                    chooseSubtitleStream(
+                        audioStream?.language,
+                        candidates,
+                        itemPlayback,
+                        stc,
+                        prefs,
+                    )
+                // Benflix (Ben 2026-12-23): word subtitles before blocky picture ones from a disc, unless the
+                // pictures were picked by hand for this very video
+                if (chosen.reason is StreamChoiceReason.Item) {
+                    chosen
+                } else {
+                    BenflixWordSubtitles.twin(chosen.stream, candidates)?.let { chosen.copy(stream = it) } ?: chosen
+                }
             }
 
         /**
@@ -815,6 +823,39 @@ data class ScoredMediaStream(
 )
 
 private infix fun MediaStream?.with(reason: StreamChoiceReason) = StreamChoiceResult(this, reason)
+
+/**
+ * Benflix (Ben 2026-12-23, blocky Family Guy subtitles): subtitles copied from a disc are pictures. A DVD's are tiny
+ * and get stretched over the whole screen, so the word subtitles saying the same thing always go first.
+ * Same as the browser (B.wordTwin in core.js).
+ */
+object BenflixWordSubtitles {
+    private fun lang(stream: MediaStream): String =
+        if (BenflixSubtitleFilter.isEnglish(stream)) {
+            "eng"
+        } else {
+            stream.language
+                ?.trim()
+                ?.lowercase()
+                ?.ifEmpty { null } ?: "und"
+        }
+
+    /** The word subtitles to show instead of these picture ones (same language, both full or both only signs), if any */
+    fun twin(
+        picked: MediaStream?,
+        candidates: List<MediaStream>,
+    ): MediaStream? {
+        if (picked == null || picked.type != MediaStreamType.SUBTITLE || picked.isTextSubtitleStream) return null
+        val same =
+            candidates.filter {
+                it.type == MediaStreamType.SUBTITLE &&
+                    it.isTextSubtitleStream &&
+                    lang(it) == lang(picked) &&
+                    BenflixSubtitleFilter.isSignsAndSongs(it) == BenflixSubtitleFilter.isSignsAndSongs(picked)
+            }
+        return same.firstOrNull { it.isHearingImpaired == picked.isHearingImpaired } ?: same.firstOrNull()
+    }
+}
 
 /**
  * Benflix anime tracks: anime plays in Japanese with the full English subtitles.

@@ -2123,6 +2123,12 @@ class Handler(BaseHTTPRequestHandler):
                 if len(answer) == 3:
                     return self.send(answer[0], answer[1], answer[2])
                 return self.send(answer[0], answer[1])
+            if path.startswith("/api/subwords/"):
+                # The browser player is showing picture subtitles: Tower makes word ones (benflix_tvready.py)
+                wanted = re.fullmatch(r"/api/subwords/([0-9a-fA-F-]{32,36})", path)
+                if tvready is None or method != "GET" or not wanted:
+                    raise HelperError(404, "Not found")
+                return self.send(200, tvready.words_status(wanted.group(1)))
             if path.startswith("/api/subsync/"):
                 # The player's "Subtitles are off" button: Tower lines them up with the voices
                 if care is None:
