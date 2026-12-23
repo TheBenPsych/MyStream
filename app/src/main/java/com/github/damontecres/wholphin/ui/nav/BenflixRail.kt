@@ -226,6 +226,9 @@ class RailControl {
      */
     var fade by mutableStateOf<State<Float>?>(null)
 
+    /** Light Trails' menu ([LightMenu]): the remote went into it on purpose, so Back belongs to the menu */
+    var menuOpen by mutableStateOf(false)
+
     fun open() {
         openRequests++
     }
@@ -246,6 +249,8 @@ class RailModel(
     /** Glowfin K1 (ui-17): Kids has no Settings in the menu */
     val showSettings: Boolean = true,
     val requestsCount: Int,
+    /** Light Trails: what the number means, in words ("3 waiting for a yes") */
+    val requestsNote: String? = null,
     val user: JellyfinUser,
     val userImageUrl: String?,
     val big: Boolean,
@@ -269,6 +274,14 @@ class RailModel(
     /** Ben 2026-11-18 (approved update-button-1): a glowing Update button above your picture, only when one is ready */
     val updateReady: Boolean = false,
     val onUpdate: () -> Unit = {},
+    /** Light Trails: one of the menu's own pages, opened from the menu (not a page inside another one) */
+    val mainPage: Boolean = true,
+    /** Light Trails: Back in the menu on Home asks to close Glowfin */
+    val onLeave: () -> Unit = {},
+    /** Glowfin is closing: the menu lets Back through */
+    val leaving: Boolean = false,
+    /** Kids keeps its own menu ([BenflixRail]); everyone else has [LightMenu] */
+    val kids: Boolean = false,
     /** False once another page was opened on top of this one (this rail's page is going away) */
     val isTop: () -> Boolean = { true },
 )
@@ -311,11 +324,25 @@ fun SharedRailHost(
         enter = fadeIn(tween(SHARED_FADE_MS)),
         exit = androidx.compose.animation.ExitTransition.None,
     ) {
-        if (model != null && focus != null) BenflixRail(model = model, contentFocus = focus, control = shared.control)
+        if (model != null && focus != null) SideMenu(model = model, contentFocus = focus, control = shared.control)
     }
 }
 
 private const val SHARED_FADE_MS = 250
+
+/** The side menu for this profile: Kids keeps its own, everyone else has the Light Trails menu */
+@Composable
+fun SideMenu(
+    model: RailModel,
+    contentFocus: FocusRequester,
+    control: RailControl,
+) {
+    if (model.kids) {
+        BenflixRail(model = model, contentFocus = contentFocus, control = control)
+    } else {
+        LightMenu(model = model, contentFocus = contentFocus, control = control)
+    }
+}
 
 /** When a page was last picked in the side menu */
 internal object RailPick {

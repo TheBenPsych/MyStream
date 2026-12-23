@@ -42,6 +42,12 @@ object BenflixType {
     /** Tags and tiny labels like "NEW" (TV 14, phone 12) */
     val tag: TextUnit get() = if (isTvKnown) 14.sp else 12.sp
 
+    /** Light Trails: the names in the side menu, which always show */
+    val menu: TextUnit get() = 15.sp
+
+    /** The small number on Requests' icon in the menu */
+    val badge: TextUnit get() = 11.sp
+
     /**
      * The sizes from before the Finish pass. Only the video player uses these: Ben asked for the
      * player to stay exactly as it is.
