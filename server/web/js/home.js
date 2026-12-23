@@ -303,7 +303,7 @@
   const fitsPage = async (nav) => {
     B.page().innerHTML = B.top("") + `<div class="hpage fits">
       <div class="fhead"><div><h1 id="fitT">&nbsp;</h1><p id="fitN">&nbsp;</p></div><div class="fwho" id="fitW" hidden></div></div>
-      <div class="fline" id="fitL" role="radiogroup" aria-label="Be done by"></div>
+      <div class="fscroll"><div class="fline" id="fitL" role="radiogroup" aria-label="Be done by"></div></div>
       <div class="fgrid" id="fitG">${B.spinner()}</div></div>`;
     B.wireTop();
     const kept = await loadFits();
@@ -342,6 +342,9 @@
       if (html !== drawn) { drawn = html; $("#fitG").innerHTML = html; }
     };
     draw();
+    // (a phone: the line is wider than the screen, so start with the picked time in sight)
+    const S = $(".fscroll"), knob = $("#fitL .on");
+    if (S.scrollWidth > S.clientWidth && knob) S.scrollLeft = knob.offsetLeft - S.clientWidth / 2;
     // Moving along the line with the arrow keys picks as you go, like the TV
     const pick = (i) => { stop = Math.max(0, Math.min(STOPS, i)); draw(); };
     $("#fitL").onclick = (e) => { const b = e.target.closest("[data-stop]"); if (b) { b.focus({ preventScroll: true }); pick(+b.dataset.stop); } };

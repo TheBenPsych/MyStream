@@ -1453,7 +1453,7 @@ B.spinner = (shape) => (SK[shape] ? `<div class="sk sk-${shape}-box" aria-busy="
 // something, uses this one shape (Live TV's): a small picture, a short title, one plain line and a button. Never a
 // yellow box or a lone grey line. [tech] is the technical line (plugin names, where to fix it): only the main
 // profile sees it, the family get the plain words alone.
-B.emptyPage = (icon, title, line, buttons, tech) => `<div class="empty-page"><span class="tile">${I(icon)}</span><div><h2>${esc(title)}</h2><p>${esc(line)}</p>${tech && B.me && B.me.admin && !B.me.kids ? `<p class="tech">${esc(tech)}</p>` : ""}${buttons ? `<div class="acts">${buttons}</div>` : ""}</div></div>`;
+B.emptyPage = (icon, title, line, buttons, tech) => `<div class="empty-page">${B.sectionArt ? B.sectionArt(icon) : `<span class="tile">${I(icon)}</span>`}<div><h2>${esc(title)}</h2><p>${esc(line)}</p>${tech && B.me && B.me.admin && !B.me.kids ? `<p class="tech">${esc(tech)}</p>` : ""}${buttons ? `<div class="acts">${buttons}</div>` : ""}</div></div>`;
 // A page (or a part of one) that couldn't load: the same shape, plain words, and the real reason only for the main profile
 B.loadFail = (e, title) => B.emptyPage("info", title || "That didn't load", "Try again in a minute. If it stays like this, tell Ben.",
   '<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>', B.say(e));

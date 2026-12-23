@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +34,8 @@ fun EmptyPage(
     line: String,
     modifier: Modifier = Modifier,
     more: String? = null,
+    /** Light Trails (Ben 2026-12-23): the section's picture instead of the plain icon */
+    art: SectionArt? = null,
     buttons: (@Composable () -> Unit)? = null,
 ) {
     val isTv = rememberIsTv()
@@ -44,7 +47,11 @@ fun EmptyPage(
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             modifier = modifier.fillMaxSize().padding(horizontal = if (isTv) 40.dp else 28.dp, vertical = 24.dp),
         ) {
-            BenflixIconImage(icon, BenflixColors.Soft, if (isTv) 40.dp else 34.dp)
+            if (art != null) {
+                SectionPicture(art, Modifier.size(width = 240.dp, height = 180.dp))
+            } else {
+                BenflixIconImage(icon, BenflixColors.Soft, if (isTv) 40.dp else 34.dp)
+            }
             Text(
                 text = title,
                 color = BenflixColors.Text,

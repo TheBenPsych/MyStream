@@ -123,6 +123,13 @@
     return s || (/^#\/person\//.test(hash) ? lastSpot : "");
   };
 
+  // An empty page shows the picture of the place it belongs to, or the dark one when Tower doesn't answer (Kids
+  // keeps its own little picture)
+  B.sectionArt = (icon) => {
+    const spot = spotOf(location.hash), art = icon === "server" ? "off" : /^#\/server/.test(location.hash) ? "server" : { me: "mine", more: "home" }[spot] || spot || "home";
+    return isLight() ? B.lightArt(art, "soloart") : `<span class="tile">${I(icon)}</span>`;
+  };
+
   // ---------- the rail ----------
   let rail, panel, bar, openDoor = null, reqCount = 0, nowSong = null, updateReady = false;
   // music.js tells the menu what's playing ({ name, artist, art, playing }, or null when nothing is)

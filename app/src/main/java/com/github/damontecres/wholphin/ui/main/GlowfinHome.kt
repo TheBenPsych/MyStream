@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
+import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
 import com.github.damontecres.wholphin.ui.door.DoorFrame
 import com.github.damontecres.wholphin.ui.door.DoorFrameState
@@ -65,6 +66,7 @@ fun GlowfinHome(
                     icon = BenflixIcon.LIST,
                     title = "Every row is switched off",
                     line = "Choose your rows, at the top, brings them back.",
+                    art = SectionArt.HOME,
                     modifier = inner.fillMaxSize().padding(top = LocalTopBarOverlap.current),
                 )
             }

@@ -74,6 +74,7 @@ import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
+import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.series.StoryViewModel
 import com.github.damontecres.wholphin.ui.main.DoorWipe
@@ -82,6 +83,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
 import com.github.damontecres.wholphin.ui.nav.rowSpot
+import com.github.damontecres.wholphin.ui.nav.sectionArt
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
@@ -1221,6 +1223,12 @@ internal fun EmptyDoor(
                 "Once Tower has some, they show up here."
             },
         modifier = modifier,
+        art =
+            if (offline) {
+                SectionArt.OFF
+            } else {
+                BenflixDoor.entries.firstOrNull { it.title == name }?.sectionArt() ?: SectionArt.HOME
+            },
     ) {
         MusicButton(
             label = "Try again",
