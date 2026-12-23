@@ -24,6 +24,7 @@ import com.github.damontecres.wholphin.api.seerr.model.RequestPostRequest
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.SeerrService
+import com.github.damontecres.wholphin.ui.detail.discover.askFailedWords
 import com.github.damontecres.wholphin.ui.detail.discover.str
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -160,7 +161,7 @@ class NextSeasonAskViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Could not ask for seasons %s", next.seasons)
-                    showToast(context, "Couldn't ask for it. Try again from Requests.")
+                    showToast(context, askFailedWords(ex, "Couldn't ask for it. Try again from Requests."))
                 }
             }
         }

@@ -460,8 +460,21 @@ B.call = async (method, path, body, opts) => {
   }
   // Jellyfin Enhanced answers {error: true, message: "..."}: only words count, never a bare true (Ben 2026-12-14)
   const words = data && typeof data === "object" ? [data.error, data.message, data.Message].find((x) => typeof x === "string" && x.trim()) : typeof data === "string" && data.length < 300 && !/^\s*</.test(data) ? data.trim() : "";
-  if (!r.ok) { const err = new Error(words || `Something went wrong (${r.status}).`); err.status = r.status; throw err; }
+  if (!r.ok) { const err = new Error(seerrPlain(words, r.status, method, path) || words || `Something went wrong (${r.status}).`); err.status = r.status; throw err; }
   return data;
+};
+// Ben 2026-12-23 ("Seerr returned 409 from http://192.168..."): the plugin hands on Seerr's code and address as they
+// are. Say what it means instead; the technical line stays in this tab's log (Report a problem sends it).
+const seerrPlain = (words, status, method, path) => {
+  if (!/\/JellyfinEnhanced\/jellyseerr\//.test(path)) return "";
+  const raw = /^\w*seerr returned (\d{3})\b/i.exec(words || "");
+  const code = raw ? +raw[1] : status;
+  if (raw) console.warn(words);
+  if (method === "POST" && /\/request$/.test(path) && code === 409) return "That's asked for already, so there's nothing more to do.";
+  if (!raw) return "";
+  if (code === 403) return "Seerr didn't allow that. The profile may not be allowed to ask, or has used up its asks for now.";
+  if (code === 404) return "Seerr doesn't know that one any more.";
+  return "Seerr couldn't do that right now. Try again in a minute.";
 };
 // Tower stopped answering (full check batch 11, Ben 2026-12-21). Pages used to go blank or say "nothing here", and only
 // a reload brought them back. Now one line says so, Glowfin keeps trying by itself, and when Tower is back the page you

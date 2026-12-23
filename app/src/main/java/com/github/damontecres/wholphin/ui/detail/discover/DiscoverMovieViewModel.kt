@@ -267,7 +267,7 @@ class DiscoverMovieViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error requesting %s", request.movieId)
-                    showToast(context, "That didn't go through. Try again in a minute.")
+                    showToast(context, askFailedWords(ex, "That didn't go through. Try again in a minute."))
                 }
                 fetchAndSetItem().await()
                 updateCanCancel()
