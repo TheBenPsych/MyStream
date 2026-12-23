@@ -122,7 +122,7 @@ fun AppScreensaver(
         animate = prefs.interfacePreferences.screensaverPreference.animate,
         modifier = modifier,
         aquarium = prefs.interfacePreferences.screensaverPreference.style != ScreensaverPreference.STYLE_MOVIES,
-        waterSound = prefs.interfacePreferences.screensaverPreference.waterSound,
+        music = prefs.interfacePreferences.screensaverPreference.waterSound,
     )
 }
 
@@ -135,12 +135,12 @@ fun AppScreensaverContent(
     animate: Boolean,
     modifier: Modifier = Modifier,
     aquarium: Boolean = false,
-    waterSound: Boolean = false,
+    music: Boolean = false,
 ) {
     if (aquarium) {
         // Glowfin: the fish tank (the default). Nothing to jump to with OK.
         androidx.compose.runtime.SideEffect { ScreensaverJump.item = null }
-        ReefScreensaver(showClock = showClock, waterSound = waterSound, modifier = modifier)
+        ReefScreensaver(showClock = showClock, music = music, modifier = modifier)
         return
     }
     Box(

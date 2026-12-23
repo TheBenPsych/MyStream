@@ -1,331 +1,496 @@
 package com.github.damontecres.wholphin.ui.components.reef
 
-import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.random.Random
 
-private const val TAU = (PI * 2).toFloat()
-
 /**
- * The ten kinds of fish. [size] is the body length, [speed] how far it swims in a second, [beat] and
- * [swing] how fast and how strongly the tail moves. [bottom] to [top] is the height its picture covers,
- * and the fin numbers are where the side fin sits, its length, its width and how far it stands out.
- * The order is the order of the grids in assets/reef/meshes.bin.
+ * The animals that swim by themselves. [file] is the name of the shape and the skin.
+ * [speed] is in body lengths a second; then how the body waves and how the wings beat.
  */
-enum class ReefFishKind(
+enum class ReefKind(
     val file: String,
-    val size: Float,
     val speed: Float,
-    val beat: Float,
-    val swing: Float,
-    val bottom: Float,
-    val top: Float,
-    val finX: Float,
-    val finY: Float,
-    val finLength: Float,
-    val finWidth: Float,
-    val finOut: Float,
+    val waveSize: Float = 0f,
+    val waves: Float = 1f,
+    val waveBeats: Float = 0f,
+    val wingReach: Float = .015f,
+    val wingBeats: Float = 0f,
+    val wingCurl: Float = 1f,
+    val wingLift: Float = 0f,
+    /** How deep the skin's small shapes look */
+    val bump: Float = 2f,
 ) {
-    EMPEROR("emperor", 1.95f, .34f, 2.3f, .40f, -.40f, .40f, .285f, -.050f, .140f, .15f, .0736f),
-    REGAL("regal", 1.45f, .52f, 3.3f, .46f, -.30f, .30f, .255f, -.035f, .150f, .14f, .0648f),
-    YELLOW("yellow", 1.25f, .46f, 3.2f, .42f, -.40f, .40f, .260f, -.020f, .150f, .14f, .0593f),
-    IDOL("idol", 1.38f, .38f, 2.7f, .38f, -.50f, .75f, .260f, -.045f, .120f, .12f, .0590f),
-    COPPER("copper", 1.25f, .30f, 2.7f, .38f, -.35f, .35f, .280f, -.050f, .120f, .12f, .0559f),
-    FLAME("flame", .92f, .44f, 4.0f, .46f, -.30f, .30f, .270f, -.040f, .130f, .14f, .0681f),
-    GRAMMA("gramma", .72f, .30f, 4.4f, .46f, -.25f, .25f, .270f, -.020f, .120f, .12f, .0614f),
-    CLOWN("clown", .92f, .22f, 4.6f, .52f, -.30f, .30f, .315f, -.045f, .135f, .15f, .0896f),
-    CHROMIS("chromis", .50f, .60f, 6.2f, .52f, -.25f, .25f, .255f, -.015f, .130f, .10f, .0540f),
-    ANTHIAS("anthias", .58f, .52f, 5.6f, .52f, -.25f, .25f, .250f, -.015f, .130f, .10f, .0540f),
+    WHALE_SHARK("whaleshark", .088f, .085f, 4.2f, .20f, bump = 1.5f),
+    SHARK("shark", .30f, .10f, 5.4f, .55f, bump = 1.4f),
+    HAMMERHEAD("hammer", .26f, .11f, 5.2f, .50f, bump = 1.4f),
+    SAWFISH("sawfish", .16f, .10f, 5.4f, .42f, bump = 1.4f),
+    MANTA("manta", .24f, wingReach = .30f, wingBeats = .22f, wingCurl = 1.5f, wingLift = .02f, bump = 1.3f),
+    TURTLE("turtle", .22f, wingReach = .26f, wingBeats = .30f, wingCurl = 1.1f, wingLift = -.02f, bump = 1.6f),
+    COWNOSE("cownose", .42f, wingReach = .24f, wingBeats = .48f, wingCurl = 1.4f, wingLift = .02f, bump = 1.3f),
+    EAGLE_RAY("eagle", .30f, wingReach = .30f, wingBeats = .34f, wingCurl = 1.5f, wingLift = .02f, bump = 1.3f),
+    GROUPER("grouper", .10f, .05f, 5f, .32f),
+    NAPOLEON("napoleon", .15f, .045f, 5f, .40f),
+    ANGELFISH("angel", .30f, .045f, 5.4f, .75f),
+
+    /** The sucker fish that ride along on the whale sharks */
+    REMORA("remora", 0f, .07f, 6f, 1.1f),
+    ;
+
+    val winged get() = wingBeats > 0f
 }
 
-/**
- * One fish: where it is ([x], height [z], distance from the glass [d]) and how it is swimming.
- * [phase] keeps it out of step with the others.
- */
-class ReefFish internal constructor(
-    val kind: ReefFishKind,
-    internal val group: ReefGroup?,
-    val size: Float,
-    val phase: Float,
-    internal val offX: Float = 0f,
-    internal val offZ: Float = 0f,
-    internal val offD: Float = 0f,
-    internal val home: Int = -1,
-    /** Not needed on a TV that struggles: fades out when [ReefTank.fewerFish] is set */
-    internal val extra: Boolean = false,
+/** The fish that swim in schools */
+enum class ReefSchoolKind(
+    val file: String,
 ) {
-    /** 1 = swims to the right, -1 = to the left */
-    var dir = 1
+    GOLDEN("golden"),
+    SPADEFISH("spade"),
+    JACK("jack"),
+    BARRACUDA("barra"),
+    SNAPPER("snapper"),
+    ANTHIAS("anthias"),
+    CHROMIS("chromis"),
+    TANG("tang"),
+}
+
+/** One big animal. Metres: x to the right, y up from the gallery floor, z into the tank */
+class ReefAnimal(
+    val kind: ReefKind,
+    val length: Float,
+    val lane: Float,
+    val high: Float,
+    way: Int,
+    internal val rest: Float,
+    internal val slowness: Float = 1f,
+    internal val host: ReefAnimal? = null,
+    internal val seat: FloatArray = NO_SEAT,
+) {
+    /** 1 = swims to the right, -1 = to the left. Only changes far outside the picture */
+    var way = way
         internal set
     var x = 0f
         internal set
-    var z = Float.NaN
+    var y = high
         internal set
-    var d = 12f
-        internal set
-    var pitch = 0f
+    var z = lane
         internal set
     var yaw = 0f
         internal set
-
-    /** How hard it is swimming, around 1 */
-    var effort = 0f
+    var climb = 0f
         internal set
+    var roll = 0f
+        internal set
+
+    /** Away from the window for now */
+    val away get() = pause > 0f
+
+    /** Where the body and the wings are in their beat */
     var beat = 0f
         internal set
-
-    /** How fast the side fin rows */
-    var flap = 1f
+    var wing = 0f
         internal set
+    internal var pause = 0f
+    internal var depth = lane
+    internal var height = high
+    internal var slant = 0f
+    internal var bend = .5f
+    internal var wobble = 0f
 
-    /** 1 = there, 0 = gone */
-    var shown = 1f
-        internal set
+    /** The lane curves a little, so works out where the animal is and which way it looks */
+    internal fun place(time: Double) {
+        val on = host
+        if (on != null) {
+            way = on.way
+            pause = on.pause
+            val along = seat[0] * on.length
+            x = on.x + on.way * along * cos(on.yaw)
+            y = on.y + seat[1] * on.length + along * sin(on.climb) + .03f * sin(wobble + time * .4).toFloat()
+            z = on.z + seat[2] * on.length + .05f * sin(wobble + time * 1.4).toFloat() + along * sin(on.yaw)
+            yaw = on.yaw
+            climb = on.climb
+            // The ones underneath hang upside down
+            roll = if (seat[1] > 0f) 0f else 3.14f
+            return
+        }
+        val half = depth / ReefTank.WIDE
+        val across = x / half
+        // Never through the window
+        z = max(NEAREST, depth + slant * x * .55f + (bend - .5f) * across * across * 2.2f)
+        yaw = atan((slant * .55f + (bend - .5f) * 4.4f * across / half) * way)
+        y = height + sin(x * .22f + wobble) * .35f
+        climb = cos(x * .22f + wobble) * .077f * way + if (kind.winged) .05f * sin(wing + 2f) else 0f
+        roll = if (kind.winged) .34f * sin(x * .16f + wobble) - .16f else .05f * sin(x * .16f + wobble)
+    }
+
+    private companion object {
+        val NO_SEAT = FloatArray(3)
+        const val NEAREST = 10.6f
+    }
 }
 
-/** Fish that swim together. They cross the tank, leave at the side, and come back a little later */
-internal class ReefGroup(
-    val kind: ReefFishKind,
+/** A school. The painter gets the place of every fish in two lists of four numbers per fish */
+class ReefSchool internal constructor(
+    val kind: ReefSchoolKind,
     val count: Int,
-    val near: Float,
-    val far: Float,
-    val low: Float,
-    val high: Float,
-    val gap: Float = 0f,
+    val size: Float,
+    val z: Float,
+    private val high: Float,
+    private val spreadX: Float,
+    private val spreadY: Float,
+    private val spreadZ: Float,
+    way: Int,
+    start: Float,
+    private val speed: Float,
+    /** Small fish over the coral drift about, but never leave */
+    private val home: Boolean,
+    random: Random,
 ) {
-    val school get() = count > SCHOOL
-    var x = 0f
-    var z = 3f
-    var d = near
-    var dir = 1
-    var end = 0f
-    var wait = 0f
-    var pace = 1f
-    var speed = 0f
-    var phase = 0f
+    var way = way
+        private set
+    var x = start * z / ReefTank.WIDE
+        private set
+    private val homeX = x
+    var y = high
+        private set
+    private val phase = random.nextFloat() * 6f
+    private val spot = FloatArray(count * 8)
+
+    /** x, y, z, size for every fish */
+    val places = FloatArray(MOST * 4)
+
+    /** Way, turn, climb and tail beat for every fish */
+    val moves = FloatArray(MOST * 4)
+
+    init {
+        val near = Array(count) { FloatArray(3) }
+        for (p in near) {
+            do {
+                for (i in 0..2) p[i] = random.nextFloat() * 2 - 1
+            } while (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > 1f)
+        }
+        // Near ones first: what they cover doesn't have to be drawn
+        near.sortBy { it[2] }
+        for (i in 0 until count) {
+            val o = i * 8
+            spot[o] = near[i][0] * spreadX
+            spot[o + 1] = near[i][1] * spreadY
+            spot[o + 2] = near[i][2] * spreadZ
+            spot[o + 3] = size * (.82f + .36f * random.nextFloat())
+            spot[o + 4] = random.nextFloat() * TURN
+            spot[o + 5] = .8f + .5f * random.nextFloat()
+            spot[o + 6] = random.nextFloat() * TURN
+            spot[o + 7] = .16f + .2f * random.nextFloat()
+        }
+    }
+
+    /** How far to the side the school reaches */
+    val reach get() = spreadX + size + 1f
+
+    /** How far down it reaches */
+    val low get() = spreadY + size + .5f
+
+    internal fun step(
+        dt: Float,
+        time: Double,
+        random: Random,
+    ) {
+        if (home) {
+            x = homeX + .9f * sin(time * .045 + phase).toFloat()
+        } else {
+            x += way * speed * dt * (1 + .2f * sin(time * .17 + phase).toFloat())
+            val edge = z / ReefTank.WIDE + spreadX + 2f
+            if (x * way > edge) {
+                way = if (random.nextBoolean()) 1 else -1
+                x = -way * edge
+                y = high + (random.nextFloat() - .5f) * 2f
+            }
+        }
+        val leaning = .12f * sin(time * .1 + phase).toFloat()
+        for (i in 0 until count) {
+            val s = i * 8
+            val o = i * 4
+            spot[s + 4] = (spot[s + 4] + dt * (7.5f + 3f * spot[s + 5]) * (.55f + speed)) % TURN
+            val a = time * spot[s + 7] + spot[s + 6]
+            places[o] = x + spot[s] + .35f * sin(a * 1.3).toFloat()
+            places[o + 1] =
+                max(-.2f, y + spot[s + 1] + .22f * sin(a).toFloat() + .3f * sin(time * .09 + spot[s] * .4).toFloat())
+            places[o + 2] = z + spot[s + 2] + .3f * sin(a * .7 + 1).toFloat()
+            places[o + 3] = spot[s + 3]
+            moves[o] = way.toFloat()
+            moves[o + 1] = .30f * sin(a * .8 + spot[s + 6]).toFloat() + leaning
+            moves[o + 2] = .16f * cos(a).toFloat()
+            moves[o + 3] = spot[s + 4]
+        }
+    }
 
     companion object {
-        const val SCHOOL = 5
+        /** Most fish in one school: the graphics chip draws them all in one go */
+        const val MOST = 30
+        private const val TURN = 6.2831855f
+    }
+}
+
+/** A jellyfish: a see-through moon jelly, or a golden sea nettle with long arms */
+class ReefJelly(
+    val golden: Boolean,
+    val size: Float,
+    val z: Float,
+    private val high: Float,
+    across: Float,
+    private val number: Int,
+) {
+    private val home = across * z / ReefTank.WIDE
+    private var drift = home
+    private val wobble = number * 2.3f
+
+    /** Where the bell is in its beat */
+    var beat = number * 1.7f
+        private set
+    var x = home
+        private set
+    var y = high
+        private set
+    var tilt = 0f
+        private set
+
+    internal fun step(
+        dt: Float,
+        time: Double,
+    ) {
+        val pulse = .8f + .06f * (number % 5) + if (golden) -.12f else .1f
+        beat = (beat + dt * pulse * 1.9f) % 6.2831855f
+        drift += dt * .035f * sin(wobble + time * .05).toFloat()
+        // Never too far from where it belongs, however long the screensaver runs
+        drift += (home - drift) * dt * .002f
+        x = drift + .25f * sin(time * .04 + wobble * 2).toFloat()
+        y = high + .55f * sin(time * .055 + wobble).toFloat() + .035f * sin(beat - .8f)
+        tilt = .28f * sin(time * .06 + wobble * 3).toFloat()
     }
 }
 
 /**
- * The life in the tank: who swims where. It knows nothing about drawing ([ReefPainter] does that).
- *
- * Rules from Ben: fish only swim side to side and never turn on screen; no hermit crab, seahorse or
- * eel; the night reef from 10 PM to 7 AM.
+ * The big aquarium: who swims where, and who comes to look ([crowd]). It only knows about places and
+ * time; [ReefPainter] draws it. Fish always swim to one side and never turn around in the picture.
  */
 class ReefTank(
-    val night: Boolean,
+    frames: List<ReefFrame>,
     private val random: Random = Random.Default,
 ) {
-    /** Seconds since the tank started. A Double, so it stays smooth after days of running */
     var time = 0.0
         private set
 
-    /** Set when the TV struggles: more than half of the two big schools fades away */
+    /** For a TV that can't keep up: smaller schools and fewer visitors */
     var fewerFish = false
+        set(value) {
+            field = value
+            crowd.quiet = value
+        }
 
-    /** Every fish, farthest first */
-    val fish: Array<ReefFish>
+    val crowd = ReefCrowd(random, frames)
 
-    private val groups =
-        listOf(
-            ReefGroup(ReefFishKind.EMPEROR, 1, 11.6f, 12.6f, 2.3f, 4.1f),
-            ReefGroup(ReefFishKind.IDOL, 2, 11.8f, 13.0f, 2.5f, 4.2f, 1.75f),
-            ReefGroup(ReefFishKind.REGAL, 2, 11.2f, 12.9f, 1.9f, 4.6f, 1.7f),
-            ReefGroup(ReefFishKind.YELLOW, 2, 11.6f, 13.0f, 2.2f, 4.5f, 1.7f),
-            ReefGroup(ReefFishKind.COPPER, 1, 11.4f, 12.4f, 1.7f, 3.4f),
-            ReefGroup(ReefFishKind.FLAME, 1, 11.2f, 12.6f, 1.35f, 2.6f),
-            ReefGroup(ReefFishKind.GRAMMA, 2, 11.6f, 12.8f, 1.25f, 2.2f, .9f),
-            ReefGroup(ReefFishKind.CHROMIS, 13, 16.4f, 18.4f, 3.1f, 4.9f, .62f),
-            ReefGroup(ReefFishKind.ANTHIAS, 10, 16.6f, 18.6f, 2.2f, 3.9f, .68f),
-            ReefGroup(ReefFishKind.YELLOW, 1, 17.0f, 19.0f, 2.4f, 4.2f),
-            ReefGroup(ReefFishKind.REGAL, 1, 16.6f, 18.5f, 2.0f, 3.8f),
-        )
+    val animals: List<ReefAnimal>
+    val schools: List<ReefSchool>
+    val jellies: List<ReefJelly>
 
     init {
-        val all = ArrayList<ReefFish>()
-        groups.forEach { g ->
-            g.phase = rnd(9f)
-            send(g, first = true)
-            repeat(g.count) { i -> all += makeFish(g, i) }
-        }
-        // The two clownfish stay home by the pink anemone
-        repeat(2) { i ->
-            all +=
-                ReefFish(
-                    ReefFishKind.CLOWN,
-                    null,
-                    size = ReefFishKind.CLOWN.size * (if (i == 1) .78f else 1f),
-                    phase = 7f + i * 13f,
-                    home = i,
-                )
-        }
-        fish = all.toTypedArray()
+        val big =
+            CAST.map {
+                ReefAnimal(it.kind, it.length, it.lane, it.high, it.way, it.rest, it.slowness).apply {
+                    beat = random.nextFloat() * 6f
+                    wing = random.nextFloat() * 6f
+                    wobble = random.nextFloat() * 6f
+                    slant = it.slant
+                    x = it.start * lane / WIDE
+                }
+            }
+        val riders =
+            big.filter { it.kind == ReefKind.WHALE_SHARK }.flatMapIndexed { i, whale ->
+                SEATS.take(3 - i).map { seat ->
+                    ReefAnimal(ReefKind.REMORA, .62f, whale.lane, whale.high, whale.way, 0f, host = whale, seat = seat).apply {
+                        beat = random.nextFloat() * 6f
+                        wobble = random.nextFloat() * 6f
+                    }
+                }
+            }
+        // Whale sharks first, so their riders know where to be
+        animals = big + riders
+        schools = schools(random)
+        jellies = JELLIES.mapIndexed { i, j -> ReefJelly(j[0] > 0f, j[1], j[2], j[3], j[4], i) }.sortedByDescending { it.z }
         step(0f)
     }
 
-    private fun rnd(to: Float) = random.nextFloat() * to
+    /** How many fish of this school to draw */
+    fun shown(school: ReefSchool) = if (fewerFish) (school.count * 6 + 9) / 10 else school.count
 
-    private fun makeFish(
-        g: ReefGroup,
-        i: Int,
-    ): ReefFish {
-        val turn = i * 2.39996f
-        val out = sqrt(i.toFloat()) * g.gap
-        val offX =
-            when {
-                i == 0 -> 0f
-                g.school -> cos(turn) * out * 1.5f
-                else -> -i * g.gap * (1f + rnd(.5f))
-            }
-        val offZ =
-            when {
-                i == 0 -> 0f
-                g.school -> sin(turn) * out * .62f
-                else -> (rnd(1f) - .5f) * 1.3f
-            }
-        return ReefFish(
-            g.kind,
-            g,
-            size = g.kind.size * (.88f + rnd(.22f)),
-            phase = rnd(40f),
-            offX = offX,
-            offZ = offZ,
-            offD = if (i == 0) 0f else (rnd(1f) - .5f) * (if (g.school) 1.6f else .8f),
-            extra = g.school && i >= max(4, (g.count * .4f).roundToInt()),
-        ).apply { beat = rnd(9f) }
-    }
-
-    /** Send a group into the tank from one side, at the emptiest height */
-    private fun send(
-        g: ReefGroup,
-        first: Boolean,
-    ) {
-        val half = HALF_W * g.far + 2.2f
-        g.dir = if (random.nextBoolean()) 1 else -1
-        g.d = g.near + rnd(g.far - g.near)
-        var best = -1f
-        repeat(7) {
-            val z = g.low + rnd(g.high - g.low)
-            var room = 9f
-            for (o in groups) {
-                if (o !== g && (o.d < BEHIND) == (g.d < BEHIND)) {
-                    room = min(room, abs(o.z - z) + (if (o.dir == g.dir) 0f else .25f))
-                }
-            }
-            if (room > best) {
-                best = room
-                g.z = z
-            }
-        }
-        g.end = half + (if (g.school) 3.6f else (g.count - 1) * g.gap * 1.3f)
-        g.wait = 0f
-        g.pace = .85f + rnd(.35f)
-        g.x = if (first) (rnd(2f) - 1f) * half * .8f else -g.dir * (half + (if (g.school) 2.4f else 0f))
-    }
-
-    /** Move everything on by [dt] seconds */
-    fun step(dt: Float) {
+    fun step(seconds: Float) {
+        val dt = seconds.coerceIn(0f, .1f)
         time += dt
-        val slow = if (night) .68f else 1f
-        for (g in groups) {
-            if (g.wait > 0f) {
-                g.wait -= dt
-                if (g.wait <= 0f) send(g, first = false)
-                continue
-            }
-            // Swim a bit, glide a bit
-            val mood = (.5 + .5 * sin(time * .41 + g.phase) * cos(time * .17 + g.phase * 2)).toFloat()
-            g.speed = g.kind.speed * g.pace * (.72f + .88f * mood.pow(1.5f)) * slow
-            g.x += g.speed * g.dir * dt
-            if (g.x * g.dir > g.end) g.wait = 1f + rnd(7f)
-        }
-        for (f in fish) {
-            if (f.group == null) stayHome(f, dt, slow) else swim(f, f.group, dt, slow)
-            val wanted = if (fewerFish && f.extra) 0f else 1f
-            f.shown = if (dt == 0f) wanted else f.shown + (wanted - f.shown).coerceIn(-dt / 3f, dt / 3f)
-        }
-        sortFarthestFirst()
-    }
-
-    private fun stayHome(
-        f: ReefFish,
-        dt: Float,
-        slow: Float,
-    ) {
-        val p = f.phase
-        f.dir = if (f.home == 1) 1 else -1
-        f.x = HOMES[f.home * 3] + wobble(time * .8, p) * .34f
-        f.z = HOMES[f.home * 3 + 1] + wobble(time * 1.05, p + 3f) * .15f
-        f.d = HOMES[f.home * 3 + 2]
-        f.pitch = wobble(time * 1.3, p + 5f) * .16f
-        f.yaw = wobble(time * .9, p + 1f) * .30f
-        f.effort = .55f + .35f * wobble(time * .7, p + 9f)
-        f.beat = (f.beat + dt * f.kind.beat * (1f + f.effort) * slow) % TAU
-        f.flap = 2.2f
+        for (a in animals) swim(a, dt)
+        for (s in schools) s.step(dt, time, random)
+        for (j in jellies) j.step(dt, time)
+        crowd.step(dt, time)
     }
 
     private fun swim(
-        f: ReefFish,
-        g: ReefGroup,
+        a: ReefAnimal,
         dt: Float,
-        slow: Float,
     ) {
-        val p = f.phase
-        f.dir = g.dir
-        f.d = if (g.d < BEHIND) (g.d + f.offD).coerceIn(10.6f, 13.1f) else (g.d + f.offD).coerceIn(16f, 20f)
-        f.x = g.x + f.offX * g.dir + wobble(time * .55, p) * (if (g.school) .30f else .36f)
-        val z = g.z + f.offZ + wobble(time * .42, p + 2f) * (if (g.school) .20f else .34f)
-        val climb = if (dt > 0f && !f.z.isNaN()) (z - f.z) / dt else 0f
-        f.z = z
-        f.pitch += ((climb * .9f).coerceIn(-.15f, .15f) - f.pitch) * min(1f, dt * 2.5f)
-        f.yaw = wobble(time * .33, p + 4f) * .36f
-        val wanted = (g.speed / g.kind.speed).coerceIn(.3f, 1.6f)
-        f.effort = if (f.effort <= 0f) wanted else f.effort + (wanted - f.effort) * min(1f, dt * 1.5f)
-        f.beat = (f.beat + dt * f.kind.beat * (.35f + .75f * f.effort) * (slow * .5f + .5f)) % TAU
-        f.flap = if (f.effort > .95f) .5f else 1.5f
+        val kind = a.kind
+        if (a.host == null) {
+            if (a.pause > 0f) {
+                a.pause -= dt
+                if (a.pause <= 0f) comeBack(a)
+            } else {
+                a.x += a.way * kind.speed * a.length * a.slowness * dt
+                if (a.x * a.way > outside(a) + .2f) a.pause = restFor(a)
+            }
+        }
+        a.beat = (a.beat + dt * kind.waveBeats * TURN * (1 + .12f * sin(time * .2 + a.wobble).toFloat())) % TURN
+        a.wing = (a.wing + dt * kind.wingBeats * TURN * (1 + .25f * sin(time * .13 + a.wobble).toFloat())) % TURN
+        a.place(time)
     }
 
-    /** Hardly anything changes place between two frames, so this is quick and makes no garbage */
-    private fun sortFarthestFirst() {
-        for (i in 1 until fish.size) {
-            val f = fish[i]
-            var j = i - 1
-            while (j >= 0 && fish[j].d < f.d) {
-                fish[j + 1] = fish[j]
-                j--
-            }
-            fish[j + 1] = f
+    /** How long an animal stays out of sight. Another whale shark follows at once if none is left in front */
+    private fun restFor(a: ReefAnimal): Float {
+        val alone =
+            a.kind == ReefKind.WHALE_SHARK &&
+                animals.none { it !== a && it.kind == a.kind && it.lane < 25f && !it.away && it.x * it.way < 0f }
+        return if (alone) .1f else a.rest * (.5f + random.nextFloat())
+    }
+
+    /** Far enough to the side that not even its tail is in the picture */
+    private fun outside(a: ReefAnimal) = max(a.z, a.depth) / WIDE + a.length * .66f + 1f
+
+    /** A new way through the tank, starting outside the picture */
+    private fun comeBack(a: ReefAnimal) {
+        a.depth = a.lane + (random.nextFloat() - .5f) * 1.4f
+        a.height = a.high + (random.nextFloat() - .5f) * if (a.high > 2.5f) 2.2f else .5f
+        a.bend = random.nextFloat()
+        a.way = if (random.nextBoolean()) 1 else -1
+        a.slant = (random.nextFloat() - .5f) * .5f
+        a.pause = 0f
+        // Its lane curves, so how far it has to be to the side depends on where it is
+        a.z = a.depth
+        repeat(6) {
+            a.x = -a.way * outside(a)
+            a.place(time)
         }
     }
 
+    private class Role(
+        val kind: ReefKind,
+        val length: Float,
+        val lane: Float,
+        val high: Float,
+        val way: Int,
+        val start: Float,
+        val slant: Float,
+        val rest: Float,
+        val slowness: Float = 1f,
+    )
+
     companion object {
-        /** Half of the picture's width, for something one step away from the glass */
-        const val HALF_W = 11.4f / 2f / 14f
-        const val HALF_H = HALF_W * 9f / 16f
+        /** How wide the picture is: at distance z you see from -z / WIDE to z / WIDE metres */
+        const val WIDE = 1.25f
 
-        /** Fish farther than this swim behind the reef */
-        const val BEHIND = 15f
+        /** How high your eyes are above the gallery floor, and where the horizon sits on the screen (-1..1) */
+        const val EYE = 2f
+        const val HORIZON = -.45f
 
-        /** Where the two clownfish live: x, height, distance */
-        private val HOMES = floatArrayOf(3.83f, 2.33f, 12.89f, 4.65f, 2.61f, 13.04f)
+        private const val TURN = 6.2831855f
 
-        /** 10 PM to 7 AM uses the night reef */
-        fun isNightHour(hour: Int) = hour >= 22 || hour < 7
+        /** True when no part of something this [size] at [x], [z] can be in the picture */
+        fun outOfSight(
+            x: Float,
+            z: Float,
+            size: Float,
+        ) = abs(x) > z / WIDE + size + .6f
 
-        /** A slow, never quite repeating drift between -1 and 1 */
-        private fun wobble(
-            t: Double,
-            p: Float,
-        ) = (sin(t * .37 + p) * .5 + sin(t * .83 + p * 2.3) * .3 + sin(t * 1.71 + p * 4.1) * .2).toFloat()
+        private val CAST =
+            listOf(
+                Role(ReefKind.WHALE_SHARK, 8.8f, 15.4f, 7.6f, -1, .50f, -.26f, 4f),
+                Role(ReefKind.WHALE_SHARK, 8.4f, 19.6f, 3.9f, -1, .16f, .14f, 7f, slowness = .72f),
+                Role(ReefKind.WHALE_SHARK, 8.2f, 34f, 7.4f, 1, -.95f, .1f, 26f),
+                Role(ReefKind.MANTA, 2.3f, 21.0f, 9.6f, 1, -.40f, -.12f, 26f),
+                Role(ReefKind.MANTA, 2.1f, 25.0f, 8.7f, 1, -.72f, -.12f, 30f),
+                Role(ReefKind.SHARK, 2.6f, 17.0f, 1.9f, 1, -.75f, -.10f, 18f),
+                Role(ReefKind.SHARK, 2.3f, 25f, 6.2f, 1, .62f, .1f, 16f),
+                Role(ReefKind.SHARK, 2.6f, 29f, 2.6f, 1, -.3f, .1f, 22f),
+                Role(ReefKind.HAMMERHEAD, 3.9f, 18.2f, 5.4f, 1, -1.5f, .12f, 20f),
+                Role(ReefKind.SAWFISH, 4.6f, 15.2f, .55f, 1, -1.9f, .02f, 46f),
+                Role(ReefKind.TURTLE, 1.35f, 12.7f, 4.4f, 1, -.62f, .06f, 14f),
+                Role(ReefKind.TURTLE, 1.2f, 16.4f, 8.8f, -1, 1.35f, -.1f, 24f),
+                Role(ReefKind.EAGLE_RAY, 1.25f, 14.6f, 3.2f, -1, 1.30f, .08f, 24f),
+                Role(ReefKind.EAGLE_RAY, 1.15f, 15.0f, 3.9f, -1, 1.44f, .08f, 24f),
+                Role(ReefKind.EAGLE_RAY, 1.2f, 15.4f, 2.9f, -1, 1.60f, .08f, 24f),
+                Role(ReefKind.COWNOSE, 1.1f, 13.4f, 1.1f, -1, .84f, .08f, 20f),
+                Role(ReefKind.COWNOSE, 1.0f, 13.7f, 1.7f, -1, .98f, .08f, 20f),
+                Role(ReefKind.COWNOSE, 1.1f, 14.0f, .8f, -1, 1.12f, .08f, 20f),
+                Role(ReefKind.GROUPER, 2.1f, 14.4f, .45f, -1, -.78f, .04f, 40f),
+                Role(ReefKind.NAPOLEON, 1.8f, 14.0f, 2.4f, 1, .50f, .05f, 22f),
+                Role(ReefKind.ANGELFISH, .46f, 11.6f, 1.75f, 1, -.86f, .02f, 16f),
+                Role(ReefKind.ANGELFISH, .42f, 11.7f, 1.95f, 1, -.90f, .02f, 16f),
+            )
+
+        /** Where the sucker fish hold on: along, up and across, in lengths of the whale shark */
+        private val SEATS = listOf(floatArrayOf(-.02f, -.115f, -.02f), floatArrayOf(.10f, -.112f, .03f), floatArrayOf(-.16f, .09f, -.02f))
+
+        /** Golden or not, size, distance, height, across (-1..1) */
+        private val JELLIES =
+            listOf(
+                floatArrayOf(0f, .30f, 12.3f, 6.6f, .56f),
+                floatArrayOf(0f, .24f, 13.0f, 7.7f, .66f),
+                floatArrayOf(0f, .20f, 12.0f, 5.7f, .70f),
+                floatArrayOf(0f, .27f, 14.4f, 6.0f, .80f),
+                floatArrayOf(0f, .17f, 12.6f, 8.3f, .50f),
+                floatArrayOf(1f, .30f, 12.8f, 7.2f, -.74f),
+                floatArrayOf(1f, .24f, 13.8f, 8.4f, -.62f),
+                floatArrayOf(1f, .20f, 12.2f, 5.9f, -.86f),
+                floatArrayOf(0f, .26f, 17f, 9.2f, .30f),
+                floatArrayOf(0f, .22f, 18f, 8.2f, .40f),
+                floatArrayOf(1f, .28f, 17.5f, 9.4f, -.40f),
+            )
+
+        private fun schools(random: Random): List<ReefSchool> {
+            fun s(
+                kind: ReefSchoolKind,
+                count: Int,
+                size: Float,
+                z: Float,
+                high: Float,
+                spreadX: Float,
+                spreadY: Float,
+                spreadZ: Float,
+                way: Int,
+                start: Float,
+                speed: Float,
+                home: Boolean = false,
+            ) = ReefSchool(kind, count, size, z, high, spreadX, spreadY, spreadZ, way, start, speed, home, random)
+            return listOf(
+                s(ReefSchoolKind.GOLDEN, 28, .50f, 12.0f, 5.3f, 1.7f, 1.6f, .9f, 1, -.42f, .22f),
+                s(ReefSchoolKind.GOLDEN, 14, .48f, 12.2f, 5.4f, 6.5f, 3.0f, 1.2f, -1, .30f, .24f),
+                s(ReefSchoolKind.SPADEFISH, 24, .48f, 12.6f, 6.9f, 2.0f, 1.0f, 1.0f, 1, -.20f, .20f),
+                s(ReefSchoolKind.CHROMIS, 30, .15f, 12.9f, 1.15f, 1.4f, .6f, .6f, -1, .72f, .05f, home = true),
+                s(ReefSchoolKind.ANTHIAS, 30, .15f, 13.0f, 1.05f, 1.35f, .55f, .6f, 1, -.70f, .05f, home = true),
+                s(ReefSchoolKind.JACK, 26, .60f, 13.1f, 3.0f, 2.6f, .8f, .8f, -1, .40f, .40f),
+                s(ReefSchoolKind.BARRACUDA, 13, 1.05f, 14.2f, 8.4f, 2.6f, .8f, .7f, 1, -.80f, .30f),
+                s(ReefSchoolKind.SNAPPER, 30, .34f, 14.6f, 1.7f, 2.1f, .55f, .7f, 1, .30f, .20f),
+                s(ReefSchoolKind.TANG, 14, .24f, 15.6f, 1.9f, 2.4f, .5f, .8f, 1, .64f, .07f, home = true),
+                s(ReefSchoolKind.SPADEFISH, 18, .46f, 17.4f, 5.8f, 9.0f, 3.6f, .8f, -1, .1f, .18f),
+                s(ReefSchoolKind.CHROMIS, 30, .19f, 18.0f, 2.0f, 2.4f, .8f, 1f, 1, -.62f, .06f, home = true),
+                s(ReefSchoolKind.ANTHIAS, 30, .19f, 18.2f, 2.2f, 2.6f, .8f, 1f, -1, .60f, .06f, home = true),
+                s(ReefSchoolKind.SPADEFISH, 30, .50f, 22.6f, 6.0f, 4.6f, 3.2f, 1.4f, 1, -.78f, .24f),
+                s(ReefSchoolKind.JACK, 30, .60f, 23.4f, 3.2f, 5.0f, 1.4f, 1.6f, 1, .20f, .46f),
+                s(ReefSchoolKind.SNAPPER, 30, .40f, 24f, 1.9f, 4f, .7f, 1.5f, 1, 0f, .22f),
+                s(ReefSchoolKind.GOLDEN, 26, .52f, 24.8f, 8.6f, 5f, 1.6f, 2f, -1, .55f, .34f),
+                s(ReefSchoolKind.BARRACUDA, 24, 1.1f, 27f, 9.6f, 5f, 1.2f, 2f, 1, -.2f, .30f),
+                s(ReefSchoolKind.JACK, 30, .6f, 31.5f, 4.8f, 12f, 3.2f, 3f, 1, .1f, .30f),
+                s(ReefSchoolKind.SPADEFISH, 30, .55f, 33f, 6.4f, 13f, 4.6f, 4f, -1, -.2f, .20f),
+            )
+        }
     }
 }

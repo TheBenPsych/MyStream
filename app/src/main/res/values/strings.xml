@@ -930,8 +930,8 @@
     </string-array>
 
     <string name="screensaver_picture">Screensaver picture</string>
-    <string name="screensaver_water_sound">Water sound</string>
-    <string name="screensaver_water_sound_summary">Quiet bubbling with the aquarium</string>
+    <string name="screensaver_music">Aquarium music</string>
+    <string name="screensaver_music_summary">Calm, quiet music with the aquarium</string>
     <string-array name="screensaver_picture_options">
         <item>Aquarium</item>
         <item>Movie and show art</item>

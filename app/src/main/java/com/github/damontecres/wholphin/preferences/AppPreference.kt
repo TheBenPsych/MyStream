@@ -1634,7 +1634,7 @@ val screensaverPreferences =
                 listOf(
                     ScreensaverPreference.Enabled,
                     ScreensaverPreference.Picture,
-                    ScreensaverPreference.WaterSound,
+                    ScreensaverPreference.Music,
                     ScreensaverPreference.StartDelay,
                     ScreensaverPreference.ShowClock,
                     ScreensaverPreference.Start,

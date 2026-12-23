@@ -30,7 +30,7 @@ object GreyedSettings {
         val saver = prefs.interfacePreferences.screensaverPreference
         return when (pref) {
             ScreensaverPreference.Picture,
-            ScreensaverPreference.WaterSound,
+            ScreensaverPreference.Music,
             ScreensaverPreference.StartDelay,
             ScreensaverPreference.ShowClock,
             ScreensaverPreference.Duration,

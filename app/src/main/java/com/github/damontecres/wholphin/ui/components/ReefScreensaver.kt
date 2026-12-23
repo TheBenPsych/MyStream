@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.components
 
+import android.media.AudioManager
 import android.media.MediaPlayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -12,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -29,12 +29,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.getSystemService
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.components.reef.ReefPainter
-import com.github.damontecres.wholphin.ui.components.reef.ReefTank
 import com.github.damontecres.wholphin.ui.components.reef.ReefView
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -43,7 +43,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.time.LocalTime
 
 /** The app fades the screensaver in over this time; the tank shows only after that */
 private const val FADE_IN_MS = 1_100L
@@ -52,79 +51,48 @@ private const val FADE_IN_MS = 1_100L
 private const val COVER_MS = 1_200
 
 /**
- * The living reef, the fish tank screensaver: a reef made in 3D, by day or (10 PM to 7 AM) by moonlight,
- * an optional small clock that moves to a new corner every few minutes, and an optional
- * quiet bubbling sound. The tank itself is drawn by [ReefView].
+ * The big aquarium, the fish tank screensaver: a giant window into deep water with whale sharks, schools
+ * of fish, a coral reef and visitors who come to look. With an optional small clock that moves to a new
+ * corner every few minutes, and optional calm music. The aquarium itself is drawn by [ReefView].
  */
 @Composable
 fun ReefScreensaver(
     showClock: Boolean,
-    waterSound: Boolean,
+    music: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val lite = remember { LiteMode.isOn(context) }
-    var night by remember { mutableStateOf(ReefTank.isNightHour(LocalTime.now().hour)) }
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var covered by remember { mutableStateOf(true) }
     val cover by animateFloatAsState(if (covered) 1f else 0f, tween(COVER_MS), label = "reef cover")
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            val now = ReefTank.isNightHour(LocalTime.now().hour)
-            if (now != night) {
-                // Fade to black, change the light, and fade back in
-                covered = true
-                delay(COVER_MS.toLong())
-                ready = false
-                night = now
-            }
-        }
-    }
     LaunchedEffect(ready) {
         if (ready) {
             delay(FADE_IN_MS)
             covered = false
         }
     }
-    if (waterSound) {
-        DisposableEffect(Unit) {
-            val player =
-                try {
-                    MediaPlayer.create(context, R.raw.aquarium_bubbles)?.apply {
-                        isLooping = true
-                        setVolume(0.35f, 0.35f)
-                        start()
-                    }
-                } catch (e: Exception) {
-                    Timber.w(e, "Could not play the water sound")
-                    null
-                }
-            onDispose { player?.release() }
-        }
-    }
+    if (music) AquariumMusic()
 
     Box(
         modifier
             .background(Color.Black),
     ) {
-        key(night) {
-            if (failed) {
-                StillReef(night) { ready = true }
-            } else {
-                AndroidView(
-                    factory = { ReefView(it, night, lite, onReady = { ready = true }, onFailed = { failed = true }) },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+        if (failed) {
+            StillReef { ready = true }
+        } else {
+            AndroidView(
+                factory = { ReefView(it, lite, onReady = { ready = true }, onFailed = { failed = true }) },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
         if (cover > 0f) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = cover)))
         }
         if (showClock) {
-            MovingClock(night)
+            MovingClock()
         }
         // The small logo squares in the corner, same as the movie-art screensaver
         BenflixMark(
@@ -137,18 +105,52 @@ fun ReefScreensaver(
     }
 }
 
-/** The reef without fish or movement, for a TV whose graphics chip can't draw the tank */
+/** Calm music, fading in. Stays silent when something else is already playing */
 @Composable
-private fun StillReef(
-    night: Boolean,
-    onReady: () -> Unit,
-) {
+private fun AquariumMusic() {
     val context = LocalContext.current
-    val picture by produceState<ImageBitmap?>(null, night) {
+    val player =
+        remember {
+            try {
+                val playing = context.getSystemService<AudioManager>()?.isMusicActive == true
+                if (playing) null else MediaPlayer.create(context, R.raw.aquarium_music)
+            } catch (e: Exception) {
+                Timber.w(e, "Could not open the aquarium music")
+                null
+            }
+        } ?: return
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    LaunchedEffect(player) {
+        try {
+            player.isLooping = true
+            player.setVolume(0f, 0f)
+            player.start()
+            for (i in 1..MUSIC_STEPS) {
+                delay(MUSIC_FADE_MS / MUSIC_STEPS)
+                val volume = MUSIC_VOLUME * i / MUSIC_STEPS
+                player.setVolume(volume, volume)
+            }
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Could not play the aquarium music")
+        }
+    }
+}
+
+private const val MUSIC_VOLUME = .6f
+private const val MUSIC_FADE_MS = 5_000L
+private const val MUSIC_STEPS = 50
+
+/** The aquarium as a picture, for a TV whose graphics chip can't draw it */
+@Composable
+private fun StillReef(onReady: () -> Unit) {
+    val context = LocalContext.current
+    val picture by produceState<ImageBitmap?>(null) {
         value =
             withContext(Dispatchers.Default) {
                 try {
-                    ReefPainter.still(context.assets, night, STILL_WIDTH).asImageBitmap()
+                    ReefPainter.still(context.assets).asImageBitmap()
                 } catch (e: Throwable) {
                     Timber.w(e, "Could not load the still reef")
                     null
@@ -161,14 +163,11 @@ private fun StillReef(
     }
 }
 
-/** A TV that can't draw the tank is an old one: 720p is enough and light on its memory */
-private const val STILL_WIDTH = 1280
-
 private val clockCorners = listOf(Alignment.TopEnd, Alignment.BottomEnd, Alignment.BottomStart, Alignment.TopCenter)
 
 /** The small clock moves to a new corner every 5 minutes so it never burns into the screen */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.MovingClock(night: Boolean) {
+private fun androidx.compose.foundation.layout.BoxScope.MovingClock() {
     val timeString by LocalClock.current.timeString
     var corner by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -180,8 +179,8 @@ private fun androidx.compose.foundation.layout.BoxScope.MovingClock(night: Boole
     Text(
         text = timeString,
         fontSize = BenflixType.rowName,
-        // Approved design: no pill, just a soft shadow; dimmer and a little blue in the night tank
-        color = if (night) Color(210, 225, 255).copy(alpha = .7f) else Color.White.copy(alpha = .9f),
+        // Approved design: no pill, just a soft shadow
+        color = Color.White.copy(alpha = .9f),
         style = LocalTextStyle.current.copy(shadow = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), 10f)),
         modifier =
             Modifier
