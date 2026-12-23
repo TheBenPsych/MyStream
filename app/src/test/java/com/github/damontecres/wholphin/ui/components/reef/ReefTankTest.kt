@@ -10,7 +10,10 @@ import kotlin.random.Random
 class ReefTankTest {
     private val frame = 1 / 30f
 
-    private fun tank(seed: Int) = ReefTank(ReefFrame.load(File("src/main/assets/reef/people.bin").inputStream()), Random(seed))
+    private val frames = ReefFrame.load(File("src/main/assets/reef/people.bin").inputStream())
+    private val moves = ReefMove.load(File("src/main/assets/reef/moves.bin").inputStream())
+
+    private fun tank(seed: Int) = ReefTank(frames, moves, Random(seed))
 
     private fun ReefTank.run(
         minutes: Int,
@@ -58,15 +61,51 @@ class ReefTankTest {
     }
 
     @Test
-    fun `a struggling TV gets smaller schools and fewer visitors but every kind stays`() {
+    fun `a slow TV gets fewer of everything but every kind still comes by`() {
+        val step = ReefStep.LITTLE
         val tank = tank(2)
-        tank.fewerFish = true
-        assertTrue(tank.schools.all { tank.shown(it) in 1 until it.count })
-        assertEquals(ReefSchoolKind.entries.toSet(), tank.schools.map { it.kind }.toSet())
-        assertEquals(ReefKind.entries.toSet(), tank.animals.map { it.kind }.toSet())
+        tank.step = step
+        val near = tank.schools.filter { tank.shown(it) > 0 }
+        assertTrue(near.all { tank.shown(it) in 1 until it.count })
+        assertEquals(ReefSchoolKind.entries.toSet(), near.map { it.kind }.toSet())
+        assertEquals(step.jellies, tank.jellies.count { tank.shown(it) })
+        val seen = HashSet<ReefKind>()
         var most = 0
-        tank.run(20) { most = maxOf(most, tank.crowd.guests.size) }
-        assertTrue("$most people", most in 5..15)
+        tank.run(20) {
+            val there = tank.animals.filter { !it.away }
+            seen += there.map { it.kind }
+            // The two big whale sharks may always come in
+            assertTrue(there.count { it.host == null } <= step.animals + 2)
+            most = maxOf(most, tank.crowd.guests.size)
+        }
+        assertEquals(ReefKind.entries.toSet(), seen)
+        assertTrue("$most people", most in 4..step.visitors + 6)
+    }
+
+    @Test
+    fun `when a TV can't keep up, visitors leave and nobody vanishes`() {
+        val tank = tank(5)
+        tank.run(4) {}
+        val before = tank.crowd.guests.toList()
+        tank.step = ReefStep.LITTLE
+        assertEquals(before, tank.crowd.guests)
+        tank.run(3) {}
+        assertTrue(tank.crowd.guests.size <= ReefStep.LITTLE.visitors + 6)
+    }
+
+    @Test
+    fun `hands stay down unless there is a reason`() {
+        val tank = tank(6)
+        var points = 0
+        tank.run(10) {
+            for (g in tank.crowd.guests) {
+                val mind = g.mind
+                val busy = g.prop != null || g.balloon || g.rider != null || g.pose != ReefPose.LOOK
+                assertTrue("${g.person} reaches for nothing", busy || mind.reaching.none { it })
+            }
+            points = maxOf(points, tank.crowd.guests.count { g -> g.mind.points.any { it } })
+        }
+        assertTrue("$points people point at once", points <= 1)
     }
 
     @Test
@@ -104,11 +143,26 @@ class ReefTankTest {
         tank.run(10) {
             for (g in tank.crowd.guests) {
                 if (!g.looking || g.walk > 0f || g.next > 4f) continue
-                val feet = minOf(g.body.place(13, 1), g.body.place(16, 1)) + g.lift
-                val hips = g.body.place(0, 1) + g.lift
+                val feet = minOf(g.body.place(ReefBody.FOOT_A, 1), g.body.place(ReefBody.FOOT_B, 1))
+                val hips = g.body.place(ReefBody.HIPS, 1)
                 assertTrue("${g.person} ${g.pose}: feet at $feet", feet > -.12f)
                 if (g.pose == ReefPose.LOOK && !g.rolls) assertTrue("feet at $feet", feet < .2f)
                 if (g.pose.sits) assertTrue("${g.person} ${g.pose}: hips at $hips", hips in 0.4f..0.75f)
+            }
+        }
+    }
+
+    @Test
+    fun `nobody jerks`() {
+        val tank = tank(8)
+        val last = HashMap<ReefGuest, FloatArray>()
+        tank.run(6) {
+            for (g in tank.crowd.guests) {
+                val hands = FloatArray(6) { g.body.place(if (it < 3) ReefBody.HAND_A else ReefBody.HAND_B, it % 3) }
+                last.put(g, hands)?.let { before ->
+                    val most = hands.indices.maxOf { abs(hands[it] - before[it]) }
+                    assertTrue("${g.person} ${g.pose}: a hand jumps $most m", most < .16f)
+                }
             }
         }
     }

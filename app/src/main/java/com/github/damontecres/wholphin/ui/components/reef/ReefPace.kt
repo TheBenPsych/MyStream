@@ -3,7 +3,12 @@ package com.github.damontecres.wholphin.ui.components.reef
 import android.content.Context
 import androidx.core.content.edit
 
-/** How much the tank asks of the TV. Each one is lighter than the one before */
+/**
+ * How much the tank asks of the TV. Each one is lighter than the one before.
+ *
+ * A slower TV first gets fewer things to draw: fewer visitors, smaller schools, and nothing far away in the
+ * water. The picture itself stays sharp. Only the last two steps make it smaller, for TVs that need even more.
+ */
 enum class ReefStep(
     /** The longest side of the picture the graphics chip draws; the TV stretches it to fill the screen */
     val longestSide: Int,
@@ -11,18 +16,29 @@ enum class ReefStep(
     val backdrop: Int,
     /** In how many turns the water and the reef are redrawn, one for every picture */
     val strips: Int,
-    /** Smaller schools and fewer visitors */
-    val fewerFish: Boolean,
+    /** Big animals in the tank at the same time. The others wait their turn, so every kind still comes by */
+    val animals: Int,
+    /** Visitors at the same time, not counting those who walk past */
+    val visitors: Int,
+    /** How many of 100 fish in a school are there */
+    val fish: Int,
+    /** Schools further away than this (metres) are left out */
+    val far: Float,
+    /** Jellyfish */
+    val jellies: Int,
+    /** Animals get their simpler shapes when they look this many times bigger than on a fast TV */
+    val rough: Float,
     /** Smooth edges around animals and people */
     val smoothEdges: Boolean,
     /** The visitors' reflection in the floor */
     val reflections: Boolean,
 ) {
-    FULL(1920, 1920, 6, fewerFish = false, smoothEdges = true, reflections = true),
-    SOFTER_WATER(1920, 1280, 6, fewerFish = false, smoothEdges = true, reflections = true),
-    SMALLER_PICTURE(1280, 1280, 6, fewerFish = false, smoothEdges = true, reflections = true),
-    FEWER_FISH(1280, 960, 8, fewerFish = true, smoothEdges = false, reflections = false),
-    SMALLEST(960, 640, 8, fewerFish = true, smoothEdges = false, reflections = false),
+    FULL(1920, 1920, 6, 22, 24, 100, 99f, 11, 1f, smoothEdges = true, reflections = true),
+    LESS_FAR(1920, 1920, 12, 16, 18, 80, 28f, 9, 1.2f, smoothEdges = true, reflections = true),
+    LESS(1920, 1600, 14, 11, 12, 65, 25f, 7, 1.5f, smoothEdges = true, reflections = false),
+    LITTLE(1920, 1280, 14, 7, 8, 50, 24f, 5, 1.7f, smoothEdges = true, reflections = false),
+    SMALLER_PICTURE(1280, 1280, 14, 6, 7, 45, 18.5f, 4, 1.7f, smoothEdges = true, reflections = false),
+    SMALLEST(960, 640, 12, 5, 6, 40, 16f, 3, 2f, smoothEdges = false, reflections = false),
     ;
 
     val lighter get() = entries.getOrNull(ordinal + 1)
@@ -66,8 +82,10 @@ class ReefPace {
 /** Remembers the step this TV needed, so the next screensaver starts smooth */
 object ReefMemory {
     private const val PREFS = "benflix_speed"
-    private const val KEY_STEP = "aquarium_step"
-    private const val KEY_DAY = "aquarium_step_day"
+
+    // Named anew when the steps changed, so every TV starts at the best one again
+    private const val KEY_STEP = "aquarium_amount"
+    private const val KEY_DAY = "aquarium_amount_day"
     private const val DAY_MS = 24 * 60 * 60 * 1000L
 
     /** After this many days one better step gets another try, in case the TV was only busy that night */
@@ -93,14 +111,14 @@ object ReefMemory {
         }
     }
 
-    /** Slow TVs (Lite mode) never start above [ReefStep.FEWER_FISH] */
+    /** Slow TVs (Lite mode) never start above [ReefStep.LESS] */
     internal fun start(
         saved: Int,
         daysAgo: Long,
         lite: Boolean,
     ): ReefStep {
         val again = if (daysAgo in 0 until TRY_AGAIN_DAYS) saved else saved - 1
-        val lowest = if (lite) ReefStep.FEWER_FISH.ordinal else 0
+        val lowest = if (lite) ReefStep.LESS.ordinal else 0
         return ReefStep.entries[again.coerceIn(lowest, ReefStep.entries.lastIndex)]
     }
 }

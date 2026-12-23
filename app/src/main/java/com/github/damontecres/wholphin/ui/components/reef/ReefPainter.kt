@@ -92,7 +92,7 @@ class ReefPainter(
     private lateinit var schoolSkins: IntArray
     private lateinit var backdrop: ReefBackdrop
     private lateinit var quad: ReefMesh
-    private lateinit var jellyShape: ReefMesh
+    private lateinit var jellyShapes: Array<ReefMesh>
     private lateinit var dots: ReefMesh
     private var dotCount = 0
     private var net = 0
@@ -126,7 +126,7 @@ class ReefPainter(
         props = Array(ReefProp.entries.size) { meshes.next(ReefLayout.PERSON) }
         quad =
             ReefMesh.plain(floatArrayOf(-1f, -1f, 0f, 0f, 1f, -1f, 0f, 0f, -1f, 1f, 0f, 0f, 1f, 1f, 0f, 0f), intArrayOf(0, 1, 2, 2, 1, 3))
-        jellyShape = jellyShape()
+        jellyShapes = arrayOf(jellyShape(1), jellyShape(2))
         dots = dots()
 
         net = pictures.picture("light", repeats = true)
@@ -141,7 +141,7 @@ class ReefPainter(
     /** From the next picture on, ask no more of the TV than this step does */
     fun use(step: ReefStep) {
         this.step = step
-        tank.fewerFish = step.fewerFish
+        tank.step = step
     }
 
     /**
@@ -216,7 +216,7 @@ class ReefPainter(
         backdrop.show()
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        jellies()
+        jellies(width)
         dots(width)
     }
 
@@ -320,7 +320,7 @@ class ReefPainter(
         ReefPictures.bind(2, shapes[k.ordinal])
         // Only the side you can see. A fish that swims the other way is a mirror image
         GLES20.glFrontFace(if (a.way > 0) FACES_RIGHT else FACES_LEFT)
-        animals[k.ordinal][if (looks(a.length, a.z, width) > FINE_ANIMAL) 0 else 1].draw()
+        animals[k.ordinal][if (looks(a.length, a.z, width) > FINE_ANIMAL * step.rough) 0 else 1].draw()
     }
 
     private fun schools(
@@ -332,7 +332,8 @@ class ReefPainter(
             var begun = false
             for (i in tank.schools.indices) {
                 val s = tank.schools[i]
-                if (ReefTank.outOfSight(s.x, s.z, s.reach)) continue
+                val count = tank.shown(s)
+                if (count == 0 || ReefTank.outOfSight(s.x, s.z, s.reach)) continue
                 val hide = behindReef(s.z, s.y - s.low, s.z)
                 if ((hide != null) != (behind == 1)) continue
                 if (!begun) {
@@ -344,7 +345,7 @@ class ReefPainter(
                 p.four("uMove", s.moves, ReefSchool.MOST)
                 ReefPictures.bind(0, schoolSkins[s.kind.ordinal])
                 GLES20.glFrontFace(if (s.way > 0) FACES_RIGHT else FACES_LEFT)
-                val size = looks(s.size, s.z, width)
+                val size = looks(s.size, s.z, width) / step.rough
                 val shape =
                     if (size > FINE_SCHOOL) {
                         0
@@ -353,19 +354,19 @@ class ReefPainter(
                     } else {
                         2
                     }
-                schools[s.kind.ordinal][shape].draw(tank.shown(s))
+                schools[s.kind.ordinal][shape].draw(count)
             }
         }
         GLES20.glFrontFace(GLES20.GL_CCW)
     }
 
-    private fun jellies() {
+    private fun jellies(width: Int) {
         jelly.use()
         jelly.four("uCam", camera.cam)
         jelly.set("uT", camera.clock)
         for (i in tank.jellies.indices) {
             val j = tank.jellies[i]
-            if (ReefTank.outOfSight(j.x, j.z, j.size * 2)) continue
+            if (!tank.shown(j) || ReefTank.outOfSight(j.x, j.z, j.size * 2)) continue
             jelly.set("uAt", j.x, j.y, j.z, j.beat)
             jelly.set("uTilt", j.tilt)
             jelly.set("uGolden", if (j.golden) 1f else 0f)
@@ -378,7 +379,7 @@ class ReefPainter(
                 jelly.set("uBody", .62f, .80f, 1f)
                 jelly.set("uGlow", 1f, .66f, .92f)
             }
-            jellyShape.draw()
+            jellyShapes[if (looks(j.size, j.z, width) > FINE_JELLY * step.rough) 0 else 1].draw()
         }
     }
 
@@ -421,7 +422,7 @@ class ReefPainter(
     ) {
         val sy = sin(g.yaw)
         val cy = cos(g.yaw)
-        body(g, g.x, g.lift, g.z, g.yaw)
+        body(g, g.x, 0f, g.z, g.yaw)
         when (g.prop) {
             ReefProp.STROLLER -> {
                 prop(ReefProp.STROLLER, g.x + sy * .52f, 0f, g.z + cy * .52f, g.yaw, 1.08f)
@@ -444,10 +445,11 @@ class ReefPainter(
             val turned = .1f * sin(g.clock * .4f)
             prop(ReefProp.BALLOON, hand(g, ReefBody.HAND_B, 0), hand(g, ReefBody.HAND_B, 1), hand(g, ReefBody.HAND_B, 2), turned, 1f, tip)
         }
-        if (g.pose.holdsPhone && g.looking) phone(g, cy, flipped)
+        // It comes out of the pocket while the hands go up
+        if (g.pose.holdsPhone && g.looking && g.mind.acting > .75f) phone(g, cy, flipped)
         g.rider?.let {
             val back = g.body.rest(ReefBody.NECK, 2) - .085f
-            val high = g.body.rest(ReefBody.NECK, 1) * g.tall + .075f - it.body.rest(0, 1) * it.tall + g.lift
+            val high = g.body.rest(ReefBody.NECK, 1) * g.tall + .075f - it.body.rest(0, 1) * it.tall
             body(it, g.x + sy * back, high, g.z + cy * back, g.yaw)
         }
     }
@@ -478,7 +480,7 @@ class ReefPainter(
         joint: Int,
         axis: Int,
     ): Float {
-        if (axis == 1) return g.body.place(joint, 1) + g.lift
+        if (axis == 1) return g.body.place(joint, 1)
         val x = g.body.place(joint, 0)
         val z = g.body.place(joint, 2)
         return if (axis == 0) g.x + x * cos(g.yaw) + z * sin(g.yaw) else g.z - x * sin(g.yaw) + z * cos(g.yaw)
@@ -517,10 +519,11 @@ class ReefPainter(
     }
 
     companion object {
-        /** Animals and school fish that look smaller than this many dots get their rougher shapes */
+        /** Animals, school fish and jellyfish that look smaller than this many dots get their rougher shapes */
         private const val FINE_ANIMAL = 200f
         private const val FINE_SCHOOL = 40f
         private const val ROUGH_SCHOOL = 22f
+        private const val FINE_JELLY = 24f
 
         private const val TRIAL_WARM = 6
         private const val TRIAL = 6
@@ -533,7 +536,7 @@ class ReefPainter(
         private val BEHIND_FAR = floatArrayOf(0f, 0f, 1f)
 
         /** Every jellyfish is this one shape; the shader gives it its form. Part, angle, along, across */
-        private fun jellyShape(): ReefMesh {
+        private fun jellyShape(rough: Int): ReefMesh {
             val corners = ArrayList<Float>()
             val order = ArrayList<Int>()
 
@@ -552,10 +555,10 @@ class ReefPainter(
                 }
             }
             val round = 6.2831855f
-            repeat(24) { n -> grid(9, 1) { u, v -> floatArrayOf(3f, (n + .5f) / 24 * round, u, v * 2 - 1) } }
-            repeat(6) { n -> grid(22, 2) { u, v -> floatArrayOf(2f, n / 6f * round + .3f, u, v * 2 - 1) } }
-            grid(32, 4) { u, v -> floatArrayOf(1f, u * round, v, 0f) }
-            grid(48, 9) { u, v -> floatArrayOf(0f, u * round, v, 0f) }
+            repeat(24 / rough) { n -> grid(9, 1) { u, v -> floatArrayOf(3f, (n + .5f) * rough / 24 * round, u, v * 2 - 1) } }
+            repeat(6) { n -> grid(22 / rough, 2) { u, v -> floatArrayOf(2f, n / 6f * round + .3f, u, v * 2 - 1) } }
+            grid(32 / rough, 4) { u, v -> floatArrayOf(1f, u * round, v, 0f) }
+            grid(48 / rough, 9 / rough) { u, v -> floatArrayOf(0f, u * round, v, 0f) }
             return ReefMesh.plain(corners.toFloatArray(), order.toIntArray())
         }
 
