@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.setup
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +96,7 @@ fun AvatarPickerDialog(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TvPictures(
     current: ProfilePicture?,
@@ -307,6 +309,7 @@ private val groups = ProfilePicture.entries.groupBy { it.group }
 private val PREVIEW = 216.dp
 
 /** Moves a row along so the picture after the lit one always shows too */
+@OptIn(ExperimentalFoundationApi::class)
 private object KeepNextInView : BringIntoViewSpec {
     override fun calculateScrollDistance(
         offset: Float,
