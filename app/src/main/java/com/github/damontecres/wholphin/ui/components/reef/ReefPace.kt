@@ -34,11 +34,11 @@ enum class ReefStep(
     val reflections: Boolean,
 ) {
     FULL(1920, 1920, 6, 22, 24, 100, 99f, 11, 1f, smoothEdges = true, reflections = true),
-    LESS_FAR(1920, 1920, 12, 16, 18, 80, 28f, 9, 1.2f, smoothEdges = true, reflections = true),
-    LESS(1920, 1600, 14, 11, 12, 65, 25f, 7, 1.5f, smoothEdges = true, reflections = false),
-    LITTLE(1920, 1280, 14, 7, 8, 50, 24f, 5, 1.7f, smoothEdges = true, reflections = false),
-    SMALLER_PICTURE(1280, 1280, 14, 6, 7, 45, 18.5f, 4, 1.7f, smoothEdges = true, reflections = false),
-    SMALLEST(960, 640, 12, 5, 6, 40, 16f, 3, 2f, smoothEdges = false, reflections = false),
+    LESS_FAR(1920, 1920, 12, 17, 18, 80, 28f, 9, 1.2f, smoothEdges = true, reflections = true),
+    LESS(1920, 1600, 14, 13, 12, 65, 25f, 7, 1.5f, smoothEdges = true, reflections = false),
+    LITTLE(1920, 1280, 14, 9, 8, 50, 24f, 5, 1.7f, smoothEdges = true, reflections = false),
+    SMALLER_PICTURE(1280, 1280, 14, 8, 7, 45, 18.5f, 4, 1.7f, smoothEdges = true, reflections = false),
+    SMALLEST(960, 640, 12, 6, 6, 40, 16f, 3, 2f, smoothEdges = false, reflections = false),
     ;
 
     val lighter get() = entries.getOrNull(ordinal + 1)
