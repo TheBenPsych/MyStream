@@ -6,14 +6,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 
 /*
@@ -28,6 +30,8 @@ import com.github.damontecres.wholphin.ui.theme.Glowfin
  */
 @Composable
 fun NightSea(modifier: Modifier = Modifier) {
+    // The fin on the horizon is the logo itself, so the two always match
+    val fin = painterResource(R.drawable.glowfin_mark)
     Box(
         modifier
             // Own layer: the picture is drawn once and reused while the profiles above it change
@@ -72,17 +76,17 @@ fun NightSea(modifier: Modifier = Modifier) {
                 val starDots = STARS.map { (x, y, r) -> Triple(Offset(x * w, y * (horizon * .88f)), r, .3f + r * .15f) }
                 val dotScale = (minOf(w, h) / 720f).coerceAtLeast(1f)
 
-                // The fin: the logo's own shape (a 100 x 100 box, waterline at 64)
-                val finW = w * (if (wide) 0.09f else 0.20f)
-                val unit = finW / FIN_BOX_W
-                val finLeft = w - w * (if (wide) 0.08f else 0.10f) - finW
-                val fin = finPath()
+                // The fin: the logo's picture is a square, and the water crosses it near its bottom edge
+                val finW = w * (if (wide) 0.065f else 0.15f)
+                val finLeft = w - w * (if (wide) 0.09f else 0.12f) - finW
+                val aboveWater = finW * FIN_WATERLINE
+                val finSize = Size(finW, finW)
                 val finGlow =
                     Brush.radialGradient(
                         0f to Glowfin.Blue.copy(alpha = .35f),
                         1f to Color.Transparent,
                         center = Offset(finLeft + finW / 2, horizon),
-                        radius = finW * .55f,
+                        radius = finW * .8f,
                     )
                 val reflectionFade =
                     Brush.verticalGradient(
@@ -90,7 +94,7 @@ fun NightSea(modifier: Modifier = Modifier) {
                         0.45f to Color.White.copy(alpha = .30f),
                         1f to Color.Transparent,
                         startY = horizon,
-                        endY = horizon + 44f * unit,
+                        endY = horizon + finW * .7f,
                     )
                 val layerPaint = Paint()
 
@@ -117,24 +121,24 @@ fun NightSea(modifier: Modifier = Modifier) {
                         )
                     }
                     // Mirror image: the fin flipped (a little shorter) and faded out going down
-                    val area = Rect(finLeft - finW, horizon, finLeft + finW * 2, horizon + 50f * unit)
+                    val area = Rect(finLeft - finW, horizon, finLeft + finW * 2, horizon + finW * .8f)
                     drawContext.canvas.saveLayer(area, layerPaint)
                     withTransform({
                         translate(finLeft, horizon)
-                        scale(unit, -unit * .85f, pivot = Offset.Zero)
-                        translate(0f, -FIN_WATERLINE)
+                        scale(1f, -.85f, pivot = Offset.Zero)
+                        translate(0f, -aboveWater)
+                        clipRect(0f, 0f, finW, aboveWater)
                     }) {
-                        drawPath(fin, finBrushLocal())
+                        with(fin) { draw(finSize) }
                     }
                     drawRect(reflectionFade, topLeft = area.topLeft, size = area.size, blendMode = BlendMode.DstIn)
                     drawContext.canvas.restore()
                     // The fin itself
                     withTransform({
-                        translate(finLeft, horizon)
-                        scale(unit, unit, pivot = Offset.Zero)
-                        translate(0f, -FIN_WATERLINE)
+                        translate(finLeft, horizon - aboveWater)
+                        clipRect(0f, 0f, finW, aboveWater)
                     }) {
-                        drawPath(fin, finBrushLocal())
+                        with(fin) { draw(finSize) }
                     }
                 }
             },
@@ -150,27 +154,8 @@ private inline fun DrawScope.squashed(
     withTransform({ scale(1f, amount, pivot = Offset(size.width / 2, y)) }) { block() }
 }
 
-/** The logo's violet > blue > aqua, in the fin's own 100 x 100 box */
-private fun finBrushLocal(): Brush =
-    Brush.linearGradient(
-        0f to Glowfin.Violet,
-        0.6f to Glowfin.Blue,
-        1f to Glowfin.Aqua,
-        start = Offset(17f, 64f),
-        end = Offset(81f, 13f),
-    )
-
-/** The Glowfin fin (same curve as the logo): M17 64 C29 45 46 24 79 13 C72 31 70 48 81 64 Z */
-private fun finPath(): Path =
-    Path().apply {
-        moveTo(17f, 64f)
-        cubicTo(29f, 45f, 46f, 24f, 79f, 13f)
-        cubicTo(72f, 31f, 70f, 48f, 81f, 64f)
-        close()
-    }
-
-private const val FIN_BOX_W = 100f
-private const val FIN_WATERLINE = 64f
+/** How far down the logo's picture the water sits, as a part of its height */
+private const val FIN_WATERLINE = 0.94f
 
 private val SKY_TOP get() = Glowfin.Ink
 private val SKY_MID = Color(0xFF10132A)

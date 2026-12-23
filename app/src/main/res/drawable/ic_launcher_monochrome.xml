@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Made by tools/brand/calm-logo.js (calm Glowfin logo, batch 3b). Don't edit by hand. -->
+<!-- Made by tools/brand/glowfin-logo.js (the "Light trails" logo). Don't edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M35.436,62.586 C42.398,51.564 52.26,39.381 71.403,33 C67.343,43.442 66.182,53.304 72.564,62.586 Z" />
-    <path android:fillColor="#BFFFFFFF" android:pathData="M36.596,65.486 H71.404 A1.16,1.16 0 0 1 71.404,67.807 H36.596 A1.16,1.16 0 0 1 36.596,65.486 Z" />
-    <path android:fillColor="#80FFFFFF" android:pathData="M41.063,69.547 H68.097 A0.986,0.986 0 0 1 68.097,71.519 H41.063 A0.986,0.986 0 0 1 41.063,69.547 Z" />
-    <path android:fillColor="#4DFFFFFF" android:pathData="M46.168,73.26 H64.152 A0.87,0.87 0 0 1 64.152,75 H46.168 A0.87,0.87 0 0 1 46.168,73.26 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,72.59 C45.691,72.195 58.442,70.237 71.996,67.417 C72.396,69.112 72.873,70.852 73.43,72.639 C60.105,74.88 46.753,74.738 33,72.59 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,72.59 C44.528,68.852 56.695,64.05 70.714,60.199 C70.911,61.9 71.191,63.645 71.559,65.44 C57.901,68.524 45.339,71.265 33,72.59 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,72.59 C43.654,65.484 55.534,57.746 70.38,52.771 C70.329,54.53 70.373,56.333 70.519,58.188 C56.318,62.346 44.261,67.938 33,72.59 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,72.59 C43.03,61.827 54.973,50.86 71.288,44.862 C70.905,46.746 70.635,48.674 70.489,50.656 C55.317,55.933 43.458,64.519 33,72.59 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,72.59 C42.536,56.242 55.209,40.343 75,33.739 C73.67,36.61 72.595,39.536 71.817,42.567 C54.932,48.79 42.898,60.729 33,72.59 Z" />
 </vector>

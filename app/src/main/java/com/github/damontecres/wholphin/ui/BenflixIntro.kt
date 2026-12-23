@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.ui.components.BenflixWordLogo
@@ -154,7 +155,8 @@ fun BenflixIntro(
                 ),
         )
         BenflixWordLogo(
-            height = INTRO_LOGO_HEIGHT.dp,
+            // A little smaller on a narrow phone, so the word (and the kids pill) always fits
+            height = if (LocalConfiguration.current.screenWidthDp < 480) INTRO_LOGO_HEIGHT_PHONE.dp else INTRO_LOGO_HEIGHT.dp,
             markModifier = Modifier.onGloballyPositioned { if (glide.floatValue == 0f) markRect = it.boundsInWindow() },
             modifier =
                 Modifier
@@ -210,6 +212,7 @@ private const val SETTLED_FRAMES = 3
 
 /** How big the logo is in the middle of the screen */
 private const val INTRO_LOGO_HEIGHT = 56
+private const val INTRO_LOGO_HEIGHT_PHONE = 44
 
 private const val FADE_MS = 300f
 private const val HOLD_MS = 700f

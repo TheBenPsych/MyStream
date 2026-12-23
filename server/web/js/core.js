@@ -114,9 +114,9 @@ const DOORS = {
   books: { key: "books", name: "Books", desc: "Read and listen", color: "#7AA7FF", icon: "book" },
 };
 B.DOORS = DOORS;
-// One logo (polish round 4 L1, Ben 2026-12-15): the crisp fin on its three water lines at every size, the side
-// menu included (no "fin alone" picture any more); the word in Quicksand
-B.logo = () => `<span class="logo"><img class="fin" src="web/img/glowfin-mark.svg" alt=""><span class="lw">Glow<b>fin</b></span><span class="kt">kids</span></span>`;
+// One logo (polish round 4 L1, Ben 2026-12-15) at every size, the side menu included: "Light trails" (Ben
+// 2026-12-23), five streaks of light that sweep into a fin, and the word in Sora
+B.logo = () => `<span class="logo"><img class="fin" src="web/img/glowfin-mark.svg" alt=""><span class="lw">Glowfin</span><span class="kt">kids</span></span>`;
 
 // ---------- profiles (people signed in on this browser) ----------
 // Each person keeps their own Jellyfin sign-in, like profiles on the TV.

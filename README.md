@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/logo.png" alt="Glowfin: a glowing fin over calm water, next to the word Glowfin" width="70%"/>
+  <img src="docs/readme/logo.png" alt="Glowfin: five streaks of light that sweep up into a fin, next to the word Glowfin" width="70%"/>
 </p>
 
 <p align="center">

@@ -12,7 +12,7 @@ const size = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Mat
 let items = [];
 let leave = null;
 
-const top = (where) => `<div class="top"><img src="glowfin-mark.svg" alt=""><span class="name">Glow<b>fin</b></span><span class="where">${esc(where)}</span>
+const top = (where) => `<div class="top"><img src="glowfin-mark.svg" alt=""><span class="name">Glowfin</span><span class="where">${esc(where)}</span>
   <span class="right"><button class="btn" id="oAgain">Try Tower again</button></span></div>`;
 function wireTop() { const b = $("#oAgain"); if (b) b.onclick = () => { b.disabled = true; b.textContent = "Trying"; G.reload(); }; }
 
