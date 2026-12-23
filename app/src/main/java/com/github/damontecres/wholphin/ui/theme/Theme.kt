@@ -96,11 +96,6 @@ val BenflixRed: Color
     @ReadOnlyComposable
     get() = LocalBenflixAccent.current
 
-/** Glowfin: each profile colour is one of the 8 sea-friend picture colours (its main end) */
-fun BenflixAccent.toColor(): Color =
-    com.github.damontecres.wholphin.ui.setup.SeaColours[themeIndex()]
-        .first
-
 /** A theme's colours for the TV library's own pieces (Blue-purple keeps the built-in set untouched) */
 private fun ColorScheme.withLook(l: ThemeLook): ColorScheme =
     copy(

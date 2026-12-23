@@ -3578,7 +3578,7 @@ private fun RequestRow(
                 )
                 val whenAsked = remember(entry.request.createdAt) { ago(entry.request.createdAt) }
                 if (canAnswer && showWho) {
-                    // Glowfin R1 Waiting for you: who asked, with their sea friend
+                    // Glowfin R1 Waiting for you: who asked, with their picture
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WhoAskedFace(entry.who, 26.dp)
                         Text(

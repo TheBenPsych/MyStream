@@ -78,9 +78,8 @@ import com.github.damontecres.wholphin.ui.games.table.PlayingCard
 import com.github.damontecres.wholphin.ui.games.table.cardFromCode
 import com.github.damontecres.wholphin.ui.games.table.onTap
 import com.github.damontecres.wholphin.ui.games.tvPictureHeight
-import com.github.damontecres.wholphin.ui.setup.SeaColours
-import com.github.damontecres.wholphin.ui.setup.SeaFriend
-import com.github.damontecres.wholphin.ui.setup.SeaFriendImage
+import com.github.damontecres.wholphin.ui.setup.ProfilePicture
+import com.github.damontecres.wholphin.ui.setup.ProfilePictureImage
 import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixRed
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -93,7 +92,7 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
 
 /**
- * Glowfin G1 party lobby: one card per player with a sea friend (picked from their name, so it stays the same
+ * Glowfin G1 party lobby: one card per player with a picture (picked from their name, so it stays the same
  * each time), then dashed open spots up to 4 on TV (2 on phones), so you can see room for more.
  */
 @Composable
@@ -143,9 +142,8 @@ private fun LobbyCards(
                 ) {
                     if (name != null) {
                         val pick = name.lowercase().hashCode().let { if (it < 0) -it else it }
-                        SeaFriendImage(
-                            friend = SeaFriend.entries[pick % SeaFriend.entries.size],
-                            colour = (pick / 7) % SeaColours.size,
+                        ProfilePictureImage(
+                            picture = ProfilePicture.entries[pick % ProfilePicture.entries.size],
                             contentDescription = null,
                             modifier = Modifier.size(if (isTv) 64.dp else 40.dp).clip(CircleShape),
                         )
@@ -234,7 +232,7 @@ private fun Lobby(
             color = Color.White,
         )
     }
-    // Glowfin G1: a card per player with their sea friend, and open spots still to fill
+    // Glowfin G1: a card per player with their picture, and open spots still to fill
     Text(
         "PLAYERS (${ui.players.size}) · ${ui.kind.minPlayers} TO 8",
         fontSize = 14.sp,
