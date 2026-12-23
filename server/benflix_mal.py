@@ -355,6 +355,17 @@ def official(path, timeout=20):
     m = re.fullmatch(r"seasons/(\d{4})/(winter|spring|summer|fall)", base)
     if m:
         return many("anime", f"anime/season/{m.group(1)}/{m.group(2)}?sort=anime_num_list_users")
+    if base == "anime" and not q.get("q") and q.get("start_date") and (q.get("type") or "").lower() == "movie":
+        # Movies from the past year, most members first (Ben 2026-12-23, Top 10 not out yet): the last four seasons' movies
+        y, s = _season_now()
+        rows, names = [], ("winter", "spring", "summer", "fall")
+        for back in range(4):
+            i = names.index(s) - back
+            got = many("anime", f"anime/season/{y + i // 4}/{names[i % 4]}?sort=anime_num_list_users", per=100, keep=lambda x: x.get("type") == "Movie")
+            rows += got["data"]
+        rows = list({x["mal_id"]: x for x in rows}.values())
+        rows.sort(key=lambda x: -(x.get("members") or 0))
+        return {"data": rows[:size], "pagination": {"has_next_page": False}}
     if base == "anime" and not q.get("q") and q.get("order_by") == "members":
         # Jikan's "most popular finished TV shows": the official popularity list, finished TV kept (100 a page)
         want_type = (q.get("type") or "").lower()

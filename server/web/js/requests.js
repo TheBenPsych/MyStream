@@ -123,17 +123,55 @@ const isAnime = (r) => (r.genreIds || []).includes(16) && (r.originalLanguage ==
 // Glowfin new look (Ben 2026-11-22): where a title is at, as a coloured tag at the top and a small dot on its cover.
 // k: nyet (not on Glowfin yet), wait (asked, waiting for Ben), way (on its way), out (not out yet), bad (missing
 // episodes), here (on Glowfin). Nobody asked = no dot.
+// Top 10 out now / Top 10 not out yet (Ben 2026-12-23): "If it is in Cinemas I think we count that as not out yet. I
+// only want to go by official digital and physical copy releases". A movie is out on its first listed digital (4) or disc
+// (5) day, never by a guess from its cinema day (same rule as the app's HomeRelease.kt and Tower). The days are kept in
+// this browser: a month for a movie that's out, a day for one that isn't.
+const dayAgo = (n) => { const d = new Date(Date.now() - n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const HOMES_KEY = "bf-rq-homedays";
+let homes = {};
+try { homes = JSON.parse(localStorage.getItem(HOMES_KEY) || "{}") || {}; } catch (e) { homes = {}; }
+const homesSave = () => {
+  try {
+    Object.keys(homes).forEach((k) => { if (Date.now() - homes[k].t > 60 * 864e5) delete homes[k]; });
+    localStorage.setItem(HOMES_KEY, JSON.stringify(homes));
+  } catch (e) { /* private window: looked up again next time */ }
+};
+B.homeOut = (d) => (((d && d.releases) || {}).results || []).flatMap((x) => x.release_dates || []).filter((x) => [4, 5].includes(+x.type)).map((x) => String(x.release_date || "").slice(0, 10)).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)).sort()[0] || "";
+const homeFresh = (id) => { const h = homes[id]; return !!h && Date.now() - h.t < (h.d && h.d <= dayAgo(0) ? 30 : 1) * 864e5; };
+// Looks up the movies that need it, six at a time (one that doesn't answer keeps last time's day)
+const homeDays = async (list) => {
+  const todo = list.filter((r) => r.mediaType === "movie" && !homeFresh(r.id));
+  if (!todo.length) return;
+  await fewAtATime(todo.map((r) => async () => { const d = await seerr("/movie/" + r.id).catch(() => null); if (d) homes[r.id] = { d: B.homeOut(d), t: Date.now() }; }), 6);
+  homesSave();
+};
+// "out", "later", or "" (not looked up, or no dates anywhere: in neither Top 10)
+const outState = (r) => {
+  const today = dayAgo(0), d = (r.releaseDate || r.firstAirDate || "").slice(0, 10), h = homes[r.id];
+  if (r.mediaType !== "movie") return !d ? "" : d > today ? "later" : "out";
+  if (h && h.d) return h.d > today ? "later" : "out";
+  return !d ? "" : d > today ? "later" : d < dayAgo(365) ? "" : h ? "later" : "";
+};
+// Why it can't be had yet: { w: words, day: true when that's the day Glowfin can get it }, or null
+const outWait = (r) => {
+  const today = dayAgo(0), d = (r.releaseDate || r.firstAirDate || "").slice(0, 10), h = r.mediaType === "movie" && homes[r.id];
+  const say = (x) => new Date(x + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: Date.parse(x) - Date.now() < 300 * 864e5 ? undefined : "numeric" });
+  if (!h) return d > today ? { w: "Out " + say(d), day: true } : null;
+  if (outState(r) !== "later") return null;
+  if (h.d) return { w: "Out " + say(h.d), day: true };
+  return { w: d > today ? "Cinemas " + say(d) : d < dayAgo(120) ? "No date yet" : "In cinemas" };
+};
 B.rqStatus = (r) => {
   const st = r.mediaInfo ? r.mediaInfo.status : 1;
-  const d = r.releaseDate || r.firstAirDate || "", today = new Date().toISOString().slice(0, 10);
-  const out = d && d.slice(0, 10) > today ? new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: Date.parse(d.slice(0, 10)) - Date.now() < 300 * 864e5 ? undefined : "numeric" }) : "";
+  const wait = outWait(r);
   if (r._missing) return { k: "bad", w: "Missing episodes", dot: true };
   if (r._newSeason && st !== 2 && st !== 3) return { k: "nyet", w: r._newSeason, dot: false };
   if (st === 5 || (st !== 2 && st !== 3 && libTmdb.has(r.mediaType + ":" + r.id))) return { k: "here", w: "On Glowfin", dot: true };
   if (st === 4) return { k: "bad", w: r.mediaType === "tv" ? "Missing episodes" : "Partly on Glowfin", dot: true };
   if (st === 2 || (st === 1 && (r.mediaInfo && (r.mediaInfo.requests || []).length))) return { k: "wait", w: B.me && B.me.admin ? "Waiting for you" : "Waiting for Ben", dot: true };
-  if (st === 3) return out ? { k: "out", w: `Out ${out} · Glowfin gets it then`, dot: true } : { k: "way", w: "On its way", dot: true };
-  if (out) return { k: "out", w: "Out " + out, dot: false };
+  if (st === 3) return wait && wait.day ? { k: "out", w: `${wait.w} · Glowfin gets it then`, dot: true } : { k: "way", w: "On its way", dot: true };
+  if (wait) return { k: "out", w: wait.w, dot: false };
   return { k: "nyet", w: "Not on Glowfin yet", dot: false };
 };
 // Ben 2026-12-08 ("the dots are still confusing", approved words-not-dots page): a cover carries a short word
@@ -663,7 +701,7 @@ B.route(/^\/requests/, async (m, nav) => {
     const groups = tab === "anime"
       ? [pg("/discover/tv/genre/16", [1, 2, 3, 4]), pg("/discover/movies/genre/16", [1, 2, 3]), pg("/discover/tv/genre/16", [5, 6, 7])]
       : genre
-        ? [pg(`/discover/${kindPath}/genre/${genre[1]}`, [1, 2, 3, 4])]
+        ? [pg(`/discover/${kindPath}/genre/${genre[1]}`, [1, 2, 3, 4]), pg(`/discover/${kindPath}/upcoming`, [1, 2, 3])]
         : [pg(`/discover/${kindPath}`, [1, 2, 3, 4, 5, 6]), pg(`/discover/${kindPath}/upcoming`, [1, 2, 3])];
     const got = await Promise.all(groups.map((g) => Promise.all(g)).concat([B.libTmdb()]));
     if (!B.alive(nav)) return;
@@ -680,34 +718,68 @@ B.route(/^\/requests/, async (m, nav) => {
       const notOwned = top.filter((x) => !onBenflix(x));
       walls = [wallOf("top", "Top 10 anime", notOwned.slice(0, 10), true), wallOf("popular", "Popular", top.filter((x) => !notOwned.slice(0, 10).includes(x)).concat(all(2, "tv"))),
         wallOf("movies", "Anime movies", all(1, "movie"))];
-    } else if (genre) {
-      // (it used to stop at the Top 10: the rest of the genre goes in a second row)
-      const inGenre = all(0), gTop = inGenre.filter((x) => !onBenflix(x)).slice(0, 10);
-      walls = [wallOf("top", "Top 10 in " + genre[0], gTop, true), wallOf("more", "More " + genre[0], inGenre.filter((x) => !gTop.includes(x)))];
     } else {
-      const trend = all(0);
-      const top = trend.filter((x) => !onBenflix(x)).slice(0, 10);
-      walls = [wallOf("top", "Top 10 to ask for this week", top, true), wallOf("soon", "Coming soon", all(1)),
-        wallOf("trending", "Trending", trend.filter((x) => !top.includes(x)))];
+      // Ben 2026-12-23: two Top 10s first, what's out now that Glowfin doesn't have and what's trending but not out yet
+      // (topped up from Coming soon). The rows under them leave out what they show.
+      const trend = all(0), soon = all(1).filter((x) => !genre || (x.genreIds || []).includes(genre[1]));
+      const { out, later } = await topTens(trend.filter((x) => !onBenflix(x)), soon.filter((x) => !onBenflix(x)));
+      if (!B.alive(nav)) return;
+      const rest = (l) => l.filter((x) => !out.includes(x) && !later.includes(x)), of = genre ? " in " + genre[0] : "";
+      walls = [wallOf("top", "Top 10 out now" + of, out, true), wallOf("later", "Top 10 not out yet" + of, later, true)]
+        .concat(genre ? [wallOf("more", "More " + genre[0], rest(trend))] : [wallOf("soon", "Coming soon", rest(soon)), wallOf("trending", "Trending", rest(trend))]);
     }
     walls = walls.filter((w) => w.items.length || w.owned.length);
     drawWall();
     checkMissing(nav);
-    // Shows: "New seasons for shows you watch" goes first once it's worked out (not inside one genre)
+    if (tab === "movies") labelLater(nav);
+    // Shows: "New seasons for shows you watch" goes under the two Top 10s once it's worked out (not inside one genre)
     if (tab === "shows" && !genre) {
       B.newSeasons().then((items) => {
         if (!items.length || !B.alive(nav) || genre || walls.some((w) => w.id === "newseasons")) return;
-        walls.unshift({ id: "newseasons", title: "New seasons for shows you watch", ranked: false, items, owned: [] });
+        walls.splice(walls.filter((w) => w.ranked).length, 0, { id: "newseasons", title: "New seasons for shows you watch", ranked: false, items, owned: [] });
         drawWall();
       }).catch(() => {});
     }
-    // "Finish your sets" joins after the Top 10 once it's worked out (Movies only, not inside one genre)
+    // "Finish your sets" joins after Trending once it's worked out (Movies only, not inside one genre)
     if (tab === "movies" && !genre) {
       B.finishSets().then((items) => {
         if (!items.length || !B.alive(nav) || genre || walls.some((w) => w.id === "sets")) return;
-        walls.splice(Math.min(1, walls.length), 0, { id: "sets", title: "Finish your sets", ranked: false, items, owned: [] });
+        walls.push({ id: "sets", title: "Finish your sets", ranked: false, items, owned: [] });
         drawWall();
       }).catch(() => {});
+    }
+  };
+  // The two Top 10s, best known first. Movies need their digital or disc day looked up: a handful at a time, only as many
+  // as it takes to fill both (at most 10 seconds the first time, after that they're kept)
+  const topTens = async (trend, soon) => {
+    const list = trend.concat(soon), stop = Date.now() + 10000;
+    const pick = () => ({ out: list.filter((x) => outState(x) === "out").slice(0, 10), later: list.filter((x) => outState(x) === "later").slice(0, 10) });
+    if (tab !== "movies") return pick();
+    for (let i = 0; i < trend.length && Date.now() < stop; i += 18) {
+      await Promise.race([homeDays(trend.slice(i, i + 18)), new Promise((ok) => setTimeout(ok, Math.max(0, stop - Date.now())))]);
+      const known = trend.slice(0, i + 18);
+      if (known.filter((x) => outState(x) === "out").length >= 10) break;
+    }
+    await Promise.race([homeDays(pick().later), new Promise((ok) => setTimeout(ok, Math.max(0, stop - Date.now())))]);
+    return pick();
+  };
+  // The other movie covers get their "In cinemas" or date a little later, without redrawing the rows
+  const labelLater = async (myNav) => {
+    const rest = walls.filter((w) => !w.ranked).flatMap((w) => w.items).filter((x) => x.mediaType === "movie" && (x.releaseDate || "").slice(0, 10) > dayAgo(365));
+    for (let i = 0; i < rest.length && B.alive(myNav); i += 12) {
+      const some = rest.slice(i, i + 12);
+      await homeDays(some);
+      if (!B.alive(myNav)) return;
+      some.forEach((x) => {
+        const s = B.rqStatus(x), html = B.rqLabel(s.k, s.w);
+        document.querySelectorAll(`#rqrows .askcard[data-ask="movie:${+x.id}"] .im`).forEach((im) => {
+          const was = im.querySelector(".rqlabel:not(.l-adult)");
+          if (was) was.remove();
+          if (html) im.insertAdjacentHTML("afterbegin", html);
+          const adult = im.querySelector(".l-adult");
+          if (adult) adult.classList.toggle("under", !!html);
+        });
+      });
     }
   };
   // Shows already on Benflix: look each one up, and bring back the ones missing aired episodes
@@ -1624,6 +1696,9 @@ B.animeRequests = (nav, getLists, openList) => {
     season: (i) => ({ key: "season-" + SEASONS[i].join("-"), tower: ["season-now", "season-last"][i], src: "MyAnimeList", season: SEASONS[i][0], seasonYear: SEASONS[i][1], formats: SHOWS }),
     // Ben 2026-12-07 (MAL first): the Top 10 is MyAnimeList's Top airing list; AniList trending only when MAL can't answer
     top: () => ({ key: "top", tower: "top", src: "MyAnimeList", malFirst: true, sort: ["TRENDING_DESC"], formats: SHOWS.concat("MOVIE"), pages: 1 }),
+    // Ben 2026-12-23 ("a top 10 showing the trending not released yet"): MyAnimeList's most wanted upcoming anime, plus
+    // movies still waiting for their digital or disc release (Tower adds those)
+    upcoming: () => ({ key: "top-upcoming", tower: "upcoming", src: "MyAnimeList", status: "NOT_YET_RELEASED", formats: SHOWS.concat("MOVIE"), pages: 1, keepLater: true }),
     trending: () => ({ key: "trending-anilist", tower: "trending-anilist", sort: ["TRENDING_DESC"], formats: SHOWS, pages: 2 }),
     kitsu: () => ({ key: "trending-kitsu", tower: "trending-kitsu", src: "Kitsu", towerOnly: true }),
     mal: () => ({ key: "trending-mal", tower: "trending-mal", src: "MyAnimeList", mal: true }),
@@ -1678,7 +1753,7 @@ B.animeRequests = (nav, getLists, openList) => {
   }).then((r) => { if (!r || !r.items.length) delete B.cache["anime-req-tower-" + name]; return r; });
   const notReady = (note) => Object.assign(new Error(note || "Tower is getting these ready. Try again in a minute."), { tower: true });
   const towerCard = (c) => ({ id: c.id, idMal: c.idMal, titles: c.titles || [], format: c.format, year: c.year, score: c.score, malScore: c.malScore,
-    episodes: c.episodes, next: c.nextEpisode, status: c.status, cover: c.cover, later: !!c.later, banner: c.banner || null, story: c.story || "", age: c.age || "" });
+    episodes: c.episodes, next: c.nextEpisode, status: c.status, cover: c.cover, later: !!c.later, banner: c.banner || null, story: c.story || "", age: c.age || "", outOn: c.outOn, cinema: !!c.cinema });
   const loadOwn = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a));
   const load = (a) => (a.tower
     ? fromTower(a.tower).then((r) => {
@@ -1798,7 +1873,8 @@ B.animeRequests = (nav, getLists, openList) => {
   const badge = (c) => {
     const bits = [];
     // MyAnimeList's score first (Ben 2026-12-05), AniList's when MyAnimeList has none
-    if (c.malScore) bits.push(`<span class="anb anb-score">${(+c.malScore).toFixed(1)}</span>`);
+    // (not on one that isn't out yet: its date sits there, and there's little to score)
+    if (anWait(c)) { /* the date label */ } else if (c.malScore) bits.push(`<span class="anb anb-score">${(+c.malScore).toFixed(1)}</span>`);
     else if (c.score) bits.push(`<span class="anb anb-score">${(c.score / 10).toFixed(1)}</span>`);
     if (dub && dub.size) bits.push(`<span class="anb anb-dub">${c.idMal && dub.has(c.idMal) ? "Sub+Dub" : "Sub"}</span>`);
     return bits.join("");
@@ -1807,16 +1883,32 @@ B.animeRequests = (nav, getLists, openList) => {
     if (c.status !== "RELEASING" || !c.next || c.next < 2) return "";
     return c.episodes ? `Ep ${c.next - 1} of ${c.episodes}` : `Ep ${c.next - 1} out`;
   };
+  // Ben 2026-12-23: anime that isn't out yet says when it is ("Out Jan 6", "Out Jan 2027", "Out in 2027", "No date yet").
+  // Tower's outOn is the first episode's day, or a movie's digital or disc day; cinema = only its cinema day is known
+  const anWait = (c) => {
+    if (c.outOn == null) return "";
+    const full = c.outOn.length === 10, waiting = c.status === "NOT_YET_RELEASED";
+    const say = (x, o) => new Date(x + "T12:00:00").toLocaleDateString(undefined, o);
+    const near = full && Date.parse(c.outOn) - Date.now() < 300 * 864e5;
+    if (full && c.outOn > dayAgo(0)) return (c.cinema ? "Cinemas " : "Out ") + say(c.outOn, { month: "short", day: "numeric", year: near ? undefined : "numeric" });
+    if (!waiting) return c.cinema ? "In cinemas" : "";
+    if (full) return "";
+    return c.outOn.length === 7 ? "Out " + say(c.outOn + "-01", { month: "short", year: "numeric" }) : c.outOn ? "Out in " + c.outOn : "No date yet";
+  };
+  // Out now: a movie only counts with a digital or disc day that has come
+  const anOut = (c) => c.status !== "NOT_YET_RELEASED" && (c.format !== "MOVIE" || (!c.cinema && !!c.outOn && c.outOn <= dayAgo(0)));
   B.animeCards = B.animeCards || {};
   const poster = (c, rank) => {
     B.animeCards[c.id] = c;
+    const wait = anWait(c);
     return `<button class="poster ancard" data-an="${c.id}" title="${esc(c.titles[0] || "")}">
-      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? B.rqLabel("bad", "Missing episodes") : ""}${B.ageAdult(c.age) ? B.adultLabel(!!c._missing || c.format === "MOVIE") : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
+      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? B.rqLabel("bad", "Missing episodes") : wait ? B.rqLabel("out", wait) : ""}${B.ageAdult(c.age) ? B.adultLabel(!!c._missing || !!wait || c.format === "MOVIE") : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
       <div class="cap">${esc(c.titles[0] || "")}<small>${esc(airing(c) || c.year || "")}</small></div></button>`;
   };
   // Glowfin new look (Ben approved 2026-11-22): Anime lands straight on a row, like Movies and Shows. The top
-  // describes the anime you point at, with its AniList banner behind. Rows: This season, Top 10 this week, This
-  // week in anime, Trending on AniList, Trending on MyAnimeList, Moods (pills, with that mood's row under them),
+  // describes the anime you point at, with its AniList banner behind. Rows: Top 10 out now, Top 10 not out yet (Ben
+  // 2026-12-23), This season, This week in anime, Trending on AniList, Trending on MyAnimeList, Moods (pills, with
+  // that mood's row under them),
   // Mix and match tags, Finished and dubbed, Hidden gems, Anime movies, Coming next season, Last season.
   const anDescribe = (c) => {
     if (!c) return "";
@@ -1829,7 +1921,7 @@ B.animeRequests = (nav, getLists, openList) => {
     const score = parts.length ? B.scoreIcons("", parts.join("")) : "";
     return `<div class="dt-name"><div class="t">${esc(c.titles[0] || "")}</div></div>
       <div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div>${score}
-      <div class="row" style="gap:8px">${B.ageAdult(c.age) ? '<div class="dt-tag rqtag t-adult">Adult</div>' : ""}${c._missing ? '<div class="dt-tag rqtag t-nyet">Missing episodes</div>' : '<div class="dt-tag rqtag t-nyet">Not on Glowfin yet</div>'}${air ? `<div class="dt-tag rqtag t-way">Airing now · ${esc(air)}</div>` : ""}</div>
+      <div class="row" style="gap:8px">${B.ageAdult(c.age) ? '<div class="dt-tag rqtag t-adult">Adult</div>' : ""}${c._missing ? '<div class="dt-tag rqtag t-nyet">Missing episodes</div>' : anWait(c) ? `<div class="dt-tag rqtag t-out">${esc(anWait(c))}</div>` : '<div class="dt-tag rqtag t-nyet">Not on Glowfin yet</div>'}${air ? `<div class="dt-tag rqtag t-way">Airing now · ${esc(air)}</div>` : ""}</div>
       <div class="ov">${esc(c.story || "")}</div><div class="rqhint">Click it to open it and ask for it</div>`;
   };
   const anArt = (c) => (c && (c.banner || c.cover)) || "";
@@ -1842,7 +1934,7 @@ B.animeRequests = (nav, getLists, openList) => {
   // One message for all the rows that didn't come: the same words and Try again used to stand there ten times
   const rowFail = (box, key, title, words) => {
     if (!box.isConnected) return;
-    if (key === "season" && !described) { const top = $("#doorTop"); if (top) top.hidden = true; }
+    if (key === "top" && !described) { const top = $("#doorTop"); if (top) top.hidden = true; }
     const said = $("#rows .anfail");
     if (said) { box.innerHTML = ""; $("h3", said).textContent = "Some rows didn't load"; return; }
     box.innerHTML = `<section class="rowx anfail"><h3>${esc(title)}</h3><div class="wrap empty"><p>${esc(words)}</p><button class="btn small" data-an-retry>Try again</button></div></section>`;
@@ -1869,7 +1961,7 @@ B.animeRequests = (nav, getLists, openList) => {
     box.innerHTML = list.length
       ? B.row(title, list.map((c, i) => card(c, opts.ranked ? i + 1 : 0))).replace(`<h3>${esc(title)}`, `<h3>${name}`)
       : `<section class="rowx"><h3>${name}</h3><div class="wrap empty">${here ? "You already have all of these on Glowfin." : "Nothing here right now."}</div></section>`;
-    if (!described && list[0] && key === "season") { described = true; B.wireDescribe(list[0], { describe: anDescribe, art: anArt }); }
+    if (!described && list[0] && key === "top") { described = true; B.wireDescribe(list[0], { describe: anDescribe, art: anArt }); }
     if (here && !opts.ranked) {
       const strip = $(".strip", box);
       if (strip) bringBackMissing(items.filter((c) => has(own, c)), strip, () => B.alive(nav) && strip.isConnected);
@@ -1954,13 +2046,19 @@ B.animeRequests = (nav, getLists, openList) => {
   };
   let described = false;
   const draw = () => {
-    const ROWS = ["season", "top", "week", "tr-al", "tr-mal", "tr-kitsu", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
+    const ROWS = ["top", "upcoming", "season", "week", "tr-al", "tr-mal", "tr-kitsu", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
     $("#rows").innerHTML = ROWS.map(rowBox).join("");
     $("#anr-tags").innerHTML = `<section class="rowx"><h3>Mix and match tags</h3><div class="row" style="padding:0 var(--gutter);gap:8px"><button class="chip on" data-an-tags>Every genre and tag ›</button></div></section>`;
-    fillRow("season", asks.season(0), "This season", sLabel(SEASONS[0]) + " · airing now");
-    fillRow("top", asks.top(), "Top 10 this week", "MyAnimeList's top anime airing now", { ranked: true, onShown: (l) => { topIds = new Set(l.flatMap((c) => [c.id, c.idMal && -c.idMal])); } })
+    topIds = new Set();
+    const inTop = (l) => l.forEach((c) => { topIds.add(c.id); if (c.idMal) topIds.add(-c.idMal); });
+    Promise.all([
+      fillRow("top", asks.top(), "Top 10 out now", "MyAnimeList's top anime airing now", { ranked: true, keep: anOut, onShown: inTop }),
+      fillRow("upcoming", asks.upcoming(), "Top 10 not out yet", "MyAnimeList's most wanted", { ranked: true, onShown: inTop }),
+    ])
       .then(() => {
+        // The rows under them leave out what the two Top 10s show
         const skipTop = (c) => !topIds.has(c.id) && !(c.idMal && topIds.has(-c.idMal));
+        fillRow("season", asks.season(0), "This season", sLabel(SEASONS[0]) + " · airing now", { keep: skipTop });
         fillRow("tr-al", asks.trending(), "Trending on AniList", "Right after the Top 10", { keep: skipTop });
         // Ben 2026-12-07: "we should have that and one for MAL"
         fillRow("tr-mal", asks.mal(), "Trending on MyAnimeList", "Right after the Top 10", { keep: skipTop });

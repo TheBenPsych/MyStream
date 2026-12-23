@@ -58,6 +58,13 @@ data class AnimeCard(
     val story: String? = null,
     /** MyAnimeList's age rating, shortened ("PG-13", "R 17+", "R+"), from Tower (Ben 2026-12-08) */
     val age: String? = null,
+    /**
+     * From Tower (Ben 2026-12-23): the day it starts ("2027-01-06", "2027-01" or "2027"; "" = no date yet). For a
+     * movie it's the official digital or disc day, unless [cinema]
+     */
+    val outOn: String? = null,
+    /** A movie with no digital or disc day yet: [outOn] is its cinema day */
+    val cinema: Boolean = false,
 ) {
     val title: String get() = titles.firstOrNull() ?: ""
     val isMovie: Boolean get() = format == "MOVIE"
@@ -272,6 +279,21 @@ class AnimeDiscover
                 formats = SHOW_FORMATS + "MOVIE",
                 pages = 1,
                 backup = "top/anime" to mapOf("filter" to "airing"),
+            )
+
+        /**
+         * Ben 2026-12-23 ("a top 10 showing the trending not released yet"): MyAnimeList's most wanted anime that
+         * hasn't started, plus movies still waiting for their digital or disc release (Tower adds those)
+         */
+        val upcomingAsk =
+            Ask(
+                key = "top-upcoming",
+                tower = "upcoming",
+                status = "NOT_YET_RELEASED",
+                formats = SHOW_FORMATS + "MOVIE",
+                pages = 1,
+                keepLater = true,
+                backup = "top/anime" to mapOf("filter" to "upcoming"),
             )
 
         /** Glowfin new look (Ben 2026-11-22): what's trending on AniList right now, shows only */

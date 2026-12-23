@@ -117,6 +117,10 @@ data class DiscoverItem(
     val country: String? = null,
     val english: Boolean = true,
     val which: String? = null,
+    // Ben 2026-12-23: a movie's first official digital or disc day ([releaseDate] is its cinema day), and whether that
+    // was looked up at all (null + looked up = none listed yet)
+    @Serializable(LocalDateSerializer::class) val homeDate: LocalDate? = null,
+    val homeChecked: Boolean = false,
 ) : CardGridItem {
     override val gridId: String get() = id.toString()
     override val playable: Boolean = false
