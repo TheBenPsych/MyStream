@@ -1,24 +1,14 @@
 package com.github.damontecres.wholphin.services
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
-import android.graphics.Shader
 import android.util.Base64
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.services.hilt.StandardOkHttpClient
 import com.github.damontecres.wholphin.ui.setup.AvatarChoices
 import com.github.damontecres.wholphin.ui.setup.BenflixAvatars
 import com.github.damontecres.wholphin.ui.setup.SeaFriend
 import com.github.damontecres.wholphin.ui.setup.seaColourIndex
-import com.github.damontecres.wholphin.ui.setup.seaFriendBitmap
+import com.github.damontecres.wholphin.ui.setup.seaFriendJpeg
 import com.github.damontecres.wholphin.ui.theme.ProfileColours
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,7 +28,6 @@ import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.UUID
 import timber.log.Timber
-import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -90,17 +79,9 @@ class ProfilePictureSync
             if (saved != null) {
                 val index = saved.toIntOrNull()?.takeIf { it in BenflixAvatars.indices }
                 if (AvatarChoices.get(user.id) != index) setHere(user.id, index)
-                // Send their picture again once whenever the drawings change, so the copy on their Jellyfin account
-                // (what a new device and Jellyfin's own apps show) is the same animal and colour in the new drawing.
-                // Calm redesign batch 3 (Ben 2026-12-02): the detailed sea friends replace the old ones.
-                val redrawn = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                val redrawnKey = "redrawn-sea-detailed-${user.id}"
-                val token = user.accessToken
-                if (index != null && token != null && !redrawn.getBoolean(redrawnKey, false)) {
-                    if (upload(serverUrl, user.id, token, index)) {
-                        redrawn.edit { putBoolean(redrawnKey, true) }
-                    }
-                }
+                // When the pictures change (3D sea friends, Ben 2026-12-23), Tower swaps the copy on their Jellyfin
+                // account (server/benflix_seafriends.py). It only touches Glowfin's own old drawings, so a photo
+                // someone put there in the browser stays; sending it again from here would have replaced it.
             } else {
                 val local = AvatarChoices.get(user.id) ?: return
                 val token = user.accessToken ?: return
@@ -109,22 +90,21 @@ class ProfilePictureSync
         }
 
         /**
-         * The picture as a PNG on the person's colour, the same way Benflix draws it, so Jellyfin
-         * (and Who's watching on a new device) shows it with the right background.
-         * Runs on the main thread because it reads the colours the tiles read.
+         * Their sea friend in their colour as a JPEG, the same picture Glowfin shows, so Jellyfin
+         * (and Who's watching on a new device) has it too.
          */
-        private fun onTheirColour(
+        private suspend fun onTheirColour(
             userId: UUID,
             res: Int,
         ): ByteArray {
-            ProfileColours.init(context)
-            // Glowfin: their sea friend in their colour, drawn the same way the app draws it
             val friend = SeaFriend.entries.getOrElse(BenflixAvatars.indexOf(res)) { SeaFriend.FISH }
-            val bitmap = seaFriendBitmap(friend, seaColourIndex(userId, res), PICTURE_SIZE)
-            val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            bitmap.recycle()
-            return out.toByteArray()
+            // The colours are read on the main thread, because the tiles read them too
+            val colour =
+                withContext(Dispatchers.Main) {
+                    ProfileColours.init(context)
+                    seaColourIndex(userId, res)
+                }
+            return seaFriendJpeg(context, friend, colour, PICTURE_SIZE)
         }
 
         /** The picture tiles read this, so change it on the main thread */
@@ -164,11 +144,11 @@ class ProfilePictureSync
                     val request =
                         if (res != null) {
                             // Jellyfin wants the picture's bytes written out as base64 text
-                            val bytes = withContext(Dispatchers.Main) { onTheirColour(userId, res) }
+                            val bytes = onTheirColour(userId, res)
                             val body =
                                 Base64
                                     .encodeToString(bytes, Base64.NO_WRAP)
-                                    .toRequestBody("image/png".toMediaType())
+                                    .toRequestBody("image/jpeg".toMediaType())
                             Request
                                 .Builder()
                                 .url(url)
@@ -223,8 +203,7 @@ class ProfilePictureSync
 
         companion object {
             const val KEY = "benflix.avatar"
-            private const val PICTURE_SIZE = 256
-            private const val PREFS = "benflix_avatar_sync"
+            private const val PICTURE_SIZE = 400
             private const val AUTOMATIC = -1
         }
     }

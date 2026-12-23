@@ -126,6 +126,11 @@ try:  # Sub and dub for every anime show and movie, one list for the app and the
 except ImportError:
     subdub = None
 
+try:  # Old sea friend drawings on people's accounts become the new pictures (benflix_seafriends.py, 2026-12-23)
+    import benflix_seafriends as seafriends
+except ImportError:
+    seafriends = None
+
 try:  # Specials and bonus videos for shows: labels, pack hunting and sorting, in benflix_extras.py
     import benflix_extras as extras
 except ImportError:
@@ -5108,6 +5113,12 @@ if __name__ == "__main__":
         subdub.start(
             jellyfin_call,
             lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
+        )
+    if seafriends is not None and web is not None:
+        seafriends.start(
+            jellyfin_call,
+            lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
+            web.file_for,
         )
     if onepace is not None:
         onepace.start(
