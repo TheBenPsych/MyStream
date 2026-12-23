@@ -764,7 +764,7 @@ fun MusicButton(
     var hasFocus by remember { mutableStateOf(false) }
     val bg =
         if (off) {
-            Color.Black
+            if (calm) Color.Transparent else Color.Black
         } else if (primary) {
             BenflixColors.Text
         } else {

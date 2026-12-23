@@ -278,7 +278,9 @@ class DoorDataService
                     enableUserData = true,
                     limit = limit,
                 )
-            }.sortedByDescending { it.data.dateCreated }
+                // (a Collections library answers with its collections, whatever was asked for)
+            }.filter { it.type == type }
+                .sortedByDescending { it.data.dateCreated }
                 .take(limit)
 
         /** Of the shows being watched ([seriesIds]), the ones that got a new episode in the last 2 weeks */

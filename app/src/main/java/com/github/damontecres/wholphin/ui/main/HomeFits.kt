@@ -367,7 +367,8 @@ private fun TimeLine(
     val picked = remember { FocusRequester() }
     val whole = Fits.minutesTo(now, stops.last()) + AFTER_LAST
     val shares = stops.map { Fits.minutesTo(now, it) / whole.toFloat() } + 1f
-    val violet = Glowfin.Violet
+    // (the logo's own purple, also in a theme whose glow is all aqua)
+    val violet = Glowfin.TrailPurple
     val aqua = Glowfin.Aqua
     BoxWithConstraints(
         modifier

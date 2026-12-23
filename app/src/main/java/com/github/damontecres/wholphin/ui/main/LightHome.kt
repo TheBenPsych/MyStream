@@ -634,9 +634,11 @@ private val CLOCK_ROOM = 176.dp
 private val CLOCK_LINE = 12.dp
 
 private val PICTURE_LEFT = 232.dp
-private val PICTURE_TOP = 46.dp
+
+/** Clear of the clock, which ends just above it */
+private val PICTURE_TOP = 58.dp
 private val PICTURE_WIDTH = 596.dp
-private val PICTURE_HEIGHT = 241.dp
+private val PICTURE_HEIGHT = 229.dp
 private val PICTURE_FULL_HEIGHT = 312.dp
 
 /** The picture starts a little inside the curve's low end */
@@ -644,7 +646,7 @@ private val PICTURE_INSET = 42.dp
 private const val MELT = .24f
 private val RIBBON_LEFT = 22.dp
 private val RIBBON_WIDTH = 806.dp
-private val RIBBON_HEIGHT = 257.dp
+private val RIBBON_HEIGHT = 244.dp
 
 private val COVER = 104.dp
 private val WIDE_COVER = 212.dp
