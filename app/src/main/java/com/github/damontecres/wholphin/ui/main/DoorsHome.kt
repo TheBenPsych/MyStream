@@ -244,7 +244,7 @@ fun DoorsHomePage(
                 .clear()
         }
     }
-    // Quiet first-run jobs: the device check, and a random sea friend for a profile with no picture
+    // Quiet first-run jobs: the device check, and a random picture for a profile with no picture
     FirstRunGate()
     LaunchedEffect(Unit) {
         StartupTimer.mark(StartupTimer.HOME_ROWS)

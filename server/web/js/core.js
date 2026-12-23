@@ -272,14 +272,11 @@ B.picHtml = (p, cls, size) => {
   const { url, color } = B.picOf(p, size);
   const at = p.id ? ` data-pic="${esc(p.id)}" data-size="${size || 200}"` : "";
   if (url) return `<span class="pic ${cls || ""}"${at} style="background-color:${color};background-image:url('${url}')"></span>`;
-  // Glowfin: no picture yet = one of the sea friends (js/sea.js), always the same one for the same name
-  if (B.seaPic) {
-    const n = Array.from(String(p.name || "?")).reduce((a, c) => a + c.charCodeAt(0), 0);
-    return `<span class="pic sea ${cls || ""}"${at}>${B.seaPic(n, p.kids ? -1 : n)}</span>`;
-  }
+  // Glowfin: no picture yet = one of ours (js/pictures.js), always the same one for the same name
+  if (B.drawnPic) return `<span class="pic drawn ${cls || ""}"${at}>${B.drawnPic(B.autoPic(p.name, p.kids))}</span>`;
   return `<span class="pic ${cls || ""}" style="background-color:${color}">${esc(B.initials(p.name))}</span>`;
 };
-// A picture changed somewhere else (picked on a TV, or swapped for the new sea friends by Tower, Ben 2026-12-23): this
+// A picture changed somewhere else (picked on a TV, or swapped for a new one by Tower, Ben 2026-12-23): this
 // browser only knew the one from the day of signing in. Asks for each person's picture now and puts a new one in place.
 B.freshPics = (people) => Promise.all(people.filter((p) => !p.expired).map(async (p) => {
   try {
@@ -293,7 +290,7 @@ B.freshPics = (people) => Promise.all(people.filter((p) => !p.expired).map(async
     document.querySelectorAll(`.pic[data-pic="${CSS.escape(p.id)}"]`).forEach((el) => {
       t.innerHTML = B.picHtml(Object.assign({}, p, { image }), "", +el.dataset.size);
       const n = t.content.firstElementChild;
-      el.classList.toggle("sea", n.classList.contains("sea"));
+      el.classList.toggle("drawn", n.classList.contains("drawn"));
       el.style.backgroundImage = n.style.backgroundImage;
       el.style.backgroundColor = n.style.backgroundColor;
       el.replaceChildren(...n.childNodes);

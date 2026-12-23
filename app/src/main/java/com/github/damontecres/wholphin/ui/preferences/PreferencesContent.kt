@@ -736,37 +736,22 @@ fun PreferencesContent(
                                             .init(LocalContext.current)
                                         val picked =
                                             user?.id?.let {
-                                                com.github.damontecres.wholphin.ui.setup.AvatarChoices
-                                                    .get(it)
+                                                com.github.damontecres.wholphin.ui.setup.ProfilePicture
+                                                    .picked(it)
                                             }
                                         ClickPreference(
                                             title = stringResource(pref.title),
                                             onClick = { if (user != null) showPicturePicker = true },
                                             modifier = focusModifier,
-                                            summary =
-                                                picked?.let {
-                                                    com.github.damontecres.wholphin.ui.setup.SeaFriend.entries
-                                                        .getOrNull(it)
-                                                        ?.title
-                                                } ?: "Automatic",
+                                            summary = picked?.title ?: "Automatic",
                                             onLongClick = null,
                                             interactionSource = interactionSource,
                                         )
                                         if (showPicturePicker && user != null) {
                                             com.github.damontecres.wholphin.ui.setup.AvatarPickerDialog(
                                                 userId = user.id,
-                                                name = user.name,
                                                 onPick = { index -> viewModel.pickPicture(index) },
                                                 onDismissRequest = { showPicturePicker = false },
-                                                // Your colour is saved with your settings, so it follows you
-                                                onPickColour = { accent ->
-                                                    scope.launch(ExceptionHandler()) {
-                                                        preferences =
-                                                            viewModel.preferenceDataStore.updateData { prefs ->
-                                                                prefs.updateBenflixPreferences { this.accent = accent }
-                                                            }
-                                                    }
-                                                },
                                             )
                                         }
                                     }

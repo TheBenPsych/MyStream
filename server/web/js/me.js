@@ -244,37 +244,28 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
       sp.innerHTML = `<div class="row" style="gap:18px;margin-bottom:18px">${B.picHtml(B.me, "setpic", 220)}<div><div style="font-size:24px;font-weight:800">${esc(B.me.name)}</div><div class="dim">${B.me.admin ? "Main profile" : "Profile"}</div></div></div>
         ${setRow("Profile picture", `Pick a picture from this ${HERE()}. It shows on every TV and phone.`, `<label class="valbtn" style="display:inline-block;cursor:pointer">Change<input type="file" accept="image/*" id="picFile" hidden></label>`)}
         ${setRow("Password", "Change the password you sign in with.", `<button class="valbtn" id="pwBtn">Change</button>`)}
-        ${B.seaPic ? `<h3 style="margin:22px 0 10px">Pick your sea friend</h3>
-        <div class="seapick" id="seaAnimals">${B.SEA_KEYS.map((k, i) => `<button type="button" class="seabtn" data-a="${i}" title="${esc(B.SEA_LABEL[k])}">${B.seaPic(i, 0)}</button>`).join("")}</div>
-        <div class="seadots" id="seaColours">${B.SEA_COLOURS.map(([a, b], i) => `<button type="button" class="seadot ${i === 0 ? "on" : ""}" data-c="${i}" style="background:linear-gradient(45deg,${a},${b})" title="Colour ${i + 1}"></button>`).join("")}</div>
-        <p class="dim" style="margin:8px 0 0">Pick a colour, then press an animal to save it. It shows on every TV and phone.</p>` : ""}`;
-      // Glowfin sea friends (ui-5): pick a colour, then an animal; the picture is saved to your account
-      let seaColour = 0;
-      const seaBox = document.getElementById("seaAnimals");
-      if (seaBox) {
-        document.getElementById("seaColours").onclick = (e) => {
-          const d = e.target.closest("[data-c]"); if (!d) return;
-          seaColour = +d.dataset.c;
-          sp.querySelectorAll(".seadot").forEach((x) => x.classList.toggle("on", x === d));
-          seaBox.querySelectorAll(".seabtn").forEach((b) => { b.innerHTML = B.seaPic(+b.dataset.a, seaColour); });
-        };
-        seaBox.onclick = (e) => {
-          const b = e.target.closest("[data-a]"); if (!b) return;
-          const src = B.seaSrc(+b.dataset.a, seaColour);
-          B.busy(null, async () => {
-            // Jellyfin takes the picture as base64 text
-            const pic = await fetch(src);
-            if (!pic.ok) throw new Error("Couldn't save that picture. Try again in a moment.");
-            const blob = await pic.blob();
-            const b64 = await new Promise((done, bad) => { const r = new FileReader(); r.onload = () => done(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(blob); });
-            const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": "image/jpeg" }, body: b64 });
-            if (!res.ok) throw new Error("Couldn't save that picture. Try again in a moment.");
-            const me = await B.get(`/Users/${B.uid()}`);
-            B.me.image = me.PrimaryImageTag; B.addProfile(B.me); B.render();
-            return "New picture saved.";
-          });
-        };
-      }
+        <h3 style="margin-top:22px;margin-bottom:4px">Pick your picture</h3>
+        <p class="dim" style="margin-top:0;margin-bottom:0">Press one to save it. It shows on every TV and phone.</p>
+        <div class="picpick" id="picPick">${B.PIC_GROUPS.map((group) => `<h4>${esc(group.title)}</h4><div class="picgrid">${group.pics.map(([, key, title]) => `<button type="button" class="picbtn" data-pick="${key}"><span>${B.drawnPic(key)}</span>${esc(title)}</button>`).join("")}</div>`).join("")}</div>`;
+      // The TV and phone app shows the picture by its number (null = the photo on the account)
+      const tellApp = (number) => B.savePrefs((c) => { c["benflix.avatar"] = String(number == null ? -1 : number); }).catch(() => {});
+      // The 56 Glowfin pictures: the one you press is saved to your account
+      document.getElementById("picPick").onclick = (e) => {
+        const b = e.target.closest("[data-pick]"); if (!b) return;
+        B.busy(null, async () => {
+          // Jellyfin takes the picture as base64 text
+          const pic = await fetch(B.drawnSrc(b.dataset.pick));
+          if (!pic.ok) throw new Error("Couldn't save that picture. Try again in a moment.");
+          const blob = await pic.blob();
+          const b64 = await new Promise((done, bad) => { const r = new FileReader(); r.onload = () => done(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(blob); });
+          const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": "image/jpeg" }, body: b64 });
+          if (!res.ok) throw new Error("Couldn't save that picture. Try again in a moment.");
+          await tellApp(B.picNumber(b.dataset.pick));
+          const me = await B.get(`/Users/${B.uid()}`);
+          B.me.image = me.PrimaryImageTag; B.addProfile(B.me); B.render();
+          return "New picture saved.";
+        });
+      };
       $("#picFile").onchange = (e) => {
         const f = e.target.files[0]; if (!f) return;
         const r = new FileReader();
@@ -283,6 +274,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
           const b64 = String(r.result).split(",")[1];
           const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": f.type || "image/png" }, body: b64 });
           if (!res.ok) throw new Error("Couldn't save that picture (it may be too big; try one under 700 KB).");
+          await tellApp(null);
           const me = await B.get(`/Users/${B.uid()}`);
           B.me.image = me.PrimaryImageTag; B.addProfile(B.me); B.render();
           return "New picture saved.";
