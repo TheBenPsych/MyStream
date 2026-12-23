@@ -69,7 +69,7 @@ object Fits {
         if (left < LEAST_SECONDS) return null
         val minutes = ((left + 59) / 60).toInt()
         val d = item.data
-        val long = if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
+        val long = lengthWords(minutes)
         val started = item.playbackPosition.inWholeSeconds > 0
         val words =
             when (item.type) {
@@ -88,6 +88,9 @@ object Fits {
             }
         return FitTitle(item, minutes, if (started) "$words left" else words)
     }
+
+    /** "2h 6m" */
+    fun lengthWords(minutes: Int): String = if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
 
     private const val LEAST_SECONDS = 120L
 

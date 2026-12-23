@@ -10,17 +10,12 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 class TestFits {
-    private fun movie(
+    private fun movie(name: String) = BaseItem(BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = name))
+
+    private fun fit(
         name: String,
-        minutes: Long?,
-    ) = BaseItem(
-        BaseItemDto(
-            id = UUID.randomUUID(),
-            type = BaseItemKind.MOVIE,
-            name = name,
-            runTimeTicks = minutes?.let { it * 60 * 10_000_000 },
-        ),
-    )
+        minutes: Int,
+    ) = FitTitle(movie(name), minutes, Fits.lengthWords(minutes))
 
     private fun at(time: String) = LocalDateTime.parse("2026-12-23T$time")
 
@@ -42,7 +37,7 @@ class TestFits {
 
     @Test
     fun `only what still fits, the longest first, and nothing someone here has seen`() {
-        val titles = listOf(movie("Long", 170), movie("Short", 80), movie("Middle", 120), movie("Seen", 100)).mapNotNull(Fits::title)
+        val titles = listOf(fit("Long", 170), fit("Short", 80), fit("Middle", 120), fit("Seen", 100))
         val sister = UUID.randomUUID()
         val seen = mapOf(sister to setOf(titles[3].item.id))
         assertEquals(listOf("Middle", "Seen", "Short"), Fits.fitting(titles, 130, seen, emptySet()).map { it.item.title })
@@ -52,8 +47,10 @@ class TestFits {
 
     @Test
     fun `a title says how long it takes`() {
-        assertEquals("2h 6m", Fits.title(movie("Ninth Moon", 126))?.words)
-        assertNull(Fits.title(movie("Unknown", null)))
+        assertEquals("2h 6m", Fits.lengthWords(126))
+        assertEquals("48m", Fits.lengthWords(48))
+        // Jellyfin doesn't know how long it is, so it can't be said to fit
+        assertNull(Fits.title(movie("Unknown")))
     }
 
     @Test
