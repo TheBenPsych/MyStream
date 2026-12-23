@@ -1,6 +1,8 @@
 package com.github.damontecres.wholphin.ui.main
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -36,6 +38,7 @@ import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.destination
 import com.github.damontecres.wholphin.ui.runIntroTimeline
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
+import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.util.StartupTimer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -214,8 +217,9 @@ fun greetingFor(
  * Glowfin Home: grown-ups get the top area + rows Home ([GlowfinHome]); Kids gets its own smaller Home.
  * The doors live in the rail on the left of every page.
  *
- * Right after someone is picked on Who's watching, the rail's door icons light up one after another with the
- * same soft mallet notes the doors had; presses wait until they're done. The first pick blooms in on the last note.
+ * Right after someone is picked on Who's watching, the logo's five lines are uncovered from left to right and the
+ * picture fades in with them (Light Trails, Ben 2026-12-23). The remote works from the first moment. Kids keeps its
+ * own start: the rail's door icons light up one after another, then its Home blooms in.
  */
 @Composable
 fun DoorsHomePage(
@@ -262,11 +266,15 @@ fun DoorsHomePage(
     // first pick blooms in after the last one
     val lightUp = remember { BenflixIntroState.doorsPending }
     val bloom = remember { mutableFloatStateOf(if (lightUp) 0f else 1f) }
-    var animating by remember { mutableStateOf(lightUp) }
+    var animating by remember { mutableStateOf(lightUp && smallHome) }
+    val light = remember { Animatable(if (lightUp && !smallHome) 0f else 1f) }
     val playFocus = remember { FocusRequester() }
     var focusedOnce by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (lightUp) {
+        if (lightUp && !smallHome) {
+            BenflixIntroState.doorsPending = false
+            light.animateTo(1f, tween(BenflixMotion.LIGHT_UP_MS, easing = BenflixMotion.Ease))
+        } else if (lightUp) {
             com.github.damontecres.wholphin.ui.nav.RailIntro
                 .prepare()
             BenflixIntroState.doorsPending = false
@@ -332,7 +340,7 @@ fun DoorsHomePage(
     ) {
         if (!family) {
             // Glowfin (ui-6): the top area + rows Home
-            GlowfinHome()
+            GlowfinHome(intro = { light.value })
             return@Box
         }
         // Glowfin K1 (ui-17): the Kids Home

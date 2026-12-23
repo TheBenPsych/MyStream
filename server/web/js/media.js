@@ -103,7 +103,7 @@ B.wireDescribe = (first, opts) => {
   opts = opts || {};
   // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture
   const episodeArt = (it) => (B.isCalm() && it.Type === "Episode" && it.ImageTags && it.ImageTags.Primary ? B.img(it.Id, "Primary", { w: 1600, tag: it.ImageTags.Primary }) : "");
-  const describe = opts.describe || B.describe, artOf = opts.art || ((it) => episodeArt(it) || B.backdrop(it, 1600));
+  const describe = opts.describe || opts.words || B.describe, artOf = opts.art || ((it) => episodeArt(it) || B.backdrop(it, 1600));
   const top = $("#doorTop");
   if (!top) return;
   let timer, shown = null;

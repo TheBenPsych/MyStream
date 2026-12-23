@@ -489,7 +489,7 @@ fun NavDrawer(
 ) {
     val focusRequester = remember { FocusRequester() }
 
-    // Ben: Back on Home (TV) says "Press Back again to leave Benflix"; a second Back within 3 seconds leaves.
+    // Kids: Back on Home (TV) says "Press Back again to leave Benflix"; a second Back within 3 seconds leaves.
     // (It used to jump the focus up to your picture, which felt random.)
     var topBarFocused by remember { mutableStateOf(false) }
     // (TV only: phones leave on Back like any other phone app)
@@ -501,7 +501,7 @@ fun NavDrawer(
             leaveArmed = false
         }
     }
-    BackHandler(enabled = (isTv && !leaveArmed && destination is Destination.Home)) {
+    BackHandler(enabled = (isTv && KidsMode.isActive && !leaveArmed && destination is Destination.Home)) {
         leaveArmed = true
         com.github.damontecres.wholphin.ui.components.BenflixNotices
             .pill("Press Back again to leave Glowfin")
@@ -963,7 +963,13 @@ fun NavDrawer(
     // The header's own height: 18 above, 6 below, and the row itself
     val barHeight = 24.dp + TopNavBarHeight * (if (easy) 1.2f else 1f)
     val alwaysOpen = !isTv
-    val railWidth = if (alwaysOpen) railOpenWidth(easy) else railTuckedWidth(easy)
+    // Light Trails (Ben 2026-12-23): everyone but Kids has the slim menu that always shows its names
+    val railWidth =
+        when {
+            !kids -> LightMenuWidth
+            alwaysOpen -> railOpenWidth(easy)
+            else -> railTuckedWidth(easy)
+        }
     val contentFocus = remember { FocusRequester() }
     // The tab bar rule: Down from the header (music pill, clock row) goes into a page drawn under it
     val pageEntry = remember(destination) { FocusRequester() }
@@ -972,8 +978,36 @@ fun NavDrawer(
     val railControl = shared?.control ?: remember { RailControl() }
     // ☰ Menu: a short press opens the rail, holding it opens your profile panel (approved ix-holdmenu)
     var menuHeld by remember { mutableStateOf(false) }
+    // Light Trails: Back never goes in circles. A page inside another one goes back to it; a main page goes to its top
+    // (the page does that itself), then into the menu, then Home, then it asks to close Glowfin.
+    val mainPage = destination is Destination.Home || (stack.size <= 2 && destination.lightsMenu())
+    var askToLeave by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    BackHandler(enabled = isTv && !kids && mainPage && !railControl.menuOpen && !leaving) { railControl.open() }
+    if (askToLeave) {
+        LeaveGlowfin(
+            onStay = { askToLeave = false },
+            onClose = {
+                askToLeave = false
+                leaving = true
+            },
+        )
+    }
+    LeaveNow(leaving, onDone = { leaving = false })
+    // From the menu, every page opens straight on top of Home, so Back never walks through the pages you had before
+    val fromMenu: (Destination) -> Unit = { d -> if (kids || !isTv) nav.navigateTo(d) else nav.navigateToFromDrawer(d) }
     val railModel =
         RailModel(
+            kids = kids,
+            mainPage = mainPage,
+            onLeave = { askToLeave = true },
+            leaving = leaving,
+            requestsNote =
+                when {
+                    requestsWaiting > 0 -> "$requestsWaiting waiting for a yes"
+                    readyCount > 0 -> "$readyCount ready to watch"
+                    else -> null
+                },
             destination = destination,
             litAs = litAs,
             doors = railDoors,
@@ -988,8 +1022,8 @@ fun NavDrawer(
             profileItems = profileItems,
             minutesWatched = minutes,
             onHome = { nav.goToHome() },
-            onSearch = onClickSearch,
-            onRequests = { nav.navigateTo(Destination.Requests) },
+            onSearch = { fromMenu(Destination.Search()) },
+            onRequests = { fromMenu(Destination.Requests) },
             onPlace = goPlace,
             onItem = { nav.navigateTo(it.destination()) },
             onProfile = onProfileTap,
@@ -1003,8 +1037,8 @@ fun NavDrawer(
         )
     val pushPx = with(androidx.compose.ui.platform.LocalDensity.current) { railPush(easy).toPx() }
     val railPushNow: () -> Float =
-        remember(railControl, pushPx, alwaysOpen) {
-            { if (alwaysOpen) 0f else (railControl.fade?.value ?: 0f) * pushPx }
+        remember(railControl, pushPx, alwaysOpen, kids) {
+            { if (alwaysOpen || !kids) 0f else (railControl.fade?.value ?: 0f) * pushPx }
         }
     val header: @Composable () -> Unit = {
         BenflixPageHeader(
@@ -1137,7 +1171,7 @@ fun NavDrawer(
             }
         }
         if (shared == null) {
-            BenflixRail(
+            SideMenu(
                 model = railModel,
                 contentFocus = contentFocus,
                 control = railControl,

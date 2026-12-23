@@ -510,11 +510,22 @@ def focus_sweep(name, max_moves=60):
     log(f"focus sweep '{name}': {len(clickable)} buttons, {len(missed)} never focused")
 
 
+def tv_in_menu(root):
+    """TV: the remote is in the side menu. Its names always show (Light Trails), so what counts is the focus:
+    the lit thing sits inside the menu's own strip at the left (132 of 960)."""
+    if root is None or find(root, r"^Search$") is None or find(root, r"^Requests$") is None:
+        return False
+    f = focused_node(root)
+    if f is None:
+        return False
+    wide = max(bounds(n)[2] for n in nodes(root))
+    return bounds(f)[2] <= wide * 0.15
+
+
 def tv_menu_open():
-    """TV: Left until the side menu is open (it is the only screen showing Search and Requests as words)"""
+    """TV: Left until the remote is in the side menu"""
     for _ in range(10):
-        root = dump()
-        if root is not None and find(root, r"^Search$") is not None and find(root, r"^Requests$") is not None:
+        if tv_in_menu(dump()):
             time.sleep(1)
             return True
         key("DPAD_LEFT", wait=0.5)
@@ -546,21 +557,23 @@ def tv_open_profile():
     """TV: your picture is the last thing in the side menu and opens the Me page (where Settings lives)"""
     if not tv_menu_open():
         return False
+    # Down goes round (the last thing leads back to the first): go until it jumps up, then one step back
     last = None
-    for _ in range(16):
-        key("DPAD_DOWN", wait=0.35)
+    for _ in range(18):
         f = focused_node(dump())
-        now = f.get("bounds") if f is not None else None
-        if now is not None and now == last:
+        now = bounds(f)[1] if f is not None else None
+        if now is not None and last is not None and now < last:
+            key("DPAD_UP", wait=0.5)
             break
-        last = now
+        last = now if now is not None else last
+        key("DPAD_DOWN", wait=0.35)
     key("DPAD_CENTER", wait=2.5)
     return True
 
 
 def open_place(name):
     """Glowfin menu: open a place (Home, Movies, Live TV...) from wherever the robot is.
-    TV: Left opens the side menu, which then shows the names. Phone: the bottom bar, or More.
+    TV: Left goes to the side menu. Phone: the bottom bar, or More.
     Presses Back one step at a time only when the menu can't be reached (never mashes Back: on Home that leaves the app)."""
     rx = rf"^{name}$"
     for _ in range(4):
@@ -574,11 +587,7 @@ def open_place(name):
             time.sleep(2)
         if MODE == "tv":
             for _ in range(10):
-                root = dump()
-                # the open menu is the only screen that shows Search and Requests as words together
-                if root is not None and find(root, r"^Search$") is not None and find(root, r"^Requests$") is not None:
-                    # the menu slides open: wait for it to settle
-                    time.sleep(1)
+                if tv_in_menu(dump()):
                     # Walk to the name with the remote and press OK, like a person. (Tapping the name used to land
                     # two rows off after the redesign, so "Movies" stayed on Home and "Music" opened Anime.)
                     if tv_menu_pick(rx):

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -164,18 +165,29 @@ fun SwitchUserContent(
             ) {
                 // Ben 2026-11-18: the still "night sea" sits behind the profiles (drawn, nothing to load)
                 if (!calm) NightSea(modifier = Modifier.fillMaxSize())
-                // Ben: the logo sits top left, exactly where the top bar's logo is, so after you pick a
-                // profile the doors grow out of it in place. The intro's logo glides into this spot,
-                // so it stays hidden until it lands
+                // Light Trails (Ben 2026-12-23): the logo's lines, uncovered from left to right
+                val light = rememberWhoLight(waiting = introRunning)
+                if (calm) WhoLight(light, wide = isTvLayout || LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp })
+                // The logo stands over the question. The intro's logo glides into this spot, so it stays hidden
+                // until it lands
                 BenflixWordLogo(
                     height = if (isTvLayout) 26.dp else 22.dp,
                     markModifier =
                         Modifier.onGloballyPositioned { BenflixIntroState.whoMark = it.boundsInWindow() },
                     modifier =
                         Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = if (isTvLayout) 40.dp else 16.dp, top = if (isTvLayout) 27.dp else 17.dp)
-                            .onGloballyPositioned { BenflixIntroState.whoLogo = it.boundsInWindow() }
+                            .align(if (calm) Alignment.TopCenter else Alignment.TopStart)
+                            .padding(
+                                start =
+                                    if (calm) {
+                                        0.dp
+                                    } else if (isTvLayout) {
+                                        40.dp
+                                    } else {
+                                        16.dp
+                                    },
+                                top = if (isTvLayout) 40.dp else 17.dp,
+                            ).onGloballyPositioned { BenflixIntroState.whoLogo = it.boundsInWindow() }
                             .graphicsLayer { alpha = if (introRunning) 0f else 1f },
                 )
                 Column(
@@ -183,6 +195,7 @@ fun SwitchUserContent(
                     modifier =
                         Modifier
                             .fillMaxSize()
+                            .then(if (calm) Modifier.withTheLight(light) else Modifier)
                             .then(
                                 if (phoneGrid) {
                                     Modifier

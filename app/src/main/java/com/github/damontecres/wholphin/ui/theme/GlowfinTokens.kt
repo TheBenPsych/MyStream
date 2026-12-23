@@ -65,6 +65,9 @@ object Glowfin {
 
     /** The glow's three colours (the logo's, on the Blue-purple theme) */
     val Violet: Color get() = GlowfinTheme.look.glowA
+
+    /** Where the logo's light trails start, in every theme */
+    val TrailPurple = Color(0xFFA855F7)
     val Blue: Color get() = GlowfinTheme.look.glowB
     val Aqua: Color get() = GlowfinTheme.look.glowC
 

@@ -1,9 +1,7 @@
-/* Glowfin web: the menu (Glowfin base look, Ben 2026-11-18: two-tone icons, glow on the one you're on, Anime and
-   Settings spots, phone bar Home / Movies / Shows / Anime / More). Built on the navigation redesign (2026-11-17).
-   - Computers: an icon rail down the left of every page that opens wider with names when you point at it (or Tab
-     into it). Clicking a door slides out that door's panel: a picture strip at the top, the door's places, and
-     Jump back in. Requests (teal number) and your picture (white dot when there's news) sit at the bottom.
-     Touch screens that are wide enough keep the rail open all the time.
+/* Glowfin web: the menu. Light Trails (Ben approved 2026-12-23), the same as the TV and phone app:
+   - Computers: a slim menu down the left of every page, icon and name always showing; it never opens or slides
+     over the page. Aqua is the place you're on, white the line you point at. Rest on another place and its section
+     picture stands where the page is (js/light.js).
    - Phone-sized windows: a bottom bar (Home, Movies, Shows, Anime, Music, More). Tap the door you're in again for its places.
    - Kids: a bigger rail with only Movies, Shows and Games, and no Requests.
    - When Glowfin opens, the rail's icons light up one after another in their door colours (in place of the doors
@@ -18,6 +16,7 @@
   const I = (n) => (B.doorIcon ? B.doorIcon(n) : B.I(n));
   // Calm F1/F3 (Ben 2026-12-02): narrow windows and upright touch tablets get the phone bar
   const narrow = () => B.phoneLayout();
+  const isLight = () => !(B.me && B.me.kids);
   // Pages that fill the whole window (the player, a game, a book, signing in) have no menu
   // (play\/ with its slash: without it a music playlist's page counted as the video player and had no side menu)
   const FULL = /^#\/(who|signin|play\/|playgame|read|lobby\/)/;
@@ -56,6 +55,9 @@
     document.body.appendChild(box.firstChild);
   };
   const G = (n) => {
+    // Light Trails (Ben 2026-12-23): flat icons, one line weight, one colour. Kids keeps its own.
+    const flat = isLight() && B.lightIcon(n);
+    if (flat) return flat;
     const g = GI[n];
     if (!g) return I(n);
     masks();
@@ -121,6 +123,13 @@
     return s || (/^#\/person\//.test(hash) ? lastSpot : "");
   };
 
+  // An empty page shows the picture of the place it belongs to, or the dark one when Tower doesn't answer (Kids
+  // keeps its own little picture)
+  B.sectionArt = (icon) => {
+    const spot = spotOf(location.hash), art = icon === "server" ? "off" : /^#\/server/.test(location.hash) ? "server" : { me: "mine", more: "home" }[spot] || spot || "home";
+    return isLight() ? B.lightArt(art, "soloart") : `<span class="tile">${I(icon)}</span>`;
+  };
+
   // ---------- the rail ----------
   let rail, panel, bar, openDoor = null, reqCount = 0, nowSong = null, updateReady = false;
   // music.js tells the menu what's playing ({ name, artist, art, playing }, or null when nothing is)
@@ -140,7 +149,7 @@
     const now = nowSong && !kids
       ? `<button type="button" class="rl-i rl-now ${nowSong.playing ? "playing" : ""}" data-k="now" title="Now playing: ${esc(nowSong.name)}"><span class="rl-cov" style="background-image:url('${esc(nowSong.art || "")}')"><i></i><i></i><i></i><i></i></span><span class="rl-t"><b>${esc(nowSong.name)}</b><small>${esc(nowSong.artist || "Now playing")}</small></span></button>`
       : "";
-    // The page you're on: its icon painted in the logo's purple-to-aqua gradient (Ben 2026-11-18, same as the TV)
+    // (Kids: the page you're on has its icon painted in the logo's purple-to-aqua gradient)
     return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="rlOn" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#A55BE0"/><stop offset=".55" stop-color="#1FA8E6"/><stop offset="1" stop-color="#3FE0E8"/></linearGradient></defs></svg>
       <a class="rl-logo" href="#/home" title="Home">${B.logo()}</a>
       ${now}
@@ -158,7 +167,7 @@
     document.body.classList.toggle("nav-on", show);
     document.body.classList.toggle("nav-kids", show && !!B.me.kids);
     document.documentElement.classList.toggle("nav-phone", show && narrow());
-    if (!show) { closePanel(); if (rail) rail.hidden = true; if (bar) bar.hidden = true; return; }
+    if (!show) { closePanel(); B.sectionDoor(null); if (rail) rail.hidden = true; if (bar) bar.hidden = true; return; }
     if (!rail) {
       rail = document.createElement("nav");
       rail.id = "brail"; rail.className = "brail"; rail.setAttribute("aria-label", "Glowfin menu");
@@ -173,6 +182,16 @@
       };
       ["mouseenter", "mouseleave", "focusin", "focusout"].forEach((t) => rail.addEventListener(t, () => setTimeout(pushed, 0)));
       new MutationObserver(pushed).observe(rail, { attributes: true, attributeFilter: ["class", "hidden"] });
+      // Rest on another place (mouse or keys) and its picture shows; leave the menu and it's gone
+      const rest = (e) => {
+        const x = isLight() && !rail.hidden && e.target.closest(".rl-i");
+        const key = x && !x.classList.contains("on") ? x.dataset.door || x.dataset.k : "";
+        B.sectionDoor(key, key ? $(".rl-t", x).textContent : "");
+      };
+      rail.addEventListener("focusin", rest);
+      if (matchMedia("(hover: hover)").matches) rail.addEventListener("mouseover", rest);
+      rail.addEventListener("mouseleave", () => B.sectionDoor(null));
+      rail.addEventListener("focusout", (e) => { if (!rail.contains(e.relatedTarget)) B.sectionDoor(null); });
       rail.addEventListener("keydown", (e) => {
         // Arrow keys move up and down the rail; Right opens a door's panel
         const items = $$(".rl-i, .rl-logo", rail);
@@ -196,7 +215,8 @@
     paintBar();
   };
   // Wide touch screens (a tablet on its side, F3) keep the rail open with names: there's nothing to point with
-  const alwaysOpen = () => B.touchScreen() && !B.phoneLayout();
+  // Light Trails (Ben 2026-12-23): every name always shows, for everyone but Kids
+  const alwaysOpen = () => !narrow() && (isLight() || B.touchScreen());
 
   // Ben 2026-11-18: picking a page from the menu tucks the menu away for good and lands on the first card of
   // the page's first row (it used to stay open, or open itself again, while the new page loaded)
@@ -302,6 +322,8 @@
   };
   // Calm X1 (Ben 2026-12-03): on phones More is a whole page (not a side sheet): the title, a Search box,
   // the other places one per line, Requests with its number, My List, then you at the bottom.
+  // Light Trails (Ben 2026-12-23): each place is a tile with its section picture, the name under it (never on it)
+  const moreTile = (href, key, label, note) => `<a class="mo-tile" href="${esc(href)}">${B.lightArt(key)}<b>${esc(label)}</b>${note ? `<small>${esc(note)}</small>` : ""}</a>`;
   const moreLine = (href, icon, label, note) => `<a class="mo-row" href="${esc(href)}">${G(icon)}<span>${esc(label)}</span>${note ? `<small>${esc(note)}</small>` : ""}${I("right")}</a>`;
   B.route(/^\/more$/, () => {
     if (!narrow()) return B.go("#/home", { replace: true });
@@ -312,9 +334,9 @@
       <h1>More</h1>
       ${updateReady && !kids ? `<button type="button" class="mo-me mo-update" data-update>${G("update")}<span><b>Update</b><small>A newer Glowfin is ready</small></span>${I("right")}</button>` : ""}
       ${kids ? "" : `<a class="mo-search" href="#/search">${I("search")}<span>Search</span></a>`}
+      ${kids ? "" : `<div class="mo-tiles">${rest.map((d) => moreTile("#/" + d.key, d.key, d.name)).join("")}${moreTile("#/requests", "requests", "Requests", reqCount ? `${reqCount} ready` : "")}</div>`}
       <div class="mo-list">
-        ${rest.map((d) => moreLine("#/" + d.key, d.key, d.name)).join("")}
-        ${kids ? "" : moreLine("#/requests", "requests", "Requests", reqCount ? `${reqCount} ready` : "")}
+        ${kids ? rest.map((d) => moreLine("#/" + d.key, d.key, d.name)).join("") : ""}
         ${kids ? "" : moreLine("#/grid/movies?mine=1&title=My%20List", "plus", "My List")}
       </div>
       <button type="button" class="mo-me" data-me>${B.me ? B.picHtml(B.me, "", 100) : ""}<span><b>${esc(B.me ? B.me.name : "")}</b><small>${kids ? "Switch profile" : `My watching, Settings, Help${B.me && B.me.admin ? ", Server" : ""}`}</small></span>${I("right")}</button>
@@ -374,7 +396,7 @@
     closePanel();
   });
 
-  window.addEventListener("hashchange", () => { closePanel(); setTimeout(paint, 0); });
+  window.addEventListener("hashchange", () => { closePanel(); B.sectionDoor(null); setTimeout(paint, 0); });
   addEventListener("resize", () => paint());
   const start = () => {
     paint();

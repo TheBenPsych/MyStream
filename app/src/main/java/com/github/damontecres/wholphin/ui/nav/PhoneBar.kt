@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +42,8 @@ import com.github.damontecres.wholphin.ui.components.BenflixPanelDialog
 import com.github.damontecres.wholphin.ui.components.CalmIconGrey
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
 import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
+import com.github.damontecres.wholphin.ui.components.SectionArt
+import com.github.damontecres.wholphin.ui.components.SectionPicture
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
 import com.github.damontecres.wholphin.ui.door.DoorSection
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
@@ -201,7 +205,8 @@ fun PhoneBottomBar(
                             tab.icon,
                             color =
                                 if (on) {
-                                    Color.White
+                                    // Light Trails (Ben 2026-12-23): solid aqua is the place you're on, everywhere
+                                    if (GlowfinTheme.calm && !glass) Glowfin.Aqua else Color.White
                                 } else if (GlowfinTheme.calm) {
                                     CalmIconGrey
                                 } else {
@@ -225,7 +230,12 @@ fun PhoneBottomBar(
                     }
                     Text(
                         text = tab.label,
-                        color = if (on) BenflixColors.Text else Glowfin.Dim,
+                        color =
+                            when {
+                                on && GlowfinTheme.calm && !glass -> Glowfin.Aqua
+                                on -> BenflixColors.Text
+                                else -> Glowfin.Dim
+                            },
                         fontSize = BenflixType.tag,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -371,8 +381,22 @@ fun PhoneMorePage(
             MoreLine(null, "Update", "New version", onUpdate, benflixIcon = BenflixIcon.DOWNLOAD, noteColor = Glowfin.MarkWords)
         }
         if (onAnime != null) MoreLine(GlowfinIcon.ANIME, "Anime", null, onAnime)
-        doors.forEach { door -> MoreLine(door.glowIcon(), door.title, null, { onDoor(door) }) }
-        if (showRequests) MoreLine(GlowfinIcon.REQUESTS, "Requests", requestsNote, onRequests)
+        if (showRequests) {
+            // Light Trails (Ben 2026-12-23): the places with their section pictures, two across
+            val tiles =
+                doors.map { door -> MoreTile(door.sectionArt(), door.title, null) { onDoor(door) } } +
+                    MoreTile(SectionArt.REQUESTS, "Requests", requestsNote, onRequests)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                tiles.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { tile -> MorePictureTile(tile, Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        } else {
+            doors.forEach { door -> MoreLine(door.glowIcon(), door.title, null, { onDoor(door) }) }
+        }
         if (showMyList) MoreLine(null, "My List", null, onMyList, benflixIcon = BenflixIcon.HEART)
         Spacer(Modifier.height(14.dp))
         Row(
@@ -410,6 +434,41 @@ fun PhoneMorePage(
             BenflixIconImage(if (onMe != null) BenflixIcon.CHEVRON else BenflixIcon.SWITCH, color = BenflixColors.Soft, size = 16.dp)
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+private class MoreTile(
+    val art: SectionArt,
+    val label: String,
+    val note: String?,
+    val onClick: () -> Unit,
+)
+
+/** A place on the phone's More page: its section picture with the name under it (never on it) */
+@Composable
+private fun MorePictureTile(
+    tile: MoreTile,
+    modifier: Modifier,
+) {
+    Column(
+        modifier
+            .clip(BenflixShapes.Card)
+            .border(1.dp, Glowfin.Line, BenflixShapes.Card)
+            .clickable(onClick = tile.onClick),
+    ) {
+        SectionPicture(tile.art, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+            Text(
+                text = tile.label,
+                color = BenflixColors.Text,
+                fontSize = BenflixType.lead,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+            tile.note?.let {
+                Text(text = it, color = BenflixColors.Soft, fontSize = BenflixType.tag, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

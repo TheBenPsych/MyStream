@@ -449,12 +449,41 @@ def home_walk():
         step("home-right-3")
         d.key("BACK", wait=1.5)
         step("home-back-from-row")
+        # Back once more stands on the words at the top: What fits tonight and Choose your rows
+        for name, rx in (("fits", r"^What fits tonight$"), ("rows", r"^Choose your rows$")):
+            d.back_to_home()
+            time.sleep(2)
+            d.key("DPAD_UP", 7, wait=0.4)
+            for _ in range(3):
+                if re.search(rx, label(d.focused_node(d.dump())) or "", re.I):
+                    break
+                d.key("DPAD_RIGHT", wait=0.5)
+            step(f"home-words-{name}")
+            d.key("DPAD_CENTER", wait=4)
+            step(f"home-{name}")
+            d.key("DPAD_DOWN", 2, wait=0.8)
+            step(f"home-{name}-down-2")
+        # The menu: stop on a place and its picture shows
+        d.back_to_home()
+        if d.tv_menu_open():
+            d.key("DPAD_DOWN", 2, wait=0.5)
+            time.sleep(2)
+            step("menu-picture")
+            d.key("DPAD_DOWN", 4, wait=0.5)
+            time.sleep(2)
+            step("menu-picture-2")
     else:
         for i in range(1, 5):
             d.sh("input swipe 500 1700 500 700 400")
             time.sleep(1.2)
             step(f"home-scroll-{i}")
         d.sh("input swipe 500 600 500 2000 300")
+        for name, rx in (("fits", r"^What fits tonight$"), ("rows", r"^Choose your rows$"), ("more", r"^More$")):
+            d.back_to_home()
+            time.sleep(2)
+            if d.press(rx, timeout=6):
+                time.sleep(3)
+                step(f"home-{name}")
 
 
 def back_from_home():
@@ -519,7 +548,10 @@ def main():
         return
     # Search goes last: on TV the remote can get held on the search box once it has letters in
     # it (Left and Right move the cursor), which used to cost every trip after it.
-    for trip in (home_walk, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), tabs_trip, title_tabs_trip, other_doors, profile_and_settings, back_from_home, search_trip):
+    trips = (home_walk, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), tabs_trip, title_tabs_trip, other_doors, profile_and_settings, back_from_home, search_trip)
+    if os.environ.get("TRIPS") == "home":
+        trips = (home_walk, back_from_home)
+    for trip in trips:
         if d.out_of_time():
             break
         try:

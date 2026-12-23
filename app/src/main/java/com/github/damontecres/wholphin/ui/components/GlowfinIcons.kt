@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 
 /**
  * Glowfin's icons on a 24 x 24 grid. The menu icons are the calm line drawings with a filled twin for the page
@@ -42,24 +43,26 @@ enum class GlowfinIcon(
     val solid: Boolean = false,
     /** A calm menu icon: a line drawing plus a filled twin (the player's icons have none and stay as they are) */
     internal val nav: NavArt? = null,
+    /** Light Trails (Ben 2026-12-23): the menu icon everywhere but Kids, which keeps its [nav] drawing */
+    internal val light: LightArt? = null,
 ) {
-    // The menu icons, redrawn for the calm look (Ben 2026-12-02, batch 3b G4 round 2): one line drawing each,
-    // with a filled twin for the page you're on
-    SEARCH("Search", emptyList(), nav = SEARCH_ART),
-    HOME("Home", emptyList(), nav = HOME_ART),
-    MOVIES("Movies", emptyList(), nav = MOVIES_ART),
-    SHOWS("Shows", emptyList(), nav = SHOWS_ART),
+    // The menu icons: Light Trails' own family ([LightIcons], Ben 2026-12-23). Kids keeps the calm drawings from
+    // 2026-12-02 ([NavArt]).
+    SEARCH("Search", emptyList(), nav = SEARCH_ART, light = LightIcons.Search),
+    HOME("Home", emptyList(), nav = HOME_ART, light = LightIcons.Home),
+    MOVIES("Movies", emptyList(), nav = MOVIES_ART, light = LightIcons.Movies),
+    SHOWS("Shows", emptyList(), nav = SHOWS_ART, light = LightIcons.Shows),
 
     /** A cherry blossom: five round petals and a little middle */
-    ANIME("Anime", emptyList(), nav = ANIME_ART),
-    LIVE("Live TV", emptyList(), nav = LIVE_ART),
-    MUSIC("Music", emptyList(), nav = MUSIC_ART),
-    GAMES("Games", emptyList(), nav = GAMES_ART),
-    BOOKS("Books", emptyList(), nav = BOOKS_ART),
-    REQUESTS("Requests", emptyList(), nav = REQUESTS_ART),
+    ANIME("Anime", emptyList(), nav = ANIME_ART, light = LightIcons.Anime),
+    LIVE("Live TV", emptyList(), nav = LIVE_ART, light = LightIcons.Live),
+    MUSIC("Music", emptyList(), nav = MUSIC_ART, light = LightIcons.Music),
+    GAMES("Games", emptyList(), nav = GAMES_ART, light = LightIcons.Games),
+    BOOKS("Books", emptyList(), nav = BOOKS_ART, light = LightIcons.Books),
+    REQUESTS("Requests", emptyList(), nav = REQUESTS_ART, light = LightIcons.Requests),
 
     /** A chunky 8-tooth cog (Ben 2026-11-18 and 2026-12-02: a cogwheel, never a sun) */
-    SETTINGS("Settings", emptyList(), nav = SETTINGS_ART),
+    SETTINGS("Settings", emptyList(), nav = SETTINGS_ART, light = LightIcons.Settings),
 
     // The video player's buttons (P1, Ben 2026-11-18). Back and Ahead get their "10" drawn in the middle by
     // the button; every shape here is measured so its outline sits exactly in the middle of the box.
@@ -90,12 +93,36 @@ enum class GlowfinIcon(
         listOf("M15.4 9.2a4 4 0 0 1 0 5.6", "M18.2 6.6a7.8 7.8 0 0 1 0 10.8"),
     ),
 
+    // Light Trails' other places
+    MINE("My watching", emptyList(), light = LightIcons.Mine),
+    SERVER("Server", emptyList(), light = LightIcons.Server),
+    HELP("Help", emptyList(), light = LightIcons.Help),
+    UPDATE("Update", emptyList(), light = LightIcons.Update),
+    SWITCH("Switch profile", emptyList(), light = LightIcons.Switch),
+    PARTY("Party games", emptyList(), light = LightIcons.Party),
+
     /** Phone bar: the rest of the menu */
-    MORE("More", emptyList(), nav = MORE_ART),
+    MORE("More", emptyList(), nav = MORE_ART, light = LightIcons.More),
     ;
 
-    /** Built once, white, so any colour can tint it (the soft fill keeps its see-through look) */
-    val vector: ImageVector by lazy {
+    private val lightLine: ImageVector? by lazy { light?.lineVector(name) }
+    private val lightSolid: ImageVector? by lazy { light?.fillVector(name) }
+    private val lightHoles: ImageVector? by lazy { light?.cutVector(name) }
+
+    /** Light Trails' drawing, or null where the older one is used (Kids, and the player's buttons) */
+    private val isLight: Boolean get() = light != null && (nav == null || !KidsLook.on)
+
+    /** White, so any colour can tint it */
+    val vector: ImageVector get() = lightLine?.takeIf { isLight } ?: plainVector
+
+    /** The solid twin (the page you're on), white */
+    internal val filledVector: ImageVector? get() = if (isLight) lightSolid else navFilled
+
+    /** The holes cut out of the solid twin (the door on Home, the cross on Games...) */
+    internal val cutVector: ImageVector? get() = if (isLight) lightHoles else navCut
+
+    /** Built once (the soft fill keeps its see-through look) */
+    private val plainVector: ImageVector by lazy {
         nav?.let { return@lazy it.lineVector(name) }
         val builder =
             ImageVector.Builder(
@@ -125,11 +152,8 @@ enum class GlowfinIcon(
         builder.build()
     }
 
-    /** The filled twin (the page you're on), white */
-    internal val filledVector: ImageVector? by lazy { nav?.fillVector(name) }
-
-    /** The holes cut out of the filled twin (the door on Home, the cross on Games...) */
-    internal val cutVector: ImageVector? by lazy { nav?.cutVector(name) }
+    private val navFilled: ImageVector? by lazy { nav?.fillVector(name) }
+    private val navCut: ImageVector? by lazy { nav?.cutVector(name) }
 }
 
 /**

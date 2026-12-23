@@ -146,13 +146,13 @@ val BluePurpleLook =
  */
 val CalmLook =
     ThemeLook(
-        // Jellyfin feel C1 (Ben 2026-12-15): soft charcoal like Jellyfin's own app instead of pure black, plain
-        // greys with no blue in them. The aqua stays (Ben: "I like the aqua more"). The player stays black.
-        ink = Color(0xFF101010),
-        deep = Color(0xFF1C1C1C),
-        raise = Color(0xFF262626),
-        line = Color(0xFF303030),
-        focusRow = Color(0xFF363636),
+        // Light Trails (Ben 2026-12-23): a dark ink with a little blue in it, the same as the floor the section
+        // pictures stand on, so a picture has no edge. The aqua stays. The player stays black.
+        ink = Color(0xFF0C0D12),
+        deep = Color(0xFF171920),
+        raise = Color(0xFF232631),
+        line = Color(0xFF2D303B),
+        focusRow = Color(0xFF333744),
         text = Color(0xFFF2F3F5),
         // Calm C1 (Ben 2026-12-03): grey words are never darker than about 70% white, so they read on a TCL
         soft = Color(0xFFC2C5CA),
@@ -160,7 +160,7 @@ val CalmLook =
         glowA = Color(0xFF3FD8F0),
         glowB = Color(0xFF3FD8F0),
         glowC = Color(0xFF3FD8F0),
-        fillMid = Color(0xFF424242),
+        fillMid = Color(0xFF3E4250),
         focus = Color.White,
         accent = Color(0xFF3FD8F0),
         onAccent = Color(0xFF000000),

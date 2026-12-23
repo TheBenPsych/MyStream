@@ -1450,7 +1450,7 @@ B.spinner = (shape) => (SK[shape] ? `<div class="sk sk-${shape}-box" aria-busy="
 // something, uses this one shape (Live TV's): a small picture, a short title, one plain line and a button. Never a
 // yellow box or a lone grey line. [tech] is the technical line (plugin names, where to fix it): only the main
 // profile sees it, the family get the plain words alone.
-B.emptyPage = (icon, title, line, buttons, tech) => `<div class="empty-page"><span class="tile">${I(icon)}</span><div><h2>${esc(title)}</h2><p>${esc(line)}</p>${tech && B.me && B.me.admin && !B.me.kids ? `<p class="tech">${esc(tech)}</p>` : ""}${buttons ? `<div class="acts">${buttons}</div>` : ""}</div></div>`;
+B.emptyPage = (icon, title, line, buttons, tech) => `<div class="empty-page">${B.sectionArt ? B.sectionArt(icon) : `<span class="tile">${I(icon)}</span>`}<div><h2>${esc(title)}</h2><p>${esc(line)}</p>${tech && B.me && B.me.admin && !B.me.kids ? `<p class="tech">${esc(tech)}</p>` : ""}${buttons ? `<div class="acts">${buttons}</div>` : ""}</div></div>`;
 // A page (or a part of one) that couldn't load: the same shape, plain words, and the real reason only for the main profile
 B.loadFail = (e, title) => B.emptyPage("info", title || "That didn't load", "Try again in a minute. If it stays like this, tell Ben.",
   '<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>', B.say(e));
@@ -1964,6 +1964,8 @@ B.top10 = (items) => items.slice(0, 10).map((it, i) => `<div class="top10">${B.t
 // New UI 4 (Ben 2026-12-21): Movies, Shows, Anime, Music, Books and Games all have the same three tabs, For you | All |
 // My List. The places marked true (every movie, Collections, Genres...) are a line of filters inside the All tab.
 B.PAGE_TABS = {
+  // Light Trails (Ben 2026-12-23): Home's own three words
+  home: [["Home", "#/home"], ["What fits tonight", "#/home?v=fits"], ["Choose your rows", "#/home?v=rows"]],
   movies: [["For you", "#/movies"], ["All movies", "#/grid/movies?anime=hide&title=All%20movies", true], ["Collections", "#/grid/movies?type=BoxSet&title=Collections", true], ["Genres", "#/browse/movies/genres", true], ["Famous lists", "#/famous/movies", true], ["My List", "#/grid/movies?mine=1&title=My%20List"]],
   shows: [["For you", "#/shows"], ["All shows", "#/grid/shows?anime=hide&title=All%20shows", true], ["Genres", "#/browse/shows/genres", true], ["Famous lists", "#/famous/shows", true], ["My List", "#/grid/shows?mine=1&title=My%20List"]],
   anime: [["For you", "#/anime"], ["Shows", "#/grid/shows?anime=only&title=Anime%20shows", true], ["Movies", "#/grid/movies?anime=only&title=Anime%20movies", true], ["Genres and tags", "#/browse/anime/genres", true], ["My List", "#/grid/shows?mine=1&anime=only&title=My%20List"]],
@@ -2005,7 +2007,7 @@ B.tabsFor = (hash) => {
 const lastFilter = {}; // the filter you last had open on each page: All opens on it again
 B.pageTabs = (hash) => {
   const t = B.tabsFor(hash);
-  if (!t) return "";
+  if (!t || (t.page === "home" && B.me && B.me.kids)) return "";
   const kids = B.me && B.me.kids, now = B.PAGE_TABS[t.page][t.on];
   const list = B.PAGE_TABS[t.page].filter(([label]) => !(kids && (label === "Collections" || label === "Manga" || label === "Famous lists")));
   const filters = list.filter((x) => x[2]), tabs = list.filter((x) => !x[2]);

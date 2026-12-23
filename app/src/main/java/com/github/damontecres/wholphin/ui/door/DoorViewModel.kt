@@ -60,8 +60,10 @@ data class DoorRowData(
     val dates: Map<String, String> = emptyMap(),
     /** Holiday row: a small chip on an episode's cover ("S2 E10", or "Special"), keyed by its id */
     val chips: Map<String, String> = emptyMap(),
-    /** New UI 2: the named parts of Home's first row (they stand where the row's name would) */
-    val parts: List<RowPart> = emptyList(),
+    /** Home's Coming up: the day each one comes, written over its cover, keyed by its id */
+    val days: Map<String, String> = emptyMap(),
+    /** Home: one short line about a title for the words at the top ("New episode · S2 E4"), keyed by its id */
+    val notes: Map<String, String> = emptyMap(),
 ) {
     val isEmpty: Boolean get() = items.isEmpty() && discover.isEmpty()
 }
@@ -79,14 +81,6 @@ data class OpenedCard(
     val id: UUID,
 )
 
-/** New UI 2: Home's rarely opened rows, folded into one line at the bottom ([open] when they are brought back) */
-data class FoldLine(
-    val names: List<String>,
-    val open: Boolean,
-    /** OK was pressed and the rows are on their way */
-    val busy: Boolean = false,
-)
-
 data class DoorPageState(
     val rows: List<DoorRowData> = emptyList(),
     val browse: List<DoorBrowseTile> = emptyList(),
@@ -100,8 +94,6 @@ data class DoorPageState(
     val pending: Set<String> = emptySet(),
     /** Nothing came back and the server's libraries couldn't be read either: it's out of reach, not empty */
     val offline: Boolean = false,
-    /** Home only: the line that stands for the folded rows */
-    val fold: FoldLine? = null,
 )
 
 /**
@@ -159,9 +151,6 @@ class DoorViewModel
          * open: the row and card it was opened from, and whether it stands for that one episode (the holiday row).
          */
         val opened = androidx.compose.runtime.mutableStateOf<OpenedCard?>(null)
-
-        /** New UI 2: the row the remote goes to next (the first one the fold line brought back) */
-        val jump = androidx.compose.runtime.mutableStateOf<String?>(null)
 
         private var door: BenflixDoor? = null
 
@@ -279,7 +268,7 @@ class DoorViewModel
                     when (door) {
                         null -> {
                             if (!home) return@launchIO
-                            tonightRow(order, userId, allIds(libs), data.disliked(userId))
+                            tonightRows(order, userId, allIds(libs), data.disliked(userId))
                         }
 
                         BenflixDoor.MOVIES -> {
@@ -324,6 +313,9 @@ class DoorViewModel
             loadedAt = 0L
             if (home) start(null) else door?.let { start(it) }
         }
+
+        /** Who is watching (Home > Choose your rows keeps each person's own rows) */
+        val userId: UUID? get() = serverRepository.currentUser?.id
 
         /** Glowfin: starts (or refreshes) Home's rows: the same top area and rows as the doors */
         fun startHome() {
@@ -572,7 +564,7 @@ class DoorViewModel
             // Ben 2026-12-02: the holiday row sits right under Continue watching and Up next, above Top 10
             val holiday = if (HOLIDAY in shown) listOf(HOLIDAY) else emptyList()
             val rest = shown - holiday.toSet()
-            return if (page == PageRows.Page.HOME || top.isEmpty()) {
+            return if (top.isEmpty()) {
                 fixed + holiday + rest
             } else {
                 listOf(fixed.first()) + fixed.drop(1) + holiday + top + (rest - top.toSet())
@@ -956,35 +948,22 @@ class DoorViewModel
         }
 
         /**
-         * Glowfin Home. New UI 2 (Ben 2026-12-21, "Home about tonight"): one first row for tonight ([Tonight]), then the
-         * holiday row, My List, Top 10 and one Because you watched, in the order this person picked in Settings. The
-         * rows people rarely open are not even asked for until the fold line at the bottom brings them back.
+         * Glowfin Home: tonight's three rows first ([Tonight]), then the holiday row and the rows this person switched on
+         * at Home > Choose your rows, in their order.
          */
         private suspend fun loadHome(userId: UUID) {
             val libs = libraries()
             aniListLibraries.warm(libs.ofKind(LibraryKind.ANIME_SHOWS) + libs.ofKind(LibraryKind.ANIME_MOVIES), userId)
             val holiday = Holiday.forDate(java.time.LocalDate.now())
-            val (folded, shown) =
-                picked(userId, PageRows.Page.HOME, listOf(TONIGHT))
-                    .withHoliday(holiday)
-                    .partition { it in PageRows.FOLDED }
-            val open = PageRows.unfolded(context, userId)
-            val order = if (open) shown + folded else shown
+            val order = PageRows.shown(context, userId, PageRows.Page.HOME).withHoliday(holiday)
             startRows(order)
-            _state.update { it.copy(fold = foldLine(folded, open)) }
             coroutineScope {
                 val disliked = async { data.disliked(userId) }
-                order.forEach { key -> launch { homeRow(key, order, userId, libs, holiday, disliked.await()) } }
+                // Keep watching, Arrived today and Coming up are sorted together, so no title shows twice
+                if (order.any { it in TONIGHT }) launch { tonightRows(order, userId, allIds(libs), disliked.await()) }
+                (order - TONIGHT).forEach { key -> launch { homeRow(key, order, userId, libs, holiday, disliked.await()) } }
             }
             _state.update { st -> st.copy(pick = st.pick ?: nextPick) }
-        }
-
-        private fun foldLine(
-            folded: List<String>,
-            open: Boolean,
-        ): FoldLine? {
-            val names = PageRows.all(PageRows.Page.HOME).toMap()
-            return if (folded.isEmpty()) null else FoldLine(folded.mapNotNull { names[it] }, open)
         }
 
         /** Loads one of Home's rows and puts it in its place */
@@ -998,10 +977,6 @@ class DoorViewModel
         ) {
             val animeShows = libs.ofKind(LibraryKind.ANIME_SHOWS)
             when (key) {
-                TONIGHT -> {
-                    tonightRow(order, userId, allIds(libs), dislikes)
-                }
-
                 HOLIDAY -> {
                     holidayRow(order, userId, holiday, dislikes) { true }
                 }
@@ -1088,8 +1063,8 @@ class DoorViewModel
         @Volatile
         private var lastSoon: List<SoonShow> = emptyList()
 
-        /** Home's first row: what you're watching, what arrived and what's coming up ([Tonight]) */
-        private suspend fun tonightRow(
+        /** Home's first three rows: what you're watching, what arrived and what's coming up ([Tonight]) */
+        private suspend fun tonightRows(
             order: List<String>,
             userId: UUID,
             libs: List<UUID>,
@@ -1106,54 +1081,15 @@ class DoorViewModel
             val asked = arrivedRequests.ready.value.mapNotNullTo(HashSet()) { it.jellyfinId }
 
             suspend fun show(coming: List<SoonShow>) =
-                putOrRemove(
-                    order,
-                    Tonight.row(partWay, next.await(), newest, asked, coming, java.time.LocalDate.now()),
-                )
+                Tonight
+                    .rows(partWay, next.await(), newest, asked, coming, java.time.LocalDate.now())
+                    .forEach { putOrRemove(order, it) }
             // Tower may have to look for a while the first time: the row shows without waiting, and what's coming up
             // joins it once it's known
             val quick = withTimeoutOrNull(SOON_WAIT_MS) { soon.await() }
             show(quick ?: lastSoon)
             if (quick == null) show(soon.await())
             lastSoon = soon.await()
-        }
-
-        /**
-         * OK on the fold line. Bringing the rows back loads them above the line, then the remote goes to the first of
-         * them. Folding takes them away and stays on the line.
-         */
-        fun toggleFold() {
-            val userId = serverRepository.currentUser?.id ?: return
-            val fold = _state.value.fold ?: return
-            if (fold.busy || !home) return
-            PageRows.setUnfolded(context, userId, !fold.open)
-            if (fold.open) {
-                _state.update { st ->
-                    st.copy(
-                        rows = st.rows.filter { it.key !in PageRows.FOLDED },
-                        order = st.order.filter { it !in PageRows.FOLDED },
-                        fold = fold.copy(open = false),
-                    )
-                }
-                return
-            }
-            _state.update { it.copy(fold = fold.copy(busy = true)) }
-            viewModelScope.launchIO {
-                val libs = libraries()
-                val dislikes = data.disliked(userId)
-                val folded = picked(userId, PageRows.Page.HOME, listOf(TONIGHT)).filter { it in PageRows.FOLDED }
-                val order = _state.value.order.filter { it !in PageRows.FOLDED } + folded
-                _state.update { it.copy(order = order) }
-                coroutineScope { folded.forEach { key -> launch { homeRow(key, order, userId, libs, null, dislikes) } } }
-                _state.update { it.copy(fold = fold.copy(open = true)) }
-                val first =
-                    _state.value.rows
-                        .firstOrNull { it.key in PageRows.FOLDED }
-                        ?.key ?: return@launchIO
-                focusedRow = first
-                focusedIndex = 0
-                jump.value = first
-            }
         }
 
         private fun allIds(libs: List<Library>): List<UUID> = libs.map { it.itemId }
@@ -1386,11 +1322,10 @@ class DoorViewModel
             const val DUBBED = "dubbed"
             const val NEXT_UP = "nextup"
 
-            /** New UI 2: Home's one first row (keep watching, arrived today, coming up) */
-            const val TONIGHT = "tonight"
-
-            /** New UI 2: the line that stands for Home's folded rows */
-            const val FOLD = "fold"
+            /** Home: what came in today (or this week), and the next episodes on their way */
+            const val ARRIVED = "arrived"
+            const val COMING = "coming"
+            private val TONIGHT = setOf(KEEP, ARRIVED, COMING)
 
             /** Ben 2026-11-24: this year's releases, newest first, right under Top 10 on Home, Movies, Shows and Anime */
             const val JUST_RELEASED = "justreleased"
@@ -1418,7 +1353,7 @@ class DoorViewModel
 
             /** Last time's snapshot is shown for up to a week (fresh rows replace it as they load) */
             private const val SNAPSHOT_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
-            private const val SNAPSHOT_FORMAT = 2
+            private const val SNAPSHOT_FORMAT = 3
 
             /** Rows that come out different every time; a refresh keeps the copy already on screen */
             private val SHUFFLED = setOf(BECAUSE, MORE_GENRE, ANIME, STAND_UP, GEMS, WATCH_AGAIN, DUBBED)

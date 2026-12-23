@@ -23,10 +23,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
@@ -49,15 +47,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -66,13 +64,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
@@ -80,6 +74,7 @@ import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
+import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.series.StoryViewModel
 import com.github.damontecres.wholphin.ui.main.DoorWipe
@@ -88,6 +83,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
 import com.github.damontecres.wholphin.ui.nav.rowSpot
+import com.github.damontecres.wholphin.ui.nav.sectionArt
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
@@ -453,20 +449,6 @@ internal fun WideDoor(
         if (!rowsHaveFocus && !dockHasFocus && rowsLostFocusAt >= changedAt - FOCUS_SETTLE_MS) restore.tryRequestFocus()
     }
 
-    // New UI 2: the fold line brought rows back: the remote goes to the first of them
-    val jump by viewModel.jump
-    LaunchedEffect(jump) {
-        val key = jump ?: return@LaunchedEffect
-        val at = state.entries().indexOfFirst { it.key == key }
-        if (isTv && at >= 0) {
-            focusedKey = key
-            columnState.scrollToItem(at)
-            delay(FOCUS_SETTLE_MS * 2)
-            restore.tryRequestFocus()
-        }
-        viewModel.jump.value = null
-    }
-
     // New UI 1: opening puts the remote on Play, closing puts it back on the same cover
     val isOpen = opened != null
     BackHandler(enabled = isOpen) {
@@ -577,8 +559,7 @@ internal fun WideDoor(
                     val entries = state.entries()
                     // DT3: where each row sits, so the rows above the one you're on can be hidden whole
                     val order =
-                        entries.mapIndexed { i, e -> ((e as? DoorEntry.Real)?.row?.key) to i }.toMap() +
-                            (DoorViewModel.FOLD to entries.size)
+                        entries.mapIndexed { i, e -> ((e as? DoorEntry.Real)?.row?.key) to i }.toMap()
                     entries.forEachIndexed { index, entry ->
                         val row = (entry as? DoorEntry.Real)?.row
                         item(key = entry.key) {
@@ -625,39 +606,8 @@ internal fun WideDoor(
                         }
                     }
                     // (Ben 2026-11-18: the "Can't decide?" pickers are gone everywhere)
-                    state.fold?.takeIf { state.loaded }?.let { fold ->
-                        item(key = DoorViewModel.FOLD) {
-                            FoldedRowsLine(
-                                fold = fold,
-                                isTv = isTv,
-                                onClick = viewModel::toggleFold,
-                                onFocus = {
-                                    focusedKey = DoorViewModel.FOLD
-                                    opened = null
-                                },
-                                modifier = Modifier.padding(horizontal = SIDE),
-                            )
-                        }
-                    }
                 }
             }
-        }
-        // New UI 2: Home's top line stands where the other pages have their tabs
-        state.tonightLine()?.let { line ->
-            Text(
-                text = line,
-                color = BenflixColors.Text,
-                fontSize = BenflixType.body,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = LocalTextStyle.current.copy(shadow = LINE_EDGE),
-                modifier =
-                    Modifier
-                        .padding(start = SIDE, top = HEADER_ROW_TOP)
-                        .height((overlap - HEADER_ROW_GAP).coerceAtLeast(24.dp))
-                        .wrapContentHeight(Alignment.CenterVertically),
-            )
         }
         if (dockShown) {
             ShownDock(
@@ -671,113 +621,6 @@ internal fun WideDoor(
                         .fillMaxWidth()
                         .graphicsLayer { alpha = slide.value }
                         .onFocusChanged { dockHasFocus = it.hasFocus },
-            )
-        }
-    }
-}
-
-/** "Two new things today, three on the way." (Home only) */
-private fun DoorPageState.tonightLine(): String? = rows.firstOrNull { it.key == DoorViewModel.TONIGHT }?.note
-
-/** New UI 2: Home's rarely opened rows as one line. OK brings them back, and folds them away again. */
-@Composable
-private fun FoldedRowsLine(
-    fold: FoldLine,
-    isTv: Boolean,
-    onClick: () -> Unit,
-    onFocus: () -> Unit,
-    modifier: Modifier,
-) {
-    val names =
-        remember(fold.names) {
-            val plain = fold.names.map { it.trimEnd('…') }
-            if (plain.size < 2) plain.joinToString() else plain.dropLast(1).joinToString() + " and " + plain.last()
-        }
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Card),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = BenflixColors.Raised,
-                contentColor = BenflixColors.Text,
-                focusedContainerColor = Color.White,
-                focusedContentColor = Glowfin.Ink,
-                pressedContainerColor = Color.White,
-                pressedContentColor = Glowfin.Ink,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.widthIn(max = FOLD_WIDTH).fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
-    ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-            Text(
-                text =
-                    when {
-                        fold.busy -> "Bringing them back…"
-                        fold.open -> "Fold these rows away"
-                        fold.names.size == 1 -> "1 row you rarely open"
-                        else -> "${fold.names.size} rows you rarely open"
-                    },
-                fontSize = BenflixType.lead,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-            )
-            Text(
-                text =
-                    if (fold.open) {
-                        "$names go back into one line."
-                    } else {
-                        "$names. ${if (isTv) "Press OK" else "Tap"} to bring them back."
-                    },
-                fontSize = BenflixType.small,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = FOLD_SUB },
-            )
-        }
-    }
-}
-
-/**
- * New UI 2: the names of a row's parts, standing where the row's name would. Each one sits over its part's first card
- * and waits at the left line while its part goes by, until the next one pushes it off. Only drawn layers move.
- */
-@Composable
-private fun PartNames(
-    parts: List<RowPart>,
-    listState: LazyListState,
-    side: Dp,
-    fontSize: TextUnit,
-    modifier: Modifier,
-) {
-    Box(modifier.fillMaxWidth()) {
-        parts.forEachIndexed { n, part ->
-            Text(
-                text = part.name,
-                color = BenflixColors.Text,
-                fontSize = fontSize,
-                lineHeight = fontSize * 1.25f,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-                modifier =
-                    Modifier.graphicsLayer {
-                        val cards = listState.layoutInfo.visibleItemsInfo
-                        val firstCard = cards.firstOrNull()?.index ?: 0
-                        val left = side.toPx()
-
-                        // Where a part's first card is now (its gap is part of the card), or null when it isn't built
-                        fun at(p: RowPart): Float? =
-                            cards.firstOrNull { it.index == p.at }?.let { left + it.offset + if (p.at > 0) PART_GAP.toPx() else 0f }
-                        val own = at(part)
-                        val next = parts.getOrNull(n + 1)
-                        val nextAt = next?.let { at(it) }
-                        val gone = next != null && nextAt == null && next.at < firstCard
-                        val ahead = own == null && part.at > firstCard
-                        var x = maxOf(own ?: left, left)
-                        if (nextAt != null) x = minOf(x, nextAt - size.width - PART_GAP.toPx())
-                        translationX = x
-                        alpha = if (gone || ahead || x < 0f) 0f else 1f
-                    },
             )
         }
     }
@@ -860,7 +703,7 @@ private fun ShownInfo(
  * page's own shape. No spinner, nothing moving.
  */
 @Composable
-private fun TopWaiting(modifier: Modifier) {
+internal fun TopWaiting(modifier: Modifier) {
     val shape = BenflixShapes.Card
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
         listOf(300.dp to 34.dp, 240.dp to 16.dp, 120.dp to 14.dp, 420.dp to 14.dp, 360.dp to 14.dp).forEach { (w, h) ->
@@ -870,7 +713,7 @@ private fun TopWaiting(modifier: Modifier) {
 }
 
 /** A row on the page: one that has loaded, or a grey placeholder for one still loading */
-private sealed interface DoorEntry {
+internal sealed interface DoorEntry {
     val key: String
 
     data class Real(
@@ -888,7 +731,7 @@ private sealed interface DoorEntry {
  * Ben: grey placeholder rows hold each row's place until it loads, so rows don't pop in above
  * each other. A row that turns out empty just goes away. Same key as the real row, so it swaps in place.
  */
-private fun DoorPageState.entries(): List<DoorEntry> {
+internal fun DoorPageState.entries(): List<DoorEntry> {
     if (order.isEmpty()) {
         // Before the door knows its rows (it's still finding the libraries): a few grey rows
         return if (!loaded && rows.isEmpty()) List(WAITING_ROWS) { DoorEntry.Waiting("waiting-$it") } else rows.map { DoorEntry.Real(it) }
@@ -902,7 +745,7 @@ private fun DoorPageState.entries(): List<DoorEntry> {
 
 /** A grey row shaped like a row of posters: a short bar for the name, then grey cards. Not focusable. */
 @Composable
-private fun WaitingRow(
+internal fun WaitingRow(
     posterWidth: Dp,
     showName: Boolean,
     side: Dp = SIDE,
@@ -944,6 +787,36 @@ private fun WaitingRow(
     }
 }
 
+/** The day over a Coming up cover, standing on its piece of the line that runs through the whole row */
+@Composable
+private fun DayOver(
+    day: String,
+    at: Int,
+    of: Int,
+    width: Dp,
+) {
+    val color = lerp(Glowfin.Violet, Glowfin.Aqua, if (of < 2) 1f else at / (of - 1f))
+    Text(
+        text = day,
+        color = BenflixColors.Text,
+        fontSize = BenflixType.small,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            Modifier
+                .padding(bottom = 8.dp)
+                .width(width)
+                .drawBehind {
+                    val y = size.height
+                    // (on to the next cover's piece, so it is one line; the last one stops with its cover)
+                    val end = size.width + if (at < of - 1) COVER_GAP.toPx() else 0f
+                    drawLine(color, Offset(0f, y), Offset(end, y), strokeWidth = 2.dp.toPx())
+                    drawCircle(color, radius = 4.dp.toPx(), center = Offset(4.dp.toPx(), y))
+                }.padding(bottom = 7.dp),
+    )
+}
+
 /** One row: medium white name, then posters, ending in "See all" when there is more */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -965,6 +838,8 @@ internal fun DoorRow(
     onOpen: (Destination) -> Unit = {},
     /** Calm Home D4: true while the remote is on another row (looked at only while drawing) */
     dim: (() -> Boolean)? = null,
+    /** How much darker those rows get, 0 to 1 */
+    dimBy: Float = DIM_POSTERS,
     /** Finish B4: how wide a Keep watching or Up next card is here (the TV's size unless the page says) */
     wideWidth: Dp = WIDE_CARD_WIDTH,
     /** New UI 1: a title of this row is open, so Up goes to its buttons (not to the row above, which would close it) */
@@ -1009,49 +884,36 @@ internal fun DoorRow(
                     }
                 }.then(if (onUp != null) Modifier.onArrow(Key.DirectionUp, onUp) else Modifier),
     ) {
-        if (row.parts.isNotEmpty()) {
-            PartNames(
-                parts = row.parts,
-                listState = listState,
-                side = side,
-                fontSize = rowNameSize,
-                modifier =
-                    Modifier
-                        .padding(bottom = 8.dp)
-                        .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
-            )
-        } else {
-            Text(
-                text =
-                    if (row.note == null) {
-                        androidx.compose.ui.text
-                            .AnnotatedString(row.title)
-                    } else {
-                        androidx.compose.ui.text.buildAnnotatedString {
-                            append(row.title)
-                            // Famous lists: the count in the small grey style, after the same row name every row has
-                            withStyle(
-                                androidx.compose.ui.text.SpanStyle(
-                                    color = BenflixColors.Muted,
-                                    fontSize = BenflixType.small,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                            ) { append("   ${row.note}") }
-                        }
-                    },
-                color = BenflixColors.Text,
-                // Calm H5 (Ben 2026-12-02): row names in medium, not bold
-                fontSize = rowNameSize,
-                lineHeight = rowNameSize * 1.25f,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .padding(start = side, end = side, bottom = 8.dp)
-                        .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
-            )
-        }
+        Text(
+            text =
+                if (row.note == null) {
+                    androidx.compose.ui.text
+                        .AnnotatedString(row.title)
+                } else {
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(row.title)
+                        // Famous lists: the count in the small grey style, after the same row name every row has
+                        withStyle(
+                            androidx.compose.ui.text.SpanStyle(
+                                color = BenflixColors.Muted,
+                                fontSize = BenflixType.small,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        ) { append("   ${row.note}") }
+                    }
+                },
+            color = BenflixColors.Text,
+            // Calm H5 (Ben 2026-12-02): row names in medium, not bold
+            fontSize = rowNameSize,
+            lineHeight = rowNameSize * 1.25f,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier
+                    .padding(start = side, end = side, bottom = 8.dp)
+                    .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
+        )
         // TV: the row keeps a little room under its posters for the logo stripes. That room sits in the gap that was
         // already between rows (the row still reports its old height), so no row moved.
         val stripes = !showName
@@ -1073,14 +935,14 @@ internal fun DoorRow(
                             // own colour, so only the posters go darker. Black showed as a box around them (full check 1D)
                             Modifier.drawWithContent {
                                 drawContent()
-                                if (dim()) drawRect(BenflixColors.Tray.copy(alpha = DIM_POSTERS))
+                                if (dim()) drawRect(BenflixColors.Tray.copy(alpha = dimBy))
                             }
                         } else {
                             Modifier
                         },
                     ),
             // Glowfin T1: each Top 10 number has its own box beside its poster, so the posters keep a gap too
-            horizontalArrangement = Arrangement.spacedBy(if (row.style == DoorRowStyle.TOP10) 14.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (row.style == DoorRowStyle.TOP10) 14.dp else COVER_GAP),
         ) {
             if (row.style == DoorRowStyle.DISCOVER) {
                 itemsIndexed(row.discover, key = { _, it -> "d-${it.type}-${it.id}" }) { index, item ->
@@ -1100,13 +962,11 @@ internal fun DoorRow(
                 }
             }
             itemsIndexed(row.items, key = { _, it -> it.id.toString() }) { index, item ->
-                // New UI 2: a little more room before each new part of Home's first row
-                val before = if (index > 0 && row.parts.any { it.at == index }) Modifier.padding(start = PART_GAP) else Modifier
                 val mod =
                     if (focusRequester != null && index == focusIndex.coerceAtMost(row.items.size - 1)) {
-                        before.rowSpot(spot, index).focusRequester(focusRequester)
+                        Modifier.rowSpot(spot, index).focusRequester(focusRequester)
                     } else {
-                        before.rowSpot(spot, index)
+                        Modifier.rowSpot(spot, index)
                     }
                 if (wide) {
                     DoorWideCard(
@@ -1155,23 +1015,35 @@ internal fun DoorRow(
                                     item.id,
                                 ) { releasedChip(row.dates[item.id.toString()]) }
                             }
-                    DoorPoster(
-                        item = item,
-                        width = posterWidth,
-                        showName = showName,
-                        onClick = {
-                            holidayPick(row, item)
-                            onClick(item)
-                        },
-                        onFocus = {
-                            holidayChain(row, item)
-                            lastLit = item.id.toString()
-                            onFocus(index, item)
-                        },
-                        modifier = mod,
-                        stripes = stripes,
-                        dateChip = dateChip,
-                    )
+                    val cover: @Composable () -> Unit = {
+                        DoorPoster(
+                            item = item,
+                            width = posterWidth,
+                            showName = showName,
+                            onClick = {
+                                holidayPick(row, item)
+                                onClick(item)
+                            },
+                            onFocus = {
+                                holidayChain(row, item)
+                                lastLit = item.id.toString()
+                                onFocus(index, item)
+                            },
+                            modifier = mod,
+                            stripes = stripes,
+                            dateChip = dateChip,
+                        )
+                    }
+                    // Home's Coming up: the day it comes stands over the cover, on one line that goes through the row
+                    val day = row.days[item.id.toString()]
+                    if (day == null) {
+                        cover()
+                    } else {
+                        Column {
+                            DayOver(day = day, at = index, of = row.items.size, width = posterWidth)
+                            cover()
+                        }
+                    }
                 }
             }
             if (row.seeAll) {
@@ -1278,14 +1150,6 @@ internal fun PhoneDoor(
                             return@item
                         }
                         Column {
-                            if (row.key == DoorViewModel.TONIGHT && row.note != null) {
-                                Text(
-                                    text = row.note,
-                                    color = BenflixColors.Soft,
-                                    fontSize = BenflixType.body,
-                                    modifier = Modifier.padding(start = PHONE_SIDE, end = PHONE_SIDE, bottom = 14.dp),
-                                )
-                            }
                             DoorRow(
                                 row = row,
                                 posterWidth = posterWidth,
@@ -1333,17 +1197,6 @@ internal fun PhoneDoor(
                         }
                     }
                 }
-                state.fold?.takeIf { state.loaded }?.let { fold ->
-                    item(key = DoorViewModel.FOLD) {
-                        FoldedRowsLine(
-                            fold = fold,
-                            isTv = false,
-                            onClick = viewModel::toggleFold,
-                            onFocus = {},
-                            modifier = Modifier.padding(horizontal = PHONE_SIDE),
-                        )
-                    }
-                }
             }
         }
     }
@@ -1370,6 +1223,12 @@ internal fun EmptyDoor(
                 "Once Tower has some, they show up here."
             },
         modifier = modifier,
+        art =
+            if (offline) {
+                SectionArt.OFF
+            } else {
+                BenflixDoor.entries.firstOrNull { it.title == name }?.sectionArt() ?: SectionArt.HOME
+            },
     ) {
         MusicButton(
             label = "Try again",
@@ -1402,15 +1261,10 @@ private const val PHONE_WIDE_ACROSS = .74f
 private val PHONE_WIDE_MOST = 300.dp
 
 /** Finish W1: the rows that are wide cards */
-private val WIDE_ROWS = setOf(DoorViewModel.TONIGHT, DoorViewModel.KEEP, DoorViewModel.NEXT_UP)
+private val WIDE_ROWS = setOf(DoorViewModel.KEEP, DoorViewModel.NEXT_UP)
 
-/** New UI 2: the extra room before each new part of Home's first row, and the fold line's width and small words */
-private val PART_GAP = 18.dp
-private val FOLD_WIDTH = 620.dp
-private const val FOLD_SUB = .75f
-
-/** The top line stays readable where a bright picture reaches under it */
-private val LINE_EDGE = Shadow(color = Color.Black.copy(alpha = .7f), offset = Offset(0f, 1.5f), blurRadius = 4f)
+/** The space between two covers in a row */
+private val COVER_GAP = 12.dp
 
 /** Calm D4: how much the rows you're not on are darkened, and their names */
 private const val DIM_POSTERS = .5f
