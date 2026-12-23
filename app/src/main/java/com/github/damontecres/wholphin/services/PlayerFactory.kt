@@ -14,7 +14,6 @@ import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
@@ -42,6 +41,7 @@ import com.github.damontecres.wholphin.preferences.get
 import com.github.damontecres.wholphin.services.hilt.AuthOkHttpClient
 import com.github.damontecres.wholphin.ui.playback.OwnDolbyDecoder
 import com.github.damontecres.wholphin.ui.playback.StereoMixdown
+import com.github.damontecres.wholphin.ui.touch.isTvDevice
 import com.github.damontecres.wholphin.util.BitstreamFilter
 import com.github.damontecres.wholphin.util.BitstreamFilteringCodecAdapterFactory
 import com.github.damontecres.wholphin.util.DolbyVisionProfile7Conversion
@@ -252,9 +252,9 @@ class PlayerFactory
                     .setExtensionRendererMode(rendererMode)
             val mediaSourceFactory =
                 DefaultMediaSourceFactory(
-                    OkHttpDataSource.Factory(authOkHttpClient),
+                    MusicConnection.dataSourceFactory(context, authOkHttpClient),
                     extractorsFactory,
-                )
+                ).setLoadErrorHandlingPolicy(MusicLoadErrors())
             // Benflix: the music bars listen to the sound as it plays, which only works when Android isn't
             // handed the song to play by itself (audio offload), so music always plays the normal way
             val trackSelector = createTrackSelector(disableAudioOffload = true)
@@ -263,6 +263,10 @@ class PlayerFactory
                 .setMediaSourceFactory(mediaSourceFactory)
                 .setRenderersFactory(renderersFactory)
                 .setTrackSelector(trackSelector)
+                // Locked phone (Ben 2026-12-22): the default only keeps the phone awake, not its Wi-Fi
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .setLoadControl(MusicConnection.loadControl(isTvDevice(context)))
+                .setStuckBufferingDetectionTimeoutMs(MusicConnection.WAIT_FOR_CONNECTION_MS)
                 .build()
                 .also {
                     it.setAudioAttributes(
