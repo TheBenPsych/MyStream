@@ -190,4 +190,29 @@ class NextEpisodeTest {
             }
         assertEquals("S1E5", NextEpisode.choose(eps)?.name)
     }
+
+    @Test
+    fun partWayEpisodePlayedLastSettlesItsShowWithoutTheWholeList() {
+        val show = UUID.randomUUID()
+        val now = ep(3, 7, ticks = 100L, lastPlayed = today).copy(seriesId = show)
+        val before = ep(3, 6, played = true, lastPlayed = lastWeek).copy(seriesId = show)
+        assertEquals(setOf(now.id), NextEpisode.settledByLastPlayed(listOf(now), listOf(now, before)))
+        assertEquals(now.id, NextEpisode.choose(listOf(before, now))?.id)
+    }
+
+    @Test
+    fun straySpotIsNotSettledSoTheShowIsCheckedInFull() {
+        val show = UUID.randomUUID()
+        val stray = ep(1, 9, ticks = 100L, lastPlayed = lastWeek).copy(seriesId = show)
+        val finished = ep(1, 5, played = true, lastPlayed = today).copy(seriesId = show)
+        assertEquals(emptySet<UUID>(), NextEpisode.settledByLastPlayed(listOf(stray), listOf(finished, stray)))
+        // Not in the short list at all, or the list couldn't be asked: checked in full too
+        assertEquals(emptySet<UUID>(), NextEpisode.settledByLastPlayed(listOf(stray), emptyList()))
+    }
+
+    @Test
+    fun shortSpecialNeverSettlesItsShow() {
+        val special = ep(0, 1, ticks = 100L, lastPlayed = today).copy(seriesId = UUID.randomUUID())
+        assertEquals(emptySet<UUID>(), NextEpisode.settledByLastPlayed(listOf(special), listOf(special)))
+    }
 }

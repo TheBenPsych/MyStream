@@ -182,6 +182,19 @@ class AnimeSubDub
 
             fun key(id: UUID): String = id.toString().replace("-", "").lowercase()
 
+            /** Every title with English voices, always in the same order */
+            fun dubbedIds(): List<UUID> =
+                items
+                    .filterValues { it.dub }
+                    .keys
+                    .filter { it.length == 32 }
+                    .sorted()
+                    .mapNotNull { k ->
+                        val first = k.take(16).toULongOrNull(16)
+                        val second = k.drop(16).toULongOrNull(16)
+                        if (first == null || second == null) null else UUID(first.toLong(), second.toLong())
+                    }
+
             fun infoFor(id: UUID?): SubDubInfo? = id?.let { items[key(it)] }
 
             /** The cover tag for a show or movie (an episode uses nothing; its show's page says it) */
