@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.components.reef
 
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -44,36 +45,21 @@ enum class ReefProp { BENCH, STROLLER, CHAIR, CANE, PHONE, BALLOON }
 /** What someone does while they look */
 enum class ReefPose {
     LOOK,
-    GLASS,
-    LEAN,
     POINT,
-    POINT_RIGHT,
-    POINT_LEFT,
-    WAVE,
     PHONE,
     PHOTO,
     POCKETS,
-    CANE,
-    HAND_RIGHT,
-    HAND_LEFT,
+    HAND,
     HUG,
     REST_HEAD,
-    CROUCH,
-    HOP,
-    CARRY,
-    PUSH,
     RIDE,
     FLOOR,
-    FLOOR_BACK,
     SIT,
-    SIT_FORWARD,
     SIT_PHONE,
     SIT_LEAN,
-    SIT_ARM,
-    WHEEL,
     ;
 
-    val sits get() = this in SIT..SIT_ARM
+    val sits get() = this in SIT..SIT_LEAN
     val holdsPhone get() = this == PHOTO || this == PHONE || this == SIT_PHONE
 }
 
@@ -94,10 +80,13 @@ class ReefGuest internal constructor(
     val tall: Float,
     /** Their own clock, so no two people move alike */
     clock: Float,
-    internal val luck: Float,
+    luck: Int,
     private val frame: ReefFrame,
+    moves: Map<ReefMoveKind, List<ReefMove>>,
 ) {
     internal var clock = clock
+        private set
+    internal val mind = ReefMind(this, luck)
 
     var x = 0f
         internal set
@@ -106,9 +95,7 @@ class ReefGuest internal constructor(
     var yaw = 0f
         internal set
 
-    /** How high the body is lifted: sitting down is less than nothing */
-    val lift get() = body.lift
-    val body = ReefBody(frame)
+    val body = ReefBody(frame, moves)
     val height get() = frame.height * tall
 
     var pose = ReefPose.LOOK
@@ -123,10 +110,13 @@ class ReefGuest internal constructor(
     /** A child on the shoulders */
     var rider: ReefGuest? = null
         internal set
+
+    /** 0 = stands, 1 = walks */
     var walk = 0f
         internal set
 
-    internal var stride = 0f
+    /** Metres a second the feet have to cover, also while turning on the spot */
+    internal var pace = 0f
     internal var mode = Mode.COMING
     internal var poses = LOOKING
     internal var offset = 0f
@@ -144,6 +134,11 @@ class ReefGuest internal constructor(
 
     val looking get() = mode == Mode.LOOKING
     internal val gone get() = mode == Mode.GONE
+    internal val onTheWay get() = (mode == Mode.COMING || mode == Mode.LEAVING) && wait <= 0f
+
+    internal fun tick(dt: Float) {
+        clock += dt
+    }
 
     internal fun walkTo(
         x1: Float,
@@ -194,6 +189,7 @@ class ReefParty internal constructor(
 class ReefCrowd internal constructor(
     private val random: Random,
     private val frames: List<ReefFrame>,
+    private val moves: Map<ReefMoveKind, List<ReefMove>>,
 ) {
     val benches = listOf(ReefBench(-3.35f, 6.62f), ReefBench(3.65f, 6.62f))
     private val here = ArrayList<ReefGuest>()
@@ -201,12 +197,25 @@ class ReefCrowd internal constructor(
     val guests: List<ReefGuest> get() = here
     val parties: List<ReefParty> get() = together
 
-    /** For a TV that can't keep up: about half as many people */
-    internal var quiet = false
+    /**
+     * At most this many people, not counting those who walk past. Fewer for a TV that can't keep up; then those
+     * who are too many leave, one party at a time.
+     */
+    internal var most = MOST
+        set(value) {
+            field = value
+            // Nobody has seen them yet
+            while (time == 0.0 && here.size > value && together.size > 1) {
+                val p = together.removeAt(together.lastIndex)
+                p.bench?.used = false
+                here.removeAll(p.members)
+            }
+        }
 
     private var time = 0.0
     private var soon = 5f
     private var lastClass = -40.0
+    private var lastPoint = -9.0
     private val lately = ArrayDeque<ReefPerson>()
     private val families = IntArray(2) { -1 }
 
@@ -216,18 +225,22 @@ class ReefCrowd internal constructor(
         first.forEachIndexed { i, kind -> party(kind, already = true, stay = 35f + i * 22f) }
     }
 
+    /** [sights] = what there is to look at in the tank */
     internal fun step(
         dt: Float,
         now: Double,
+        sights: List<ReefSight>,
     ) {
         time = now
         direct(dt)
         for (i in here.indices) {
             val g = here[i]
             move(g, dt)
+            g.mind.step(sights, dt)
             g.body.follow(g, dt)
             g.rider?.let {
-                it.clock = g.clock + 2f
+                it.tick(dt)
+                it.mind.ride(g)
                 it.body.follow(it, dt)
             }
         }
@@ -235,12 +248,13 @@ class ReefCrowd internal constructor(
 
     /** Who comes and who goes */
     private fun direct(dt: Float) {
+        val crowded = here.size > most + PASSING && together.none { it.leaving }
         for (i in together.indices) {
             val p = together[i]
             if (p.leaving || p.kind == ReefPartyKind.PASS) continue
             if (p.members.any { !it.looking }) continue
             p.age += dt
-            if (p.age > p.stay) leave(p)
+            if (p.age > p.stay || crowded) leave(p)
         }
         if (here.any { it.gone }) {
             here.removeAll { it.gone }
@@ -250,9 +264,8 @@ class ReefCrowd internal constructor(
         if (soon > 0f) return
         soon = 3f + r() * 6f
         val count = here.size
-        val most = if (quiet) MOST_QUIET else MOST
-        val busy = (9 + 6 * sin(time * .0135 + .6) + 2.5 * sin(time * .041)).toFloat() * if (quiet) .5f else 1f
-        if (!quiet && time - lastClass > 210 && count < 13) {
+        val busy = (9 + 6 * sin(time * .0135 + .6) + 2.5 * sin(time * .041)).toFloat() * most / MOST
+        if (most >= ENOUGH_FOR_CLASS && time - lastClass > 210 && count < most * .55f) {
             if (party(ReefPartyKind.CLASS)) {
                 lastClass = time
                 soon = 14f
@@ -272,7 +285,16 @@ class ReefCrowd internal constructor(
         val out = if (r() < .6f) -p.side else p.side
         for (g in p.members) {
             g.mode = ReefGuest.Mode.LEAVING
-            g.wait = abs(g.offset) * .25f + r() * .8f
+            // Getting up comes first
+            val up =
+                if (g.pose == ReefPose.FLOOR) {
+                    2.2f
+                } else if (g.pose.sits && !g.rolls) {
+                    1.7f
+                } else {
+                    0f
+                }
+            g.wait = abs(g.offset) * .25f + r() * .8f + up
             val z = if (p.bench != null) BENCH_LANE else 8.14f + .10f * r()
             g.walkTo(g.x + out * .35f, z)
             g.thenTo(out * (edge(z) + 1f), z)
@@ -283,21 +305,17 @@ class ReefCrowd internal constructor(
         g: ReefGuest,
         dt: Float,
     ) {
-        g.clock += dt
+        g.tick(dt)
+        g.pace = 0f
         if (g.looking) {
             g.walk = max(0f, g.walk - dt * 4f)
-            val glance = if (g.pose.sits) 0f else .13f * sin(g.clock * .11f + g.luck)
-            val lean =
-                when (g.pose) {
-                    ReefPose.CROUCH -> .35f
-                    ReefPose.HOP -> .2f * sin(g.clock)
-                    else -> 0f
-                }
-            turn(g, glance + lean, dt * 3f)
+            // The body turns along with the eyes, but only a little and not all the time
+            val to = if (g.pose.sits || g.rolls || !g.mind.sees) 0f else g.mind.eyeRoom.coerceIn(-1f, 1f) * .26f
+            if (abs(to - g.yaw) > .10f || g.walk > 0f) turn(g, to, dt * if (abs(g.yaw) > .5f) 3f else .9f)
             g.next -= dt
             if (g.next < 0f) {
                 g.next = 7f + r() * 18f
-                g.pose = g.poses[random.nextInt(g.poses.size)]
+                pose(g, g.poses[random.nextInt(g.poses.size)])
             }
             return
         }
@@ -310,29 +328,50 @@ class ReefCrowd internal constructor(
         val dx = g.way[g.at * 2] - g.x
         val dz = g.way[g.at * 2 + 1] - g.z
         val far = hypot(dx, dz)
-        if (turn(g, atan2(dx, dz), dt * 5f) < .9f) {
-            val v = g.speed * min(1f, .35f + g.walk) * min(1f, .4f + far * 2f)
-            val go = min(far, v * dt)
+        val before = g.yaw
+        val off = turn(g, atan2(dx, dz), dt * 4.2f)
+        if (dt > 0f) g.pace = abs(g.yaw - before) / dt * .16f
+        if (off < 1.15f) {
+            val go = min(far, g.speed * min(1f, .35f + g.walk) * min(1f, .4f + far * 2f) * dt)
             if (far > 1e-4f) {
-                g.x += dx / far * go
-                g.z += dz / far * go
+                // They walk where they look, and only drift into place at the end
+                val ahead = ((far - .25f) / .35f).coerceIn(0f, 1f)
+                g.x += (dx / far * (1 - ahead) + sin(g.yaw) * ahead) * go
+                g.z += (dz / far * (1 - ahead) + cos(g.yaw) * ahead) * go
+                if (dt > 0f) g.pace = max(g.pace, go / dt)
             }
-            // Long legs take long steps
-            g.stride = (g.stride + v * dt / (g.height * .36f) * PI) % (2 * PI)
             g.walk = min(1f, g.walk + dt * 2.5f)
         } else {
             g.walk = max(0f, g.walk - dt * 3f)
         }
-        if (far >= .05f) return
+        // Around a corner on the way they don't have to be exact
+        if (far >= if (g.at < g.steps - 1) .22f else .05f) return
         g.at++
         if (g.at < g.steps) return
         if (g.mode == ReefGuest.Mode.LEAVING || g.passing) {
             g.mode = ReefGuest.Mode.GONE
         } else {
             g.mode = ReefGuest.Mode.LOOKING
-            g.pose = g.poses[0]
+            pose(g, g.poses[0])
             g.next = 5f + r() * 12f
         }
+    }
+
+    /** Raised hands look odd when many people do it, so at most one points and one has a phone out */
+    private fun pose(
+        g: ReefGuest,
+        wish: ReefPose,
+    ) {
+        val fine =
+            when (wish) {
+                ReefPose.PHOTO, ReefPose.PHONE -> here.none { it !== g && (it.pose == ReefPose.PHOTO || it.pose == ReefPose.PHONE) }
+                ReefPose.POINT -> time - lastPoint > POINT_REST
+                else -> true
+            }
+        if (fine && wish == ReefPose.POINT) lastPoint = time
+        val pose = if (fine) wish else ReefPose.LOOK
+        if (pose != g.pose) g.mind.acting = 0f
+        g.pose = pose
     }
 
     private fun turn(
@@ -349,7 +388,14 @@ class ReefCrowd internal constructor(
     private fun r() = random.nextFloat()
 
     private fun someone(person: ReefPerson) =
-        ReefGuest(person, (if (person.child) 1.24f else 1.12f) * (.97f + .06f * r()), r() * 60f, r() * 10f, frames[person.ordinal])
+        ReefGuest(
+            person,
+            (if (person.child) 1.24f else 1.12f) * (.97f + .06f * r()),
+            r() * 60f,
+            random.nextInt(),
+            frames[person.ordinal],
+            moves,
+        )
 
     /** Someone who isn't there yet, and wasn't there a moment ago */
     private fun one(from: List<ReefPerson>): ReefGuest {
@@ -406,7 +452,7 @@ class ReefCrowd internal constructor(
                 add(g, 0f, 8.75f + r() * .4f, *ALONE[random.nextInt(ALONE.size)])
                 if (g.person == ReefPerson.GRAMPS) {
                     g.prop = ReefProp.CANE
-                    g.poses = listOf(ReefPose.CANE)
+                    g.poses = ReefGuest.LOOKING
                 }
                 width = .9f
             }
@@ -434,8 +480,8 @@ class ReefCrowd internal constructor(
                     }
 
                     1 -> {
-                        add(a, -.40f, 8.85f, ReefPose.HAND_RIGHT, ReefPose.HAND_RIGHT, ReefPose.POINT_LEFT)
-                        add(b, .40f, 8.88f, ReefPose.HAND_LEFT)
+                        add(a, -.40f, 8.85f, ReefPose.HAND, ReefPose.HAND, ReefPose.POINT)
+                        add(b, .40f, 8.88f, ReefPose.HAND)
                     }
 
                     else -> {
@@ -461,7 +507,7 @@ class ReefCrowd internal constructor(
             }
 
             ReefPartyKind.CLASS -> {
-                add(someone(ReefPerson.TEACHER), -3.0f, 8.75f, ReefPose.POINT_RIGHT, ReefPose.LOOK, ReefPose.WAVE)
+                add(someone(ReefPerson.TEACHER), -3.0f, 8.75f, ReefPose.POINT, ReefPose.LOOK, ReefPose.LOOK)
                 repeat(9) {
                     val z =
                         if (it % 3 == 0) {
@@ -486,11 +532,10 @@ class ReefCrowd internal constructor(
                     if (two) -.42f else 0f,
                     8.85f,
                     ReefPose.FLOOR,
-                    ReefPose.FLOOR_BACK,
                 )
                 if (two) {
                     val friend = one(listOf(ReefPerson.TEEN, ReefPerson.GIRL2, ReefPerson.COAT, ReefPerson.KID))
-                    add(friend, .42f, 8.9f, ReefPose.FLOOR_BACK, ReefPose.FLOOR)
+                    add(friend, .42f, 8.9f, ReefPose.FLOOR)
                 }
                 width = if (two) 1.9f else 1.1f
                 time = 130f + r() * 150f
@@ -508,18 +553,18 @@ class ReefCrowd internal constructor(
 
                     1 -> {
                         val g = one(listOf(ReefPerson.MAN, ReefPerson.WOMAN, ReefPerson.COAT, ReefPerson.CURVY))
-                        add(g, .1f, seat.z, ReefPose.SIT, ReefPose.SIT_FORWARD, ReefPose.SIT_PHONE)
+                        add(g, .1f, seat.z, ReefPose.SIT, ReefPose.SIT, ReefPose.SIT_PHONE)
                     }
 
                     2 -> {
-                        add(one(MEN), -.30f, seat.z, ReefPose.SIT_ARM)
+                        add(one(MEN), -.30f, seat.z, ReefPose.SIT)
                         add(one(listOf(ReefPerson.WOMAN, ReefPerson.LADY, ReefPerson.SCARF)), .22f, seat.z, ReefPose.SIT_LEAN)
                     }
 
                     else -> {
                         val g = one(listOf(ReefPerson.MUM, ReefPerson.GRAN, ReefPerson.BIG))
                         add(g, -.40f, seat.z, ReefPose.SIT, ReefPose.SIT_PHONE)
-                        add(someone(ReefPerson.KID), .30f, seat.z, ReefPose.SIT, ReefPose.SIT_FORWARD)
+                        add(someone(ReefPerson.KID), .30f, seat.z, ReefPose.SIT)
                     }
                 }
                 width = 0f
@@ -527,7 +572,7 @@ class ReefCrowd internal constructor(
             }
 
             ReefPartyKind.CHAIR -> {
-                val g = add(one(listOf(ReefPerson.GRAN, ReefPerson.GRAMPS, ReefPerson.TEEN)), 0f, 8.8f, ReefPose.WHEEL)
+                val g = add(one(listOf(ReefPerson.GRAN, ReefPerson.GRAMPS, ReefPerson.TEEN)), 0f, 8.8f, ReefPose.LOOK)
                 g.prop = ReefProp.CHAIR
                 g.rolls = true
                 val friend = one(listOf(ReefPerson.AFRO, ReefPerson.MAN, ReefPerson.WOMAN))
@@ -550,6 +595,10 @@ class ReefCrowd internal constructor(
         if (kind == ReefPartyKind.FAMILY && r() < .4f) {
             m.firstOrNull { it.person.child && it.person != ReefPerson.TOT }?.balloon = true
         }
+        for (g in m) {
+            g.mind.party = party
+            g.mind.chatty = kind == ReefPartyKind.FRIENDS || (kind == ReefPartyKind.COUPLE && r() < .4f)
+        }
         comeIn(party, already)
         together += party
         here += m
@@ -566,41 +615,41 @@ class ReefCrowd internal constructor(
         fun p(vararg p: ReefPose) = p
         when (which) {
             0 -> {
-                val dad = add(one(listOf(ReefPerson.DAD, ReefPerson.MAN, ReefPerson.BIG)), -.38f, 8.7f, p(ReefPose.CARRY))
+                val dad = add(one(listOf(ReefPerson.DAD, ReefPerson.MAN, ReefPerson.BIG)), -.38f, 8.7f, p(ReefPose.LOOK))
                 val small = one(listOf(ReefPerson.GIRL, ReefPerson.KID, ReefPerson.TOT)).person
                 dad.rider =
-                    ReefGuest(small, 1.08f, 0f, r() * 10f, frames[small.ordinal]).apply {
+                    ReefGuest(small, 1.08f, 0f, random.nextInt(), frames[small.ordinal], moves).apply {
                         pose = ReefPose.RIDE
                         mode = ReefGuest.Mode.LOOKING
                     }
                 val mum = one(listOf(ReefPerson.MUM, ReefPerson.WOMAN, ReefPerson.LADY, ReefPerson.CURVY))
                 add(mum, .42f, 8.8f, p(ReefPose.LOOK, ReefPose.PHOTO, ReefPose.POINT))
-                add(one(KIDS), .98f, 9.3f, p(ReefPose.GLASS, ReefPose.POINT, ReefPose.LOOK))
+                add(one(KIDS), .98f, 9.3f, p(ReefPose.LOOK, ReefPose.POINT, ReefPose.LOOK))
                 return 2.4f
             }
 
             1 -> {
                 val mum = one(listOf(ReefPerson.WOMAN, ReefPerson.SCARF, ReefPerson.CURVY))
-                add(mum, -.50f, 8.7f, p(ReefPose.CROUCH, ReefPose.CROUCH, ReefPose.LOOK))
-                add(one(KIDS), .02f, 9.2f, p(ReefPose.POINT, ReefPose.GLASS))
-                add(someone(ReefPerson.TOT), .55f, 9.42f, p(ReefPose.GLASS, ReefPose.HOP))
+                add(mum, -.50f, 8.7f, p(ReefPose.LOOK))
+                add(one(KIDS), .02f, 9.2f, p(ReefPose.POINT, ReefPose.LOOK))
+                add(someone(ReefPerson.TOT), .55f, 9.42f, p(ReefPose.LOOK))
                 add(one(MEN), 1.05f, 8.75f, p(ReefPose.POCKETS, ReefPose.LOOK, ReefPose.PHOTO))
                 return 2.6f
             }
 
             2 -> {
                 val mum = one(listOf(ReefPerson.MUM, ReefPerson.LADY, ReefPerson.AFRO))
-                add(mum, -.45f, 8.45f, p(ReefPose.PUSH)).prop = ReefProp.STROLLER
-                add(someone(ReefPerson.KID), .30f, 9.4f, p(ReefPose.GLASS, ReefPose.HOP, ReefPose.POINT))
+                add(mum, -.45f, 8.45f, p(ReefPose.LOOK)).prop = ReefProp.STROLLER
+                add(someone(ReefPerson.KID), .30f, 9.4f, p(ReefPose.LOOK, ReefPose.LOOK, ReefPose.POINT))
                 add(one(listOf(ReefPerson.MAN, ReefPerson.BIG)), .85f, 8.7f, p(ReefPose.LOOK, ReefPose.POINT))
                 return 2.4f
             }
 
             else -> {
-                add(one(listOf(ReefPerson.SCARF, ReefPerson.WOMAN)), -.42f, 8.8f, p(ReefPose.HAND_RIGHT))
-                add(someone(ReefPerson.GIRL), .18f, 8.95f, p(ReefPose.HAND_LEFT, ReefPose.HAND_LEFT, ReefPose.POINT_RIGHT))
-                add(someone(ReefPerson.BOY), .85f, 9.35f, p(ReefPose.GLASS, ReefPose.POINT, ReefPose.WAVE))
-                add(someone(ReefPerson.GRAN), 1.45f, 8.75f, p(ReefPose.LOOK, ReefPose.POINT_LEFT))
+                add(one(listOf(ReefPerson.SCARF, ReefPerson.WOMAN)), -.42f, 8.8f, p(ReefPose.HAND))
+                add(someone(ReefPerson.GIRL), .18f, 8.95f, p(ReefPose.HAND, ReefPose.HAND, ReefPose.POINT))
+                add(someone(ReefPerson.BOY), .85f, 9.35f, p(ReefPose.LOOK, ReefPose.POINT, ReefPose.LOOK))
+                add(someone(ReefPerson.GRAN), 1.45f, 8.75f, p(ReefPose.LOOK, ReefPose.POINT))
                 return 2.9f
             }
         }
@@ -630,7 +679,7 @@ class ReefCrowd internal constructor(
                     g.x = g.spotX
                     g.z = g.spotZ
                     g.mode = ReefGuest.Mode.LOOKING
-                    g.pose = g.poses[0]
+                    pose(g, g.poses[0])
                     g.next = 6f + r() * 14f
                     return@forEachIndexed
                 }
@@ -652,6 +701,7 @@ class ReefCrowd internal constructor(
             }
             g.mode = ReefGuest.Mode.COMING
             g.pose = ReefPose.LOOK
+            g.walk = .9f
             g.yaw = -side * 1.57f
         }
     }
@@ -663,9 +713,16 @@ class ReefCrowd internal constructor(
         private const val LANE = 8.18f
         private const val BENCH_LANE = 7.45f
 
-        /** At most this many people, not counting those who walk past or a school class */
-        private const val MOST = 24
-        private const val MOST_QUIET = 11
+        const val MOST = 24
+
+        /** A school class only comes when there is room for it */
+        private const val ENOUGH_FOR_CLASS = 18
+
+        /** This many too many is fine: people who walk past are gone soon */
+        private const val PASSING = 3
+
+        /** Seconds between one person pointing and the next */
+        private const val POINT_REST = 22.0
 
         /** Just outside the picture at this distance */
         fun edge(z: Float) = z / ReefTank.WIDE + 1.3f
@@ -683,25 +740,23 @@ class ReefCrowd internal constructor(
         private val ALONE =
             listOf(
                 arrayOf(ReefPose.LOOK, ReefPose.POCKETS, ReefPose.PHONE),
-                arrayOf(ReefPose.LOOK, ReefPose.POCKETS, ReefPose.LEAN),
+                arrayOf(ReefPose.LOOK, ReefPose.POCKETS, ReefPose.LOOK),
                 arrayOf(ReefPose.LOOK, ReefPose.PHOTO, ReefPose.LOOK),
                 arrayOf(ReefPose.POCKETS, ReefPose.LOOK, ReefPose.POINT),
-                arrayOf(ReefPose.LEAN, ReefPose.LOOK),
+                arrayOf(ReefPose.LOOK),
             )
         private val CHATTING =
             listOf(
                 arrayOf(ReefPose.POINT, ReefPose.LOOK),
                 arrayOf(ReefPose.PHOTO, ReefPose.LOOK, ReefPose.PHONE),
-                arrayOf(ReefPose.LOOK, ReefPose.WAVE),
+                arrayOf(ReefPose.LOOK),
                 arrayOf(ReefPose.PHONE, ReefPose.LOOK),
             )
         private val PUPILS =
             listOf(
-                arrayOf(ReefPose.GLASS, ReefPose.HOP),
+                arrayOf(ReefPose.LOOK),
                 arrayOf(ReefPose.POINT, ReefPose.LOOK),
-                arrayOf(ReefPose.LOOK, ReefPose.WAVE),
-                arrayOf(ReefPose.GLASS, ReefPose.POINT),
-                arrayOf(ReefPose.LOOK, ReefPose.HOP),
+                arrayOf(ReefPose.LOOK, ReefPose.POINT),
             )
 
         /** What most parties are; kinds that are named more often come more often */

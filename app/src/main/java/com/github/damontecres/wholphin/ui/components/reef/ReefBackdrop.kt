@@ -104,10 +104,10 @@ internal class ReefBackdrop(
 
     /** Call once for every picture on the screen, before anything is drawn on the screen itself */
     fun work(camera: ReefCamera) {
-        if (done == 0) begin(camera)
-        drawStrip(done)
+        // The first turn is for the mask, so no picture has to wait for both
+        if (done == 0) begin(camera) else drawStrip(done - 1)
         done++
-        if (done < strips.size) return
+        if (done <= strips.size) return
         done = 0
         old = new
         new = next
@@ -188,7 +188,7 @@ internal class ReefBackdrop(
         kept.use()
         kept.int("uTex", 0)
         kept.int("uNext", 1)
-        kept.set("uMix", (done + 1f) / strips.size)
+        kept.set("uMix", (done + 1f) / (strips.size + 1))
         for (i in strips.indices) {
             ReefPictures.bind(0, versions[old].strips[i].id)
             ReefPictures.bind(1, versions[new].strips[i].id)

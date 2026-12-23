@@ -9,11 +9,18 @@ The folder is kept in the project's files (aquarium-screensaver/big-tank/tv/src)
   img/          the painted skins, the shapes of the skins (_n), the reef in slices, the light (caustic.png)
   lod/          every animal as a 3D shape, in a few sizes: hi, mid, and for school fish hi, lo, tiny
   people2.json  the visitors and their things
+  moves2.bin    recordings of how real people stand, walk and sit, 30 moments a second (floats)
+
+The recordings: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created
+with funding from NSF EIA-0196217." Free to use, also in apps.
 
 Everything is made as small as a TV can use it, so a slow TV has little to read and little to draw:
   meshes.bin    for each shape: corner count, index count (ints), then the corners, then the indices
                 (shorts, padded to an even number). Corners are whole numbers, 16 or 20 bytes each
   people.bin    for each visitor: how tall, then x, y, z of 17 joints (floats)
+  moves.bin     how many recordings, then for each one: what it shows (ReefMoveKind), how many moments
+                (ints), seconds, leg lengths a second (floats), and for each moment how 17 joints are
+                turned (4 shorts each) and where the hips are (3 shorts)
   *.etc1        skins packed the way graphics chips read them (an eighth of the memory), with
                 all their smaller copies. Two ints first: width and height
   still.webp    one finished picture for a TV that cannot draw the tank (saved from the app, not made here)
@@ -241,6 +248,40 @@ for who in PEOPLE:
     body(who, m, 1)
 with open(f"{OUT}/people.bin", "wb") as f:
     f.write(frames)
+
+
+def moves():
+    """Half as many moments and half as many bytes per number are plenty: people here move slowly"""
+    data = np.fromfile(f"{SRC}/moves2.bin", "<f4")
+    out, at, kept = b"", 1, 0
+    for _ in range(int(data[0])):
+        kind, count, speed = int(data[at]), int(data[at + 1]), float(data[at + 2])
+        a = data[at + 3 : at + 3 + count * 71].reshape(count, 71)
+        at += 3 + count * 71
+        if kind > 3:
+            continue
+        loops = kind == 1
+        n = round(count / 2)
+        # A walk goes on from its last moment to its first one
+        where = np.arange(n) * count / n if loops else np.linspace(0, count - 1, n)
+        i = where.astype(int)
+        j = (i + 1) % count if loops else np.minimum(i + 1, count - 1)
+        w = (where - i)[:, None]
+        q0, q1 = a[i, :68].reshape(n, 17, 4), a[j, :68].reshape(n, 17, 4)
+        q1 = q1 * np.where((q0 * q1).sum(-1, keepdims=True) < 0, -1, 1)
+        q = q0 * (1 - w[..., None]) + q1 * w[..., None]
+        q /= np.linalg.norm(q, axis=-1, keepdims=True)
+        hips = a[i, 68:] * (1 - w) + a[j, 68:] * w
+        assert np.abs(hips).max() < 4
+        rows = np.hstack([q.reshape(n, 68) * 32767, hips * 8192]).round().astype("<i2")
+        out += struct.pack("<iiff", kind, n, count / 30, speed) + rows.tobytes()
+        kept += 1
+    with open(f"{OUT}/moves.bin", "wb") as f:
+        f.write(struct.pack("<i", kept) + out)
+    report.append(f"moves: {kept} recordings, {len(out) // 1024} KB")
+
+
+moves()
 for prop, keep in PROPS.items():
     body(prop, people["props"][prop], keep)
 

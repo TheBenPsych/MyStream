@@ -127,7 +127,8 @@ class ReefView(
                 trying {
                     openGl()
                     val frames = ReefFrame.load(context.assets.open("${ReefPictures.FOLDER}/people.bin"))
-                    val made = ReefTank(frames)
+                    val moves = ReefMove.load(context.assets.open("${ReefPictures.FOLDER}/moves.bin"))
+                    val made = ReefTank(frames, moves)
                     tank = made
                     painter =
                         ReefPainter(context.assets, made, current).apply {

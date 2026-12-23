@@ -241,7 +241,7 @@ class ReefJelly(
     val z: Float,
     private val high: Float,
     across: Float,
-    private val number: Int,
+    internal val number: Int,
 ) {
     private val home = across * z / ReefTank.WIDE
     private var drift = home
@@ -278,23 +278,31 @@ class ReefJelly(
  */
 class ReefTank(
     frames: List<ReefFrame>,
+    moves: Map<ReefMoveKind, List<ReefMove>>,
     private val random: Random = Random.Default,
 ) {
     var time = 0.0
         private set
 
-    /** For a TV that can't keep up: smaller schools and fewer visitors */
-    var fewerFish = false
+    /** What this TV gets to see: how many fish, visitors, jellyfish, and how far into the water */
+    var step = ReefStep.FULL
         set(value) {
             field = value
-            crowd.quiet = value
+            crowd.most = value.visitors
+            // The first ones on the list may stay, the others go and wait for their turn
+            var room = value.animals
+            for (a in animals) {
+                if (a.host != null || a.away) continue
+                if (room > 0) room-- else a.pause = a.rest * random.nextFloat()
+            }
         }
 
-    val crowd = ReefCrowd(random, frames)
+    val crowd = ReefCrowd(random, frames, moves)
 
     val animals: List<ReefAnimal>
     val schools: List<ReefSchool>
     val jellies: List<ReefJelly>
+    private val sights: List<ReefSight>
 
     init {
         val big =
@@ -320,11 +328,15 @@ class ReefTank(
         animals = big + riders
         schools = schools(random)
         jellies = JELLIES.mapIndexed { i, j -> ReefJelly(j[0] > 0f, j[1], j[2], j[3], j[4], i) }.sortedByDescending { it.z }
+        sights = List(animals.size + schools.size) { ReefSight() }
         step(0f)
     }
 
-    /** How many fish of this school to draw */
-    fun shown(school: ReefSchool) = if (fewerFish) (school.count * 6 + 9) / 10 else school.count
+    /** How many fish of this school to draw. The far ones are the first that a slow TV leaves out */
+    fun shown(school: ReefSchool) = if (school.z > step.far) 0 else (school.count * step.fish + 99) / 100
+
+    /** The near ones come first, so a slow TV keeps those */
+    fun shown(jelly: ReefJelly) = jelly.number < step.jellies
 
     fun step(seconds: Float) {
         val dt = seconds.coerceIn(0f, .1f)
@@ -332,7 +344,15 @@ class ReefTank(
         for (a in animals) swim(a, dt)
         for (s in schools) s.step(dt, time, random)
         for (j in jellies) j.step(dt, time)
-        crowd.step(dt, time)
+        for (i in animals.indices) {
+            val a = animals[i]
+            sights[i].set(a.x, a.y, a.z, if (a.host == null && !a.away) a.length else 0f)
+        }
+        for (i in schools.indices) {
+            val s = schools[i]
+            sights[animals.size + i].set(s.x, s.y, s.z, if (shown(s) > 0) SCHOOL_SIGHT else 0f)
+        }
+        crowd.step(dt, time, sights)
     }
 
     private fun swim(
@@ -343,7 +363,13 @@ class ReefTank(
         if (a.host == null) {
             if (a.pause > 0f) {
                 a.pause -= dt
-                if (a.pause <= 0f) comeBack(a)
+                if (a.pause <= 0f) {
+                    if (room(a)) {
+                        comeBack(a)
+                    } else {
+                        a.pause = 1f + random.nextFloat() * 3f
+                    }
+                }
             } else {
                 a.x += a.way * kind.speed * a.length * a.slowness * dt
                 if (a.x * a.way > outside(a) + .2f) a.pause = restFor(a)
@@ -354,11 +380,15 @@ class ReefTank(
         a.place(time)
     }
 
+    /** A whale shark may always come in: there should be one to see at any time */
+    private fun room(a: ReefAnimal) =
+        (a.kind == ReefKind.WHALE_SHARK && a.lane < NEAR_WHALE) || animals.count { it.host == null && !it.away } < step.animals
+
     /** How long an animal stays out of sight. Another whale shark follows at once if none is left in front */
     private fun restFor(a: ReefAnimal): Float {
         val alone =
             a.kind == ReefKind.WHALE_SHARK &&
-                animals.none { it !== a && it.kind == a.kind && it.lane < 25f && !it.away && it.x * it.way < 0f }
+                animals.none { it !== a && it.kind == a.kind && it.lane < NEAR_WHALE && !it.away && it.x * it.way < 0f }
         return if (alone) .1f else a.rest * (.5f + random.nextFloat())
     }
 
@@ -403,6 +433,12 @@ class ReefTank(
 
         private const val TURN = 6.2831855f
 
+        /** Whale sharks nearer than this are the ones you come for */
+        private const val NEAR_WHALE = 25f
+
+        /** A school draws the eye like an animal of this length */
+        private const val SCHOOL_SIGHT = 1.6f
+
         /** True when no part of something this [size] at [x], [z] can be in the picture */
         fun outOfSight(
             x: Float,
@@ -410,49 +446,50 @@ class ReefTank(
             size: Float,
         ) = abs(x) > z / WIDE + size + .6f
 
+        /** The most important ones first: a slow TV starts with those */
         private val CAST =
             listOf(
                 Role(ReefKind.WHALE_SHARK, 8.8f, 15.4f, 7.6f, -1, .50f, -.26f, 4f),
-                Role(ReefKind.WHALE_SHARK, 8.4f, 19.6f, 3.9f, -1, .16f, .14f, 7f, slowness = .72f),
-                Role(ReefKind.WHALE_SHARK, 8.2f, 34f, 7.4f, 1, -.95f, .1f, 26f),
                 Role(ReefKind.MANTA, 2.3f, 21.0f, 9.6f, 1, -.40f, -.12f, 26f),
-                Role(ReefKind.MANTA, 2.1f, 25.0f, 8.7f, 1, -.72f, -.12f, 30f),
-                Role(ReefKind.SHARK, 2.6f, 17.0f, 1.9f, 1, -.75f, -.10f, 18f),
-                Role(ReefKind.SHARK, 2.3f, 25f, 6.2f, 1, .62f, .1f, 16f),
-                Role(ReefKind.SHARK, 2.6f, 29f, 2.6f, 1, -.3f, .1f, 22f),
-                Role(ReefKind.HAMMERHEAD, 3.9f, 18.2f, 5.4f, 1, -1.5f, .12f, 20f),
-                Role(ReefKind.SAWFISH, 4.6f, 15.2f, .55f, 1, -1.9f, .02f, 46f),
                 Role(ReefKind.TURTLE, 1.35f, 12.7f, 4.4f, 1, -.62f, .06f, 14f),
-                Role(ReefKind.TURTLE, 1.2f, 16.4f, 8.8f, -1, 1.35f, -.1f, 24f),
+                Role(ReefKind.SHARK, 2.6f, 17.0f, 1.9f, 1, -.75f, -.10f, 18f),
                 Role(ReefKind.EAGLE_RAY, 1.25f, 14.6f, 3.2f, -1, 1.30f, .08f, 24f),
+                Role(ReefKind.HAMMERHEAD, 3.9f, 18.2f, 5.4f, 1, -1.5f, .12f, 20f),
+                Role(ReefKind.NAPOLEON, 1.8f, 14.0f, 2.4f, 1, .50f, .05f, 22f),
+                Role(ReefKind.WHALE_SHARK, 8.4f, 19.6f, 3.9f, -1, .16f, .14f, 7f, slowness = .72f),
+                Role(ReefKind.COWNOSE, 1.1f, 13.4f, 1.1f, -1, .84f, .08f, 20f),
+                Role(ReefKind.GROUPER, 2.1f, 14.4f, .45f, -1, -.78f, .04f, 40f),
+                Role(ReefKind.TURTLE, 1.2f, 16.4f, 8.8f, -1, 1.35f, -.1f, 24f),
+                Role(ReefKind.SHARK, 2.3f, 25f, 6.2f, 1, .62f, .1f, 16f),
                 Role(ReefKind.EAGLE_RAY, 1.15f, 15.0f, 3.9f, -1, 1.44f, .08f, 24f),
                 Role(ReefKind.EAGLE_RAY, 1.2f, 15.4f, 2.9f, -1, 1.60f, .08f, 24f),
-                Role(ReefKind.COWNOSE, 1.1f, 13.4f, 1.1f, -1, .84f, .08f, 20f),
                 Role(ReefKind.COWNOSE, 1.0f, 13.7f, 1.7f, -1, .98f, .08f, 20f),
                 Role(ReefKind.COWNOSE, 1.1f, 14.0f, .8f, -1, 1.12f, .08f, 20f),
-                Role(ReefKind.GROUPER, 2.1f, 14.4f, .45f, -1, -.78f, .04f, 40f),
-                Role(ReefKind.NAPOLEON, 1.8f, 14.0f, 2.4f, 1, .50f, .05f, 22f),
+                Role(ReefKind.SAWFISH, 4.6f, 15.2f, .55f, 1, -1.9f, .02f, 46f),
                 Role(ReefKind.ANGELFISH, .46f, 11.6f, 1.75f, 1, -.86f, .02f, 16f),
                 Role(ReefKind.ANGELFISH, .42f, 11.7f, 1.95f, 1, -.90f, .02f, 16f),
+                Role(ReefKind.MANTA, 2.1f, 25.0f, 8.7f, 1, -.72f, -.12f, 30f),
+                Role(ReefKind.SHARK, 2.6f, 29f, 2.6f, 1, -.3f, .1f, 22f),
+                Role(ReefKind.WHALE_SHARK, 8.2f, 34f, 7.4f, 1, -.95f, .1f, 26f),
             )
 
         /** Where the sucker fish hold on: along, up and across, in lengths of the whale shark */
         private val SEATS = listOf(floatArrayOf(-.02f, -.115f, -.02f), floatArrayOf(.10f, -.112f, .03f), floatArrayOf(-.16f, .09f, -.02f))
 
-        /** Golden or not, size, distance, height, across (-1..1) */
+        /** Golden or not, size, distance, height, across (-1..1). A slow TV only gets the first few */
         private val JELLIES =
             listOf(
                 floatArrayOf(0f, .30f, 12.3f, 6.6f, .56f),
+                floatArrayOf(1f, .30f, 12.8f, 7.2f, -.74f),
                 floatArrayOf(0f, .24f, 13.0f, 7.7f, .66f),
+                floatArrayOf(1f, .24f, 13.8f, 8.4f, -.62f),
                 floatArrayOf(0f, .20f, 12.0f, 5.7f, .70f),
+                floatArrayOf(1f, .20f, 12.2f, 5.9f, -.86f),
                 floatArrayOf(0f, .27f, 14.4f, 6.0f, .80f),
                 floatArrayOf(0f, .17f, 12.6f, 8.3f, .50f),
-                floatArrayOf(1f, .30f, 12.8f, 7.2f, -.74f),
-                floatArrayOf(1f, .24f, 13.8f, 8.4f, -.62f),
-                floatArrayOf(1f, .20f, 12.2f, 5.9f, -.86f),
                 floatArrayOf(0f, .26f, 17f, 9.2f, .30f),
-                floatArrayOf(0f, .22f, 18f, 8.2f, .40f),
                 floatArrayOf(1f, .28f, 17.5f, 9.4f, -.40f),
+                floatArrayOf(0f, .22f, 18f, 8.2f, .40f),
             )
 
         private fun schools(random: Random): List<ReefSchool> {
