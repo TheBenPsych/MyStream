@@ -16,8 +16,6 @@ import com.github.damontecres.wholphin.ui.preferences.ConditionalPreferences
 import com.github.damontecres.wholphin.ui.preferences.PreferenceGroup
 import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
 import com.github.damontecres.wholphin.ui.preferences.PreferenceValidation
-import com.github.damontecres.wholphin.ui.theme.ProfileThemeChoices
-import com.github.damontecres.wholphin.ui.theme.themeIndex
 import com.github.damontecres.wholphin.util.DebugLogTree
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -1228,19 +1226,6 @@ sealed interface AppPreference<Pref, T> {
 
         // ---- Benflix personal settings (saved to Jellyfin so they follow the person) ----
 
-        val ProfileColor =
-            AppChoicePreference<AppPreferences, BenflixAccent>(
-                title = R.string.benflix_profile_color,
-                defaultValue = BenflixAccent.ACCENT_RED,
-                getter = { it.benflixPreferences.accent },
-                setter = { prefs, value ->
-                    prefs.updateBenflixPreferences { accent = value }
-                },
-                displayValues = R.array.benflix_accent_colors,
-                indexToValue = { ProfileThemeChoices.getOrElse(it) { BenflixAccent.ACCENT_RED } },
-                valueToIndex = { it.themeIndex() },
-            )
-
         val AutoMpvStyledSubs =
             AppSwitchPreference<AppPreferences>(
                 title = R.string.benflix_auto_mpv,
@@ -1393,7 +1378,6 @@ val basicPreferences =
                 listOf(
                     AppPreference.ProtectProfilePreference,
                     AppPreference.ProfilePicturePref,
-                    AppPreference.ProfileColor,
                     AppPreference.ThingsYouLovePref,
                     AppPreference.HiddenGenresPref,
                     AppPreference.AnimeListPref,

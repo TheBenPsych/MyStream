@@ -17,7 +17,7 @@ import com.github.damontecres.wholphin.services.DisplayPreferencesService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.ProfilePictureSync
 import com.github.damontecres.wholphin.ui.setup.AvatarChoices
-import com.github.damontecres.wholphin.ui.setup.BenflixAvatars
+import com.github.damontecres.wholphin.ui.setup.ProfilePicture
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,7 +35,7 @@ import javax.inject.Inject
 /**
  * Glowfin has no first-time setup any more (Ben 2026-11-18). Instead, quietly, the first time Home opens:
  *  - on a new TV or phone: the device check picks the right speed settings (leaving alone anything set by hand)
- *  - for a profile with no picture yet: a random sea friend, which they can change in Settings
+ *  - for a profile with no picture yet: a random picture, which they can change in Settings
  */
 @HiltViewModel
 class FirstRunViewModel
@@ -81,11 +81,11 @@ class FirstRunViewModel
                     ) {
                         return@launch
                     }
-                    profilePictureSync.pick(current.server.url, current.user, BenflixAvatars.indices.random())
+                    profilePictureSync.pick(current.server.url, current.user, ProfilePicture.entries.random().number)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
-                    Timber.w(ex, "First run: couldn't give a sea friend")
+                    Timber.w(ex, "First run: couldn't give a picture")
                 }
             }
         }

@@ -35,7 +35,7 @@ internal fun OnRequestsSearch(open: () -> Unit) {
 }
 
 /**
- * Glowfin R1 "Waiting for you": the sea friend of the person who asked, so Ben can tell who it is at a
+ * Glowfin R1 "Waiting for you": the picture of the person who asked, so Ben can tell who it is at a
  * glance. Uses the picture they picked when it's known on this device, otherwise their usual one.
  */
 @Composable
@@ -57,19 +57,10 @@ internal fun WhoAskedFace(
                 ?.let(::jellyfinUuid)
                 ?: java.util.UUID.nameUUIDFromBytes(name.lowercase().toByteArray())
         }
-    val res =
-        com.github.damontecres.wholphin.ui.setup.AvatarChoices
-            .get(id)
-            ?.let {
-                com.github.damontecres.wholphin.ui.setup.BenflixAvatars
-                    .getOrNull(it)
-            } ?: com.github.damontecres.wholphin.ui.setup
-            .benflixAvatarFor(id, name)
-    com.github.damontecres.wholphin.ui.setup.BenflixAvatarImage(
-        res = res,
-        background =
-            com.github.damontecres.wholphin.ui.setup
-                .avatarBackgroundFor(id, res),
+    com.github.damontecres.wholphin.ui.setup.ProfilePictureImage(
+        picture =
+            com.github.damontecres.wholphin.ui.setup.ProfilePicture
+                .shown(id, name),
         contentDescription = name,
         modifier =
             modifier

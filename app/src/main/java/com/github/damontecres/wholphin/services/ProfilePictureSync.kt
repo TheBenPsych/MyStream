@@ -5,10 +5,8 @@ import android.util.Base64
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.services.hilt.StandardOkHttpClient
 import com.github.damontecres.wholphin.ui.setup.AvatarChoices
-import com.github.damontecres.wholphin.ui.setup.BenflixAvatars
-import com.github.damontecres.wholphin.ui.setup.SeaFriend
-import com.github.damontecres.wholphin.ui.setup.seaColourIndex
-import com.github.damontecres.wholphin.ui.setup.seaFriendJpeg
+import com.github.damontecres.wholphin.ui.setup.ProfilePicture
+import com.github.damontecres.wholphin.ui.setup.profilePictureJpeg
 import com.github.damontecres.wholphin.ui.theme.ProfileColours
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -52,7 +50,7 @@ class ProfilePictureSync
         private val deviceInfo: DeviceInfo,
     ) {
         /**
-         * Save [index] (null = automatic) as [user]'s picture on this device and on the server at [serverUrl].
+         * Save picture number [index] (null = automatic) as [user]'s picture on this device and on the server at [serverUrl].
          * Returns true if the server has it too.
          */
         suspend fun pick(
@@ -77,11 +75,11 @@ class ProfilePictureSync
             AvatarChoices.init(context)
             val saved = customPrefs[KEY]
             if (saved != null) {
-                val index = saved.toIntOrNull()?.takeIf { it in BenflixAvatars.indices }
+                val index = saved.toIntOrNull()?.takeIf(ProfilePicture::isKnown)
                 if (AvatarChoices.get(user.id) != index) setHere(user.id, index)
-                // When the pictures change (new sea friends, Ben 2026-12-23), Tower swaps the copy on their Jellyfin
-                // account (server/benflix_seafriends.py). It only touches Glowfin's own old drawings, so a photo
-                // someone put there in the browser stays; sending it again from here would have replaced it.
+                // When the pictures change (the sea friends made way for new ones, Ben 2026-12-23), Tower swaps the copy on
+                // their Jellyfin account (server/benflix_seafriends.py). It only touches Glowfin's own old drawings, so a
+                // photo someone put there in the browser stays; sending it again from here would have replaced it.
             } else {
                 val local = AvatarChoices.get(user.id) ?: return
                 val token = user.accessToken ?: return
@@ -90,22 +88,17 @@ class ProfilePictureSync
         }
 
         /**
-         * Their sea friend in their colour as a JPEG, the same picture Glowfin shows, so Jellyfin
-         * (and Who's watching on a new device) has it too.
+         * The picture a saved number stands for. An old sea friend's colour is read on the main thread, because the
+         * tiles read it too.
          */
-        private suspend fun onTheirColour(
+        private suspend fun pictureFor(
             userId: UUID,
-            res: Int,
-        ): ByteArray {
-            val friend = SeaFriend.entries.getOrElse(BenflixAvatars.indexOf(res)) { SeaFriend.FISH }
-            // The colours are read on the main thread, because the tiles read them too
-            val colour =
-                withContext(Dispatchers.Main) {
-                    ProfileColours.init(context)
-                    seaColourIndex(userId, res)
-                }
-            return seaFriendJpeg(context, friend, colour, PICTURE_SIZE)
-        }
+            index: Int,
+        ): ProfilePicture? =
+            withContext(Dispatchers.Main) {
+                ProfileColours.init(context)
+                ProfilePicture.saved(userId, index)
+            }
 
         /** The picture tiles read this, so change it on the main thread */
         private suspend fun setHere(
@@ -140,11 +133,11 @@ class ProfilePictureSync
                             .newBuilder()
                             .addQueryParameter("userId", userId.toString())
                             .build()
-                    val res = index?.let { BenflixAvatars.getOrNull(it) }
+                    val picture = index?.let { pictureFor(userId, it) }
                     val request =
-                        if (res != null) {
+                        if (picture != null) {
                             // Jellyfin wants the picture's bytes written out as base64 text
-                            val bytes = onTheirColour(userId, res)
+                            val bytes = profilePictureJpeg(context, picture, PICTURE_SIZE)
                             val body =
                                 Base64
                                     .encodeToString(bytes, Base64.NO_WRAP)
@@ -166,7 +159,7 @@ class ProfilePictureSync
                     val uploaded =
                         okHttpClient.newCall(request).execute().use { response ->
                             // Taking off a picture that isn't there is fine
-                            val ok = response.isSuccessful || (res == null && response.code == 404)
+                            val ok = response.isSuccessful || (picture == null && response.code == 404)
                             if (!ok) Timber.w("Could not save the profile picture: %s", response.code)
                             ok
                         }
@@ -183,7 +176,7 @@ class ProfilePictureSync
                                 ).content
                         val customPrefs =
                             current.customPrefs.toMutableMap().apply {
-                                put(KEY, (index ?: AUTOMATIC).toString())
+                                put(KEY, (picture?.number ?: AUTOMATIC).toString())
                             }
                         api.displayPreferencesApi.updateDisplayPreferences(
                             displayPreferencesId = DisplayPreferencesService.DEFAULT_DISPLAY_PREF_ID,

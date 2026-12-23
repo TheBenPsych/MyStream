@@ -545,9 +545,8 @@ private fun CalmPinScreen(
                                 .FocusRequester()
                         }
                     androidx.compose.runtime.LaunchedEffect(Unit) { enter.tryRequestFocus() }
-                    SeaFriendImage(
-                        friend = SeaFriend.STARFISH,
-                        colour = SEA_KIDS,
+                    ProfilePictureImage(
+                        picture = ProfilePicture.KIDS,
                         contentDescription = null,
                         modifier = Modifier.size(96.dp).clip(CircleShape),
                     )

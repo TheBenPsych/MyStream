@@ -95,7 +95,7 @@ internal data class AskLine(
     val onRemove: (() -> Unit)? = null,
     /** Why it couldn't be found, in plain words (music asks), shown under the pill */
     val why: String = "",
-    /** Who asked (Ben's lists): their sea friend shows beside the Yes / No */
+    /** Who asked (Ben's lists): their picture shows beside the Yes / No */
     val who: String? = null,
 )
 
@@ -161,7 +161,7 @@ internal fun AskLineRow(line: AskLine) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
             if (line.onYes != null && !line.who.isNullOrBlank()) {
-                // Glowfin R1 Waiting for you: who asked, with their sea friend
+                // Glowfin R1 Waiting for you: who asked, with their picture
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WhoAskedFace(line.who, 26.dp)
                     Text(

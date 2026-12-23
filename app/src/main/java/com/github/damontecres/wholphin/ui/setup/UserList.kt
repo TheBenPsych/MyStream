@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -41,17 +40,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import coil3.imageLoader
-import coil3.request.ImageRequest
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.ui.Cards
@@ -63,13 +58,10 @@ import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
-import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import com.github.damontecres.wholphin.ui.theme.glowFocus
-import com.github.damontecres.wholphin.ui.theme.themeIndex
 import com.github.damontecres.wholphin.ui.toServerString
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import java.util.UUID
@@ -224,7 +216,6 @@ fun UserList(
     pickPictureFor?.let { user ->
         AvatarPickerDialog(
             userId = user.user.id,
-            name = user.user.name,
             onPick = { index -> onPickPicture.invoke(user.user, index) },
             onDismissRequest = { pickPictureFor = null },
         )
@@ -368,211 +359,6 @@ private fun WhoLink(
 }
 
 /**
- * Glowfin (ui-5): pick your sea friend, then its colour. The big preview shows what you'll get. OK on an animal
- * saves it; the colour dots change the colour straight away ([onPickColour], saved with your settings so it
- * follows you). Null = automatic.
- */
-@Composable
-fun AvatarPickerDialog(
-    userId: UUID,
-    name: String?,
-    onPick: (Int?) -> Unit,
-    onDismissRequest: () -> Unit,
-    onPickColour: ((com.github.damontecres.wholphin.preferences.BenflixAccent) -> Unit)? = null,
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    // Make sure the pick is saved on the device, even if no picture has been drawn yet
-    AvatarChoices.init(context)
-    com.github.damontecres.wholphin.ui.theme.ProfileColours
-        .init(context)
-    val current = AvatarChoices.get(userId)
-    val starter = benflixAvatarFor(userId, name)
-    var preview by remember { mutableStateOf(current ?: BenflixAvatars.indexOf(starter).coerceAtLeast(0)) }
-    val colour = seaColourIndex(userId, BenflixAvatars.getOrElse(preview) { BenflixAvatars[0] })
-    // All 8 in this colour are read ahead at the big preview's size, so moving the remote never shows an empty circle
-    val previewPx = with(androidx.compose.ui.platform.LocalDensity.current) { 150.dp.roundToPx() }
-    LaunchedEffect(colour) {
-        SeaFriend.entries.forEach { friend ->
-            context.imageLoader.enqueue(
-                ImageRequest
-                    .Builder(context)
-                    .data(friend.picture(colour))
-                    .size(previewPx)
-                    .build(),
-            )
-        }
-    }
-    // Calm redesign batch 3 (L7): no glow; the picture or colour the remote is on gets the thin white ring with a
-    // black gap, the one you have now a thin grey ring, and the colours are plain dots
-    val calm = GlowfinTheme.calm
-    com.github.damontecres.wholphin.ui.touch.Dialog(onDismissRequest = onDismissRequest) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .frostedSheet(
-                        BenflixShapes.Panel,
-                        com.github.damontecres.wholphin.ui.theme.Glowfin
-                            .run { if (calm) Ink else Deep },
-                    ).padding(if (calm) 32.dp else 24.dp),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(
-                    text = "Pick your sea friend",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = if (calm) FontWeight.SemiBold else null,
-                )
-                val firstFocus = remember { FocusRequester() }
-                LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
-                SeaFriend.entries.chunked(4).forEachIndexed { rowIndex, row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (calm) 20.dp else 14.dp)) {
-                        row.forEachIndexed { col, friend ->
-                            val index = rowIndex * 4 + col
-                            Surface(
-                                onClick = {
-                                    onPick.invoke(index)
-                                    onDismissRequest.invoke()
-                                },
-                                shape = ClickableSurfaceDefaults.shape(CircleShape),
-                                colors =
-                                    ClickableSurfaceDefaults.colors(
-                                        containerColor = Color.Transparent,
-                                        focusedContainerColor = Color.Transparent,
-                                    ),
-                                border =
-                                    if (calm) {
-                                        pickRing(index == current)
-                                    } else {
-                                        ClickableSurfaceDefaults.border(
-                                            border =
-                                                androidx.tv.material3.Border(
-                                                    androidx.compose.foundation.BorderStroke(
-                                                        3.dp,
-                                                        if (index == current) Color.White else Color.Transparent,
-                                                    ),
-                                                ),
-                                            focusedBorder =
-                                                androidx.tv.material3.Border(
-                                                    androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),
-                                                ),
-                                        )
-                                    },
-                                modifier =
-                                    Modifier
-                                        .then(if (calm) Modifier else Modifier.glowFocus(CircleShape, spread = 10.dp))
-                                        .size(if (calm) 76.dp else 68.dp)
-                                        .onFocusChanged { if (it.isFocused) preview = index }
-                                        .then(if (index == (current ?: 0)) Modifier.focusRequester(firstFocus) else Modifier),
-                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                            ) {
-                                SeaFriendImage(
-                                    friend = friend,
-                                    colour = colour,
-                                    contentDescription = friend.title,
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(
-                    text = "Colour",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (calm) BenflixColors.Soft else com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(if (calm) 16.dp else 12.dp)) {
-                    com.github.damontecres.wholphin.ui.theme.ProfileThemeChoices.forEachIndexed { i, accent ->
-                        val (a, b) = SeaColours[i]
-                        Surface(
-                            onClick = {
-                                com.github.damontecres.wholphin.ui.theme.ProfileColours
-                                    .set(context, userId, accent)
-                                onPickColour?.invoke(accent)
-                            },
-                            shape = ClickableSurfaceDefaults.shape(CircleShape),
-                            colors =
-                                ClickableSurfaceDefaults.colors(
-                                    containerColor = Color.Transparent,
-                                    focusedContainerColor = Color.Transparent,
-                                ),
-                            border =
-                                if (calm) {
-                                    pickRing(i == colour, white = true)
-                                } else {
-                                    ClickableSurfaceDefaults.border(
-                                        border =
-                                            androidx.tv.material3.Border(
-                                                androidx.compose.foundation.BorderStroke(
-                                                    2.dp,
-                                                    if (i == colour) Color.White else Color.Transparent,
-                                                ),
-                                            ),
-                                        focusedBorder =
-                                            androidx.tv.material3.Border(
-                                                androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),
-                                            ),
-                                    )
-                                },
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(if (calm) 0.dp else 4.dp)
-                                    .background(
-                                        if (calm) {
-                                            androidx.compose.ui.graphics
-                                                .SolidColor(a)
-                                        } else {
-                                            androidx.compose.ui.graphics.Brush
-                                                .linearGradient(listOf(a, b))
-                                        },
-                                        CircleShape,
-                                    ),
-                            )
-                        }
-                    }
-                }
-                if (calm) {
-                    CalmButton(label = stringResource(R.string.use_automatic_picture), onClick = {
-                        onPick.invoke(null)
-                        onDismissRequest.invoke()
-                    })
-                } else {
-                    Button(onClick = {
-                        onPick.invoke(null)
-                        onDismissRequest.invoke()
-                    }, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                        Text(stringResource(R.string.use_automatic_picture))
-                    }
-                }
-            }
-            // The big preview: the animal the remote is on, in your colour
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SeaFriendImage(
-                    friend = SeaFriend.entries.getOrElse(preview) { SeaFriend.FISH },
-                    colour = colour,
-                    contentDescription = null,
-                    modifier = Modifier.size(150.dp).clip(CircleShape),
-                )
-                Text(
-                    text = name.orEmpty(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
-                )
-            }
-        }
-    }
-}
-
-/**
  * Profile pictures picked in Benflix by profile id. This is this device's copy; ProfilePictureSync
  * also saves each pick to the person's Jellyfin account so it follows them to other devices.
  */
@@ -616,13 +402,9 @@ private fun UserIconCard(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    // The tile is their colour (the one they picked, or their picture's starter colour)
+    // The tile is their picture's colour
     AvatarChoices.init(androidx.compose.ui.platform.LocalContext.current)
-    val userColor =
-        avatarBackgroundFor(
-            user.user.id,
-            AvatarChoices.get(user.user.id)?.let { BenflixAvatars.getOrNull(it) } ?: benflixAvatarFor(user.user.id, user.user.name),
-        )
+    val userColor = ProfilePicture.shown(user.user.id, user.user.name).backdrop
 
     // Track image loading errors
     var imageError by remember { mutableStateOf(false) }
@@ -631,7 +413,7 @@ private fun UserIconCard(
     val cardSize = LocalProfileTileSize.current
     // A picture picked in Benflix wins, and shows right away when it changes
     AvatarChoices.init(androidx.compose.ui.platform.LocalContext.current)
-    val chosen = AvatarChoices.get(user.user.id)?.let { BenflixAvatars.getOrNull(it) }
+    val chosen = ProfilePicture.picked(user.user.id)
 
     Column(
         modifier = modifier,
@@ -672,11 +454,9 @@ private fun UserIconCard(
                                 .clip(ProfileTileShape),
                     )
                 } else {
-                    // Benflix picture for profiles without their own image, on their colour
-                    val res = chosen ?: benflixAvatarFor(user.user.id, user.user.name)
-                    BenflixAvatarImage(
-                        res = res,
-                        background = avatarBackgroundFor(user.user.id, res),
+                    // Benflix picture for profiles without their own image
+                    ProfilePictureImage(
+                        picture = chosen ?: ProfilePicture.automatic(user.user.id, user.user.name),
                         contentDescription = user.user.name,
                         modifier =
                             Modifier
@@ -695,18 +475,15 @@ private fun UserIconCard(
 
 /**
  * Calm (L7): the ring in the picture chooser. The one the remote is on gets a white ring with a black gap; the one
- * you have now a thinner grey ring ([white] for the colour dots, which ring the chosen one in white).
+ * you have now a thinner grey ring.
  */
 @Composable
-private fun pickRing(
-    chosen: Boolean,
-    white: Boolean = false,
-): androidx.tv.material3.ClickableSurfaceBorder =
+internal fun pickRing(chosen: Boolean): androidx.tv.material3.ClickableSurfaceBorder =
     ClickableSurfaceDefaults.border(
         border =
             if (chosen) {
                 Border(
-                    border = BorderStroke(2.dp, if (white) Color.White else BenflixColors.Soft),
+                    border = BorderStroke(2.dp, BenflixColors.Soft),
                     inset = (-5).dp,
                     shape = CircleShape,
                 )
@@ -796,8 +573,9 @@ fun UserIconCardImage(
     var imageError by remember { mutableStateOf(false) }
     AvatarChoices.init(androidx.compose.ui.platform.LocalContext.current)
     // A picture picked in Benflix wins over the automatic one and the Jellyfin one
-    val chosen = AvatarChoices.get(id)?.let { BenflixAvatars.getOrNull(it) }
-    val userColor = avatarBackgroundFor(id, chosen ?: benflixAvatarFor(id, name)).let { it.copy(alpha = it.alpha * alpha) }
+    val chosen = ProfilePicture.picked(id)
+    val picture = chosen ?: ProfilePicture.automatic(id, name)
+    val userColor = picture.backdrop.copy(alpha = alpha)
     Box(
         modifier =
             modifier
@@ -821,10 +599,8 @@ fun UserIconCardImage(
                         .clip(CircleShape),
             )
         } else {
-            val res = chosen ?: benflixAvatarFor(id, name)
-            BenflixAvatarImage(
-                res = res,
-                background = avatarBackgroundFor(id, res),
+            ProfilePictureImage(
+                picture = picture,
                 contentDescription = name,
                 alpha = alpha,
                 modifier =
@@ -858,82 +634,8 @@ private val ProfileTileShape = CircleShape
  */
 val LocalProfileTileSize = androidx.compose.runtime.compositionLocalOf { Cards.serverUserCircle }
 
-internal val BenflixAvatars =
-    listOf(
-        R.drawable.benflix_avatar_0,
-        R.drawable.benflix_avatar_1,
-        R.drawable.benflix_avatar_2,
-        R.drawable.benflix_avatar_3,
-        R.drawable.benflix_avatar_4,
-        R.drawable.benflix_avatar_5,
-        R.drawable.benflix_avatar_6,
-        R.drawable.benflix_avatar_7,
-    )
-
 /**
- * Which of the 8 Glowfin colours ([SeaColours]) someone's picture is: the colour they picked (in setup or
- * Settings), otherwise each animal's own starter colour.
- */
-fun seaColourIndex(
-    id: UUID,
-    res: Int,
-): Int =
-    com.github.damontecres.wholphin.ui.theme.ProfileColours
-        .get(id)
-        ?.themeIndex()
-        ?: BenflixAvatars.indexOf(res).coerceIn(0, SeaColours.lastIndex)
-
-/** The main colour of someone's picture (the tile around it uses it too) */
-fun avatarBackgroundFor(
-    id: UUID,
-    res: Int,
-): Color = SeaColours[seaColourIndex(id, res)].first
-
-/**
- * A Glowfin profile picture: one of the sea friends ([SeaFriend]) in the colour [background]
- * stands for (from [avatarBackgroundFor]). Kids always get the rainbow starfish. Clip [modifier] to a circle.
- */
-@Composable
-fun BenflixAvatarImage(
-    res: Int,
-    background: Color,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    alpha: Float = 1f,
-) {
-    val kids = res == R.drawable.benflix_avatar_kids
-    val friend = if (kids) SeaFriend.STARFISH else SeaFriend.entries.getOrElse(BenflixAvatars.indexOf(res)) { SeaFriend.FISH }
-    val colour =
-        if (kids) {
-            SEA_KIDS
-        } else {
-            SeaColours.indexOfFirst { it.first == background.copy(alpha = 1f) }.coerceAtLeast(0)
-        }
-    SeaFriendImage(
-        friend = friend,
-        colour = colour,
-        contentDescription = contentDescription,
-        alpha = alpha,
-        modifier = modifier,
-    )
-}
-
-/**
- * The Benflix profile picture for a user without their own image. Each user always gets the same one,
- * and a profile named Kids gets the rainbow.
- */
-fun benflixAvatarFor(
-    id: UUID,
-    name: String?,
-): Int =
-    if (name?.trim().equals("kids", ignoreCase = true)) {
-        R.drawable.benflix_avatar_kids
-    } else {
-        BenflixAvatars[Math.floorMod(id.hashCode(), BenflixAvatars.size)]
-    }
-
-/**
- * The built-in Kids profile tile: rainbow picture and "Kids"
+ * The built-in Kids profile tile: hot air balloon and "Kids"
  */
 @Composable
 private fun KidsProfileCard(
@@ -955,9 +657,8 @@ private fun KidsProfileCard(
             border = profileBorder(),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         ) {
-            SeaFriendImage(
-                friend = SeaFriend.STARFISH,
-                colour = SEA_KIDS,
+            ProfilePictureImage(
+                picture = ProfilePicture.KIDS,
                 contentDescription = stringResource(R.string.kids_profile),
                 modifier =
                     Modifier

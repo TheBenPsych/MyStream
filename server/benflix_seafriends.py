@@ -1,9 +1,10 @@
-"""Glowfin: swaps the old sea friend pictures on people's accounts for the new ones (Ben 2026-12-23).
+"""Glowfin: swaps the old sea friend pictures on people's accounts for the new profile pictures (Ben 2026-12-23).
 
-The profile pictures are new: the same 8 animals in the same 8 colours, now cute and smiling. The TV and phone app shows
-a picked one by itself, but the copy saved on the person's Jellyfin account (what the browser, a new TV and Jellyfin's
-own apps show) is still the old picture, and one picked in the browser is only saved there. So Tower looks at every
-account's picture once: when it is one of Glowfin's old ones, it is replaced by the same animal in the same colour.
+The sea friends (8 animals in 8 colours) are gone; there are 56 new pictures, every one different. The TV and phone app
+shows a picked one's new picture by itself, but the copy saved on the person's Jellyfin account (what the browser, a new
+TV and Jellyfin's own apps show) is still the sea friend, and one picked in the browser is only saved there. So Tower
+looks at every account's picture once: when it is one of the old sea friends, it is replaced by the new picture closest
+to its colour (NEW_PICTURE).
 
 - Only a picture that matches an old one is ever touched. Someone's own photo stays.
 - A picture is looked at once and remembered by its tag, so this costs next to nothing. It keeps looking, because a TV
@@ -30,6 +31,18 @@ FIRST_WAIT_S = 120
 CHECK_EVERY_S = 900
 
 ANIMALS = ("fish", "whale", "octopus", "jelly", "turtle", "crab", "puffer", "star")
+# What each one turned into: a row per animal, in the order of the 8 old colours (the app's order). The app
+# (ProfilePicture.kt) and the browser (js/pictures.js) have the same list.
+NEW_PICTURE = (
+    "planet island pirate heroine headphones tv gamepad viking".split(),
+    "wizard astronaut diver lighthouse farm castle pizza igloo".split(),
+    "cinema arcade robot detective city ninja archer city".split(),
+    "vinyl orbit wave popcorn knot bloom wave peaks".split(),
+    "spiral diver mushrooms desert cabin pagoda treehouse cabin".split(),
+    "headphones pilot ticket cowboy popstar samurai mushrooms windmill".split(),
+    "ferris windmill clapper soda rocket popstar ticket rocket".split(),
+    "knot rocket camp reel orbit sunrise robot orbit".split(),
+)
 ROUND = 256  # the two sets of drawings were saved as round 256 x 256 PNGs
 SQUARE = 400  # the lifelike 3D set of Dec 23 was saved as square 400 x 400 JPEGs
 SQUARES = 8
@@ -428,7 +441,7 @@ def check():
             continue  # not saved: try again next time
         if found:
             swapped += 1
-            log(f"{user.get('Name')}: {ANIMALS[found[0]]} swapped for the new picture")
+            log(f"{user.get('Name')}: {ANIMALS[found[0]]} swapped for {NEW_PICTURE[found[0]][found[1]]}")
         else:
             kept[uid], changed = tag, True
     if changed:
@@ -437,8 +450,8 @@ def check():
 
 
 def _swap(uid, token, animal, colour):
-    """Saves the new picture of the same animal and colour on the account. True when Jellyfin took it."""
-    new = _file_for(f"img/sea/{ANIMALS[animal]}_{colour}.jpg")
+    """Saves the picture this old one turned into on the account. True when Jellyfin took it."""
+    new = _file_for(f"img/pic/{NEW_PICTURE[animal][colour]}.jpg")
     if not new:
         log("the new pictures aren't here yet, trying again later")
         return False
