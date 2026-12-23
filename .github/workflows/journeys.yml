@@ -6,6 +6,13 @@ name: Glowfin normal-person robot
 # "journey-results" branch so they can be looked through in order. Run by hand (Actions > Run workflow).
 on:
   workflow_dispatch:
+    inputs:
+      app_run:
+        description: "Look at a change that isn't out yet: the number of its PR run (empty = the newest published build)"
+        default: ""
+      trips:
+        description: "all, or home (only the start up, the menu and Home)"
+        default: "all"
   push:
     branches:
       - 'claude/project-thread-q7wn9c'
@@ -21,13 +28,27 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
         mode: [tv, phone]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download a change's own app
+        if: inputs.app_run
+        uses: actions/download-artifact@v5
+        with:
+          name: robot-apk
+          run-id: ${{ inputs.app_run }}
+          github-token: ${{ github.token }}
+      - name: Name the change's own app
+        if: inputs.app_run
+        run: mv robot-app.apk app.apk
       - name: Download the newest published build
+        if: ${{ !inputs.app_run }}
         run: curl -fsSL -o app.apk https://github.com/${{ github.repository }}/releases/download/latest-build/MyStream-x86_64.apk
       - name: Free disk space
         run: |
@@ -64,6 +85,8 @@ jobs:
           printf 'hw.ramSize=4096\ndisk.dataPartition.size=4G\nhw.keyboard=yes\n' >> "$HOME/avd/audit.avd/config.ini"
           ls "$HOME/avd"
       - name: Run the robot
+        env:
+          TRIPS: ${{ inputs.trips }}
         run: |
           SDK=$ANDROID_HOME
           export PATH=$SDK/emulator:$SDK/platform-tools:$PATH
@@ -141,6 +164,7 @@ jobs:
           path: results
 
   web:
+    if: ${{ inputs.trips != 'home' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
