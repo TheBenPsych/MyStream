@@ -588,7 +588,7 @@ fun MangaAboutPage(
                     if (about.askState == "waiting") {
                         "Ben says yes first."
                     } else {
-                        "Harbor is getting it. Chapters show in Books > Manga as they arrive."
+                        "Angler is getting it. Chapters show in Books > Manga as they arrive."
                     },
                     color = BenflixColors.Muted,
                     fontSize = BenflixType.small,

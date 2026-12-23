@@ -398,7 +398,7 @@ def take_copy(body):
         if body.get(k) in (None, ""):
             raise MediaError(400, "Which copy?")
     books.ch("POST", "/api/v1/release", {"guid": body["guid"], "indexerId": body["indexerId"], "bookId": body["bookId"]}, timeout=120)
-    log(f"Ben chose a copy by hand in Harbor: {str(body.get('name') or body['guid'])[:120]}")
+    log(f"Ben chose a copy by hand in Angler: {str(body.get('name') or body['guid'])[:120]}")
     return {"words": "Taken. It shows under Downloads in a moment."}
 
 
@@ -477,7 +477,7 @@ def audio_checks():
         fixed = list(_state["fixed"][-30:])
     need.sort(key=lambda c: (c["what"] != "missing", books.natural(c["name"])))
     return {"needs": need, "fixed": list(reversed(fixed)), "narrators": list(_state["narrators"]),
-            "words": f"{sum(1 for c in need if c['what'] == 'missing')} need a fuller copy · {len(fixed)} fixed by Harbor"}
+            "words": f"{sum(1 for c in need if c['what'] == 'missing')} need a fuller copy · {len(fixed)} fixed by Angler"}
 
 
 def fix_check(tid, quiet=False):
@@ -646,7 +646,7 @@ def undo_news(body):
     if not isinstance(bid, int):
         raise MediaError(400, "Which book?")
     books.ch("PUT", "/api/v1/book/monitor", {"bookIds": [bid], "monitored": False})
-    return {"words": "Undone: Harbor won't get that book."}
+    return {"words": "Undone: Angler won't get that book."}
 
 
 def _ts(text):
@@ -784,7 +784,7 @@ def playlist_get(body):
             _state["keep"] = [k for k in _state["keep"] if k.get("link") != draft["link"]]
             _state["keep"].append({"link": draft["link"], "playlist": p["id"], "name": name, "known": [s["id"] for s in draft["songs"]], "skip": unticked, "at": time.time()})
     _save()
-    log(f"Harbor: getting playlist {name} ({len(songs_)} songs{', kept in step' if body.get('keep') else ''})")
+    log(f"Angler: getting playlist {name} ({len(songs_)} songs{', kept in step' if body.get('keep') else ''})")
     return {"playlist": music._playlist_public(p), "words": f"Getting {sum(1 for s in songs_ if not s['here'])} songs."}
 
 
@@ -1105,7 +1105,7 @@ def arrived(body):
         log(f"couldn't nudge the date keeper: {e}")
     tools.tracks_files(paths)
     if body.get("upgrade"):
-        log(f"better copy of {body.get('name') or 'something'} came in through Harbor; keeping its first date")
+        log(f"better copy of {body.get('name') or 'something'} came in through Angler; keeping its first date")
     return {"ok": True}
 
 

@@ -4257,7 +4257,7 @@ def _write_harbor_asks():
             json.dump(sent, f, ensure_ascii=False, indent=1)
         os.replace(path + ".tmp", path)
     except OSError as e:
-        log(f"Couldn't write Harbor's manga asks: {e}")
+        log(f"Couldn't write Angler's manga asks: {e}")
 
 
 def manga_ask(user_id, user_name, is_admin, body):
@@ -4299,7 +4299,7 @@ def manga_ask(user_id, user_name, is_admin, body):
     _save_state()
     if a["state"] == "sent":
         _write_harbor_asks()
-    return {"ask": _manga_ask_view(a, is_admin), "words": "Harbor is getting it. It shows in Books > Manga as chapters arrive." if is_admin else "Asked Ben."}
+    return {"ask": _manga_ask_view(a, is_admin), "words": "Angler is getting it. It shows in Books > Manga as chapters arrive." if is_admin else "Asked Ben."}
 
 
 def manga_answer(body):

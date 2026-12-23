@@ -85,12 +85,12 @@ if docker ps -a --format '{{.Names}}' | grep -qx harbor; then
       if [ -n "$h_new" ] && [ -n "$h_have" ] && [ "$h_have" != "$h_new" ] &&
         curl -fsSL -m 60 https://raw.githubusercontent.com/TheBenPsych/HolyArrs/main/deploy/harbor/harbor-install.sh -o "$TMP/harbor-install.sh" &&
         grep -q "Harbor install" "$TMP/harbor-install.sh"; then
-        note "Updating Harbor (a newer build is ready)"
+        note "Updating Angler (a newer build is ready)"
         if HARBOR_MODE="$h_mode" HARBOR_PORT="${h_port:-6262}" HARBOR_MEDIA="$h_media" HARBOR_IMAGE="$h_img" \
           bash "$TMP/harbor-install.sh" </dev/null >"$APP/harbor-update-last.txt" 2>&1; then
-          note "  ok  Harbor updated itself"
+          note "  ok  Angler updated itself"
         else
-          note "  PROBLEM  Harbor's update didn't finish. See harbor-update-last.txt"
+          note "  PROBLEM  Angler's update didn't finish. See harbor-update-last.txt"
         fi
       fi
     fi

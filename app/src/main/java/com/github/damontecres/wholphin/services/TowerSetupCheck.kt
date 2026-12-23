@@ -151,7 +151,7 @@ class TowerSetupCheck
                         ),
                     20 to
                         listOf(
-                            "Harbor: books, audiobook checks, just this song, playlists, follows and Drop folders",
+                            "Angler: books, audiobook checks, just this song, playlists, follows and Drop folders",
                         ),
                     21 to
                         listOf(

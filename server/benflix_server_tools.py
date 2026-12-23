@@ -57,6 +57,8 @@ APP_NAMES = (
     ("prowlarr", "Prowlarr"),
     ("bazarr", "Bazarr"),
     ("trailarr", "Trailarr"),
+    ("harbor-manga-engine", "Angler's manga engine"),
+    ("harbor", "Angler"),  # the app's old name, which its container keeps
     ("romm", "Games library (RomM)"),
     ("glowfin-stream-players", "Game streaming's download (never runs)"),
     ("glowfin-stream", "Game streaming"),
@@ -481,7 +483,7 @@ def arr_target(app):
     if a.get("by") == "harbor":
         url, key = _harbor_side(app)
         if url:
-            return url, key, "Harbor"
+            return url, key, "Angler"
     url, key = ARRS.get(app, ("", ""))
     return url, key, "Sonarr" if app == "sonarr" else "Radarr"
 
@@ -614,14 +616,14 @@ def link_test():
     """Tries every call the fixers make on Harbor's Radarr, Sonarr and Lidarr addresses. Changes nothing."""
     apps = harbor_link(fresh=True)
     if not apps:
-        raise ToolError(503, "Harbor isn't linked yet.")
+        raise ToolError(503, "Angler isn't linked yet.")
     out = {}
     for app, tests in _LINK_TESTS.items():
         a = apps.get(app) or {}
         url, key = _harbor_side(app)
         row = {"by": a.get("by") or "old", "checks": [], "ok": False, "note": a.get("note") or ""}
         if not url:
-            row["note"] = row["note"] or "Harbor hasn't handed Glowfin a key for this yet."
+            row["note"] = row["note"] or "Angler hasn't handed Glowfin a key for this yet."
             out[app] = row
             continue
         seeds = {}
@@ -666,9 +668,9 @@ def _arr(app, method, path, body=None, timeout=20):
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
-            if nice == "Harbor":
+            if nice == "Angler":
                 _link["at"] = 0.0  # Harbor may have a new key: ask again next time
-                raise ToolError(502, "Harbor didn't accept Glowfin's key. It fixes itself within a few minutes.")
+                raise ToolError(502, "Angler didn't accept Glowfin's key. It fixes itself within a few minutes.")
             raise ToolError(502, f"{nice} didn't accept the helper's key. Run the Glowfin setup command again.")
         raise ToolError(502, f"{nice} answered with an error ({e.code}).")
     except (urllib.error.URLError, OSError):
@@ -1428,7 +1430,7 @@ def _harbor_where():
 def _harbor_call(method, path, body=None, timeout=12):
     base, key = _harbor_where()
     if not base or not key:
-        raise ToolError(503, "Harbor isn't linked yet.")
+        raise ToolError(503, "Angler isn't linked yet.")
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(base + "/api/v1" + path, data=data, method=method)
     req.add_header("X-Api-Key", key)
@@ -1445,10 +1447,10 @@ def _harbor_call(method, path, body=None, timeout=12):
             words = json.loads(e.read() or b"{}").get("error") or ""
         except ValueError:
             words = ""
-        raise ToolError(502, words or f"Harbor answered {e.code}.")
+        raise ToolError(502, words or f"Angler answered {e.code}.")
     except (urllib.error.URLError, OSError):
         _harbor_link["at"] = 0.0
-        raise ToolError(502, "Couldn't reach Harbor.")
+        raise ToolError(502, "Couldn't reach Angler.")
     return json.loads(raw) if raw else {}
 
 

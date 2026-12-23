@@ -201,7 +201,7 @@ def _jobs_card():
     rows.append(
         {
             "light": "warn" if up and up["bad"] else "ok",
-            "t": "Update Glowfin and Harbor on Tower",
+            "t": "Update Glowfin and Angler on Tower",
             "s": "Every hour, waiting while anyone is watching" + (f" · last note: {up['text']}" if up else " · nothing to do so far"),
         }
     )
@@ -226,7 +226,7 @@ def _jobs_card():
         rows.append(row)
     return {
         "title": "Tower's own jobs",
-        "intro": "Everything Tower's helper does by itself. Jellyfin's chores are listed underneath. Harbor's jobs join this list when Harbor is linked to Glowfin.",
+        "intro": "Everything Tower's helper does by itself. Jellyfin's chores are listed underneath. Angler's jobs join this list when Angler is linked to Glowfin.",
         "level": "warn" if bad else "ok",
         "headline": f"{bad} job{'' if bad == 1 else 's'} didn't finish last time" if bad else "Every job ran fine",
         "reason": "",
@@ -428,7 +428,7 @@ def _parts():
             out.append((name, folder, src, None))
     hb = _appdata_of("harbor")
     if hb:
-        out.append(("Harbor's rules, asks and history", "harbor", hb, None))
+        out.append(("Angler's rules, asks and history", "harbor", hb, None))
     return out
 
 

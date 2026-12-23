@@ -187,9 +187,9 @@ def _front(sessions, now):
             moved = (_tools._harbor_call("POST", "/harbor/front", {"shows": names}) or {}).get("moved") or 0
             _fronted[key] = now
             if moved:
-                log(f"Harbor moved {moved} download(s) to the front because someone is watching that show")
+                log(f"Angler moved {moved} download(s) to the front because someone is watching that show")
         except Exception as e:  # noqa: BLE001
-            log(f"couldn't ask Harbor to move downloads to the front ({e})")
+            log(f"couldn't ask Angler to move downloads to the front ({e})")
         return
     try:
         import benflix_onepace_get as qbit
@@ -635,7 +635,7 @@ def updates_card():
     head = (f"{down[0]['app']} is switched off" if down else "Night updates are off. Apps only update when you press Update in Unraid" if not on else f"{bad[0]['app']} was put back" if bad
             else "Tower needs your sign-in again" if signin_bad else "Apps update themselves at night")
     why = ("Up to 4 apps a night between 3 and 5 AM, one at a time, only when nobody is watching. "
-           "Jellyfin, Sonarr, Radarr and their helpers, game servers, pinned versions, databases, Harbor and this helper are left alone.") + (f" Last check {time.strftime('%b %d, %I:%M %p', time.localtime(at))}." if at else "")
+           "Jellyfin, Sonarr, Radarr and their helpers, game servers, pinned versions, databases, Angler and this helper are left alone.") + (f" Last check {time.strftime('%b %d, %I:%M %p', time.localtime(at))}." if at else "")
     if signin_bad:
         why = ("Tower's own jobs (better-copy dates, the drive list, stuck asks, posters) borrow your admin sign-in, and Jellyfin stopped accepting it. "
                "It fixes itself the next time you open Glowfin as the admin. ") + why

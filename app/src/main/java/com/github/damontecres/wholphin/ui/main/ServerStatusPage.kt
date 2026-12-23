@@ -635,7 +635,7 @@ fun ServerStatusPage(
             val waiting = requests.orEmpty().filter { it.status == pendingStatus }
             if (hb != null) {
                 buildList {
-                    if (harborMiss) add(NeedLine("harbor-miss", "Harbor didn't take that answer", Light.WARN, "Try again in a moment"))
+                    if (harborMiss) add(NeedLine("harbor-miss", "Angler didn't take that answer", Light.WARN, "Try again in a moment"))
                     addAll(harborNeeds(hb, answerHarbor))
                 }
             } else {

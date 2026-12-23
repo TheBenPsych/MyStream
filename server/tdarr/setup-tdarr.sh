@@ -119,7 +119,7 @@ while IFS= read -r d; do
 done < <(find "$MEDIA" -mindepth 1 -maxdepth 1 -type d -iname "*$FOLDER_MATCH*" | sort)
 if [ ${#FOLDERS[@]} -eq 0 ]; then problem "No video folders found inside $MEDIA"; exit 1; fi
 for d in "${FOLDERS[@]}"; do echo "  ok  $MEDIA/$d"; done
-for d in "${OFF_FOUND[@]}"; do echo "  --  $MEDIA/$d (switched off in Harbor)"; done
+for d in "${OFF_FOUND[@]}"; do echo "  --  $MEDIA/$d (switched off in Angler)"; done
 
 say "Finding the Arc graphics card"
 GPU=""

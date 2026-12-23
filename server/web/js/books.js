@@ -130,7 +130,7 @@
     if (place === "manga" && !tiles.length) {
       main.innerHTML = B.emptyPage("book", "No manga on Glowfin yet", "Manga you ask for shows up here within 10 minutes of arriving.",
         (home.requests && !B.me.kids ? '<a class="btn white" href="#/requests?tab=manga">Ask for manga</a>' : "") + '<a class="btn" href="#/books">Go to Books</a>',
-        "Harbor puts it in Tower's Media/Manga folder, one folder per series.");
+        "Angler puts it in Tower's Media/Manga folder, one folder per series.");
       return;
     }
     if (chip !== "all") tiles = tiles.filter((t) => t.status === chip);
@@ -930,7 +930,7 @@
     const ask = t.here
       ? { label: "Read on Glowfin", icon: "book", href: `#/book/${enc(t.here)}` }
       : t.asked
-        ? { label: t.asked, icon: "check", off: t.askState === "waiting" ? "Ben says yes first" : "Harbor is getting it. Chapters show in Books > Manga as they arrive." }
+        ? { label: t.asked, icon: "check", off: t.askState === "waiting" ? "Ben says yes first" : "Angler is getting it. Chapters show in Books > Manga as they arrive." }
         : { label: B.me.admin ? "Ask for it" : "Ask Ben", icon: "plus", onClick: async (e, el) => {
           await B.busy(el, async () => { const r = await api("POST", "manga/ask", { id: t.id }); B.cache = {}; setTimeout(() => B.render(), 900); return r.words || "Asked."; });
         } };
