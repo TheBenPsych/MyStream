@@ -31,11 +31,14 @@ object PageRows {
     /** Counts up on every change, so open pages load their rows again */
     val changes = mutableIntStateOf(0)
 
-    /** Every row a page can have below Continue watching, in the usual order, with its name in Settings */
+    /** Every row a page can have (Home: all of them, the others: below Keep watching), in the usual order, with its name */
     fun all(page: Page): List<Pair<String, String>> =
         when (page) {
             Page.HOME -> {
                 listOf(
+                    DoorViewModel.KEEP to "Keep watching",
+                    DoorViewModel.ARRIVED to "Arrived today",
+                    DoorViewModel.COMING to "Coming up",
                     DoorViewModel.HOLIDAY to "Holiday row (Christmas and more)",
                     DoorViewModel.MY_LIST to "My List",
                     DoorViewModel.TOP_10 to "Top 10 this week",
@@ -105,12 +108,14 @@ object PageRows {
                 Timber.w(ex, "Could not read the row choices")
                 null
             }
-        if (saved.isNullOrBlank()) return all.map { (k, label) -> Choice(k, label, true) }
+        // Home's rarely opened rows start switched off (see [RARE])
+        val off = if (page == Page.HOME && !rareChosen(context, userId)) RARE else emptySet()
+        if (saved.isNullOrBlank()) return all.map { (k, label) -> Choice(k, label, k !in off) }
         val labels = all.toMap()
         val mine =
             saved.split(",").mapNotNull { part ->
                 val k = part.removePrefix("-")
-                labels[k]?.let { Choice(k, it, !part.startsWith("-")) }
+                labels[k]?.let { Choice(k, it, !part.startsWith("-") && k !in off) }
             }
         // New rows (added in an update) join right after the row they follow in the usual order, on
         val result = mine.toMutableList()
@@ -118,7 +123,7 @@ object PageRows {
             if (result.none { it.key == k }) {
                 val before = all.take(index).map { it.first }
                 val at = result.indexOfLast { it.key in before } + 1
-                result.add(at, Choice(k, label, true))
+                result.add(at, Choice(k, label, k !in off))
             }
         }
         return result.distinctBy { it.key }
@@ -132,10 +137,11 @@ object PageRows {
     ): List<String> = choices(context, userId, page).filter { it.on }.map { it.key }
 
     /**
-     * New UI 2 (Ben 2026-12-21): Home's rarely opened rows. They fold into one line at the bottom of Home, and OK on it
-     * brings them back for this person (and folds them away again).
+     * Home's rarely opened rows. New UI 2 (Ben 2026-12-21) folded them into one line at the bottom of Home. Light
+     * Trails (Ben 2026-12-23) lists them on Home's own page Choose your rows instead, switched off until you turn
+     * them on. Someone who had brought them back with the old line keeps them.
      */
-    val FOLDED =
+    private val RARE =
         setOf(
             DoorViewModel.NEW,
             DoorViewModel.JUST_RELEASED,
@@ -144,32 +150,17 @@ object PageRows {
             DoorViewModel.WATCH_AGAIN,
         )
 
-    fun unfolded(
+    /** This person has said which of the [RARE] rows they want (any choice made on Choose your rows says it) */
+    private fun rareChosen(
         context: Context,
         userId: UUID,
     ): Boolean =
         try {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("$userId-unfolded", false)
         } catch (ex: Exception) {
-            Timber.w(ex, "Could not read whether the rows are folded")
+            Timber.w(ex, "Could not read whether the rare rows were chosen")
             false
         }
-
-    fun setUnfolded(
-        context: Context,
-        userId: UUID,
-        open: Boolean,
-    ) {
-        try {
-            context
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("$userId-unfolded", open)
-                .apply()
-        } catch (ex: Exception) {
-            Timber.w(ex, "Could not keep whether the rows are folded")
-        }
-    }
 
     fun save(
         context: Context,
@@ -182,7 +173,9 @@ object PageRows {
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putString(key(userId, page), list.joinToString(",") { if (it.on) it.key else "-${it.key}" })
-                .apply()
+                .apply {
+                    if (page == Page.HOME) putBoolean("$userId-unfolded", true)
+                }.apply()
         } catch (ex: Exception) {
             Timber.w(ex, "Could not keep the row choices")
         }

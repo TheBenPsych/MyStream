@@ -1994,6 +1994,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/home/soon":
                 # New UI 2 (Ben 2026-12-21, "Home about tonight"): the next episodes on their way of the shows you watch
                 return self.send(200, {"shows": [] if is_kids else soon_for(token, user_id)})
+            if method == "POST" and path == "/api/home/seen":
+                # Light Trails (Ben 2026-12-23): Home > What fits tonight, "Who's here"
+                return self.send(200, {"people": [], "seen": {}} if is_kids else seen_by_everyone(self.read_json(), token))
             if method == "GET" and path == "/api/have":
                 # Glowfin (Ben 2026-12-08, S2): ONE "do we have it?" list for the app, the browser and Requests
                 return self.send(200, have_answer(have_list(token, user_id), ",".join(query.get("code", []))))
@@ -4104,6 +4107,43 @@ def soon_for(token, user_id):
            for jid, x in here.items() if jid in mine][:SOON_MOST]
     _soon_mine[user_id] = (time.time(), out)
     return out
+
+
+SEEN_MOST = 240  # titles one question may name
+
+
+def _ask_jellyfin(path, token):
+    """One question to Jellyfin about everyone. The admin's kept sign-in when Tower has it, or else the person's own
+    (which is enough when they are the admin). None when Jellyfin won't say."""
+    if keeper is not None:
+        try:
+            return keeper._jf("GET", path)
+        except keeper.CardError:
+            pass
+    status, data, _ = jellyfin_call("GET", path, token=token, device_id="benflix-helper")
+    return json.loads(data or b"null") if status == 200 else None
+
+
+def seen_by_everyone(body, token):
+    """POST /api/home/seen {"ids": [titles]} -> {"people": [{"id", "name"}], "seen": {person: [the ones they finished]}}
+    Home > What fits tonight: "Who's here" hides what somebody on the couch has already seen. Kids and switched-off
+    profiles are left out. When Tower can't ask for everyone, the answer is empty and the page is about you alone."""
+    ids = list(dict.fromkeys(i for i in (re.sub(r"[^0-9a-fA-F]", "", str(x)) for x in (body or {}).get("ids") or []) if len(i) == 32))[:SEEN_MOST]
+    people = []
+    for u in _ask_jellyfin("/Users", token) or []:
+        policy = u.get("Policy") or {}
+        name, uid = str(u.get("Name") or ""), re.sub(r"[^0-9a-fA-F]", "", str(u.get("Id") or ""))
+        if uid and name and not policy.get("IsDisabled") and policy.get("MaxParentalRating") is None and name.lower() != "kids":
+            people.append({"id": uid, "name": name})
+    seen = {}
+    for person in people:
+        mine = seen[person["id"]] = []
+        for i in range(0, len(ids), 80):
+            q = urllib.parse.urlencode({"Ids": ",".join(ids[i:i + 80]), "IsPlayed": "true", "EnableUserData": "false",
+                                        "EnableImages": "false", "EnableTotalRecordCount": "false"})
+            found = _ask_jellyfin(f"/Users/{person['id']}/Items?{q}", token) or {}
+            mine += [it["Id"] for it in found.get("Items") or [] if it.get("Id")]
+    return {"people": people, "seen": seen}
 
 
 def have_answer(have, their_code):

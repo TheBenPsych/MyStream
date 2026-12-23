@@ -42,6 +42,10 @@ object BenflixType {
     /** Tags and tiny labels like "NEW" (TV 14, phone 12) */
     val tag: TextUnit get() = if (isTvKnown) 14.sp else 12.sp
 
+    /** Light Trails: a title's name at the top of Home, and a long one's */
+    val title: TextUnit get() = 34.sp
+    val titleLong: TextUnit get() = 26.sp
+
     /** Light Trails: the names in the side menu, which always show */
     val menu: TextUnit get() = 15.sp
 
@@ -115,6 +119,10 @@ object BenflixMotion {
 
     /** Jellyfin feel J3 + K1: how long a highlight takes to fade on or off */
     const val LIGHT_MS = 130
+
+    /** Light Trails, the start-up: the lines being uncovered on Home, and on Who's watching */
+    const val LIGHT_UP_MS = 700
+    const val LIGHT_UP_WHO_MS = 1100
     val Ease = CubicBezierEasing(.2f, 0f, 0f, 1f)
 
     /** How everything arrives: 0.18 seconds, smooth ease */

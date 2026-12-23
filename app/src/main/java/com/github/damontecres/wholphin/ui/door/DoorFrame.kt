@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -121,6 +122,12 @@ class DoorFrameState(
 
     /** The door sets this: true while you're at the top of its Home (first row) */
     var atTop by mutableStateOf(true)
+
+    /**
+     * Light Trails (Home): the remote is further down than the first row. The words along the top step aside for one
+     * plain line that names the title you're on, and come back with the first row.
+     */
+    var deep by mutableStateOf(false)
 
     /** The door sets this: scroll back to the top and onto the first card */
     var toTop: () -> Unit = {}
@@ -217,13 +224,15 @@ fun DoorFrame(
     tabs: Boolean = false,
     /** Glowfin new look (Movies, Shows, Anime on TV): the tabs sit in the header's own row, where the name was */
     tabsInHeader: Boolean = false,
+    /** False for a page that isn't a door (Home): its words are not kept as a door's places */
+    places: Boolean = true,
     /** Glowfin (S1): TV shows [ownRail]'s places as a plain list under this heading, like Settings (Server) */
     sideListTitle: String? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val isTv = rememberIsTv()
     val context = androidx.compose.ui.platform.LocalContext.current
-    if (!ownRail) {
+    if (!ownRail && places) {
         androidx.compose.runtime.DisposableEffect(state) {
             DoorPlaces.attach(state)
             onDispose { DoorPlaces.detach(state) }
@@ -345,7 +354,7 @@ fun DoorFrame(
                             .align(Alignment.TopStart)
                             .padding(top = overlap)
                             .height(tabsHeight)
-                    },
+                    }.graphicsLayer { alpha = if (state.deep) 0f else 1f },
             )
         }
         return

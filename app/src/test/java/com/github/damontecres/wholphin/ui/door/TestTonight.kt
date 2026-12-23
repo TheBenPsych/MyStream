@@ -4,7 +4,6 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 import java.util.UUID
@@ -36,15 +35,14 @@ class TestTonight {
         series: UUID = UUID.randomUUID(),
     ) = item(name, BaseItemKind.EPISODE, addedDaysAgo, series)
 
-    private fun DoorRowData.shape() =
-        parts.mapIndexed { n, p -> p.name to items.subList(p.at, parts.getOrNull(n + 1)?.at ?: items.size).map { it.title } }
+    private fun List<DoorRowData>.shape() = filter { !it.isEmpty }.map { row -> row.title to row.items.map { it.title } }
 
     @Test
-    fun `one row holds watching, arrived and coming up`() {
+    fun `three rows hold watching, arrived and coming up`() {
         val asked = item("Asked", addedDaysAgo = 0)
         val soon = SoonShow(item("Fallout", BaseItemKind.SERIES), 2, 2, today.plusDays(1))
-        val row =
-            Tonight.row(
+        val rows =
+            Tonight.rows(
                 partWay = listOf(episode("Severance"), item("Dune")),
                 nextUp = listOf(episode("The Bear"), episode("Dandadan", addedDaysAgo = 0)),
                 newest = listOf(item("Weapons", addedDaysAgo = 0), asked, item("Old", addedDaysAgo = 30)),
@@ -58,17 +56,18 @@ class TestTonight {
                 "Arrived today" to listOf("Asked", "Dandadan", "Weapons"),
                 "Coming up" to listOf("Fallout"),
             ),
-            row.shape(),
+            rows.shape(),
         )
-        assertEquals("Three new things today, one on the way.", row.note)
-        assertEquals("You asked for this", row.chips[asked.id.toString()])
-        assertEquals("Tomorrow · S2 · E2", row.chips[soon.show.id.toString()])
+        assertEquals("You asked", rows[1].chips[asked.id.toString()])
+        assertEquals("New episode · S2 E4", rows[1].notes[rows[1].items[1].id.toString()])
+        assertEquals("Tomorrow", rows[2].days[soon.show.id.toString()])
+        assertEquals("Season 2, episode 2 · Tomorrow", rows[2].notes[soon.show.id.toString()])
     }
 
     @Test
-    fun `a long list keeps the rest at the end and loses nothing`() {
-        val row =
-            Tonight.row(
+    fun `a long list loses nothing`() {
+        val rows =
+            Tonight.rows(
                 partWay = (1..9).map { item("Half $it") },
                 nextUp = (1..6).map { episode("Next $it") },
                 newest = listOf(item("New", addedDaysAgo = 3)),
@@ -76,17 +75,32 @@ class TestTonight {
                 soon = emptyList(),
                 today = today,
             )
-        assertEquals(listOf("Keep watching", "Arrived this week", "More you're watching"), row.parts.map { it.name })
-        assertEquals(listOf(0, Tonight.WATCHING, Tonight.WATCHING + 1), row.parts.map { it.at })
-        assertEquals(16, row.items.size)
-        assertEquals(16, row.items.distinctBy { it.id }.size)
+        assertEquals(listOf("Keep watching", "Arrived this week"), rows.shape().map { it.first })
+        assertEquals(15, rows[0].items.size)
+        assertEquals(16, rows.flatMap { it.items }.distinctBy { it.id }.size)
+    }
+
+    @Test
+    fun `a busy day keeps the episodes that did not fit with what you are watching`() {
+        val asked = (1..10).map { item("Asked $it", addedDaysAgo = 0) }
+        val rows =
+            Tonight.rows(
+                partWay = emptyList(),
+                nextUp = listOf(episode("Dandadan", addedDaysAgo = 0)),
+                newest = asked,
+                asked = asked.mapTo(HashSet()) { it.id },
+                soon = emptyList(),
+                today = today,
+            )
+        assertEquals(listOf("Dandadan"), rows[0].items.map { it.title })
+        assertEquals(10, rows[1].items.size)
     }
 
     @Test
     fun `a show you are on does not stand in coming up too`() {
         val series = item("Severance", BaseItemKind.SERIES)
-        val row =
-            Tonight.row(
+        val rows =
+            Tonight.rows(
                 partWay = listOf(episode("Severance", series = series.id)),
                 nextUp = emptyList(),
                 newest = emptyList(),
@@ -94,16 +108,7 @@ class TestTonight {
                 soon = listOf(SoonShow(series, 2, 5, today.plusDays(3))),
                 today = today,
             )
-        assertEquals(listOf("Keep watching"), row.parts.map { it.name })
-    }
-
-    @Test
-    fun `the top line in words`() {
-        assertEquals("Two new things today, three on the way.", Tonight.line(2, 3))
-        assertEquals("One new thing today.", Tonight.line(1, 0))
-        assertEquals("Nothing new today, one on the way.", Tonight.line(0, 1))
-        assertEquals("12 new things today.", Tonight.line(12, 0))
-        assertNull(Tonight.line(0, 0))
+        assertEquals(listOf("Keep watching"), rows.shape().map { it.first })
     }
 
     @Test

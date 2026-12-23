@@ -41,6 +41,7 @@ import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.TabStyle
 import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.lightAmount
@@ -277,7 +278,10 @@ private fun UnderlineTab(
                 amount = lightAmount(lit),
                 container = Color.Transparent,
                 content =
-                    if (selected) {
+                    if (selected && calm && !KidsLook.on) {
+                        // Light Trails (Ben 2026-12-23): the word you're on is aqua, like the place you're on in the menu
+                        Glowfin.Aqua
+                    } else if (selected) {
                         Glowfin.Text
                     } else if (calm) {
                         BenflixColors.Soft
@@ -290,7 +294,7 @@ private fun UnderlineTab(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier.onFocusChanged { lit = it.isFocused }.drawBehind {
-                if (selected && calm) {
+                if (selected && calm && KidsLook.on) {
                     // A short line under the word only
                     val thick = 2.5.dp.toPx()
                     val pad = TAB_PAD.toPx()
@@ -302,7 +306,7 @@ private fun UnderlineTab(
                             androidx.compose.ui.geometry
                                 .CornerRadius(thick / 2f),
                     )
-                } else if (selected) {
+                } else if (selected && !calm) {
                     val thick = 3.dp.toPx()
                     drawRect(line, topLeft = Offset(0f, size.height - thick), size = Size(size.width, thick))
                 }

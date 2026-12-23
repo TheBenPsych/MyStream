@@ -55,6 +55,7 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.detail.title.BRIGHT_ART
 import com.github.damontecres.wholphin.ui.detail.title.LocalTitleExtras
@@ -130,25 +131,28 @@ internal fun DoorArt(
         // the page's height), so it is loaded at that size instead of the whole page (about a third of the pixels)
         val share = if (big) BIG_BOX_SHARE else ART_BOX_SHARE
         val fill = with(density) { (if (KidsLook.on) pageHeight else pageHeight * share).roundToPx() }
-        val backdrop = imageUrlService.getItemImageUrl(title, ImageType.BACKDROP, fillHeight = fill)
-        // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture, so you know exactly
-        // where you'll land. Blurry episode fix (Ben 2026-12-03): only when that picture is big enough to fill the
-        // screen sharply; small guide pictures (often 400 or 720 wide) use the show's big picture instead.
-        val tag = title.data.imageTags?.get(ImageType.PRIMARY)
-        val episodePicture =
-            if (title.type == BaseItemKind.EPISODE && tag != null) {
-                val width = imageUrlService.primaryImageWidth(title.id, tag)
-                if (width >= MIN_EPISODE_ART_WIDTH || backdrop == null) {
-                    imageUrlService.getItemImageUrl(title, ImageType.PRIMARY, fillHeight = fill, useSeriesForPrimary = false)
-                } else {
-                    null
-                }
-            } else {
-                null
-            }
-        url = episodePicture ?: backdrop
+        url = titleArtUrl(imageUrlService, title, fill)
     }
     DoorArtUrl(url = url, onBright = onBright, shadeFrom = shadeFrom, big = big, open = open)
+}
+
+/**
+ * The big picture of a title, [fill] pixels tall. Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that
+ * episode's own picture, so you know exactly where you'll land. Blurry episode fix (Ben 2026-12-03): only when that
+ * picture is big enough to fill the screen sharply; small guide pictures (often 400 or 720 wide) use the show's big
+ * picture instead.
+ */
+internal suspend fun titleArtUrl(
+    imageUrlService: ImageUrlService,
+    title: BaseItem,
+    fill: Int,
+): String? {
+    val backdrop = imageUrlService.getItemImageUrl(title, ImageType.BACKDROP, fillHeight = fill)
+    val tag = title.data.imageTags?.get(ImageType.PRIMARY)
+    if (title.type != BaseItemKind.EPISODE || tag == null) return backdrop
+    val sharp = imageUrlService.primaryImageWidth(title.id, tag) >= MIN_EPISODE_ART_WIDTH
+    if (!sharp && backdrop != null) return backdrop
+    return imageUrlService.getItemImageUrl(title, ImageType.PRIMARY, fillHeight = fill, useSeriesForPrimary = false) ?: backdrop
 }
 
 /** [DoorArt] for a picture that isn't a library title (Search's Ask for it titles) */
@@ -769,7 +773,7 @@ private const val LONGER_NAME = 34
 
 /** The story's soft white and the time-left words' near-white */
 private val STORY = Color(0xFFD8DADD)
-private val LEFT_WORDS = Color(0xFFE3E5E8)
+internal val LEFT_WORDS = Color(0xFFE3E5E8)
 private val LEFT_BAR = 120.dp
 
 /*

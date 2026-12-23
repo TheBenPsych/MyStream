@@ -603,6 +603,37 @@ class DoorDataService
                     .distinctBy { it.data.seriesId ?: it.id }
             }
 
+        /**
+         * Light Trails (Ben 2026-12-23), Home > What fits tonight: the best movies you haven't seen, and shows you haven't
+         * started (their first episode counts), from every library
+         */
+        suspend fun unseenForTonight(userId: UUID): List<BaseItem> =
+            coroutineScope {
+                fun best(
+                    type: BaseItemKind,
+                    limit: Int,
+                ) = async {
+                    items(
+                        GetItemsRequest(
+                            imageTypeLimit = 1,
+                            userId = userId,
+                            includeItemTypes = listOf(type),
+                            recursive = true,
+                            isPlayed = false,
+                            imageTypes = listOf(ImageType.PRIMARY),
+                            sortBy = listOf(ItemSortBy.COMMUNITY_RATING),
+                            sortOrder = listOf(SortOrder.DESCENDING),
+                            fields = SlimItemFields,
+                            enableUserData = true,
+                            limit = limit,
+                        ),
+                    )
+                }
+                val movies = best(BaseItemKind.MOVIE, TONIGHT_MOVIES)
+                val shows = best(BaseItemKind.SERIES, TONIGHT_SHOWS)
+                movies.await() + shows.await().filter { (it.data.userData?.playedPercentage ?: 0.0) <= 0.0 }
+            }
+
         /** Glowfin "Next up": the next episode of each show you're watching (not ones you're partway through) */
         suspend fun nextUp(userId: UUID): List<BaseItem> =
             safe {
@@ -1265,6 +1296,8 @@ class DoorDataService
         companion object {
             const val ROW = 20
             const val TOP = 10
+            private const val TONIGHT_MOVIES = 140
+            private const val TONIGHT_SHOWS = 40
 
             /** Just released: enough of this year's newest seasons to find 20 different shows */
             private const val JUST_RELEASED_EPISODES = 300
