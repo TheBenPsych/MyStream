@@ -23,11 +23,11 @@ import kotlin.math.roundToInt
  * The fish tank on the screen. It has its own surface and its own thread, so the TV doesn't have to draw
  * the rest of the app again for every picture, and the app's buttons never wait for the fish.
  *
- * It starts at the [ReefStep] this TV managed last time and steps down when the TV can't keep up.
+ * It starts at the [ReefStep] this TV managed last time. A quick hidden test behind the black start screen
+ * checks that, and it still steps down later when the TV can't keep up.
  */
 class ReefView(
     context: Context,
-    private val night: Boolean,
     lite: Boolean,
     /** Called on the main thread when the first picture is on the screen */
     private val onReady: () -> Unit,
@@ -92,6 +92,14 @@ class ReefView(
         artist?.lighten(step)
     }
 
+    /** The hidden test found a lighter step that this TV can draw */
+    private fun settle(to: ReefStep) {
+        if (to.ordinal <= step.ordinal) return
+        step = to
+        ReefMemory.save(context, step)
+        fit(width, height)
+    }
+
     /** Owns the thread that draws */
     private inner class Artist(
         private val surface: Surface,
@@ -118,23 +126,50 @@ class ReefView(
             handler.post {
                 trying {
                     openGl()
-                    val made = ReefTank(night).apply { fewerFish = current.fewerFish }
+                    val frames = ReefFrame.load(context.assets.open("${ReefPictures.FOLDER}/people.bin"))
+                    val made = ReefTank(frames)
                     tank = made
-                    // Fish that a slow TV doesn't get are never there, instead of fading away at the start
-                    made.step(0f)
-                    painter = ReefPainter(context.assets, made, layerWidth()).apply { load { stopped } }
+                    painter =
+                        ReefPainter(context.assets, made, current).apply {
+                            use(current)
+                            load { stopped }
+                        }
+                    if (!stopped) test()
                     if (!stopped) Choreographer.getInstance().postFrameCallback(this)
                 }
             }
         }
 
-        /** The reef's pictures as sharp as this step can show them */
-        private fun layerWidth() = if (current == ReefStep.FULL) ReefPainter.FULL_LAYER else 1408
+        /** Draws a few hidden pictures at each step until this TV is quick enough */
+        private fun test() {
+            measure()
+            val shape = size[1].toFloat() / max(1, size[0])
+            val longest = max(size[0], size[1])
+            while (!stopped) {
+                val long = min(longest, current.longestSide)
+                val w = if (shape <= 1f) long else (long / shape).roundToInt()
+                val h = if (shape <= 1f) (long * shape).roundToInt() else long
+                val took = painter?.trial(w, h) ?: return
+                Timber.i("Fish tank: %s takes %.1f ms a picture", current, took)
+                val lighter = current.lighter
+                if (took <= FAST_ENOUGH_MS || lighter == null) break
+                // Far too slow: don't lose time on the step in between
+                current = (if (took > FAR_TOO_SLOW_MS) lighter.lighter else null) ?: lighter
+                painter?.use(current)
+            }
+            val found = current
+            main.post { settle(found) }
+        }
+
+        private fun measure() {
+            EGL14.eglQuerySurface(display, target, EGL14.EGL_WIDTH, size, 0)
+            EGL14.eglQuerySurface(display, target, EGL14.EGL_HEIGHT, size, 1)
+        }
 
         fun lighten(to: ReefStep) {
             handler.post {
                 current = to
-                tank?.fewerFish = to.fewerFish
+                painter?.use(to)
             }
         }
 
@@ -163,8 +198,7 @@ class ReefView(
                 val seconds = if (last == 0L) 0f else (now - last) / 1_000_000_000f
                 last = now
                 tank?.step(min(seconds, .1f))
-                EGL14.eglQuerySurface(display, target, EGL14.EGL_WIDTH, size, 0)
-                EGL14.eglQuerySurface(display, target, EGL14.EGL_HEIGHT, size, 1)
+                measure()
                 painter?.draw(size[0], size[1])
                 check(EGL14.eglSwapBuffers(display, target)) { "eglSwapBuffers: ${EGL14.eglGetError()}" }
                 if (!ready) {
@@ -197,7 +231,10 @@ class ReefView(
             display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
             val version = IntArray(2)
             check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize: ${EGL14.eglGetError()}" }
-            val config = checkNotNull(config(8) ?: config(5)) { "No picture format for the reef" }
+            val config =
+                checkNotNull((if (current.smoothEdges) config(8, 4) else null) ?: config(8, 0) ?: config(5, 0)) {
+                    "No picture format for the reef"
+                }
             glContext =
                 EGL14.eglCreateContext(
                     display,
@@ -212,7 +249,11 @@ class ReefView(
             check(EGL14.eglMakeCurrent(display, target, target, glContext)) { "eglMakeCurrent: ${EGL14.eglGetError()}" }
         }
 
-        private fun config(bits: Int): EGLConfig? {
+        /** [smooth] = how many samples per dot for soft edges, 0 for none */
+        private fun config(
+            bits: Int,
+            smooth: Int,
+        ): EGLConfig? {
             val wanted =
                 intArrayOf(
                     EGL14.EGL_RENDERABLE_TYPE,
@@ -225,16 +266,26 @@ class ReefView(
                     bits,
                     EGL14.EGL_BLUE_SIZE,
                     bits,
+                    EGL14.EGL_DEPTH_SIZE,
+                    16,
+                    EGL14.EGL_SAMPLE_BUFFERS,
+                    if (smooth > 0) 1 else 0,
+                    EGL14.EGL_SAMPLES,
+                    smooth,
                     EGL14.EGL_NONE,
                 )
             val found = arrayOfNulls<EGLConfig>(32)
             val count = IntArray(1)
             EGL14.eglChooseConfig(display, wanted, 0, found, 0, found.size, count, 0)
-            // Newer TVs list deeper formats first, which only cost more
-            val red = IntArray(1)
-            return found.take(count[0]).firstOrNull {
-                EGL14.eglGetConfigAttrib(display, it, EGL14.EGL_RED_SIZE, red, 0) && red[0] == bits
-            } ?: found.firstOrNull()
+            // Newer TVs list richer formats first, which only cost more
+            val value = IntArray(1)
+
+            fun EGLConfig?.has(
+                what: Int,
+                amount: Int,
+            ) = EGL14.eglGetConfigAttrib(display, this, what, value, 0) && value[0] == amount
+            return found.take(count[0]).firstOrNull { it.has(EGL14.EGL_RED_SIZE, bits) && it.has(EGL14.EGL_SAMPLES, smooth) }
+                ?: if (smooth > 0) null else found.firstOrNull()
         }
 
         /** Hands everything back to the TV. Closing the context also frees every picture in it */
@@ -254,5 +305,9 @@ class ReefView(
     private companion object {
         /** A little under two pictures of a 60 Hz TV, so a tiny wobble in the clock doesn't skip one */
         const val FRAME_NANOS = 30_000_000L
+
+        /** A picture has to be done in 33 ms. The chip also works while we get the next one ready, so a little more is fine */
+        const val FAST_ENOUGH_MS = 34f
+        const val FAR_TOO_SLOW_MS = 75f
     }
 }

@@ -1257,10 +1257,11 @@ def watch_tank(where):
     the screen stays black"""
     old = len(tank_says())
     said = []
-    for _ in range(12):
+    # First it tries out how much this device can draw, which takes a while without a real graphics chip
+    for _ in range(25):
         time.sleep(2)
         said = tank_says()[old:]
-        if said:
+        if any("drawing at" in x or "can't draw it" in x for x in said):
             break
     if not said:
         log(f"fish tank {where}: it did not start")

@@ -36,10 +36,10 @@ class ReefPaceTest {
     @Test
     fun `it starts at the step that worked last time and tries a better one after two weeks`() {
         assertEquals(ReefStep.FULL, ReefMemory.start(0, 20_000, lite = false))
-        assertEquals(ReefStep.FEWER_FISH, ReefMemory.start(2, 3, lite = false))
-        assertEquals(ReefStep.SMALLER_PICTURE, ReefMemory.start(2, 14, lite = false))
+        assertEquals(ReefStep.FEWER_FISH, ReefMemory.start(3, 3, lite = false))
+        assertEquals(ReefStep.SMALLER_PICTURE, ReefMemory.start(3, 14, lite = false))
         assertEquals(ReefStep.FEWER_FISH, ReefMemory.start(0, 3, lite = true))
-        assertEquals(ReefStep.SMALLEST, ReefMemory.start(3, 3, lite = true))
+        assertEquals(ReefStep.SMALLEST, ReefMemory.start(4, 3, lite = true))
         assertEquals(ReefStep.SMALLEST, ReefMemory.start(99, 3, lite = false))
     }
 
@@ -50,7 +50,10 @@ class ReefPaceTest {
         assertNull(ReefStep.SMALLEST.lighter)
         steps.zipWithNext { a, b ->
             assertTrue(b.longestSide <= a.longestSide)
+            assertTrue(b.backdrop <= a.backdrop && b.backdrop <= b.longestSide)
             assertFalse(a.fewerFish && !b.fewerFish)
+            assertFalse(!a.smoothEdges && b.smoothEdges)
+            assertFalse(!a.reflections && b.reflections)
         }
     }
 }

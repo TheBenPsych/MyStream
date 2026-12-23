@@ -33,15 +33,15 @@ object ScreensaverPreference {
 
     const val STYLE_MOVIES = "movies"
 
-    val WaterSound =
+    val Music =
         AppSwitchPreference<AppPreferences>(
-            title = R.string.screensaver_water_sound,
+            title = R.string.screensaver_music,
             defaultValue = false,
             getter = { it.interfacePreferences.screensaverPreference.waterSound },
             setter = { prefs, value ->
                 prefs.updateScreensaverPreferences { waterSound = value }
             },
-            summary = R.string.screensaver_water_sound_summary,
+            summary = R.string.screensaver_music_summary,
         )
 
     const val DEFAULT_START_DELAY = 15 * 60_000L

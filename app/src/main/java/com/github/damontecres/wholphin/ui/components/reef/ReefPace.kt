@@ -7,12 +7,22 @@ import androidx.core.content.edit
 enum class ReefStep(
     /** The longest side of the picture the graphics chip draws; the TV stretches it to fill the screen */
     val longestSide: Int,
+    /** The longest side of the water and the reef behind the animals. They are soft, so less is enough */
+    val backdrop: Int,
+    /** In how many turns the water and the reef are redrawn, one for every picture */
+    val strips: Int,
+    /** Smaller schools and fewer visitors */
     val fewerFish: Boolean,
+    /** Smooth edges around animals and people */
+    val smoothEdges: Boolean,
+    /** The visitors' reflection in the floor */
+    val reflections: Boolean,
 ) {
-    FULL(1920, false),
-    SMALLER_PICTURE(1280, false),
-    FEWER_FISH(1280, true),
-    SMALLEST(960, true),
+    FULL(1920, 1920, 6, fewerFish = false, smoothEdges = true, reflections = true),
+    SOFTER_WATER(1920, 1280, 6, fewerFish = false, smoothEdges = true, reflections = true),
+    SMALLER_PICTURE(1280, 1280, 6, fewerFish = false, smoothEdges = true, reflections = true),
+    FEWER_FISH(1280, 960, 8, fewerFish = true, smoothEdges = false, reflections = false),
+    SMALLEST(960, 640, 8, fewerFish = true, smoothEdges = false, reflections = false),
     ;
 
     val lighter get() = entries.getOrNull(ordinal + 1)
@@ -56,8 +66,8 @@ class ReefPace {
 /** Remembers the step this TV needed, so the next screensaver starts smooth */
 object ReefMemory {
     private const val PREFS = "benflix_speed"
-    private const val KEY_STEP = "reef_step"
-    private const val KEY_DAY = "reef_step_day"
+    private const val KEY_STEP = "aquarium_step"
+    private const val KEY_DAY = "aquarium_step_day"
     private const val DAY_MS = 24 * 60 * 60 * 1000L
 
     /** After this many days one better step gets another try, in case the TV was only busy that night */

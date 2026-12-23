@@ -3,624 +3,599 @@ package com.github.damontecres.wholphin.ui.components.reef
 import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
 import android.opengl.GLES20
-import android.opengl.GLUtils
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+
+/** Where the picture is seen from, and how far the light has moved. Worked out anew for every picture */
+internal class ReefCamera {
+    /** Camera x, camera y, zoom, and how much wider than 16:9 the screen is */
+    val cam = FloatArray(4)
+
+    /** How far the two nets of light have drifted */
+    val drift = FloatArray(4)
+    val rays = FloatArray(4)
+
+    /** Seconds, starting over every 100 full turns: every wave in the shaders comes out even there */
+    var clock = 0f
+        private set
+
+    fun move(
+        t: Double,
+        shape: Float,
+    ) {
+        cam[0] = sin(t * .021).toFloat() * .42f
+        cam[1] = sin(t * .029 + 1).toFloat() * .05f
+        // Fill the screen: a wider one loses a little top and bottom, a narrower one the sides
+        cam[2] = if (shape >= 1f) ZOOM else ZOOM / shape
+        cam[3] = shape
+        drift[0] = part(t * .0070)
+        drift[1] = part(t * .0045)
+        drift[2] = part(-t * .0052)
+        drift[3] = part(t * .0061)
+        rays[0] = part(t * .0016)
+        rays[1] = part(t * .0009)
+        rays[2] = part(t * .0016 * 1.7)
+        clock = (t % CLOCK).toFloat()
+    }
+
+    /** Where the window ends and the room begins on the screen (-1..1) */
+    val floor get() = (.02f - ReefTank.EYE - cam[1]) * TALL * cam[3] * cam[2] / GLASS + ReefTank.HORIZON
+
+    private fun part(x: Double) = (x - floor(x)).toFloat()
+
+    companion object {
+        const val TALL = ReefTank.WIDE * 16f / 9f
+        private const val ZOOM = 1.02f
+        private const val GLASS = 10f
+        private const val CLOCK = 628.3185307
+    }
+}
 
 /**
  * Draws the [ReefTank] with the graphics chip. All calls must come from one thread with a GL context.
  *
- * The reef was modelled and lit in 3D on a computer and saved as finished pictures (assets/reef, made by
- * tools/reef/pack.py), so the TV only slides them past each other, moves the light over them and bends
- * the fish. Nothing is made anew per frame, so there are no pauses to clean up memory.
+ * How it stays light enough for a slow TV:
+ * - The water and the reef are kept as a picture ([ReefBackdrop]) and only a strip of it is redrawn each time.
+ * - Near things are drawn first and the backdrop last, so the chip skips every dot that is already covered.
+ * - Every animal has a rougher shape for when it is small on the screen, and a school is drawn in one go.
+ * - Skins stay packed in the chip's memory, and nothing is made anew while it runs.
  */
 class ReefPainter(
     private val assets: AssetManager,
     private val tank: ReefTank,
-    /** How wide the reef's pictures are loaded; the saved ones are [FULL_LAYER] wide */
-    private val layerWidth: Int,
+    private var step: ReefStep,
 ) {
-    private class Program(
-        vertex: String,
-        colour: String,
-    ) {
-        val id = GLES20.glCreateProgram()
-        private val places = HashMap<String, Int>()
+    private lateinit var animal: ReefProgram
+    private lateinit var animalBehind: ReefProgram
+    private lateinit var school: ReefProgram
+    private lateinit var schoolBehind: ReefProgram
+    private lateinit var jelly: ReefProgram
+    private lateinit var dot: ReefProgram
+    private lateinit var person: ReefProgram
+    private lateinit var room: ReefProgram
 
-        init {
-            attach(GLES20.GL_VERTEX_SHADER, vertex)
-            attach(GLES20.GL_FRAGMENT_SHADER, colour)
-            GLES20.glBindAttribLocation(id, 0, "a")
-            GLES20.glBindAttribLocation(id, 1, "b")
-            GLES20.glLinkProgram(id)
-            val ok = IntArray(1)
-            GLES20.glGetProgramiv(id, GLES20.GL_LINK_STATUS, ok, 0)
-            check(ok[0] != 0) { "Reef program did not link: ${GLES20.glGetProgramInfoLog(id)}" }
-        }
-
-        private fun attach(
-            type: Int,
-            code: String,
-        ) {
-            val shader = GLES20.glCreateShader(type)
-            GLES20.glShaderSource(shader, code)
-            GLES20.glCompileShader(shader)
-            val ok = IntArray(1)
-            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, ok, 0)
-            check(ok[0] != 0) { "Reef shader did not compile: ${GLES20.glGetShaderInfoLog(shader)}" }
-            GLES20.glAttachShader(id, shader)
-            GLES20.glDeleteShader(shader)
-        }
-
-        fun use() = GLES20.glUseProgram(id)
-
-        private fun at(name: String): Int = places.getOrPut(name) { GLES20.glGetUniformLocation(id, name) }
-
-        fun int(
-            name: String,
-            v: Int,
-        ) = GLES20.glUniform1i(at(name), v)
-
-        fun set(
-            name: String,
-            x: Float,
-        ) = GLES20.glUniform1f(at(name), x)
-
-        fun set(
-            name: String,
-            x: Float,
-            y: Float,
-        ) = GLES20.glUniform2f(at(name), x, y)
-
-        fun set(
-            name: String,
-            x: Float,
-            y: Float,
-            z: Float,
-        ) = GLES20.glUniform3f(at(name), x, y, z)
-
-        fun set(
-            name: String,
-            x: Float,
-            y: Float,
-            z: Float,
-            w: Float,
-        ) = GLES20.glUniform4f(at(name), x, y, z, w)
-
-        fun rgb(
-            name: String,
-            v: FloatArray,
-        ) = GLES20.glUniform3fv(at(name), 1, v, 0)
-
-        fun four(
-            name: String,
-            v: FloatArray,
-        ) = GLES20.glUniform4fv(at(name), 1, v, 0)
-    }
-
-    private class Mesh(
-        val corners: Int,
-        val order: Int,
-        val count: Int,
-    )
-
-    private class Skin(
-        val body: Int,
-        val shape: Int,
-        val fin: Int,
-    )
-
-    private class Bubble(
-        val vent: Int,
-        val start: Float,
-        val phase: Float,
-        val size: Float,
-        val luck: Float,
-    )
-
-    private class Speck(
-        val x: Float,
-        val z: Float,
-        val d: Float,
-        val phase: Float,
-        val drift: Float,
-    )
-
-    /** The light in the water: day or night */
-    private class Light(
-        val sun: FloatArray,
-        val around: FloatArray,
-        val waterA: FloatArray,
-        val waterB: FloatArray,
-        val rays: FloatArray,
-        val bubble: FloatArray,
-        val speck: FloatArray,
-        val glow: Float,
-        val fishNet: Float,
-        val reefNet: Float,
-        val speckBright: Float,
-    )
-
-    private val light = if (tank.night) MOON else SUN
-    private val tag = if (tank.night) "n" else "d"
-
-    private lateinit var surface: Program
-    private lateinit var rays: Program
-    private lateinit var solid: Program
-    private lateinit var reef: Program
-    private lateinit var soft: Program
-    private lateinit var body: Program
-    private lateinit var fin: Program
-    private lateinit var bubble: Program
-    private lateinit var speck: Program
-
-    private lateinit var layers: Array<Mesh>
-    private lateinit var bodies: Array<Mesh>
-    private val pictures = IntArray(LAYERS.size)
-    private var waterMask = 0
-    private var reefMask = 0
+    private lateinit var animals: Array<Array<ReefMesh>>
+    private lateinit var schools: Array<Array<ReefMesh>>
+    private lateinit var people: Array<ReefMesh>
+    private lateinit var props: Array<ReefMesh>
+    private lateinit var skins: IntArray
+    private lateinit var shapes: IntArray
+    private lateinit var schoolSkins: IntArray
+    private lateinit var backdrop: ReefBackdrop
+    private lateinit var quad: ReefMesh
+    private lateinit var jellyShape: ReefMesh
+    private lateinit var dots: ReefMesh
+    private var dotCount = 0
     private var net = 0
-    private lateinit var skins: Array<Skin>
-
-    private val random = Random(12)
-    private val bubbles =
-        Array(34) { Bubble(it % 3, r(14f), r(9f), .025f + r(1f) * r(1f) * .075f, r(1f)) }
-    private val specks =
-        Array(60) { Speck((r(1f) - .5f) * 13f, r(6.2f) - .2f, 9f + r(9f), r(9f), .02f + r(.05f)) }
-    private val dots = floats(max(bubbles.size, specks.size) * 5)
-    private val finShape = floats(FIN_CORNERS * 6)
-    private val finOrder =
-        ByteBuffer.allocateDirect(12).apply {
-            put(byteArrayOf(0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5))
-            position(0)
-        }
-
     private var stopped: () -> Boolean = { false }
 
-    // Set at the start of every frame
-    private var camX = 0f
-    private var camY = 0f
-    private var scaleX = 1f
-    private var scaleY = 1f
-    private var dotSize = 1f
-    private val drift = FloatArray(4)
-    private val rayDrift = FloatArray(4)
-    private val surfaceDrift = FloatArray(4)
+    private val camera = ReefCamera()
+    private val turn = FloatArray(9)
+    private val still = FloatArray(ReefBody.JOINTS * 12)
+    private val dark = floatArrayOf(.007f, .020f, .034f)
 
-    private fun r(to: Float) = random.nextFloat() * to
+    /** What is in front is drawn first, so what it covers doesn't have to be drawn at all */
+    private val nearFirst = tank.animals.sortedBy { it.lane }
 
-    /**
-     * Loads everything. Takes a second or so on a slow TV, so it runs behind a black screen. [stopped] is
-     * asked before every picture, so someone who presses a button meanwhile doesn't have to wait.
-     */
+    /** Loads everything. Takes a second or two on a slow TV, so it runs behind a black screen */
     fun load(stopped: () -> Boolean = { false }) {
         this.stopped = stopped
-        surface = Program(ReefShaders.LAYER_VERTEX, ReefShaders.solid(sand = true, rays = true, surface = true))
-        rays = Program(ReefShaders.LAYER_VERTEX, ReefShaders.solid(sand = true, rays = true, surface = false))
-        solid = Program(ReefShaders.LAYER_VERTEX, ReefShaders.solid(sand = true, rays = false, surface = false))
-        reef = Program(ReefShaders.LAYER_VERTEX, ReefShaders.solid(sand = false, rays = false, surface = false))
-        soft = Program(ReefShaders.LAYER_VERTEX, ReefShaders.SOFT)
-        body = Program(ReefShaders.FISH_VERTEX, ReefShaders.fishColour(fin = false))
-        fin = Program(ReefShaders.FIN_VERTEX, ReefShaders.fishColour(fin = true))
-        bubble = Program(ReefShaders.DOT_VERTEX, ReefShaders.BUBBLE)
-        speck = Program(ReefShaders.DOT_VERTEX, ReefShaders.SPECK)
+        val pictures = ReefPictures(assets, stopped)
+        animal = ReefProgram(ReefShaders.ANIMAL_VERTEX, ReefShaders.ANIMAL)
+        animalBehind = ReefProgram(ReefShaders.ANIMAL_VERTEX, ReefShaders.ANIMAL, masked = true)
+        school = ReefProgram(ReefShaders.SCHOOL_VERTEX, ReefShaders.SCHOOL)
+        schoolBehind = ReefProgram(ReefShaders.SCHOOL_VERTEX, ReefShaders.SCHOOL, masked = true)
+        jelly = ReefProgram(ReefShaders.JELLY_VERTEX, ReefShaders.JELLY)
+        dot = ReefProgram(ReefShaders.DOT_VERTEX, ReefShaders.DOT)
+        person = ReefProgram(ReefShaders.PERSON_VERTEX, ReefShaders.PERSON)
+        room = ReefProgram(ReefShaders.ROOM_VERTEX, ReefShaders.ROOM)
 
-        val data = ByteBuffer.wrap(assets.open("$FOLDER/meshes.bin").use { it.readBytes() }).order(ByteOrder.LITTLE_ENDIAN)
-        layers = Array(WATER_PARTS + LAYERS.size - 1) { mesh(data) }
-        bodies = Array(ReefFishKind.entries.size) { mesh(data) }
+        val meshes = ReefMeshes(assets.open("${ReefPictures.FOLDER}/meshes.bin").use { it.readBytes() })
+        animals = Array(ReefKind.entries.size) { Array(2) { meshes.next(ReefLayout.ANIMAL) } }
+        schools = Array(ReefSchoolKind.entries.size) { Array(3) { meshes.next(ReefLayout.SCHOOL, ReefSchool.MOST) } }
+        people = Array(ReefPerson.entries.size) { meshes.next(ReefLayout.PERSON) }
+        props = Array(ReefProp.entries.size) { meshes.next(ReefLayout.PERSON) }
+        quad =
+            ReefMesh.plain(floatArrayOf(-1f, -1f, 0f, 0f, 1f, -1f, 0f, 0f, -1f, 1f, 0f, 0f, 1f, 1f, 0f, 0f), intArrayOf(0, 1, 2, 2, 1, 3))
+        jellyShape = jellyShape()
+        dots = dots()
 
-        LAYERS.forEachIndexed { i, name -> pictures[i] = texture("${name}_$tag", layerWidth) }
-        waterMask = texture("base_mask_$tag")
-        reefMask = texture("reef_mask_$tag")
-        net = texture("caustic", repeats = true)
-        skins =
-            Array(ReefFishKind.entries.size) {
-                val name = ReefFishKind.entries[it].file
-                Skin(texture(name), texture("${name}_shape"), texture("${name}_fin"))
-            }
+        net = pictures.picture("light", repeats = true)
+        skins = IntArray(ReefKind.entries.size) { pictures.skin(ReefKind.entries[it].file) }
+        shapes = IntArray(ReefKind.entries.size) { pictures.picture("${ReefKind.entries[it].file}_shape") }
+        schoolSkins = IntArray(ReefSchoolKind.entries.size) { pictures.skin(ReefSchoolKind.entries[it].file) }
+        backdrop = ReefBackdrop(pictures, meshes, net, quad, half = step.backdrop <= 640)
         val error = GLES20.glGetError()
         check(error == GLES20.GL_NO_ERROR) { "The reef did not load: GL error $error" }
     }
 
-    private fun mesh(data: ByteBuffer): Mesh {
-        val corners = data.int
-        val count = data.int
-        val ids = IntArray(2)
-        GLES20.glGenBuffers(2, ids, 0)
-        upload(data, GLES20.GL_ARRAY_BUFFER, ids[0], corners * CORNER_BYTES)
-        upload(data, GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1], count * 2)
-        if (count % 2 != 0) data.position(data.position() + 2)
-        return Mesh(ids[0], ids[1], count)
+    /** From the next picture on, ask no more of the TV than this step does */
+    fun use(step: ReefStep) {
+        this.step = step
+        tank.fewerFish = step.fewerFish
     }
 
-    private fun upload(
-        data: ByteBuffer,
-        target: Int,
-        id: Int,
-        bytes: Int,
-    ) {
-        val part = ByteBuffer.allocateDirect(bytes)
-        val end = data.position() + bytes
-        part.put(data.duplicate().apply { limit(end) })
-        part.position(0)
-        data.position(end)
-        GLES20.glBindBuffer(target, id)
-        GLES20.glBufferData(target, bytes, part, GLES20.GL_STATIC_DRAW)
+    /**
+     * How many milliseconds this TV needs for one picture of [width] x [height]. Draws a few on a hidden
+     * canvas, the first ones only to wake the chip up.
+     */
+    fun trial(
+        width: Int,
+        height: Int,
+    ): Float {
+        val canvas = ReefCanvas(width, height, deep = true)
+        val dot = ByteBuffer.allocateDirect(4)
+        try {
+            var start = 0L
+            for (i in 0 until TRIAL_WARM + TRIAL) {
+                if (stopped()) return 0f
+                if (i == TRIAL_WARM) start = System.nanoTime()
+                draw(width, height, canvas)
+                // Asking for one dot makes us wait until the picture is really finished
+                GLES20.glReadPixels(0, 0, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, dot)
+            }
+            return (System.nanoTime() - start) / 1_000_000f / TRIAL
+        } finally {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            canvas.delete()
+        }
     }
 
-    private fun texture(
-        name: String,
-        width: Int = 0,
-        repeats: Boolean = false,
-    ): Int {
-        check(!stopped()) { "Stopped while loading" }
-        val picture = picture(assets, name, width)
-        val id = IntArray(1)
-        GLES20.glGenTextures(1, id, 0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, picture, 0)
-        // Old chips can only make the smaller copies for sizes like 256 and 512
-        val copies = powerOfTwo(picture.width) && powerOfTwo(picture.height)
-        if (copies) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
-        val wrap = if (repeats) GLES20.GL_REPEAT else GLES20.GL_CLAMP_TO_EDGE
-        param(GLES20.GL_TEXTURE_MIN_FILTER, if (copies) GLES20.GL_LINEAR_MIPMAP_LINEAR else GLES20.GL_LINEAR)
-        param(GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        param(GLES20.GL_TEXTURE_WRAP_S, wrap)
-        param(GLES20.GL_TEXTURE_WRAP_T, wrap)
-        picture.recycle()
-        return id[0]
-    }
-
-    private fun param(
-        name: Int,
-        value: Int,
-    ) = GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, name, value)
-
-    /** Draws the tank as it is now */
+    /** Draws the tank as it is now, on the screen */
     fun draw(
         width: Int,
         height: Int,
-    ) {
-        val t = tank.time
-        val shape = width.toFloat() / height / (16f / 9f)
-        // Fill the screen: a wider screen loses a little top and bottom, a narrower one the sides
-        scaleX = 1f / ReefTank.HALF_W / min(1f, shape)
-        scaleY = 1f / ReefTank.HALF_H * max(1f, shape)
-        dotSize = height / 2f * scaleY
-        camX = (sin(t * .071) * .145 + sin(t * .031) * .055).toFloat()
-        camY = (sin(t * .053 + 1) * .05).toFloat()
-        flow(drift, t, 1.0)
-        flow(surfaceDrift, t, .6)
-        rayDrift[0] = (t * .0050 % 1).toFloat()
-        rayDrift[1] = (t * .0042 % 1).toFloat()
-        rayDrift[2] = (-t * .0062 % 1).toFloat()
-        rayDrift[3] = (t * .0031 % 1).toFloat()
+    ) = draw(width, height, null)
 
-        GLES20.glViewport(0, 0, width, height)
+    private fun draw(
+        width: Int,
+        height: Int,
+        canvas: ReefCanvas?,
+    ) {
+        camera.move(tank.time, width.toFloat() / height / (16f / 9f))
+        val by = min(1f, step.backdrop / max(width, height).toFloat())
+        backdrop.fit((width * by).roundToInt(), (height * by).roundToInt(), step.strips, by == 1f, camera)
         GLES20.glClearColor(0f, 0f, 0f, 1f)
-        // Tells the chip that last frame's picture isn't needed, which saves it copying it back in
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        GLES20.glEnableVertexAttribArray(0)
+        GLES20.glClearDepthf(1f)
+        backdrop.work(camera)
+
+        // Clearing also tells the chip that the last picture isn't needed, which saves it copying it back in
+        GLES20.glDepthMask(true)
+        if (canvas == null) {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        } else {
+            canvas.begin()
+        }
+        GLES20.glViewport(0, 0, width, height)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDepthFunc(GLES20.GL_LEQUAL)
         GLES20.glDisable(GLES20.GL_BLEND)
-        layer(surface, 0, WATER)
-        layer(rays, 1, WATER)
-        layer(solid, 2, WATER)
+        people(flipped = false)
+        room()
+        if (step.reflections) {
+            GLES20.glEnable(GLES20.GL_BLEND)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            people(flipped = true)
+            GLES20.glDisable(GLES20.GL_BLEND)
+        }
+        GLES20.glEnable(GLES20.GL_CULL_FACE)
+        animals(width, height)
+        schools(width, height)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDepthMask(false)
+        backdrop.show()
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        fish(behind = true)
-        layer(reef, 3, REEF)
-        layer(soft, 4, SOFT)
-        bubbles(t)
-        fish(behind = false)
-        specks(t)
-        layer(soft, 5, FRONT)
+        jellies()
+        dots(width)
     }
 
-    private fun flow(
-        into: FloatArray,
-        t: Double,
-        by: Double,
-    ) {
-        into[0] = (t * .0105 * by % 1).toFloat()
-        into[1] = (t * .0072 * by % 1).toFloat()
-        into[2] = (-t * .0088 * by % 1).toFloat()
-        into[3] = (t * .0119 * by % 1).toFloat()
-    }
+    // ---- Animals
 
-    private fun bind(
-        unit: Int,
-        texture: Int,
-    ) {
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + unit)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
-    }
-
-    private fun mesh(m: Mesh) {
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.corners)
-        GLES20.glVertexAttribPointer(0, 4, GLES20.GL_FLOAT, false, 0, 0)
-        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, m.order)
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, m.count, GLES20.GL_UNSIGNED_SHORT, 0)
-    }
-
-    private fun layer(
-        p: Program,
-        part: Int,
-        which: Int,
-    ) {
-        val cut = CUTS[which]
-        p.use()
-        bind(0, pictures[which])
-        bind(1, if (which == WATER) waterMask else reefMask)
-        bind(2, net)
-        p.int("uTex", 0)
-        p.int("uMask", 1)
-        p.int("uNet", 2)
-        p.set("uCam", camX, camY)
-        p.set("uScale", scaleX, scaleY)
-        val clock = (tank.time % CLOCK).toFloat()
-        p.set("uT", clock)
-        p.set("uClock", clock)
-        p.set("uSway", if (which == SOFT || which == FRONT) 1f else 0f)
-        p.set("uCut", 1f / (2f * SPARE_W), 1f / (2f * SPARE_H), cut, 1f / (1f - cut))
-        p.four("uOff", drift)
-        p.four("uOff2", rayDrift)
-        p.four("uOff3", surfaceDrift)
-        p.set("uLight", light.reefNet)
-        p.rgb("uRayC", light.rays)
-        mesh(layers[part])
-    }
-
-    private fun fishLight(p: Program) {
-        p.use()
-        p.int("uTex", 0)
-        p.int("uShape", 1)
-        p.int("uNet", 2)
-        p.set("uScale", scaleX, scaleY)
-        p.set("uCam", camX, camY + CAMERA_HEIGHT)
-        p.four("uOff", drift)
-        p.set("uLight", light.fishNet)
-        p.rgb("uSun", light.sun)
-        p.rgb("uAmb", light.around)
-        p.set("uNight", light.glow)
-        p.rgb("uWatA", light.waterA)
-        p.rgb("uWatB", light.waterB)
-    }
-
-    private fun placeFish(
-        p: Program,
-        f: ReefFish,
-    ) {
-        val away = max(f.d - 10.5f, 0f)
-        p.set("uFog", exp(-away * .15f), exp(-away * .085f), exp(-away * .06f))
-        p.set("uPos", f.x, f.z, f.d, f.size)
-        p.set("uSwim", f.beat, f.kind.swing * 1.75f * (.45f + .55f * f.effort), f.yaw + .07f * sin(f.beat + 1.1f), f.pitch)
-        p.set("uDir", if (f.dir > 0) -1f else 1f, ((tank.time + f.phase) % CLOCK).toFloat())
-        p.set("uShown", f.shown)
-    }
-
-    private fun fish(behind: Boolean) {
-        fishLight(fin)
-        fishLight(body)
-        bind(2, net)
-        for (f in tank.fish) {
-            if ((f.d > ReefTank.BEHIND) != behind || f.shown <= 0f) continue
-            if (abs(f.x) > ReefTank.HALF_W * f.d + f.size) continue
-            val skin = skins[f.kind.ordinal]
-            body.use()
-            placeFish(body, f)
-            body.set("uTall", f.kind.bottom, f.kind.top)
-            bind(0, skin.body)
-            bind(1, skin.shape)
-            mesh(bodies[f.kind.ordinal])
-            sideFin(f, skin)
+    /** Only things behind a slice of reef and low enough need to look at the mask */
+    private fun behindReef(
+        lane: Float,
+        bottom: Float,
+        z: Float,
+    ): FloatArray? {
+        val low = (bottom - ReefTank.EYE - camera.cam[1]) * ReefCamera.TALL / z + ReefTank.HORIZON
+        return when {
+            lane < 13.5f -> null
+            lane < 19f -> if (low < -.58f) BEHIND_FRONT else null
+            lane < 27.5f -> if (low < -.34f) BEHIND_NEAR else null
+            else -> if (low < -.09f) BEHIND_FAR else null
         }
     }
 
-    /** The side fin: a small sheet hinged on the body, rowing */
-    private fun sideFin(
-        f: ReefFish,
-        skin: Skin,
+    /** How big something looks on the screen, in dots; what is deep in the water counts for less */
+    private fun looks(
+        size: Float,
+        z: Float,
+        width: Int,
+    ) = size * ReefTank.WIDE / z * width / 2 * exp(-max(0f, z - 10f) * .031f)
+
+    private fun begin(
+        p: ReefProgram,
+        width: Int,
+        height: Int,
+        masked: Boolean,
     ) {
-        val k = f.kind
-        val open = .55f + .42f * sin((tank.time * 2.4 + f.phase) * f.flap).toFloat()
-        val tilt = -.42f + .22f * open
-        val tiltX = cos(tilt)
-        val tiltY = sin(tilt)
-        finShape.position(0)
-        for (i in 0..2) {
-            val q = i / 2f
-            val angle = open * (.7f + .5f * q)
-            val along = cos(angle) * q * k.finLength
-            val out = k.finOut + sin(angle) * q * k.finLength
-            for (side in 0..1) {
-                val y = if (side == 0) k.finWidth / 2f else -k.finWidth / 2f
-                finShape.put(k.finX + along * tiltX - y * tiltY)
-                finShape.put(k.finY + along * tiltY + y * tiltX)
-                finShape.put(out)
-                finShape.put(0f)
-                finShape.put(q)
-                finShape.put(side.toFloat())
+        p.use()
+        p.int("uTex", 0)
+        p.four("uCam", camera.cam)
+        if (masked) {
+            p.int("uMask", 3)
+            p.set("uPixel", 1f / width, 1f / height)
+            ReefPictures.bind(3, backdrop.mask)
+        }
+    }
+
+    private fun animals(
+        width: Int,
+        height: Int,
+    ) {
+        ReefPictures.bind(1, net)
+        for (behind in 0..1) {
+            val p = if (behind == 1) animalBehind else animal
+            var begun = false
+            for (i in nearFirst.indices) {
+                val a = nearFirst[i]
+                if (a.away || ReefTank.outOfSight(a.x, a.z, a.length * .66f)) continue
+                val hide = behindReef(a.lane, a.y - a.length * .3f, a.z)
+                if ((hide != null) != (behind == 1)) continue
+                if (!begun) {
+                    begun = true
+                    begin(p, width, height, behind == 1)
+                    p.int("uNet", 1)
+                    p.int("uShape", 2)
+                    p.four("uOff", camera.drift)
+                }
+                hide?.let { p.three("uHides", it) }
+                animal(p, a, width)
             }
         }
-        fin.use()
-        placeFish(fin, f)
-        bind(0, skin.fin)
-        fromMemory(finShape, 2, 6)
-        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 12, GLES20.GL_UNSIGNED_BYTE, finOrder)
-        GLES20.glDisableVertexAttribArray(1)
+        GLES20.glFrontFace(GLES20.GL_CCW)
     }
 
-    /** Points both inputs at numbers made this frame: 4 for place, then [extra] more */
-    private fun fromMemory(
-        data: FloatBuffer,
-        extra: Int,
-        step: Int,
+    private fun animal(
+        p: ReefProgram,
+        a: ReefAnimal,
+        width: Int,
     ) {
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
-        data.position(0)
-        GLES20.glVertexAttribPointer(0, 4, GLES20.GL_FLOAT, false, step * 4, data)
-        data.position(4)
-        GLES20.glEnableVertexAttribArray(1)
-        GLES20.glVertexAttribPointer(1, extra, GLES20.GL_FLOAT, false, step * 4, data)
+        val k = a.kind
+        val way = a.way.toFloat()
+        val cr = cos(a.roll)
+        val sr = sin(a.roll)
+        val cp = cos(a.climb)
+        val sp = sin(a.climb)
+        val cy = cos(a.yaw)
+        val sy = sin(a.yaw)
+        // Roll, climb, then a little toward or away from the window. Column by column
+        turn[0] = way * cy * cp
+        turn[1] = sp
+        turn[2] = sy * cp
+        turn[3] = way * (-cy * sp * cr - sy * sr)
+        turn[4] = cp * cr
+        turn[5] = -sy * sp * cr + cy * sr
+        turn[6] = way * (cy * sp * sr - sy * cr)
+        turn[7] = -cp * sr
+        turn[8] = sy * sp * sr + cy * cr
+        p.turn("uTurn", turn)
+        p.set("uWay", way)
+        p.set("uAt", a.x, a.y, a.z, a.length)
+        p.set("uWave", k.waveSize, k.waves, a.beat, 0f)
+        p.set("uWing", k.wingReach, a.wing, k.wingCurl, k.wingLift)
+        p.set("uBump", k.bump)
+        ReefPictures.bind(0, skins[k.ordinal])
+        ReefPictures.bind(2, shapes[k.ordinal])
+        // Only the side you can see. A fish that swims the other way is a mirror image
+        GLES20.glFrontFace(if (a.way > 0) FACES_RIGHT else FACES_LEFT)
+        animals[k.ordinal][if (looks(a.length, a.z, width) > FINE_ANIMAL) 0 else 1].draw()
     }
 
-    private fun bubbles(t: Double) {
-        dots.position(0)
-        for (b in bubbles) {
-            val age = ((t * (.75 + b.size * 3) + b.start) % 14).toFloat()
-            val z = VENTS[b.vent * 3 + 1] + age * .62f
-            // The vents bubble in bursts
-            val bursting = sin(t * .11 + b.vent * 2.1) > -.35 - b.luck
-            if ((!bursting && age < 1f) || z > 6.6f) continue
-            dots.put(VENTS[b.vent * 3] + sin(age * 2.1f + b.phase) * .06f * min(1f, age) + (b.luck - .5f) * .10f * min(2f, age))
-            dots.put(z)
-            dots.put(VENTS[b.vent * 3 + 2])
-            dots.put(b.size * (1f + age * .035f))
-            dots.put(.8f * min(1f, age * 4f))
-        }
-        drawDots(bubble, light.bubble)
-    }
-
-    private fun specks(t: Double) {
-        dots.position(0)
-        for (s in specks) {
-            val x = ((s.x + t * s.drift + sin(t * .2 + s.phase) * .3 + 26) % 13).toFloat() - 6.5f
-            dots.put(x * s.d / 13f)
-            dots.put(s.z + sin(t * .16 + s.phase * 2).toFloat() * .3f)
-            dots.put(s.d)
-            dots.put(.034f)
-            dots.put(light.speckBright * (.5f + .5f * sin(t * .9 + s.phase * 5).toFloat()))
-        }
-        drawDots(speck, light.speck)
-    }
-
-    private fun drawDots(
-        p: Program,
-        colour: FloatArray,
+    private fun schools(
+        width: Int,
+        height: Int,
     ) {
-        val count = dots.position() / 5
-        if (count == 0) return
-        p.use()
-        p.set("uScale", scaleX, scaleY)
-        p.set("uCam", camX, camY + CAMERA_HEIGHT)
-        p.set("uPx", dotSize)
-        p.rgb("uCol", colour)
-        fromMemory(dots, 1, 5)
-        GLES20.glDrawArrays(GLES20.GL_POINTS, 0, count)
-        GLES20.glDisableVertexAttribArray(1)
+        for (behind in 0..1) {
+            val p = if (behind == 1) schoolBehind else school
+            var begun = false
+            for (i in tank.schools.indices) {
+                val s = tank.schools[i]
+                if (ReefTank.outOfSight(s.x, s.z, s.reach)) continue
+                val hide = behindReef(s.z, s.y - s.low, s.z)
+                if ((hide != null) != (behind == 1)) continue
+                if (!begun) {
+                    begun = true
+                    begin(p, width, height, behind == 1)
+                }
+                hide?.let { p.three("uHides", it) }
+                p.four("uAt", s.places, ReefSchool.MOST)
+                p.four("uMove", s.moves, ReefSchool.MOST)
+                ReefPictures.bind(0, schoolSkins[s.kind.ordinal])
+                GLES20.glFrontFace(if (s.way > 0) FACES_RIGHT else FACES_LEFT)
+                val size = looks(s.size, s.z, width)
+                val shape =
+                    if (size > FINE_SCHOOL) {
+                        0
+                    } else if (size > ROUGH_SCHOOL) {
+                        1
+                    } else {
+                        2
+                    }
+                schools[s.kind.ordinal][shape].draw(tank.shown(s))
+            }
+        }
+        GLES20.glFrontFace(GLES20.GL_CCW)
+    }
+
+    private fun jellies() {
+        jelly.use()
+        jelly.four("uCam", camera.cam)
+        jelly.set("uT", camera.clock)
+        for (i in tank.jellies.indices) {
+            val j = tank.jellies[i]
+            if (ReefTank.outOfSight(j.x, j.z, j.size * 2)) continue
+            jelly.set("uAt", j.x, j.y, j.z, j.beat)
+            jelly.set("uTilt", j.tilt)
+            jelly.set("uGolden", if (j.golden) 1f else 0f)
+            if (j.golden) {
+                jelly.set("uKind", j.size, .82f, 5.2f, 7.5f)
+                jelly.set("uBody", 1f, .62f, .25f)
+                jelly.set("uGlow", 1f, .86f, .70f)
+            } else {
+                jelly.set("uKind", j.size, .62f, 1.5f, 1.15f)
+                jelly.set("uBody", .62f, .80f, 1f)
+                jelly.set("uGlow", 1f, .66f, .92f)
+            }
+            jellyShape.draw()
+        }
+    }
+
+    private fun dots(width: Int) {
+        dot.use()
+        dot.four("uCam", camera.cam)
+        dot.set("uT", camera.clock)
+        dot.set("uPx", width * ReefTank.WIDE / 2)
+        dots.points(dotCount)
+    }
+
+    // ---- The room
+
+    private fun room() {
+        ReefPictures.bind(1, net)
+        room.use()
+        room.int("uNet", 1)
+        room.set("uBase", camera.floor)
+        room.four("uOff", camera.drift)
+        quad.draw()
+    }
+
+    private fun people(flipped: Boolean) {
+        person.use()
+        person.four("uCam", camera.cam)
+        person.set("uFlip", if (flipped) -1f else 1f)
+        person.set("uRim", if (flipped) 0f else 1f)
+        person.set("uDark", dark[0], dark[1], dark[2], if (flipped) .5f else 1f)
+        val crowd = tank.crowd
+        for (i in crowd.benches.indices) prop(ReefProp.BENCH, crowd.benches[i].x, 0f, crowd.benches[i].z, 0f)
+        for (i in crowd.guests.indices) {
+            val g = crowd.guests[i]
+            if (abs(g.x) < ReefCrowd.edge(g.z)) guest(g, flipped)
+        }
+    }
+
+    private fun guest(
+        g: ReefGuest,
+        flipped: Boolean,
+    ) {
+        val sy = sin(g.yaw)
+        val cy = cos(g.yaw)
+        body(g, g.x, g.lift, g.z, g.yaw)
+        when (g.prop) {
+            ReefProp.STROLLER -> {
+                prop(ReefProp.STROLLER, g.x + sy * .52f, 0f, g.z + cy * .52f, g.yaw, 1.08f)
+            }
+
+            ReefProp.CHAIR -> {
+                prop(ReefProp.CHAIR, g.x, 0f, g.z, g.yaw, 1.05f)
+            }
+
+            ReefProp.CANE -> {
+                val high = hand(g, ReefBody.HAND_B, 1)
+                val x = hand(g, ReefBody.HAND_B, 0) + sy * .06f
+                prop(ReefProp.CANE, x, high, hand(g, ReefBody.HAND_B, 2) + cy * .06f, g.yaw, max(.5f, high / .88f))
+            }
+
+            else -> {}
+        }
+        if (g.balloon) {
+            val tip = .10f * sin(g.clock * .6f) - .25f * g.walk
+            val turned = .1f * sin(g.clock * .4f)
+            prop(ReefProp.BALLOON, hand(g, ReefBody.HAND_B, 0), hand(g, ReefBody.HAND_B, 1), hand(g, ReefBody.HAND_B, 2), turned, 1f, tip)
+        }
+        if (g.pose.holdsPhone && g.looking) phone(g, cy, flipped)
+        g.rider?.let {
+            val back = g.body.rest(ReefBody.NECK, 2) - .085f
+            val high = g.body.rest(ReefBody.NECK, 1) * g.tall + .075f - it.body.rest(0, 1) * it.tall + g.lift
+            body(it, g.x + sy * back, high, g.z + cy * back, g.yaw)
+        }
+    }
+
+    /** A phone in the hand, with the light of its screen on it */
+    private fun phone(
+        g: ReefGuest,
+        cy: Float,
+        flipped: Boolean,
+    ) {
+        val photo = g.pose == ReefPose.PHOTO
+        val other = if (photo) ReefBody.HAND_A else ReefBody.HAND_B
+        val x = (hand(g, ReefBody.HAND_A, 0) + hand(g, other, 0)) / 2
+        val y = (hand(g, ReefBody.HAND_A, 1) + hand(g, other, 1)) / 2 + if (photo) .13f else .09f
+        val z = (hand(g, ReefBody.HAND_A, 2) + hand(g, other, 2)) / 2 + cy * .03f
+        val size = if (photo) 1.3f else 1.05f
+        val tip = if (photo) 0f else -.55f
+        prop(ReefProp.PHONE, x, y, z + .012f, g.yaw, size * 1.14f, tip)
+        if (flipped) return
+        person.set("uDark", .42f, .80f, .93f, 1f)
+        prop(ReefProp.PHONE, x, y, z - .006f, g.yaw, size * .95f, tip)
+        person.set("uDark", dark[0], dark[1], dark[2], 1f)
+    }
+
+    /** Where a hand is in the room: 0 = x, 1 = y, 2 = z */
+    private fun hand(
+        g: ReefGuest,
+        joint: Int,
+        axis: Int,
+    ): Float {
+        if (axis == 1) return g.body.place(joint, 1) + g.lift
+        val x = g.body.place(joint, 0)
+        val z = g.body.place(joint, 2)
+        return if (axis == 0) g.x + x * cos(g.yaw) + z * sin(g.yaw) else g.z - x * sin(g.yaw) + z * cos(g.yaw)
+    }
+
+    private fun body(
+        g: ReefGuest,
+        x: Float,
+        y: Float,
+        z: Float,
+        yaw: Float,
+    ) {
+        person.four("uBones", g.body.bones, ReefBody.JOINTS * 3)
+        person.set("uAt", x, y, z, yaw)
+        people[g.person.ordinal].draw()
+    }
+
+    private fun prop(
+        what: ReefProp,
+        x: Float,
+        y: Float,
+        z: Float,
+        yaw: Float,
+        size: Float = 1f,
+        tip: Float = 0f,
+    ) {
+        // One bone that only makes it bigger and tips it over
+        still[0] = size
+        still[5] = cos(tip) * size
+        still[6] = -sin(tip) * size
+        still[9] = sin(tip) * size
+        still[10] = cos(tip) * size
+        person.four("uBones", still, 3)
+        person.set("uAt", x, y, z, yaw)
+        props[what.ordinal].draw()
     }
 
     companion object {
-        const val FULL_LAYER = 2048
-        private const val FOLDER = "reef"
-        private const val CORNER_BYTES = 16
-        private const val FIN_CORNERS = 6
-        private const val CAMERA_HEIGHT = 2.75f
+        /** Animals and school fish that look smaller than this many dots get their rougher shapes */
+        private const val FINE_ANIMAL = 200f
+        private const val FINE_SCHOOL = 40f
+        private const val ROUGH_SCHOOL = 22f
 
-        /** 100 full turns: every wave in the shaders comes out even here, so nothing jumps */
-        private const val CLOCK = 628.3185307
+        private const val TRIAL_WARM = 6
+        private const val TRIAL = 6
 
-        /** The pictures are 6% bigger than the screen, so the camera can drift */
-        private const val SPARE_W = ReefTank.HALF_W * 1.06f
-        private const val SPARE_H = SPARE_W * 9f / 16f
+        private const val FACES_RIGHT = GLES20.GL_CW
+        private const val FACES_LEFT = GLES20.GL_CCW
 
-        private const val WATER = 0
-        private const val REEF = 1
-        private const val SOFT = 2
-        private const val FRONT = 3
-        private val LAYERS = arrayOf("base", "reef", "soft", "frontsoft")
+        private val BEHIND_FRONT = floatArrayOf(1f, 0f, 0f)
+        private val BEHIND_NEAR = floatArrayOf(0f, 1f, 0f)
+        private val BEHIND_FAR = floatArrayOf(0f, 0f, 1f)
 
-        /** The water is three meshes: with the surface, with light rays, and plain */
-        private const val WATER_PARTS = 3
+        /** Every jellyfish is this one shape; the shader gives it its form. Part, angle, along, across */
+        private fun jellyShape(): ReefMesh {
+            val corners = ArrayList<Float>()
+            val order = ArrayList<Int>()
 
-        /** Where each picture starts, from the top: the empty part above was cut off */
-        private val CUTS = floatArrayOf(0f, .24479167f, .27690972f, .62326389f)
-
-        /** Where bubbles come up: x, height, distance */
-        private val VENTS = floatArrayOf(-3.28f, .84f, 13.61f, .12f, .46f, 16.01f, 5.85f, .61f, 15.18f)
-
-        private val SUN =
-            Light(
-                sun = floatArrayOf(1.42f, 1.36f, 1.20f),
-                around = floatArrayOf(.20f, .36f, .50f),
-                waterA = floatArrayOf(.013f, .215f, .56f),
-                waterB = floatArrayOf(.002f, .026f, .125f),
-                rays = floatArrayOf(.42f, .66f, .80f),
-                bubble = floatArrayOf(.85f, .97f, 1f),
-                speck = floatArrayOf(.85f, .97f, 1f),
-                glow = 0f,
-                fishNet = 1f,
-                reefNet = .62f,
-                speckBright = .28f,
-            )
-        private val MOON =
-            Light(
-                sun = floatArrayOf(.16f, .30f, .62f),
-                around = floatArrayOf(.05f, .12f, .34f),
-                waterA = floatArrayOf(.0044f, .044f, .187f),
-                waterB = floatArrayOf(.0015f, .008f, .045f),
-                rays = floatArrayOf(.055f, .132f, .3025f),
-                bubble = floatArrayOf(.35f, .55f, .9f),
-                speck = floatArrayOf(.35f, .9f, 1f),
-                glow = .28f,
-                fishNet = .5f,
-                reefNet = .50f,
-                speckBright = .55f,
-            )
-
-        private fun powerOfTwo(n: Int) = n and (n - 1) == 0
-
-        private fun floats(n: Int): FloatBuffer = ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-
-        private fun picture(
-            assets: AssetManager,
-            name: String,
-            width: Int,
-        ): Bitmap {
-            val options = BitmapFactory.Options()
-            if (width in 1 until FULL_LAYER) {
-                options.inScaled = true
-                options.inDensity = FULL_LAYER
-                options.inTargetDensity = width
+            fun grid(
+                around: Int,
+                along: Int,
+                corner: (Float, Float) -> FloatArray,
+            ) {
+                val from = corners.size / 4
+                for (i in 0..around) for (j in 0..along) corners += corner(i / around.toFloat(), j / along.toFloat()).asList()
+                for (i in 0 until around) {
+                    for (j in 0 until along) {
+                        val a = from + i * (along + 1) + j
+                        order += listOf(a, a + along + 1, a + 1, a + 1, a + along + 1, a + along + 2)
+                    }
+                }
             }
-            return assets.open("$FOLDER/$name.webp").use {
-                checkNotNull(BitmapFactory.decodeStream(it, null, options)) { "Could not read the reef picture $name" }
-            }
+            val round = 6.2831855f
+            repeat(24) { n -> grid(9, 1) { u, v -> floatArrayOf(3f, (n + .5f) / 24 * round, u, v * 2 - 1) } }
+            repeat(6) { n -> grid(22, 2) { u, v -> floatArrayOf(2f, n / 6f * round + .3f, u, v * 2 - 1) } }
+            grid(32, 4) { u, v -> floatArrayOf(1f, u * round, v, 0f) }
+            grid(48, 9) { u, v -> floatArrayOf(0f, u * round, v, 0f) }
+            return ReefMesh.plain(corners.toFloatArray(), order.toIntArray())
         }
 
-        /**
-         * The reef as one still picture, without fish, for a TV whose graphics chip can't run the tank.
-         * [width] x width * 9 / 16.
-         */
-        fun still(
-            assets: AssetManager,
-            night: Boolean,
-            width: Int,
-        ): Bitmap {
-            val height = width * 9 / 16
-            val full = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(full)
-            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-            LAYERS.forEachIndexed { i, name ->
-                val part = picture(assets, "${name}_${if (night) "n" else "d"}", width)
-                val top = CUTS[i] * height
-                canvas.drawBitmap(part, null, RectF(0f, top, width.toFloat(), height.toFloat()), paint)
-                part.recycle()
+        /** Where bubbles rise: x, height, distance, how many */
+        private val VENTS =
+            arrayOf(
+                floatArrayOf(-6.9f, .4f, 13.4f, 26f),
+                floatArrayOf(6.6f, .3f, 13.6f, 22f),
+                floatArrayOf(3.4f, .1f, 17.6f, 18f),
+                floatArrayOf(-9.5f, 1.2f, 17.6f, 18f),
+            )
+        private const val SPECKS = 420
+
+        /** The aquarium as one still picture (1280 wide), for a TV whose graphics chip can't run it */
+        fun still(assets: AssetManager): Bitmap =
+            assets.open("${ReefPictures.FOLDER}/still.webp").use {
+                checkNotNull(BitmapFactory.decodeStream(it)) { "Could not read the still aquarium" }
             }
-            return full
+    }
+
+    /** Bubbles and drifting specks: x, y, z, luck. Below nothing = a bubble */
+    private fun dots(): ReefMesh {
+        val r = Random(77)
+        val all = ArrayList<Float>()
+        repeat(SPECKS) {
+            all +=
+                listOf(
+                    r.nextFloat() * 28 - 14,
+                    r.nextFloat() * 12,
+                    10.6f + 13 * r.nextFloat() * r.nextFloat(),
+                    .001f + r.nextFloat() * .99f,
+                )
         }
+        for (v in VENTS) {
+            repeat(v[3].toInt()) {
+                all +=
+                    listOf(v[0] + (r.nextFloat() - .5f) * .16f, v[1], v[2] + (r.nextFloat() - .5f) * .16f, -(.001f + r.nextFloat() * .99f))
+            }
+        }
+        dotCount = all.size / 4
+        return ReefMesh.plain(all.toFloatArray(), IntArray(0))
     }
 }

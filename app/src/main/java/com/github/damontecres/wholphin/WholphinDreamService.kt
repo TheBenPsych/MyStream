@@ -117,7 +117,7 @@ class WholphinDreamService :
                                             animate = screensaverPrefs.animate,
                                             modifier = Modifier.fillMaxSize(),
                                             aquarium = screensaverPrefs.style != ScreensaverPreference.STYLE_MOVIES,
-                                            waterSound = screensaverPrefs.waterSound,
+                                            music = screensaverPrefs.waterSound,
                                         )
                                         if (screensaverPrefs.dimEnabled) {
                                             val alpha = screensaverPrefs.dimPercent / 100f
