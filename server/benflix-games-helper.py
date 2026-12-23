@@ -3292,7 +3292,7 @@ def _anime_al(query, variables):
 
 _AL_CARD = (
     "id idMal format status episodes popularity averageScore meanScore isAdult genres seasonYear "
-    "title { english romaji native } synonyms startDate { year } coverImage { large medium } "
+    "title { english romaji native } synonyms startDate { year month day } coverImage { large medium } "
     "bannerImage description(asHtml: false) nextAiringEpisode { episode } relations { edges { relationType node { id format } } }"
 )
 _AL_SHOWS = ["TV", "TV_SHORT", "ONA"]
@@ -3301,6 +3301,15 @@ _AL_SHOWS = ["TV", "TV_SHORT", "ONA"]
 def _al_story(text):
     s = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text or "")).strip()
     return s or None
+
+
+def _day_text(year, month=None, day=None):
+    """A start date as "2027-01-06", "2027-01" when only the month is known, "2027", or "" for no date yet"""
+    if not isinstance(year, int) or year <= 0:
+        return ""
+    if not isinstance(month, int) or not 1 <= month <= 12:
+        return str(year)
+    return f"{year}-{month:02d}" + (f"-{day:02d}" if isinstance(day, int) and 1 <= day <= 31 else "")
 
 
 def _al_later(m):
@@ -3328,6 +3337,7 @@ def _al_card(m):
         "episodes": m.get("episodes"), "nextEpisode": (m.get("nextAiringEpisode") or {}).get("episode"),
         "status": m.get("status"), "cover": cover.get("large") or cover.get("medium"), "genres": m.get("genres") or [],
         "later": _al_later(m), "banner": m.get("bannerImage"), "story": _al_story(m.get("description")),
+        "outOn": _day_text(*((m.get("startDate") or {}).get(k) for k in ("year", "month", "day"))),
     }
 
 
@@ -3348,13 +3358,14 @@ def _mal_card(x):
     year = x.get("year") or ((((x.get("aired") or {}).get("prop") or {}).get("from") or {}).get("year"))
     story = re.sub(r"\s*\[Written by MAL Rewrite\]\s*$", "", (x.get("synopsis") or "").strip()) or None
     kind = x.get("type") or ""
+    start = ((x.get("aired") or {}).get("prop") or {}).get("from") or {}
     return {
         "id": -mal, "idMal": mal, "titles": titles, "format": "MOVIE" if kind == "Movie" else ("ONA" if kind == "ONA" else "TV"),
         "year": year, "score": int(round(s * 10)) if s else None, "malScore": s, "popularity": x.get("members"),
         "episodes": x.get("episodes"), "nextEpisode": None, "status": _JIKAN_STATUS.get(x.get("status")),
         "cover": jpg.get("large_image_url") or jpg.get("image_url"), "genres": [g for g in genres if g],
         "later": bool(_SEASON_TAIL.search(" ".join(titles[:2]))), "banner": None, "story": story, "_type": kind,
-        "age": _mal_age(x.get("rating")),
+        "age": _mal_age(x.get("rating")), "outOn": _day_text(start.get("year"), start.get("month"), start.get("day")),
     }
 
 
@@ -3542,7 +3553,7 @@ def _kitsu_cards(body, types):
             "status": _KITSU_STATUS.get(a.get("status")), "cover": poster.get("large") or poster.get("original") or poster.get("medium"),
             "genres": [], "later": bool(_SEASON_TAIL.search(" ".join(titles[:2]))), "banner": None,
             "story": (a.get("synopsis") or "").strip() or None,
-            "age": {"G": "G", "PG": "PG", "R": "R 17+"}.get(a.get("ageRating") or ""),
+            "age": {"G": "G", "PG": "PG", "R": "R 17+"}.get(a.get("ageRating") or ""), "outOn": start[:10],
         })
     return out
 
@@ -3570,7 +3581,7 @@ def _kitsu_trending():
     return _mal_with_anilist(list({c["idMal"]: c for c in cards}.values()))
 
 
-def _tmdb_anime(kind, pages):
+def _tmdb_anime(kind, pages, upcoming=False):
     """TMDB's most popular anime (its "anime" keyword) through Glowfin's own Seerr, the last backup; only titles the
     anime id table knows a MyAnimeList number for"""
     token = _admin_token()
@@ -3579,8 +3590,10 @@ def _tmdb_anime(kind, pages):
         raise OSError("Seerr isn't reachable for the TMDB backup")
     tmdb_to_mal = {v: int(k) for k, v in _anime_ids_load()["mal"].items() if str(k).isdigit()}
     out, seen = [], set()
+    today = time.strftime("%Y-%m-%d")
+    later = f"&{'primaryReleaseDateGte' if kind == 'movie' else 'firstAirDateGte'}={today}" if upcoming else ""
     for page in range(1, pages + 1):
-        got = _seerr(link, "GET", f"/discover/{'movies' if kind == 'movie' else 'tv'}?page={page}&keywords=210024&sortBy=popularity.desc") or {}
+        got = _seerr(link, "GET", f"/discover/{'movies' if kind == 'movie' else 'tv'}?page={page}&keywords=210024&sortBy=popularity.desc{later}") or {}
         for x in got.get("results") or []:
             mal = tmdb_to_mal.get(f"{kind}:{x.get('id')}")
             if not mal or mal in seen or x.get("adult"):
@@ -3588,17 +3601,112 @@ def _tmdb_anime(kind, pages):
             seen.add(mal)
             titles = [n for n in dict.fromkeys([x.get("title") or x.get("name"), x.get("originalTitle") or x.get("originalName")]) if n]
             date = str(x.get("releaseDate") or x.get("firstAirDate") or "")
+            if upcoming and date[:10] <= today:
+                continue
             out.append({
                 "id": -mal, "idMal": mal, "titles": titles, "format": "MOVIE" if kind == "movie" else "TV",
                 "year": int(date[:4]) if date[:4].isdigit() else None,
                 "score": int(round(float(x.get("voteAverage") or 0) * 10)) or None, "malScore": None,
-                "popularity": None, "episodes": None, "nextEpisode": None, "status": None,
+                "popularity": None, "episodes": None, "nextEpisode": None, "status": "NOT_YET_RELEASED" if upcoming else None,
                 "cover": ("https://image.tmdb.org/t/p/w500" + x["posterPath"]) if x.get("posterPath") else None,
                 "genres": [], "later": False,
                 "banner": ("https://image.tmdb.org/t/p/w1280" + x["backdropPath"]) if x.get("backdropPath") else None,
-                "story": x.get("overview") or None,
+                "story": x.get("overview") or None, "outOn": date[:10],
             })
     return out
+
+
+# Top 10 out now / Top 10 not out yet (Ben 2026-12-23): "If it is in Cinemas I think we count that as not out yet. I only
+# want to go by official digital and physical copy releases". MyAnimeList only has a movie's cinema day, so TMDB's
+# release list (through Glowfin's own Seerr) says when an anime movie is out to own: type 4 = digital, 5 = disc.
+# The same rule is in the app (HomeRelease.kt) and the browser (B.homeOut).
+HOME_RELEASE_TYPES = (4, 5)
+# A movie with no digital or disc date that was in cinemas longer ago than this is just missing from the list, so it
+# goes in neither Top 10
+UNLISTED_AFTER_DAYS = 365
+
+
+def _movie_home_day(details):
+    """The first official digital or disc day in Seerr's /movie/{id} answer ("2027-01-06"), or "" when none is listed"""
+    days = []
+    for country in ((details.get("releases") or {}).get("results") or []):
+        for d in (country or {}).get("release_dates") or []:
+            day = str(d.get("release_date") or "")[:10]
+            if d.get("type") in HOME_RELEASE_TYPES and re.fullmatch(r"\d{4}-\d\d-\d\d", day):
+                days.append(day)
+    return min(days, default="")
+
+
+def _movie_out_state(card, home, today):
+    """"out", "later" or "" (can't say) for an anime movie, by its digital or disc day"""
+    if home:
+        return "out" if home <= today else "later"
+    cinema = card.get("outOn") or ""
+    oldest = time.strftime("%Y-%m-%d", time.localtime(time.time() - UNLISTED_AFTER_DAYS * 86400))
+    return "" if cinema and cinema < oldest else "later"
+
+
+def _anime_by_home_release(cards):
+    """(cards out now, movies not out yet): shows stay as they are; movies go by their digital or disc day. A movie that
+    can't be looked up goes in neither list"""
+    movies = [c for c in cards if c.get("format") == "MOVIE"]
+    if not movies:
+        return list(cards), []
+    token = _admin_token()
+    link = _seerr_link(token) if token else None
+    ids = _anime_ids_load() if link else {"mal": {}, "al": {}}
+    today = time.strftime("%Y-%m-%d")
+    out, later = [], []
+    for c in cards:
+        if c.get("format") != "MOVIE":
+            out.append(c)
+            continue
+        key = str(ids["mal"].get(str(c.get("idMal"))) or ids["al"].get(str(c.get("id"))) or "")
+        if not key.startswith("movie:"):
+            continue
+        try:
+            home = _movie_home_day(_seerr(link, "GET", "/movie/" + key[6:]) or {})
+        except (OSError, ValueError) as e:
+            _quiet.noted("helper:anime_movie_home", e)
+            continue
+        state = _movie_out_state(c, home, today)
+        if state == "out":
+            out.append(dict(c, outOn=home))
+        elif state == "later":
+            # Without a digital or disc day the date on the cover is its cinema day, and says so
+            later.append(dict(c, outOn=home) if home else dict(c, cinema=True))
+    return out, later
+
+
+def _anime_top_now(make):
+    """Top 10 out now: what's airing, best first, without movies that are only in cinemas"""
+    return _anime_by_home_release(make())[0]
+
+
+def _anime_top_later(make):
+    """Top 10 not out yet: the most wanted anime that hasn't started, plus this past year's movies that are still
+    waiting for their digital or disc release, most members first"""
+    cards = make()
+    movies = []
+    today = time.strftime("%Y-%m-%d")
+    since = time.strftime("%Y-%m-%d", time.localtime(time.time() - UNLISTED_AFTER_DAYS * 86400))
+    for ask in (
+        lambda: _mal_list(f"anime?type=movie&start_date={since}&order_by=members&sort=desc", 1, ("Movie",), keep_later=True),
+        lambda: _al_list(1, sort=["POPULARITY_DESC"], seasonYear=int(today[:4]), formats=["MOVIE"], keep_later=True),
+    ):
+        try:
+            movies = ask()
+            break
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:anime_cinema_movies", e)
+    have = {c.get("idMal") for c in cards}
+    # Only movies whose cinema day has come: the ones still to come are in the first list already
+    movies = [c for c in movies if c.get("idMal") not in have and "" < (c.get("outOn") or "") <= today]
+    shows, waiting = _anime_by_home_release([c for c in cards if c.get("format") != "MOVIE"] + movies)
+    shows = [c for c in shows if c.get("format") != "MOVIE"]
+    # A movie that isn't even in cinemas yet can't be out at home: no need to look each one up
+    coming = [dict(c, cinema=True) for c in cards if c.get("format") == "MOVIE"]
+    return sorted(shows + coming + waiting, key=lambda c: -(c.get("popularity") or 0))
 
 
 def _anime_list_recipes():
@@ -3628,10 +3736,19 @@ def _anime_list_recipes():
             ("kitsu", season_kitsu(nxt, False, ("TV", "ONA", "MOVIE"))),
         ]),
         "top": ("", [
-            ("mal", lambda: _mal_list("top/anime?filter=airing", 1, ANIME_SHOW_TYPES + ("Movie",), keep_later=True)),
-            ("anilist", lambda: _al_list(1, sort=["TRENDING_DESC"], formats=_AL_SHOWS + ["MOVIE"], keep_later=True)),
-            ("kitsu", _kitsu_trending),
+            # Two pages (Ben 2026-12-23): what's on Glowfin is left out, and the row still has ten
+            ("mal", lambda: _anime_top_now(lambda: _mal_list("top/anime?filter=airing", 2, ANIME_SHOW_TYPES + ("Movie",), keep_later=True))),
+            ("anilist", lambda: _anime_top_now(lambda: _al_list(1, sort=["TRENDING_DESC"], status="RELEASING", formats=_AL_SHOWS, keep_later=True))),
+            ("kitsu", lambda: _anime_top_now(_kitsu_trending)),
             ("tmdb", lambda: _tmdb_anime("tv", 1)),
+        ]),
+        # Ben 2026-12-23: "a top 10 showing the trending not released yet": MyAnimeList's most wanted upcoming anime
+        "upcoming": ("", [
+            ("mal", lambda: _anime_top_later(lambda: _mal_list("top/anime?filter=upcoming", 2, ANIME_SHOW_TYPES + ("Movie",), keep_later=True))),
+            ("anilist", lambda: _anime_top_later(lambda: _al_list(
+                1, sort=["POPULARITY_DESC"], status="NOT_YET_RELEASED", formats=_AL_SHOWS + ["MOVIE"], keep_later=True))),
+            ("kitsu", lambda: _anime_top_later(lambda: _kitsu_list("filter[status]=upcoming&sort=-userCount", 2, ("TV", "ONA", "MOVIE"), True))),
+            ("tmdb", lambda: _tmdb_anime("tv", 2, upcoming=True)),
         ]),
         "movies": ("", [
             ("mal", lambda: _mal_list("top/anime?type=movie&filter=bypopularity", 2, ("Movie",), keep_later=True)),
@@ -3676,7 +3793,7 @@ def _anime_lists_save():
 
 # How long each row is kept before Tower rebuilds it (Ben 2026-12-07: "only update the top 10 like maybe once a day
 # or week and it would be fine"): Top 10s, trending and seasons once a day, the calendar twice a day, the rest weekly
-_ANIME_DAILY = ("season-now", "season-last", "season-next", "top", "trending-mal", "trending-anilist", "trending-kitsu")
+_ANIME_DAILY = ("season-now", "season-last", "season-next", "top", "upcoming", "trending-mal", "trending-anilist", "trending-kitsu")
 
 
 def _anime_list_keep(name):

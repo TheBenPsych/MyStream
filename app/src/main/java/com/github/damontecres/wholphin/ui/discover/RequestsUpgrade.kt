@@ -150,6 +150,8 @@ private val COMING_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault
 
 /** "DEC 18" for a Coming soon card, or "2027" when it's far away */
 fun comingSoonNote(item: DiscoverItem): String? {
+    // Ben 2026-12-23: a movie's label says its digital or disc day (or that it's a cinema day); no second date under it
+    if (item.homeChecked) return null
     val date = item.releaseDate ?: return null
     if (date.isBefore(LocalDate.now())) return null
     return if (date.year == LocalDate.now().year || date.isBefore(LocalDate.now().plusMonths(6))) {

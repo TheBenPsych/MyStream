@@ -244,6 +244,7 @@ class BenflixRequestsViewModel
         private val seerrLink: BenflixSeerrLink,
         private val cantFindList: BenflixCantFind,
         private val requestReady: com.github.damontecres.wholphin.ui.main.RequestReadyService,
+        private val homeReleases: com.github.damontecres.wholphin.services.HomeReleases,
         private val showArrival: com.github.damontecres.wholphin.services.ShowArrival,
         private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
         private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
@@ -426,7 +427,8 @@ class BenflixRequestsViewModel
             val failed = AtomicBoolean(false)
             // Speed batch 7 (G2): last time's shelves (up to a day old) show at once while the fresh ones load
             val fromDisk = AtomicBoolean(false)
-            val diskKey = "find-${serverRepository.currentUser?.id}-$key"
+            // (find2: Ben 2026-12-23, movies carry their digital or disc day)
+            val diskKey = "find2-${serverRepository.currentUser?.id}-$key"
             val rowsSerializer = kotlinx.serialization.builtins.ListSerializer(FindRow.serializer())
 
             // Benflix: Japanese anime belongs on the Anime tab, not mixed into Movies and Shows
@@ -482,10 +484,11 @@ class BenflixRequestsViewModel
                         keywords: String? = null,
                         from: String? = null,
                         minVotes: Int? = null,
+                        page: Int = 1,
                     ) = safe {
                         seerrService.api.searchApi
                             .discoverMoviesGet(
-                                page = 1,
+                                page = page,
                                 genre = genres,
                                 keywords = keywords,
                                 sortBy = topRatedSort(sortBy, minVotes),
@@ -538,6 +541,17 @@ class BenflixRequestsViewModel
                             first.await() + more.flatMap { it.await() }
                         }
 
+                    // Ben 2026-12-23 (Top 10 out now / not out yet): three pages, since movies only in cinemas don't
+                    // count as out and what's on Glowfin is left out too
+                    suspend fun popularMovies(): List<DiscoverItem> =
+                        coroutineScope {
+                            (1..POPULAR_PAGES)
+                                .map { p -> async { movies("popularity.desc", page = p) } }
+                                .awaitAll()
+                                .flatten()
+                                .distinctBy { it.id }
+                        }
+
                     val rows =
                         coroutineScope {
                             when (section) {
@@ -546,22 +560,26 @@ class BenflixRequestsViewModel
                                         async {
                                             FindRow(
                                                 "Trending now",
-                                                if (genre == null) {
-                                                    safe { trendingPages().filter { it.type == SeerrItemType.MOVIE } }
-                                                } else {
-                                                    movies("popularity.desc", from = LocalDate.now().minusMonths(4).toString())
-                                                },
+                                                homeReleases.fill(
+                                                    if (genre == null) {
+                                                        safe { trendingPages().filter { it.type == SeerrItemType.MOVIE } }
+                                                    } else {
+                                                        movies("popularity.desc", from = LocalDate.now().minusMonths(4).toString())
+                                                    },
+                                                ),
                                             )
                                         },
-                                        async { FindRow("Popular", movies("popularity.desc")) },
+                                        async { FindRow("Popular", homeReleases.fill(popularMovies())) },
                                         async {
                                             FindRow(
                                                 "Coming soon",
-                                                if (genre == null) {
-                                                    safe { seerrService.upcomingMovies() }
-                                                } else {
-                                                    movies("popularity.desc", from = today)
-                                                },
+                                                homeReleases.fill(
+                                                    if (genre == null) {
+                                                        safe { seerrService.upcomingMovies() }
+                                                    } else {
+                                                        movies("popularity.desc", from = today)
+                                                    },
+                                                ),
                                             )
                                         },
                                         async { FindRow("Top rated", movies("vote_average.desc", minVotes = 1000)) },
@@ -2399,12 +2417,24 @@ private fun FindShelf(
         }
         return
     }
-    // The lists that have something to show (Redesign 2 names and order). Trending is split into a ranked
-    // Top 10 and the rest; Popular joins the end of Trending so the wall stays long.
+    // The lists that have something to show (Redesign 2 names and order). Trending is split into two ranked Top 10s
+    // (Ben 2026-12-23: out now, and not out yet) and the rest; Popular joins the end of Trending so the wall stays long.
     val shownRows =
         remember(rows, section, filters, hidden, ratings, hideAsked, familyOnly, ownedOpen, hideOwned) {
             val base = rows.orEmpty()
             val popular = base.firstOrNull { it.title == "Popular" || it.title == "Popular anime shows" }?.items.orEmpty()
+            val coming = base.firstOrNull { it.title.startsWith("Coming soon") }?.items.orEmpty()
+            val trending = base.firstOrNull { it.title.startsWith("Trending") }?.items.orEmpty()
+            // Ben 2026-12-08 (TV: Movies Top 10 showed 7, Shows 3): what's on Glowfin or asked for leaves gaps, so
+            // Popular (and Coming soon, for what's not out yet) tops each one up to a full 10
+            val (outNow, notOutYet) =
+                if (section == FindSection.ANIME) {
+                    visibleWith(trending, false).distinctBy { it.requestKey() }.take(10) to emptyList()
+                } else {
+                    topTens(visibleWith(trending, false), visibleWith(popular, false), visibleWith(coming, false))
+                }
+            // The rows further down leave out what the Top 10s already show
+            val inTop = (outNow + notOutYet).mapTo(HashSet()) { it.requestKey() }
             val out = mutableListOf<ShownRow>()
 
             fun add(
@@ -2428,21 +2458,11 @@ private fun FindShelf(
                 val t = row.title
                 when {
                     t.startsWith("Trending") -> {
-                        val topName =
-                            when {
-                                filters.genre != null -> "Top 10 in ${filters.genre?.label}"
-                                section == FindSection.ANIME -> "Top 10 anime"
-                                else -> "Top 10 to ask for this week"
-                            }
-                        // Ben 2026-12-08 (TV: Movies Top 10 showed 7, Shows 3): what's on Glowfin or asked for
-                        // leaves gaps, so Popular tops it up to a full 10
-                        val top =
-                            visibleWith((row.items + if (section == FindSection.ANIME) emptyList() else popular), false)
-                                .distinctBy { it.requestKey() }
-                                .take(10)
-                        add(topName, top, ranked = true)
+                        val inGenre = filters.genre?.let { " in ${it.label}" }.orEmpty()
+                        add(if (section == FindSection.ANIME) "Top 10 anime" else TOP_OUT_NOW + inGenre, outNow, ranked = true)
+                        add(TOP_NOT_OUT + inGenre, notOutYet, ranked = true)
                         val more = if (section == FindSection.ANIME) emptyList() else popular
-                        val rest = (row.items + more).filter { r -> top.none { it.requestKey() == r.requestKey() } }
+                        val rest = (row.items + more).filterNot { it.requestKey() in inTop }
                         add(if (section == FindSection.ANIME) "This season" else "Trending", rest)
                     }
 
@@ -2459,6 +2479,7 @@ private fun FindShelf(
                             t,
                             row.items
                                 .filter { it.releaseDate == null || !it.releaseDate.isBefore(LocalDate.now()) }
+                                .filterNot { it.requestKey() in inTop }
                                 .sortedBy { it.releaseDate ?: LocalDate.MAX },
                             comingSoon = true,
                         )
@@ -2469,14 +2490,14 @@ private fun FindShelf(
                     }
                 }
             }
-            // Glowfin R1 order: Top 10 to ask for, Coming soon, Trending, then the rest
+            // Ben 2026-12-23 order: Top 10 out now, Top 10 not out yet, New seasons, Coming soon, Trending, the rest
             out.sortedBy { r ->
                 when {
-                    r.title == NEW_SEASONS_ROW -> -1
                     r.ranked -> 0
-                    r.comingSoon -> 1
-                    r.title == "Trending" || r.title == "This season" -> 2
-                    else -> 3
+                    r.title == NEW_SEASONS_ROW -> 1
+                    r.comingSoon -> 2
+                    r.title == "Trending" || r.title == "This season" -> 3
+                    else -> 4
                 }
             }
         }
@@ -2636,12 +2657,13 @@ internal fun RequestChipRow(
     }
 }
 
-/** Glowfin new look: the Shows tab's first row */
+/** Glowfin new look: a Shows row, right under the two Top 10s (Ben 2026-12-23) */
 internal const val NEW_SEASONS_ROW = "New seasons for shows you watch"
 
 /** How many of the shows you watched last are checked for a newer season */
 private const val NEW_SEASON_SHOWS = 20
 private const val TRENDING_PAGES = 3
+private const val POPULAR_PAGES = 3
 
 /** The TV top area's share of the screen, like Home and Movies (Glowfin new look) */
 private const val TOP_SHARE = 0.52f

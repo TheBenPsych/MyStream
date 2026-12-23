@@ -95,6 +95,7 @@ import org.jellyfin.sdk.api.client.extensions.userViewsApi
 import timber.log.Timber
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -438,6 +439,7 @@ class AnimeRequestsViewModel
         fun seasonAsk(pick: AnimeSeasonPick) = discover.seasonAsk(pick)
 
         val topAsk get() = discover.topAsk
+        val upcomingAsk get() = discover.upcomingAsk
         val trendingAsk get() = discover.trendingAsk
         val malTrendingAsk get() = discover.malTrendingAsk
         val kitsuTrendingAsk get() = discover.kitsuTrendingAsk
@@ -532,6 +534,39 @@ internal object AnimeAsks {
             }.toMap()
 }
 
+/** Top 10 out now (Ben 2026-12-23): a movie only counts with a digital or disc day that has come (Tower looks it up) */
+internal fun AnimeCard.outNow(today: LocalDate = LocalDate.now()): Boolean =
+    status != "NOT_YET_RELEASED" && (!isMovie || (!cinema && outOn?.let(::cardDay)?.isAfter(today) == false))
+
+/** When an anime that isn't out yet starts: "Out Jan 6", "Out Jan '27", "Out in 2027", "In cinemas"; null = it's out */
+internal fun AnimeCard.waitLabel(today: LocalDate = LocalDate.now()): RqLabel? {
+    val text = outOn ?: return null
+    val day = cardDay(text)
+    val waiting = status == "NOT_YET_RELEASED"
+    return when {
+        cinema && day != null && day.isAfter(today) -> RqLabels.cinemas(day)
+        cinema && waiting -> partDate(text)
+        cinema -> RqLabels.inCinemas
+        day != null -> if (day.isAfter(today)) RqLabels.out(day) else null
+        waiting -> partDate(text)
+        else -> null
+    }
+}
+
+/** A start date with only its month or year known, or none at all */
+private fun partDate(text: String): RqLabel {
+    val month = runCatching { YearMonth.parse(text) }.getOrNull()
+    return when {
+        month != null -> RqLabels.words("Out ${month.format(MONTH)}")
+        text.length == 4 -> RqLabels.words("Out in $text")
+        else -> RqLabels.noDate
+    }
+}
+
+private val MONTH = DateTimeFormatter.ofPattern("MMM ''yy", Locale.getDefault())
+
+private fun cardDay(text: String): LocalDate? = text.takeIf { it.length == 10 }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
 internal fun plainAskTitle(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
 
 /** One row on the Anime tab */
@@ -549,8 +584,8 @@ private class AnimeRowSpec(
 /**
  * Benflix: the Requests > Anime tab. Glowfin new look (Ben approved 2026-11-22): it lands straight on a row, like
  * Movies and Shows. On TV the art of the anime you're on (its AniList banner) fills the page and the top describes
- * it. Rows: This season, Top 10 this week, This week in anime, Trending on AniList, Trending on MyAnimeList (Ben
- * asked for both), a Moods pill row with the picked mood's row under it, Mix and match tags, Finished and dubbed,
+ * it. Rows: Top 10 out now, Top 10 not out yet (Ben 2026-12-23), This season, This week in anime, Trending on
+ * AniList, Trending on MyAnimeList (Ben asked for both), a Moods pill row with the picked mood's row under it, Mix and match tags, Finished and dubbed,
  * Hidden gems, Anime movies, Coming next season and Last season. Shows already on Glowfin are left out.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -584,9 +619,26 @@ internal fun AnimeShelf(
     val firstRows =
         remember(nowSeason) {
             listOf(
-                AnimeRowSpec("season", "This season", "${nowSeason.label} · airing now", viewModel.seasonAsk(nowSeason)),
-                AnimeRowSpec("top", "Top 10 this week", "MyAnimeList's top anime airing now", viewModel.topAsk, ranked = true),
+                AnimeRowSpec(
+                    "top",
+                    TOP_OUT_NOW,
+                    "MyAnimeList's top anime airing now",
+                    viewModel.topAsk,
+                    ranked = true,
+                    keep = { it.outNow() },
+                ),
+                AnimeRowSpec(
+                    "upcoming",
+                    TOP_NOT_OUT,
+                    "MyAnimeList's most wanted",
+                    viewModel.upcomingAsk,
+                    ranked = true,
+                ),
             )
+        }
+    val seasonRows =
+        remember(nowSeason) {
+            listOf(AnimeRowSpec("season", "This season", "${nowSeason.label} · airing now", viewModel.seasonAsk(nowSeason)))
         }
     val trendRows =
         remember {
@@ -622,8 +674,8 @@ internal fun AnimeShelf(
     val feelRow = feel?.let { f -> viewModel.feelAsk(f)?.let { AnimeRowSpec("feel-${f.name}", "Mood: ${f.name}", f.recipe, it) } }
     // Ben 2026-12-08 (TV: only the first rows showed, the rest took a minute or more): every row starts loading as the
     // page opens, all at once, instead of one by one as you scroll to it (a row still spinning can't be moved past)
-    LaunchedEffect(firstRows, trendRows, laterRows) {
-        (firstRows + trendRows + laterRows).forEach { viewModel.load(it.ask) }
+    LaunchedEffect(firstRows, seasonRows, trendRows, laterRows) {
+        (firstRows + seasonRows + trendRows + laterRows).forEach { viewModel.load(it.ask) }
     }
 
     // The anime the top describes: follows focus once you've stopped on a cover for a moment
@@ -635,23 +687,25 @@ internal fun AnimeShelf(
         shown = target
     }
     val firstCard =
-        lists[firstRows.first().ask.key]
-            ?.items
-            ?.firstOrNull { !owned.has(it) }
+        (firstRows + seasonRows).firstNotNullOfOrNull { spec ->
+            lists[spec.ask.key]?.items?.firstOrNull { spec.keep?.invoke(it) != false && !owned.has(it) }
+        }
     val described = shown ?: firstCard
-    // Trending on AniList leaves out what the Top 10 already shows
+    // The rows further down leave out what the two Top 10s already show
     val topIds =
         remember(lists, owned) {
             // Crash fix 2026-12-07: find rows by their key, never by a fixed place in a list (rows come and go)
             firstRows
-                .firstOrNull { it.key == "top" }
-                ?.let { lists[it.ask.key] }
-                ?.items
-                ?.filterNot { owned.has(it) }
-                ?.take(10)
-                ?.flatMap { listOfNotNull(it.id, it.malId?.let { m -> -m }) }
-                ?.toSet()
-                .orEmpty()
+                .filter { it.ranked }
+                .flatMap { spec ->
+                    lists[spec.ask.key]
+                        ?.items
+                        .orEmpty()
+                        .filter { spec.keep?.invoke(it) != false && !owned.has(it) }
+                        .distinctBy { it.id }
+                        .take(10)
+                }.flatMap { listOfNotNull(it.id, it.malId?.let { m -> -m }) }
+                .toSet()
         }
     val onFocus: (AnimeCard) -> Unit = { focused = it }
 
@@ -688,7 +742,8 @@ internal fun AnimeShelf(
                                     } else {
                                         null
                                     },
-                                    RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet"),
+                                    card.waitLabel()?.let { RqTag(RqTagKind.OUT_LATER, it.words) }
+                                        ?: RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet"),
                                     card.airingLine?.let { RqTag(RqTagKind.ON_WAY, "Airing now · $it") },
                                 ),
                             story = card.story,
@@ -724,15 +779,16 @@ internal fun AnimeShelf(
                             }
                         }
                     }
+                    val skipTop: (AnimeCard) -> Boolean = { c ->
+                        val mal = c.malId
+                        c.id !in topIds && (mal == null || -mal !in topIds)
+                    }
                     rows(firstRows)
+                    rows(seasonRows.map { it.copyKeep(skipTop) })
                     item(key = "anrow-week") {
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
                             AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus, onMenu)
                         }
-                    }
-                    val skipTop: (AnimeCard) -> Boolean = { c ->
-                        val mal = c.malId
-                        c.id !in topIds && (mal == null || -mal !in topIds)
                     }
                     // Trending on AniList and on MyAnimeList leave out the Top 10 (crash fix 2026-12-07: rows by key, no fixed places)
                     rows(trendRows.map { it.copyKeep(skipTop) })
@@ -1068,7 +1124,8 @@ private fun AnimeCardPoster(
                     } else if (card.isMovie && !calm) {
                         Badge("Movie")
                     }
-                    askLabel?.let { RqCoverLabel(it) }
+                    // Ben 2026-12-23: anime that isn't out yet says when it is, like movies and shows
+                    (askLabel ?: card.waitLabel())?.let { RqCoverLabel(it) }
                     if (adult) RqCoverLabel(RqLabels.adult)
                 }
                 dub?.let { Badge(it, Modifier.align(Alignment.BottomStart).padding(6.dp)) }

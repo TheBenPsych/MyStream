@@ -138,6 +138,7 @@ data class RqTag(
 )
 
 private val OUT_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+private val FAR_DATE = DateTimeFormatter.ofPattern("MMM ''yy", Locale.getDefault())
 
 /**
  * The status tag for a cover. [askedBy] is "Mia 2 days ago" when the ask is known on this device,
@@ -149,7 +150,7 @@ fun DiscoverItem.rqTag(
     askedBy: String?,
 ): RqTag {
     val by = askedBy?.let { " · asked by $it" }.orEmpty()
-    val out = releaseDate?.takeIf { it.isAfter(LocalDate.now()) }
+    val wait = notOut()
     return when {
         cantFind && availability != SeerrAvailability.AVAILABLE -> {
             RqTag(RqTagKind.PROBLEM, "Ben couldn't find it yet")
@@ -172,21 +173,36 @@ fun DiscoverItem.rqTag(
             RqTag(RqTagKind.WAITING, (if (isAdmin) "Waiting for you" else "Waiting for Ben") + by)
         }
 
-        availability == SeerrAvailability.PROCESSING && out != null -> {
-            RqTag(RqTagKind.OUT_LATER, "Out ${out.format(OUT_DATE)} · Glowfin gets it then$by")
+        availability == SeerrAvailability.PROCESSING && wait is NotOut.Out -> {
+            RqTag(RqTagKind.OUT_LATER, "Out ${wait.day.format(OUT_DATE)} · Glowfin gets it then$by")
+        }
+
+        availability == SeerrAvailability.PROCESSING && wait != null -> {
+            RqTag(RqTagKind.OUT_LATER, "${wait.words()} · Glowfin gets it when it's out at home$by")
         }
 
         availability == SeerrAvailability.PROCESSING -> {
             RqTag(RqTagKind.ON_WAY, "On its way$by")
         }
 
-        out != null -> {
-            RqTag(RqTagKind.OUT_LATER, "Out ${out.format(OUT_DATE)}" + if (out.year != LocalDate.now().year) ", ${out.year}" else "")
+        wait != null -> {
+            RqTag(RqTagKind.OUT_LATER, wait.words() + if (wait is NotOut.InCinemas) " · Not out at home yet" else "")
         }
 
         else -> {
             RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet")
         }
+    }
+}
+
+/** "Out Mar 14", "In cinemas Mar 14, 2027", "In cinemas" or "No date yet", for the words at the top */
+private fun NotOut.words(): String {
+    fun day(date: LocalDate) = date.format(OUT_DATE) + if (date.year != LocalDate.now().year) ", ${date.year}" else ""
+    return when (this) {
+        is NotOut.Out -> "Out ${day(day)}"
+        is NotOut.Cinemas -> "In cinemas ${day(day)}"
+        NotOut.InCinemas -> "In cinemas"
+        NotOut.NoDate -> "No date yet"
     }
 }
 
@@ -229,6 +245,29 @@ object RqLabels {
             "Out ${date.format(OUT_DATE)}" + if (date.year != LocalDate.now().year) " '${date.year % 100}" else "",
             LABEL_GREY,
         )
+
+    /** Ben 2026-12-23: only a digital or disc release counts as out, so a movie in cinemas says so instead of "Out" */
+    val inCinemas = RqLabel("In cinemas", LABEL_GREY)
+    val noDate = RqLabel("No date yet", LABEL_GREY)
+
+    /** "Out Jan '27", when the day itself isn't known */
+    internal fun words(text: String) = RqLabel(text, LABEL_GREY)
+
+    /** "Cinemas Mar 14", or "Cinemas Mar '28" when it's far off (all of it has to fit on a cover) */
+    fun cinemas(date: LocalDate) =
+        RqLabel(
+            "Cinemas " +
+                if (date.isBefore(LocalDate.now().plusDays(300))) date.format(OUT_DATE) else date.format(FAR_DATE),
+            LABEL_GREY,
+        )
+
+    internal fun of(wait: NotOut): RqLabel =
+        when (wait) {
+            is NotOut.Out -> out(wait.day)
+            is NotOut.Cinemas -> cinemas(wait.day)
+            NotOut.InCinemas -> inCinemas
+            NotOut.NoDate -> noDate
+        }
 }
 
 /** A light grey that still reads on a black label */
@@ -259,16 +298,16 @@ fun RqCoverLabels(
 
 /** The word on a Movies / Shows cover, or null for no label */
 fun DiscoverItem.rqLabel(cantFind: Boolean): RqLabel? {
-    val out = releaseDate?.takeIf { it.isAfter(LocalDate.now()) }
+    val wait = notOut()
     return when {
         cantFind && availability != SeerrAvailability.AVAILABLE -> RqLabels.cantFind
         newSeasonOut() -> null
         availability == SeerrAvailability.AVAILABLE -> null
         availability == SeerrAvailability.PARTIALLY_AVAILABLE -> if (type == SeerrItemType.TV) RqLabels.someHere else null
         availability == SeerrAvailability.PENDING -> RqLabels.asked
-        availability == SeerrAvailability.PROCESSING && out != null -> RqLabels.out(out)
+        availability == SeerrAvailability.PROCESSING && wait is NotOut.Out -> RqLabels.out(wait.day)
         availability == SeerrAvailability.PROCESSING -> RqLabels.coming
-        out != null -> RqLabels.out(out)
+        wait != null -> RqLabels.of(wait)
         else -> null
     }
 }
