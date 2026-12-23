@@ -101,6 +101,7 @@ import com.github.damontecres.wholphin.ui.components.TabViewModel
 import com.github.damontecres.wholphin.ui.components.UNSET
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.detail.discover.AnimeTagCatalogViewModel
+import com.github.damontecres.wholphin.ui.detail.discover.askFailedWords
 import com.github.damontecres.wholphin.ui.detail.discover.isAdultContent
 import com.github.damontecres.wholphin.ui.detail.discover.isGrownUpTag
 import com.github.damontecres.wholphin.ui.detail.discover.movieAgeRating
@@ -1360,7 +1361,7 @@ class BenflixRequestsViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Quick ask failed for %s", item.id)
-                    showToast(context, "Couldn't ask for that one. Try from its page.")
+                    showToast(context, askFailedWords(ex, "Couldn't ask for that one. Try from its page."))
                 } finally {
                     _asking.compareAndSet(item.requestKey(), null)
                 }
@@ -1393,7 +1394,7 @@ class BenflixRequestsViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Asking for seasons failed for %s", item.id)
-                    showToast(context, "Couldn't ask for that one. Try from its page.")
+                    showToast(context, askFailedWords(ex, "Couldn't ask for that one. Try from its page."))
                 }
             }
         }

@@ -348,6 +348,9 @@ B.askPanel = async (type, id, opts) => {
     const seasons = type === "tv" ? (d.seasons || []).filter((s) => s.seasonNumber > 0) : [];
     const have = new Set(((d.mediaInfo && d.mediaInfo.seasons) || []).filter((s) => s.status >= 2).map((s) => s.seasonNumber));
     const status = d.mediaInfo ? d.mediaInfo.status : 1;
+    // Asks Seerr still holds (not turned down, not finished): it refuses a second one for the same movie or season
+    const open = ((d.mediaInfo && d.mediaInfo.requests) || []).filter((r) => !r.is4k && r.status !== 3 && r.status !== 5);
+    open.forEach((r) => (r.seasons || []).forEach((s) => have.add(s.seasonNumber)));
     const jfId = d.mediaInfo && d.mediaInfo.jellyfinMediaId;
     // Ben 2026-11-28: a show that's here can still be missing a season (Edgerunners season 2), so the season
     // picker shows whenever a season isn't asked for or on Glowfin yet
@@ -364,6 +367,23 @@ B.askPanel = async (type, id, opts) => {
     const sp = type === "tv" ? (d.seasons || []).find((s) => s.seasonNumber === 0 && s.episodeCount) : null;
     const spOpen = !!sp && !have.has(0);
     const spHtml = sp ? `<button class="opt" data-season="0" data-spec ${spOpen ? "" : "disabled"}>Specials &amp; bonus<small data-spinfo>${spOpen ? sp.episodeCount + " specials · the ones that are part of the story first" : "Asked or on Glowfin"}</small></button><button class="chip" data-spall hidden title="Every special, not only the ones that are part of the story">Get all specials</button>` : "";
+    // Ben 2026-12-23 (Sonic the Hedgehog 4): the panel offered "Ask for it" on a movie already asked for, and Seerr
+    // refused. With nothing left to ask for it says where the ask is instead, and links to the list of asks.
+    const asked = type === "movie" ? status === 2 || status === 3 || (status < 4 && open.length > 0)
+      : !someOpen && !spOpen && (status === 2 || status === 3 || status === 4 || open.length > 0);
+    const place = B.me.admin ? "Manage" : "Your asks";
+    const askedHtml = () => {
+      const st = B.rqStatus(Object.assign({}, d, { mediaType: type }));
+      const [pill, line] = open.some((r) => r.status === 1) || status === 2
+        ? [{ k: "asked", w: B.me.admin ? "Waiting for you" : "Asked · waiting for Ben" }, B.me.admin ? "Say yes or no in Manage." : "Ben has to say yes first."]
+        : open.length && open.every((r) => r.status === 4)
+          ? [{ k: "looking", w: "Stuck · couldn't start" }, B.me.admin ? "Press Look again in Manage to have another go." : "Ben can have another go at it."]
+          : status === 4 ? [{ k: "getting", w: "Getting it · partly here" }, `The rest is asked for. You can follow it in ${place}.`]
+            : st.k === "out" ? [{ k: "asked", w: st.w }, `Nothing more to do. You can follow it in ${place}.`]
+              : [{ k: "looking", w: "Still looking" }, `Glowfin keeps looking by itself. You can follow it in ${place}.`];
+      return `<h4 style="margin:16px 0 8px">Asked for already</h4><p>${B.rqPillHtml(pill)}</p><p class="dim">${esc(line)}</p>
+        <div class="acts" style="margin-top:16px;justify-content:flex-start"><a class="btn white" data-moreinfo href="#/requests?tab=yours">Open ${place}</a></div>`;
+    };
     p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button>
       ${d.backdropPath ? `<div style="aspect-ratio:16/9;border-radius:12px;background:#222 center/cover url('${tmdbImg(d.backdropPath, "w780")}');margin-bottom:16px"></div>` : ""}
       <h3>${esc(t)}</h3><p class="dim">${esc([year, type === "tv" ? "Show" : "Movie", d.runtime ? B.len(d.runtime) : "", (d.genres || []).slice(0, 3).map((g) => g.name).join(", "), d.originalLanguage && d.originalLanguage !== "en" ? "Spoken in " + B.langName(d.originalLanguage) : ""].filter(Boolean).join(" · "))}</p>
@@ -371,6 +391,7 @@ B.askPanel = async (type, id, opts) => {
       <p>${esc(d.overview || "")}</p>
       ${(status === 5 || wholeHere) && jfId && spOpen && !someOpen ? `<a class="btn white" href="#/show/${jfId}">${I("play")} It's on Glowfin</a><h4 style="margin:16px 0 8px">Ask for its specials</h4>${spHtml.replace('class="opt"', 'class="opt on"').replace(" hidden title", " title")}<div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for them</button></div>`
         : (status === 5 || wholeHere) && jfId && !someOpen ? `<a class="btn white" href="#/${type === "tv" ? "show" : "movie"}/${jfId}">${I("play")} It's on Glowfin</a>`
+        : asked ? askedHtml()
         : `<h4 style="margin:16px 0 8px">Ask for ${esc(t)}</h4>${seasons.length > 1 ? `<div class="acts" style="justify-content:flex-start;margin-bottom:8px"><button class="chip on" data-sall>All seasons</button><button class="chip" data-severy title="All of them now, and each new season when it comes out">Every new season from now on</button><button class="chip" data-slast>${esc((seasons.filter((s) => !have.has(s.seasonNumber)).slice(-1)[0] || {}).name || "Newest season")} only</button></div>` : ""}${seasons.length ? `<h4 class="dim" style="margin:8px 0 8px">Or pick seasons</h4>${seasons.map((s) => `<button class="opt ${have.has(s.seasonNumber) ? "" : "on"}" data-season="${s.seasonNumber}" ${have.has(s.seasonNumber) ? "disabled" : ""}>${esc(s.name || "Season " + s.seasonNumber)}<small>${have.has(s.seasonNumber) ? "Asked or on Glowfin" : (s.episodeCount || "") + " episodes"}</small></button>`).join("")}${spHtml}` : ""}
         ${status === 2 || status === 3 ? `<p>${B.rqPillHtml(status === 3 ? { k: "looking", w: "Still looking" } : { k: "asked", w: "Asked · waiting for Ben" })}</p>` : ""}
         <div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for it</button>${B.reqForHtml()}</div>`}
@@ -389,7 +410,11 @@ B.askPanel = async (type, id, opts) => {
         body.seasons = picked;
       }
       const forWho = B.reqForNow();
-      await seerr("/request", "POST", body);
+      try { await seerr("/request", "POST", body); } catch (e) {
+        // Someone asked a moment ago: draw the panel again, so it says so too
+        if (e.status === 409) { B.cache["seerr-mine"] = null; B.askPanel(type, id, opts); }
+        throw e;
+      }
       // Glowfin new look: "Every new season from now on" also has Tower ask for each new season when it comes out
       const every = type === "tv" && $("[data-severy].on", p);
       if (every) await B.call("POST", "api/follow-show", { tmdb: +id, name: t }).catch(() => B.toast("Asked, but Tower couldn't remember to get new seasons."));

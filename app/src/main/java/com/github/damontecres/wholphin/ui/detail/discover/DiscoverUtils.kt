@@ -35,6 +35,24 @@ suspend fun getDiscoverRating(
     }
 
 /**
+ * What to say when asking for a title failed (Ben 2026-12-23, "Seerr returned 409"). 409 = Seerr already has that
+ * ask, so "try again" would only fail the same way. SeerrApiClient answers 409 [NOT_IN_SEERR] itself when the person
+ * picked in "For" has no Seerr account.
+ */
+internal fun askFailedWords(
+    ex: Exception,
+    otherwise: String,
+): String =
+    when {
+        (ex as? ClientException)?.statusCode != 409 -> otherwise
+        ex.message.orEmpty().contains(NOT_IN_SEERR) -> "That person isn't set up in Seerr yet. Pick Me instead."
+        else -> "That's asked for already, so there's nothing more to do."
+    }
+
+/** The answer's short text when the person picked in "For" has no Seerr account */
+internal const val NOT_IN_SEERR = "Not in Seerr"
+
+/**
  * Navigates to the Jellyfin media item if the [mediaInfo] has a valid [jellyfinId]
  *
  * If not, a error toast is shown
