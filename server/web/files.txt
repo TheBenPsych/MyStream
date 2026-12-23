@@ -113,9 +113,8 @@ img/games/surprise.png
 img/games/timeline.png
 fonts/glowfin_anton.ttf
 fonts/anton.LICENSE.txt
-fonts/glowfin_quicksand_medium.ttf
-fonts/glowfin_quicksand_bold.ttf
-fonts/quicksand.LICENSE.txt
+fonts/glowfin_sora_semibold.ttf
+fonts/sora.LICENSE.txt
 fonts/glowfin_lexend_light.ttf
 fonts/glowfin_lexend_regular.ttf
 fonts/glowfin_lexend_medium.ttf

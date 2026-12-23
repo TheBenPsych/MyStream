@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
@@ -48,12 +47,12 @@ const val LOGO_GAP = 0.1f
 const val LOGO_CORNER = 0.17f
 
 /**
- * The Glowfin fin mark, [size] wide. Calm logo (Ben 2026-12-02, batch 3b G1): the same fin and colours, drawn
- * crisp with no blurred glow or bright rim, on three clean water lines.
+ * The Glowfin fin mark, [size] wide: "Light trails" (Ben picked it 2026-12-23), five streaks of light that
+ * sweep up into a fin, purple at the bottom to aqua at the top. No glow and no blur.
  *
- * One logo (polish round 4 L1, Ben 2026-12-15: "Shouldn't our logo always consistently look the same?"): it is
- * the fin on its water at EVERY size, the side menu and the small logos beside the name included. There is no
- * "fin alone" drawing any more, so never add one back. A vector drawing made by tools/brand/calm-logo.js.
+ * One logo (polish round 4 L1, Ben 2026-12-15: "Shouldn't our logo always consistently look the same?"): this
+ * is the picture at EVERY size, the side menu and the small logos beside the name included. A vector drawing
+ * made by tools/brand/glowfin-logo.js.
  */
 @Composable
 fun BenflixMark(
@@ -72,29 +71,18 @@ fun BenflixMark(
     }
 }
 
-val GlowfinPurple = Color(0xFFA55BE0)
-val GlowfinBlue = Color(0xFF1FA8E6)
-val GlowfinCyan = Color(0xFF3FE0E8)
-
-/** The purple-to-cyan fade used on "fin" */
-val GlowfinFade: Brush get() = Brush.horizontalGradient(0f to GlowfinPurple, 0.6f to GlowfinBlue, 1f to GlowfinCyan)
-
 /**
- * The logo's own letters (Ben 2026-12-02, batch 3b G2): Quicksand, soft and round like the fin and the sea
- * friends. Only for the word "Glowfin"; every other word stays Lexend.
+ * The logo's own letters: Sora SemiBold (part of the "Light trails" logo, Ben 2026-12-23). Only for the word
+ * "Glowfin" and its kids pill; every other word stays Lexend.
  */
-private val LogoFont =
-    FontFamily(
-        Font(R.font.glowfin_quicksand_medium, FontWeight.Medium),
-        Font(R.font.glowfin_quicksand_bold, FontWeight.Bold),
-    )
+private val LogoFont = FontFamily(Font(R.font.glowfin_sora_semibold, FontWeight.SemiBold))
 
 /** The Kids pill's one soft aqua (calm G6, instead of the gradient) and its dark letters */
 private val KidsPill = Color(0xFF3FD8F0)
 private val KidsPillText = Color(0xFF04141A)
 
 /**
- * The word "Glowfin" in Quicksand: "Glow" medium and white, "fin" bold in the purple-to-cyan fade.
+ * The word "Glowfin" in the logo's letters, all one colour.
  * In Kids mode a small soft aqua "kids" pill sits beside it, its bottom edge on the bottom line of the letters
  * (Ben's pick A, 2026-11-18; calm G6 2026-12-02).
  */
@@ -105,18 +93,20 @@ fun GlowfinWord(
     wordColor: Color = BenflixColors.Text,
     kidsTag: Boolean = KidsMode.active.collectAsState().value,
 ) {
-    val style = TextStyle(fontFamily = LogoFont, fontSize = fontSize, lineHeight = fontSize, letterSpacing = fontSize * -0.01f)
     Row(modifier = modifier) {
         Text(
-            text = "Glow",
-            style = style.copy(fontWeight = FontWeight.Medium, color = wordColor),
+            text = "Glowfin",
+            style =
+                TextStyle(
+                    fontFamily = LogoFont,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = fontSize,
+                    lineHeight = fontSize,
+                    letterSpacing = fontSize * -0.045f,
+                    color = wordColor,
+                ),
             maxLines = 1,
-            modifier = Modifier.alignByBaseline(),
-        )
-        Text(
-            text = "fin",
-            style = style.copy(fontWeight = FontWeight.Bold, brush = GlowfinFade),
-            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.alignByBaseline(),
         )
         if (kidsTag) {
@@ -135,7 +125,7 @@ fun GlowfinWord(
                     style =
                         TextStyle(
                             fontFamily = LogoFont,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = tagSize,
                             lineHeight = tagSize * 1.25f,
                             color = KidsPillText,
@@ -149,7 +139,7 @@ fun GlowfinWord(
 
 /**
  * The Glowfin logo: the fin mark beside the word "Glowfin".
- * [height] is the size of the word; the fin is a little taller, like the approved drawing.
+ * [height] is the size of the word; the fin is about half as tall again, like the approved drawing.
  * [extra] can add a small word after it.
  */
 @Composable
@@ -166,10 +156,10 @@ fun BenflixWordLogo(
     val fontSize = (height.value / fontScale).sp
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(height * 0.3f),
+        horizontalArrangement = Arrangement.spacedBy(height * 0.38f),
         modifier = modifier.semantics { contentDescription = "Glowfin" },
     ) {
-        BenflixMark(size = height * 1.3f, modifier = markModifier)
+        BenflixMark(size = height * 1.47f, modifier = markModifier)
         GlowfinWord(fontSize = fontSize, wordColor = wordColor)
         if (extra != null) {
             Text(

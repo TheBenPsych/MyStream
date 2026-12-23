@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
 <title>Glowfin</title>
 <!-- Glowfin desktop: the screen that finds Tower. Shown the first time, and whenever Tower can't be reached.
      Works with a mouse, a keyboard or a controller (stick or D-pad moves, A picks). -->
@@ -12,13 +12,13 @@
   @font-face { font-family: "Glowfin Lexend"; src: url("fonts/glowfin_lexend_light.ttf"); font-weight: 300; }
   @font-face { font-family: "Glowfin Lexend"; src: url("fonts/glowfin_lexend_regular.ttf"); font-weight: 400 500; }
   @font-face { font-family: "Glowfin Lexend"; src: url("fonts/glowfin_lexend_semibold.ttf"); font-weight: 600 900; }
+  @font-face { font-family: "Glowfin Logo"; src: url("fonts/glowfin_sora_semibold.ttf"); font-weight: 600; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--tray); color: var(--ink); font: 18px/1.45 "Glowfin Lexend", "Segoe UI Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
   body { display: grid; place-items: center; padding: 24px; }
   main { width: min(560px, 100%); text-align: center; }
-  img { width: 96px; height: 92px; margin: 0 auto 8px; display: block; }
-  h1 { font-size: 34px; font-weight: 300; margin: 0 0 6px; }
-  h1 b { font-weight: 600; background: linear-gradient(100deg, #A55BE0, #1FA8E6 60%, #3FE0E8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  img { width: 96px; height: 96px; margin: 0 auto 8px; display: block; }
+  h1 { font: 600 38px/1.2 "Glowfin Logo", sans-serif; letter-spacing: -.045em; margin: 0 0 6px; }
   #say { font-size: 22px; font-weight: 600; margin: 22px 0 6px; }
   #more { color: var(--ink2); margin: 0 0 22px; min-height: 1.45em; }
   .hidden { display: none !important; }
@@ -39,7 +39,7 @@
 <body>
 <main>
   <img src="glowfin-mark.svg" alt="">
-  <h1>Glow<b>fin</b></h1>
+  <h1>Glowfin</h1>
   <p id="say"></p>
   <p id="more"></p>
   <div id="form" class="hidden">

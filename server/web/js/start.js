@@ -127,17 +127,18 @@ B.askPin = (title, line, check, onStay) => new Promise((done) => {
 // Night sky + faint stars, violet glow on the horizon, calm water, and the Glowfin fin with its mirror
 // image in the water. No animations and no lines on the water (Ben). Nothing to load from the Tower.
 B.nightSea = () => {
-  const fin = "M17 64 C29 45 46 24 79 13 C72 31 70 48 81 64 Z";
+  // The fin on the horizon (y 64 in this drawing) is the logo's own picture, so the two always match
+  const fin = `<image href="web/img/glowfin-mark.svg" x="18" y="8.5" width="59" height="59" clip-path="url(#nsC)"/>`;
   return `<div class="nsea" aria-hidden="true"><div class="sky"></div><div class="haze"></div>
     <div class="water"><div class="pool"></div><div class="line"></div></div>
     <svg class="far" viewBox="8 8 80 104"><defs>
-      <linearGradient id="nsG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#a55be0"/><stop offset=".6" stop-color="#1fa8e6"/><stop offset="1" stop-color="#3fe0e8"/></linearGradient>
+      <clipPath id="nsC"><rect x="0" y="0" width="100" height="64"/></clipPath>
       <linearGradient id="nsF" gradientUnits="userSpaceOnUse" x1="0" y1="64" x2="0" y2="108"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
       <mask id="nsM" maskUnits="userSpaceOnUse" x="0" y="64" width="100" height="50"><rect x="0" y="64" width="100" height="50" fill="url(#nsF)"/></mask>
       <radialGradient id="nsR"><stop offset="0" stop-color="#1fa8e6" stop-opacity=".45"/><stop offset="1" stop-color="#1fa8e6" stop-opacity="0"/></radialGradient></defs>
       <ellipse cx="50" cy="64" rx="48" ry="9" fill="url(#nsR)"/>
-      <g mask="url(#nsM)"><path d="${fin}" transform="matrix(1 0 0 -0.85 0 118.4)" fill="url(#nsG)"/></g>
-      <path d="${fin}" fill="url(#nsG)"/></svg></div>`;
+      <g mask="url(#nsM)"><g transform="matrix(1 0 0 -0.85 0 118.4)">${fin}</g></g>
+      ${fin}</svg></div>`;
 };
 
 // ---------- sign in ----------

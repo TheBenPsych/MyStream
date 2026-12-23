@@ -217,8 +217,8 @@ fun Modifier.benflixOuterFocusRing(
 val FocusStripesRoom = 14.dp
 
 /**
- * Three short stripes under the thing the remote is on (Ben 2026-11-20): the water under the fin in the Glowfin
- * logo. They are drawn just below the thing, in room the row keeps clear ([FocusStripesRoom]), so nothing
+ * Three short stripes under the thing the remote is on (Ben 2026-11-20): the water under the fin in the first
+ * Glowfin logo. They are drawn just below the thing, in room the row keeps clear ([FocusStripesRoom]), so nothing
  * moves and nothing is covered. Plain lines, no blur, so they cost a slow TV next to nothing.
  */
 fun Modifier.focusStripes(on: Boolean): Modifier = if (!on) this else focusStripes { true }
