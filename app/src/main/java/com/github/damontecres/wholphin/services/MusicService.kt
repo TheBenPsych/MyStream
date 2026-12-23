@@ -229,6 +229,11 @@ class MusicService
         private fun recoverFromError(error: PlaybackException) {
             Timber.w(error, "Music couldn't play (%s)", error.errorCodeName)
             if (player.mediaItemCount == 0) return
+            if (MusicLoadErrors.gaveUpWaiting(error)) {
+                // No connection for half an hour: stay on this song, and Play carries on from here
+                player.pause()
+                return
+            }
             val index = player.currentMediaItemIndex.coerceIn(0, player.mediaItemCount - 1)
             val key = (player.getMediaItemAt(index).localConfiguration?.tag as? AudioItem)?.key
             val now = android.os.SystemClock.elapsedRealtime()
@@ -286,6 +291,7 @@ class MusicService
                 .also {
                     it.addListener(MusicPlayerListener(it, _state))
                     it.addListener(BenflixMusicListener())
+                    it.addListener(MusicComeBack(context, it, defaultScope))
                     // Batch list 1 (B1): fade between songs (off unless turned on)
                     it.addListener(
                         MusicFade(it, defaultScope) {
@@ -309,8 +315,9 @@ class MusicService
         /** Benflix: what the queue came from, so it can keep going with a matching mix when it ends */
         private var sourceId: UUID? = null
 
+        /** The [generation] a "keep going" mix is being fetched for, or -1 */
         @Volatile
-        private var extending = false
+        private var extendingFor = -1
 
         /** Goes up whenever a new list starts or music stops, so a slow "keep going" mix can't land in the wrong queue */
         @Volatile
@@ -392,42 +399,67 @@ class MusicService
         }
 
         private fun keepGoing(last: AudioItem?) {
-            if (extending) return
-            val from = sourceId ?: last?.id ?: return
-            extending = true
             val gen = generation
+            if (extendingFor == gen) return
+            val from = sourceId ?: last?.id ?: return
+            extendingFor = gen
             defaultScope.launch(WholphinDispatchers.IO) {
                 try {
-                    val queued = state.value.queuedIds
-                    val items =
-                        api.instantMixApi
-                            .getInstantMixFromItem(
-                                userId = serverRepository.currentUser?.id,
-                                itemId = from,
-                                limit = 60,
-                                fields = SongListFields,
-                            ).content.items
-                            .map { BaseItem(it, false) }
-                            .filter { it.id !in queued }
-                            .let { withoutDisliked(it) }
-                            .take(40)
-                    if (items.isNotEmpty()) {
-                        val ac3 = preferAc3Surround()
-                        val mediaItems = items.filter { it.type == BaseItemKind.AUDIO }.map { convert(it, ac3) }
-                        if (gen != generation) return@launch
-                        onMain { if (gen == generation) player.addMediaItems(mediaItems) }
-                        if (gen != generation) return@launch
-                        updateQueueSize()
-                        _state.update { it.copy(thenTitle = "More like ${last?.title ?: "this"}") }
+                    // The Wi-Fi can be out just when the last song starts, which used to end the music there
+                    for (attempt in 1..KEEP_GOING_TRIES) {
+                        try {
+                            addMoreLike(from, last, gen)
+                            break
+                        } catch (ex: kotlinx.coroutines.CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            Timber.w(ex, "Couldn't keep the music going (try %s)", attempt)
+                        }
+                        if (attempt < KEEP_GOING_TRIES) kotlinx.coroutines.delay(KEEP_GOING_WAIT_MS)
+                        if (gen != generation || state.value.currentAudio?.key != last?.key) break
                     }
-                    // The mix itself keeps going from its own last song next time
-                    if (gen == generation) sourceId = null
-                } catch (ex: Exception) {
-                    Timber.w(ex, "Couldn't keep the music going")
                 } finally {
-                    extending = false
+                    if (extendingFor == gen) extendingFor = -1
                 }
             }
+        }
+
+        private suspend fun addMoreLike(
+            from: UUID,
+            last: AudioItem?,
+            gen: Int,
+        ) {
+            val queued = state.value.queuedIds
+            val items =
+                api.instantMixApi
+                    .getInstantMixFromItem(
+                        userId = serverRepository.currentUser?.id,
+                        itemId = from,
+                        limit = 60,
+                        fields = SongListFields,
+                    ).content.items
+                    .map { BaseItem(it, false) }
+                    .filter { it.id !in queued }
+                    .let { withoutDisliked(it) }
+                    .take(40)
+            if (items.isNotEmpty()) {
+                val ac3 = preferAc3Surround()
+                val mediaItems = items.filter { it.type == BaseItemKind.AUDIO }.map { convert(it, ac3) }
+                if (gen != generation) return
+                onMain {
+                    if (gen == generation) {
+                        // The last song can be over by now when the connection was out: go straight on to the mix
+                        val ended = player.playbackState == Player.STATE_ENDED && player.playWhenReady
+                        player.addMediaItems(mediaItems)
+                        if (ended) player.seekToNextMediaItem()
+                    }
+                }
+                if (gen != generation) return
+                updateQueueSize()
+                _state.update { it.copy(thenTitle = "More like ${last?.title ?: "this"}") }
+            }
+            // The mix itself keeps going from its own last song next time
+            if (gen == generation) sourceId = null
         }
 
         /**
@@ -1214,6 +1246,10 @@ fun rememberQueue(
 
 /** Skip learning: a skip before this far into a song counts */
 private const val SKIP_LEARN_MS = 30_000L
+
+/** Fetching more songs when the last one starts: this many tries, this far apart */
+private const val KEEP_GOING_TRIES = 6
+private const val KEEP_GOING_WAIT_MS = 10_000L
 
 @dagger.hilt.EntryPoint
 @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
