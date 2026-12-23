@@ -79,7 +79,7 @@ class ProfilePictureSync
             if (saved != null) {
                 val index = saved.toIntOrNull()?.takeIf { it in BenflixAvatars.indices }
                 if (AvatarChoices.get(user.id) != index) setHere(user.id, index)
-                // When the pictures change (3D sea friends, Ben 2026-12-23), Tower swaps the copy on their Jellyfin
+                // When the pictures change (new sea friends, Ben 2026-12-23), Tower swaps the copy on their Jellyfin
                 // account (server/benflix_seafriends.py). It only touches Glowfin's own old drawings, so a photo
                 // someone put there in the browser stays; sending it again from here would have replaced it.
             } else {

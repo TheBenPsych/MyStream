@@ -33,7 +33,7 @@ val SeaColours: List<Pair<Color, Color>> =
 /** Kids always get the rainbow */
 const val SEA_KIDS = -1
 
-private val KidsWater = Color(0xFF6A2BB0)
+private val KidsWater = Color(0xFF7CC4F5)
 
 /**
  * A sea friend in [colour] (a [SeaColours] index, or [SEA_KIDS]), always round. The picture is read in the background

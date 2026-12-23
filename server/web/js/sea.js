@@ -1,7 +1,8 @@
 /* Glowfin web: the sea friends, the same 8 animals and 8 colours as the TV and phone app. Ben's pick 2026-12-23:
-   made in 3D, close up, with real skin and a reef far behind (it replaces the white drawings from Dec 3; Tower swaps
-   the ones saved on people's accounts, benflix_seafriends.py). The pictures are web/img/sea/<animal>_<colour>.jpg,
-   with the colours in the app's order. B.seaPic(animal, colour) gives one as an <img>; colour -1 is the Kids rainbow.
+   cute 3D portraits with big eyes and a smile, on a plain backdrop in their own colour (never lifelike, Ben found
+   those creepy; Tower swaps the old ones saved on people's accounts, benflix_seafriends.py). The pictures are
+   web/img/sea/<animal>_<colour>.jpg, with the colours in the app's order. B.seaPic(animal, colour) gives one as an
+   <img>; colour -1 is the Kids rainbow.
    Everything sits in one closure: the web scripts share one scope. */
 (() => {
   // The picker's colours, in the browser's own order, and the number each one has in the app
@@ -14,5 +15,5 @@
   B.SEA_LABEL = { fish: "Fish", whale: "Whale", octopus: "Octopus", jelly: "Jellyfish", turtle: "Turtle", crab: "Crab", puffer: "Puffer", star: "Starfish" };
   B.SEA_COLOURS = COL;
   B.seaSrc = (animal, colour) => `web/img/sea/${colour === -1 ? "kids" : `${KEYS[wrap(animal)]}_${APP[wrap(colour)]}`}.jpg`;
-  B.seaPic = (animal, colour) => `<img class="sea" src="${B.seaSrc(animal, colour)}" alt="" draggable="false" style="background-color:${colour === -1 ? "#6a2bb0" : COL[wrap(colour)][0]}">`;
+  B.seaPic = (animal, colour) => `<img class="sea" src="${B.seaSrc(animal, colour)}" alt="" draggable="false" style="background-color:${colour === -1 ? "#7cc4f5" : COL[wrap(colour)][0]}">`;
 })();

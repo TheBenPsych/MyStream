@@ -4,9 +4,10 @@ import androidx.annotation.DrawableRes
 import com.github.damontecres.wholphin.R
 
 /**
- * The 8 Glowfin sea friends (Ben's pick 2026-12-23): made in 3D, close up, with real skin and eyes and a reef far
- * behind. Each has one finished picture per colour, in the order of [SeaColours]. The pictures are square and shown
- * in a circle. In picture order (a saved picture number 0 to 7 is one of these).
+ * The 8 Glowfin sea friends (Ben's pick 2026-12-23): cute 3D portraits with big eyes and a smile, on a plain backdrop
+ * in their own colour (never lifelike, Ben found those creepy). Each has one finished picture per colour, in the order
+ * of [SeaColours]. The pictures are square and shown in a circle. In picture order (a saved picture number 0 to 7 is
+ * one of these).
  */
 enum class SeaFriend(
     val title: String,
