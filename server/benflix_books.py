@@ -4214,7 +4214,16 @@ def _manga_keep(aid, mal, page):
         _quiet.noted("books:_manga_keep", _qe)
 
 
+# Why Harbor has nothing yet ("why" in its asks-done.json): the ask goes on, and says so.
+MANGA_WAITS = {
+    "empty": "No chapters are out yet, still checking",
+    "silent": "The manga sites aren't answering, trying again",
+}
+
+
 def _manga_ask_words(a):
+    if a["state"] in ("sent", "getting") and a.get("why") in MANGA_WAITS:
+        return MANGA_WAITS[a["why"]]
     return {
         "waiting": "Asked · waiting for Ben",
         "sent": "Getting it",
@@ -4357,6 +4366,10 @@ def manga_check():
                 changed = True
             elif d.get("state") == "notfound" or (d.get("state") == "trouble" and (d.get("tries") or 0) >= 3):
                 a.update(state="cant", note=d.get("note") or "")
+                changed = True
+            why = d.get("why") if d.get("state") == "trouble" else None
+            if a.get("why") != why:
+                a["why"] = why
                 changed = True
     if changed:
         _save_state()
