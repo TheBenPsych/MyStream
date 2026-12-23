@@ -50,6 +50,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.ui.Cards
@@ -387,6 +389,19 @@ fun AvatarPickerDialog(
     val starter = benflixAvatarFor(userId, name)
     var preview by remember { mutableStateOf(current ?: BenflixAvatars.indexOf(starter).coerceAtLeast(0)) }
     val colour = seaColourIndex(userId, BenflixAvatars.getOrElse(preview) { BenflixAvatars[0] })
+    // All 8 in this colour are read ahead at the big preview's size, so moving the remote never shows an empty circle
+    val previewPx = with(androidx.compose.ui.platform.LocalDensity.current) { 150.dp.roundToPx() }
+    LaunchedEffect(colour) {
+        SeaFriend.entries.forEach { friend ->
+            context.imageLoader.enqueue(
+                ImageRequest
+                    .Builder(context)
+                    .data(friend.picture(colour))
+                    .size(previewPx)
+                    .build(),
+            )
+        }
+    }
     // Calm redesign batch 3 (L7): no glow; the picture or colour the remote is on gets the thin white ring with a
     // black gap, the one you have now a thin grey ring, and the colours are plain dots
     val calm = GlowfinTheme.calm
@@ -875,7 +890,7 @@ fun avatarBackgroundFor(
 ): Color = SeaColours[seaColourIndex(id, res)].first
 
 /**
- * A Glowfin profile picture: one of the Storybook sea friends ([SeaFriend]) in the colour [background]
+ * A Glowfin profile picture: one of the sea friends ([SeaFriend]) in the colour [background]
  * stands for (from [avatarBackgroundFor]). Kids always get the rainbow starfish. Clip [modifier] to a circle.
  */
 @Composable

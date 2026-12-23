@@ -2053,7 +2053,7 @@ html.kids, html.kids body, html.kids h1, html.kids h2, html.kids h3 { font-famil
 .pickt:hover, .pickt:focus-visible { box-shadow: var(--glowring); }
 /* Who's watching: sea friends, and the same glow on the one you're on */
 .pic.sea { background: none; }
-.pic.sea svg.sea { width: 100%; height: 100%; display: block; }
+img.sea { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; }
 .who .person:hover .pic, .who .person:focus-visible .pic { box-shadow: 0 0 0 4px var(--tray), 0 0 0 7px var(--aqua), 0 0 30px 6px rgba(var(--violetrgb), .55); }
 /* Calm menu icons (batch 3b G4): line drawings, the filled twin on the page you're on */
 svg.gi .gs { display: none; }
@@ -2086,10 +2086,11 @@ svg.gi .gfill { fill: currentColor; stroke-width: .6; }
 .bt.on { color: var(--ink); font-weight: 600; }
 .bt.on i { background: var(--glow); color: #fff; }
 
+/* Settings > You: your picture now */
+.pic.setpic { width: 96px; height: 96px; font-size: var(--fs-6); }
 /* Settings > You: pick your sea friend */
 .seapick { display: grid; grid-template-columns: repeat(4, 72px); gap: 14px; }
 .seabtn { width: 72px; height: 72px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.seabtn svg { width: 100%; height: 100%; display: block; border-radius: 50%; }
 .seabtn:hover, .seabtn:focus-visible { outline: none; box-shadow: var(--glowring); }
 .seadots { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .seadot { width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer; }
@@ -2309,7 +2310,6 @@ html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px)
 .rqt10 .poster .cap { display: block; }
 .rqwho { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--aqua); font-size: var(--fs-2); font-weight: 700; }
 .rqwho .pic.rqface { width: 26px; height: 26px; flex: none; border-radius: 50%; overflow: hidden; }
-.rqwho .pic.rqface svg { display: block; width: 100%; height: 100%; }
 /* Manage (Ben, 2026-11-21): five count boxes, person and kind filters, slim rows with the buttons that fit each row */
 .mg-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 2px 0 14px; }
 .mg-tile { text-align: left; background: var(--pg2); border: 2px solid transparent; border-radius: var(--r-p); padding: 12px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--ink); }
@@ -2330,7 +2330,6 @@ html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px)
 .mg-bar .sp, .mg-bulk .sp { flex: 1; }
 .mg-face { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 4px 13px 4px 4px; font-weight: 600; font-size: var(--fs-2); color: var(--ink2); background: none; white-space: nowrap; cursor: pointer; }
 .mg-face .pic { width: 26px; height: 26px; }
-.mg-face .pic svg, .mg-meta .pic svg { width: 100%; height: 100%; display: block; }
 .mg-face i { font-style: normal; color: var(--ink3); font-weight: 700; }
 .mg-face.on { background: var(--ink); border-color: var(--ink); color: var(--dark); }
 .mg-face.on i { color: #444; }

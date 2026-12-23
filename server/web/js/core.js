@@ -270,14 +270,36 @@ B.picOf = (p, size) => {
 };
 B.picHtml = (p, cls, size) => {
   const { url, color } = B.picOf(p, size);
-  if (url) return `<span class="pic ${cls || ""}" style="background-color:${color};background-image:url('${url}')"></span>`;
+  const at = p.id ? ` data-pic="${esc(p.id)}" data-size="${size || 200}"` : "";
+  if (url) return `<span class="pic ${cls || ""}"${at} style="background-color:${color};background-image:url('${url}')"></span>`;
   // Glowfin: no picture yet = one of the sea friends (js/sea.js), always the same one for the same name
   if (B.seaPic) {
     const n = Array.from(String(p.name || "?")).reduce((a, c) => a + c.charCodeAt(0), 0);
-    return `<span class="pic sea ${cls || ""}">${B.seaPic(n, p.kids ? -1 : n)}</span>`;
+    return `<span class="pic sea ${cls || ""}"${at}>${B.seaPic(n, p.kids ? -1 : n)}</span>`;
   }
   return `<span class="pic ${cls || ""}" style="background-color:${color}">${esc(B.initials(p.name))}</span>`;
 };
+// A picture changed somewhere else (picked on a TV, or swapped for the new sea friends by Tower, Ben 2026-12-23): this
+// browser only knew the one from the day of signing in. Asks for each person's picture now and puts a new one in place.
+B.freshPics = (people) => Promise.all(people.filter((p) => !p.expired).map(async (p) => {
+  try {
+    const r = await fetch(`api/web/jf/Users/${enc(p.id)}`, { headers: { Accept: "application/json", "X-Benflix-Token": p.token, "X-Benflix-Device": p.device || "" } });
+    if (!r.ok) return;
+    const image = (await r.json()).PrimaryImageTag || null;
+    if (image === (p.image || null)) return;
+    B.saveProfiles(B.profiles().map((x) => (x.id === p.id ? Object.assign(x, { image }) : x)));
+    if (B.me && B.me.id === p.id) B.me.image = image;
+    const t = document.createElement("template");
+    document.querySelectorAll(`.pic[data-pic="${CSS.escape(p.id)}"]`).forEach((el) => {
+      t.innerHTML = B.picHtml(Object.assign({}, p, { image }), "", +el.dataset.size);
+      const n = t.content.firstElementChild;
+      el.classList.toggle("sea", n.classList.contains("sea"));
+      el.style.backgroundImage = n.style.backgroundImage;
+      el.style.backgroundColor = n.style.backgroundColor;
+      el.replaceChildren(...n.childNodes);
+    });
+  } catch (e) { /* Tower is away: the picture it had stays */ }
+}));
 
 // ---------- talking to the helper ----------
 // ---------- Ben's "Request for" (2026-11-16): ask for something in someone else's name ----------

@@ -57,6 +57,7 @@ B.route(/^\/who$/, async () => {
     open();
   };
   $("#addSomeone").onclick = () => B.go("#/signin");
+  B.freshPics(list);
 });
 
 // ---------- leaving Kids ----------
@@ -723,6 +724,7 @@ B.start = async () => {
   const picked = sessionStorage.getItem("benflix.picked");
   if (picked && B.profiles().some((p) => p.id === picked && !p.expired)) {
     B.pick(picked);
+    B.freshPics([B.me]);
     return B.render();
   }
   if (!location.hash || location.hash === "#/" || location.hash === "#/who") {
