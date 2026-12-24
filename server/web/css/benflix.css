@@ -5105,6 +5105,7 @@ html:not(.kids) body.nav-on:not(.nav-kids) { --nrail: 72px; --nopen: 184px; }
 html:not(.kids) body.nav-on.nav-names:not(.nav-kids) { --nrail: 184px; }
 html:not(.kids) .brail { gap: 2px; padding: 18px 10px 12px; }
 html:not(.kids):not(.th-glass) .brail::before, html:not(.kids):not(.th-glass) .brail.always::before { width: calc(var(--nrail) + 12px); background: linear-gradient(90deg, var(--tray) 0%, rgba(var(--trayrgb), .94) 78%, rgba(var(--trayrgb), 0) 100%); }
+html:not(.kids):not(.th-glass) body:not(.nav-names) .brail::before { width: var(--nrail); }
 html:not(.kids):not(.th-glass) body:not(.nav-names) .brail:is(:focus-within, :hover:not(.tucked))::before { width: var(--nopen); background: var(--tray); box-shadow: 12px 0 30px rgba(0,0,0,.55); }
 html:not(.kids) body:not(.nav-names) .brail:not(:focus-within):is(.tucked, :not(:hover)) :is(.rl-t, .lw) { display: none; }
 html:not(.kids) .rl-t, html:not(.kids) .brail::before { transition: none; }

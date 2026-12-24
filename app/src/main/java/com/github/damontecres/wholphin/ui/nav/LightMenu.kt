@@ -259,7 +259,7 @@ fun LightMenu(
                     if (glass) {
                         drawGlass()
                     } else if (!names || namesStay) {
-                        drawGround()
+                        drawGround(names)
                     }
                 },
         ) {
@@ -689,9 +689,10 @@ private fun SectionDoor(
  * The menu's own ground. The pages that still have a picture reaching the screen's left edge melt into it, so the
  * names are always on plain ground; it ends right where the page's own words start.
  */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGround() {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGround(names: Boolean) {
     val ink = Glowfin.Ink
-    val end = size.width + GROUND_MELT.toPx()
+    // Icons only: it stops at the menu's edge, since a lit word at the top of the page starts right there
+    val end = size.width + if (names) GROUND_MELT.toPx() else 0f
     drawRect(
         brush =
             Brush.horizontalGradient(
