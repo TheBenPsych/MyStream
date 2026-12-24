@@ -221,6 +221,7 @@ internal fun PlaybackViewModel.benflixStartChecks(
     bufferingSince = 0L
     AutoProblems.nowPlaying = item.name ?: ""
     SoundPath.newVideo()
+    PicturePath.newVideo()
     startPositionMs = positionMs.coerceAtLeast(0L)
     bufferTimes.clear()
     // Glowfin (Ben 2026-12-08): an update was still going in behind the video. Android readies the new code on
@@ -500,6 +501,12 @@ internal fun PlaybackViewModel.trackBuffering(playbackState: Int) {
     if (playbackState == Player.STATE_BUFFERING) {
         if (bufferingSince == 0L) bufferingSince = now
     } else {
+        // For problem reports: the video ran out and stopped to load (a start or a skip always loads, so not those)
+        if (playbackState == Player.STATE_READY && firstReadyAt != 0L && bufferingSince != 0L &&
+            bufferingSince - lastSeekAt >= SEEK_GRACE_MS
+        ) {
+            PicturePath.stoppedToLoad(now - bufferingSince)
+        }
         bufferingSince = 0L
     }
     if (playbackState == Player.STATE_READY && firstReadyAt == 0L) {

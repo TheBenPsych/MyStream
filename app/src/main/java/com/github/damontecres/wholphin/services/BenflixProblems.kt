@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.hilt.IoCoroutineScope
 import com.github.damontecres.wholphin.ui.detail.DebugViewModel.Companion.getLogCatLines
+import com.github.damontecres.wholphin.ui.playback.PicturePath
 import com.github.damontecres.wholphin.ui.playback.PictureWatchdog
 import com.github.damontecres.wholphin.ui.playback.SoundPath
 import com.github.damontecres.wholphin.ui.playback.SoundWatchdog
@@ -104,7 +105,7 @@ class BenflixProblems
                 val log = lines.takeLast(LOG_LINES).joinToString("\n") { it.text }
                 val header = serverReportService.buildLogHeader("Glowfin problem report: $problem - $title")
                 api.clientLogApi.logFile(
-                    "$header\nuser=${user.name}\nitem=$itemId\nsoundCheck=${SoundWatchdog.lastReport}\nsoundPath=${SoundPath.report()}\npictureCheck=${PictureWatchdog.lastReport}\n\n$log",
+                    "$header\nuser=${user.name}\nitem=$itemId\nsoundCheck=${SoundWatchdog.lastReport}\nsoundPath=${SoundPath.report()}\npicturePath=${PicturePath.report()}\npictureCheck=${PictureWatchdog.lastReport}\n\n$log",
                 )
             } catch (ex: CancellationException) {
                 throw ex
