@@ -176,7 +176,7 @@
       // Speed check (Ben 2026-11-24): the page slides right while the menu is open. A plain class on <body>, set
       // here, instead of a CSS :has(:hover) rule that made the browser re-check the whole page on every mouse move.
       const pushed = () => {
-        const open = !rail.hidden && !rail.classList.contains("always") && !rail.classList.contains("tucked")
+        const open = !isLight() && !rail.hidden && !rail.classList.contains("always") && !rail.classList.contains("tucked")
           && (rail.matches(":hover") || rail.contains(document.activeElement));
         document.body.classList.toggle("rail-push", open);
       };
@@ -186,6 +186,11 @@
       const rest = (e) => {
         const x = isLight() && !rail.hidden && e.target.closest(".rl-i");
         const key = x && !x.classList.contains("on") ? x.dataset.door || x.dataset.k : "";
+        // The menu stays small under the mouse after a pick, until you point at another place
+        if (rail.classList.contains("tucked")) {
+          if (!key || key === "now" || key === picked) return;
+          rail.classList.remove("tucked");
+        }
         B.sectionDoor(key, key ? $(".rl-t", x).textContent : "");
       };
       rail.addEventListener("focusin", rest);
@@ -205,6 +210,7 @@
     rail.hidden = false;
     rail.classList.toggle("kids", !!B.me.kids);
     rail.classList.toggle("always", alwaysOpen());
+    document.body.classList.toggle("nav-names", alwaysOpen());
     const html = railHtml();
     if (rail.dataset.html !== html) {
       const had = document.activeElement && rail.contains(document.activeElement) ? (document.activeElement.dataset.door || document.activeElement.dataset.k) : null;
@@ -215,8 +221,9 @@
     paintBar();
   };
   // Wide touch screens (a tablet on its side, F3) keep the rail open with names: there's nothing to point with
-  // Light Trails (Ben 2026-12-23): every name always shows, for everyone but Kids
-  const alwaysOpen = () => !narrow() && (isLight() || B.touchScreen());
+  // Everywhere else the menu is icons only and its names come up over the page's edge when you go into it (Ben
+  // 2026-12-24); Settings > Look > Side menu names keeps them showing
+  const alwaysOpen = () => !narrow() && (B.touchScreen() || (isLight() && !!B.webSettings().menuNames));
 
   // Ben 2026-11-18: picking a page from the menu tucks the menu away for good and lands on the first card of
   // the page's first row (it used to stay open, or open itself again, while the new page loaded)
@@ -238,7 +245,9 @@
     setTimeout(tryIt, 60);
   };
   // Picking a spot with the mouse: the pointer is still over the menu, so keep it tucked until the pointer leaves
-  const tuck = () => {
+  let picked = "";
+  const tuck = (key) => {
+    picked = key || "";
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (!rail || rail.classList.contains("always")) return;
     rail.classList.add("tucked");
@@ -248,7 +257,7 @@
     const d = e.target.closest("[data-door]");
     // Glowfin (ui-7) + Ben 2026-11-18: every page has its places as tabs along its top, so it opens straight away
     // (Live TV, Music, Games and Books no longer slide out a second menu)
-    if (d) { e.preventDefault(); closePanel(); B.go("#/" + d.dataset.door); landOnPage(e.detail === 0); return; }
+    if (d) { e.preventDefault(); closePanel(); if (e.detail > 0) tuck(d.dataset.door); B.go("#/" + d.dataset.door); landOnPage(e.detail === 0); return; }
     const k = e.target.closest("[data-k]");
     if (!k) return;
     if (k.dataset.k === "now") {
@@ -264,11 +273,12 @@
       // with the mouse too. The menu stays tucked until the pointer leaves it.
       e.preventDefault();
       closePanel();
-      tuck();
+      tuck("me");
       B.openMenu(true);
       return;
     }
     closePanel();
+    if (e.detail > 0) tuck(k.dataset.k);
     landOnPage(e.detail === 0 && k.dataset.k !== "search");
   };
 

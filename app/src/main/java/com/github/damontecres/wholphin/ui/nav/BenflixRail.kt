@@ -256,6 +256,8 @@ class RailModel(
     val big: Boolean,
     /** Wide touch screens: no remote to open it, so it stays open with names */
     val alwaysOpen: Boolean,
+    /** Settings > Look > Side menu names: this person wants every name showing, not only the icons */
+    val namesAlways: Boolean = false,
     /** The profile panel's lines; null = the picture goes straight to Who's watching (Kids) */
     val profileItems: List<ProfileMenuItem>?,
     val minutesWatched: Long?,

@@ -328,6 +328,8 @@ message BenflixPreferences {
   bool music_fade_on = 40;
   // Glass theme upgrade (Ben 2026-12-12, D5): what colour sits behind the glass. 47 to stay clear of other builds
   GlassColour glass_colour = 47;
+  // Side menu on a TV: icons only (Ben 2026-12-24) unless this is set, then every name always shows
+  bool menu_names_always = 48;
 }
 
 // Glass theme (D5): the colour behind the glass pages. Picture follows the title you're on; Deep sea is one fixed

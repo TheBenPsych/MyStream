@@ -963,10 +963,12 @@ fun NavDrawer(
     // The header's own height: 18 above, 6 below, and the row itself
     val barHeight = 24.dp + TopNavBarHeight * (if (easy) 1.2f else 1f)
     val alwaysOpen = !isTv
-    // Light Trails (Ben 2026-12-23): everyone but Kids has the slim menu that always shows its names
+    // Light Trails: everyone but Kids has the slim menu. Icons only on a TV (Ben 2026-12-24), names over the page's
+    // edge while the remote is in it; names all the time on a wide touch screen, or when picked in Settings > Look
+    val namesAlways = preferences.appPreferences.benflixPreferences.menuNamesAlways
     val railWidth =
         when {
-            !kids -> LightMenuWidth
+            !kids -> if (alwaysOpen || namesAlways) LightMenuWidth else LightMenuIconsWidth
             alwaysOpen -> railOpenWidth(easy)
             else -> railTuckedWidth(easy)
         }
@@ -1019,6 +1021,7 @@ fun NavDrawer(
             userImageUrl = userImageUrl,
             big = easy,
             alwaysOpen = alwaysOpen,
+            namesAlways = namesAlways,
             profileItems = profileItems,
             minutesWatched = minutes,
             onHome = { nav.goToHome() },

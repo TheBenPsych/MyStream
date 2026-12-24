@@ -511,8 +511,8 @@ def focus_sweep(name, max_moves=60):
 
 
 def tv_in_menu(root):
-    """TV: the remote is in the side menu. Its names always show (Light Trails), so what counts is the focus:
-    the lit thing sits inside the menu's own strip at the left (132 of 960)."""
+    """TV: the remote is in the side menu. Its names show while the remote is in it (or always, when picked in
+    Settings), so what counts is the focus: the lit thing sits inside the open menu's strip at the left (132 of 960)."""
     if root is None or find(root, r"^Search$") is None or find(root, r"^Requests$") is None:
         return False
     f = focused_node(root)

@@ -5097,13 +5097,20 @@ body.title-open.scrolled #page:has(.oppanel) > .top { background: var(--tray); }
 }
 
 /* ---------- Light Trails, part 1 (Ben approved 2026-12-23): the menu ----------
-   A slim menu with every icon and name always showing; it never opens or slides over the page. Aqua: the place you're
-   on, with a short bar at the edge of the screen. White: the line you point at. Kids keeps its own menu. */
-html:not(.kids) body.nav-on:not(.nav-kids) { --nrail: 184px; --nopen: 184px; }
+   A slim menu of icons (Ben 2026-12-24: collapsed is the default). Point at it or go in with the keys and the names
+   are there at once, over the page's edge: nothing slides and the page never moves. body.nav-names = the names always
+   show (picked in Settings, or a wide touch screen). Aqua: the place you're on, with a short bar at the edge of the
+   screen. White: the line you point at. Kids keeps its own menu. */
+html:not(.kids) body.nav-on:not(.nav-kids) { --nrail: 72px; --nopen: 184px; }
+html:not(.kids) body.nav-on.nav-names:not(.nav-kids) { --nrail: 184px; }
 html:not(.kids) .brail { gap: 2px; padding: 18px 10px 12px; }
 html:not(.kids):not(.th-glass) .brail::before, html:not(.kids):not(.th-glass) .brail.always::before { width: calc(var(--nrail) + 12px); background: linear-gradient(90deg, var(--tray) 0%, rgba(var(--trayrgb), .94) 78%, rgba(var(--trayrgb), 0) 100%); }
-html:not(.kids) .rl-logo { height: 40px; padding: 0 8px; margin-bottom: 14px; }
-html:not(.kids) .rl-i, html.calm:not(.kids) .rl-i { height: 42px; padding: 0 12px; gap: 13px; border-radius: var(--r-c); color: var(--ink2); font-size: var(--fs-3); font-weight: 400; }
+html:not(.kids):not(.th-glass) body:not(.nav-names) .brail:is(:focus-within, :hover:not(.tucked))::before { width: var(--nopen); background: var(--tray); box-shadow: 12px 0 30px rgba(0,0,0,.55); }
+html:not(.kids) body:not(.nav-names) .brail:not(:focus-within):is(.tucked, :not(:hover)) :is(.rl-t, .lw) { display: none; }
+html:not(.kids) .rl-t, html:not(.kids) .brail::before { transition: none; }
+html:not(.kids) body:not(.nav-names) .brail { padding-right: 10px; }
+html:not(.kids) .rl-logo { height: 40px; padding: 0 6px; margin-bottom: 14px; }
+html:not(.kids) .rl-i, html.calm:not(.kids) .rl-i { height: 42px; padding: 0 14px; gap: 13px; border-radius: var(--r-c); color: var(--ink2); font-size: var(--fs-3); font-weight: 400; }
 html:not(.kids) .rl-i svg.i, html.calm:not(.kids) .rl-i svg.i { width: 23px; height: 23px; color: inherit; }
 html:not(.kids) .rl-i.on, html:not(.kids) .rl-i.on svg.i, html.calm:not(.kids) .rl-i.on, html.calm:not(.kids) .rl-i.on svg.i { color: var(--aqua); font-weight: 500; }
 html:not(.kids) .rl-i.on:not(:hover):not(:focus-visible), html.calm:not(.kids) .rl-i.on:not(:hover):not(:focus-visible), html.th-glass.calm:not(.kids) .rl-i.on:not(:hover):not(:focus-visible) { background: none; box-shadow: none; }
@@ -5152,7 +5159,7 @@ html.calm:not(.kids):not(.th-glass) .ptabs a.on:focus-visible { color: #000; }
    One step (--u) is one step of the TV's picture, so Home keeps the TV's proportions on any window. The picture is
    one finished picture cut on the logo's curve, and the five lines along its edge are another: nothing is blurred. */
 @media (min-width: 761px) {
-  html:not(.kids):not(.touch) .ghome { --u: min(calc((100vw - var(--nopen)) / 828), calc(100vh / 500)); }
+  html:not(.kids):not(.touch) .ghome { --u: min(calc((100vw - var(--nrail)) / 828), calc(100vh / 500)); }
   html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] { --opsay: min(620px, calc(var(--u) * 372)); position: relative; height: calc(var(--u) * 292 - 118px); min-height: 212px; margin-top: 0; padding-top: calc(var(--u) * 6); overflow: visible; }
   html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art, html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art.tall {
     inset: calc(var(--u) * 46) 0 auto auto; width: calc(var(--u) * 596); height: calc(var(--u) * 241); background-size: cover; background-position: center top; -webkit-mask-image: none; mask-image: none;

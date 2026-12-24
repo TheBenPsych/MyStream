@@ -205,6 +205,7 @@ fun PreferencesContent(
         (isTv || pref != AppPreference.ScreensaverSettings) &&
             (!isTv || pref != AppPreference.MobileDataQualityPref) &&
             (!isTv || pref != AppPreference.HapticsPref) &&
+            (isTv || pref != AppPreference.MenuNamesPref) &&
             (!isTv || pref != AppPreference.PhoneAlertsPref) &&
             (isAdmin || pref != AppPreference.ServerPage) &&
             (isAdmin || pref != AppPreference.OmdbKey)

@@ -93,8 +93,11 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import kotlinx.coroutines.delay
 
-/** How wide the Light Trails menu is. Every page starts right of it. */
+/** How wide the Light Trails menu is with its names showing */
 val LightMenuWidth: Dp = 132.dp
+
+/** And with its icons only. Every page starts right of this, or of [LightMenuWidth] when the names always show. */
+val LightMenuIconsWidth: Dp = 60.dp
 
 /** One place in the menu */
 private class MenuSpot(
@@ -113,9 +116,10 @@ private class MenuSpot(
 )
 
 /**
- * Light Trails (Ben approved 2026-12-23, part 1): the side menu for everyone but Kids. One slim column where every
- * place always shows its icon AND its name. It never opens, slides, grows or covers the page, so nothing has to be
- * drawn again when the remote goes in or out of it.
+ * Light Trails (Ben approved 2026-12-23, part 1): the side menu for everyone but Kids. A slim column of icons (Ben
+ * 2026-12-24: collapsed is the default on TV). Go into it and the names are there at once, over the page's edge:
+ * nothing slides or fades, the icons stay where they are and the page never moves, so a weak TV has next to nothing
+ * to draw. Settings > Look > Side menu names keeps the names showing all the time.
  *
  * Gray outline = a place, solid aqua with a bar at the screen's edge = the page you're on, white line = the remote.
  * Stop for a third of a second on another place and its section picture shows where the page is ([SectionDoor]); keep
@@ -139,6 +143,9 @@ fun LightMenu(
     // a moment too; then nothing lights up and the focus is handed to the page as soon as it can take it.
     var opened by remember { mutableStateOf(false) }
     val quiet = menuFocused && !opened && !model.alwaysOpen
+    val namesStay = model.alwaysOpen || model.namesAlways
+    val open = opened && menuFocused
+    val names = namesStay || open
     var handoffs by remember { mutableIntStateOf(0) }
     var lit by remember { mutableStateOf<String?>(null) }
     val focus = remember { HashMap<String, FocusRequester>() }
@@ -238,7 +245,7 @@ fun LightMenu(
     Box(modifier.fillMaxSize()) {
         if (!model.alwaysOpen) {
             SectionDoor(
-                spot = spots.firstOrNull { it.key == lit }.takeIf { opened && menuFocused },
+                spot = spots.firstOrNull { it.key == lit }.takeIf { open },
                 modifier = Modifier.fillMaxSize().padding(start = LightMenuWidth),
             )
         }
@@ -246,8 +253,15 @@ fun LightMenu(
         BoxWithConstraints(
             Modifier
                 .fillMaxHeight()
-                .width(LightMenuWidth)
-                .drawBehind { if (glass) drawGlass() else drawGround() },
+                .width(if (names) LightMenuWidth else LightMenuIconsWidth)
+                .drawBehind {
+                    if (names && !namesStay) drawOverPage()
+                    if (glass) {
+                        drawGlass()
+                    } else if (!names || namesStay) {
+                        drawGround()
+                    }
+                },
         ) {
             // Every place fits on a TV without scrolling, also while a song plays and an update is ready; a phone
             // turned sideways is shorter and scrolls
@@ -333,6 +347,7 @@ fun LightMenu(
                     MenuLine(
                         spot = spot,
                         height = line,
+                        names = names,
                         quiet = quiet,
                         onLit = { lit = spot.key },
                         modifier = Modifier.focusRequester(focus.getValue(spot.key)),
@@ -507,11 +522,12 @@ private fun playingSpot(
     }
 }
 
-/** One line: the icon and the name. Its size never changes, only its colours. */
+/** One line: the icon, and the name while the names show. The icon never moves. */
 @Composable
 private fun MenuLine(
     spot: MenuSpot,
     height: Dp,
+    names: Boolean,
     quiet: Boolean,
     onLit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -564,13 +580,15 @@ private fun MenuLine(
                 } else {
                     spot.lead?.invoke()
                 }
-                Text(
-                    text = spot.label,
-                    fontSize = BenflixType.menu,
-                    fontWeight = if (focused || spot.on) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (names) {
+                    Text(
+                        text = spot.label,
+                        fontSize = BenflixType.menu,
+                        fontWeight = if (focused || spot.on) FontWeight.Medium else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             if (spot.count > 0) {
                 Text(
@@ -687,6 +705,24 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGround() {
     )
 }
 
+/** The open menu's names stand over the page: plain ground, and a soft shade where it ends */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOverPage() {
+    val ink = Glowfin.Ink
+    val shade = OVER_SHADE.toPx()
+    drawRect(ink)
+    drawRect(
+        brush =
+            Brush.horizontalGradient(
+                0f to ink.copy(alpha = .7f),
+                1f to ink.copy(alpha = 0f),
+                startX = size.width,
+                endX = size.width + shade,
+            ),
+        topLeft = Offset(size.width, 0f),
+        size = Size(shade, size.height),
+    )
+}
+
 /** Glass: the menu floats in the same painted glass pill as before, never a live blur */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlass() {
     val at = Offset(GLASS_GAP.toPx(), GLASS_GAP.toPx())
@@ -727,6 +763,7 @@ private const val MOST_SHOWN = 99
 
 private val GROUND_MELT = 10.dp
 private const val GROUND_SOLID = .62f
+private val OVER_SHADE = 24.dp
 private val GLASS_GAP = 4.dp
 private val GLASS_CORNER = 24.dp
 
