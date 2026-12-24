@@ -1051,6 +1051,19 @@ sealed interface AppPreference<Pref, T> {
         val GLASS_COLOUR_ORDER =
             listOf(GlassColour.GLASS_COLOUR_PICTURE, GlassColour.GLASS_COLOUR_DEEP_SEA, GlassColour.GLASS_COLOUR_OFF)
 
+        /** Ben 2026-12-24: the side menu shows only its icons until you go into it; this keeps every name showing */
+        val MenuNamesPref =
+            AppSwitchPreference<AppPreferences>(
+                title = R.string.glowfin_menu_names,
+                defaultValue = false,
+                getter = { it.benflixPreferences.menuNamesAlways },
+                setter = { prefs, value ->
+                    prefs.updateBenflixPreferences { menuNamesAlways = value }
+                },
+                summaryOn = R.string.glowfin_menu_names_on,
+                summaryOff = R.string.glowfin_menu_names_off,
+            )
+
         /** Glowfin (ui-7): Settings > Look > Home rows, switch rows of Home, Movies, Shows and Anime on or off and reorder them */
         val HomeRowsPref =
             AppClickablePreference<AppPreferences>(
@@ -1417,6 +1430,7 @@ val basicPreferences =
                 listOf(
                     AppPreference.ThemePref,
                     AppPreference.GlassColourPref,
+                    AppPreference.MenuNamesPref,
                     AppPreference.HomeRowsPref,
                     AppPreference.RememberSelectedTab,
                     AppPreference.ScreensaverSettings,

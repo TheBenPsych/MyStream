@@ -54,6 +54,9 @@
     <string name="benflix_mobile_data_quality">Quality on mobile data</string>
     <string name="benflix_mobile_data_quality_summary">Used when the phone is not on Wi-Fi</string>
     <!-- Glass theme upgrade (Ben 2026-12-12, D5) -->
+    <string name="glowfin_menu_names">Side menu names</string>
+    <string name="glowfin_menu_names_on">Every name always shows</string>
+    <string name="glowfin_menu_names_off">Icons only, and the names show when you go into the menu</string>
     <string name="glowfin_glass_colour">Glass colour</string>
     <string-array name="glowfin_glass_colour_options">
         <item>From the picture</item>

@@ -211,6 +211,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     theme: () => setRow("Theme", "The colours of Glowfin.", valBtn("theme", (B.THEMES.find((t) => t.value === B.theme()) || B.THEMES[0]).label)),
     // Glass theme upgrade (Ben 2026-12-12, D5): what shows behind the glass (only on the Glass theme)
     glass: () => (B.theme() === "glass" ? setRow("Glass colour", "What shows behind the glass in this browser.", valBtn("glasscolour", (B.GLASS_COLOURS.find((t) => t.value === B.glassColour()) || B.GLASS_COLOURS[0]).label)) : ""),
+    menuNames: () => (B.touchScreen() ? "" : setRow("Side menu names", "Off shows only the icons, and the names when you go into the menu.", valBtn("menuNames", ws.menuNames ? "On" : "Off"))),
     textSize: () => setRow("Text size", "Makes everything in Glowfin bigger or smaller.", `<div class="stepper"><button data-step="-10"${size <= 80 ? " disabled" : ""}>−</button><span>${size}%</span><button data-step="10"${size >= 150 ? " disabled" : ""}>+</button></div>`),
   };
   const page = $(".setone");
@@ -224,6 +225,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     if (k === "autoskip") keep("autoskip", !ws.autoskip);
     if (k === "musicBars") keep("musicBarsOff", !ws.musicBarsOff);
     if (k === "musicFade") keep("musicFadeOn", !ws.musicFadeOn);
+    if (k === "menuNames") keep("menuNames", !ws.menuNames);
     if (k === "quality") pickFrom(b, opts(qualities), ws.quality || "auto", (v) => keep("quality", v));
     if (k === "theme") pickFrom(b, B.THEMES, B.theme(), (v) => { B.setTheme(v); B.render(); });
     if (k === "glasscolour") pickFrom(b, B.GLASS_COLOURS, B.glassColour(), (v) => { B.setGlassColour(v); B.render(); });
@@ -290,7 +292,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     // Full check 9F (Ben 2026-12-21): the page said everything here follows you, but the last two are kept in this browser
     if (g.id === "watching") sp.innerHTML = setHead("Follows you on every TV, phone and browser") + ROW.subMode() + ROW.subLang() + ROW.audioLang() + setHead("Only in this browser") + ROW.autoplay() + ROW.autoskip();
     if (g.id === "picture") sp.innerHTML = ROW.quality() + ROW.musicBars() + ROW.musicFade();
-    if (g.id === "look") sp.innerHTML = setHead("Follows you on every TV, phone and browser") + ROW.theme() + setHead("Only in this browser") + ROW.glass() + ROW.textSize();
+    if (g.id === "look") sp.innerHTML = setHead("Follows you on every TV, phone and browser") + ROW.theme() + setHead("Only in this browser") + ROW.glass() + ROW.menuNames() + ROW.textSize();
     if (g.id === "family") {
       sp.innerHTML = setRow("People and their limits", "Add people, set screens, libraries and passwords.", `<a class="valbtn" href="#/server/people/people">Open</a>`)
         + setRow("What Kids watched", "On the Server page, under Watching.", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
