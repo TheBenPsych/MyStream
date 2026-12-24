@@ -1,7 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
 import android.os.SystemClock
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -38,27 +37,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.LiteMode
-import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.door.DoorEntry
 import com.github.damontecres.wholphin.ui.door.DoorFrameState
@@ -76,15 +66,14 @@ import com.github.damontecres.wholphin.ui.door.doorFacts
 import com.github.damontecres.wholphin.ui.door.doorTag
 import com.github.damontecres.wholphin.ui.door.doorTimeLeft
 import com.github.damontecres.wholphin.ui.door.entries
-import com.github.damontecres.wholphin.ui.door.titleArtUrl
 import com.github.damontecres.wholphin.ui.formatTime
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
-import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BenflixWeight
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.LocalClock
@@ -100,7 +89,7 @@ import org.jellyfin.sdk.model.extensions.ticks
 
 /**
  * Light Trails, part 1 (Ben approved 2026-12-23): Home on a TV. The words about the cover you're on stand at the top
- * left and its picture at the top right, cut on a curve with the logo's five lines along it. Going down one row turns
+ * left and its picture at the top right, standing on the logo's five lines ([HomePicture]). Going down one row turns
  * it into a page of covers: everything slides up as one sheet, the picture is gone, and one plain line at the top
  * names the cover you're on. Back (or Up) brings the top back.
  *
@@ -225,6 +214,8 @@ internal fun LightHome(
         // Everything is drawn for a page 828 wide (a 960 TV next to the menu) and grows with a bigger one
         val grow = (maxWidth / PAGE_WIDTH).coerceIn(LEAST_GROW, MOST_GROW)
         val top = TOP_ROOM * grow
+        // The words end before the picture begins
+        val words = (maxWidth - (HOME_PICTURE_WIDTH + PICTURE_END).dp * grow - SIDE - WORDS_GAP).coerceAtMost(WORDS_WIDTH)
         val bar = LocalTopBarOverlap.current.coerceAtLeast(BAR_LEAST)
         val density = LocalDensity.current
         val topPx = with(density) { top.toPx() }
@@ -256,7 +247,7 @@ internal fun LightHome(
                 rested = rested,
                 first = firstItem,
                 notes = notes,
-                modifier = Modifier.padding(start = SIDE, top = bar).width(WORDS_WIDTH),
+                modifier = Modifier.padding(start = SIDE, top = bar).width(words),
             )
         }
 
@@ -327,7 +318,7 @@ internal fun LightHome(
                     .fillMaxWidth()
                     .height(bar)
                     .graphicsLayer { alpha = ((slid() / topPx - BAR_FROM) / BAR_OVER).coerceIn(0f, 1f) }
-                    .background(Glowfin.Ink),
+                    .drawBehind { drawRect(HomeLight.over(Glowfin.Ink)) },
         )
     }
 }
@@ -354,85 +345,6 @@ internal class HomeRowSpec(
     ): Float = offset - place()
 }
 
-/** The picture at the top right, cut on a curve, with the logo's five lines running along its edge */
-@Composable
-private fun HomePicture(
-    item: () -> BaseItem?,
-    grow: Float,
-    intro: () -> Float,
-) {
-    val title = item()
-    val images = LocalImageUrlService.current
-    val density = LocalDensity.current
-    var url by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(title?.id, grow) {
-        val fill = with(density) { (PICTURE_FULL_HEIGHT * grow).roundToPx() }
-        url = title?.let { titleArtUrl(images, it, fill) }
-    }
-    val ink = Glowfin.Ink
-    Box(
-        Modifier
-            .offset(x = PICTURE_LEFT * grow, y = PICTURE_TOP * grow)
-            .size(PICTURE_WIDTH * grow, PICTURE_HEIGHT * grow)
-            .graphicsLayer { alpha = intro() }
-            .clip(PictureCurve),
-    ) {
-        Crossfade(targetState = url, animationSpec = BenflixMotion.slow(), label = "homePicture") { picture ->
-            if (picture != null) {
-                AsyncImage(
-                    model = picture,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(start = PICTURE_INSET * grow)
-                            .drawWithContent {
-                                drawContent()
-                                // Its left side melts into the page before the words begin
-                                val melt = size.width * MELT
-                                drawRect(
-                                    Brush.horizontalGradient(0f to ink, 1f to Color.Transparent, startX = 0f, endX = melt),
-                                    size = Size(melt, size.height),
-                                )
-                            },
-                )
-            }
-        }
-    }
-    // The five lines: one finished picture. At the start-up they are uncovered from left to right.
-    AsyncImage(
-        model = R.drawable.light_ribbon,
-        contentDescription = null,
-        contentScale = ContentScale.FillBounds,
-        modifier =
-            Modifier
-                .offset(x = RIBBON_LEFT * grow, y = PICTURE_TOP * grow)
-                .size(RIBBON_WIDTH * grow, RIBBON_HEIGHT * grow)
-                .drawWithContent {
-                    val shown = intro()
-                    if (shown >= 1f) {
-                        drawContent()
-                    } else {
-                        clipRect(right = size.width * shown) { this@drawWithContent.drawContent() }
-                    }
-                },
-    )
-}
-
-/** The curve the picture is cut on, for a box of any size */
-private val PictureCurve =
-    androidx.compose.foundation.shape.GenericShape { size, _ ->
-        val w = size.width
-        val h = size.height
-        moveTo(0f, h)
-        cubicTo(w * .3523f, h * .993f, w * .4170f, h * .595f, w * .5131f, 0f)
-        lineTo(w, 0f)
-        lineTo(w, h)
-        close()
-    }
-
 /** Name, facts and scores on one line, where you are, and three lines of the story */
 @Composable
 private fun HomeWords(
@@ -449,14 +361,17 @@ private fun HomeWords(
     }
     Column(modifier) {
         val name = item.title.orEmpty()
+        val size = if (name.length > LONG_NAME) BenflixType.titleLong else BenflixType.title
         Text(
             text = name,
             color = BenflixColors.Text,
-            fontSize = if (name.length > LONG_NAME) BenflixType.titleLong else BenflixType.title,
+            fontSize = size,
+            lineHeight = size * NAME_LINE,
             fontWeight = BenflixWeight.Name,
-            maxLines = 1,
+            // (a long name gets a second line, so it is there in full)
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.height(NAME_HEIGHT),
+            modifier = Modifier.padding(bottom = 4.dp),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -640,21 +555,6 @@ private val CLOCK_ROOM = 176.dp
 /** The words stand level with the clock, which sits a little under the middle of the header */
 private val CLOCK_LINE = 12.dp
 
-private val PICTURE_LEFT = 232.dp
-
-/** Clear of the clock, which ends just above it */
-private val PICTURE_TOP = 58.dp
-private val PICTURE_WIDTH = 596.dp
-private val PICTURE_HEIGHT = 229.dp
-private val PICTURE_FULL_HEIGHT = 312.dp
-
-/** The picture starts a little inside the curve's low end */
-private val PICTURE_INSET = 42.dp
-private const val MELT = .24f
-private val RIBBON_LEFT = 22.dp
-private val RIBBON_WIDTH = 806.dp
-private val RIBBON_HEIGHT = 244.dp
-
 private val COVER = 104.dp
 private val WIDE_COVER = 212.dp
 private val ROW_GAP = 14.dp
@@ -665,8 +565,9 @@ private val WORDS_WIDTH = 430.dp
 private val STORY_WIDTH = 340.dp
 private const val STORY_LINES = 3
 private const val STORY_LINE = 1.35f
-private const val LONG_NAME = 22
-private val NAME_HEIGHT = 42.dp
+private val WORDS_GAP = 16.dp
+private const val LONG_NAME = 40
+private const val NAME_LINE = 1.12f
 private val FACTS_HEIGHT = 24.dp
 
 private const val REST_MS = 300L

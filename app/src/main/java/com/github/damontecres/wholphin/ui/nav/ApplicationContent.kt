@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -31,6 +34,8 @@ import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.launchIO
+import com.github.damontecres.wholphin.ui.theme.BenflixMotion
+import com.github.damontecres.wholphin.ui.theme.HomeLight
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -72,6 +77,7 @@ fun ApplicationContent(
         // Glass theme (Ben 2026-12-12): the soft colour behind every page (TV only, never in Lite mode)
         com.github.damontecres.wholphin.ui.theme
             .GlassBackdrop()
+        HomeGround()
         // Benflix redesign: no coloured glow anywhere (the calm dark tray); pictures only.
         // Only "none" turns the pictures off.
         val backdropStyle =
@@ -177,3 +183,16 @@ fun ApplicationContent(
  * built, which is where opening a page stuttered. A quick fade looks the same and is over before it can stutter.
  */
 private const val NAV_FADE_MS = 250
+
+/** Every title brings its colours (Ben 2026-12-24): the dark colour behind Home, faded in together with its picture */
+@Composable
+private fun HomeGround() {
+    val ground = HomeLight.ground
+    LaunchedEffect(ground) { HomeLight.shown.animateTo(ground ?: Color.Transparent, BenflixMotion.slow()) }
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val color = HomeLight.shown.value
+            if (color.alpha > 0f) drawRect(color)
+        },
+    )
+}
