@@ -9,6 +9,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
+import coil3.bitmapFactoryMaxParallelism
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
@@ -24,6 +25,7 @@ import coil3.util.DebugLogger
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.services.LiteMode
+import com.github.damontecres.wholphin.util.WholphinDispatchers
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import kotlin.time.ExperimentalTime
@@ -99,6 +101,11 @@ fun CoilConfig(
                     memoryCache(null)
                     diskCache(null)
                 }
+                // A weak TV has few and slow cores: a page of covers opened four at a time leaves none for the remote
+                if (LiteMode.isShortOfMemory(ctx)) {
+                    bitmapFactoryMaxParallelism(PICTURES_AT_ONCE_SHORT)
+                    fetcherCoroutineContext(WholphinDispatchers.IO.limitedParallelism(FETCHES_AT_ONCE_SHORT))
+                }
             }.crossfade(false)
             .logger(if (debugLogging) DebugLogger() else null)
             .components {
@@ -137,6 +144,8 @@ private const val DEFAULT_ALLOWED_MB = 256
 private const val COIL_SHARE = 5
 private const val DEVICE_SHARE = 32
 private const val LEAST_PICTURE_MB = 40L
+private const val PICTURES_AT_ONCE_SHORT = 2
+private const val FETCHES_AT_ONCE_SHORT = 4
 
 /**
  * This [CacheStrategy] always prefers the cached response for Trickplay images,
