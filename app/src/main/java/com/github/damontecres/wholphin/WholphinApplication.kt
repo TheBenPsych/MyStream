@@ -58,6 +58,8 @@ class WholphinApplication :
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        com.github.damontecres.wholphin.util.SilentClose
+            .onWarning(this, level)
         // Speed batch 8 (H2): simply going out of sight (screensaver, the TV's Home button, another input) used to
         // throw every poster away, so Home reloaded poster by poster afterwards. Now posters are only let go when
         // Android says memory is actually short: half of them when running low, all of them when it's critical

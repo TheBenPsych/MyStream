@@ -1,5 +1,7 @@
 package com.github.damontecres.wholphin.ui
 
+import android.app.ActivityManager
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -21,6 +23,7 @@ import coil3.request.crossfade
 import coil3.util.DebugLogger
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
+import com.github.damontecres.wholphin.services.LiteMode
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import kotlin.time.ExperimentalTime
@@ -79,7 +82,12 @@ fun CoilConfig(
             .Builder(ctx)
             .apply {
                 if (enableCache) {
-                    memoryCache(MemoryCache.Builder().maxSizePercent(ctx).build())
+                    memoryCache(
+                        MemoryCache
+                            .Builder()
+                            .maxSizeBytes { pictureMemoryBytes(ctx) }
+                            .build(),
+                    )
                     diskCache(
                         DiskCache
                             .Builder()
@@ -105,6 +113,30 @@ fun CoilConfig(
             }.build()
     }
 }
+
+/**
+ * How much memory the pictures kept ready may take. Coil's own answer is a fifth of what the app is allowed, and with
+ * the large heap that is up to about 100 MB, far too much on a TV with 1.5 or 2 GB for everything (Ben's old TCL
+ * closed Glowfin while it loaded, 2026-12-24). So it is also never more than a thirty-second of the whole device:
+ * 48 MB on a 1.5 GB TV, which still holds well over a hundred covers.
+ */
+private fun pictureMemoryBytes(context: PlatformContext): Long {
+    val activities = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val allowed = (activities?.largeMemoryClass ?: DEFAULT_ALLOWED_MB) * BYTES_IN_MB / COIL_SHARE
+    val total = LiteMode.totalMemory(context)
+    return if (total <= 0L) allowed else pictureMemoryBytes(allowed, total)
+}
+
+internal fun pictureMemoryBytes(
+    allowed: Long,
+    total: Long,
+): Long = minOf(allowed, (total / DEVICE_SHARE).coerceAtLeast(LEAST_PICTURE_MB * BYTES_IN_MB))
+
+private const val BYTES_IN_MB = 1024L * 1024
+private const val DEFAULT_ALLOWED_MB = 256
+private const val COIL_SHARE = 5
+private const val DEVICE_SHARE = 32
+private const val LEAST_PICTURE_MB = 40L
 
 /**
  * This [CacheStrategy] always prefers the cached response for Trickplay images,

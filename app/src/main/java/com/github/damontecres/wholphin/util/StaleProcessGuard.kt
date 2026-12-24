@@ -122,6 +122,7 @@ object StaleProcessGuard {
     ) {
         if (restarting) return
         restarting = true
+        SilentClose.forget(context, atOnce = true)
         Log.i("Benflix", "Benflix was updated while open; starting the new version (relaunch=$relaunch)")
         if (relaunch) {
             try {

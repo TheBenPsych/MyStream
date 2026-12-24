@@ -46,6 +46,7 @@ object CrashLoopGuard {
 
     /** Call from the crash handler, before the app closes */
     fun onCrash(context: Context) {
+        SilentClose.forget(context, atOnce = true)
         try {
             if (startedAt == 0L || SystemClock.elapsedRealtime() - startedAt > EARLY_MS) return
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

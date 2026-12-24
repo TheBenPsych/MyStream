@@ -20,6 +20,12 @@ HSPLcom/github/damontecres/wholphin/ui/door/**;->**(**)**
 HSPLcom/github/damontecres/wholphin/ui/search/**;->**(**)**
 HSPLcom/github/damontecres/wholphin/ui/touch/**;->**(**)**
 HSPLcom/github/damontecres/wholphin/ui/*;->**(**)**
+# (Who's watching is the first page anyone sees, so it is prepared too; the rest of setup is not)
+HSPLcom/github/damontecres/wholphin/ui/setup/SwitchUser*;->**(**)**
+HSPLcom/github/damontecres/wholphin/ui/setup/UserList*;->**(**)**
+HSPLcom/github/damontecres/wholphin/ui/setup/WhoLight*;->**(**)**
+HSPLcom/github/damontecres/wholphin/ui/setup/ProfilePicture*;->**(**)**
+HSPLcom/github/damontecres/wholphin/ui/setup/AvatarChoices*;->**(**)**
 Lcom/github/damontecres/wholphin/MainActivity*;
 Lcom/github/damontecres/wholphin/ui/door/**;
 Lcom/github/damontecres/wholphin/ui/search/**;
