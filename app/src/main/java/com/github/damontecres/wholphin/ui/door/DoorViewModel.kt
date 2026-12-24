@@ -964,6 +964,9 @@ class DoorViewModel
                 val disliked = async { data.disliked(userId) }
                 // Keep watching, Arrived today and Coming up are sorted together, so no title shows twice
                 if (order.any { it in TONIGHT }) launch { tonightRows(order, userId, allIds(libs), disliked.await()) }
+                // Last time's rows are on screen already: let the page draw and the remote land on it before the rest
+                // of the rows are asked for again, instead of doing it all in the same busy seconds
+                if (fromSnapshot) delay(if (LiteMode.isShortOfMemory(context)) SETTLE_FIRST_SHORT_MS else SETTLE_FIRST_MS)
                 // On a weak TV the rows further down load two at a time, so the first ones aren't held up by them
                 val turns = Semaphore(if (LiteMode.isShortOfMemory(context)) ROWS_AT_ONCE_SHORT else ROWS_AT_ONCE)
                 (order - TONIGHT).forEach { key ->
@@ -1309,6 +1312,10 @@ class DoorViewModel
             /** How many of Home's further rows load at the same time, and on a TV short of memory */
             private const val ROWS_AT_ONCE = 4
             private const val ROWS_AT_ONCE_SHORT = 2
+
+            /** How long Home's further rows wait before they're asked for again, over last time's rows */
+            private const val SETTLE_FIRST_MS = 1_000L
+            private const val SETTLE_FIRST_SHORT_MS = 3_000L
 
             const val KEEP = "keep"
             const val MY_LIST = "mylist"
