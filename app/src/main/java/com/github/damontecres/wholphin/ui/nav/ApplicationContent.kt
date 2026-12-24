@@ -86,7 +86,10 @@ fun ApplicationContent(
         val top = navigationManager.backStack.lastOrNull()
         val onPhoneHome = !isTv && top is Destination.Home
         // Movie and show pages draw their own picture; a second one here doubled it behind the top bar
-        if (!onPhoneHome && top?.drawsOwnPicture() != true) {
+        // The video player covers the whole screen, so the page picture behind it was drawn for nothing with every
+        // move of the player's bar (Ben 2026-12-24, stutter on the 55S450G)
+        val underVideo = top is Destination.Playback || top is Destination.PlaybackList
+        if (!onPhoneHome && !underVideo && top?.drawsOwnPicture() != true) {
             Backdrop(
                 drawerIsOpen = drawerState.isOpen,
                 backdropStyle = backdropStyle,

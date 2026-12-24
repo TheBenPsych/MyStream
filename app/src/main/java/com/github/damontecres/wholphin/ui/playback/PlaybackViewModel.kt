@@ -403,6 +403,7 @@ class PlaybackViewModel
             subscribeToWebSocket()
             jobs.add(listenForTranscodeReason())
             jobs.add(watchForStuckPlayer())
+            jobs.add(recordPicture())
             val sessionPlayer =
                 MediaSessionPlayer(
                     player,
@@ -2726,6 +2727,7 @@ class PlaybackViewModel
         ) {
             Timber.v("onVideoDecoderInitialized: decoder=$decoderName")
             pictureWatchdog.decoderName = decoderName
+            PicturePath.decoder(decoderName)
             updateDecoder(decoderName, MediaType.VIDEO)
             // Glowfin: the TV's video chip wouldn't open, so this is the slow backup decoder (StuckVideoChip)
             onBackupVideoDecoder(decoderName)
@@ -2764,6 +2766,7 @@ class PlaybackViewModel
             format: Format,
             decoderReuseEvaluation: DecoderReuseEvaluation?,
         ) {
+            PicturePath.video(format)
             decoderReuseEvaluation?.let { decoder ->
                 if (decoder.result != DecoderReuseEvaluation.REUSE_RESULT_NO) {
                     Timber.d("onVideoInputFormatChanged: decoder=${decoder.decoderName}")
