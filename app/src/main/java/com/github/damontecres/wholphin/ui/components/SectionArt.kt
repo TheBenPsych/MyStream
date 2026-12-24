@@ -40,6 +40,10 @@ enum class SectionArt(
     OFF(R.drawable.light_off),
 }
 
+/** How big a section picture is read on a TV short of memory */
+private const val SMALL_WIDTH = 720
+private const val SMALL_HEIGHT = 540
+
 /** Loaded off the drawing thread and only as big as it is shown, so an old TV never stops for it */
 @Composable
 fun SectionPicture(
@@ -47,7 +51,7 @@ fun SectionPicture(
     modifier: Modifier = Modifier,
 ) {
     AsyncImage(
-        model = art.picture,
+        model = rememberBigPicture(art.picture, SMALL_WIDTH, SMALL_HEIGHT),
         contentDescription = null,
         contentScale = ContentScale.Fit,
         modifier = modifier,

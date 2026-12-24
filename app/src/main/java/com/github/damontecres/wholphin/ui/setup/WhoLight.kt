@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.ui.components.rememberBigPicture
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 
 /**
@@ -44,7 +45,7 @@ fun BoxScope.WhoLight(
     wide: Boolean,
 ) {
     AsyncImage(
-        model = R.drawable.light_who,
+        model = rememberBigPicture(R.drawable.light_who, SMALL_WIDTH, SMALL_HEIGHT),
         contentDescription = null,
         contentScale = ContentScale.FillBounds,
         modifier =
@@ -68,3 +69,7 @@ fun Modifier.withTheLight(light: () -> Float): Modifier =
 /** The lines stay behind the people */
 private const val QUIET = .8f
 private const val PEOPLE_FROM = .35f
+
+/** How big the lines are read on a TV short of memory */
+private const val SMALL_WIDTH = 960
+private const val SMALL_HEIGHT = 540

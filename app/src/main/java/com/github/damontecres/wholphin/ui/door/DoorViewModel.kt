@@ -7,6 +7,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.AniListLibraries
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.LibraryKind
+import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.services.LiveChanges
 import com.github.damontecres.wholphin.services.NavDrawerService
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -24,6 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
@@ -961,7 +964,11 @@ class DoorViewModel
                 val disliked = async { data.disliked(userId) }
                 // Keep watching, Arrived today and Coming up are sorted together, so no title shows twice
                 if (order.any { it in TONIGHT }) launch { tonightRows(order, userId, allIds(libs), disliked.await()) }
-                (order - TONIGHT).forEach { key -> launch { homeRow(key, order, userId, libs, holiday, disliked.await()) } }
+                // On a weak TV the rows further down load two at a time, so the first ones aren't held up by them
+                val turns = Semaphore(if (LiteMode.isShortOfMemory(context)) ROWS_AT_ONCE_SHORT else ROWS_AT_ONCE)
+                (order - TONIGHT).forEach { key ->
+                    launch { turns.withPermit { homeRow(key, order, userId, libs, holiday, disliked.await()) } }
+                }
             }
             _state.update { st -> st.copy(pick = st.pick ?: nextPick) }
         }
@@ -1298,6 +1305,10 @@ class DoorViewModel
 
         companion object {
             private const val FIRST_PAGE = 100
+
+            /** How many of Home's further rows load at the same time, and on a TV short of memory */
+            private const val ROWS_AT_ONCE = 4
+            private const val ROWS_AT_ONCE_SHORT = 2
 
             const val KEEP = "keep"
             const val MY_LIST = "mylist"

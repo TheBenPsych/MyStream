@@ -65,6 +65,26 @@ object LiteMode {
         return true
     }
 
+    @Volatile private var memoryBytes = 0L
+
+    /** All the memory this device has, in bytes (0 when Android won't say) */
+    fun totalMemory(context: Context): Long {
+        if (memoryBytes > 0L) return memoryBytes
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return 0L
+        val info = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(info)
+        memoryBytes = info.totalMem
+        return memoryBytes
+    }
+
+    /**
+     * True on Lite mode, and on any device sold with 2 GB or less, whatever Lite mode is set to. Android closes the
+     * open app without a word when such a TV runs out, so Glowfin keeps less ready there.
+     */
+    fun isShortOfMemory(context: Context): Boolean = isOn(context) || totalMemory(context) in 1 until SMALL_MEMORY_BYTES
+
+    private const val SMALL_MEMORY_BYTES = 2_200L * 1024 * 1024
+
     /** Low-memory devices (under about 1.5 GB) start with Lite mode on */
     private fun isSlowDevice(context: Context): Boolean {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false

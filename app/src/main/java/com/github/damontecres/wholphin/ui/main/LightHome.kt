@@ -57,6 +57,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.door.DoorEntry
@@ -172,10 +173,16 @@ internal fun LightHome(
         }
         restored = true
     }
+    val context = LocalContext.current
+    val short = remember { LiteMode.isShortOfMemory(context) }
     val columnState =
         rememberLazyListState(
             // The rows just below and above are built in spare moments, so Down and Up find them ready
-            cacheWindow = LazyLayoutCacheWindow(aheadFraction = ROWS_AHEAD, behindFraction = ROWS_BEHIND),
+            cacheWindow =
+                LazyLayoutCacheWindow(
+                    aheadFraction = if (short) ROWS_AHEAD_SHORT else ROWS_AHEAD,
+                    behindFraction = if (short) ROWS_BEHIND_SHORT else ROWS_BEHIND,
+                ),
             initialFirstVisibleItemIndex = state.rows.indexOfFirst { it.key == targetRow }.coerceAtLeast(0),
         )
     LaunchedEffect(Unit) {
@@ -667,5 +674,13 @@ private const val SETTLE_MS = 80L
 private const val FIRST_WAIT_MS = 4_000L
 private const val FIRST_RETRY_MS = 100L
 private const val FIRST_TRIES = 20
-private const val ROWS_AHEAD = 1.5f
-private const val ROWS_BEHIND = 1f
+
+/**
+ * How much is built ahead, as a share of the page. This page is the whole screen tall (the list on the other pages is
+ * only the part under the top), so the same share means twice as many rows: 1.5 and 1 kept nine or ten rows of covers
+ * built at once. This is two rows below and one above, and one and one on a TV short of memory.
+ */
+private const val ROWS_AHEAD = .8f
+private const val ROWS_BEHIND = .4f
+private const val ROWS_AHEAD_SHORT = .4f
+private const val ROWS_BEHIND_SHORT = .3f

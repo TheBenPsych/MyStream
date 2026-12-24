@@ -204,6 +204,8 @@ class MainActivity : AppCompatActivity() {
             .restoreEarly(this)
         com.github.damontecres.wholphin.util.StartupTimer
             .mark(com.github.damontecres.wholphin.util.StartupTimer.SCREEN)
+        com.github.damontecres.wholphin.util.SilentClose
+            .checkLastTime(this)
         Timber.i("MainActivity.onCreate: savedInstanceState is null=${savedInstanceState == null}")
         lifecycle.addObserver(playbackLifecycleObserver)
         if (savedInstanceState == null) {
@@ -547,6 +549,8 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         Timber.d("onStop")
+        com.github.damontecres.wholphin.util.SilentClose
+            .forget(this)
         if (!isChangingConfigurations) ResumeTimer.markLeft(this)
         screensaverService.stop(true)
         tvProviderSchedulerService.launchOneTimeRefresh()
@@ -560,6 +564,8 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Timber.d("onStart")
+        com.github.damontecres.wholphin.util.SilentClose
+            .onScreen(this)
 
         lifecycleScope.launchDefault {
             // Check for an update a little after opening, so it doesn't slow down the first screen
