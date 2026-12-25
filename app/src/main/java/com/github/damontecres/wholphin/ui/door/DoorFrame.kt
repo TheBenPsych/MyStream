@@ -124,7 +124,7 @@ class DoorFrameState(
     var atTop by mutableStateOf(true)
 
     /**
-     * Light Trails (Home): the remote is further down than the first row. The words along the top step aside for one
+     * Light Trails (What fits tonight): the remote is further down than the first row. The words along the top step aside for one
      * plain line that names the title you're on, and come back with the first row.
      */
     var deep by mutableStateOf(false)
