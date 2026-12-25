@@ -57,6 +57,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -94,10 +95,14 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import kotlinx.coroutines.delay
 
-/** How wide the Light Trails menu is with its names showing */
-val LightMenuWidth: Dp = 132.dp
+/**
+ * How wide the Light Trails menu is with its names showing: room for its longest one, "Requests", also in the heavier
+ * letters of the lit line (Ben 2026-12-24: it said "Reques..."), and more when the TV itself is set to bigger words
+ */
+val lightMenuWidth: Dp
+    @Composable get() = BESIDE_NAME + NAME_ROOM * LocalDensity.current.fontScale.coerceAtLeast(1f)
 
-/** And with its icons only. Every page starts right of this, or of [LightMenuWidth] when the names always show. */
+/** And with its icons only. Every page starts right of this, or of [lightMenuWidth] when the names always show. */
 val LightMenuIconsWidth: Dp = 60.dp
 
 /** One place in the menu */
@@ -247,14 +252,14 @@ fun LightMenu(
         if (!model.alwaysOpen) {
             SectionDoor(
                 spot = spots.firstOrNull { it.key == lit }.takeIf { open },
-                modifier = Modifier.fillMaxSize().padding(start = LightMenuWidth),
+                modifier = Modifier.fillMaxSize().padding(start = lightMenuWidth),
             )
         }
         val glass = GlowfinTheme.glass
         BoxWithConstraints(
             Modifier
                 .fillMaxHeight()
-                .width(if (names) LightMenuWidth else LightMenuIconsWidth)
+                .width(if (names) lightMenuWidth else LightMenuIconsWidth)
                 .drawBehind {
                     if (names && !namesStay) drawOverPage()
                     if (glass) {
@@ -754,6 +759,10 @@ private val LINE_LEAST = 34.dp
 private val LINE_START = 8.dp
 private val LINE_END = 6.dp
 private val ICON = 23.dp
+
+/** Everything on a line but its name (the gaps, the icon), and the room its name gets */
+private val BESIDE_NAME = 61.dp
+private val NAME_ROOM = 87.dp
 private val ICON_START = 10.dp
 private val ICON_GAP = 10.dp
 private val FACE = 24.dp

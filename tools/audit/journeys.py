@@ -472,6 +472,10 @@ def home_walk():
             d.key("DPAD_DOWN", 4, wait=0.5)
             time.sleep(2)
             step("menu-picture-2")
+            # Requests is the longest name: lit, it must still show in full
+            d.key("DPAD_DOWN", 2, wait=0.5)
+            time.sleep(1)
+            step("menu-requests")
     else:
         for i in range(1, 5):
             d.sh("input swipe 500 1700 500 700 400")
