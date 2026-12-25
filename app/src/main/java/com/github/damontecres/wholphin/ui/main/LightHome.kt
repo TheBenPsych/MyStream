@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -37,10 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.door.DoorEntry
@@ -73,7 +72,6 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BenflixWeight
 import com.github.damontecres.wholphin.ui.theme.Glowfin
-import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.LocalClock
@@ -89,12 +87,12 @@ import org.jellyfin.sdk.model.extensions.ticks
 
 /**
  * Light Trails, part 1 (Ben approved 2026-12-23): Home on a TV. The words about the cover you're on stand at the top
- * left and its picture at the top right, standing on the logo's five lines ([HomePicture]). Going down one row turns
- * it into a page of covers: everything slides up as one sheet, the picture is gone, and one plain line at the top
- * names the cover you're on. Back (or Up) brings the top back.
+ * left and its picture at the top right, standing on the logo's five lines ([HomePicture]). That top half
+ * never moves (Ben 2026-12-24): only the rows under it scroll, one at a time, and it always describes the cover you're on,
+ * also a title to ask for that isn't on Glowfin yet.
  *
  * Made for browsing fast on an old TV. The words change at once and the picture only after you stop, nothing opens as
- * you pass, and while the page slides only finished layers move (their place is read while drawing).
+ * you pass, and only the rows are drawn again while they slide.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -110,6 +108,9 @@ internal fun LightHome(
     // The cover you're on. The words follow it at once; the picture waits until you stop.
     val focused = remember { mutableStateOf<BaseItem?>(null) }
     val rested = remember { mutableStateOf<BaseItem?>(null) }
+    // The same for a title to ask for (Trending, not on Glowfin); null while you're on a cover of your own
+    val asked = remember { mutableStateOf<DiscoverItem?>(null) }
+    val restedAsk = remember { mutableStateOf<DiscoverItem?>(null) }
     val onPage = remember(state.rows) { state.rows.flatMapTo(HashSet()) { r -> r.items.map { it.id } } }
     val firstItem = state.rows.firstNotNullOfOrNull { it.items.firstOrNull() }
     val firstKey = state.rows.firstOrNull()?.key
@@ -129,10 +130,17 @@ internal fun LightHome(
             viewModel.rested(item)
         }
     }
+    LaunchedEffect(Unit) {
+        snapshotFlow { asked.value }.collectLatest { item ->
+            delay(REST_MS)
+            restedAsk.value = item
+        }
+    }
     // A title that has left the rows (watched to the end) is not described any more
     LaunchedEffect(onPage) {
         if (focused.value?.id !in onPage) focused.value = null
         if (rested.value?.id !in onPage) rested.value = null
+        if (state.rows.none { row -> row.discover.any { it.id == asked.value?.id } }) asked.value = null
     }
 
     val restore = remember { FocusRequester() }
@@ -177,7 +185,6 @@ internal fun LightHome(
     LaunchedEffect(Unit) {
         snapshotFlow { onFirst() }.collect {
             frame.atTop = it
-            frame.deep = !it
         }
     }
     frame.toTop = {
@@ -218,10 +225,6 @@ internal fun LightHome(
         val words = (maxWidth - (HOME_PICTURE_WIDTH + PICTURE_END).dp * grow - SIDE - WORDS_GAP).coerceAtMost(WORDS_WIDTH)
         val bar = LocalTopBarOverlap.current.coerceAtLeast(BAR_LEAST)
         val density = LocalDensity.current
-        val topPx = with(density) { top.toPx() }
-        val stopPx = with(density) { (bar + BAR_GAP).toPx() }
-        // How far the page has slid up (only read while drawing)
-        val slid = remember(columnState, topPx) { { columnState.slid(topPx) } }
 
         val notes: (BaseItem) -> String? = { item ->
             state.rows
@@ -230,21 +233,17 @@ internal fun LightHome(
                 ?.get(item.id.toString())
         }
 
-        Box(
-            Modifier.fillMaxWidth().height(top).graphicsLayer {
-                val up = slid()
-                translationY = -up
-                alpha = if (up >= topPx) 0f else 1f
-            },
-        ) {
+        Box(Modifier.fillMaxWidth().height(top)) {
             HomePicture(
                 item = { rested.value?.takeIf { it.id in onPage } ?: firstItem },
+                ask = { restedAsk.value },
                 grow = grow,
                 intro = intro,
             )
             HomeWords(
                 focused = focused,
                 rested = rested,
+                asked = asked,
                 first = firstItem,
                 notes = notes,
                 modifier = Modifier.padding(start = SIDE, top = bar).width(words),
@@ -252,15 +251,15 @@ internal fun LightHome(
         }
 
         val defaultSpec = LocalBringIntoViewSpec.current
-        // The first row stands under the picture; every other row stops right under the plain line
-        val rowSpec = remember(topPx, stopPx) { HomeRowSpec { if (onFirst()) topPx else stopPx } }
+        // The row you're on stands right under the top half, whole down to the frame of its lit cover
+        val rowSpec = remember(density) { HomeRowSpec(under = with(density) { UNDER_ROW.toPx() }) { 0f } }
         CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
             LazyColumn(
                 state = columnState,
-                contentPadding = PaddingValues(top = top, bottom = BOTTOM_ROOM),
+                contentPadding = PaddingValues(bottom = BOTTOM_ROOM),
                 verticalArrangement = Arrangement.spacedBy(ROW_GAP),
                 modifier =
-                    Modifier.fillMaxSize().onFocusChanged {
+                    Modifier.fillMaxSize().padding(top = top).onFocusChanged {
                         if (rowsHaveFocus && !it.hasFocus) lostAt = System.currentTimeMillis()
                         rowsHaveFocus = it.hasFocus
                     },
@@ -289,7 +288,9 @@ internal fun LightHome(
                                 dimBy = DIM,
                                 onClick = onClick,
                                 onSeeAll = {},
+                                onFocusAsk = { asked.value = it },
                                 onFocus = { index, item ->
+                                    asked.value = null
                                     focused.value = item
                                     viewModel.focusedRow = row.key
                                     viewModel.focusedIndex = index
@@ -302,36 +303,13 @@ internal fun LightHome(
                 }
             }
         }
-
-        HomeLine(
-            focused = focused,
-            rested = rested,
-            notes = notes,
-            rowName = {
-                state.rows
-                    .firstOrNull { it.key == litRow.value }
-                    ?.takeIf { it.style == DoorRowStyle.DISCOVER }
-                    ?.title
-            },
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(bar)
-                    .graphicsLayer { alpha = ((slid() / topPx - BAR_FROM) / BAR_OVER).coerceIn(0f, 1f) }
-                    .drawBehind { drawRect(HomeLight.over(Glowfin.Ink)) },
-        )
     }
-}
-
-/** How many pixels the page has slid up: all of the top once the first row is out of sight */
-private fun LazyListState.slid(topPx: Float): Float {
-    val first = layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
-    if (first == null) return if (layoutInfo.totalItemsCount == 0) 0f else topPx
-    return (-first.offset).toFloat().coerceIn(0f, topPx)
 }
 
 /** Up and down: the row you go to slides to its place in one move */
 internal class HomeRowSpec(
+    /** Room to keep under a row that is as tall as the page: it then goes up that little further. Null = never */
+    private val under: Float? = null,
     private val place: () -> Float,
 ) : BringIntoViewSpec {
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
@@ -342,7 +320,7 @@ internal class HomeRowSpec(
         offset: Float,
         size: Float,
         containerSize: Float,
-    ): Float = offset - place()
+    ): Float = offset - place() + (under?.let { (size + it - containerSize).coerceAtLeast(0f) } ?: 0f)
 }
 
 /** Name, facts and scores on one line, where you are, and three lines of the story */
@@ -350,17 +328,53 @@ internal class HomeRowSpec(
 private fun HomeWords(
     focused: State<BaseItem?>,
     rested: State<BaseItem?>,
+    asked: State<DiscoverItem?>,
     first: BaseItem?,
     notes: (BaseItem) -> String?,
     modifier: Modifier,
 ) {
+    val ask = asked.value
+    if (ask != null) {
+        val kind = if (ask.type == SeerrItemType.TV) "Show" else "Movie"
+        TopWords(
+            name = ask.title.orEmpty(),
+            facts =
+                listOfNotNull(
+                    ask.releaseDate?.year?.toString(),
+                    kind,
+                ).joinToString(" · "),
+            story = ask.overview,
+            note = { if (ask.jellyfinItemId == null) NoteLine("Not on Glowfin yet") },
+            modifier = modifier,
+        )
+        return
+    }
     val item = focused.value ?: rested.value ?: first
     if (item == null) {
         TopWaiting(modifier)
         return
     }
+    TopWords(
+        name = item.title.orEmpty(),
+        facts = remember(item) { doorFacts(item) },
+        story = item.data.overview,
+        // (the scores are looked up, so they come with the picture, once you stop; nothing after them moves)
+        scores = { if ((rested.value ?: first)?.id == item.id) DoorScoreIcons(item = item) },
+        note = { HomeNote(item, notes(item)) },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun TopWords(
+    name: String,
+    facts: String,
+    story: String?,
+    modifier: Modifier,
+    note: @Composable () -> Unit,
+    scores: @Composable () -> Unit = {},
+) {
     Column(modifier) {
-        val name = item.title.orEmpty()
         val size = if (name.length > LONG_NAME) BenflixType.titleLong else BenflixType.title
         Text(
             text = name,
@@ -378,7 +392,6 @@ private fun HomeWords(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.height(FACTS_HEIGHT),
         ) {
-            val facts = remember(item) { doorFacts(item) }
             Text(
                 text = facts,
                 color = BenflixColors.Muted,
@@ -387,12 +400,9 @@ private fun HomeWords(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            // (the scores are looked up, so they come with the picture, once you stop; nothing after them moves)
-            val still = rested.value ?: first
-            if (still?.id == item.id) DoorScoreIcons(item = item)
+            scores()
         }
-        HomeNote(item, notes(item))
-        val story = item.data.overview
+        note()
         if (!story.isNullOrBlank()) {
             Text(
                 text = story,
@@ -413,7 +423,11 @@ private fun HomeNote(
     item: BaseItem,
     note: String?,
 ) {
-    val words = note ?: homeNoteNow(item) ?: return
+    NoteLine(note ?: homeNoteNow(item) ?: return)
+}
+
+@Composable
+private fun NoteLine(words: String) {
     Text(
         text = words,
         color = Glowfin.Aqua,
@@ -467,7 +481,7 @@ internal fun homeNote(
     }
 }
 
-/** Further down the page: "Home  Station Nine  S2 E4 · 31 min left  8.7" on one plain line instead of the big top */
+/** What fits tonight, further down the page: the title you're on, on one plain line instead of the words along the top */
 @Composable
 internal fun PlainLine(
     where: String,
@@ -507,34 +521,6 @@ internal fun PlainLine(
     }
 }
 
-/** The plain line on Home itself: it follows the cover you're on (its own piece, so only this is built again) */
-@Composable
-private fun HomeLine(
-    focused: State<BaseItem?>,
-    rested: State<BaseItem?>,
-    rowName: () -> String?,
-    notes: (BaseItem) -> String?,
-    modifier: Modifier,
-) {
-    val row = rowName()
-    val item = focused.value.takeIf { row == null }
-    val note = item?.let { notes(it) ?: homeNoteNow(it) }
-    PlainLine(where = "Home", name = row ?: item?.title.orEmpty(), note = note, modifier = modifier) {
-        if (item != null) {
-            if (note == null) {
-                Text(
-                    text = remember(item) { doorFacts(item) },
-                    color = BenflixColors.Soft,
-                    fontSize = BenflixType.body,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-            if (rested.value?.id == item.id) DoorScoreIcons(item = item)
-        }
-    }
-}
-
 private val SIDE = BenflixSpace.tvEdge
 
 /** The page the design was drawn on: a 960 wide TV without its menu */
@@ -545,11 +531,6 @@ private const val MOST_GROW = 1.5f
 /** Where the first row starts */
 private val TOP_ROOM = 292.dp
 private val BAR_LEAST = 48.dp
-
-/** Between the plain line and the row you're on */
-private val BAR_GAP = 8.dp
-private const val BAR_FROM = .45f
-private const val BAR_OVER = .25f
 private val CLOCK_ROOM = 176.dp
 
 /** The words stand level with the clock, which sits a little under the middle of the header */
@@ -560,6 +541,9 @@ private val WIDE_COVER = 212.dp
 private val ROW_GAP = 14.dp
 private val BOTTOM_ROOM = 40.dp
 private const val DIM = .28f
+
+/** Under the lit cover: its frame */
+private val UNDER_ROW = 6.dp
 
 private val WORDS_WIDTH = 430.dp
 private val STORY_WIDTH = 340.dp
@@ -577,11 +561,10 @@ private const val FIRST_RETRY_MS = 100L
 private const val FIRST_TRIES = 20
 
 /**
- * How much is built ahead, as a share of the page. This page is the whole screen tall (the list on the other pages is
- * only the part under the top), so the same share means twice as many rows: 1.5 and 1 kept nine or ten rows of covers
- * built at once. This is two rows below and one above, and one and one on a TV short of memory.
+ * How much is built ahead, as a share of the list, which is only the part of the screen under the top (about one row):
+ * two rows below and one above, and one and one on a TV short of memory.
  */
-private const val ROWS_AHEAD = .8f
-private const val ROWS_BEHIND = .4f
-private const val ROWS_AHEAD_SHORT = .4f
-private const val ROWS_BEHIND_SHORT = .3f
+private const val ROWS_AHEAD = 1.9f
+private const val ROWS_BEHIND = 1f
+private const val ROWS_AHEAD_SHORT = 1f
+private const val ROWS_BEHIND_SHORT = .7f

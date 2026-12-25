@@ -69,6 +69,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.LiteMode
@@ -833,6 +834,8 @@ internal fun DoorRow(
     onFocus: (Int, BaseItem) -> Unit,
     modifier: Modifier = Modifier,
     side: Dp = SIDE,
+    /** The remote is on a title to ask for (it isn't one of your own, so [onFocus] can't name it) */
+    onFocusAsk: (DiscoverItem) -> Unit = {},
     /** Changes when Back sends you to the top: the row scrolls back to the card focus goes to */
     scrollKey: Int = 0,
     /** Request cards (Trending, not on Glowfin) open their own page */
@@ -954,11 +957,13 @@ internal fun DoorRow(
                         width = posterWidth,
                         cornerNote = if (row.askNote && item.jellyfinItemId == null) "Ask for it" else null,
                         modifier =
-                            if (focusRequester != null && index == focusIndex.coerceAtMost(row.discover.size - 1)) {
-                                Modifier.rowSpot(spot, index).focusRequester(focusRequester)
-                            } else {
-                                Modifier.rowSpot(spot, index)
-                            },
+                            Modifier.onFocusChanged { if (it.hasFocus) onFocusAsk(item) }.then(
+                                if (focusRequester != null && index == focusIndex.coerceAtMost(row.discover.size - 1)) {
+                                    Modifier.rowSpot(spot, index).focusRequester(focusRequester)
+                                } else {
+                                    Modifier.rowSpot(spot, index)
+                                },
+                            ),
                     )
                 }
             }

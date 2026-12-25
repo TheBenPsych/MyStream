@@ -50,6 +50,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.request.bitmapConfig
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.door.titleArtUrl
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
@@ -82,18 +83,21 @@ private class HomeLook(
 @Composable
 internal fun BoxScope.HomePicture(
     item: () -> BaseItem?,
+    /** A title to ask for goes before [item] */
+    ask: () -> DiscoverItem?,
     grow: Float,
     intro: () -> Float,
 ) {
     val title = item()
+    val asked = ask()
     val context = LocalContext.current
     val images = LocalImageUrlService.current
     val density = LocalDensity.current
     val step = with(density) { (1.dp * grow).toPx() }
     var look by remember(step) { mutableStateOf(HomeLook(null, null, drawLines(step, null), null)) }
-    LaunchedEffect(title?.id, step) {
-        if (title == null) return@LaunchedEffect
-        val url = titleArtUrl(images, title, (PICTURE_FULL * step).roundToInt())
+    LaunchedEffect(title?.id, asked?.id, step) {
+        if (title == null && asked == null) return@LaunchedEffect
+        val url = if (asked != null) asked.backDropUrl else title?.let { titleArtUrl(images, it, (PICTURE_FULL * step).roundToInt()) }
         // (another episode of the same show has the same picture, so it just stays)
         if (url != null && url == look.url) return@LaunchedEffect
         look = loadLook(context, url, step)
