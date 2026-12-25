@@ -968,7 +968,7 @@ fun NavDrawer(
     val namesAlways = preferences.appPreferences.benflixPreferences.menuNamesAlways
     val railWidth =
         when {
-            !kids -> if (alwaysOpen || namesAlways) LightMenuWidth else LightMenuIconsWidth
+            !kids -> if (alwaysOpen || namesAlways) lightMenuWidth else LightMenuIconsWidth
             alwaysOpen -> railOpenWidth(easy)
             else -> railTuckedWidth(easy)
         }
