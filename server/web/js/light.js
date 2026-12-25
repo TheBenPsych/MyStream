@@ -107,4 +107,60 @@
     if (shown) { shown = key; words(key); timer = setTimeout(() => picture(key), PICTURE); return; }
     timer = setTimeout(() => { shown = key; words(key); picture(key); door.classList.add("on"); }, REST);
   };
+
+  // ---------- every title brings its colours (Ben 2026-12-24) ----------
+  // Home takes them from the picture of the title you're on: the page gets its main colour, so dark that words read as
+  // well as on black, and the logo's five lines run from its main colour to its second one. A black and white picture
+  // gives silver lines on the usual page. The app works them out the same way (TitleColors.kt).
+  const WIDE = 48, TALL = 27;
+  const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+  const rgb = (h, s, l) => {
+    const a = s * Math.min(l, 1 - l);
+    return [0, 8, 4].map((n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
+  };
+  const between = (a, b) => Array.from({ length: 5 }, (_, i) => a.map((v, k) => Math.round(v + (b[k] - v) * i / 4)));
+  const SILVER = { ground: null, lines: between([213, 216, 223], [110, 116, 128]) };
+  const colorsOf = (px) => {
+    const bins = Array.from({ length: 12 }, () => ({ w: 0, x: 0, y: 0, s: 0 }));
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+      const top = Math.max(r, g, b), low = Math.min(r, g, b), light = (top + low) / 2, gap = top - low;
+      if (gap <= 0 || light < 0.1 || light > 0.94) continue;
+      const s = gap / (1 - Math.abs(2 * light - 1));
+      if (s < 0.16) continue;
+      const sixth = top === r ? ((g - b) / gap + 6) % 6 : top === g ? (b - r) / gap + 2 : (r - g) / gap + 4;
+      const bin = bins[Math.floor(sixth * 2) % 12], turn = sixth * Math.PI / 3;
+      bin.w += gap; bin.x += Math.cos(turn) * gap; bin.y += Math.sin(turn) * gap; bin.s += s * gap;
+    }
+    if (bins.reduce((n, x) => n + x.w, 0) / (px.length / 4) < 0.03) return SILVER;
+    const hue = (x) => (Math.atan2(x.y, x.x) * 180 / Math.PI + 360) % 360;
+    const apart = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 360 - d); };
+    const ranked = bins.slice().sort((a, b) => b.w - a.w), main = ranked[0], h = hue(main), s = main.s / main.w;
+    // The second colour: there is enough of it, and the further from the main one the better
+    const other = ranked.filter((x) => x.w >= main.w * 0.15 && apart(hue(x), h) >= 40).sort((a, b) => b.w * apart(hue(b), h) - a.w * apart(hue(a), h))[0];
+    return {
+      ground: rgb(h, 0.14 + 0.2 * Math.min(1, s), 0.075),
+      lines: between(rgb(h, clamp(s, 0.3, 0.85), 0.74), rgb(other ? hue(other) : (h + 30) % 360, clamp(other ? other.s / other.w : s, 0.3, 0.75), 0.58)),
+    };
+  };
+  // img = a loaded picture, or null for the page's usual colours
+  B.titleLight = (img) => {
+    let c = null;
+    if (img) {
+      try {
+        const cv = document.createElement("canvas");
+        cv.width = WIDE; cv.height = TALL;
+        const cx = cv.getContext("2d", { willReadFrequently: true });
+        cx.drawImage(img, 0, 0, WIDE, TALL);
+        c = colorsOf(cx.getImageData(0, 0, WIDE, TALL).data);
+      } catch (e) { /* a picture from another site can't be read: the usual colours */ }
+    }
+    const root = document.documentElement, put = (name, v) => (v ? root.style.setProperty(name, v) : root.style.removeProperty(name));
+    // (the glass look has its own colour behind the page, and phones have no picture up here)
+    const plain = /(^| )(th-glass|kids|touch)( |$)/.test(root.className) || innerWidth <= 760;
+    const ground = !plain && c && c.ground;
+    put("--tray", ground && `rgb(${ground})`);
+    put("--trayrgb", ground && ground.join(","));
+    for (let i = 0; i < 5; i++) put("--hl" + i, c && `rgb(${c.lines[i]})`);
+  };
 })();

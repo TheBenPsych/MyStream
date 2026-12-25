@@ -161,10 +161,13 @@ B.wireDescribe = (first, opts) => {
         // (calm: the page already waited until you stopped, so the new picture simply fades in)
         // Manga covers (Ben 2026-12-14): a tall cover gets a cover-shaped box (.tall) so it shows whole, not cut off
         const wait = hadPicture && !B.isCalm() ? Math.max(0, 500 - (Date.now() - startedAt)) : 0;
-        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.toggle("tall", img.naturalHeight > img.naturalWidth * 1.1); art.classList.add("on"); if (B.glassWash) B.glassWash(url); } }, wait);
+        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.toggle("tall", img.naturalHeight > img.naturalWidth * 1.1); art.classList.add("on"); if (B.glassWash) B.glassWash(url); if (top.closest(".ghome")) B.titleLight(img); } }, wait);
       };
       img.src = src;
-    } else if (B.glassWash) B.glassWash(null); // no picture: no colour left over from the title before
+    } else { // no picture: no colour left over from the title before
+      if (B.glassWash) B.glassWash(null);
+      if (top.closest(".ghome")) B.titleLight(null);
+    }
   };
   const pointAt = (e) => {
     const card = e.target.closest("[data-id]");

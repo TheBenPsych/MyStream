@@ -1,7 +1,7 @@
 /* Glowfin web: Home, Light Trails part 1 (Ben approved 2026-12-23), the same as the TV and phone app. Three words along
    the top:
    - Home: Keep watching, Arrived today and Coming up (with the day over each cover), then the rows you switched on.
-     The top says what the cover you're on is and where you are in it; its picture is cut on the logo's curve.
+     The top says what the cover you're on is and where you are in it; its picture stands on the logo's five lines.
    - What fits tonight: when do you want to be done, and who's here? It shows what still fits, the longest first.
    - Choose your rows: every row Home can have, on or off, in your order. Kept in this browser for each profile.
    Everything sits in one closure: the web scripts share one scope, so nothing here is a top-level name. */
@@ -20,11 +20,15 @@
     if (page === "fits") return fitsPage(nav);
     if (page === "rows") return rowsPage();
     B.page().innerHTML = B.top("") + `<div class="home ghome${grow ? " grow" : ""}">${B.doorTop(true)}<div class="rows" id="rows">${B.spinner("rows")}</div></div>`;
-    // The logo's five lines run along the picture's edge
-    $("#doorTop").insertAdjacentHTML("afterbegin", '<img class="ribbon" src="web/img/light/ribbon.webp" alt="" aria-hidden="true">');
+    // The logo's five lines the picture stands on, in the picture's own colours
+    $("#doorTop").insertAdjacentHTML("beforeend", LINES);
+    B.onLeave(() => B.titleLight(null));
     B.wireTop();
     return B.loadHomeRows(nav);
   };
+
+  // One low wave, each line the same way below the one before (the app draws the same ones: HomePicture.kt)
+  const LINES = '<svg class="hlines" viewBox="0 0 660 32" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20.4C62 20.4 135 15.2 187.5 11.0C254 6.4 300 3.3 394 7.4C445.5 10.0 549 16.7 660 4.8"/><path d="M0 20.8C62 21.6 135 17.8 187.5 13.6C254 9.0 300 5.9 394 10.0C445.5 12.6 549 19.3 660 7.4"/><path d="M0 21.2C62 22.7 135 20.4 187.5 16.2C254 11.6 300 8.5 394 12.6C445.5 15.2 549 21.9 660 10.0"/><path d="M0 21.6C62 23.9 135 23.0 187.5 18.8C254 14.2 300 11.1 394 15.2C445.5 17.8 549 24.5 660 12.6"/><path d="M0 22.0C62 25.1 135 25.6 187.5 21.4C254 16.8 300 13.7 394 17.8C445.5 20.4 549 27.1 660 15.2"/></svg>';
 
   // ---------- the rows and which are on ----------
   const ROWS = [

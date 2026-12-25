@@ -92,6 +92,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.FocusStripesRoom
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -935,7 +936,7 @@ internal fun DoorRow(
                             // own colour, so only the posters go darker. Black showed as a box around them (full check 1D)
                             Modifier.drawWithContent {
                                 drawContent()
-                                if (dim()) drawRect(BenflixColors.Tray.copy(alpha = dimBy))
+                                if (dim()) drawRect(HomeLight.over(BenflixColors.Tray).copy(alpha = dimBy))
                             }
                         } else {
                             Modifier

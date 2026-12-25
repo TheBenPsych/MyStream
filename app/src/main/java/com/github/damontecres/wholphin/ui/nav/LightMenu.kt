@@ -87,6 +87,7 @@ import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -690,7 +691,7 @@ private fun SectionDoor(
  * names are always on plain ground; it ends right where the page's own words start.
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGround(names: Boolean) {
-    val ink = Glowfin.Ink
+    val ink = HomeLight.over(Glowfin.Ink)
     // Icons only: it stops at the menu's edge, since a lit word at the top of the page starts right there
     val end = size.width + if (names) GROUND_MELT.toPx() else 0f
     drawRect(
@@ -708,7 +709,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGround(names: B
 
 /** The open menu's names stand over the page: plain ground, and a soft shade where it ends */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOverPage() {
-    val ink = Glowfin.Ink
+    val ink = HomeLight.over(Glowfin.Ink)
     val shade = OVER_SHADE.toPx()
     drawRect(ink)
     drawRect(

@@ -1,0 +1,299 @@
+package com.github.damontecres.wholphin.ui.main
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.core.graphics.scale
+import coil3.asDrawable
+import coil3.imageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.bitmapConfig
+import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.ui.LocalImageUrlService
+import com.github.damontecres.wholphin.ui.door.titleArtUrl
+import com.github.damontecres.wholphin.ui.theme.BenflixMotion
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.HomeLight
+import com.github.damontecres.wholphin.ui.theme.TitleColors
+import com.github.damontecres.wholphin.util.WholphinDispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+import kotlin.math.roundToInt
+
+/** One title's picture, already cut to shape, with the lines in its colours */
+private class HomeLook(
+    val url: String?,
+    val picture: ImageBitmap?,
+    val lines: ImageBitmap,
+    val colors: TitleColors?,
+)
+
+/**
+ * Home's picture (Ben 2026-12-24): the whole picture with rounded corners like the cards below it, standing on the
+ * logo's five lines, which are its bottom edge. Nothing fades and nobody in it is cut off. The lines and the page
+ * behind take the picture's own colours ([TitleColors]); a black and white picture gives
+ * plain silver lines.
+ *
+ * The cutting and the colours are worked out once for each picture, away from the screen's own thread. What the TV then
+ * draws is two finished pictures: no shapes to cut, no fades over it and no curves, also while the page slides.
+ */
+@Composable
+internal fun BoxScope.HomePicture(
+    item: () -> BaseItem?,
+    grow: Float,
+    intro: () -> Float,
+) {
+    val title = item()
+    val context = LocalContext.current
+    val images = LocalImageUrlService.current
+    val density = LocalDensity.current
+    val step = with(density) { (1.dp * grow).toPx() }
+    var look by remember(step) { mutableStateOf(HomeLook(null, null, drawLines(step, null), null)) }
+    LaunchedEffect(title?.id, step) {
+        if (title == null) return@LaunchedEffect
+        val url = titleArtUrl(images, title, (PICTURE_FULL * step).roundToInt())
+        // (another episode of the same show has the same picture, so it just stays)
+        if (url != null && url == look.url) return@LaunchedEffect
+        look = loadLook(context, url, step)
+    }
+    val ground = look.colors?.ground.takeIf { !GlowfinTheme.glass }
+    SideEffect { HomeLight.ground = ground }
+    DisposableEffect(Unit) { onDispose { HomeLight.ground = null } }
+
+    Crossfade(
+        targetState = look,
+        animationSpec = BenflixMotion.slow(),
+        label = "homePicture",
+        modifier = Modifier.align(Alignment.TopEnd),
+    ) { shown ->
+        Box(Modifier.size(LINES_WIDTH.steps(grow), (PICTURE_TOP + PICTURE_HEIGHT + LINES_UNDER).steps(grow))) {
+            if (shown.picture != null) {
+                Image(
+                    bitmap = shown.picture,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = -PICTURE_END.steps(grow), y = PICTURE_TOP.steps(grow))
+                            .size(HOME_PICTURE_WIDTH.steps(grow), PICTURE_HEIGHT.steps(grow))
+                            .graphicsLayer { alpha = intro() },
+                )
+            }
+            // Right after someone was picked the lines are uncovered from left to right
+            Image(
+                bitmap = shown.lines,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(LINES_WIDTH.steps(grow), LINES_HEIGHT.steps(grow))
+                        .drawWithContent {
+                            val much = intro()
+                            if (much >= 1f) {
+                                drawContent()
+                            } else {
+                                clipRect(right = size.width * much) { this@drawWithContent.drawContent() }
+                            }
+                        },
+            )
+        }
+    }
+}
+
+private fun Float.steps(grow: Float): Dp = (this * grow).dp
+
+private suspend fun loadLook(
+    context: Context,
+    url: String?,
+    step: Float,
+): HomeLook =
+    withContext(WholphinDispatchers.IO) {
+        val wide = (HOME_PICTURE_WIDTH * step).roundToInt()
+        val tall = (PICTURE_HEIGHT * step).roundToInt()
+        try {
+            val request =
+                ImageRequest
+                    .Builder(context)
+                    .data(url)
+                    .size(wide, (PICTURE_FULL * step).roundToInt())
+                    .allowHardware(false)
+                    .bitmapConfig(Bitmap.Config.ARGB_8888)
+                    // Only the cut picture is kept, not this one as well
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .build()
+            val result = if (url == null) null else context.imageLoader.execute(request)
+            if (result is SuccessResult) {
+                val whole = result.image.asDrawable(context.resources).toBitmap(config = Bitmap.Config.ARGB_8888)
+                val few = whole.scale(SAMPLE_WIDE, SAMPLE_TALL)
+                val pixels = IntArray(SAMPLE_WIDE * SAMPLE_TALL)
+                few.getPixels(pixels, 0, SAMPLE_WIDE, 0, 0, SAMPLE_WIDE, SAMPLE_TALL)
+                val colors = TitleColors.of(pixels)
+                HomeLook(url, cutPicture(whole, wide, tall, step).asImageBitmap(), drawLines(step, colors), colors)
+            } else {
+                HomeLook(url, null, drawLines(step, null), null)
+            }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Timber.d(ex, "Home picture")
+            HomeLook(null, null, drawLines(step, null), null)
+        }
+    }
+
+/** The picture filling its place, its top corners round and its bottom edge along the first line */
+private fun cutPicture(
+    whole: Bitmap,
+    wide: Int,
+    tall: Int,
+    step: Float,
+): Bitmap {
+    val cut = createBitmap(wide, tall)
+    val fill = maxOf(wide / whole.width.toFloat(), tall / whole.height.toFloat())
+    val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader =
+                BitmapShader(whole, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                    setLocalMatrix(
+                        Matrix().apply {
+                            setScale(fill, fill)
+                            postTranslate((wide - whole.width * fill) / 2f, 0f)
+                        },
+                    )
+                }
+        }
+    val round = CORNER * step
+    val shape =
+        Path().apply {
+            // (its bottom corners lie under the lines, cut away below)
+            addRoundRect(0f, 0f, wide.toFloat(), tall + round * 2, round, round, Path.Direction.CW)
+        }
+    val above =
+        linePath(line = 0, step = step, right = wide + PICTURE_END * step, base = tall - BELOW_BASE * step).apply {
+            lineTo(wide + PICTURE_END * step, -step)
+            lineTo(wide - LINES_WIDTH * step, -step)
+            close()
+        }
+    shape.op(above, Path.Op.INTERSECT)
+    Canvas(cut).drawPath(shape, paint)
+    cut.prepareToDraw()
+    return cut
+}
+
+/** The five lines as one small finished picture. They come out of nothing at the left. */
+private fun drawLines(
+    step: Float,
+    colors: TitleColors?,
+): ImageBitmap {
+    val wide = LINES_WIDTH * step
+    val tall = LINES_HEIGHT * step
+    val lines = createBitmap(wide.roundToInt(), tall.roundToInt())
+    val canvas = Canvas(lines)
+    val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = LINE * step
+        }
+    (colors ?: TitleColors.Glowfin).lines.forEachIndexed { i, color ->
+        paint.color = color.toArgb()
+        canvas.drawPath(linePath(i, step, right = wide, base = (LINES_HEIGHT - LINES_UNDER - BELOW_BASE) * step), paint)
+    }
+    val start = wide * LINES_START
+    val melt =
+        Paint().apply {
+            shader = LinearGradient(0f, 0f, start, 0f, 0, -0x1000000, Shader.TileMode.CLAMP)
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+    canvas.drawRect(0f, 0f, start, tall, melt)
+    lines.prepareToDraw()
+    return lines.asImageBitmap()
+}
+
+/** One of the five lines, 0 the highest: a low wave to the screen's right edge. Each keeps its distance to the next. */
+private fun linePath(
+    line: Int,
+    step: Float,
+    right: Float,
+    base: Float,
+): Path {
+    val o = line * LINE_GAP
+
+    fun x(at: Float) = right + at * step
+
+    fun y(
+        at: Float,
+        spread: Float = 1f,
+    ) = base + (at + o * spread) * step
+    return Path().apply {
+        moveTo(x(-660f), y(10.4f, .15f))
+        cubicTo(x(-598f), y(10.4f, .45f), x(-525f), y(5.2f), x(-472.5f), y(1f))
+        cubicTo(x(-406f), y(-3.6f), x(-360f), y(-6.7f), x(-266f), y(-2.6f))
+        cubicTo(x(-214.5f), y(0f), x(-111f), y(6.7f), x(0f), y(-5.2f))
+    }
+}
+
+// Everything here is in steps: a page of 828 steps is as wide as the page (see PAGE_WIDTH)
+internal const val HOME_PICTURE_WIDTH = 400f
+private const val PICTURE_HEIGHT = 220f
+private const val PICTURE_FULL = 226f
+
+/** Clear of the clock, which ends just above it */
+private const val PICTURE_TOP = 56f
+internal const val PICTURE_END = 16f
+private const val CORNER = 7f
+
+/** The wave swings a little above and below its middle; the picture reaches its lowest point */
+private const val BELOW_BASE = 8f
+
+private const val LINES_WIDTH = 660f
+private const val LINES_HEIGHT = 32f
+private const val LINES_UNDER = 14f
+private const val LINES_START = .2f
+private const val LINE = 1.05f
+private const val LINE_GAP = 2.6f
+
+private const val SAMPLE_WIDE = 48
+private const val SAMPLE_TALL = 27
