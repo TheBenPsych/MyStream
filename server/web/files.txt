@@ -177,7 +177,6 @@ img/games/actor.webp
 img/games/quote.webp
 img/games/role.webp
 img/games/blitz.webp
-img/games/season.webp
 img/games/caption.webp
 img/games/name_intro.webp
 img/games/closest.webp

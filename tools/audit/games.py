@@ -39,7 +39,7 @@ ACTIVITY = f"{PKG}/com.github.damontecres.wholphin.MainActivity"
 SIZE = [1920, 1080]
 random.seed(7)
 
-PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "HIGHER_LOWER"]
+PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "GUESS", "HIGHER_LOWER"]
 PARTY = ["QUIZ", "CLOSEST", "FAKE_PLOT", "DRAW", "CAPTION"]
 # Card tables with pretend phones: how many phones sit down (the TV, and Glowfin, take the other seats)
 TABLES = {"HEARTS": 3, "SPADES": 2, "CRAZY_EIGHTS": 3, "RUMMY": 2, "GO_FISH": 3, "HOLDEM": 3, "BLACKJACK": 2}
