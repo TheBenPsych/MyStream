@@ -1894,6 +1894,20 @@
       ${hero(Object.assign({}, o, { line: `${o.line ? esc(o.line) + " · " : ""}${o.total > songs.length ? `${songs.length} of ${o.total}` : songs.length} songs · ${B.len(mins)}` }))}
       ${toolsHtml}<div class="msongs" id="ms"></div><div id="mbelow"></div></div>`;
     B.wireTop();
+    // Light Trails (Ben 2026-12-26): on a computer the cover stands on the lines and the page takes its colours, like the TV
+    const root = document.documentElement.classList;
+    const lit = B.isCalm() && innerWidth > 760 && !root.contains("touch") && !root.contains("kids");
+    if (lit) {
+      const top = $(".mhero"), drawing = $(".mhero-art svg", top);
+      top.classList.add("lit");
+      top.insertAdjacentHTML("beforeend", B.LIGHT_LINES);
+      B.lightLeave();
+      if (drawing) {
+        const copy = drawing.cloneNode(true);
+        copy.setAttribute("width", 96); copy.setAttribute("height", 96);
+        B.coverLight("data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(copy)));
+      } else B.coverLight(o.art || (o.collage && o.collage[0]) || "");
+    }
     B.placeName = o.title || "Music"; // V10: the where-am-I line names this list, not "Music"
     const pick = () => {
       const words = find.trim().toLowerCase();
@@ -1944,7 +1958,8 @@
       B.onLeave(() => io.disconnect());
       stick.addEventListener("click", (e) => { if (e.target.closest("[data-stick]")) playShown(false); });
     }
-    if (o.art || (o.collage && o.collage[0])) tintTop(o.art || o.collage[0], $("#mpg"));
+    if (lit) { /* the page has the cover's colour already */ }
+    else if (o.art || (o.collage && o.collage[0])) tintTop(o.art || o.collage[0], $("#mpg"));
     else if (liked) $("#mpg").style.backgroundImage = "linear-gradient(rgba(108,74,190,.45), transparent 460px)";
     $(".mhero-btns").addEventListener("click", (e) => {
       const b = e.target.closest("[data-h]"); if (!b) return;
