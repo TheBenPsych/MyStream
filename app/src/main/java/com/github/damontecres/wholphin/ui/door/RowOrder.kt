@@ -11,7 +11,7 @@ internal object RowOrder {
 
     /**
      * [saved] as choices for the rows this page can have ([all], in their usual order). A row that [saved] doesn't know
-     * (it came with an update) joins after the rows it usually follows, on. Nothing saved: all of them, on.
+     * (it came with an update) joins right after the row it usually follows, on. Nothing saved: all of them, on.
      */
     fun read(
         saved: String,
@@ -28,8 +28,10 @@ internal object RowOrder {
                 .toMutableList()
         all.forEachIndexed { index, (key, label) ->
             if (list.none { it.key == key }) {
-                val before = all.take(index).map { it.first }
-                list.add(list.indexOfLast { it.key in before } + 1, PageRows.Choice(key, label, true))
+                // right after the nearest row before it: one that somebody moved to the bottom doesn't pull it along
+                // (every row before it is in the list by now, so only the very first has none)
+                val follows = all.getOrNull(index - 1)?.first
+                list.add(list.indexOfFirst { it.key == follows } + 1, PageRows.Choice(key, label, true))
             }
         }
         return list

@@ -104,11 +104,11 @@
       const row = all.find(([key]) => key === x.replace("-", ""));
       return row && !seen.has(row[0]) && seen.add(row[0]) && { key: row[0], name: row[1], on: !x.startsWith("-") };
     }).filter(Boolean);
-    // A row that came with an update stands after the one it usually follows
+    // A row that came with an update stands right after the one it usually follows, as in the app (RowOrder.kt)
     all.forEach(([key, name], i) => {
       if (seen.has(key)) return;
-      const first = all.slice(0, i).map(([k]) => k);
-      list.splice(list.reduce((at, x, n) => (first.includes(x.key) ? n + 1 : at), 0), 0, { key, name, on: !off.includes(key) });
+      const follows = i ? all[i - 1][0] : "";
+      list.splice(list.findIndex((x) => x.key === follows) + 1, 0, { key, name, on: !off.includes(key) });
     });
     return list;
   };
