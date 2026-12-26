@@ -382,8 +382,14 @@ private fun PartyPanel(
             add { m -> StatTile("Herbs", "${st.herbs}", isTv, m) }
             add { m ->
                 when {
-                    e.hatched -> StatTile("Dragon", "Ember", isTv, m, sub = "hatched!")
-                    !e.eggHere -> StatTile("Egg", "gone!", isTv, m, warn = true)
+                    e.hatched -> {
+                        StatTile("Dragon", "Ember", isTv, m, sub = "hatched!")
+                    }
+
+                    !e.eggHere -> {
+                        StatTile("Egg", "gone!", isTv, m, warn = true)
+                    }
+
                     else -> {
                         StatTile(
                             if (isTv) "Warmth" else "Egg warmth",
@@ -398,7 +404,8 @@ private fun PartyPanel(
             }
             add { m -> StatTile("Cart", "${st.cart}/10", isTv, m, warn = st.cart <= 3) }
             add { m -> StatTile("Magic", if (st.wild == 0) "calm" else "wild ${st.wild}", isTv, m, warn = st.wild >= 5) }
-            add { m -> StatTile("Road", "${st.miles}/${st.legMiles}", isTv, m, sub = (if (isTv) "" else "mi · ") + "leg ${e.legIndex + 1} of ${st.legs}") }
+            val leg = "leg ${e.legIndex + 1} of ${st.legs}"
+            add { m -> StatTile("Road", "${st.miles}/${st.legMiles}", isTv, m, sub = if (isTv) leg else "mi · $leg") }
             if (vm.joined.isNotEmpty()) add { m -> StatTile("Phones", "${vm.joined.size}", isTv, m, sub = "voting") }
         }
     val people =
