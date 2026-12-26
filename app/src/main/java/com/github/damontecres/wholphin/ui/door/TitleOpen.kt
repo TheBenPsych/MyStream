@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,6 +71,7 @@ import com.github.damontecres.wholphin.ui.detail.title.CalmPhoneIconButton
 import com.github.damontecres.wholphin.ui.detail.title.CalmTitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
+import com.github.damontecres.wholphin.ui.nav.RowSpot
 import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
 import com.github.damontecres.wholphin.ui.nav.rowSpot
 import com.github.damontecres.wholphin.ui.showToast
@@ -276,8 +278,15 @@ internal fun OpenTitleDock(
     // (the first moment, before the line above has run, already draws from the card itself)
     val open = state?.takeIf { it.card.id == card.id } ?: remember(card, pinned) { OpenTitle.of(card, pinned) }
     val actions = rememberOpenActions(open, model, story)
+    // Easier to use 19 (Ben 2026-12-26): Down from any button lands on the episode you are up to, not the nearest one
+    var episodes by remember { mutableStateOf<RowSpot?>(null) }
     Column(modifier) {
-        OpenButtonRow(buttons = actions.buttons, playFocus = playFocus, side = side)
+        OpenButtonRow(
+            buttons = actions.buttons,
+            playFocus = playFocus,
+            side = side,
+            modifier = Modifier.onArrow(Key.DirectionDown) { episodes?.land() == true },
+        )
         if (open.isShow) {
             Box(Modifier.padding(top = DOCK_GAP)) {
                 EpisodeLine(
@@ -286,6 +295,7 @@ internal fun OpenTitleDock(
                     width = DOCK_EPISODE,
                     onSeason = actions.pickSeason,
                     onPlay = actions.playEpisode,
+                    onSpot = { episodes = it },
                 )
             }
         }
@@ -367,6 +377,8 @@ private fun EpisodeLine(
     width: Dp,
     onSeason: () -> Unit,
     onPlay: (BaseItem) -> Unit,
+    /** TV: the line's place keeper, so the buttons above can hand the remote to the right episode */
+    onSpot: (RowSpot) -> Unit = {},
 ) {
     val tileHeight = width * 9f / 16f
     if (!open.episodesKnown) {
@@ -391,6 +403,7 @@ private fun EpisodeLine(
         // The card before it stays in sight on the left, so you can see there is more that way
         val list = rememberLazyListState(initialFirstVisibleItemIndex = (start - 1).coerceAtLeast(0))
         val spot = rememberRowSpot(start)
+        LaunchedEffect(spot) { onSpot(spot) }
         var litId by remember { mutableStateOf<UUID?>(null) }
         CoverRowMotion(side + width + EPISODE_GAP) {
             LazyRow(
