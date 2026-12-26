@@ -455,7 +455,7 @@ const rowsAsTheyCome = (nav, list) => {
     if (!card || !B.items[card.dataset.id]) return;
     wired = true;
     B.wireDescribe(B.items[card.dataset.id], B.me.kids ? null : { words: B.lightWords });
-    if (!box.contains(document.activeElement)) { const f = (rowEl && rowEl.querySelector(".poster")) || box.querySelector(".poster"); if (f) f.focus({ preventScroll: true }); }
+    if (!box.contains(document.activeElement)) B.startOn((rowEl && rowEl.querySelector(".poster")) || box.querySelector(".poster"));
   };
   setTimeout(() => { if (here()) { giveUp = true; wire(); } }, 2500);
   return Promise.all(list.map((row, i) => Promise.resolve(row).catch(() => "").then((html) => {

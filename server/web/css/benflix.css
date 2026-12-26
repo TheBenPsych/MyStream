@@ -1361,7 +1361,7 @@ html.kids .btn.white:hover, html.kids .btn.red:hover, html.kids .circle.white:ho
 html.kids .poster .prog i, html.kids .kwbar .line i, html.kids .player .bar .segs i b, html.kids .player .bar .track b, html.kids .player .bar .knob { background: var(--kacc); }
 html.kids .poster:focus-visible, html.kids .wide:focus-visible { outline-color: var(--kacc); }
 /* Kids Home on a phone or tablet: a hello where a computer has the top that tells about the cover you're on */
-.kidhi { display: none; padding: 20px var(--gutter) 14px; font-size: var(--fs-6); font-weight: 700; }
+.kidhi { display: none; padding: 4px var(--gutter) 14px; font-size: var(--fs-6); font-weight: 700; }
 .kidhi small { display: block; font-size: var(--fs-4); font-weight: 500; color: var(--ink2); }
 @media (prefers-reduced-motion: reduce) { html.kids .door { transition: none; } html.kids .door:focus-visible { transform: none; } }
 
@@ -2934,6 +2934,7 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 @media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) {
   #doorTop { display: none; }
   .kidhi { display: block; }
+  #doorTop ~ .rows:has(.kidhi) { scroll-snap-type: none; }
   .ptabs a, #page:has(#doorTop) .ptabs a { padding: 6px 12px; }
   #doorTop ~ .rows .poster .cap { display: none; }
   /* V6 (Ben 2026-12-14): with no top, Search results are part of the page, not their own scroll box (it opened scrolled,
