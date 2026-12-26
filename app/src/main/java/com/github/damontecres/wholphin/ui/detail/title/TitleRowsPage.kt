@@ -92,8 +92,9 @@ import org.jellyfin.sdk.model.api.ImageType
  * TV (and phones or tablets on their side), drawn at the TCL's 960 x 540 with everything in fixed places, so
  * nothing on the page ever moves or jumps (T1):
  *   - the picture stands at the top right on the logo's five lines, whole and with rounded corners, and the page
- *     takes its colours, like Home (Light Trails part 2, Ben 2026-12-26). Kids and pages with only a cover (music,
- *     books, games) keep a picture that fills the screen and fades away on the left and at the bottom
+ *     takes its colours, like Home (Light Trails part 2, Ben 2026-12-26). A cover (music, books,
+ *     games, actors) stands there in its own shape. Kids keep a picture that fills the screen and fades away on the
+ *     left and at the bottom
  *   - the full logo (or the name) top left, under it the facts in soft grey, then the scores as icons with the
  *     quiet quality tags
  *   - the buttons (T2): the main one white with its words (A1: it goes dark grey once the remote is anywhere
@@ -140,6 +141,9 @@ private const val LIGHT_BOTTOM = 254f
 private const val LIGHT_LEAST = .5f
 private val LIGHT_WORDS = 490.dp
 private val LIGHT_GAP = 16.dp
+
+/** The widest cover: a wide game box. Most covers are square or taller and leave the words more room. */
+private const val LIGHT_COVER_WIDE = 270f
 
 /** Stands for the picture of a title that has none */
 private const val NO_PICTURE = "none"
@@ -202,13 +206,18 @@ internal fun WideRowsTitlePage(
     // Glass theme (Ben 2026-12-12): no solid background, so the glass colour behind the page shows; the picture draws in
     // its own layer so its edges can be rubbed out into that colour
     val glassWash = rememberGlassWashOn()
-    val light = picture !is TitlePicture.Cover && !KidsLook.on
+    val light = !KidsLook.on
+    val cover = picture as? TitlePicture.Cover
     BoxWithConstraints(modifier = modifier.fillMaxSize().then(if (glassWash) Modifier else Modifier.background(BenflixColors.Tray))) {
         val w = maxWidth
-        // The picture is as tall as the space above the tabs. On a page too narrow for it and the words it gets smaller.
-        val grow = ((w - side - LIGHT_WORDS - LIGHT_GAP) / (LIGHT_WIDE + PICTURE_END).dp).coerceIn(LIGHT_LEAST, 1f)
-        val place = remember(grow) { LightSize(wide = LIGHT_WIDE, tall = LIGHT_TALL, top = LIGHT_BOTTOM / grow - LIGHT_TALL) }
-        val words = if (light) w - side - LIGHT_GAP - (LIGHT_WIDE + PICTURE_END).dp * grow else w * .66f
+        // The picture (or cover) is as tall as the space above the tabs. On a page too narrow for it and the words it gets smaller.
+        val wide = if (cover == null) LIGHT_WIDE else (LIGHT_TALL * cover.ratio).coerceIn(LIGHT_TALL, LIGHT_COVER_WIDE)
+        val grow = ((w - side - LIGHT_WORDS - LIGHT_GAP) / (wide + PICTURE_END).dp).coerceIn(LIGHT_LEAST, 1f)
+        val place =
+            remember(grow, wide) {
+                LightSize(wide = wide, tall = LIGHT_TALL, top = LIGHT_BOTTOM / grow - LIGHT_TALL, ownShape = cover != null)
+            }
+        val words = if (light) w - side - LIGHT_GAP - (wide + PICTURE_END).dp * grow else w * .66f
         // (under the side menu too, Ben 2026-11-23: no hard line where the menu ends)
         Box(
             Modifier
@@ -231,7 +240,7 @@ internal fun WideRowsTitlePage(
                 when (picture) {
                     is TitlePicture.Backdrop -> images.getItemImageUrl(picture.item, ImageType.BACKDROP, fillHeight = tall)
                     is TitlePicture.Wide -> picture.url
-                    is TitlePicture.Cover -> null
+                    is TitlePicture.Cover -> picture.url
                 }
             LightPicture(
                 // (by its address: the title itself changes when you like it or finish it, its picture doesn't)
@@ -239,6 +248,7 @@ internal fun WideRowsTitlePage(
                 url = { address },
                 place = place,
                 grow = grow,
+                ask = cover?.model as? ImageRequest,
             )
         }
         CompositionLocalProvider(LocalTextStyle provides headText) {

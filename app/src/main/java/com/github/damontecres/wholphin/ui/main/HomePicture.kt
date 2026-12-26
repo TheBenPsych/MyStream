@@ -106,7 +106,23 @@ internal class LightSize(
     val wide: Float,
     val tall: Float,
     val top: Float,
+    /** A cover keeps its own shape inside this place, standing on the lines */
+    val ownShape: Boolean = false,
 )
+
+/** The page takes the colour [ground] (null = the usual one) once it is [known], for as long as it is there */
+@Composable
+internal fun PageLight(
+    known: Boolean,
+    ground: Color?,
+) {
+    val me = remember { Any() }
+    DisposableEffect(me) {
+        HomeLight.arrive(me)
+        onDispose { HomeLight.leave(me) }
+    }
+    LaunchedEffect(known, ground) { if (known) HomeLight.set(me, ground) }
+}
 
 /**
  * How many pixels tall Home, Movies, Shows and Anime ask for their picture on a page this wide. A title's own page asks
@@ -123,6 +139,8 @@ internal fun BoxScope.LightPicture(
     url: suspend (Int) -> String?,
     place: LightSize,
     grow: Float,
+    /** The request to load it with, for a picture that needs more than its address (a game's box art) */
+    ask: ImageRequest? = null,
     intro: () -> Float = { 1f },
 ) {
     val context = LocalContext.current
@@ -134,21 +152,16 @@ internal fun BoxScope.LightPicture(
         if (title == null) return@LaunchedEffect
         val from = url(((place.tall + PICTURE_MORE) * step).roundToInt())
         // (another episode of the same show has the same picture, so it just stays)
-        if (from == null || from != look.url) look = loadLook(context, from, step, place)
+        if (from == null || from != look.url) look = loadLook(context, from, step, place, ask)
         known = true
         if (from != null && look.picture == null) {
             // A server that was slow for a moment: one more try while you are still on this title
             delay(TRY_AGAIN_MS)
-            look = loadLook(context, from, step, place)
+            look = loadLook(context, from, step, place, ask)
         }
     }
     val ground = look.colors?.ground.takeIf { !GlowfinTheme.glass }
-    val me = remember { Any() }
-    DisposableEffect(me) {
-        HomeLight.arrive(me)
-        onDispose { HomeLight.leave(me) }
-    }
-    LaunchedEffect(known, ground) { if (known) HomeLight.set(me, ground) }
+    PageLight(known, ground)
 
     // Speed (Ben 2026-12-26): one picture fades into the next by drawing both with their own strength. A Crossfade
     // first drew each of them on a see-through layer of its own, extra work for a weak TV with every move.
@@ -185,15 +198,17 @@ private fun DrawScope.drawLook(
 ) {
     if (strength <= 0f) return
     if (look.picture != null && intro > 0f) {
-        val wide = place.wide.steps(grow).roundToPx()
+        // (it was cut at just this size; a cover smaller than its place still stands on the lines)
+        val wide = look.picture.width
+        val tall = look.picture.height
         drawImage(
             image = look.picture,
             dstOffset =
                 IntOffset(
                     size.width.roundToInt() - PICTURE_END.steps(grow).roundToPx() - wide,
-                    place.top.steps(grow).roundToPx(),
+                    (place.top + place.tall).steps(grow).roundToPx() - tall,
                 ),
-            dstSize = IntSize(wide, place.tall.steps(grow).roundToPx()),
+            dstSize = IntSize(wide, tall),
             alpha = strength * intro.coerceAtMost(1f),
         )
     }
@@ -218,15 +233,14 @@ private suspend fun loadLook(
     url: String?,
     step: Float,
     place: LightSize,
+    ask: ImageRequest?,
 ): HomeLook =
     withContext(WholphinDispatchers.IO) {
-        val wide = (place.wide * step).roundToInt()
-        val tall = (place.tall * step).roundToInt()
+        var wide = (place.wide * step).roundToInt()
+        var tall = (place.tall * step).roundToInt()
         try {
             val request =
-                ImageRequest
-                    .Builder(context)
-                    .data(url)
+                (ask?.newBuilder(context) ?: ImageRequest.Builder(context).data(url))
                     .size(wide, ((place.tall + PICTURE_MORE) * step).roundToInt())
                     .allowHardware(false)
                     .bitmapConfig(Bitmap.Config.ARGB_8888)
@@ -236,10 +250,12 @@ private suspend fun loadLook(
             val result = if (url == null) null else context.imageLoader.execute(request)
             if (result is SuccessResult) {
                 val whole = result.image.asDrawable(context.resources).toBitmap(config = Bitmap.Config.ARGB_8888)
-                val few = whole.scale(SAMPLE_WIDE, SAMPLE_TALL)
-                val pixels = IntArray(SAMPLE_WIDE * SAMPLE_TALL)
-                few.getPixels(pixels, 0, SAMPLE_WIDE, 0, 0, SAMPLE_WIDE, SAMPLE_TALL)
-                val colors = TitleColors.of(pixels)
+                val colors = colorsOf(whole)
+                if (place.ownShape) {
+                    val fit = minOf(wide / whole.width.toFloat(), tall / whole.height.toFloat())
+                    wide = (whole.width * fit).roundToInt().coerceAtLeast(1)
+                    tall = (whole.height * fit).roundToInt().coerceAtLeast(1)
+                }
                 HomeLook(url, cutPicture(whole, wide, tall, step).asImageBitmap(), drawLines(step, colors), colors)
             } else {
                 // (the address is left out, so coming back to this title asks for its picture again)
@@ -257,6 +273,14 @@ private suspend fun loadLook(
             HomeLook(null, null, plainLines(step), null)
         }
     }
+
+/** The colours a page takes from a picture */
+internal fun colorsOf(picture: Bitmap): TitleColors {
+    val few = picture.scale(SAMPLE_WIDE, SAMPLE_TALL)
+    val pixels = IntArray(SAMPLE_WIDE * SAMPLE_TALL)
+    few.getPixels(pixels, 0, SAMPLE_WIDE, 0, 0, SAMPLE_WIDE, SAMPLE_TALL)
+    return TitleColors.of(pixels)
+}
 
 /** The picture filling its place, its top corners round and its bottom edge along the first line */
 private fun cutPicture(

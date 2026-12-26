@@ -50,6 +50,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
 import com.github.damontecres.wholphin.ui.detail.PlaylistDetails
+import com.github.damontecres.wholphin.ui.detail.title.rememberTitleWide
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.preferences.StringInput
@@ -252,7 +253,8 @@ fun MusicCollectionPage(
             preview = viewModel.preview,
             onAskSong = viewModel::askForSong,
             onAlbum = { actions.navigationManager.navigateTo(it.destination()) },
-            modifier = modifier.fillMaxSize().padding(top = overlap),
+            // (the wide page keeps clear of the clock by itself, like a movie's)
+            modifier = modifier.fillMaxSize().padding(top = if (rememberTitleWide()) 0.dp else overlap),
         )
     } else {
         val listState =

@@ -132,25 +132,15 @@ internal fun RequestCoverRows(
                 val described = shown.value ?: firstCard
                 val glow = rememberCoverGlow(described.cover, glowFallback)
                 CoverDoorTop(
-                    shown = described,
                     words = described.words,
                     glow = glow,
                     // Full check 4F: no second copy of the cover (Ben 2026-12-14, about Books), so the top is only as tall as
                     // its words and the rows start higher
                     height = top + CALM_TOP_WORDS,
                     overlap = top,
-                    coverRatio = ratio,
                     edge = 16.dp,
-                    showCover = false,
                     storyLines = 2,
-                ) { c, m ->
-                    AsyncImage(
-                        model = c.cover,
-                        contentDescription = c.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = m.clip(if (c.round) CircleShape else BenflixShapes.Card),
-                    )
-                }
+                )
             }
         } else if (isTv) {
             Box(Modifier.padding(top = top))

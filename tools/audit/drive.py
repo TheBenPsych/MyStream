@@ -1352,8 +1352,10 @@ def ember_road():
         log("Ember Road: no Games page found")
         return
     time.sleep(4)
-    # Since New UI 4 it sits under All, where "Ember Road" is first a filter and then the cover below it
+    # It leads Party games as one wide card (Light Trails part 3); Party is a filter inside All
     press(r"^All$", timeout=8)
+    time.sleep(2)
+    press(r"^Party$", timeout=8)
     time.sleep(2)
     if MODE == "tv":
         for _ in range(2):
