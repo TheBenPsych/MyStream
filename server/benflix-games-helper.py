@@ -1671,7 +1671,7 @@ class Handler(BaseHTTPRequestHandler):
             raise HelperError(400, str(e))
         return self.send(404, {"error": "Not found"})
 
-    def admin_route(self, method, path, query):
+    def admin_route(self, method, path, query, token):
         """The Server page tools. Returns False when the path isn't one of them."""
         if tools is None:
             raise HelperError(503, "The Server page tools aren't on the server yet. Run the Glowfin setup command again.")
@@ -1708,7 +1708,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/admin/holdup/copies" and kind == "movie":
                 return self.send(200, tools.holdup_copies(tmdb))
             if method == "POST" and path == "/api/admin/holdup/search":
-                return self.send(200, tools.holdup_search(kind, tmdb))
+                return self.send(200, _ask_look_again(token, kind, int(tmdb)))
         if method == "POST" and path == "/api/admin/search/missing":
             return self.send(200, tools.search_missing(self.read_json()))
         if method == "POST" and path == "/api/admin/search/better":
@@ -2165,7 +2165,7 @@ class Handler(BaseHTTPRequestHandler):
                     answer = posters.admin_route(method, path, query, self.read_json)
                     if answer is not None:
                         return self.send(answer[0], answer[1])
-                if self.admin_route(method, path, query) is not False:
+                if self.admin_route(method, path, query, token) is not False:
                     return
                 return self.send(404, {"error": "Not found"})
             if web is not None and path.startswith("/api/web/stream/") and method in ("GET", "HEAD"):
@@ -2396,6 +2396,7 @@ def tower_addresses():
 #    normal movie rules (which block Japanese + English audio). A Seerr override rule now sends Japanese animated
 #    movies to Radarr's anime profile and anime folder. Seerr's Sonarr anime profile/folder are filled in if empty.
 #  - Requests Seerr couldn't hand to Radarr/Sonarr ("failed") are retried every few hours instead of looking declined.
+#  - Asks that Radarr/Sonarr never got, or lost, are sent over again once (_doctor_lost_asks).
 #  - Anime ids: AniList / MyAnimeList number -> TMDB number, so the Anime tab opens the right title instead of
 #    guessing by name (the live-action One Piece instead of the anime). From Fribb's anime-lists, refreshed daily.
 ANIME_IDS_URL = "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-full.json"
@@ -4509,6 +4510,53 @@ def _doctor_retry_failed(link, state):
     state["retried"] = {k: v for k, v in tried.items() if now - v < 30 * 86400}
 
 
+LOST_PER_PASS = 5
+
+
+def _doctor_lost_asks(link, state):
+    """Asks with a yes that Radarr / Sonarr don't have at all (Ben 2026-12-26: one was "asked for already" while nothing
+    was looking for it). Each is sent over again once, a few an hour, so one Ben takes out by hand stays out. One that
+    is only switched off waits for Ben's Look again. One that is fine but that Seerr lost track of is put right."""
+    if tools is None:
+        return
+    asks, skip = [], 0
+    while skip < 1000:
+        got = (_seerr(link, "GET", f"/request?take=100&skip={skip}&filter=approved&sort=added") or {}).get("results") or []
+        asks += got
+        skip += 100
+        if len(got) < 100:
+            break
+    old = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - 3600))
+    asks = [r for r in asks if not r.get("is4k") and (r.get("media") or {}).get("status") in (1, 3) and str(r.get("updatedAt") or "9") < old]
+    sent, left = state.setdefault("sent-again", {}), LOST_PER_PASS
+    for kind, app, number in (("movie", "radarr", "tmdbId"), ("tv", "sonarr", "tvdbId")):
+        mine = [r for r in asks if ("movie" if r.get("type") == "movie" else "tv") == kind]
+        if not mine or not tools.arr_ready(app):
+            continue
+        have = tools.arr_numbers(app)
+        if not have:
+            continue  # an empty answer is a Radarr / Sonarr that is just starting, not everything lost
+        for r in mine:
+            media = r["media"]
+            n, tmdb = media.get(number), media.get("tmdbId")
+            if not n or not tmdb:
+                continue
+            if n in have:
+                if have[n]:
+                    _ask_moving(link, media)
+                continue
+            key = f"{kind}:{tmdb}"
+            if key in sent or left <= 0:
+                continue
+            sent[key], left = time.time(), left - 1
+            try:
+                info, live = _ask_live(link, kind, tmdb)
+                _doctor_log(f"{key} was lost: {tools.hand_over(kind, tmdb, _ask_how(link, kind, info, live or [r]))}")
+                _ask_moving(link, media)
+            except Exception as e:
+                _doctor_log(f"{key} was lost and couldn't be sent over again ({getattr(e, 'message', e)})")
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Asks (Ben 2026-11-21):
 #  - Why not: when Ben says no to a request he can say why (a ready-made reason or his own words); the person
@@ -4740,6 +4788,86 @@ def _asks_stop(link, rid, delete):
     except tools.ToolError as e:
         return {"ok": True, "message": f"Said no in Requests, but the download side didn't answer: {e.message}"}
     return {"ok": True, "message": words}
+
+
+def _ask_live(link, kind, tmdb):
+    """(what Seerr knows about a title, the asks for it that are still open): not 4K, not said no to, not finished"""
+    info = _seerr(link, "GET", f"/{kind}/{tmdb}") or {}
+    media = info.get("mediaInfo") or {}
+    return info, [r for r in media.get("requests") or [] if not r.get("is4k") and r.get("status") not in (3, 5)]
+
+
+def _ask_how(link, kind, info, asks):
+    """How Seerr would set a title up in Radarr / Sonarr: the ask's own choices first, then Seerr's normal ones"""
+    ask = asks[0] if asks else {}
+    apps = [x for x in (_seerr(link, "GET", f"/settings/{'radarr' if kind == 'movie' else 'sonarr'}") or []) if not x.get("is4k")]
+    app = next((x for x in apps if x.get("isDefault")), apps[0] if apps else {})
+    how = {
+        "profiles": [ask.get("profileId"), app.get("activeProfileId")],
+        "folders": [ask.get("rootFolder"), app.get("activeDirectory")],
+        "tags": ask.get("tags") or app.get("tags") or [],
+        "minimum": app.get("minimumAvailability"),
+    }
+    if kind == "tv":
+        words = " ".join(str(k.get("name") or "") for k in info.get("keywords") or []).lower()
+        anime = "anime" in words
+        if anime:
+            how["profiles"].insert(1, app.get("activeAnimeProfileId"))
+            how["folders"].insert(1, app.get("activeAnimeDirectory"))
+            how["tags"] = ask.get("tags") or app.get("animeTags") or how["tags"]
+        how.update({
+            "tvdb": (info.get("mediaInfo") or {}).get("tvdbId") or (info.get("externalIds") or {}).get("tvdbId"),
+            "seasons": sorted({s.get("seasonNumber") for r in asks for s in r.get("seasons") or [] if isinstance(s.get("seasonNumber"), int)}),
+            "seriesType": (app.get("animeSeriesType") or "anime") if anime else (app.get("seriesType") or "standard"),
+            "seasonFolder": app.get("enableSeasonFolders", True),
+            "language": app.get("activeLanguageProfileId"),
+        })
+    return how
+
+
+def _ask_moving(link, media):
+    """Seerr had lost track of an ask that is being looked for: covers and title pages say On its way again"""
+    if media.get("id") and media.get("status") in (1, 7):
+        try:
+            _seerr(link, "POST", f"/media/{media['id']}/processing", {"is4k": False})
+        except Exception as _qe:
+            _quiet.noted("helper:_ask_moving", _qe)
+
+
+def _ask_look_again(token, kind, tmdb):
+    """Look again now / Try again (Ben 2026-12-26, "That's asked for already, so there's nothing more to do"). An ask
+    Seerr couldn't hand over is retried, one Radarr / Sonarr lost or switched off is sent over again, and anything
+    else gets a fresh search."""
+    link = _seerr_link(token)
+    info, asks = {}, []
+    if link:
+        try:
+            info, asks = _ask_live(link, kind, tmdb)
+        except Exception as _qe:
+            _quiet.noted("helper:_ask_look_again", _qe)  # Seerr is off: Radarr / Sonarr can still look
+    if any(r.get("status") == 1 for r in asks):
+        return {"message": "It's still waiting for your yes. Say yes to it first."}
+    retried = 0
+    for r in asks:
+        # Angler's Requests door takes "try again" for any ask; Seerr itself only for one that failed
+        if r.get("status") == 4 or is_harbor_door(link):
+            try:
+                _seerr(link, "POST", f"/request/{r['id']}/retry")
+                retried += 1
+            except Exception as _qe:
+                _quiet.noted("helper:_ask_look_again", _qe)
+    if retried:
+        return {"message": "Sent over again. Tower is looking for it now."}
+    how = {}
+    if link and asks:
+        try:
+            how = _ask_how(link, kind, info, asks)
+        except Exception as _qe:
+            _quiet.noted("helper:_ask_look_again", _qe)
+    answer = tools.holdup_search(kind, tmdb, how)
+    if asks:
+        _ask_moving(link, info.get("mediaInfo") or {})
+    return answer
 
 
 def _asks_undo(link, rid):
@@ -5174,7 +5302,7 @@ def request_doctor(admin):
                 link = None  # Harbor holds requests now and looks after these itself
             if link:
                 state = _doctor_state()
-                for job in (_doctor_anime_routing, _doctor_retry_failed):
+                for job in (_doctor_anime_routing, _doctor_retry_failed, _doctor_lost_asks):
                     try:
                         job(link, state)
                     except Exception as e:  # an older Seerr without override rules, Radarr down, ...

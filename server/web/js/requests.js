@@ -118,7 +118,18 @@ B.showComplete = (tmdbId) => B.cached("show-here-" + tmdbId, 600000, async () =>
   const total = (o) => Object.values(o).reduce((a, b) => a + (typeof b === "number" ? b : b.size), 0);
   return total(have) >= total(aired);
 });
-const asked = (r) => r.mediaInfo && (r.mediaInfo.status === 2 || r.mediaInfo.status === 3 || (r.mediaInfo.requests || []).length);
+// Where an ask is at (Ben 2026-12-26: "Ask for it" on Jim Gaffigan: Noble Ape, then "asked for already"). Seerr's status can
+// go back to "nobody asked" while it still holds an ask, and it then refuses a new one, so the open asks (not 4K, not
+// turned down, not finished) count too. stuck: it got a yes, but by Seerr's notes nothing is getting it. Same rule as the
+// app's AskState.kt.
+B.askAt = (mi) => {
+  const st = (mi && mi.status) || 1, open = ((mi && mi.requests) || []).filter((r) => !r.is4k && r.status !== 3 && r.status !== 5);
+  if (st !== 1 && st !== 7) return { status: st, open, stuck: st === 3 && open.length > 0 && open.every((r) => r.status === 4) };
+  if (!open.length) return { status: st, open, stuck: false };
+  const waits = open.some((r) => r.status === 1);
+  return { status: waits ? 2 : 3, open, stuck: !waits };
+};
+const asked = (r) => { const st = B.askAt(r.mediaInfo).status; return st === 2 || st === 3; };
 const isAnime = (r) => (r.genreIds || []).includes(16) && (r.originalLanguage === "ja" || r.mediaType === "tv");
 // Glowfin new look (Ben 2026-11-22): where a title is at, as a coloured tag at the top and a small dot on its cover.
 // k: nyet (not on Glowfin yet), wait (asked, waiting for Ben), way (on its way), out (not out yet), bad (missing
@@ -163,13 +174,13 @@ const outWait = (r) => {
   return { w: d > today ? "Cinemas " + say(d) : d < dayAgo(120) ? "No date yet" : "In cinemas" };
 };
 B.rqStatus = (r) => {
-  const st = r.mediaInfo ? r.mediaInfo.status : 1;
+  const st = B.askAt(r.mediaInfo).status;
   const wait = outWait(r);
   if (r._missing) return { k: "bad", w: "Missing episodes", dot: true };
   if (r._newSeason && st !== 2 && st !== 3) return { k: "nyet", w: r._newSeason, dot: false };
   if (st === 5 || (st !== 2 && st !== 3 && libTmdb.has(r.mediaType + ":" + r.id))) return { k: "here", w: "On Glowfin", dot: true };
   if (st === 4) return { k: "bad", w: r.mediaType === "tv" ? "Missing episodes" : "Partly on Glowfin", dot: true };
-  if (st === 2 || (st === 1 && (r.mediaInfo && (r.mediaInfo.requests || []).length))) return { k: "wait", w: B.me && B.me.admin ? "Waiting for you" : "Waiting for Ben", dot: true };
+  if (st === 2) return { k: "wait", w: B.me && B.me.admin ? "Waiting for you" : "Waiting for Ben", dot: true };
   if (st === 3) return wait && wait.day ? { k: "out", w: `${wait.w} · Glowfin gets it then`, dot: true } : { k: "way", w: "On its way", dot: true };
   if (wait) return { k: "out", w: wait.w, dot: false };
   return { k: "nyet", w: "Not on Glowfin yet", dot: false };
@@ -335,6 +346,13 @@ B.finishSets = () => B.cached("finish-sets", 1800000, async () => {
   return out.slice(0, 40);
 });
 
+// Ben only: sends an ask that got stuck over again (Tower finds out what went wrong and puts it right)
+B.askRetry = async (type, id) => {
+  const a = await B.call("POST", `api/admin/holdup/search?kind=${type}&tmdb=${+id}`);
+  B.cache["seerr-mine"] = null;
+  return (a && a.message) || "Looking again.";
+};
+
 // The "Ask for it" side panel (shows always let you pick seasons)
 // Find it or ask for it (Ben 2026-12-12): a cover that isn't on Glowfin opens this panel in place (opts.info adds
 // More info, which opens its full page), so asking never takes you away from the row you were on
@@ -347,9 +365,8 @@ B.askPanel = async (type, id, opts) => {
     const year = (d.releaseDate || d.firstAirDate || "").slice(0, 4);
     const seasons = type === "tv" ? (d.seasons || []).filter((s) => s.seasonNumber > 0) : [];
     const have = new Set(((d.mediaInfo && d.mediaInfo.seasons) || []).filter((s) => s.status >= 2).map((s) => s.seasonNumber));
-    const status = d.mediaInfo ? d.mediaInfo.status : 1;
-    // Asks Seerr still holds (not turned down, not finished): it refuses a second one for the same movie or season
-    const open = ((d.mediaInfo && d.mediaInfo.requests) || []).filter((r) => !r.is4k && r.status !== 3 && r.status !== 5);
+    // open: the asks Seerr still holds. It refuses a second one for the same movie or season
+    const { status, open, stuck } = B.askAt(d.mediaInfo);
     open.forEach((r) => (r.seasons || []).forEach((s) => have.add(s.seasonNumber)));
     const jfId = d.mediaInfo && d.mediaInfo.jellyfinMediaId;
     // Ben 2026-11-28: a show that's here can still be missing a season (Edgerunners season 2), so the season
@@ -376,13 +393,13 @@ B.askPanel = async (type, id, opts) => {
       const st = B.rqStatus(Object.assign({}, d, { mediaType: type }));
       const [pill, line] = open.some((r) => r.status === 1) || status === 2
         ? [{ k: "asked", w: B.me.admin ? "Waiting for you" : "Asked · waiting for Ben" }, B.me.admin ? "Say yes or no in Manage." : "Ben has to say yes first."]
-        : open.length && open.every((r) => r.status === 4)
-          ? [{ k: "looking", w: "Stuck · couldn't start" }, B.me.admin ? "Press Look again in Manage to have another go." : "Ben can have another go at it."]
+        : stuck
+          ? [{ k: "looking", w: "It may be stuck" }, B.me.admin ? "Try again sends it over once more." : "Ben can have another go at it."]
           : status === 4 ? [{ k: "getting", w: "Getting it · partly here" }, `The rest is asked for. You can follow it in ${place}.`]
             : st.k === "out" ? [{ k: "asked", w: st.w }, `Nothing more to do. You can follow it in ${place}.`]
               : [{ k: "looking", w: "Still looking" }, `Glowfin keeps looking by itself. You can follow it in ${place}.`];
       return `<h4 style="margin:16px 0 8px">Asked for already</h4><p>${B.rqPillHtml(pill)}</p><p class="dim">${esc(line)}</p>
-        <div class="acts" style="margin-top:16px;justify-content:flex-start"><a class="btn white" data-moreinfo href="#/requests?tab=yours">Open ${place}</a></div>`;
+        <div class="acts" style="margin-top:16px;justify-content:flex-start">${stuck && B.me.admin ? `<button class="btn white" data-askretry>${I("restart")} Try again</button>` : ""}<a class="btn ${stuck && B.me.admin ? "" : "white"}" data-moreinfo href="#/requests?tab=yours">Open ${place}</a></div>`;
     };
     p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button>
       ${d.backdropPath ? `<div style="aspect-ratio:16/9;border-radius:12px;background:#222 center/cover url('${tmdbImg(d.backdropPath, "w780")}');margin-bottom:16px"></div>` : ""}
@@ -399,6 +416,8 @@ B.askPanel = async (type, id, opts) => {
     B.reqForFill(p);
     // Tower's labels when the show is already on Tower: "7 part of the story · 21 more"
     if (spOpen) B.call("GET", `api/extras/show?tmdb=${+id}`).then((x) => { const el = $("[data-spinfo]", p); if (x && x.known && el) el.textContent = `${x.story} part of the story · ${x.nice + x.skip} more`; }).catch(() => {});
+    const retry = $("[data-askretry]", p);
+    if (retry) retry.onclick = () => B.busy(retry, async () => { const words = await B.askRetry(type, id); retry.remove(); return words; });
     const go = $("#askGo", p);
     if (go) go.onclick = () => B.busy(go, async () => {
       const body = { mediaType: type, mediaId: +id };

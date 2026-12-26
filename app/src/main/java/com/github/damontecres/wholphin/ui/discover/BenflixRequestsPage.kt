@@ -97,6 +97,7 @@ import com.github.damontecres.wholphin.ui.components.UNSET
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.detail.discover.AnimeTagCatalogViewModel
 import com.github.damontecres.wholphin.ui.detail.discover.askFailedWords
+import com.github.damontecres.wholphin.ui.detail.discover.askedAlready
 import com.github.damontecres.wholphin.ui.detail.discover.isAdultContent
 import com.github.damontecres.wholphin.ui.detail.discover.isGrownUpTag
 import com.github.damontecres.wholphin.ui.detail.discover.movieAgeRating
@@ -1323,11 +1324,9 @@ class BenflixRequestsViewModel
                         }
                         tv.mediaInfo
                             ?.requests
-                            ?.filter {
-                                it.is4k != true &&
-                                    it.status != RequestStatus.DECLINED.status &&
-                                    it.status != RequestStatus.FAILURE.status
-                            }?.forEach { request -> request.seasons?.forEach { s -> s.seasonNumber?.let { taken += it } } }
+                            // A failed ask counts too: Seerr still holds it and refuses a second one
+                            ?.filter { it.is4k != true && it.status != RequestStatus.DECLINED.status }
+                            ?.forEach { request -> request.seasons?.forEach { s -> s.seasonNumber?.let { taken += it } } }
                         val seasons =
                             tv.seasons
                                 .orEmpty()
@@ -1361,6 +1360,8 @@ class BenflixRequestsViewModel
                     throw ex
                 } catch (ex: Exception) {
                     Timber.w(ex, "Quick ask failed for %s", item.id)
+                    // Seerr holds an ask its lists don't show: the cover says Asked from now on
+                    if (item.type == SeerrItemType.MOVIE && askedAlready(ex)) requestedIds.update { it + item.requestKey() }
                     showToast(context, askFailedWords(ex, "Couldn't ask for that one. Try from its page."))
                 } finally {
                     _asking.compareAndSet(item.requestKey(), null)
