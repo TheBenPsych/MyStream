@@ -98,7 +98,7 @@ def relaunch():
 
 
 # Opened through the side menu (TV) or the bottom bar and More (phone)
-PLACES = {"Movies", "Shows", "Live TV", "Games", "Music", "Books", "Search", "Settings"}
+PLACES = {"Movies", "Shows", "Live TV", "Games", "Music", "Books", "Search"}
 
 
 def home():
@@ -371,7 +371,7 @@ def main():
         ("Books", ["Books"], 1),
         ("Search", ["Search"], 1),
         ("Profile menu", ["@me"], 1),
-        ("Settings", ["Settings"], 1),
+        ("Settings", ["@me", "Settings"], 1),
     ]
     seen_screens = {q[0] for q in queue}
     sweep = sweep_tv if MODE == "tv" else sweep_phone
