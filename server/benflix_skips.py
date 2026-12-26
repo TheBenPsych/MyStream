@@ -1001,10 +1001,18 @@ def sweep(why):
         log(f"{why}: couldn't start checking the library: {e!r}")
 
 
+def _safe_sweep(why):
+    """Jellyfin restarting in the middle must not end every later night"""
+    try:
+        sweep(why)
+    except Exception as e:  # noqa: BLE001
+        log(f"{why} stopped: {e!r}")
+
+
 def _nightly():
     """Right after the helper starts (when the admin's sign-in is known), then every night for new episodes"""
     time.sleep(120)
-    sweep("start-up")
+    _safe_sweep("start-up")
     done_day = None
     while True:
         time.sleep(600)
@@ -1012,7 +1020,7 @@ def _nightly():
         if not (3 <= now.tm_hour < 5) or done_day == now.tm_yday:
             continue
         done_day = now.tm_yday
-        sweep("night run")
+        _safe_sweep("night run")
 
 
 # ---------- New episodes, worked out when they arrive (Batch list 2, F3) ----------

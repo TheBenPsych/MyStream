@@ -578,7 +578,11 @@ def nudge(paths=()):
 def _loop():
     time.sleep(45)
     while True:
-        token, user = _admin()
+        try:
+            token, user = _admin()
+        except Exception as e:  # noqa: BLE001 - Jellyfin may be restarting: look again next time
+            _quiet.noted("arrivals:_loop", e)
+            token = user = None
         if token and user:
             try:
                 last_seed = _status.get("last_seed") or 0

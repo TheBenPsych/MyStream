@@ -7,6 +7,7 @@ import android.os.Environment
 import androidx.core.content.edit
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -206,7 +207,15 @@ class DownloadService
                     .setAllowedOverMetered(false)
                     .setAllowedOverRoaming(false)
             folder()
-            val downloadId = manager.enqueue(request)
+            val downloadId =
+                try {
+                    manager.enqueue(request)
+                } catch (ex: Exception) {
+                    // Android's own downloader can be switched off, or the phone's storage missing
+                    Timber.e(ex, "Couldn't start the download of %s", item.id)
+                    showToast(context, "Couldn't start the download. Check this phone's storage and try again.")
+                    return
+                }
             val downloaded =
                 DownloadedItem(
                     itemId = item.id,
