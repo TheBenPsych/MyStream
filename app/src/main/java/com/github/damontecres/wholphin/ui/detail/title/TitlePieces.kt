@@ -23,8 +23,8 @@ import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.MalFacts
 import com.github.damontecres.wholphin.services.MalScores
 import com.github.damontecres.wholphin.ui.cards.PersonCard
-import com.github.damontecres.wholphin.ui.door.BenflixDoor
 import com.github.damontecres.wholphin.ui.door.DoorViewModel
+import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import dagger.hilt.EntryPoint
