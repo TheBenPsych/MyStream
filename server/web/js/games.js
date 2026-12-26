@@ -226,9 +226,9 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
   if (withTop) wireGameCover();
   // Ben 2026-11-22: Ember Road has its own tab, right after For you
   if (place === "ember") {
-    rows.innerHTML = B.row("Ember Road", [`<a class="poster gm" href="#/bgame/EMBER" data-bg="EMBER" title="Ember Road"><div class="im"><img class="art" src="web/img/games/ember.png" alt="" decoding="async"></div><div class="cap"><span class="nm">Ember Road</span><small>Adventure</small></div></a>`]);
+    rows.innerHTML = B.row("Ember Road", [`<a class="poster gm" href="#/bgame/EMBER" data-bg="EMBER" title="Ember Road"><div class="im"><img class="art" src="web/img/games/ember.webp" alt="" decoding="async"></div><div class="cap"><span class="nm">Ember Road</span><small>Adventure</small></div></a>`]);
     $("#gInfo").innerHTML = `<div class="t">Ember Road</div><div class="kick">Adventure · Pixel story game</div><div class="ov">Pixel adventure: carry a dragon egg across a wild land, one chapter at a time.</div>${worksWith(true)}`;
-    setGameCover("web/img/games/ember.png");
+    setGameCover("web/img/games/ember.webp");
     return;
   }
   // Glowfin's own games (puzzles, party games, table games, Ember Road) don't need RomM
