@@ -42,6 +42,15 @@ class TestHolidayRows {
     }
 
     @Test
+    fun `holiday row is only on pages with movies`() {
+        // Ben 2026-12-26: only movies in the holiday row, so the Shows page has none
+        fun has(page: PageRows.Page) = PageRows.all(page).any { it.first == DoorViewModel.HOLIDAY }
+        assertTrue(has(PageRows.Page.HOME))
+        assertTrue(has(PageRows.Page.MOVIES))
+        assertFalse(has(PageRows.Page.SHOWS))
+    }
+
+    @Test
     fun `only titles that really fit`() {
         val xmas = Holiday.CHRISTMAS
         assertTrue(xmas.isPicked("Home Alone"))
@@ -49,6 +58,5 @@ class TestHolidayRows {
         assertTrue(xmas.hasWord("National Lampoon's Christmas Vacation"))
         assertTrue(xmas.hasWord("The Santa Clause 2"))
         assertFalse(xmas.hasWord("Christmasville Murders"))
-        assertTrue(xmas.hasWord("A Very Office Christmas", xmas.episodeWords))
     }
 }

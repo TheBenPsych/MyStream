@@ -32,7 +32,7 @@
 
   // ---------- the rows and which are on ----------
   const ROWS = [
-    ["keep", "Keep watching"], ["arrived", "Arrived today"], ["coming", "Coming up"], ["holiday", "Holiday row (Christmas and more)"],
+    ["keep", "Keep watching"], ["arrived", "Arrived today"], ["coming", "Coming up"], ["holiday", "Holiday movies (Christmas and more)"],
     ["list", "My List"], ["top", "Top 10 this week"], ["because", "Because you watched\u2026"], ["new", "Recently added"], ["released", "Just released"],
     ["missing", "Trending, not on Glowfin"], ["airing", "Anime airing this season"], ["again", "Watch it again"],
   ];
@@ -214,7 +214,7 @@
     const soonP = has("coming") ? comingUp(F) : Promise.resolve([]), askedP = has("arrived") ? askedHere() : Promise.resolve([]);
     const later = (key, ask) => (has(key) ? Promise.resolve().then(ask).catch(() => "").then((html) => { if (alive()) { settled.add(key); put(key, html); land(); } }) : null);
     const slow = [
-      later("holiday", () => (B.holidayRow ? B.holidayRow("all") : "")),
+      later("holiday", () => (B.holidayRow ? B.holidayRow() : "")),
       later("list", async () => B.row("My List", (await both("&Filters=IsFavorite")).map((it) => B.posterCard(it)))),
       later("top", async () => {
         const [m, s] = B.trending ? await Promise.all([B.trending("Movie").catch(() => []), B.trending("Series").catch(() => [])]) : [[], []];
