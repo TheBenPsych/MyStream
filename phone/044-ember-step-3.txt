@@ -1,0 +1,49 @@
+  [64,173][390,216] Hearthvale Fields
+  [953,188][988,241] ☰
+  [123,773][249,812] demo ★
+  [264,776][365,810] ♥♥♥
+  [123,812][303,840] Healer · Strong
+  [626,773][728,809] Faelar
+  [743,774][844,808] ♥♥♥
+  [626,809][826,837] Ranger · Grumpy
+  [123,855][240,891] Durgan
+  [255,856][356,890] ♥♥♥
+  [123,891][271,919] Bard · Brave
+  [626,855][709,891] Hugo
+  [724,856][825,890] ♥♥♥
+  [626,891][924,919] Merchant · Secretly royal
+  [123,943][198,979] Hoot
+  [61,1027][110,1055] DAY
+  [61,1055][84,1101] 2
+  [61,1101][137,1129] spring
+  [311,1027][380,1055] FOOD
+  [311,1055][381,1101] 209
+  [311,1101][415,1129] ~26 days
+  [560,1027][629,1055] GOLD
+  [560,1055][608,1101] 70
+  [809,1027][896,1055] SPIRIT
+  [809,1055][901,1101] 8/10
+  [61,1158][144,1186] HERBS
+  [61,1186][85,1232] 5
+  [311,1158][479,1186] EGG WARMTH
+  [311,1186][403,1232] 8/10
+  [311,1232][467,1260] hatches ~35d
+  [560,1158][624,1186] CART
+  [560,1186][674,1232] 10/10
+  [809,1158][893,1186] MAGIC
+  [809,1186][905,1232] calm
+  [61,1289][130,1317] ROAD
+  [61,1317][175,1363] 13/40
+  [61,1363][221,1391] mi · leg 1 of 5
+  [58,1472][475,1527] Hearthvale Fields
+  [58,1552][977,1604] Golden farmland and sleepy villages. Home.
+  [58,1629][1022,1810] New here? Keep going travels one day. Make camp rests everyone and warms the egg. Watch Food and Egg warmth up top. Bag & journal shows your things and spells.
+  [127,2003][365,2052] Make camp
+  [127,2052][838,2088] Rest a day: heals, warms the egg, calms magic
+  [127,2149][390,2198] Pace: steady
+  [127,2198][599,2234] Normal speed. Press to change
+  [127,2295][403,2337] Food: normal
+* [58,1835][1022,1964] 
+  [73,1880][127,1919] ▶
+  [127,1857][364,1906] Keep going
+  [127,1906][578,1942] Travel one day down the road

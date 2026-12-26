@@ -1,0 +1,26 @@
+  [725,0][1196,56] Who's coming?
+  [882,84][1038,119] Step 1 of 4
+  [96,147][1824,267] Your family is the party (up to 4 people). Select a name to type a new one. Press the folk button (Human, Elf, Dwarf, Fox folk) to change it. Roll gives a new look, skill and trait but keeps the name. The first person leads the party.
+  [268,294][1301,390] demo
+  [248,384][638,420] ★ Leader · Healer · Night owl
+  [1575,344][1636,384] Roll
+  [1732,342][1761,385] ✕
+* [1341,316][1523,412] 
+  [1373,344][1491,384] Human
+  [268,468][1367,564] Faelar
+  [248,558][513,591] Ranger · Good cook
+  [1443,516][1487,556] Elf
+  [1575,516][1636,556] Roll
+  [1732,515][1761,558] ✕
+  [268,640][1319,736] Helga
+  [248,730][424,763] Bard · Strong
+  [1391,688][1491,728] Dwarf
+  [1575,688][1636,728] Roll
+  [1732,687][1761,730] ✕
+  [268,812][1301,908] Ada
+  [248,902][616,935] Merchant · Afraid of spiders
+  [1373,860][1491,900] Human
+  [1575,860][1636,900] Roll
+  [1732,859][1761,902] ✕
+  [815,1004][925,1044] Cancel
+  [1013,1004][1105,1052] Next

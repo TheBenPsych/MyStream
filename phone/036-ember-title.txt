@@ -1,0 +1,14 @@
+  [352,192][728,266] Ember Road
+  [197,266][883,312] Carry the dragon egg to Ember Peak
+  [78,790][569,849] Continue the journey
+  [78,849][485,889] Day 1 in Hearthvale Fields
+  [407,934][604,977] Land 1 of 5
+  [78,1141][459,1190] Join the TV's game
+  [78,1190][731,1230] Vote, type and play along from this phone
+  [78,1300][336,1349] Endings 0/12
+  [589,1300][886,1349] Creatures 0/20
+  [78,1419][316,1468] How to play
+  [418,1419][604,1468] Music: on
+  [759,1419][972,1468] Old TV: off
+* [39,988][1041,1105] 
+  [78,1022][585,1071] New journey (starts over)

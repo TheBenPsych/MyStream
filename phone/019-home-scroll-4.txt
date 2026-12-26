@@ -1,0 +1,23 @@
+  [73,185][170,225] Home
+  [243,185][520,225] What fits tonight
+  [593,185][881,225] Choose your rows
+  [39,271][380,326] Keep watching
+  [64,645][542,685] The Boy in the Plastic Bubble
+  [64,685][276,721] 1 h 16 min left
+  [829,645][958,685] Dracula
+  [829,685][991,721] 58 min left
+  [39,804][203,859] My List
+  [39,879][311,1287] Dracula
+  [340,879][612,1287] Caminandes: Llama Drama
+  [641,879][913,1287] Pioneer One
+  [942,879][1080,1287] King Lear
+  [39,1331][419,1386] Top 10 this week
+  [258,1406][530,1814] King Lear
+  [783,1406][1055,1814] Pioneer One
+  [973,185][1022,234] Search
+  [44,2278][137,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

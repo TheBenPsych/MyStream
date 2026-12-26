@@ -1,0 +1,6 @@
+  [613,56][1308,131] Playing on the couch?
+  [160,159][1760,364] Everyone can join from their phone: open Glowfin on the phone, go to Games, pick Ember Road and then "Join the TV's game". When something happens on the road, every phone and the TV votes (a tie goes to the TV). Other buttons, like Keep going or Make camp, work straight away for whoever presses first. Phones can also type commands and play the mini-games, and they can join later too.
+  [741,392][1179,442] Waiting for phones…
+  [1122,490][1203,530] Back
+* [685,466][1066,562] 
+  [717,490][1034,538] Skip, just the TV

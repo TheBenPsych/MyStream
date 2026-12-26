@@ -1,0 +1,19 @@
+  [882,9][1039,44] Step 2 of 4
+  [96,72][1824,192] Everyone brings one skill and one trait. Press a button to change it. Skills help the whole party (two of the same don't add up, so mix them). If someone goes home, their skill goes with them. Traits change what happens on the road, and some open up special choices. Finish journeys to unlock Mage and Smith.
+  [216,249][360,295] demo ★
+  [1000,344][1252,384] Trait: Night owl
+  [1000,384][1309,417] Wide awake after dark.
+* [116,324][952,437] 
+  [148,344][344,384] Skill: Healer
+  [148,384][618,417] Brings extra herbs. Fevers are rarer.
+  [216,516][332,559] Faelar
+  [148,609][353,649] Skill: Ranger
+  [148,649][805,682] Brings a bow. Finds the way faster and hunts well.
+  [1000,609][1270,649] Trait: Good cook
+  [1000,649][1296,682] Makes food go further.
+  [216,781][322,824] Helga
+  [148,874][314,914] Skill: Bard
+  [148,914][860,947] Brings a lute. Great at talking the party out of trouble.
+  [1000,874][1205,914] Trait: Strong
+  [1000,914][1418,947] Can lift a cart. Has lifted a cart.
+  [216,1046][287,1080] Ada

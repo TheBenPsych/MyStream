@@ -1,0 +1,24 @@
+  [1667,49][1774,112] 8:54
+  [1782,73][1824,106] PM
+  [200,188][453,263] Settings
+  [200,315][547,355] Screensaver settings
+  [200,403][682,438] What shows when the TV sits idle
+  [200,486][660,521] Press Back to return to Settings
+  [856,176][1496,251] Screensaver settings
+  [888,347][1792,382] SCREENSAVER
+* [856,402][1792,561] 
+  [884,422][1277,462] Use in-app screensaver
+  [884,466][1686,541] Glowfin's own screensaver comes on when the TV sits idle
+  [1718,462][1764,502] On
+  [884,597][1216,637] Screensaver picture
+  [1605,597][1764,637] Aquarium
+  [884,693][1154,733] Aquarium music
+  [1710,693][1764,733] Off
+  [884,794][1061,834] Start after
+  [1642,789][1654,839] ‹
+  [1670,794][1736,834] 15m
+  [1752,789][1764,839] ›
+  [884,895][1070,935] Show clock
+  [1718,895][1764,935] On
+  [884,991][1178,1031] Start screensaver
+  [36,998][84,1046] demo

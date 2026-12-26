@@ -1,0 +1,17 @@
+  [1667,49][1774,112] 8:54
+  [1782,73][1824,106] PM
+  [152,176][405,251] Settings
+  [208,301][421,339] Find a setting
+  [152,421][637,471] You change these most
+* [124,483][1540,579] 
+  [152,511][371,551] Subtitle style
+  [152,607][518,647] Surround to soundbar
+  [1466,607][1512,647] On
+  [152,703][659,743] Play the next episode by itself
+  [1466,703][1512,743] On
+  [152,799][263,839] Theme
+  [1385,799][1512,839] Glowfin
+  [152,895][499,935] Screensaver settings
+  [152,991][474,1041] Everything else
+  [212,1075][274,1080] You
+  [36,998][84,1046] demo

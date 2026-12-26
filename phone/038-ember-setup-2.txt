@@ -1,0 +1,21 @@
+  [296,167][784,241] Skills and traits
+  [444,275][637,318] Step 2 of 4
+  [39,352][1041,677] Everyone brings one skill and one trait. Press a button to change it. Skills help the whole party (two of the same don't add up, so mix them). If someone goes home, their skill goes with them. Traits change what happens on the road, and some open up special choices. Finish journeys to unlock Mage and Smith.
+  [187,748][362,804] demo ★
+  [103,1019][352,1068] Trait: Strong
+  [103,1068][594,1108] Can lift a cart. Has lifted a cart.
+* [64,840][1016,979] 
+  [103,865][341,914] Skill: Healer
+  [103,914][656,954] Brings extra herbs. Fevers are rarer.
+  [187,1231][329,1283] Faelar
+  [103,1346][354,1395] Skill: Ranger
+  [103,1395][875,1435] Brings a bow. Finds the way faster and hunts well.
+  [103,1500][378,1549] Trait: Grumpy
+  [103,1549][454,1589] Complains. Constantly.
+  [187,1712][352,1764] Durgan
+  [103,1827][305,1876] Skill: Bard
+  [103,1876][941,1916] Brings a lute. Great at talking the party out of trouble.
+  [103,1981][333,2030] Trait: Brave
+  [103,2030][424,2070] Runs toward trouble.
+  [187,2193][304,2245] Hugo
+  [103,2308][395,2337] Skill: Merchant

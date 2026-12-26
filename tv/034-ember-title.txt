@@ -1,0 +1,13 @@
+  [375,296][760,371] Ember Road
+  [283,371][851,409] Carry the dragon egg to Ember Peak
+  [1133,268][1539,316] Continue the journey
+  [1133,316][1377,349] Day 6 in Shellback
+  [1401,385][1564,420] Land 2 of 5
+  [1133,552][1347,592] Endings 0/12
+  [1502,552][1749,592] Creatures 0/20
+  [1133,648][1300,723] How to play
+  [1380,648][1532,688] Music: on
+  [1626,648][1792,723] Old TV: off
+  [1101,759][1824,832] Psst… Ember Road works really well on a phone too. Phones can join this game from Games on Glowfin.
+* [1101,428][1824,524] 
+  [1133,456][1551,496] New journey (starts over)

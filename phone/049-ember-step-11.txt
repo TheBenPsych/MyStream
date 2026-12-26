@@ -1,0 +1,50 @@
+  [64,173][390,216] Hearthvale Fields
+  [953,188][988,241] ☰
+  [123,773][249,812] demo ★
+  [264,776][365,810] ♥♥♥
+  [123,812][303,840] Healer · Strong
+  [626,773][728,809] Faelar
+  [743,774][844,808] ♥♥♥
+  [626,809][826,837] Ranger · Grumpy
+  [123,855][240,891] Durgan
+  [255,856][356,890] ♥♥♥
+  [123,891][271,919] Bard · Brave
+  [626,855][709,891] Hugo
+  [724,856][825,890] ♥♥♥
+  [626,891][924,919] Merchant · Secretly royal
+  [123,943][198,979] Hoot
+  [61,1027][110,1055] DAY
+  [61,1055][85,1101] 5
+  [61,1101][137,1129] spring
+  [311,1027][380,1055] FOOD
+  [311,1055][378,1101] 182
+  [311,1101][415,1129] ~22 days
+  [560,1027][629,1055] GOLD
+  [560,1055][608,1101] 70
+  [809,1027][896,1055] SPIRIT
+  [809,1055][895,1101] 7/10
+  [61,1158][144,1186] HERBS
+  [61,1186][85,1232] 5
+  [311,1158][479,1186] EGG WARMTH
+  [311,1186][397,1232] 7/10
+  [311,1232][466,1260] hatches ~32d
+  [560,1158][624,1186] CART
+  [560,1186][649,1232] 9/10
+  [809,1158][893,1186] MAGIC
+  [809,1186][905,1232] calm
+  [61,1289][130,1317] ROAD
+  [61,1317][182,1363] 40/40
+  [61,1363][221,1391] mi · leg 1 of 5
+  [58,1472][748,1531] The road splits. Which way?
+  [58,1556][761,1602] Hearthvale Fields  →  ?  →  Ember Peak
+  [58,1627][1022,1716] Shellback: A whole city built on the back of a sleeping giant turtle, wading across the Glass Sea.
+  [58,1741][1022,1830] The Grimfang Hills: Rocky hills riddled with goblin tunnels. The quickest way, and the rudest.
+  [58,1855][1022,1944] Glowcap Hollow: A forest of giant glowing mushrooms. Everything here is a little bit odd.
+  [127,2137][515,2186] The Grimfang Hills
+  [127,2186][437,2222] short but dangerous
+  [127,2283][458,2332] Glowcap Hollow
+  [127,2332][382,2337] the strange road
+* [58,1969][1022,2098] 
+  [73,2014][127,2053] ▶
+  [127,1991][328,2040] Shellback
+  [127,2040][327,2076] safe but long

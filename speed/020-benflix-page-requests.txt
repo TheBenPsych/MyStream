@@ -1,0 +1,20 @@
+  [563,440][1478,515] Requests aren't turned on yet
+  [500,535][1540,620] Ask Ben to turn on requests for your account, then you can ask for movies and shows here.
+  [969,680][1128,720] Try again
+  [1672,49][1774,112] 8:31
+  [1782,73][1824,106] PM
+  [336,124][642,224] Live TV
+  [336,240][695,280] Channels playing now
+  [102,135][210,173] Search
+  [102,219][193,257] Home
+  [102,303][209,341] Movies
+  [102,387][200,425] Shows
+  [102,471][200,509] Anime
+* [16,526][284,610] 
+  [102,555][220,593] Live TV
+  [102,639][189,677] Music
+  [102,723][209,761] Games
+  [102,807][194,845] Books
+  [102,891][247,929] Requests
+  [36,998][84,1046] demo
+  [104,1003][191,1041] demo

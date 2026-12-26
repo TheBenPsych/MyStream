@@ -1,0 +1,23 @@
+  [69,208][128,267] Search
+  [157,214][682,260] Movies, shows, music, books
+  [970,215][1014,259] Talk
+  [39,326][1041,410] Tip  Search can find any movie, show or actor. Not on Glowfin yet? You can ask for it.
+  [68,457][495,497] Browse genres and moods
+  [39,554][486,609] Popular on Glowfin
+  [39,634][356,1110] King Lear
+  [381,634][698,1110] Pioneer One
+  [723,634][1040,1110] Night of the Living Dead
+  [39,1135][356,1611] Caminandes: Gran Dillama
+  [381,1135][698,1611] Dracula
+  [723,1135][1040,1611] Sahara
+  [39,1636][356,2112] The Great Train Robbery
+  [381,1636][698,2112] Caminandes: Llama Drama
+  [723,1636][1040,2112] Caminandes: Llamigos
+  [39,2137][356,2175] Jungle Book
+  [381,2137][698,2175] The Great St. Louis Bank Robbery
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [950,2278][1030,2314] More

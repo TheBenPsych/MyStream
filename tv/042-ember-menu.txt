@@ -1,0 +1,28 @@
+  [92,48][359,83] Hearthvale Fields
+  [1074,284][1115,308] DAY
+  [1074,308][1096,354] 1
+  [1074,354][1120,379] spring
+  [1074,407][1120,431] EGG WARMTH
+  [1074,431][1120,478] 8/10
+  [1074,478][1120,502] hatches ~36d
+  [100,577][495,630] Hearthvale Fields
+  [100,646][953,694] Golden farmland and sleepy villages. Home.
+  [100,710][996,825] New here? Keep going travels one day. Make camp rests everyone and warms the egg. Watch Food and Egg warmth up top. Bag & journal shows your things and spells.
+  [1096,593][1120,641] Keep going
+  [1096,641][1120,674] Travel one day down the road
+  [1096,720][1120,768] Make camp
+  [1096,768][1120,801] Rest a day: heals, warms the egg, calms magic
+  [1096,847][1120,895] Pace: steady
+  [1096,895][1120,928] Normal speed. Press to change
+  [1096,974][1362,984] Food: normal
+  [1160,40][1545,115] Ember Road
+  [1192,247][1418,287] Bag & journal
+  [1192,343][1610,383] Watch a show on the side
+  [1192,383][1665,416] It plays in the corner while you play
+  [1192,472][1344,512] Music: on
+  [1192,568][1445,608] Old TV look: off
+  [1192,664][1592,704] Save and go to the start
+  [1192,760][1652,800] Save and leave Ember Road
+  [1160,836][1880,906] The journey saves by itself, and you can carry on from another TV or phone.
+* [1160,123][1880,219] 
+  [1192,151][1481,191] Back to the game

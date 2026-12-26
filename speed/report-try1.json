@@ -1,0 +1,33 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen login-1: Looking for your server\u2026 | Checking your home Wi-Fi",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t |",
+  "screen login-4: Glowfin | Glowfin | Sign in with your phone | In Glowfin on your phone, tap More, then your name, then Sign in a TV, and type this code: | 2 | 1 | 1 | 9 | 2 | 2 | Waiting for your phone\u2026 | No Glowfin on your phone? Scan this with its camera, sign in, and type the code there. | Or type it in | Name |",
+  "sign-in screen: Jungle Book | 1942 \u00b7 1h 44m | NR | 6.3 | 54 | 1 h 17 min left \u00b7 ends at 9:41 PM | Mowgli, lost in the jungle when a toddler, raised by wolves, years later happens upon his human village and reconnects with its inhabitants, including his widowed mother. Continuing to maintain a relationship with the ",
+  "signed in",
+  "screen benflix-first: Jungle Book | 1942 \u00b7 1h 44m | NR | 6.3 | 54 | 1 h 17 min left \u00b7 ends at 9:41 PM | Mowgli, lost in the jungle when a toddler, raised by wolves, years later happens upon his human village and reconnects with its inhabitants, including his widowed mother. Continuing to maintain a relationship with the ",
+  "screen login-1: Glowfin | Glowfin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone | Change server",
+  "signed in",
+  "screen benflix-start0: The Boy in the Plastic Bubble | 1976 \u00b7 1h 33m | PG | 5.7 | 1 h 16 min left \u00b7 ends at 9:41 PM | Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria and virus, h",
+  "screen login-1: Glowfin | Glowfin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone | Change server",
+  "signed in",
+  "screen benflix-start1: The Boy in the Plastic Bubble | 1976 \u00b7 1h 33m | PG | 5.7 | 1 h 16 min left \u00b7 ends at 9:41 PM | Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria and virus, h",
+  "screen login-1: Glowfin | Glowfin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone | Change server",
+  "signed in",
+  "screen benflix-start2: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 57 min left \u00b7 ends at 9:23 PM | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London t",
+  "screen benflix-after-scroll: The Boy in the Plastic Bubble | 1976 \u00b7 1h 33m | PG | 5.7 | 1 h 16 min left \u00b7 ends at 9:43 PM | Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria and virus, h",
+  "screen benflix-opened: The Boy in the Plastic Bubble | 1976 \u00b7 1h 33m | PG | 5.7 | 1 h 16 min left \u00b7 ends at 9:43 PM | Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria and virus, h",
+  "screen benflix-page-Home: The Boy in the Plastic Bubble | 1976 \u00b7 1h 33m | PG | 5.7 | 1 h 16 min left \u00b7 ends at 9:43 PM | Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria and virus, h",
+  "screen benflix-page-Movies: The Boy in the Plastic Bubble | 1976 \u00b7 1h 33m | PG | 5.7 | 1 h 16 min left \u00b7 ends at 9:44 PM | Tod Lubitch is born with a deficient immune system. As such, he must spend the rest of his life in a completely sterile environment. His room is completely hermetically sealed against bacteria and virus, h",
+  "screen benflix-page-Shows: Pioneer One | 2011 \u00b7 44m | NR | 6.2 | S1 E6 \u00b7 15 min left \u00b7 ends at 8:43 PM | Taylor prepares to go to the public with Yuri's story, and everyone discovers the consequences of their actions in the conclusion to Pioneer One's first season. | Keep watching | Pioneer One | S1 \u00b7 E6 \u00b7 15 min left | All |",
+  "screen benflix-page-LiveTV: 8:29 | PM | No live channels yet | Tower adds them when Live TV is set up. If it already is, try again in a moment. | Try again | Home | What you're watching and what's new | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-Music: Liked songs | Liked songs | 2 songs | Your playlist | Your playlists | Liked songs | Binaerpilot | Ask for music | Recently added | Nemesis | Promo | You Can't Stop Da Funk | All | My List | For you | 8:30 | PM | demo",
+  "screen benflix-page-Games: Quote it | Movie puzzle \u00b7 Plays with remote or phone | A famous line from a movie or show. Where's it from? | Movie puzzles | Who's that actor? | Quote it | Who played them? | 60-second blitz | Which season? | Guess the movie | Higher or Lower | All | Consoles | My List | For you | 8:30 | PM | demo",
+  "screen benflix-page-Books: Books can't reach Tower | Try again in a moment. If it keeps happening, ask Ben to check Tower. | Try again | 8:31 | PM | Anime | Anime shows and movies | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-Requests: Requests aren't turned on yet | Ask Ben to turn on requests for your account, then you can ask for movies and shows here. | Try again | 8:31 | PM | Live TV | Channels playing now | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": []
+}

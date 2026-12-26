@@ -1,0 +1,48 @@
+  [92,48][359,83] Hearthvale Fields
+  [1126,52][1236,88] demo ★
+  [1247,55][1333,84] ♥♥♥
+  [1126,88][1309,112] Healer · Night owl
+  [1493,52][1584,85] Faelar
+  [1595,55][1681,83] ♥♥♥
+  [1493,85][1695,110] Ranger · Good cook
+  [1126,126][1209,159] Helga
+  [1220,129][1306,158] ♥♥♥
+  [1126,159][1261,184] Bard · Strong
+  [1493,126][1548,159] Ada
+  [1559,129][1645,158] ♥♥♥
+  [1493,159][1776,184] Merchant · Afraid of spiders
+  [1123,206][1190,239] Hoot
+  [1074,284][1115,308] DAY
+  [1074,308][1096,354] 1
+  [1074,354][1138,379] spring
+  [1220,284][1278,308] FOOD
+  [1220,308][1284,354] 228
+  [1220,354][1309,379] ~28 days
+  [1366,284][1424,308] GOLD
+  [1366,308][1412,354] 70
+  [1511,284][1584,308] SPIRIT
+  [1511,308][1596,354] 7/10
+  [1656,284][1726,308] HERBS
+  [1656,308][1678,354] 5
+  [1074,407][1181,431] EGG WARMTH
+  [1074,431][1165,478] 8/10
+  [1074,478][1181,502] hatches ~36d
+  [1220,407][1274,431] CART
+  [1220,431][1327,478] 10/10
+  [1366,407][1437,431] MAGIC
+  [1366,431][1460,478] calm
+  [1511,407][1569,431] ROAD
+  [1511,431][1606,478] 0/40
+  [1511,478][1617,502] mi · leg 1 of 5
+  [100,577][495,630] Hearthvale Fields
+  [100,646][953,694] Golden farmland and sleepy villages. Home.
+  [100,710][996,825] New here? Keep going travels one day. Make camp rests everyone and warms the egg. Watch Food and Egg warmth up top. Bag & journal shows your things and spells.
+  [1096,720][1327,768] Make camp
+  [1096,768][1722,801] Rest a day: heals, warms the egg, calms magic
+  [1096,847][1351,895] Pace: steady
+  [1096,895][1510,928] Normal speed. Press to change
+  [1096,974][1362,984] Food: normal
+* [1040,577][1820,690] 
+  [1052,615][1096,653] ▶
+  [1096,593][1324,641] Keep going
+  [1096,641][1492,674] Travel one day down the road

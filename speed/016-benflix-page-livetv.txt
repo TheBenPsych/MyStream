@@ -1,0 +1,20 @@
+  [1673,49][1774,112] 8:29
+  [1782,73][1824,106] PM
+  [708,508][1332,583] No live channels yet
+  [500,603][1540,688] Tower adds them when Live TV is set up. If it already is, try again in a moment.
+  [969,748][1128,788] Try again
+  [336,124][576,224] Home
+  [336,240][836,325] What you're watching and what's new
+  [102,135][210,173] Search
+* [16,190][284,274] 
+  [102,219][194,257] Home
+  [102,303][209,341] Movies
+  [102,387][200,425] Shows
+  [102,471][200,509] Anime
+  [102,555][220,593] Live TV
+  [102,639][189,677] Music
+  [102,723][209,761] Games
+  [102,807][194,845] Books
+  [102,891][244,929] Requests
+  [36,998][84,1046] demo
+  [104,1003][191,1041] demo

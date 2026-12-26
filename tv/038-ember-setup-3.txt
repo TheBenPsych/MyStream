@@ -1,0 +1,15 @@
+  [679,56][1242,131] A pet for the road
+  [882,159][1039,194] Step 3 of 4
+* [196,222][796,338] 
+  [228,242][337,285] ● Hoot
+  [228,285][664,318] A wise little owl. Sees in the dark.
+  [948,242][1055,282] Truffle
+  [948,282][1484,350] A dog with a mushroom cap. Sniffs out food.
+  [228,410][365,450] Pudding
+  [228,450][764,518] A lazy orange cat. Brave when it matters.
+  [948,410][1116,450] Sir Croaks
+  [948,450][1399,483] A toad in a tiny helmet. Very loyal.
+  [1568,410][1680,450] No pet
+  [1568,450][1764,483] Just the family
+  [830,586][911,626] Back
+  [999,586][1091,634] Next
