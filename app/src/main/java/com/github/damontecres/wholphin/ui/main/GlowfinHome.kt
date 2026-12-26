@@ -58,7 +58,7 @@ fun GlowfinHome(
             }
 
             frame.section == ROWS -> {
-                viewModel.userId?.let { HomeRows(it, frame, inner) }
+                viewModel.userId?.let { HomeRows(it, frame, viewModel::freshRowChoices, inner) }
             }
 
             state.loaded && state.rows.isEmpty() && !state.offline && state.order.isEmpty() -> {
@@ -76,7 +76,7 @@ fun GlowfinHome(
             }
 
             isTv -> {
-                LightHome(state, viewModel, frame, onClick, inner, intro)
+                LightHome(state, viewModel, frame, onClick, inner, intro, onSeeAll = { viewModel.seeAll(null, it) })
             }
 
             else -> {
@@ -86,7 +86,7 @@ fun GlowfinHome(
                     viewModel = viewModel,
                     frame = frame,
                     onClick = onClick,
-                    onSeeAll = {},
+                    onSeeAll = { viewModel.seeAll(null, it) },
                     onOpen = { viewModel.navigationManager.navigateTo(it) },
                     modifier = inner,
                 )

@@ -13,6 +13,8 @@ import com.github.damontecres.wholphin.preferences.BenflixPreferences
 import com.github.damontecres.wholphin.preferences.InterfacePreferences
 import com.github.damontecres.wholphin.preferences.PlaybackPreferences
 import com.github.damontecres.wholphin.preferences.updateBenflixPreferences
+import com.github.damontecres.wholphin.ui.door.PageRows
+import com.github.damontecres.wholphin.ui.door.RowOrder
 import com.github.damontecres.wholphin.ui.playback.BenflixPlayerPrefs
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.ProfileColours
@@ -41,7 +43,8 @@ import javax.inject.Singleton
  * profile colour, late-night look and so on) are saved to their Jellyfin account. When they
  * sign in on another TV or phone, or pick their profile on a shared TV, their settings come back.
  *
- * Their profile picture, "Always skip filler" and the Dubbed/Subbed pick for each anime follow them too.
+ * Their profile picture, "Always skip filler", the Dubbed/Subbed pick for each anime and the rows they chose for Home,
+ * Movies, Shows and Anime follow them too.
  *
  * Things that only make sense on one device are not synced: player choice, Lite mode, refresh rate and
  * other display options, the screensaver, download folders, which tiles the Who's
@@ -88,6 +91,7 @@ class BenflixSettingsSync
                     ?.takeIf { it.user.id == userId }
                     ?.let { profilePictureSync.restore(it.server.url, it.user, customPrefs) }
                 customPrefs[EXTRAS_KEY]?.let { restoreExtras(it) }
+                takeRows(userId, customPrefs[ROWS_KEY])
                 lastExtras = customPrefs[EXTRAS_KEY]
                 val saved = customPrefs[KEY]
                 if (saved != null) {
@@ -137,6 +141,45 @@ class BenflixSettingsSync
             // Save this device's settings as theirs if they have none saved yet
             upload(preferencesDataStore.data.first())
             uploadExtras()
+            uploadRows()
+        }
+
+        /** Better rows (Ben 2026-12-26): the rows chosen for Home, Movies, Shows and Anime (open pages load again) */
+        private suspend fun takeRows(
+            userId: UUID,
+            saved: String?,
+        ) = withContext(WholphinDispatchers.Main) { PageRows.fromAccount(context, userId, saved) }
+
+        /** Looks for rows chosen on another TV, phone or browser (Choose your rows asks when it opens) */
+        suspend fun readRows() {
+            val userId = serverRepository.currentUser?.id ?: return
+            if (userId != readyUserId || KidsMode.isActive) return
+            try {
+                takeRows(userId, displayPreferencesService.getDisplayPreferences(userId).customPrefs[ROWS_KEY])
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Could not read the chosen rows")
+            }
+        }
+
+        /** Saves rows chosen here to the account, each page by itself. If Tower is away they go the next time. */
+        private suspend fun uploadRows() {
+            val userId = serverRepository.currentUser?.id ?: return
+            if (userId != readyUserId || KidsMode.isActive) return
+            val pages = PageRows.unsent(context, userId)
+            if (pages.isEmpty()) return
+            try {
+                displayPreferencesService.updateDisplayPreferences(userId) {
+                    put(ROWS_KEY, RowOrder.merged(this[ROWS_KEY], pages))
+                }
+                PageRows.sent(context, userId, pages)
+                Timber.i("Saved the chosen rows to the account")
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Could not save the chosen rows")
+            }
         }
 
         @Volatile private var lastExtras: String? = null
@@ -222,12 +265,15 @@ class BenflixSettingsSync
         suspend fun watchForChanges() {
             coroutineScope {
                 launch {
-                    listOf(BenflixPlayerPrefs.FILE, BenflixDubChoice.PREFS, ChannelPrefs.PREFS).forEach {
+                    listOf(BenflixPlayerPrefs.FILE, BenflixDubChoice.PREFS, ChannelPrefs.PREFS, PageRows.PREFS).forEach {
                         context.getSharedPreferences(it, Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(extrasListener)
                     }
                     extrasChanged
                         .debounce(3_000)
-                        .collect { uploadExtras() }
+                        .collect {
+                            uploadExtras()
+                            uploadRows()
+                        }
                 }
                 preferencesDataStore.data
                     .distinctUntilChanged { old, new -> old.personalPart() == new.personalPart() }
@@ -275,6 +321,9 @@ class BenflixSettingsSync
             private const val NEXT_UP_MOVED_KEY = "benflix.nextup5"
             private const val OLD_NEXT_UP_SECONDS = 15L
             private const val EXTRAS_KEY = "benflix.extras.v1"
+
+            /** The rows chosen for each page, shared with the browser version (see RowOrder) */
+            private const val ROWS_KEY = "glowfin.rows.v1"
             private const val EXTRA_SKIP_FILLER = "skipFiller"
             private const val EXTRA_DUB = "dub"
             private const val EXTRA_CHANNELS = "channels"
