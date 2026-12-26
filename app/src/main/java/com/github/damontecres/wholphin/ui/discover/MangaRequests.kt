@@ -62,9 +62,11 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.OwnPart
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
+import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -297,20 +299,16 @@ fun MangaShelf(
     // Glowfin new look (Ben approved 2026-11-22): Manga lands straight on a row, like Anime. Rows from Tower
     // (Trending on AniList, Trending on MyAnimeList, ...), then Genres pills with the picked genre's row under them.
     // On TV the cover you're on fills the page behind and the top describes it.
-    var focused by remember { mutableStateOf<BookCard?>(null) }
-    var shown by remember { mutableStateOf<BookCard?>(null) }
-    LaunchedEffect(focused) {
-        val target = focused ?: return@LaunchedEffect
-        if (shown != null) delay(MANGA_SHOW_DELAY_MS)
-        shown = target
-    }
-    val described = shown ?: rows.firstOrNull()?.second?.firstOrNull()
+    val focused = remember { mutableStateOf<BookCard?>(null) }
+    val shown = rememberStoppedOn(focused, MANGA_SHOW_DELAY_MS)
+    val firstCard = rows.firstOrNull()?.second?.firstOrNull()
+    val described = { shown.value ?: firstCard }
     val edge = 16.dp
-    val onFocus: ((BookCard) -> Unit)? = if (isTv) ({ focused = it }) else null
+    val onFocus: ((BookCard) -> Unit)? = if (isTv) ({ focused.value = it }) else null
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val topHeight =
             (maxHeight * 0.52f).coerceIn(top + 116.dp, (maxHeight - 250.dp).coerceAtLeast(top + 116.dp))
-        if (isTv) RequestArtUrl(described?.cover, tall = true)
+        if (isTv) OwnPart { RequestArtUrl(described()?.cover, tall = true) }
         Column(Modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
             if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any manga")
             if (!isTv && query.trim().length >= 2) {
@@ -319,29 +317,31 @@ fun MangaShelf(
             }
             if (isTv) {
                 Box(Modifier.fillMaxWidth().height(topHeight)) {
-                    described?.let { c ->
-                        RequestTopText(
-                            title = c.name,
-                            facts = listOfNotNull("Manga", c.year?.toString()).joinToString(" · "),
-                            tags =
-                                listOf(
-                                    when {
-                                        c.have != null -> RqTag(RqTagKind.HERE, "On Glowfin")
-                                        c.asked != null -> RqTag(RqTagKind.WAITING, c.asked)
-                                        else -> RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet")
-                                    },
-                                ),
-                            story = c.desc,
-                            hint = if (c.have == null && c.asked == null) ASK_HINT else "OK opens it",
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
-                            scores =
-                                listOfNotNull(
-                                    c.score?.let {
-                                        StripPart(if (MAL_WORD in c.author) "mal" else "anilist", "%.1f".format(it))
-                                    },
-                                    c.scoreAl?.let { StripPart("anilist", "%.1f".format(it)) },
-                                ),
-                        )
+                    OwnPart {
+                        described()?.let { c ->
+                            RequestTopText(
+                                title = c.name,
+                                facts = listOfNotNull("Manga", c.year?.toString()).joinToString(" · "),
+                                tags =
+                                    listOf(
+                                        when {
+                                            c.have != null -> RqTag(RqTagKind.HERE, "On Glowfin")
+                                            c.asked != null -> RqTag(RqTagKind.WAITING, c.asked)
+                                            else -> RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet")
+                                        },
+                                    ),
+                                story = c.desc,
+                                hint = if (c.have == null && c.asked == null) ASK_HINT else "OK opens it",
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
+                                scores =
+                                    listOfNotNull(
+                                        c.score?.let {
+                                            StripPart(if (MAL_WORD in c.author) "mal" else "anilist", "%.1f".format(it))
+                                        },
+                                        c.scoreAl?.let { StripPart("anilist", "%.1f".format(it)) },
+                                    ),
+                            )
+                        }
                     }
                 }
             }

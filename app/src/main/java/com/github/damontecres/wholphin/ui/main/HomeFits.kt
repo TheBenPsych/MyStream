@@ -72,6 +72,7 @@ import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LocalClock
+import com.github.damontecres.wholphin.ui.util.OwnPart
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
@@ -249,39 +250,44 @@ internal fun HomeFits(
                                     onClick = { viewModel.navigationManager.navigateTo(title.item.destination()) },
                                     onFocus = { lit = title.item.id },
                                 )
-                                Text(
-                                    text = shortTime(formatTime(context, now.plusMinutes(title.minutes.toLong()))),
-                                    color = if (lit == title.item.id && line == row + 1) BenflixColors.Text else BenflixColors.Muted,
-                                    fontSize = BenflixType.small,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(top = LABEL_GAP),
-                                )
+                                OwnPart {
+                                    Text(
+                                        text = shortTime(formatTime(context, now.plusMinutes(title.minutes.toLong()))),
+                                        color = if (lit == title.item.id && line == row + 1) BenflixColors.Text else BenflixColors.Muted,
+                                        fontSize = BenflixType.small,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(top = LABEL_GAP),
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+        // (the title you're on is looked up in here, so moving redraws this line and not the page)
         if (isTv) {
-            val title = fits.firstOrNull { it.item.id == lit }
-            PlainLine(
-                where = stop?.let { "Done by ${formatTime(context, it)}" } ?: "Any time",
-                name = title?.item?.title.orEmpty(),
-                note = title?.words,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(overlap)
-                        .graphicsLayer { alpha = if (line > 1) 1f else 0f }
-                        .background(Glowfin.Ink),
-            ) {
-                title?.let {
-                    Text(
-                        text = "ends at ${formatTime(context, now.plusMinutes(it.minutes.toLong()))}",
-                        color = BenflixColors.Soft,
-                        fontSize = BenflixType.body,
-                        maxLines = 1,
-                    )
+            OwnPart {
+                val title = fits.firstOrNull { it.item.id == lit }
+                PlainLine(
+                    where = stop?.let { "Done by ${formatTime(context, it)}" } ?: "Any time",
+                    name = title?.item?.title.orEmpty(),
+                    note = title?.words,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(overlap)
+                            .graphicsLayer { alpha = if (line > 1) 1f else 0f }
+                            .background(Glowfin.Ink),
+                ) {
+                    title?.let {
+                        Text(
+                            text = "ends at ${formatTime(context, now.plusMinutes(it.minutes.toLong()))}",
+                            color = BenflixColors.Soft,
+                            fontSize = BenflixType.body,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

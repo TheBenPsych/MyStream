@@ -116,9 +116,11 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.util.OwnPart
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
+import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -2504,23 +2506,27 @@ private fun FindShelf(
         // you're on fills the whole page (up behind the tabs), and the top only describes that cover. About half
         // the screen, like Home and Movies, but never so tall that the first row doesn't fit whole under it.
         val topHeight = (maxHeight * TOP_SHARE).coerceIn(top + TOP_AREA_MIN, (maxHeight - TV_ROW_ROOM).coerceAtLeast(top + TOP_AREA_MIN))
-        val shown =
-            if (isTv) rememberShownCover(focusedItem, shownRows.firstOrNull()?.items?.firstOrNull()) else null
+        val stopped = rememberStoppedOn(focusedItem, COVER_REST_MS)
+        val firstCover = shownRows.firstOrNull()?.items?.firstOrNull()
+        val described = { stopped.value ?: firstCover }
         if (isTv) {
-            RequestArt(shown)
+            OwnPart { RequestArt(described()) }
         }
         Column(Modifier.fillMaxSize()) {
             if (!isTv) RequestsSearchBox(query = query, onQuery = { viewModel.searchQuery.value = it })
             if (isTv) {
                 Box(Modifier.fillMaxWidth().height(topHeight)) {
-                    if (shown != null) {
-                        RequestTopWords(
-                            item = shown,
-                            tag = shown.rqTag(viewModel.isAdmin, shown.requestKey() in cantFindKeys, askedBy[shown.requestKey()]),
-                            age = ratings[shown.requestKey()]?.age,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
-                            scores = scores[shown.requestKey()],
-                        )
+                    OwnPart {
+                        val shown = described()
+                        if (shown != null) {
+                            RequestTopWords(
+                                item = shown,
+                                tag = shown.rqTag(viewModel.isAdmin, shown.requestKey() in cantFindKeys, askedBy[shown.requestKey()]),
+                                age = ratings[shown.requestKey()]?.age,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
+                                scores = scores[shown.requestKey()],
+                            )
+                        }
                     }
                 }
             }
@@ -2662,6 +2668,9 @@ internal const val NEW_SEASONS_ROW = "New seasons for shows you watch"
 private const val NEW_SEASON_SHOWS = 20
 private const val TRENDING_PAGES = 3
 private const val POPULAR_PAGES = 3
+
+/** The remote rests this long on a cover before the top describes it */
+private const val COVER_REST_MS = 450L
 
 /** The TV top area's share of the screen, like Home and Movies (Glowfin new look) */
 private const val TOP_SHARE = 0.52f

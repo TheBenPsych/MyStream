@@ -30,14 +30,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -76,6 +78,7 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -128,11 +131,12 @@ fun <T : CardGridItem> CardGrid(
         }
 
     var focusedIndex by rememberSaveable { mutableIntStateOf(startPosition) }
-    val currentFocusedIndex by rememberUpdatedState(focusedIndex)
     val gridState =
         rememberLazyGridState(
             cacheWindow = LazyLayoutCacheWindow(aheadFraction = 2f, behindFraction = 0.5f),
-            initialFirstVisibleItemIndex = focusedIndex,
+            // Speed (Ben 2026-12-26): the card you're on is never read while the grid is built, or every press of an
+            // arrow builds the grid and all its cards again
+            initialFirstVisibleItemIndex = Snapshot.withoutReadObservation { focusedIndex },
         )
     val scope = rememberCoroutineScope()
     val firstFocus = remember { FocusRequester() }
@@ -143,9 +147,9 @@ fun <T : CardGridItem> CardGrid(
     val focusOn =
         remember {
             { index: Int ->
-                if (DEBUG) Timber.v("focusOn: focusedIndex=$currentFocusedIndex, index=$index")
-                if (index != currentFocusedIndex) {
-                    previouslyFocusedIndex = currentFocusedIndex
+                if (DEBUG) Timber.v("focusOn: focusedIndex=$focusedIndex, index=$index")
+                if (index != focusedIndex) {
+                    previouslyFocusedIndex = focusedIndex
                 }
                 focusedIndex = index
             }
@@ -204,7 +208,7 @@ fun <T : CardGridItem> CardGrid(
         remember {
             {
                 scope.launch(ExceptionHandler()) {
-                    if (currentFocusedIndex < (columns * 6)) {
+                    if (focusedIndex < (columns * 6)) {
                         // If close, animate the scroll
                         gridState.animateScrollToItem(0, 0)
                     } else {
@@ -350,8 +354,9 @@ fun <T : CardGridItem> CardGrid(
                             val item = pager[index]
                             val details =
                                 remember(index, item, cardWidthPx, columns) {
+                                    val onNow = Snapshot.withoutReadObservation { focusedIndex }
                                     val mod =
-                                        if ((index == currentFocusedIndex) or (currentFocusedIndex < 0 && index == 0)) {
+                                        if ((index == onNow) or (onNow < 0 && index == 0)) {
                                             if (DEBUG) Timber.d("Adding firstFocus to focusedIndex $index")
                                             Modifier
                                                 .focusRequester(firstFocus)
@@ -410,13 +415,15 @@ fun <T : CardGridItem> CardGrid(
                     // Benflix: the "12 / 303" counter only shows briefly while moving through the grid
                     var footerVisible by remember { mutableStateOf(false) }
                     var footerMoves by remember { mutableIntStateOf(0) }
-                    LaunchedEffect(focusedIndex) {
-                        footerMoves++
-                        if (footerMoves > 2 && focusedIndex >= 0) {
-                            footerVisible = true
-                            kotlinx.coroutines.delay(1500)
+                    LaunchedEffect(Unit) {
+                        snapshotFlow { focusedIndex }.collectLatest { index ->
+                            footerMoves++
+                            if (footerMoves > 2 && index >= 0) {
+                                footerVisible = true
+                                kotlinx.coroutines.delay(1500)
+                            }
+                            footerVisible = false
                         }
-                        footerVisible = false
                     }
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showFooter && footerVisible,
@@ -446,8 +453,8 @@ fun <T : CardGridItem> CardGrid(
             }
             val letters = stringResource(R.string.jump_letters)
             // Letters
-            val currentLetter =
-                remember(focusedIndex) {
+            val currentLetter by remember(pager, letters) {
+                derivedStateOf {
                     pager
                         .getOrNull(focusedIndex)
                         ?.sortName
@@ -462,6 +469,7 @@ fun <T : CardGridItem> CardGrid(
                         }
                         ?: letters[0]
                 }
+            }
             if (showLetterButtons && pager.isNotEmpty()) {
                 AlphabetButtons(
                     letters = letters,

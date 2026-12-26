@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,11 +49,12 @@ import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
+import com.github.damontecres.wholphin.ui.util.OwnPart
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
+import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
-import kotlinx.coroutines.delay
 
 /*
  * Glowfin new look for Requests > Music and Books (Ben approved 2026-11-22). Like the Music and Books tabs
@@ -121,39 +121,36 @@ internal fun RequestCoverRows(
     loading: String? = null,
     above: @Composable () -> Unit = {},
 ) {
-    var focused by remember { mutableStateOf<RqCoverCard?>(null) }
-    var shown by remember { mutableStateOf<RqCoverCard?>(null) }
-    LaunchedEffect(focused) {
-        val target = focused ?: return@LaunchedEffect
-        if (shown != null) delay(COVER_WAIT_MS)
-        shown = target
-    }
+    val focused = remember { mutableStateOf<RqCoverCard?>(null) }
+    val shown = rememberStoppedOn(focused, COVER_WAIT_MS)
     val firstCard =
         rows
             .firstNotNullOfOrNull { (it as? RqCoverRow.Covers)?.cards?.firstOrNull() }
-    val described = shown ?: firstCard
     Column(modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
-        if (isTv && described != null) {
-            val glow = rememberCoverGlow(described.cover, glowFallback)
-            CoverDoorTop(
-                shown = described,
-                words = described.words,
-                glow = glow,
-                // Full check 4F: no second copy of the cover (Ben 2026-12-14, about Books), so the top is only as tall as
-                // its words and the rows start higher
-                height = top + CALM_TOP_WORDS,
-                overlap = top,
-                coverRatio = ratio,
-                edge = 16.dp,
-                showCover = false,
-                storyLines = 2,
-            ) { c, m ->
-                AsyncImage(
-                    model = c.cover,
-                    contentDescription = c.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = m.clip(if (c.round) CircleShape else BenflixShapes.Card),
-                )
+        if (isTv && firstCard != null) {
+            OwnPart {
+                val described = shown.value ?: firstCard
+                val glow = rememberCoverGlow(described.cover, glowFallback)
+                CoverDoorTop(
+                    shown = described,
+                    words = described.words,
+                    glow = glow,
+                    // Full check 4F: no second copy of the cover (Ben 2026-12-14, about Books), so the top is only as tall as
+                    // its words and the rows start higher
+                    height = top + CALM_TOP_WORDS,
+                    overlap = top,
+                    coverRatio = ratio,
+                    edge = 16.dp,
+                    showCover = false,
+                    storyLines = 2,
+                ) { c, m ->
+                    AsyncImage(
+                        model = c.cover,
+                        contentDescription = c.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = m.clip(if (c.round) CircleShape else BenflixShapes.Card),
+                    )
+                }
             }
         } else if (isTv) {
             Box(Modifier.padding(top = top))
@@ -181,7 +178,7 @@ internal fun RequestCoverRows(
                     CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
                         when (row) {
                             is RqCoverRow.Covers -> {
-                                CoverRowView(row, isTv, ratio, onFocus = { focused = it })
+                                CoverRowView(row, isTv, ratio, onFocus = { focused.value = it })
                             }
 
                             is RqCoverRow.Pills -> {
