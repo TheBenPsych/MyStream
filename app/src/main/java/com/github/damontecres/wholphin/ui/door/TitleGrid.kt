@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -262,7 +263,9 @@ fun TitleGrid(
     // 22: where the remote is in the grid, the cover a jump goes to, and the place a finger slides over
     var litAt by remember { mutableIntStateOf(0) }
     var jumpTo by remember { mutableIntStateOf(-1) }
+    var jumpLanded by remember { mutableStateOf(false) }
     val jumpFocus = remember { FocusRequester() }
+    val listFocus = remember { FocusRequester() }
     var sliding by remember { mutableStateOf<Pair<String, Float>?>(null) }
     // Back from a title: the remote goes back to the poster that was opened, not to the top of the grid
     LaunchedEffect(Unit) {
@@ -459,6 +462,11 @@ fun TitleGrid(
                             else -> ((maxWidth / 110.dp).toInt()).coerceIn(3, 8)
                         }
                     val width = (maxWidth - 12.dp * (columns - 1) - 8.dp) / columns
+                    // TV: Right from the last cover of a line goes to the jump list
+                    val ends =
+                        remember(entries, columns, jumps) {
+                            if (isTv && jumps.size > 1) lineEnds(entries.map { it is GridEntry.Heading }, columns) else emptySet()
+                        }
                     val firstTitle = remember(entries) { entries.indexOfFirst { it is GridEntry.Title } }
                     LazyVerticalGrid(
                         state = gridState,
@@ -509,6 +517,7 @@ fun TitleGrid(
                                                     {
                                                         lit = entry.item
                                                         litAt = index
+                                                        if (index == jumpTo) jumpLanded = true
                                                     }
                                                 } else {
                                                     null
@@ -516,7 +525,8 @@ fun TitleGrid(
                                             modifier =
                                                 Modifier
                                                     .then(if (index == firstTitle) Modifier.focusRequester(first) else Modifier)
-                                                    .then(if (index == jumpTo) Modifier.focusRequester(jumpFocus) else Modifier),
+                                                    .then(if (index == jumpTo) Modifier.focusRequester(jumpFocus) else Modifier)
+                                                    .then(if (index in ends) Modifier.focusProperties { right = listFocus } else Modifier),
                                         )
                                     }
                                 }
@@ -536,10 +546,16 @@ fun TitleGrid(
                                     gridState.scrollToItem(jump.index)
                                     // (the cover right after that place's heading)
                                     jumpTo = jump.index + 1
-                                    delay(FIRST_COVER_MS)
-                                    jumpFocus.tryRequestFocus()
+                                    jumpLanded = false
+                                    // (the grid can hand the remote to the cover it was last on, so ask until it is right)
+                                    var tries = 0
+                                    while (!jumpLanded && tries++ < JUMP_TRIES) {
+                                        delay(JUMP_WAIT_MS)
+                                        jumpFocus.tryRequestFocus()
+                                    }
                                 }
                             },
+                            landing = listFocus,
                             modifier = edge.fillMaxHeight(),
                         )
                     } else {
@@ -770,6 +786,10 @@ private fun headingFor(
             }
         }
     }
+
+/** A jump asks for its cover this often, and this many times at most */
+private const val JUMP_WAIT_MS = 120L
+private const val JUMP_TRIES = 8
 
 /** A cover further down opens with about a row above it */
 private const val ROW_BEFORE = 8

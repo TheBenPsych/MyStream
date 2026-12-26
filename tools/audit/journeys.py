@@ -378,7 +378,7 @@ def around_trip():
         d.press(r"^All$", timeout=8)
         time.sleep(3)
     for pick in ("Genre", "Watched"):
-        if d.press(rf"^{pick}", timeout=8):
+        if d.press(rf"^{pick}\W", timeout=8):
             time.sleep(2)
             step(f"around-pick-{pick}")
             d.key("BACK", wait=2)
@@ -412,8 +412,9 @@ def around_trip():
         time.sleep(2)
         step("around-about")
         if MODE == "tv":
-            d.key("DPAD_DOWN", 2, wait=0.8)
-            step("around-about-down")
+            d.key("DPAD_DOWN", wait=0.8)
+            d.key("DPAD_RIGHT", wait=0.8)
+            step("around-about-links")
         for genre in (r"^(Animation|Comedy|Drama|Adventure|Action|Fantasy|Family|Horror|Science Fiction)$",):
             if d.press(genre, timeout=6):
                 time.sleep(4)

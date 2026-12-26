@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -40,7 +39,6 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Glowfin
-import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.Surface
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -125,6 +123,27 @@ private fun jumpLabel(
         }
     }
 
+/** Which entries are the last cover of a line, in a grid [columns] wide where every heading ([heads]) has its own line */
+internal fun lineEnds(
+    heads: List<Boolean>,
+    columns: Int,
+): Set<Int> {
+    val out = HashSet<Int>()
+    var column = 0
+    heads.forEachIndexed { index, head ->
+        if (head) {
+            column = 0
+            return@forEachIndexed
+        }
+        column++
+        if (column == columns || heads.getOrNull(index + 1) != false) {
+            out.add(index)
+            column = 0
+        }
+    }
+    return out
+}
+
 /** How wide the places down the right edge are: single letters need less room than years */
 internal fun jumpsWidth(
     jumps: List<GridJump>,
@@ -137,7 +156,8 @@ internal fun jumpsWidth(
     }
 
 /**
- * TV: the places down the right edge. The one you're in is aqua, Right from a cover lands on it, and OK puts the
+ * TV: the places down the right edge. The one you're in is aqua and has [landing] on it, so Right from the last cover
+ * of a line can go straight there (left to itself the remote took whichever place sat beside the cover). OK puts the
  * remote on that place's first cover. [at] is where in the grid you are; only this list reads it.
  */
 @Composable
@@ -145,10 +165,10 @@ internal fun JumpList(
     jumps: List<GridJump>,
     at: () -> Int,
     onJump: (GridJump) -> Unit,
+    landing: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val here by remember(jumps) { derivedStateOf { jumps.indexOfLast { it.index <= at() }.coerceAtLeast(0) } }
-    val spots = remember(jumps) { List(jumps.size) { FocusRequester() } }
     val scroll = rememberScrollState()
     val line = with(LocalDensity.current) { JUMP_LINE.roundToPx() }
     var hasFocus by remember { mutableStateOf(false) }
@@ -159,7 +179,6 @@ internal fun JumpList(
         modifier =
             modifier
                 .onFocusChanged { hasFocus = it.hasFocus }
-                .focusProperties { onEnter = { spots.getOrNull(here)?.tryRequestFocus() } }
                 .focusGroup()
                 .verticalScroll(scroll)
                 .padding(top = 4.dp, bottom = 24.dp),
@@ -178,7 +197,11 @@ internal fun JumpList(
                         pressedContentColor = BenflixColors.OnFocusFill,
                     ),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                modifier = Modifier.fillMaxWidth().height(JUMP_LINE).focusRequester(spots[index]),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(JUMP_LINE)
+                        .then(if (index == here) Modifier.focusRequester(landing) else Modifier),
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Text(text = jump.label, fontSize = JUMP_WORDS, fontWeight = FontWeight.Medium, maxLines = 1)

@@ -41,6 +41,13 @@ class TestGridJumps {
     }
 
     @Test
+    fun `The last cover of every line is known`() {
+        val heads = listOf(true, false, false, false, false, true, false, false, false)
+        assertEquals(setOf(3, 4, 8), lineEnds(heads, 3))
+        assertEquals(setOf(2, 4, 7, 8), lineEnds(heads, 2))
+    }
+
+    @Test
     fun `Scores and letters stay short`() {
         assertEquals(
             listOf(

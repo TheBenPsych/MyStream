@@ -305,7 +305,7 @@ internal fun WideRowsTitlePage(
                 onStep = { TitleTrail.step(depth, it) },
                 modifier =
                     Modifier
-                        .padding(start = side - 10.dp, top = 6.dp)
+                        .padding(start = side - 10.dp, top = 8.dp)
                         .onFocusChanged { trailHasFocus = it.hasFocus },
             )
         }
@@ -511,7 +511,7 @@ private fun TrailWords(
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 260.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.widthIn(max = 300.dp).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }
