@@ -450,6 +450,8 @@ def play_party(game, players, drop_at=None, late_join=None):
             d.press(r"^Change players$", timeout=5)
             time.sleep(2.5)
             shot("tv-back-to-players")
+            if MODE == "tv" and d.focused_node(d.dump()) is None:
+                problem(game, "nothing is lit", "after Change players the remote has no button to press")
     stop_all_phones()
     d.check_crash(game)
     leave()

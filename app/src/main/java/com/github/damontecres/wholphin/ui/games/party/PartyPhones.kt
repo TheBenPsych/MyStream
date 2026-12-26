@@ -80,7 +80,7 @@ internal fun PartyPhone(
             SendBox(
                 round = v.round,
                 number = v.input == "number",
-                hint = v.hint.ifBlank { "Your number" },
+                hint = v.hint.ifBlank { if (v.input == "number") "Your number" else "Your words" },
                 light = seatLight(v.seat),
                 onSend = onType,
             )

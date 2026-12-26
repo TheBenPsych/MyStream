@@ -42,6 +42,37 @@ class PartyLookTest {
     }
 
     @Test
+    fun winnerScreenNeverPutsAPictureOnALineOrAnotherPicture() {
+        val games =
+            listOf(
+                listOf(4102, 1713, 820, 0),
+                listOf(2500, 2500, 1500, 1000),
+                listOf(0, 0, 0),
+                listOf(900),
+                listOf(5000, 0, 0, 0, 0, 0, 0, 0),
+                List(MOST_PLAYERS) { 1000 },
+                listOf(8000, 7900, 300, 200, 100, 0),
+            )
+        games.forEach { scores ->
+            val spots = FanShape.finish(scores)
+            assertEquals(scores.size, spots.size)
+            assertEquals(if (scores.first() == 0) 0 else scores.count { it == scores.first() }, spots.count { it.won })
+            spots.forEachIndexed { i, spot ->
+                assertTrue("$scores: $i is on the page", spot.at.x in 430f..692f && spot.at.y + spot.size / 2 <= 485f)
+                if (i > 0) {
+                    val above = spots[i - 1]
+                    assertTrue("$scores: more points never end further left", above.at.x >= spot.at.x)
+                    assertTrue("$scores: $i touches the picture above", spot.at.y - above.at.y >= (spot.size + above.size) / 2)
+                }
+                (0 until i).forEach { j ->
+                    val near = FanShape.along(FanShape.start, spots[j].at, j).minOf { (it - spot.at).getDistance() }
+                    assertTrue("$scores: $i stands on line $j", near >= (spot.size + spots[j].width) / 2)
+                }
+            }
+        }
+    }
+
+    @Test
     fun numberLineKeepsOrderAndSurvivesWildGuesses() {
         val line = NumberLine(listOf(1979.0, 1987.0, 1992.0, 1996.0, 99999.0), 1994.0)
         assertTrue(line.place(1987.0) < line.place(1992.0))

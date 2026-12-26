@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -51,6 +52,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.glowfinButtonBorder
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import kotlinx.coroutines.delay
 
 /** The page every party game is drawn on: 960 x 540, made as big as the TV is */
 @Composable
@@ -80,8 +82,7 @@ private fun TvLobby(
     ui: PartyUi,
     viewModel: PartyViewModel,
 ) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.tryRequestFocus() }
+    val focus = rememberFirstLit()
     val spots = remember { List(MOST_PLAYERS) { i -> Offset(742f - (i - 2.6f) * (i - 2.6f) * 3.4f, 52f + i * 59f) } }
     val seats = ui.players.map { it.seat }
     Fan(
@@ -123,7 +124,7 @@ private fun TvLobby(
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.offset(SIDE, 396.dp).width(350.dp)) {
-        PartyButton(startWords(ui), Modifier.focusRequester(focus)) { viewModel.startGame() }
+        PartyButton(startWords(ui), Modifier.firstLit(focus)) { viewModel.startGame() }
         Words(
             ui.error ?: "${ui.kind.minPlayers} to $MOST_PLAYERS players",
             15.sp,
@@ -188,7 +189,7 @@ private fun TvHeading(
     width: Dp,
 ) {
     val long = text.length > (width.value / 16.5f)
-    Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.offset(x, y).size(width, 48.dp)) {
+    Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.offset(x, y - 6.dp).size(width, 60.dp)) {
         Words(text, if (long) 20.sp else 28.sp, weight = FontWeight.SemiBold, lines = if (long) 2 else 1)
     }
 }
@@ -283,7 +284,7 @@ private fun TvPlots(
         }
     val rows = (many + columns - 1) / columns
     val gap = 8.dp
-    val tall = ((PLOTS_TALL - gap * (rows - 1)) / rows).coerceAtMost(if (captions) 60.dp else 120.dp)
+    val tall = ((PLOTS_TALL - gap * (rows - 1)) / rows).coerceAtMost(if (captions) 88.dp else 120.dp)
     val wide = (WIDE - from - gap * (columns - 1)) / columns
     ui.plots.forEachIndexed { i, plot ->
         val right = answer && i == ui.right
@@ -397,13 +398,16 @@ private fun TvNumber(
             modifier = Modifier.offset((x0 + faces[i] - 24).dp, (y - 124).dp).width(48.dp),
         )
     }
+    // Right under its mark, but never over the poster or off the screen
+    val half = ui.truthWords.length * 8.2f
+    val middle = (x0 + truthX).coerceIn(266f + half, 940f - half)
     Words(
         ui.truthWords,
         28.sp,
         weight = FontWeight.SemiBold,
         align = TextAlign.Center,
         lines = 1,
-        modifier = Modifier.offset((x0 + truthX - 120).coerceIn(280f, 700f).dp, (y + 36).dp).width(240.dp),
+        modifier = Modifier.offset((middle - 120).dp, (y + 36).dp).width(240.dp),
     )
 }
 
@@ -447,7 +451,7 @@ internal fun ChoiceTile(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.background(tileColor(answer, right), BenflixShapes.Card).padding(horizontal = 16.dp),
+        modifier = modifier.background(tileColor(answer, right), BenflixShapes.Card).padding(horizontal = 16.dp, vertical = if (whole) 12.dp else 0.dp),
     ) {
         Words(
             "$letter",
@@ -580,25 +584,19 @@ private fun TvOver(
     ui: PartyUi,
     viewModel: PartyViewModel,
 ) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.tryRequestFocus() }
+    val focus = rememberFirstLit()
     val people = ui.players.sortedByDescending { it.score }.take(MOST_PLAYERS)
-    val top = people.firstOrNull()?.score ?: 0
-    val spots =
-        people.mapIndexed { i, p ->
-            val part = if (people.size == 1) 0f else i / (people.size - 1f)
-            Offset(340f + (if (top > 0) p.score / top.toFloat() else 0f) * 352f, 112f + part * 344f)
-        }
-    val first = if (people.size > 6) 70f else 84f
-    val sizes = people.indices.map { if (it == 0) first else if (people.size > 6) 42f else 54f }
+    val spots = remember(people.map { it.score }) { FanShape.finish(people.map { it.score }) }
     Fan(
-        from = Offset(-10f, 528f),
-        ends = spots.mapIndexed { i, at -> FanEnd(at, (if (i == 0) 30f else 21f - i * 1.4f), people[i].seat) },
+        from = FanShape.start,
+        ends = spots.mapIndexed { i, spot -> FanEnd(spot.at, spot.width, people[i].seat) },
         moves = true,
     )
     people.forEachIndexed { i, p ->
-        val at = spots[i]
-        val size = sizes[i]
+        val at = spots[i].at
+        val size = spots[i].size
+        // Many people can win together, and then their pictures are too small for big words
+        val won = spots[i].won && size > 66f
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -607,13 +605,13 @@ private fun TvOver(
                     .offset((at.x - 4).dp, (at.y - size / 2).dp)
                     .size(PAGE_WIDE - at.x.dp - 16.dp, size.dp),
         ) {
-            PartyFace(p.picture, p.seat, size.dp, ring = if (i == 0) 4.dp else 3.dp)
+            PartyFace(p.picture, p.seat, size.dp, ring = if (won) 4.dp else 3.dp)
             Column {
-                Words(p.name + if (p.away) " (left)" else "", if (i == 0) 28.sp else 18.sp, weight = FontWeight.SemiBold, lines = 1)
+                Words(p.name + if (p.away) " (left)" else "", if (won) 28.sp else 18.sp, weight = FontWeight.SemiBold, lines = 1)
                 Words(
                     "%,d".format(p.score),
-                    if (i == 0) 18.sp else 15.sp,
-                    color = if (i == 0) BenflixColors.Soft else BenflixColors.Muted,
+                    if (won) 18.sp else 15.sp,
+                    color = if (won) BenflixColors.Soft else BenflixColors.Muted,
                     lines = 1,
                 )
             }
@@ -629,7 +627,7 @@ private fun TvOver(
             lines = 1,
             modifier = Modifier.padding(top = 8.dp, bottom = 26.dp),
         )
-        PartyButton("Play again", Modifier.focusRequester(focus)) { viewModel.startGame() }
+        PartyButton("Play again", Modifier.firstLit(focus)) { viewModel.startGame() }
         PartyButton("Change players", Modifier.padding(top = 12.dp)) { viewModel.backToLobby() }
     }
 }
@@ -666,8 +664,7 @@ private fun Fan(
             val dp = density
             val lines =
                 ends.mapIndexed { i, e ->
-                    val c0 = Offset(from.x + 90 + i * 6, from.y - 6 - i * 2)
-                    val c1 = Offset(e.at.x - 150, e.at.y + (from.y - e.at.y) * .1f)
+                    val (c0, c1) = FanShape.bends(from, e.at, i)
                     Ribbon(from * dp, c0 * dp, c1 * dp, e.at * dp, e.width * dp, e.seat ?: 0) to
                         if (e.seat != null) {
                             null
@@ -712,6 +709,33 @@ internal fun Words(
     overflow = TextOverflow.Ellipsis,
     modifier = modifier,
 )
+
+/** The button a page opens on */
+private class FirstLit {
+    val focus = FocusRequester()
+    var lit = false
+}
+
+/**
+ * Lights the page's main button for the remote. Asking once is not enough: when the button that was just pressed goes away
+ * with the last page, its light can be cleared right after the new button got it, and then nothing on the TV is lit.
+ */
+@Composable
+private fun rememberFirstLit(): FirstLit {
+    val first = remember { FirstLit() }
+    LaunchedEffect(first) {
+        var steady = 0
+        var tries = 0
+        while (steady < 2 && tries < 12) {
+            if (first.lit) steady++ else first.focus.tryRequestFocus()
+            tries++
+            delay(60)
+        }
+    }
+    return first
+}
+
+private fun Modifier.firstLit(first: FirstLit): Modifier = focusRequester(first.focus).onFocusChanged { first.lit = it.isFocused }
 
 @Composable
 internal fun PartyButton(
