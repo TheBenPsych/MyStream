@@ -276,7 +276,14 @@ private fun TvPlots(
 ) {
     val captions = ui.kind == PartyKind.CAPTION
     val many = ui.plots.size
-    val scene = if (!captions) 0.dp else if (many > 5) 288.dp else 476.dp
+    val scene =
+        if (!captions) {
+            0.dp
+        } else if (many > 5) {
+            288.dp
+        } else {
+            476.dp
+        }
     if (captions) ui.image?.let { PartyPicture(it, Modifier.offset(SIDE, TOP).size(scene, scene * 9 / 16)) }
     val from = if (captions) scene + 18.dp else 0.dp
     val columns =
@@ -540,7 +547,7 @@ private fun TvPlayers(
                 )
                 val got = ui.gained[p.id] ?: 0
                 val note = playerNote(ui, p, answer, got)
-                if (note.isNotEmpty() && (!crowded || got > 0 && answer)) {
+                if (note.isNotEmpty() && (!crowded || (got > 0 && answer))) {
                     Words(
                         note,
                         14.sp,
