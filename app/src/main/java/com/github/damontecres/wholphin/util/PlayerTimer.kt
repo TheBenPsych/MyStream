@@ -90,13 +90,19 @@ object PlayerTimer {
         if (start > 0L) {
             add(context, START, now() - start)
             val took = now() - start
+            val story = startStory(took, steps.toList(), if (handedAt > 0L) now() - handedAt else 0L, handedAs)
             com.github.damontecres.wholphin.services.SpeedReport
-                .note(com.github.damontecres.wholphin.services.SpeedReport.PLAY, took)
+                .note(
+                    com.github.damontecres.wholphin.services.SpeedReport.PLAY,
+                    took,
+                    // Server > Health > Speed shows where the time went for the slower starts
+                    if (took >= STORY_FROM_MS) story else "",
+                )
             // Glowfin (W2): a start this slow is listed on Server > Health > Glowfin problems
             if (took >= com.github.damontecres.wholphin.services.AutoProblems.SLOW_MS) {
                 com.github.damontecres.wholphin.services.AutoProblems.note(
                     com.github.damontecres.wholphin.services.AutoProblems.SLOW,
-                    startStory(took, steps.toList(), if (handedAt > 0L) now() - handedAt else 0L, handedAs),
+                    story,
                 )
             }
         }
@@ -197,6 +203,7 @@ object PlayerTimer {
     private const val SKIP = "skip"
     private const val KEEP = 40
     private const val WORTH_SAYING_MS = 200L
+    private const val STORY_FROM_MS = 3_000L
     private const val TOO_LONG_MS = 120_000L
 }
 
