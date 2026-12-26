@@ -13,7 +13,6 @@ import com.github.damontecres.wholphin.ui.games.puzzles.LocalPuzzleAccent
 import com.github.damontecres.wholphin.ui.games.puzzles.MovieGridScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.QuoteItScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.TimelineScreen
-import com.github.damontecres.wholphin.ui.games.puzzles.WhichSeasonScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.WhoPlayedScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.WhosThatActorScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -60,10 +59,6 @@ private fun MovieGamePlayContent(
 
         MovieGame.BLITZ -> {
             BlitzScreen(modifier)
-        }
-
-        MovieGame.SEASON -> {
-            WhichSeasonScreen(modifier)
         }
 
         else -> {}
