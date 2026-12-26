@@ -13,7 +13,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 enum class HoldPlace { EVERYDAY, MORE, ONLY_YOU }
 
 /**
- * Every line of a title's hold menu, in the order they show (Easier to use e1, Ben 2026-12-26). Holding OK (or a
+ * Every line of a title's or a song's hold menu, in the order they show (Easier to use e1, Ben 2026-12-26). Holding OK (or a
  * finger) used to open a dozen lines with everyday things in between repair tools. Now the everyday lines come
  * first, the rest is behind More, and the main profile's repair tools sit under "Only you" there.
  */
@@ -33,6 +33,27 @@ enum class HoldLine(
     OUT_OF_KEEP_WATCHING(HoldPlace.EVERYDAY),
     OUT_OF_UP_NEXT(HoldPlace.EVERYDAY),
     OUT_OF_PLAYLIST(HoldPlace.EVERYDAY),
+
+    // A song's own lines (Easier to use 12, Ben 2026-12-26)
+    SONG_NEXT(HoldPlace.EVERYDAY),
+    SONG_UP_NEXT(HoldPlace.EVERYDAY),
+    SONG_PLAYLIST(HoldPlace.EVERYDAY),
+    SONG_LIKE(HoldPlace.EVERYDAY),
+    SONG_RADIO(HoldPlace.EVERYDAY),
+    SONG_ARTIST(HoldPlace.EVERYDAY),
+    SONG_OUT_OF_PLAYLIST(HoldPlace.EVERYDAY),
+    SONG_NOT_HERE(HoldPlace.EVERYDAY),
+
+    SONG_ON_PHONE(HoldPlace.MORE),
+    SONG_DISLIKE(HoldPlace.MORE),
+    SONG_NO_ARTIST(HoldPlace.MORE),
+    SONG_DISCOVERY(HoldPlace.MORE),
+    SONG_LIKE_THIS(HoldPlace.MORE),
+    SONG_ALBUM(HoldPlace.MORE),
+
+    SONG_INFO(HoldPlace.ONLY_YOU),
+    SONG_FIND_AGAIN(HoldPlace.ONLY_YOU),
+    SONG_DELETE(HoldPlace.ONLY_YOU),
 
     OPEN(HoldPlace.MORE),
     ALBUM(HoldPlace.MORE),

@@ -62,4 +62,20 @@ class HoldMenuTest {
         assertNull(myListWords(BaseItemKind.AUDIO, true))
         assertTrue(BaseItemKind.PERSON in HEART_TYPES)
     }
+
+    @Test
+    fun `A song's everyday lines come first, and Dislike waits behind More`() {
+        val next = item()
+        val artist = item()
+        val dislike = item()
+        val menu =
+            holdMenu {
+                line(HoldLine.SONG_DISLIKE, dislike)
+                line(HoldLine.SONG_ARTIST, artist)
+                line(HoldLine.SONG_NEXT, next)
+            }
+        assertEquals(listOf(next, artist), menu.short(onMore = {}).take(2))
+        assertEquals(3, menu.short(onMore = {}).size)
+        assertEquals(1, menu.rest(closeAll = {}).size)
+    }
 }

@@ -65,5 +65,6 @@ class TestFits {
         assertEquals("8:30", shortTime("8:30 PM"))
         assertEquals("8:30", shortTime("8:30\u202fPM"))
         assertEquals("20:30", shortTime("20:30"))
+        assertEquals("Done 8:30", doneTime("8:30 PM"))
     }
 }

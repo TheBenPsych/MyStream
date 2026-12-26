@@ -252,7 +252,7 @@ internal fun HomeFits(
                                 )
                                 OwnPart {
                                     Text(
-                                        text = shortTime(formatTime(context, now.plusMinutes(title.minutes.toLong()))),
+                                        text = doneTime(formatTime(context, now.plusMinutes(title.minutes.toLong()))),
                                         color = if (lit == title.item.id && line == row + 1) BenflixColors.Text else BenflixColors.Muted,
                                         fontSize = BenflixType.small,
                                         maxLines = 1,
@@ -296,6 +296,9 @@ internal fun HomeFits(
 
 /** "8:30" from "8:30 PM": on the line of times and under the covers the evening is clear */
 internal fun shortTime(time: String): String = time.trim().split(' ', '\u00a0', '\u202f').first()
+
+/** "Done 8:30" under a cover: only "8:30" could also be how long it is or when it starts (Easier to use 9) */
+internal fun doneTime(time: String): String = "Done ${shortTime(time)}"
 
 /** You, and the others: OK on someone says they're watching along, and what they have seen leaves the page */
 @Composable

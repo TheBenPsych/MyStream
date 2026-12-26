@@ -72,7 +72,7 @@ data class AskChoice(
 
 /**
  * The Ask for it panel. [line] is the small line under the name (year, rating, length or artist).
- * [note] is a short grey line above the choices, like "Also adds it to Want to read".
+ * [note] is a short grey line above the choices, like "Also adds it to My List".
  * [extra] sits between the note and the choices (the 30 second preview button for songs).
  * [steps] is the short "what happens next" line for books and songs.
  */
@@ -300,7 +300,7 @@ private val SEASON_PANEL
             )
         }
 
-/** Books: Ebook and audiobook (picked first), Ebook, or Audiobook. Asking also adds it to Want to read. */
+/** Books: Ebook and audiobook (picked first), Ebook, or Audiobook. Asking also adds it to My List. */
 @Composable
 fun BookAskPanel(
     title: String,
@@ -324,7 +324,7 @@ fun BookAskPanel(
         cover = cover,
         choices = choices,
         onDismiss = onDismiss,
-        note = "Also adds it to Want to read",
+        note = "Also adds it to My List",
         steps = { AskStepsLine(isAdmin = admin, last = "Ready to read") },
     )
 }

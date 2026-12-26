@@ -64,6 +64,13 @@ B.route(/^\/search/, async (m, nav) => {
     // Opens nearly empty: recent searches as pills (each with ✕) and the Browse genres and moods pill
     $("#sres").innerHTML = `<div class="wrap row sx-recent">${recent.length ? `<span class="dim sx-lab">Recent</span>` : ""}${recent.map((r) => `<span class="rchip"><button class="pill" data-recent="${esc(r)}">${esc(r)}</button><button class="pill rx" data-unrecent="${esc(r)}" title="Remove" aria-label="Remove ${esc(r)}">✕</button></span>`).join("")}${recent.length ? `<i class="sx-div" aria-hidden="true"></i>` : ""}<button class="pill ghost" data-browse>Browse genres and moods</button></div>
       <div class="wrap dim sx-empty">Results show here as you type</div>`;
+    // Easier to use 10 (Ben 2026-12-26): what's popular, so there is something to pick without typing
+    if (kids) return;
+    const [m, t] = await Promise.all([B.trending("Movie").catch(() => []), B.trending("Series").catch(() => [])]);
+    const at = $("#sres .sx-empty"), seen = new Set();
+    if (!B.alive(nav) || !at || box.value.trim()) return;
+    const top = m.flatMap((x, i) => [x, t[i]]).concat(t.slice(m.length)).filter((x) => x && !seen.has(x.Id) && seen.add(x.Id)).slice(0, 18);
+    if (top.length) at.outerHTML = `<section class="rowx sx-pop"><h3>Popular on Glowfin</h3><div class="grid">${top.map((x) => B.posterCard(x)).join("")}</div></section>`;
   };
   // Browse genres and moods: moods, genres, channel types, consoles and Watch in order on their own view
   const browse = () => {

@@ -341,7 +341,7 @@
       const html = list.map((x) => {
         const ends = now + x.m * 60000, words = `${x.words}, ends at ${B.clock(new Date(ends))}`;
         const it = x.it.Type === "Episode" ? Object.assign({}, x.it, { Name: x.it.SeriesName, EpisodeName: x.it.Name }) : x.it;
-        return `<div class="fcard">${B.posterCard(it, { href: B.hrefOf(x.it), noTick: true }).replace(/ title="[^"]*"/, ` title="${esc(`${it.Name}: ${words}`)}"`)}<small>${esc(short(ends))}</small></div>`;
+        return `<div class="fcard">${B.posterCard(it, { href: B.hrefOf(x.it), noTick: true }).replace(/ title="[^"]*"/, ` title="${esc(`${it.Name}: ${words}`)}"`)}<small>Done ${esc(short(ends))}</small></div>`;
       }).join("") || `<p class="fnone">${here.length ? "Nothing here is new to everyone and that short. Pick a later time." : kept.titles.length ? "Nothing you haven't seen is that short. Pick a later time." : "Nothing to pick from yet."}</p>`;
       if (html !== drawn) { drawn = html; $("#fitG").innerHTML = html; }
     };
