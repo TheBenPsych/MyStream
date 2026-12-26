@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -167,8 +168,13 @@ internal fun LiveGuide(
             firstShow.tryRequestFocus()
         }
     }
+    LandHere(frame, firstShow)
     LaunchedEffect(isTv) {
-        snapshotFlow { if (isTv) litRow <= 0 else listState.firstVisibleItemIndex == 0 }.collect { frame.atTop = it }
+        snapshotFlow { if (isTv) litRow <= 0 else listState.firstVisibleItemIndex == 0 }.collect {
+            frame.atTop = it
+            // Back up at the first channel: that's the one Down from the words goes to again
+            if (it) landing = 0
+        }
     }
     RememberLiveSpot(view, listState)
     // Picking a word keeps the remote on the words (like Movies); only opening Live TV lands in the guide
@@ -253,6 +259,18 @@ internal fun LiveGuide(
                 favourites = favourites,
             )
         }
+    }
+}
+
+/** Down from the words along the top goes to [place] while this page is showing */
+@Composable
+private fun LandHere(
+    frame: DoorFrameState,
+    place: FocusRequester,
+) {
+    DisposableEffect(frame, place) {
+        frame.landing = place
+        onDispose { if (frame.landing === place) frame.landing = null }
     }
 }
 
@@ -599,6 +617,7 @@ private fun EditGuide(
     val listState = rememberLazyListState()
     val first = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    LandHere(frame, first)
     frame.toTop = {
         scope.launch {
             listState.scrollToItem(0)
@@ -667,7 +686,7 @@ private const val NUMBER_WAIT_MS = 1_500L
 private const val SETTLE_MS = 90L
 private const val PICTURE_WAIT_MS = 300L
 
-private val CHANNEL_WIDE = 176.dp
+private val CHANNEL_WIDE = 190.dp
 private val TIME_LINE = 26.dp
 private val TIME_WIDE = 62.dp
 private val NOW_WIDE = 46.dp

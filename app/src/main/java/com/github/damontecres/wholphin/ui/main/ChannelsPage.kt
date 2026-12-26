@@ -201,7 +201,7 @@ fun ChannelsPage(
     // Opening from Home: the door colour waits for the channels, then fades onto the page
     LaunchedEffect(list != null) { if (list != null) DoorWipe.ready() }
     if (list == null) {
-        LoadingPage(modifier.fillMaxSize(), shape = LoadingShape.GUIDE)
+        LoadingPage(modifier.fillMaxSize().padding(top = LocalTopBarOverlap.current), shape = LoadingShape.GUIDE)
         return
     }
     if (list.isEmpty()) {
