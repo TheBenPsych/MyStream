@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.R
 
 /**
- * Glowfin's own game covers (Ben 2026-11-18): one drawn cover for every Glowfin game, the same pictures as the
- * browser (server/web/img/games). The drawings live in the project files (benflix/game-covers/covers.js).
+ * Glowfin's own game covers (Ben 2026-11-18, made in 3D 2026-12-26): one cover for every Glowfin game, the same
+ * pictures as the browser (server/web/img/games). The 3D scenes live in the project files (game-covers-3d.zip).
  * [key] is the game's name: a MovieGame name, "EMBER" or "surprise".
  */
 @DrawableRes
