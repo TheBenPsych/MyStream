@@ -43,6 +43,7 @@
     { key: "TABLE_BEAR", game: "BEAR", title: "Don't wake the bear", group: "Party game", remote: true, players: "2 to 8 players", minutes: "About 5 min", about: "Take turns stealing honey. One jar wakes the bear, and nobody knows which one.", steps: ["On your turn, pick any jar.", "Safe? Then it's the next player's turn.", "Wake the bear and you lose a life. The last one in wins the honey."], versus: false, colors: C("#24407F", "#080F26") },
     { key: "TABLE_BACK_TO_TV", game: "BACK_TO_TV", title: "Back to the TV", group: "Party game", remote: true, players: "2 to 8 players", minutes: "About 10 min", about: "One person turns around. Everyone else sees the word and describes it without saying it.", steps: ["The guesser turns their back to the screen.", "Everyone else describes the word, without the three words on the screen.", "Guess as many as you can in a minute. Most words wins."], versus: false, colors: C("#5A2BB0", "#170738") },
     { key: "TABLE_ISLAND", game: "ISLAND", title: "Ten days on the island", group: "Party game", remote: true, players: "1 to 8 players, one team", minutes: "About 10 min", about: "You're all stuck on an island together. Each day, one person decides for everyone.", steps: ["See what happened today, and argue about it.", "Whoever's turn it is makes the choice.", "Keep food, water and spirits up for ten days, or finish the boat and sail home."], versus: false, colors: C("#12A4C8", "#033348") },
+    { key: "TABLE_GOING_DOWN", game: "GOING_DOWN", title: "Going down", group: "Party game", solo: true, players: "1 player", minutes: "About 3 min", about: "Ride the elevator to the lobby with 15 people. Shut the doors before something else gets in.", steps: ["Let people walk into the elevator.", "Shut the doors before a monster gets there. Some look like people at first.", "One monster inside ends the ride."], versus: false, grownUps: true, colors: C("#8A3B12", "#0E0F0D") },
   ];
   B.bgTableGames = TABLE;
   const kids = () => !!(B.me && B.me.kids);
@@ -125,7 +126,7 @@
     const party = PARTY.filter((g) => !kids() || g.kids);
     const parts = {
       puzzles: () => B.row("Movie puzzles", puzzles.map((g) => tile(g, badge(g.board)))),
-      party: () => B.row("Party · one remote", TABLE.filter((g) => g.group === "Party game").map((g) => tile(g, g.players))) + B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
+      party: () => B.row("Party · one remote", TABLE.filter((g) => g.group === "Party game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))) + B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
       table: () => B.row("Board and dice games", TABLE.filter((g) => g.group !== "Card game" && g.group !== "Party game").map((g) => tile(g, g.players))) + B.row("Card games", TABLE.filter((g) => g.group === "Card game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))),
       ember: () => `<div class="wrap"><a class="bg-ember" href="#/bgame/EMBER"><small>Only on Glowfin</small><b>Ember Road</b><span>Carry a dragon egg across a wild land, one chapter at a time. It plays on the TV, with your phone.</span><img src="${art({ key: "ember" })}" alt=""></a></div>`,
     };

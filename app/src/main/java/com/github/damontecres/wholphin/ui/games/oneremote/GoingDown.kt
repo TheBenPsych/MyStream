@@ -1,0 +1,714 @@
+package com.github.damontecres.wholphin.ui.games.oneremote
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
+import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.ui.games.table.TableGame
+import com.github.damontecres.wholphin.ui.games.table.TableMenu
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.tryRequestFocus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/*
+ * Going down (Ben 2026-12-26): an elevator in a run-down apartment building. Let the people in, and shut the doors
+ * before anything else gets there. OK is the only button. Everything moves by showing the next frame of a picture that
+ * was drawn ahead of time, so an old TV only has a handful of pictures to put on the screen.
+ *
+ * The browser draws the same in server/web/js/bride.js.
+ */
+
+/** Everything is placed on a 960 by 540 picture. The hallway is the part between the elevator's sides. */
+private const val WIDE = 960f
+private const val HIGH = 540f
+private const val HALL_LEFT = 214f
+private const val HALL_WIDTH = 532f
+
+/** A phone held upright shows the hallway and a sliver of the sides */
+private const val TALL_LEFT = 200f
+private const val TALL_WIDTH = 560f
+
+private const val RIDE_MS = 1_700f
+private const val OPEN_MS = 450f
+private const val LUNGE_MS = 260f
+
+/** An answer stays at least this long, so a second press of OK doesn't skip it */
+private const val ANSWER_MS = 900f
+
+/** Seconds for each frame of the turning */
+private const val TURN = .1f
+
+/** Standing and one foot up, then the other */
+private val Steps = listOf(1, 0, 2, 0)
+
+private val Lamp = Color(0xFFFF9A3C)
+
+/**
+ * A picture is a strip of frames: standing, one foot up, the other foot up, and then the turning. Around the feet each
+ * frame goes from [left] and [top], [width] wide and [height] high.
+ */
+private enum class Strip(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+    val turning: Int,
+    val shadow: Float,
+) {
+    HUMAN(-110f, -505f, 220f, 525f, 0, 70f),
+    FACE(-110f, -505f, 220f, 525f, 2, 70f),
+    PART(-185f, -600f, 340f, 625f, 2, 70f),
+    FULL(-230f, -610f, 460f, 665f, 4, 120f),
+    ;
+
+    val frames: Int get() = 3 + turning
+}
+
+private val Look.strip: Strip
+    get() =
+        when (this) {
+            Look.HUMAN -> Strip.HUMAN
+            Look.FACE -> Strip.FACE
+            Look.PART -> Strip.PART
+            Look.FULL -> Strip.FULL
+        }
+
+private val Tenant.called: String
+    get() =
+        when (this) {
+            Tenant.SUPER -> "the super"
+            Tenant.NURSE -> "the night nurse"
+            Tenant.HOOD -> "the kid in 4B"
+            Tenant.OLD -> "Mrs. Petrak"
+            Tenant.WELDER -> "the welder"
+            Tenant.SINGER -> "the singer"
+        }
+
+@DrawableRes
+private fun picture(
+    who: Tenant,
+    look: Look,
+): Int =
+    when (who) {
+        Tenant.SUPER -> {
+            listOf(
+                R.drawable.game_art_lift_super_human,
+                R.drawable.game_art_lift_super_face,
+                R.drawable.game_art_lift_super_part,
+                R.drawable.game_art_lift_super_full,
+            )
+        }
+
+        Tenant.NURSE -> {
+            listOf(
+                R.drawable.game_art_lift_nurse_human,
+                R.drawable.game_art_lift_nurse_face,
+                R.drawable.game_art_lift_nurse_part,
+                R.drawable.game_art_lift_nurse_full,
+            )
+        }
+
+        Tenant.HOOD -> {
+            listOf(
+                R.drawable.game_art_lift_hood_human,
+                R.drawable.game_art_lift_hood_face,
+                R.drawable.game_art_lift_hood_part,
+                R.drawable.game_art_lift_hood_full,
+            )
+        }
+
+        Tenant.OLD -> {
+            listOf(
+                R.drawable.game_art_lift_old_human,
+                R.drawable.game_art_lift_old_face,
+                R.drawable.game_art_lift_old_part,
+                R.drawable.game_art_lift_old_full,
+            )
+        }
+
+        Tenant.WELDER -> {
+            listOf(
+                R.drawable.game_art_lift_welder_human,
+                R.drawable.game_art_lift_welder_face,
+                R.drawable.game_art_lift_welder_part,
+                R.drawable.game_art_lift_welder_full,
+            )
+        }
+
+        Tenant.SINGER -> {
+            listOf(
+                R.drawable.game_art_lift_singer_human,
+                R.drawable.game_art_lift_singer_face,
+                R.drawable.game_art_lift_singer_part,
+                R.drawable.game_art_lift_singer_full,
+            )
+        }
+    }[look.ordinal]
+
+private val Halls =
+    listOf(
+        R.drawable.game_art_lift_hall_amber,
+        R.drawable.game_art_lift_hall_red,
+        R.drawable.game_art_lift_hall_green,
+        R.drawable.game_art_lift_hall_blue,
+    )
+
+private val Elevator = listOf(R.drawable.game_art_lift_door, R.drawable.game_art_lift_side, R.drawable.game_art_lift_panel)
+
+/** What one stop needs, and nothing else, so an old TV never holds the whole building in memory */
+private fun picturesFor(stop: Stop): Set<Int> =
+    buildSet {
+        addAll(Elevator)
+        add(Halls[stop.light])
+        stop.walkers.forEach { walker ->
+            walker.looks.forEach { add(picture(walker.who, it.second)) }
+            // It shows in full when it gets in
+            if (walker.monster) add(picture(walker.who, Look.FULL))
+        }
+    }
+
+private suspend fun load(
+    context: Context,
+    @DrawableRes id: Int,
+): ImageBitmap? =
+    withContext(Dispatchers.Default) {
+        // A device short of memory gets the picture at half the size
+        listOf(1, 2, 4).firstNotNullOfOrNull { smaller ->
+            try {
+                BitmapFactory
+                    .decodeResource(
+                        context.resources,
+                        id,
+                        BitmapFactory.Options().apply {
+                            inScaled = false
+                            inSampleSize = smaller
+                        },
+                    )?.asImageBitmap()
+            } catch (ex: OutOfMemoryError) {
+                Timber.w(ex, "No memory for an elevator picture at 1/%d", smaller)
+                null
+            }
+        }
+    }
+
+/** What the painter needs besides the game itself */
+private class Scene {
+    var doors = 1f
+    var shake = 0f
+    var hall = false
+    var lunge = 0f
+
+    /** Milliseconds since the last thing happened */
+    var age = 0f
+}
+
+private enum class Phase { RIDING, HALL, SHUT, OVER }
+
+@Composable
+internal fun GoingDownGame(
+    again: () -> Unit,
+    leave: () -> Unit,
+) {
+    val context = LocalContext.current
+    val isTv = rememberIsTv()
+    val game = remember { RideGame() }
+    val scene = remember { Scene() }
+    val prefs = remember { context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE) }
+    val before = remember { prefs.getInt(BEST, 0) }
+    var phase by remember { mutableStateOf(Phase.RIDING) }
+    var pictures by remember { mutableStateOf(emptyMap<Int, ImageBitmap>()) }
+    // The stop whose pictures are here, or could not be loaded at all
+    var loaded by remember { mutableStateOf<Stop?>(null) }
+    // Counts every time somebody gets in or the doors are shut
+    var version by remember { mutableIntStateOf(0) }
+    // Read only while drawing, so a new frame draws the picture again and nothing else
+    var frame by remember { mutableIntStateOf(0) }
+    var floor by remember { mutableIntStateOf(RidePlan.TOP + 3) }
+    val focus = remember { FocusRequester() }
+
+    LaunchedEffect(game.stop) {
+        val wanted = picturesFor(game.stop)
+        val kept = pictures.filterKeys { it in wanted }
+        pictures = kept
+        pictures = kept + (wanted - kept.keys).mapNotNull { id -> load(context, id)?.let { id to it } }
+        loaded = game.stop
+    }
+
+    OneRemotePage(TableGame.GOING_DOWN.title, version, phase == Phase.OVER, again, leave) { menu, wide ->
+        val paused by rememberUpdatedState(menu)
+        LaunchedEffect(menu, phase) { if (!menu && phase != Phase.OVER) focus.tryRequestFocus() }
+        LaunchedEffect(Unit) {
+            var was = withFrameNanos { it }
+            var from = floor
+            while (phase != Phase.OVER) {
+                withFrameNanos { now ->
+                    // A slow frame, the menu or another app in between doesn't move anybody
+                    val passed = min(50f, (now - was) / 1_000_000f)
+                    was = now
+                    if (!paused) {
+                        scene.age += passed
+                        when (phase) {
+                            Phase.RIDING -> {
+                                // The doors stay shut until everybody behind them can be drawn
+                                if (loaded !== game.stop) scene.age = min(scene.age, RIDE_MS - 1f)
+                                val part = min(1f, scene.age / RIDE_MS)
+                                floor = (from + (game.stop.floor - from) * part).roundToInt()
+                                scene.shake = if (part < 1f) sin(scene.age / 38f) * 1.4f else 0f
+                                scene.doors = if (part < 1f) 1f else 1f - min(1f, (scene.age - RIDE_MS) / OPEN_MS)
+                                scene.hall = false
+                                scene.lunge = 0f
+                                if (scene.age > RIDE_MS + OPEN_MS) {
+                                    from = game.stop.floor
+                                    game.open()
+                                    scene.age = 0f
+                                    scene.hall = true
+                                    phase = Phase.HALL
+                                }
+                            }
+
+                            Phase.HALL -> {
+                                val happened = game.tick(passed / 1_000f)
+                                scene.doors = game.doors
+                                if (happened) version++
+                                if (game.step == RideGame.Step.SHUT) {
+                                    scene.age = 0f
+                                    phase = Phase.SHUT
+                                }
+                            }
+
+                            Phase.SHUT -> {
+                                val hit = min(1f, scene.age / LUNGE_MS)
+                                val inside = game.monster != null
+                                scene.hall = inside
+                                scene.doors = if (inside) .18f else 1f
+                                scene.lunge = if (inside) hit else 0f
+                                scene.shake = sin(scene.age / 14f) * 5f * (1f - hit)
+                            }
+
+                            Phase.OVER -> {}
+                        }
+                        frame++
+                    }
+                }
+            }
+        }
+        val act: () -> Unit = {
+            when (phase) {
+                Phase.HALL -> {
+                    game.press()
+                }
+
+                Phase.SHUT -> {
+                    if (scene.age > ANSWER_MS) {
+                        game.next()
+                        scene.age = 0f
+                        if (game.step == RideGame.Step.OVER) {
+                            if (game.saved > before) prefs.edit { putInt(BEST, game.saved) }
+                            phase = Phase.OVER
+                        } else {
+                            phase = Phase.RIDING
+                        }
+                        version++
+                    }
+                }
+
+                else -> {}
+            }
+        }
+        val latest by rememberUpdatedState(act)
+        val saved = remember(version) { game.saved }
+        val unit = if (wide) min(maxWidth.value / WIDE, maxHeight.value / HIGH) else maxWidth.value / TALL_WIDTH
+        val score = @Composable { modifier: Modifier ->
+            Column(modifier, horizontalAlignment = Alignment.End) {
+                Text("$saved of ${RideGame.PEOPLE} saved", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
+                Text("Floor $floor", fontSize = BenflixType.small, color = BenflixColors.Text)
+            }
+        }
+        val title = @Composable { modifier: Modifier ->
+            Column(modifier) {
+                Text(TableGame.GOING_DOWN.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
+                if (before > 0) Text("Your best: $before", fontSize = BenflixType.small, color = BenflixColors.Text)
+            }
+        }
+        val hint = if (isTv) "Press OK to shut the doors, but let people in first" else "Tap to shut the doors, but let people in first"
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF050505))
+                    .focusRequester(focus)
+                    .onPreviewKeyEvent { e ->
+                        val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.ButtonA
+                        // At the moment it goes down, because the timing is the game
+                        if (ok && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && !menu) latest()
+                        ok
+                    }.focusable()
+                    .semantics(mergeDescendants = false) {
+                        role = Role.Button
+                        contentDescription = "Shut the doors"
+                        onClick {
+                            latest()
+                            true
+                        }
+                    }.pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            latest()
+                        }
+                    },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (!wide) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        title(Modifier.weight(1f))
+                        score(Modifier)
+                    }
+                }
+                Box(Modifier.size((if (wide) WIDE * unit else TALL_WIDTH * unit).dp, (HIGH * unit).dp).clipToBounds()) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        if (frame < 0) return@Canvas
+                        val s = size.height / HIGH
+                        withTransform({
+                            scale(s, s, Offset.Zero)
+                            translate(if (wide) 0f else -TALL_LEFT, scene.shake)
+                        }) { elevator(game, scene, pictures) }
+                    }
+                    if (wide) {
+                        title(
+                            Modifier.align(Alignment.TopStart).padding(start = (22 * unit).dp, top = (18 * unit).dp).width((170 * unit).dp),
+                        )
+                        score(Modifier.align(Alignment.TopEnd).padding(end = (22 * unit).dp, top = (18 * unit).dp))
+                        Text(
+                            "$floor",
+                            fontSize = (32 * unit).sp,
+                            lineHeight = (46 * unit).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Lamp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.offset((818 * unit).dp, (164 * unit).dp).width((72 * unit).dp),
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth(if (wide) .52f else .92f)
+                                .padding(bottom = (34 * unit).dp),
+                    ) {
+                        when (phase) {
+                            Phase.SHUT -> {
+                                val (big, small) = remember(version) { verdict(game) }
+                                Said(big, small)
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    if (game.monster != null || game.last) "See how it ended" else "Keep going down",
+                                    fontSize = BenflixType.rowName,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.Black,
+                                    modifier =
+                                        Modifier
+                                            .background(
+                                                Color.White,
+                                                RoundedCornerShape(14.dp),
+                                            ).padding(horizontal = 26.dp, vertical = 13.dp),
+                                )
+                            }
+
+                            Phase.HALL -> {
+                                if (game.number == 0) Said(null, hint)
+                            }
+
+                            else -> {}
+                        }
+                    }
+                }
+            }
+        }
+        if (phase == Phase.OVER) {
+            // The last press of OK must not start the next ride
+            var shown by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                delay(350)
+                shown = true
+            }
+            if (shown) {
+                val (big, lines) = remember { ending(game, before) }
+                TableMenu(big, lines, listOf("Ride again" to again, "Leave" to leave))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Said(
+    big: String?,
+    small: String,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.background(Color(0xD1050505), RoundedCornerShape(14.dp)).padding(horizontal = 20.dp, vertical = 11.dp),
+    ) {
+        if (big != null) {
+            Text(
+                big,
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Text(small, fontSize = 18.sp, lineHeight = 24.sp, color = Color.White, textAlign = TextAlign.Center)
+    }
+}
+
+/** What just happened, in two short lines */
+private fun verdict(game: RideGame): Pair<String, String> {
+    val monster = game.stop.walkers.firstOrNull { it.monster }
+    val name = monster?.who?.called.orEmpty()
+    val late =
+        game.stop.walkers
+            .filter { !it.monster }
+            .takeLast(game.left)
+            .joinToString(" and ") { it.who.called }
+    return when {
+        game.monster != null -> "It got in!" to "That wasn't $name anymore."
+        game.left > 0 -> "Too soon!" to "You left $late behind."
+        game.aboard > 0 && monster != null -> "Just in time!" to "${name.replaceFirstChar { it.uppercase() }} didn't get in."
+        game.aboard > 0 -> (if (game.aboard > 1) "Both are safe" else "Safe!") to "Nobody else was there."
+        monster?.who == Tenant.OLD -> "Good call!" to "Mrs. Petrak is not herself anymore."
+        else -> "Good call!" to "${name.replaceFirstChar { it.uppercase() }} is not a person anymore."
+    }
+}
+
+private fun ending(
+    game: RideGame,
+    before: Int,
+): Pair<String, List<String>> {
+    val left = RideGame.PEOPLE - game.saved
+    val title =
+        when {
+            game.monster != null -> "You let it in"
+            left == 0 -> "Everybody got out!"
+            else -> "You made it down!"
+        }
+    return title to
+        listOfNotNull(
+            "${game.saved} of ${RideGame.PEOPLE} people saved",
+            when {
+                game.monster != null -> "The ride ended on floor ${game.stop.floor}."
+                left == 0 -> null
+                left == 1 -> "One person is still up there."
+                else -> "$left people are still up there."
+            },
+            if (game.saved > before) "That's your best ride!" else "Your best is $before.",
+        )
+}
+
+private const val BEST = "going_down_best"
+
+private fun DrawScope.put(
+    image: ImageBitmap?,
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+) {
+    if (image == null) return
+    translate(x, y) { drawImage(image, dstSize = IntSize(width.roundToInt(), height.roundToInt())) }
+}
+
+/** One frame of somebody's strip, with the feet at 0, 0 */
+private fun DrawScope.body(
+    image: ImageBitmap?,
+    strip: Strip,
+    frame: Int,
+    alpha: Float = 1f,
+) {
+    if (image == null) return
+    val one = image.width / strip.frames
+    drawImage(
+        image,
+        srcOffset = IntOffset(one * frame, 0),
+        srcSize = IntSize(one, image.height),
+        dstOffset = IntOffset(strip.left.toInt(), strip.top.toInt()),
+        dstSize = IntSize(strip.width.toInt(), strip.height.toInt()),
+        alpha = alpha,
+    )
+}
+
+private inline fun DrawScope.mirrored(crossinline block: DrawScope.() -> Unit) =
+    withTransform({
+        translate(WIDE, 0f)
+        scale(-1f, 1f, Offset.Zero)
+    }) { block() }
+
+/** The hallway, whoever is in it, the doors and the elevator's sides, on a 960 by 540 picture */
+private fun DrawScope.elevator(
+    game: RideGame,
+    scene: Scene,
+    pictures: Map<Int, ImageBitmap>,
+) {
+    val doors = scene.doors
+    if (doors < 1f) {
+        put(pictures[Halls[game.stop.light]], HALL_LEFT, 0f, HALL_WIDTH, HIGH)
+        if (scene.hall) {
+            game.stop.walkers.forEach { if (it.side != 0 && game.time > it.appears - .15f) sideDoor(it.side) }
+            game.stop.walkers
+                .sortedByDescending { it.spot(game.time).depth }
+                .forEach { walker(it, game.time, pictures) }
+        }
+    }
+    if (doors > 0f) {
+        val x = HALL_LEFT - HALL_WIDTH / 2 * (1f - doors)
+        val door = pictures[R.drawable.game_art_lift_door]
+        put(door, x, 0f, HALL_WIDTH / 2, HIGH)
+        mirrored { put(door, x, 0f, HALL_WIDTH / 2, HIGH) }
+    }
+    val monster = game.monster
+    if (monster != null && scene.lunge > 0f) {
+        drawRect(Color(0xFF460404), Offset(HALL_LEFT, 0f), Size(HALL_WIDTH, HIGH), alpha = .55f * scene.lunge)
+        clipRect(HALL_LEFT, 0f, HALL_LEFT + HALL_WIDTH, HIGH) {
+            val z = .9f + .75f * scene.lunge
+            withTransform({
+                translate(WIDE / 2, HIGH + 190f * scene.lunge)
+                scale(z, z, Offset.Zero)
+                translate(sin(scene.age / 45f) * 4f, 0f)
+            }) {
+                body(pictures[picture(monster.who, Look.FULL)], Strip.FULL, Steps[(scene.age / 130f).toInt() % Steps.size])
+            }
+        }
+    }
+    val side = pictures[R.drawable.game_art_lift_side]
+    put(side, 0f, 0f, HALL_LEFT, HIGH)
+    mirrored { put(side, 0f, 0f, HALL_LEFT, HIGH) }
+    put(pictures[R.drawable.game_art_lift_panel], 798f, 142f, 112f, 248f)
+}
+
+/** The side door somebody comes out of stands open */
+private fun DrawScope.sideDoor(side: Int) {
+    val x = { part: Float -> if (side < 0) HALL_LEFT + 200f * part else HALL_LEFT + HALL_WIDTH - 200f * part }
+    val y = { part: Float, up: Float -> HIGH - 240f * part + (412f * part - HIGH) * up }
+    drawPath(
+        Path().apply {
+            moveTo(x(.5f), y(.5f, 0f))
+            lineTo(x(.5f), y(.5f, .74f))
+            lineTo(x(.63f), y(.63f, .74f))
+            lineTo(x(.63f), y(.63f, 0f))
+            close()
+        },
+        Color(0xFF050505),
+    )
+}
+
+private fun DrawScope.walker(
+    walker: Walker,
+    time: Float,
+    pictures: Map<Int, ImageBitmap>,
+) {
+    val gone = time - walker.arrives
+    if (time < walker.appears || gone > .3f || (gone >= 0f && walker.monster)) return
+    val spot = walker.spot(time)
+    val now = walker.looks.indexOfLast { it.first <= time }.coerceAtLeast(0)
+    val look = walker.looks[now].second
+    val strip = look.strip
+    // Seconds since it began to look like this. Whoever starts out as a monster doesn't turn.
+    val turned = if (now > 0) time - walker.looks[now].first else null
+    val ahead = spot.depth - walker.spot(time + .1f).depth
+    val step =
+        when {
+            turned != null && turned < strip.turning * TURN -> 3 + floor(turned / TURN).toInt()
+
+            ahead == 0f -> 0
+
+            // Whoever runs takes quicker steps
+            else -> Steps[((time - walker.appears) * if (ahead > .12f) 9 else 6).toInt() % Steps.size]
+        }
+    val z = 1f / (if (gone > 0f) spot.depth - gone * .6f else spot.depth)
+    val alpha = minOf(1f, (time - walker.appears) * 4f, 1.35f - spot.depth * .16f, if (gone > 0f) 1f - gone / .3f else 1f)
+    withTransform({
+        translate(WIDE / 2 + spot.lane * 250f * z, 220f + 320f * z)
+        scale(z, z, Offset.Zero)
+    }) {
+        drawOval(Color.Black, Offset(-strip.shadow, -12f), Size(strip.shadow * 2, 24f), alpha = .5f * max(0f, alpha))
+        // A step lifts the body a little, and turning shakes it
+        translate(if (turned != null && turned < .45f) sin(time * 70f) * 5f else 0f, if (step == 1 || step == 2) -7f else 0f) {
+            body(pictures[picture(walker.who, look)], strip, step, max(0f, alpha))
+        }
+    }
+}

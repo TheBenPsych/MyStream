@@ -263,10 +263,14 @@
       draw();
     };
 
+    // The elevator has a file of its own
+    const ride = () => B.ride.play({ ctx, stage, title: g.title, alive, busy: () => !!open, menu, theEnd });
+
+    if (g.game === "GOING_DOWN") { started = true; ride(); return; }
     await load();
     if (!alive()) return;
     B.turns.who(stage, { title: g.title, least: g.game === "ISLAND" ? 1 : 2, most: 8, leave: ctx.quit }, (names) => { started = true; ({ ONE_MORE_ROLL: roll, BEAR: bear, BACK_TO_TV: back, ISLAND: island })[g.game](names); });
   };
 
-  B.oneRemote = { games: ["ONE_MORE_ROLL", "BEAR", "BACK_TO_TV", "ISLAND"], play, rules: { Roll, Bear, Back, Island } };
+  B.oneRemote = { games: ["ONE_MORE_ROLL", "BEAR", "BACK_TO_TV", "ISLAND", "GOING_DOWN"], play, rules: { Roll, Bear, Back, Island } };
 })();

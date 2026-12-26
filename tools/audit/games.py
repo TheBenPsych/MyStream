@@ -43,7 +43,7 @@ PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "GUESS", "HIGH
 PARTY = ["QUIZ", "CLOSEST", "FAKE_PLOT", "DRAW", "CAPTION"]
 # Card tables with pretend phones: how many phones sit down (the TV, and Glowfin, take the other seats)
 TABLES = {"HEARTS": 3, "SPADES": 2, "CRAZY_EIGHTS": 3, "RUMMY": 2, "GO_FISH": 3, "HOLDEM": 3, "BLACKJACK": 2}
-BOARDS = ["SOLITAIRE", "CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE", "ONE_MORE_ROLL", "BEAR", "BACK_TO_TV", "ISLAND"]
+BOARDS = ["SOLITAIRE", "CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE", "ONE_MORE_ROLL", "BEAR", "BACK_TO_TV", "ISLAND", "GOING_DOWN"]
 NEEDS_TWO = ["ONE_MORE_ROLL", "BEAR", "BACK_TO_TV"]
 ONLY = [g for g in os.environ.get("GAMES_ONLY", "").split(",") if g]
 

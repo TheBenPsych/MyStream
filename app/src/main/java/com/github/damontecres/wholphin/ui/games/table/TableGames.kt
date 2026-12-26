@@ -45,6 +45,7 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.games.oneremote.BackToTheTvGame
 import com.github.damontecres.wholphin.ui.games.oneremote.DontWakeTheBearGame
+import com.github.damontecres.wholphin.ui.games.oneremote.GoingDownGame
 import com.github.damontecres.wholphin.ui.games.oneremote.OneMoreRollGame
 import com.github.damontecres.wholphin.ui.games.oneremote.OneRemoteSetup
 import com.github.damontecres.wholphin.ui.games.oneremote.TenDaysOnTheIslandGame
@@ -324,6 +325,21 @@ enum class TableGame(
         false,
         listOf(Color(0xFF12A4C8), Color(0xFF033348)),
     ),
+    GOING_DOWN(
+        "Going down",
+        "Party game",
+        "1 player",
+        "About 3 min",
+        "Ride the elevator to the lobby with 15 people. Shut the doors before something else gets in.",
+        listOf(
+            "Let people walk into the elevator.",
+            "Shut the doors before a monster gets there. Some look like people at first.",
+            "One monster inside ends the ride.",
+        ),
+        false,
+        listOf(Color(0xFF8A3B12), Color(0xFF0E0F0D)),
+        kids = false,
+    ),
     ;
 
     /** Card games where phones hold the hands (they have their own lobby with seats) */
@@ -332,7 +348,7 @@ enum class TableGame(
     /** A whole room plays these with one remote, and the screen says whose turn it is */
     val oneRemote: Boolean get() = this in oneRemoteGames
 
-    val needsSetup: Boolean get() = this != SOLITAIRE && !atTable
+    val needsSetup: Boolean get() = this != SOLITAIRE && this != GOING_DOWN && !atTable
 
     companion object {
         fun of(name: String): TableGame? = entries.firstOrNull { it.name == name }
@@ -342,8 +358,8 @@ enum class TableGame(
         val boardGames: List<TableGame> get() = listOf(CHECKERS, CHESS, FOUR_ROW, FIVE_DICE, ONE_MORE_ROLL)
 
         /** Party games that need no phones */
-        val partyGames: List<TableGame> get() = listOf(BEAR, BACK_TO_TV, ISLAND)
-        private val oneRemoteGames: List<TableGame> get() = partyGames + ONE_MORE_ROLL
+        val partyGames: List<TableGame> get() = listOf(GOING_DOWN, BEAR, BACK_TO_TV, ISLAND)
+        private val oneRemoteGames: List<TableGame> get() = listOf(ONE_MORE_ROLL, BEAR, BACK_TO_TV, ISLAND)
     }
 }
 
@@ -596,6 +612,7 @@ fun TablePlayPage(
                     TableGame.BEAR -> DontWakeTheBearGame(s, again, leave)
                     TableGame.BACK_TO_TV -> shelf?.let { BackToTheTvGame(s, it.deck, again, leave) }
                     TableGame.ISLAND -> shelf?.let { TenDaysOnTheIslandGame(s, it.story, it.storiesSeen, again, leave) }
+                    TableGame.GOING_DOWN -> GoingDownGame(again, leave)
                     else -> CardTablePage(game, viewModel.me, leave)
                 }
             }
