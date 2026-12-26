@@ -286,6 +286,9 @@ body.has-mbar #doorTop ~ .rows::after { height: 124px; }
 .rows { padding-bottom: 60px; position: relative; }
 .rowx { margin: 0 0 26px; position: relative; }
 .rowx h3 { font-size: var(--fs-4); font-weight: 600; margin: 0 0 10px; padding: 0 var(--gutter); display: flex; align-items: center; gap: 12px; }
+/* An age row's ratings, in small boxes beside its name (Kids, Ben 2026-12-26) */
+.rowx h3 .rage { flex: none; font-size: var(--fs-1); font-weight: 500; color: var(--ink2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 1px 6px; text-shadow: none; }
+.rowx h3 .rage + .rage { margin-left: -6px; }
 .rowx h3 .rnote { font-size: var(--fs-2); font-weight: 500; color: var(--ink3); text-shadow: none; }
 .rowx h3 .more { margin-left: auto; font-size: var(--fs-2); color: var(--aqua); font-weight: 600; cursor: pointer; background: none; border: 0; }
 .rowx h3 .more:hover { color: var(--ink); }
@@ -1271,6 +1274,9 @@ body.has-rail #page > :not(.top):not(.drail) { margin-left: calc(var(--rail) - v
 .home.fam .moredoor .n { font-size: min(30px, 2.2vw); }
 .home.fam .moredoor .d { color: var(--ink2); }
 .home.fam .rowx { margin-top: 6px; }
+/* The rows start on the same line as the greeting and run to the edge: they have their own side room (2026-12-26) */
+.home.fam #famrow { margin: 0 calc(-1 * var(--gutter)); }
+.home.fam #famrow .rowx > .sub { padding: 0 var(--gutter); }
 .fmore { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 .fmore .door { min-height: 110px; padding: 18px 20px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; }
 .fmore .door .n { font-size: var(--fs-5); }

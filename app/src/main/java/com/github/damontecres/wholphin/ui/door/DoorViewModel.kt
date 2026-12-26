@@ -588,7 +588,13 @@ class DoorViewModel
             warmAnimeScores(libs, userId)
             val holiday = Holiday.forDate(java.time.LocalDate.now())
             val order =
-                (if (easy) listOf(KEEP, HOLIDAY, NEW) else picked(userId, PageRows.Page.MOVIES, listOf(KEEP))).withHoliday(holiday)
+                (
+                    if (easy) {
+                        listOf(KEEP, HOLIDAY, WATCH_AGAIN) + KidsRows.NAMES.keys + NEW
+                    } else {
+                        picked(userId, PageRows.Page.MOVIES, listOf(KEEP))
+                    }
+                ).withHoliday(holiday)
             startRows(order)
             var newPick: BaseItem? = null
             var becausePick: BaseItem? = null
@@ -599,6 +605,7 @@ class DoorViewModel
                     val skip = animeIds.await()
                     putOrRemove(order, DoorRowData(KEEP, "Keep watching", data.resumeMovies(userId).filter { it.id !in skip }))
                 }
+                if (easy) launch { kidsRows(order, userId, BaseItemKind.MOVIE, animeIds.await(), disliked.await()) }
                 launch {
                     val skip = animeIds.await()
                     holidayRow(order, userId, holiday, disliked.await()) { it.id !in skip }
@@ -679,7 +686,12 @@ class DoorViewModel
             val anime = libs.ofKind(LibraryKind.ANIME_SHOWS)
             val easy = KidsMode.isActive
             warmAnimeScores(libs, userId)
-            val order = if (easy) listOf(KEEP, NEXT_UP, NEW) else picked(userId, PageRows.Page.SHOWS, listOf(KEEP, NEXT_UP))
+            val order =
+                if (easy) {
+                    listOf(KEEP, NEXT_UP, WATCH_AGAIN) + (KidsRows.NAMES.keys - KidsRows.SETS) + NEW
+                } else {
+                    picked(userId, PageRows.Page.SHOWS, listOf(KEEP, NEXT_UP))
+                }
             startRows(order)
             var newPick: BaseItem? = null
             var becausePick: BaseItem? = null
@@ -699,6 +711,7 @@ class DoorViewModel
                     val next = notAnime(data.nextUpInOrder(userId))
                     putOrRemove(order, DoorRowData(NEXT_UP, "Up next", next))
                 }
+                if (easy) launch { kidsRows(order, userId, BaseItemKind.SERIES, animeIds.await(), disliked.await()) }
                 if (!easy) {
                     launch {
                         val dislikes = disliked.await()
@@ -761,6 +774,24 @@ class DoorViewModel
             }
             nextPick = becausePick ?: newPick
             _state.update { st -> st.copy(pick = st.pick ?: nextPick) }
+        }
+
+        /** Kids > Movies and Shows (Ben 2026-12-26): Watch it again, the Top rows and one row for each age ([KidsRows]) */
+        private suspend fun kidsRows(
+            order: List<String>,
+            userId: UUID,
+            type: BaseItemKind,
+            anime: Set<UUID>,
+            dislikes: Set<UUID>,
+        ) = coroutineScope {
+            launch {
+                val again = data.kidsWatchAgain(userId, type, anime, dislikes)
+                putOrRemove(order, DoorRowData(WATCH_AGAIN, "Watch it again", again).cut())
+            }
+            val rows = data.kidsRows(userId, type, anime, dislikes).associateBy { it.key }
+            KidsRows.NAMES.keys.filter { it in order }.forEach { key ->
+                rows[key]?.let { putOrRemove(order, it) } ?: remove(key)
+            }
         }
 
         /**
@@ -1306,6 +1337,16 @@ class DoorViewModel
                 val anime =
                     data.idsIn(userId, animeShows, BaseItemKind.SERIES) + data.idsIn(userId, animeMovies, BaseItemKind.MOVIE)
                 return filter { (it.id in anime) == (door == BenflixDoor.ANIME) }
+            }
+            if (key in KidsRows.NAMES || (key == WATCH_AGAIN && KidsMode.isActive)) {
+                val only = if (door == null) null else type
+                val anime =
+                    data.idsIn(userId, animeShows, BaseItemKind.SERIES) + data.idsIn(userId, animeMovies, BaseItemKind.MOVIE)
+                return if (key == WATCH_AGAIN) {
+                    data.kidsWatchAgain(userId, only, anime, dislikes, limit = FULL)
+                } else {
+                    data.kidsRowAll(userId, key, only, anime, dislikes)
+                }
             }
             if (key.startsWith(TAG_PREFIX)) {
                 // Calm M8: one anime tag's titles (shows and movies together)
