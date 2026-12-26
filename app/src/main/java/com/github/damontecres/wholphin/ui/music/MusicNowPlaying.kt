@@ -714,7 +714,7 @@ fun MusicNowPlayingPage(
                     SongName(audio, music.thenTitle, center = true)
                     Spacer(Modifier.height(8.dp))
                     OwnPart {
-                        PlayerProgress(position.longValue, duration, playing, barsOn, isTv, onSeek = viewModel::seekTo, towers = 56)
+                        PlayerProgress(audio?.id.toString(), position.longValue, duration, barsOn, isTv, onSeek = viewModel::seekTo)
                     }
                     Spacer(Modifier.height(8.dp))
                     PlayerControls(viewModel, playing, shuffle, playFocus, onPlayFocus = { playFocused.value = it })
@@ -742,7 +742,7 @@ fun MusicNowPlayingPage(
                 SongName(audio, music.thenTitle, center = true)
                 Spacer(Modifier.height(8.dp))
                 OwnPart {
-                    PlayerProgress(position.longValue, duration, playing, barsOn, isTv, onSeek = viewModel::seekTo, towers = 40)
+                    PlayerProgress(audio?.id.toString(), position.longValue, duration, barsOn, isTv, onSeek = viewModel::seekTo)
                 }
                 Spacer(Modifier.height(8.dp))
                 PlayerControls(viewModel, playing, shuffle, playFocus, onPlayFocus = { playFocused.value = it })

@@ -113,13 +113,12 @@ internal fun PhoneNowPlaying(
                 Spacer(Modifier.height(6.dp))
                 OwnPart {
                     PlayerProgress(
+                        audio?.id.toString(),
                         position(),
                         duration,
-                        playing,
                         barsOn,
                         isTv = false,
                         onSeek = viewModel::seekTo,
-                        towers = 30,
                         height = 36.dp,
                     )
                 }

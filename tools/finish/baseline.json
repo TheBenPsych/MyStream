@@ -153,6 +153,9 @@
    "colour": 2,
    "text size": 4
   },
+  "games/EmberCard.kt": {
+   "colour": 5
+  },
   "games/GameDetails.kt": {
    "colour": 20
   },
@@ -161,7 +164,7 @@
    "speed": 2
   },
   "games/GameRows.kt": {
-   "colour": 4
+   "colour": 2
   },
   "games/GameTiles.kt": {
    "colour": 1,
@@ -350,7 +353,7 @@
   "css/benflix.css": {
    "corner": 32,
    "speed": 17,
-   "text size": 110
+   "text size": 106
   }
  }
 }

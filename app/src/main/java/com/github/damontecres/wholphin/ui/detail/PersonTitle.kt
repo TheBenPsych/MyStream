@@ -24,6 +24,7 @@ import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
 import com.github.damontecres.wholphin.ui.detail.title.TitleTabScope
+import com.github.damontecres.wholphin.ui.detail.title.rememberTitleWide
 import com.github.damontecres.wholphin.ui.door.DoorPoster
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -106,6 +107,7 @@ fun PersonTitlePage(
         info = info,
         buttons = buttons,
         tabs = tabs,
+        rows = rememberTitleWide(),
         modifier = modifier,
     )
 }

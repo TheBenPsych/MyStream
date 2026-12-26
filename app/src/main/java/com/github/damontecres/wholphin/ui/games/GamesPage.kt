@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -55,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -82,13 +80,10 @@ import com.github.damontecres.wholphin.ui.door.DoorMemory
 import com.github.damontecres.wholphin.ui.door.DoorSection
 import com.github.damontecres.wholphin.ui.door.HereBack
 import com.github.damontecres.wholphin.ui.door.HereCard
-import com.github.damontecres.wholphin.ui.door.HereDock
 import com.github.damontecres.wholphin.ui.door.HereOpen
 import com.github.damontecres.wholphin.ui.door.HerePanel
 import com.github.damontecres.wholphin.ui.door.coverTopHeight
 import com.github.damontecres.wholphin.ui.door.doorPageTop
-import com.github.damontecres.wholphin.ui.door.hereCard
-import com.github.damontecres.wholphin.ui.door.hereRows
 import com.github.damontecres.wholphin.ui.door.rememberDoorFrameState
 import com.github.damontecres.wholphin.ui.door.rememberHere
 import com.github.damontecres.wholphin.ui.main.DoorWipe
@@ -211,7 +206,7 @@ fun GamesPage(
             shown = p
         }
     }
-    val here = rememberHere(isTv)
+    val here = rememberHere()
     val onFocus: (GamePreview) -> Unit =
         remember {
             {
@@ -276,8 +271,7 @@ fun GamesPage(
             buildList {
                 add(DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME))
                 // New UI 4 (Ben 2026-12-21): For you, All and My List like every page; the rest are filters inside All.
-                // Consoles keeps a tab of its own (Ben 2026-12-22: inside All it looked like the games were gone)
-                add(DoorSection(TAB_EMBER, "Ember Road", BenflixIcon.PAD, inAll = true))
+                // Ember Road leads Party (Ben 2026-12-23). Consoles keeps a tab of its own (Ben 2026-12-22: inside All it looked like the games were gone)
                 add(DoorSection(TAB_MOVIE, "Movie games", BenflixIcon.FILM, inAll = true))
                 if (library != LibraryState.Hidden) add(DoorSection(TAB_CONSOLES, "Consoles", BenflixIcon.PAD))
                 add(DoorSection(TAB_PARTY, "Party", BenflixIcon.PHONE, inAll = true))
@@ -300,10 +294,10 @@ fun GamesPage(
     // Ben 2026-11-18: on TV the same height as Movies and Shows posters (180), so a whole row fits under the top area
     // Ben 2026-11-20: smaller TVs have less room, so on TV the cards get only as tall as the room under the top
     // area allows (the row you're on always shows whole, and the next one peeks in). Big TVs stay at 160.
-    // Glowfin new look (part 3): the tabs sit in the header's own row, and For you and Ember Road get the cover top
+    // Glowfin new look (part 3): the tabs sit in the header's own row, and For you gets the cover top
     val headerTop = LocalTopBarOverlap.current
     val tvTop = doorPageTop(headerTop, tabsInHeader = true)
-    val withTop = forYou || tab == TAB_EMBER
+    val withTop = forYou
     // Calm W1 (Ben 2026-12-02): a short top strip with no corner cover (the books rule), so the covers can be bigger
     val calmGames = GlowfinTheme.calm
     val topAreaHeight = if (calmGames) tvTop + CALM_GAMES_TOP else coverTopHeight(config.screenHeightDp.dp, tvTop)
@@ -419,7 +413,7 @@ fun GamesPage(
 
     val favRefs = remember(refs, favourites) { favourites.mapNotNull { refs[it] }.sortedBy { it.name.lowercase() } }
 
-    // New UI 4 (Ben 2026-12-21): a favourite game on For you opens right there. (Keep playing still starts it at once.)
+    // New UI 4 (Ben 2026-12-21): on phones and tablets a favourite game on For you opens right there. (Keep playing still starts it at once.)
     val hereCardOf: (GameRef) -> HereCard = { HereCard(FAVOURITES, it.id.toString(), line = false) }
     val hereOpen: @Composable (HereCard) -> HereOpen? = { card ->
         card.key.toIntOrNull()?.let { refs[it] }?.let { ref ->
@@ -454,12 +448,6 @@ fun GamesPage(
         }
     }
     LaunchedEffect(tab) { here.close() }
-    LaunchedEffect(here.isOpen) {
-        // Taken off My List while it was open: its card is gone, so the remote goes to the first game
-        if (isTv && !here.isOpen && here.at != null && favRefs.none { it.id.toString() == here.at?.key }) {
-            focusRequester.tryRequestFocus()
-        }
-    }
 
     @Composable
     fun FavouritesRow() {
@@ -475,9 +463,7 @@ fun GamesPage(
                     Card(
                         ref,
                         nameUnder = namesUnder,
-                        modifier = Modifier.hereCard(here, card.row, card.key),
-                        onLit = { here.onFocus(card.row, card) },
-                        onClick = { if (KidsLook.on) viewModel.choose(ref) else here.pick(card, isTv) },
+                        onClick = { if (isTv || KidsLook.on) viewModel.choose(ref) else here.pick(card) },
                     )
                 }
             }
@@ -513,18 +499,17 @@ fun GamesPage(
             tabsInHeader = true,
         ) { inner ->
             // TV and wide screens: the tabs sit over the top of the page, so the page starts under them (the cover
-            // top on For you and Ember Road reaches up behind them itself)
+            // top on For you reaches up behind them itself)
             val top = if (wide) LocalTopBarOverlap.current else 0.dp
             // Glowfin new look: the big cover top is for the TV remote only; tablets land on the rows too
             val showTop = isTv && withTop
             HereBack(here)
             Column(modifier = inner.fillMaxSize().padding(top = if (showTop) 0.dp else top).onFirstUserMove { userMoved = true }) {
                 if (showTop) {
-                    val first =
-                        if (forYou) recent.firstOrNull()?.let { refPreview(it.first, it.second) } else emberPreview()
+                    val first = recent.firstOrNull()?.let { refPreview(it.first, it.second) }
                     // Glowfin new look: the cover of the game you're on top right, the words about it on the left
                     GamesTopArea(
-                        preview = (shown?.takeIf { forYou || it.key == "EMBER" }) ?: first,
+                        preview = shown ?: first,
                         height = if (calmGames) top + CALM_GAMES_TOP else coverTopHeight(config.screenHeightDp.dp, top),
                         overlap = top,
                         // Finish F3: the words start on the same left line as the row names under them
@@ -541,13 +526,11 @@ fun GamesPage(
                     LocalBringIntoViewSpec provides if (rowsJump) toTop else defaultSpec,
                     LocalTvRowFit provides rowFit,
                 ) {
-                    if (isTv) HereDock(here, BenflixSpace.tvEdge, hereOpen)
                     Column(
                         verticalArrangement = Arrangement.spacedBy(if (isTv && rowsJump) 14.dp else 16.dp),
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .hereRows(here)
                                 // Opens on the first game tile (a group requester hands focus to its first child)
                                 .focusRequester(focusRequester)
                                 .verticalScroll(pageScroll)
@@ -559,13 +542,6 @@ fun GamesPage(
                                 ),
                     ) {
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                            if (tab == TAB_EMBER) {
-                                EmberRow(
-                                    isTv = isTv,
-                                    onClick = { viewModel.navigationManager.navigateTo(Destination.EmberRoad) },
-                                    onFocus = onFocus,
-                                )
-                            }
                             // For you (G1): Continue playing, Movie puzzles, Favourites, Arcade.
                             // Glowfin new look (Ben 2026-11-22): phones have no big card at the top either, the rows
                             // start right under the tabs
@@ -628,6 +604,8 @@ fun GamesPage(
                                 )
                             }
                             if (tab == TAB_PARTY) {
+                                val journey by produceState<EmberJourney?>(null) { value = viewModel.emberJourney() }
+                                EmberCard(journey, isTv, onClick = { viewModel.navigationManager.navigateTo(Destination.EmberRoad) })
                                 GameRows(viewModel = viewModel, isTv = isTv, only = setOf("party"), board = board, onFocus = onFocus)
                                 InfoText(
                                     "Party games run on the TV. Everyone opens Glowfin on their Android phone, goes to Games and " +
@@ -1227,7 +1205,6 @@ internal fun playedAgo(time: Long): String {
 
 /** Glowfin G1 tab keys (For you is the frame's own Home) */
 private const val TAB_CONSOLES = "consoles"
-private const val TAB_EMBER = "ember"
 private const val TAB_MOVIE = "movie"
 private const val TAB_PARTY = "party"
 private const val TAB_TABLE = "table"

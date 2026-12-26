@@ -112,7 +112,7 @@
     const best = g.board ? B.bgBest(g.board) : 0;
     const kick = [g.kind === "party" ? `Party · ${g.min || 3} to 8 players` : g.kind === "table" ? `${g.group} · ${g.players}` : "Movie puzzle", best ? `Your best ${best.toLocaleString()}` : ""].filter(Boolean).join(" · ");
     const works = g.kind === "party" ? ["Phone"] : ["Remote", "Phone"];
-    return `<div class="kick">${esc(kick)}</div><div class="t">${esc(g.title)}</div><div class="ov">${esc(g.about || g.short)}</div>${t.length ? `<div class="bg-top3">${t.map((s, i) => `<span>${i + 1}. ${esc(s.name)} ${s.score.toLocaleString()}</span>`).join("")}</div>` : ""}<span class="gw-chips">${works.map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>`;
+    return `<div class="kick">${esc(kick)}</div><div class="t">${esc(g.title)}</div><div class="ov">${esc(g.about || g.short)}</div><span class="gw-chips">${works.map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>${B.scoreLine(t)}`;
   };
 
   /** Glowfin's own rows for the Games tabs (js/games.js): any of "puzzles", "party", "table", "ember", as HTML */
@@ -124,7 +124,7 @@
       puzzles: () => B.row("Movie puzzles", puzzles.map((g) => tile(g, badge(g.board)))),
       party: () => B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
       table: () => B.row("Board and dice games", TABLE.filter((g) => g.group !== "Card game").map((g) => tile(g, g.players))) + B.row("Card games", TABLE.filter((g) => g.group === "Card game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))),
-      ember: () => `<div class="wrap"><a class="bg-ember" href="#/bgame/EMBER"><b>Ember Road</b><span>Glowfin's own adventure game. Plays on the TV with your phone.</span></a></div>`,
+      ember: () => `<div class="wrap"><a class="bg-ember" href="#/bgame/EMBER"><small>Only on Glowfin</small><b>Ember Road</b><span>Carry a dragon egg across a wild land, one chapter at a time. It plays on the TV, with your phone.</span><img src="${art({ key: "ember" })}" alt=""></a></div>`,
     };
     return (keys || Object.keys(parts)).map((k) => (parts[k] ? parts[k]() : "")).join("");
   };
@@ -183,7 +183,8 @@
     const sameKind = table ? TABLE.filter((x) => !(x.grownUps && kids())).map((x) => find(x.key)) : party ? PARTY.map((x) => find(x.key)) : PUZZLES.map((x) => find(x.key));
     const more = sameKind.filter((x) => x && x.key !== g.key && (!kids() || x.kids));
     const moreName = table ? "More table games" : party ? "More party games" : "More movie puzzles";
-    B.titlePage({
+    const tp = B.titlePage({
+      open: "How to play",
       title: g.title,
       color: DOORS.games.color,
       rows: true,
@@ -196,7 +197,7 @@
         party
           ? { label: "Host on the TV", icon: "tv", off: "Party games run on the TV, and everyone answers on their own Android phone. Start it from Games on the TV." }
           : { label: best ? "Play again" : "Play", icon: "play", href: `#/playb/${g.key}`, note: B.touchScreen() ? "" : table ? "Click to pick, or use the arrow keys and Enter. Esc opens the menu." : "Click an answer, or use the arrow keys and Enter. Number keys pick a choice too." },
-        g.board ? { label: "Leaderboard", icon: "chart", onClick: () => { const r = $("#tpBoard"); if (r) r.scrollIntoView({ behavior: "smooth", block: "center" }); } } : null,
+        g.board ? { label: "Leaderboard", icon: "chart", onClick: () => tp.open("tpBoard") } : null,
       ].filter(Boolean),
       tabs: [
         { name: "How to play", id: "tpHow", html: howHtml, skip: !howHtml },

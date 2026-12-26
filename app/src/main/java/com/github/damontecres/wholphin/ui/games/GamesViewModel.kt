@@ -23,11 +23,13 @@ import com.github.damontecres.wholphin.services.GameLibraryException
 import com.github.damontecres.wholphin.services.HighScore
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -72,6 +74,13 @@ class GamesViewModel
 
         private val _library = MutableStateFlow<LibraryState>(LibraryState.Loading)
         val library: StateFlow<LibraryState> = _library
+
+        /** This person's unfinished journey on Ember Road (EmberViewModel keeps it under the same name) */
+        internal suspend fun emberJourney(): EmberJourney? =
+            withContext(WholphinDispatchers.IO) {
+                val id = serverRepository.currentUser?.id?.toString() ?: "guest"
+                savedEmberJourney(context, if (KidsMode.isActive) "${id}_kids" else id)
+            }
 
         val gamesAddress: String get() = games.customAddress.ifBlank { games.address }
         val gamesToken: String get() = games.token

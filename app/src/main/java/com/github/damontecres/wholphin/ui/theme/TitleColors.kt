@@ -116,25 +116,35 @@ object HomeLight {
     var ground by mutableStateOf<Color?>(null)
         private set
 
-    /** The page the colour belongs to. For a moment two pages are there: the new one and the one fading away. */
-    private var page: Any? = null
+    private class Page(
+        val who: Any,
+        var color: Color? = null,
+    )
+
+    /**
+     * The pages with a colour of their own, the one on top last. For a moment two are there: the new one and the one
+     * fading away. A game's page also lies over the Games page, which gets its colour back when that one closes.
+     */
+    private val pages = mutableListOf<Page>()
 
     /** A page with a title's picture arrives. The colour stays as it is until the page knows its own. */
     fun arrive(who: Any) {
-        page = who
+        pages += Page(who)
     }
 
     fun set(
         who: Any,
         color: Color?,
     ) {
-        if (page === who) ground = color
+        val page = pages.lastOrNull { it.who === who } ?: return
+        page.color = color
+        if (page === pages.last()) ground = color
     }
 
     fun leave(who: Any) {
-        if (page !== who) return
-        page = null
-        ground = null
+        val top = pages.lastOrNull()?.who === who
+        pages.removeAll { it.who === who }
+        if (top) ground = pages.lastOrNull()?.color
     }
 
     /** On its way to [ground]; only read while drawing */

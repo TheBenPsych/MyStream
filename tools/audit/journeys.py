@@ -299,6 +299,54 @@ def rows_trip():
         step(f"{door}-back-from-row")
 
 
+def covers_trip():
+    """Music, Books and Games: down the rows, the page of the lit cover and back; a song playing; Party games"""
+    for door in ("Music", "Books", "Games"):
+        if d.out_of_time() or not open_door(door):
+            continue
+        step(f"{door}-first-look")
+        if MODE == "tv":
+            d.key("DPAD_RIGHT", 1, wait=0.6)
+            time.sleep(1.5)
+            step(f"{door}-right")
+            d.key("DPAD_DOWN", wait=1.5)
+            step(f"{door}-down")
+            # (with one row only, Down stays where it is and Up would go to the words at the top)
+            moved = J["steps"][-1].get("focused") != J["steps"][-2].get("focused")
+            if moved:
+                d.key("DPAD_UP", wait=1.5)
+            d.key("DPAD_CENTER", wait=1)
+        else:
+            d.sh("input swipe 500 1600 500 1100 400")
+            time.sleep(1.5)
+            first_poster_phone()
+        time.sleep(5)
+        step(f"{door}-opened")
+        if door == "Music":
+            if d.press(PLAY_RX, timeout=8):
+                time.sleep(6)
+                step("Music-now-playing")
+                if open_door("Music"):
+                    step("Music-while-playing")
+                    d.key("BACK", wait=2)
+            continue
+        if MODE == "tv":
+            look_around(f"{door}-opened")
+        d.key("BACK", wait=2)
+        step(f"{door}-back")
+    if open_door("Games") and d.press(r"^All$", timeout=8):
+        time.sleep(2)
+        step("Games-all")
+        if d.press(r"^Party$", timeout=8):
+            time.sleep(2)
+            step("Games-party")
+            if MODE == "tv":
+                d.key("DPAD_DOWN", 1, wait=1)
+                step("Games-party-ember-lit")
+                d.key("DPAD_DOWN", 1, wait=1.5)
+                step("Games-party-down")
+
+
 def title_tabs_trip():
     """Every tab on a movie's and a show's page (More like this, About, Bonus...), and back up to the buttons"""
     for door in ("Movies", "Shows"):
@@ -575,6 +623,8 @@ def main():
         trips = (home_walk, back_from_home)
     elif os.environ.get("TRIPS") == "titles":
         trips = (rows_trip, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), title_tabs_trip)
+    elif os.environ.get("TRIPS") == "covers":
+        trips = (covers_trip,)
     for trip in trips:
         if d.out_of_time():
             break
