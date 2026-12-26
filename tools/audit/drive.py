@@ -571,6 +571,17 @@ def tv_open_profile():
     return True
 
 
+def phone_bar_more(root):
+    """More on the phone's bottom bar (a title page has its own More button, with no Home beside it)"""
+    if root is None:
+        return None
+    homes = find_all(root, r"^Home$")
+    for n in find_all(root, r"^More$"):
+        if any(abs(bounds(h)[1] - bounds(n)[1]) < 40 for h in homes):
+            return n
+    return None
+
+
 def open_place(name):
     """Glowfin menu: open a place (Home, Movies, Live TV...) from wherever the robot is.
     TV: Left goes to the side menu. Phone: the bottom bar, or More.
@@ -603,12 +614,12 @@ def open_place(name):
             # the bottom bar is the lowest thing on screen with that name (a row title higher up is not it)
             hits = [x for x in nodes(root) if re.search(rx, x.get("text") or "", re.I)] if root is not None else []
             n = max(hits, key=lambda x: bounds(x)[1]) if hits else None
-            bar = find(root, r"^More$") if root is not None else None
+            bar = phone_bar_more(root)
             if n is not None and bar is not None and abs(bounds(n)[1] - bounds(bar)[1]) < 40:
                 tap(n)
                 time.sleep(3)
                 return True
-            more = find(root, r"^More$") if root is not None else None
+            more = bar
             if more is not None:
                 tap(more)
                 time.sleep(2)
