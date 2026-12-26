@@ -1994,6 +1994,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/home/soon":
                 # New UI 2 (Ben 2026-12-21, "Home about tonight"): the next episodes on their way of the shows you watch
                 return self.send(200, {"shows": [] if is_kids else soon_for(token, user_id)})
+            if method == "GET" and path == "/api/home/airing":
+                # Better rows (Ben 2026-12-26): Airing this season = what MyAnimeList says is airing, with the next day
+                return self.send(200, airing_for(token, user_id))
             if method == "POST" and path == "/api/home/seen":
                 # Light Trails (Ben 2026-12-23): Home > What fits tonight, "Who's here"
                 return self.send(200, {"people": [], "seen": {}} if is_kids else seen_by_everyone(self.read_json(), token))
@@ -3203,6 +3206,102 @@ def anime_top_get():
         return {"at": _anime_top.get("at", 0), "src": _anime_top.get("src", ""), "items": list(_anime_top.get("items") or [])}
 
 
+# Airing this season (Ben 2026-12-26, MyAnimeList first): every show MyAnimeList says is airing now, as TMDB numbers.
+# The row used to show everything Jellyfin calls "Continuing", so also shows waiting years for a next season. AniList's
+# list of what is releasing is the backup. Asked once a day; airing_for() adds the day of the next episode.
+ANIME_AIRING_FILE = os.path.join(SAVES, ".benflix", "anime-airing.json")
+ANIME_AIRING_PAGES = 12
+_anime_airing = {"at": 0, "src": "", "items": []}
+_anime_airing_lock = threading.Lock()
+
+
+def _anime_airing_from_mal():
+    """The MyAnimeList numbers of everything airing now: its Top airing list to the end, then this season's list (a
+    show that only just started has no score yet, so it isn't in the first)"""
+    out = []
+    for path, pages in (("top/anime?filter=airing&sfw=true&limit=25", ANIME_AIRING_PAGES), ("seasons/now?sfw=true&limit=25", 6)):
+        for page in range(1, pages + 1):
+            body = _jikan_body(f"{path}&page={page}", timeout=25) or {}
+            rows = [x for x in body.get("data") or [] if isinstance(x, dict)]
+            out += [x["mal_id"] for x in rows if isinstance(x.get("mal_id"), int) and x.get("status") in (None, "", "Currently Airing")]
+            time.sleep(MAL_FILL_GAP_S)
+            if not rows or not (body.get("pagination") or {}).get("has_next_page"):
+                break
+    return out
+
+
+def _anime_airing_from_anilist():
+    """[(MAL id or None, AniList id)] of what AniList says is releasing, the backup"""
+    out = []
+    for page in (1, 2, 3, 4):
+        q = ("query { Page(page: %d, perPage: 50) { media(type: ANIME, isAdult: false, status: RELEASING, sort: POPULARITY_DESC) { id idMal } } }" % page)
+        req = urllib.request.Request(
+            "https://graphql.anilist.co",
+            data=json.dumps({"query": q}).encode(),
+            headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Glowfin-Tower/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            media = ((((json.load(r) or {}).get("data") or {}).get("Page") or {}).get("media")) or []
+        out += [(m.get("idMal"), m.get("id")) for m in media if isinstance(m, dict)]
+        time.sleep(_ANIME_AL_GAP_S)
+        if len(media) < 50:
+            break
+    return out
+
+
+def _anime_airing_refresh():
+    ids, src, keys = _anime_ids_load(), "mal", []
+    try:
+        keys = [ids["mal"].get(str(m)) for m in _anime_airing_from_mal()]
+    except AnimeSiteResting:
+        pass
+    except Exception as e:  # noqa: BLE001
+        _quiet.noted("helper:anime_airing_mal", e)
+    if not any(keys):
+        try:
+            src = "anilist"
+            keys = [(m and ids["mal"].get(str(m))) or ids["al"].get(str(a)) for m, a in _anime_airing_from_anilist()]
+        except Exception as e:  # noqa: BLE001
+            _quiet.noted("helper:anime_airing_anilist", e)
+    items = list(dict.fromkeys(k for k in keys if k and k.startswith("tv:")))
+    if not items:
+        return False
+    with _anime_airing_lock:
+        _anime_airing.update({"at": time.time(), "src": src, "items": items})
+        try:
+            os.makedirs(os.path.dirname(ANIME_AIRING_FILE), exist_ok=True)
+            with open(ANIME_AIRING_FILE + ".tmp", "w") as f:
+                json.dump(_anime_airing, f)
+            os.replace(ANIME_AIRING_FILE + ".tmp", ANIME_AIRING_FILE)
+        except OSError as _qe:
+            _quiet.noted("helper:anime_airing_save", _qe)
+    return True
+
+
+def anime_airing_loop():
+    """Asks what is airing three minutes after start (unless the saved list is fresh), then once a day"""
+    try:
+        with open(ANIME_AIRING_FILE) as f:
+            saved = json.load(f)
+        if isinstance(saved, dict) and isinstance(saved.get("items"), list):
+            with _anime_airing_lock:
+                _anime_airing.update(saved)
+    except (OSError, ValueError):
+        pass
+    time.sleep(180)
+    while True:
+        wait = max(60, ANIME_TOP_KEEP_S - (time.time() - _anime_airing.get("at", 0)))
+        if wait <= 60:
+            wait = ANIME_TOP_KEEP_S
+            try:
+                if not _anime_airing_refresh():
+                    wait = 1800  # nothing reachable: try again in half an hour
+            except Exception as e:  # noqa: BLE001
+                _quiet.noted("helper:anime_airing", e)
+                wait = 1800
+        time.sleep(wait)
+
+
 def anime_mal_fill_loop():
     """Fills MyAnimeList scores a minute after start, when a device asks, and every 6 hours"""
     time.sleep(60)
@@ -4107,6 +4206,38 @@ def soon_for(token, user_id):
            for jid, x in here.items() if jid in mine][:SOON_MOST]
     _soon_mine[user_id] = (time.time(), out)
     return out
+
+
+AIRING_SURE_S = 14 * 86400
+
+
+def airing_for(token, user_id):
+    """GET /api/home/airing -> {"shows": [{"id": the show on Jellyfin, "season", "episode", "at": seconds}]}, soonest
+    first; a show whose next day isn't known has no "at" and stands after the others. MyAnimeList decides what is airing
+    and Sonarr (or Harbor) only adds the day. A show the number list can't match to MyAnimeList yet (a brand new one)
+    counts when its next episode is less than two weeks away; the row only shows the ones in the anime libraries.
+    Empty until Tower has MyAnimeList's list, and the devices then use Jellyfin's own "Continuing"."""
+    with _anime_airing_lock:
+        items = list(_anime_airing.get("items") or [])
+    if not items:
+        return {"shows": []}
+    have = have_list(token, user_id)
+    days, unmatched = {}, []
+    try:
+        table = _anime_ids_load()
+        known = set(table["mal"].values()) | set(table["al"].values())
+        for x in _soon_shows():
+            jid = have["tvdb"].get(x["tvdb"]) or have["tmdb"].get("tv:" + x["tmdb"]) or have["imdb"].get(x["imdb"])
+            if not jid or jid in days:
+                continue
+            days[jid] = x
+            if "tv:" + x["tmdb"] not in known and x["at"] - time.time() < AIRING_SURE_S:
+                unmatched.append(jid)
+    except Exception as e:  # noqa: BLE001
+        _quiet.noted("helper:airing_days", e)  # no days just now: the covers still show
+    here = list(dict.fromkeys([j for j in (have["tmdb"].get(k) for k in items) if j] + unmatched))
+    here.sort(key=lambda j: days[j]["at"] if j in days else float("inf"))
+    return {"shows": [dict({"id": j}, **({k: days[j][k] for k in ("season", "episode", "at")} if j in days else {})) for j in here]}
 
 
 SEEN_MOST = 240  # titles one question may name
@@ -5266,6 +5397,7 @@ if __name__ == "__main__":
     threading.Thread(target=requests_follow_loop, name="requests-follow", daemon=True).start()
     threading.Thread(target=anime_mal_fill_loop, name="anime-mal-fill", daemon=True).start()
     threading.Thread(target=anime_top_loop, name="anime-top", daemon=True).start()
+    threading.Thread(target=anime_airing_loop, name="anime-airing", daemon=True).start()
     threading.Thread(target=update_copy_loop, name="update-copy", daemon=True).start()
     threading.Thread(target=anime_lists_loop, name="anime-lists", daemon=True).start()
     print(f"Benflix games helper on port {PORT} (RomM {ROMM_URL}, Jellyfin {JELLYFIN_URL})", flush=True)

@@ -241,8 +241,15 @@ fun DoorRowGridPage(
     inTab: Boolean = false,
     viewModel: DoorViewModel = hiltViewModel(key = "grid-${destination.door}-${destination.key}"),
 ) {
-    val door = BenflixDoor.entries.firstOrNull { it.name == destination.door } ?: BenflixDoor.MOVIES
+    val door = BenflixDoor.entries.firstOrNull { it.name == destination.door }
     val movies = door == BenflixDoor.MOVIES || destination.key == DoorViewModel.ANIME_MOVIES
+    // Better rows (Ben 2026-12-26): Home's rows (no door) and some of Anime's hold movies and shows together
+    val mixed =
+        when (door) {
+            null -> destination.key != DoorViewModel.AIRING
+            BenflixDoor.ANIME -> destination.key in ANIME_MIXED
+            else -> false
+        }
     // (My List is small and changes whenever you add or remove a title, so it is always asked for fresh)
     val mine = destination.key == DoorViewModel.MY_LIST
     val kept = remember(destination) { if (mine) null else viewModel.keptRow(door, destination.key) }
@@ -263,6 +270,8 @@ fun DoorRowGridPage(
                 listOf(TitleSort.A_TO_Z)
             } else if (movies) {
                 listOf(TitleSort.NEWEST, TitleSort.A_TO_Z, TitleSort.YEAR, TitleSort.SCORE, TitleSort.LENGTH)
+            } else if (mixed) {
+                listOf(TitleSort.NEWEST, TitleSort.A_TO_Z, TitleSort.YEAR, TitleSort.SCORE)
             } else {
                 listOf(TitleSort.NEWEST_EPISODE, TitleSort.NEWEST, TitleSort.A_TO_Z, TitleSort.YEAR, TitleSort.SCORE)
             }
@@ -271,11 +280,16 @@ fun DoorRowGridPage(
         items = list,
         animeIds = emptySet(),
         movies = movies,
-        rememberKey = viewModel.gridKey(door, destination.key),
+        // (one memory for every "Because you watched", not one for each title it was ever about)
+        rememberKey =
+            viewModel.gridKey(
+                door,
+                if (destination.key.startsWith("${DoorViewModel.BECAUSE}:")) DoorViewModel.BECAUSE else destination.key,
+            ),
         sorts = sorts,
         onClick = { viewModel.navigationManager.navigateTo(it.destination()) },
         modifier = modifier,
-        noun = if (history) "title" to "titles" else null,
+        noun = if (history || mixed) "title" to "titles" else null,
         inTab = inTab,
         // Calm M7 (Ben 2026-12-02): an empty My List says how to add something, in one sentence
         emptyText = if (mine) myListEmpty(rememberIsTv()) else null,
@@ -303,6 +317,15 @@ private fun PageTitle(title: String) {
                 .padding(top = 4.dp, bottom = 14.dp),
     )
 }
+
+/** Anime's See all lists with movies and shows together */
+private val ANIME_MIXED =
+    setOf(
+        DoorViewModel.MY_LIST,
+        DoorViewModel.NEW,
+        DoorViewModel.JUST_RELEASED,
+        DoorViewModel.DUBBED,
+    )
 
 /** A kept list older than this is shown at once but also asked for again in the background */
 private const val FRESH_MS = 30_000L
