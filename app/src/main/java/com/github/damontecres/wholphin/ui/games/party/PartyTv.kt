@@ -451,7 +451,10 @@ internal fun ChoiceTile(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.background(tileColor(answer, right), BenflixShapes.Card).padding(horizontal = 16.dp, vertical = if (whole) 12.dp else 0.dp),
+        modifier =
+            modifier
+                .background(tileColor(answer, right), BenflixShapes.Card)
+                .padding(horizontal = 16.dp, vertical = if (whole) 12.dp else 0.dp),
     ) {
         Words(
             "$letter",
