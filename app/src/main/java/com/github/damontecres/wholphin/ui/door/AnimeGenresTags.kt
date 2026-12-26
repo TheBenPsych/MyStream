@@ -35,6 +35,7 @@ import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.LoadingShape
 import com.github.damontecres.wholphin.ui.main.settings.Library
 import com.github.damontecres.wholphin.ui.nav.Destination
+import com.github.damontecres.wholphin.ui.nav.rememberTapAgainGrid
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -83,6 +84,7 @@ internal fun AnimeGenresTags(
     val first = remember { FocusRequester() }
     LaunchedEffect(genres.isNotEmpty()) { if (isTv && genres.isNotEmpty()) first.tryRequestFocus() }
     LazyVerticalGrid(
+        state = rememberTapAgainGrid(),
         columns = GridCells.Fixed(columns),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

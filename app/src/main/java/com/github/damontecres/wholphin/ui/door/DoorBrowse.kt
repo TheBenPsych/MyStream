@@ -280,11 +280,11 @@ fun DoorRowGridPage(
         items = list,
         animeIds = emptySet(),
         movies = movies,
-        // (one memory for every "Because you watched", not one for each title it was ever about)
+        // (one memory for every "Because you watched" or genre, not one for each title or genre it was ever about)
         rememberKey =
             viewModel.gridKey(
                 door,
-                if (destination.key.startsWith("${DoorViewModel.BECAUSE}:")) DoorViewModel.BECAUSE else destination.key,
+                destination.key.substringBefore(':').takeIf { it in ONE_MEMORY } ?: destination.key,
             ),
         sorts = sorts,
         onClick = { viewModel.navigationManager.navigateTo(it.destination()) },
@@ -323,6 +323,9 @@ private fun PageTitle(title: String) {
                 .padding(top = 4.dp, bottom = 14.dp),
     )
 }
+
+/** These lists share one saved sort and filter each, whatever they're about */
+private val ONE_MEMORY = setOf(DoorViewModel.BECAUSE, DoorViewModel.GENRE_OF, DoorViewModel.STUDIO_OF)
 
 /** Anime's See all lists with movies and shows together */
 private val ANIME_MIXED =

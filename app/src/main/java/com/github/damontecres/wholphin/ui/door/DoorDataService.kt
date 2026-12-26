@@ -1110,6 +1110,29 @@ class DoorDataService
             }.distinctBy { it.id }
                 .sortedBy { it.sortName.ifBlank { it.name.orEmpty() }.lowercase() }
 
+        /** Easier to use 24 (Ben 2026-12-26): every movie or show with this genre, or from this studio or network */
+        suspend fun allLike(
+            userId: UUID,
+            type: BaseItemKind,
+            genre: String? = null,
+            studio: String? = null,
+        ): List<BaseItem> =
+            items(
+                GetItemsRequest(
+                    imageTypeLimit = 1,
+                    userId = userId,
+                    includeItemTypes = listOf(type),
+                    recursive = true,
+                    genres = genre?.let { listOf(it) },
+                    studios = studio?.let { listOf(it) },
+                    sortBy = listOf(ItemSortBy.COMMUNITY_RATING, ItemSortBy.SORT_NAME),
+                    sortOrder = listOf(SortOrder.DESCENDING, SortOrder.ASCENDING),
+                    fields = listOf(ItemFields.SORT_NAME, ItemFields.DATE_CREATED, ItemFields.DATE_LAST_MEDIA_ADDED, ItemFields.GENRES),
+                    enableUserData = true,
+                    limit = EVERYTHING_LIMIT,
+                ),
+            ).distinctBy { it.id }
+
         /** Every title in these libraries for the All movies / All shows grid (no stories, to stay light) */
         suspend fun everything(
             userId: UUID,
@@ -1129,7 +1152,7 @@ class DoorDataService
                     sortOrder = listOf(SortOrder.DESCENDING),
                     // Shows also ask for their episode count, which lets the server say how much of each was watched
                     fields =
-                        listOf(ItemFields.SORT_NAME, ItemFields.DATE_CREATED, ItemFields.DATE_LAST_MEDIA_ADDED) +
+                        listOf(ItemFields.SORT_NAME, ItemFields.DATE_CREATED, ItemFields.DATE_LAST_MEDIA_ADDED, ItemFields.GENRES) +
                             if (type == BaseItemKind.SERIES) listOf(ItemFields.RECURSIVE_ITEM_COUNT) else emptyList(),
                     enableUserData = true,
                     limit = limit,

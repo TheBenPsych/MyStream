@@ -347,6 +347,80 @@ def covers_trip():
                 step("Games-party-down")
 
 
+def around_trip():
+    """Getting around: the jump list, Genre and Watched on All, Next on a TV's title page, a genre in About, the lit tab again"""
+    if not open_door("Movies") or not d.press(r"^All$", timeout=8):
+        return
+    time.sleep(3)
+    step("around-all")
+    if MODE == "tv":
+        # from the covers, Right past the last one lands on the jump list
+        d.key("DPAD_DOWN", 2, wait=0.8)
+        step("around-in-grid")
+        d.key("DPAD_RIGHT", 9, wait=0.4)
+        step("around-on-list")
+        d.key("DPAD_DOWN", 2, wait=0.5)
+        step("around-list-down")
+        d.key("DPAD_CENTER", wait=2)
+        step("around-jumped")
+    else:
+        w, h = [int(x) for x in re.findall(r"(\d+)x(\d+)", d.sh("wm size"))[-1]]
+        d.sh(f"input swipe {w - 30} {int(h * .3)} {w - 30} {int(h * .6)} 900")
+        time.sleep(1)
+        step("around-slid")
+        for i in (1, 2):
+            tab = d.find(d.dump(), r"^Movies$")
+            tabs = [n for n in d.nodes(d.dump()) if n.get("text") == "Movies" and d.bounds(n)[1] > h * .8]
+            if tabs or tab is not None:
+                d.tap(tabs[0] if tabs else tab)
+            time.sleep(3)
+            step(f"around-tab-again-{i}")
+        d.press(r"^All$", timeout=8)
+        time.sleep(3)
+    for pick in ("Genre", "Watched"):
+        if d.press(rf"^{pick}\W", timeout=8):
+            time.sleep(2)
+            step(f"around-pick-{pick}")
+            d.key("BACK", wait=2)
+    if not open_door("Movies"):
+        return
+    if MODE == "tv":
+        first_poster_tv()
+        d.key("DPAD_CENTER", wait=1)
+    else:
+        d.sh("input swipe 500 1600 500 1000 400")
+        time.sleep(1.5)
+        first_poster_phone()
+    if d.wait_for(PLAY_RX, 25) is None:
+        problem("title page didn't open (or has no Play)", "around trip")
+        return
+    if MODE == "tv":
+        time.sleep(2)
+        d.key("DPAD_UP", wait=1)
+        step("around-title-up")
+        for i in (1, 2):
+            d.key("DPAD_CENTER", wait=6)
+            step(f"around-next-{i}")
+        d.key("DPAD_DOWN", wait=1)
+        step("around-next-down")
+        d.key("BACK", wait=4)
+        step("around-back-to-row")
+        d.key("DPAD_CENTER", wait=6)
+    about = d.find(d.dump(), r"^About$")
+    if about is not None:
+        d.tap(about)
+        time.sleep(2)
+        step("around-about")
+        if MODE == "tv":
+            d.key("DPAD_DOWN", wait=0.8)
+            d.key("DPAD_RIGHT", wait=0.8)
+            step("around-about-links")
+        for genre in (r"^(Animation|Comedy|Drama|Adventure|Action|Fantasy|Family|Horror|Science Fiction)$",):
+            if d.press(genre, timeout=6):
+                time.sleep(4)
+                step("around-genre-page")
+
+
 def title_tabs_trip():
     """Every tab on a movie's and a show's page (More like this, About, Bonus...), and back up to the buttons"""
     for door in ("Movies", "Shows"):
@@ -618,13 +692,15 @@ def main():
         return
     # Search goes last: on TV the remote can get held on the search box once it has letters in
     # it (Left and Right move the cursor), which used to cost every trip after it.
-    trips = (home_walk, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), tabs_trip, title_tabs_trip, other_doors, profile_and_settings, back_from_home, search_trip)
+    trips = (home_walk, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), tabs_trip, title_tabs_trip, around_trip, other_doors, profile_and_settings, back_from_home, search_trip)
     if os.environ.get("TRIPS") == "home":
         trips = (home_walk, back_from_home)
     elif os.environ.get("TRIPS") == "titles":
         trips = (rows_trip, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), title_tabs_trip)
     elif os.environ.get("TRIPS") == "covers":
         trips = (covers_trip,)
+    elif os.environ.get("TRIPS") == "around":
+        trips = (around_trip,)
     for trip in trips:
         if d.out_of_time():
             break
