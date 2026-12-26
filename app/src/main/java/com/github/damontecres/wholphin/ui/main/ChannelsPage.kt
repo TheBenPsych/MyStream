@@ -3,12 +3,10 @@ package com.github.damontecres.wholphin.ui.main
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,24 +14,23 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -44,25 +41,19 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ServerRepository
@@ -175,7 +166,7 @@ internal fun ChannelProgram.name(): String =
         item.title.orEmpty()
     }
 
-/** A row of the guide: a group heading, or a channel */
+/** A row of the phone's list: a group heading, or a channel */
 private sealed interface GuideEntry {
     data class Heading(
         val name: String,
@@ -193,9 +184,9 @@ private val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 internal fun clock(ms: Long): String = timeFormat.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 
 /**
- * Live TV (Glowfin L1): the top area tells you what's on the channel you're on, then Recently watched,
- * then the full 2-hour guide of the server's free live channels, favourites first, grouped by type.
- * Real live channels only (Ben, Nov 2026): the old home-made channels and "Make a channel" are gone.
+ * Live TV. Light Trails (Ben 2026-12-26 "Build it then"): on TVs and wide screens the page opens straight on the guide
+ * ([LiveGuide]) and every channel type is a page of its own along the top. An upright phone keeps its Now / Next list
+ * ([NowNextGuide]). Real live channels only (Ben, Nov 2026): the old home-made channels and "Make a channel" are gone.
  * Pick what's on now to jump in where the channel is; in the player, Up/Down changes channel.
  */
 @Composable
@@ -229,34 +220,36 @@ fun ChannelsPage(
         )
         return
     }
-    // Glowfin L1: one page. The top area describes what's focused; Recently watched comes
-    // first, then the full guide. Ben (2026-11-16): no separate Favourites row, because the guide
-    // already has it as its first group.
     // Hidden channel types ("Edit types") are left out of the guide.
     val hidden by ChannelPrefs.hidden.collectAsState()
     val shown = remember(list, hidden) { list.filter { it.group() !in hidden } }
-    // Ben 2026-11-18: no slide-out menu any more. Live TV's places are word tabs along the top, like Movies:
-    // Guide (the whole page, as before), Favourites (only your favourite channels) and Recently watched
-    // (only the channels you watched lately, once there are some).
     val frame = rememberDoorFrameState(BenflixDoor.LIVE_TV)
     val recentKeys by ChannelPrefs.recent.collectAsState()
     val hasRecent = remember(recentKeys, list) { recentKeys.any { k -> list.any { it.key == k } } }
-    val sections =
-        remember(hasRecent) {
-            listOfNotNull(
-                DoorSection(DOOR_HOME, "Guide", BenflixIcon.CALENDAR),
-                DoorSection(LIVE_FAVOURITES, "Favourites", BenflixIcon.STAR),
-                // Calm E1 (Ben 2026-12-03): the Sports tab and Follow your teams are removed for good; sports
-                // channels stay in the guide as a normal type
-                if (hasRecent) DoorSection(LIVE_RECENT, "Recently watched", BenflixIcon.REFRESH) else null,
-            )
-        }
     val isTv = rememberIsTv()
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val wide = isTv || config.screenWidthDp > config.screenHeightDp
-    // New look (Part 4): the art of the show on now (or the one you're on) fills the page behind everything
-    val artPick = remember { mutableStateOf<LivePick?>(null) }
-    val deep = remember { mutableStateOf(false) }
+    // Room for the guide with its times; an upright phone gets the Now / Next list
+    val roomy = isTv || config.screenWidthDp >= ROOMY_WIDTH
+    val sections =
+        remember(hasRecent, shown, roomy) {
+            buildList {
+                add(DoorSection(DOOR_HOME, "Guide", BenflixIcon.CALENDAR))
+                add(DoorSection(LIVE_FAVOURITES, "Favourites", BenflixIcon.STAR))
+                // Calm E1 (Ben 2026-12-03): the Sports tab and Follow your teams are removed for good; sports
+                // channels stay in the guide as a normal type
+                if (hasRecent) add(DoorSection(LIVE_RECENT, "Recently watched", BenflixIcon.REFRESH))
+                if (roomy) {
+                    val types = shown.map { it.group() }.distinct()
+                    if (types.size > 1) {
+                        types.forEach { add(DoorSection(LIVE_TYPE + it, liveTypeName(it), BenflixIcon.LIVE)) }
+                    }
+                    if (!KidsMode.isActive) add(DoorSection(LIVE_EDIT, "Edit guide", BenflixIcon.LIST))
+                }
+            }
+        }
+    val popups = remember { LivePopups() }
+    val now = rememberMinute()
     DoorFrame(frame, sections, modifier, tabs = true, tabsInHeader = true) { inner ->
         // TV and wide screens: the tabs sit over the top of the page, so the page starts under them.
         // Phones: the usual side margins (the tabs already sit above the page)
@@ -266,73 +259,31 @@ fun ChannelsPage(
             } else {
                 Modifier.padding(start = BenflixSpace.phoneEdge, end = 8.dp)
             }
-        BoxWithConstraints(modifier = inner) {
-            val pageHeight = maxHeight
-            if (wide) LiveArt(pick = { artPick.value }, deep = { deep.value }, pageHeight = pageHeight)
-            // Each tab is its own page, so switching starts it at the top
+        // Each tab is its own page, so switching starts it at the top
+        Box(modifier = inner.then(placed)) {
             androidx.compose.runtime.key(frame.section) {
-                run {
-                    BoxWithConstraints(modifier = placed) {
-                        // Two hours across on a TV, an hour and a half on a phone (less the page's own side margins)
-                        val halfHours = if (maxWidth < 600.dp) 3L else GUIDE_HOURS * 2
-                        val dpm = ((maxWidth - CHANNEL_COL - 24.dp - liveEdges(isTv)).value / (halfHours * 30f)).coerceAtLeast(1f)
-                        GuideGrid(
-                            all = list,
-                            list = shown,
-                            halfHours = halfHours,
-                            dpm = dpm,
-                            viewModel = viewModel,
-                            frame = frame,
-                            // Glowfin L1: an upright phone gets a simple Now / Next list instead of the grid
-                            nowNext = maxWidth < 600.dp,
-                            view = frame.section,
-                            wideLook = wide && maxWidth >= 600.dp,
-                            pageHeight = pageHeight,
-                            artPick = artPick,
-                            deep = deep,
-                        )
-                    }
+                if (roomy) {
+                    LiveGuide(
+                        all = list,
+                        list = shown,
+                        view = frame.section,
+                        frame = frame,
+                        now = now,
+                        popups = popups,
+                        onWatch = viewModel::watch,
+                    )
+                } else {
+                    NowNextGuide(list, shown, frame.section, frame, now, popups, viewModel::watch)
                 }
             }
         }
     }
+    LivePopupsHost(popups, list, now, viewModel::watch)
 }
 
-/** Live TV's tabs besides Guide (the frame's own Home) */
-private const val LIVE_FAVOURITES = "favourites"
-private const val LIVE_RECENT = "recent"
-
-/** The page's own left and right margins inside the door frame (TV: right next to the side menu, like Movies) */
-private fun liveEdges(isTv: Boolean): Dp = if (isTv) BenflixSpace.tvEdge + 16.dp else 8.dp
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+/** The time now, moved on at each whole minute, so "on now" keeps up while the guide stays open */
 @Composable
-private fun GuideGrid(
-    all: List<ChannelSchedule>,
-    list: List<ChannelSchedule>,
-    halfHours: Long,
-    dpm: Float,
-    viewModel: ChannelsViewModel,
-    frame: DoorFrameState,
-    nowNext: Boolean = false,
-    /** The tab: Guide (DOOR_HOME, the whole page), Favourites or Recently watched */
-    view: String = DOOR_HOME,
-    /** New look (TV and wide screens): what's on now big at the top, the art behind, a one-line top in the guide */
-    wideLook: Boolean = false,
-    pageHeight: Dp = 540.dp,
-    artPick: androidx.compose.runtime.MutableState<LivePick?> = remember { mutableStateOf<LivePick?>(null) },
-    deep: androidx.compose.runtime.MutableState<Boolean> = remember { mutableStateOf(false) },
-) {
-    val onlyFavourites = view == LIVE_FAVOURITES
-    val onlyRecent = view == LIVE_RECENT
-    val calm = GlowfinTheme.calm
-    // Picking a tab keeps the remote on the tabs (like Movies); only the first open lands in the guide
-    val firstOpen = remember { frame.picks == 0 }
-
-    fun widthFor(ms: Long): Dp = (ms / 60_000f * dpm).dp
-
-    // The guide starts at the last half hour and shows the next few hours. The clock ticks each
-    // minute, so "on now" and the red line keep up while the guide stays open
+private fun rememberMinute(): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -340,13 +291,50 @@ private fun GuideGrid(
             now = System.currentTimeMillis()
         }
     }
-    val windowStart = now - now % HALF_HOUR
-    val windowEnd = windowStart + halfHours * HALF_HOUR
-    var focused by remember { mutableStateOf<Pair<ChannelSchedule, ChannelProgram>?>(null) }
-    // Phones have no remote focus: a tap plays (or opens) the show at once and it is remembered for the top
-    val isTv = rememberIsTv()
-    var selected by remember { mutableStateOf<Pair<ChannelSchedule, ChannelProgram>?>(null) }
-    val firstFocus = remember { FocusRequester() }
+    return now
+}
+
+/** The panels and boxes that open over Live TV; one at a time */
+@Stable
+internal class LivePopups {
+    var types by mutableStateOf(false)
+    var addChannels by mutableStateOf(false)
+
+    /** A later show: Remind me, watch the channel now, or star it */
+    var later by mutableStateOf<LivePick?>(null)
+
+    /** A channel's own page */
+    var channel by mutableStateOf<ChannelSchedule?>(null)
+}
+
+/** Live TV's tabs besides Guide (the frame's own Home) */
+internal const val LIVE_FAVOURITES = "favourites"
+internal const val LIVE_RECENT = "recent"
+internal const val LIVE_EDIT = "edit"
+
+/** Each channel type is a page of its own: this and the type's name */
+internal const val LIVE_TYPE = "type:"
+
+/** What a type is called along the top (channels with a number that fits no type have none) */
+internal fun liveTypeName(group: String): String = if (group == "Live TV") "More channels" else group
+
+private const val ROOMY_WIDTH = 600
+
+/** Upright phones: what's on your channel, Recently watched, then a plain Now / Next list by type */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun NowNextGuide(
+    all: List<ChannelSchedule>,
+    list: List<ChannelSchedule>,
+    view: String,
+    frame: DoorFrameState,
+    now: Long,
+    popups: LivePopups,
+    onWatch: (ChannelSchedule) -> Unit,
+) {
+    val onlyFavourites = view == LIVE_FAVOURITES
+    val onlyRecent = view == LIVE_RECENT
+    val calm = GlowfinTheme.calm
     // Headings between the types (only when more than one shows, like in Favourites)
     val severalTypes = remember(list) { list.map { it.group() }.distinct().size > 1 }
     val favourites by ChannelPrefs.favourites.collectAsState()
@@ -381,207 +369,68 @@ private fun GuideGrid(
                 }
             }
         }
-    val firstEntry = remember(entries) { entries.firstOrNull { it is GuideEntry.Channel } }
     // Glowfin L1: the type chips beside "Guide" jump to that type's first channel
     val groupStarts =
-        remember(entries) {
-            entries
-                .mapIndexedNotNull { i, e -> if (e is GuideEntry.Heading) e.name to i else null }
-                .mapNotNull { (name, i) -> (entries.getOrNull(i + 1) as? GuideEntry.Channel)?.let { Triple(name, i, it) } }
-        }
-    val groupFocus = remember(groupStarts) { groupStarts.associate { (_, _, entry) -> entry to FocusRequester() } }
+        remember(entries) { entries.mapIndexedNotNull { i, e -> if (e is GuideEntry.Heading) e.name to i else null } }
     var pickedGroup by remember { mutableStateOf<String?>(null) }
-    val onRowFocus = { schedule: ChannelSchedule ->
-        schedule.programAt(System.currentTimeMillis())?.let { focused = schedule to it }
-    }
-    var digits by remember { mutableStateOf("") }
-    var showTypes by remember { mutableStateOf(false) }
-    var addChannels by remember { mutableStateOf(false) }
-    var favouriteMenu by remember { mutableStateOf<ChannelSchedule?>(null) }
-    var laterMenu by remember { mutableStateOf<Pair<ChannelSchedule, ChannelProgram>?>(null) }
-    var channelPage by remember { mutableStateOf<ChannelSchedule?>(null) }
-    val reminders by ChannelPrefs.reminders.collectAsState()
-    // Number buttons anywhere on the page: wait a moment for more digits, then turn that channel on
-    LaunchedEffect(digits) {
-        if (digits.isEmpty()) return@LaunchedEffect
-        delay(NUMBER_WAIT_MS)
-        val number = digits.toIntOrNull()
-        digits = ""
-        list.firstOrNull { it.number == number }?.let(viewModel::watch)
-    }
-    val rowFocus = remember { FocusRequester() }
-    var declinedNow by remember { mutableStateOf(emptySet<String>()) }
-    val suggested =
-        remember(recentKeys, favourites, byKey, declinedNow) {
-            ChannelPrefs.suggestion(recentKeys)?.takeIf { it !in declinedNow }?.let { byKey[it] }
-        }
-    // New look: the Guide tab opens on what's on now, big (Ben: big events and sports first). It's worked out
-    // again each minute, and stays put while you're on it.
-    val heroShown = wideLook && view == DOOR_HOME
-    val featured =
-        remember(heroShown, list, favourites, now) {
-            if (heroShown) pickLiveNow(list, favourites, recentKeys, now) else null
-        }
-    val heroFocus = remember { FocusRequester() }
-    val heroIndex = if (heroShown && featured != null) 0 else -1
-    // The Recently watched row only shows on the Guide tab (its own tab lists those channels instead). In the new
-    // look the guide peeks right under what's on now, so it's left to its own tab there.
-    val showRecent = view == DOOR_HOME && recentChannels.isNotEmpty() && heroIndex < 0
-    val addFocus = remember { FocusRequester() }
-    val recentIndex = if (showRecent) heroIndex + 1 else heroIndex
-    // The guide's heading comes after the Recently watched row (when there is one), then its time ruler
-    val titleIndex = recentIndex + 1
+    val suggestion = rememberSuggestedFavourite(byKey, recentKeys, favourites)
+    // The Recently watched row only shows on the Guide tab (its own tab lists those channels instead)
+    val showRecent = view == DOOR_HOME && recentChannels.isNotEmpty()
+    // The guide's heading comes after the Recently watched row (when there is one), then its column names
+    val titleIndex = if (showRecent) 1 else 0
     val scope = rememberCoroutineScope()
-
-    fun focusFirst() {
-        when {
-            heroIndex == 0 && heroFocus.tryRequestFocus() -> Unit
-            onlyFavourites && favouriteChannels.isEmpty() -> addFocus.tryRequestFocus()
-            favouriteChannels.isNotEmpty() || onlyRecent -> firstFocus.tryRequestFocus()
-            !rowFocus.tryRequestFocus() -> firstFocus.tryRequestFocus()
-        }
-    }
-    frame.toTop = {
-        scope.launch {
-            listState.animateScrollToItem(0)
-            delay(JUMP_SETTLE_MS)
-            focusFirst()
-        }
-    }
+    frame.toTop = { scope.launch { listState.animateScrollToItem(0) } }
     LaunchedEffect(Unit) { snapshotFlow { listState.firstVisibleItemIndex == 0 }.collect { frame.atTop = it } }
-    DisposableEffect(Unit) {
-        onDispose {
-            DoorMemory.keep(
-                BenflixDoor.LIVE_TV,
-                DoorMemory.Spot(
-                    section = view,
-                    scroll = listState.firstVisibleItemIndex,
-                    scrollOffset = listState.firstVisibleItemScrollOffset,
-                ),
-            )
-        }
-    }
+    RememberLiveSpot(view, listState)
+    val firstOpen = remember { frame.picks == 0 }
     LaunchedEffect(Unit) {
-        // A tab picked from the tabs keeps the remote on the tabs (Down goes into the page)
         if (!firstOpen) return@LaunchedEffect
-        delay(80)
         // Opening Live TV again within 10 minutes comes back to the same tab and part of the page
-        val spot = DoorMemory.recall(BenflixDoor.LIVE_TV)?.takeIf { it.scroll > 0 && it.section == view }
-        if (spot != null) {
-            listState.scrollToItem(spot.scroll, spot.scrollOffset)
-            delay(JUMP_SETTLE_MS)
-            // Deep in the guide, keep the spot: the remote goes to the first channel on screen
-            if (spot.scroll <= titleIndex) focusFirst()
-            return@LaunchedEffect
+        DoorMemory.recall(BenflixDoor.LIVE_TV)?.takeIf { it.scroll > 0 && it.section == view }?.let {
+            listState.scrollToItem(it.scroll, it.scrollOffset)
         }
-        // Ben: opens on the first favourite (the top of the guide), else the first recent
-        // channel, else the first channel in the guide
-        listState.scrollToItem(0)
-        focusFirst()
     }
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier =
-            Modifier
-                .padding(top = 12.dp, start = if (isTv) BenflixSpace.tvEdge else 8.dp, end = if (isTv) 16.dp else 0.dp)
-                .onPreviewKeyEvent { event ->
-                    val digit = digitOf(event) ?: return@onPreviewKeyEvent false
-                    if (addChannels) return@onPreviewKeyEvent false
-                    if (event.type == KeyEventType.KeyUp && digits.length < 4) digits += digit
-                    true
-                },
+        modifier = Modifier.padding(top = 12.dp, start = 8.dp),
     ) {
-        // What the focused channel or program is. Read only inside, so moving around redraws just this part
-        // Before a channel has had focus (or on "+ Add channels"), show what's on the first
-        // favourite (or the first channel) instead of an empty grey box
-        val fallback = {
-            (favouriteChannels.firstOrNull() ?: list.firstOrNull())?.let { s -> s.programAt(now)?.let { s to it } }
-        }
-        // New look: on what's on now there's no top (the big words are the list's first part); in the full guide the
-        // top is one short line, and the art behind is turned down
-        val atHero by remember(heroIndex) {
-            androidx.compose.runtime.derivedStateOf { heroIndex == 0 && listState.firstVisibleItemIndex == 0 }
-        }
-        // Speed (Ben 2026-12-26): the show you're on is watched here, never read while building the guide, or every
-        // press of an arrow builds the whole guide again
-        val fallbackNow by rememberUpdatedState(fallback)
-        LaunchedEffect(wideLook, atHero, featured) {
-            if (!wideLook) return@LaunchedEffect
-            deep.value = !atHero
-            snapshotFlow { if (isTv) focused else selected ?: focused }.collect { on ->
-                artPick.value = if (atHero) featured else on ?: fallbackNow()
+        // What's on the first favourite (or the first channel)
+        val first =
+            remember(favouriteChannels, list, now) {
+                (favouriteChannels.firstOrNull() ?: list.firstOrNull())?.let { s -> s.programAt(now)?.let { s to it } }
             }
-        }
-        if (!wideLook) {
-            GuideHeader(focused = { (if (isTv) focused else selected ?: focused) ?: fallback() }, now = now)
-        } else if (!atHero) {
-            LiveMiniLine(pick = { (if (isTv) focused else selected ?: focused) ?: fallback() }, now = now)
-        }
-        // Down (or Full guide) from what's on now: the full guide, on its first channel
-        val openGuide = {
-            scope.launch {
-                listState.animateScrollToItem(titleIndex)
-                delay(JUMP_SETTLE_MS)
-                if (favouriteChannels.isNotEmpty() || !rowFocus.tryRequestFocus()) firstFocus.tryRequestFocus()
-            }
-            Unit
-        }
+        GuideHeader(pair = first, now = now)
         LazyColumn(
             state = listState,
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            // New look: what's on now, big, with the guide peeking under it
-            if (heroIndex == 0 && featured != null) {
-                item(key = "live-now") {
-                    LiveNowHero(
-                        pick = featured,
-                        now = now,
-                        starred = featured.first.key in favourites,
-                        // Tall enough that the guide's first row or so peeks at the bottom
-                        height = (pageHeight - LocalTopBarOverlap.current) * HERO_SHARE,
-                        onWatch = { viewModel.watch(featured.first) },
-                        onGuide = openGuide,
-                        onFavourite = { ChannelPrefs.toggleFavourite(featured.first.key) },
-                        onFocus = { focused = featured },
-                        watchFocus = heroFocus,
-                    )
-                }
-            }
             // Recently watched, then the full guide (favourites first)
             if (showRecent) {
                 item(key = "row-recent") {
-                    Box {
-                        ChannelTileRow(title = "Recently watched") {
-                            items(recentChannels, key = { "r-${it.key}" }) { schedule ->
-                                RecentCard(
-                                    schedule = schedule,
-                                    width = if (isTv) 176.dp else 132.dp,
-                                    onClick = { viewModel.watch(schedule) },
-                                    onLongClick = { ChannelPrefs.toggleFavourite(schedule.key) },
-                                    modifier =
-                                        Modifier
-                                            .then(if (schedule == recentChannels.first()) Modifier.focusRequester(rowFocus) else Modifier)
-                                            .onFocusChanged { if (it.isFocused) onRowFocus(schedule) },
-                                )
-                            }
+                    ChannelTileRow(title = "Recently watched") {
+                        items(recentChannels, key = { "r-${it.key}" }) { schedule ->
+                            RecentCard(
+                                schedule = schedule,
+                                width = 132.dp,
+                                onClick = { onWatch(schedule) },
+                                onLongClick = { ChannelPrefs.toggleFavourite(schedule.key) },
+                            )
                         }
                     }
                 }
             }
-            // The full guide: "Guide", a chip for each type (favourites first), Edit types and Add channels,
-            // then the time ruler that stays at the top
+            // "Guide", a chip for each type (favourites first), Edit types and Add channels
             item(key = "guide-title") {
                 Column {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        // Phones: the chips slide sideways rather than squash. The tab bar rule: Down from the types goes
-                        // onto the guide's first channel (unless the "add it to favourites?" card sits in between).
+                        // The chips slide sideways rather than squash
                         modifier =
                             Modifier
                                 .padding(top = 10.dp, bottom = 4.dp)
-                                .tabLineDown(if (suggested == null) firstFocus else null)
+                                .tabLineDown(null)
                                 .horizontalScroll(rememberScrollState()),
                     ) {
                         Text(
@@ -598,17 +447,13 @@ private fun GuideGrid(
                             modifier = Modifier.padding(end = 8.dp),
                         )
                         if (view == DOOR_HOME) {
-                            groupStarts.forEach { (name, index, entry) ->
+                            groupStarts.forEach { (name, index) ->
                                 LiveChip(
                                     label = groupLabel(name),
                                     selected = pickedGroup == name,
                                     onClick = {
                                         pickedGroup = name
-                                        scope.launch {
-                                            listState.animateScrollToItem(titleIndex + 2 + index)
-                                            delay(JUMP_SETTLE_MS)
-                                            groupFocus[entry]?.tryRequestFocus()
-                                        }
+                                        scope.launch { listState.animateScrollToItem(titleIndex + 2 + index) }
                                     },
                                 )
                             }
@@ -625,27 +470,19 @@ private fun GuideGrid(
                             )
                         }
                         if (view == DOOR_HOME) {
-                            LiveChip("Edit types", selected = false, onClick = { showTypes = true }, quiet = true)
+                            LiveChip("Edit types", selected = false, onClick = { popups.types = true }, quiet = true)
                         }
                         LiveChip(
                             if (calm) "Add channels" else "+  Add channels",
                             selected = false,
-                            onClick = { addChannels = true },
-                            modifier = Modifier.focusRequester(addFocus),
+                            onClick = { popups.addChannels = true },
                             quiet = true,
                         )
                     }
                     // Watched a channel 3 times and it isn't a favourite yet: offer to add it
-                    suggested?.let { schedule ->
+                    suggestion.channel?.let { schedule ->
                         Box(Modifier.padding(top = 8.dp)) {
-                            SuggestFavouriteTile(
-                                name = schedule.title,
-                                onAdd = { ChannelPrefs.toggleFavourite(schedule.key) },
-                                onNo = {
-                                    ChannelPrefs.declineSuggestion(schedule.key)
-                                    declinedNow = declinedNow + schedule.key
-                                },
-                            )
+                            SuggestFavouriteTile(schedule.title, onAdd = suggestion.add, onNo = suggestion.decline)
                         }
                     }
                 }
@@ -655,7 +492,7 @@ private fun GuideGrid(
                     Text(
                         text =
                             if (onlyFavourites) {
-                                "No favourites yet. Hold OK on a channel (or press and hold on a phone) to add it, or pick + Add channels."
+                                "No favourites yet. Press and hold a channel, or pick Add channels."
                             } else {
                                 "No channels here yet."
                             },
@@ -665,259 +502,104 @@ private fun GuideGrid(
                     )
                 }
             }
-            stickyHeader(key = "ruler") {
-                if (nowNext) {
-                    NowNextHeader()
-                    return@stickyHeader
-                }
-                Row(Modifier.background(BenflixColors.Tray).padding(vertical = 2.dp)) {
-                    Box(Modifier.width(CHANNEL_COL))
-                    var t = windowStart
-                    while (t < windowEnd) {
-                        Text(
-                            text = clock(t),
-                            fontSize = BenflixType.tag,
-                            color = Glowfin.Dim,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.width(widthFor(HALF_HOUR)),
-                        )
-                        t += HALF_HOUR
-                    }
-                }
-            }
+            stickyHeader(key = "ruler") { NowNextHeader() }
             items(
                 entries,
                 key = {
                     when (it) {
-                        is GuideEntry.Heading -> {
-                            "h-${it.name}"
-                        }
-
-                        is GuideEntry.Channel -> {
-                            (if (it.favourite) "fav-" else "") +
-                                it.schedule.live.id
-                                    .toString()
-                        }
+                        is GuideEntry.Heading -> "h-${it.name}"
+                        is GuideEntry.Channel -> (if (it.favourite) "fav-" else "") + it.schedule.live.id
                     }
                 },
             ) { entry ->
-                if (entry is GuideEntry.Heading) {
-                    GroupHeading(entry.name)
-                    return@items
-                }
-                val schedule = (entry as GuideEntry.Channel).schedule
-                val entryFocus =
-                    Modifier
-                        .then(if (entry === firstEntry) Modifier.focusRequester(firstFocus) else Modifier)
-                        .then(groupFocus[entry]?.let { Modifier.focusRequester(it) } ?: Modifier)
-                if (nowNext) {
-                    NowNextRow(
-                        schedule = schedule,
-                        now = now,
-                        starred = schedule.key in favourites,
-                        onClick = { viewModel.watch(schedule) },
-                        onLongClick = { channelPage = schedule },
-                        modifier = entryFocus.onFocusChanged { if (it.isFocused) onRowFocus(schedule) },
-                    )
-                    return@items
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.height(ROW_HEIGHT),
-                ) {
-                    // Channel number, logo or badge, and the name. Press it for the channel's own page; hold to star it
-                    val starred = schedule.key in favourites
-                    Surface(
-                        onClick = { channelPage = schedule },
-                        onLongClick = { ChannelPrefs.toggleFavourite(schedule.key) },
-                        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Small),
-                        // Calm V3 (Ben 2026-12-02): no box round the name; the remote turns it white with black words
-                        colors =
-                            ClickableSurfaceDefaults.colors(
-                                containerColor = Color.Transparent,
-                                contentColor = if (calm) BenflixColors.Soft else Glowfin.Dim,
-                                focusedContainerColor = if (calm) Color.White else Glowfin.FocusRow,
-                                focusedContentColor = if (calm) Glowfin.Ink else Glowfin.Text,
-                            ),
-                        border =
-                            if (calm) {
-                                ClickableSurfaceDefaults.border()
-                            } else {
-                                com.github.damontecres.wholphin.ui.nav
-                                    .focusRing(BenflixShapes.Small)
-                            },
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                        modifier = Modifier.width(CHANNEL_COL).fillMaxHeight(),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
-                        ) {
-                            // Glowfin L1: an aqua star for favourites, the number, the logo, the name
-                            Text(
-                                text = if (starred) "★" else " ",
-                                fontSize = BenflixType.small,
-                                color = StarGold,
-                                modifier = Modifier.width(12.dp),
-                            )
-                            Text(
-                                text = "${schedule.number}",
-                                fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
-                                fontSize = BenflixType.small,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.width(36.dp),
-                            )
-                            ChannelLogo(schedule, size = 38.dp, wide = true)
-                            Text(
-                                text = schedule.title,
-                                fontSize = BenflixType.tag,
-                                fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
-                                lineHeight = BenflixType.tag * 1.3f,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                when (entry) {
+                    is GuideEntry.Heading -> {
+                        GroupHeading(entry.name)
                     }
-                    Box(modifier = Modifier.width(4.dp))
-                    Box(modifier = Modifier.width(widthFor(windowEnd - windowStart)).fillMaxHeight()) {
-                        val shownPrograms = remember(schedule, windowStart) { schedule.between(windowStart, windowEnd) }
-                        shownPrograms.forEach { program ->
-                            val from = maxOf(program.startMs, windowStart)
-                            val to = minOf(program.endMs, windowEnd)
-                            val live = now >= program.startMs && now < program.endMs
-                            val isFirst = live
-                            val isSelected =
-                                !isTv &&
-                                    selected?.let { (s, p) -> s.number == schedule.number && p.startMs == program.startMs } == true
-                            Surface(
-                                // Hold OK (or press and hold on a phone) to star the channel
-                                onLongClick = { ChannelPrefs.toggleFavourite(schedule.key) },
-                                onClick = {
-                                    // Touch rule (Ben 2026-12-02): one tap acts at once on phones and tablets too;
-                                    // the tapped show is still remembered for the top line
-                                    if (!isTv) selected = schedule to program
-                                    if (live) {
-                                        viewModel.watch(schedule)
-                                    } else {
-                                        // A later show: Remind me, watch the channel now, or star it
-                                        laterMenu = schedule to program
-                                    }
-                                },
-                                shape = ClickableSurfaceDefaults.shape(BenflixShapes.Small),
-                                // Glowfin L1: on now sits on the raised colour, later ones on the deep one;
-                                // the remote's show turns white with an aqua ring
-                                colors =
-                                    ClickableSurfaceDefaults.colors(
-                                        containerColor = if (live) Glowfin.Raise else Glowfin.Deep,
-                                        contentColor = if (live) Glowfin.Text else Glowfin.Dim,
-                                        focusedContainerColor = Color.White,
-                                        focusedContentColor = Glowfin.Ink,
-                                    ),
-                                border =
-                                    ClickableSurfaceDefaults.border(
-                                        border =
-                                            if (isSelected) {
-                                                Border(BorderStroke(2.dp, Color.White), shape = BenflixShapes.Small)
-                                            } else {
-                                                Border.None
-                                            },
-                                        // Calm V3: the show the remote is on is plain white with black words, no ring
-                                        focusedBorder =
-                                            if (calm) {
-                                                Border.None
-                                            } else {
-                                                Border(BorderStroke(2.5.dp, Glowfin.Aqua), shape = BenflixShapes.Small)
-                                            },
-                                    ),
-                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                                modifier =
-                                    Modifier
-                                        .offset(x = widthFor(from - windowStart))
-                                        .width(widthFor(to - from) - 3.dp)
-                                        .fillMaxHeight()
-                                        .then(if (isFirst) entryFocus else Modifier)
-                                        .onFocusChanged { if (it.isFocused) focused = schedule to program },
-                            ) {
-                                // On now: a thin glow line along the bottom up to where the show is
-                                if (live && to > from) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxHeight()
-                                                .wrapContentHeight(Alignment.Bottom)
-                                                .fillMaxWidth(((now - from).toFloat() / (to - from)).coerceIn(0f, 1f))
-                                                .height(if (calm) 2.dp else 3.dp)
-                                                .then(
-                                                    if (calm) {
-                                                        Modifier.background(Glowfin.Aqua)
-                                                    } else {
-                                                        Modifier.background(Glowfin.GlowAcross)
-                                                    },
-                                                ),
-                                    )
-                                }
-                                // A show that's nearly over is only a sliver: no squashed "Ki…" and cut-off time in it
-                                if (widthFor(to - from) >= 52.dp) {
-                                    Column(
-                                        verticalArrangement = Arrangement.Center,
-                                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                                    ) {
-                                        val bell = reminders.any { it.key == schedule.key && it.startMs == program.startMs }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            if (bell) {
-                                                com.github.damontecres.wholphin.ui.components.BenflixIconImage(
-                                                    com.github.damontecres.wholphin.ui.components.BenflixIcon.BELL,
-                                                    color = LocalContentColor.current,
-                                                    size = 13.dp,
-                                                    modifier = Modifier.padding(end = 4.dp),
-                                                )
-                                            }
-                                            Text(
-                                                text = program.name(),
-                                                fontSize = BenflixType.small,
-                                                fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        if (!program.noGuide) {
-                                            Text(
-                                                text = clock(program.startMs),
-                                                fontSize = BenflixType.tag,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        // The "now" line (calm V3: a thin soft white line instead of the glowing aqua one)
-                        Box(
-                            modifier =
-                                Modifier
-                                    .offset(x = widthFor(now - windowStart))
-                                    .width(if (calm) 1.5.dp else 2.dp)
-                                    .fillMaxHeight()
-                                    .background(if (calm) Color.White.copy(alpha = .55f) else Glowfin.Aqua),
+
+                    is GuideEntry.Channel -> {
+                        NowNextRow(
+                            schedule = entry.schedule,
+                            now = now,
+                            starred = entry.schedule.key in favourites,
+                            onClick = { onWatch(entry.schedule) },
+                            onLongClick = { popups.channel = entry.schedule },
                         )
                     }
                 }
             }
         }
     }
-    if (showTypes) {
+}
+
+/** Keeps which tab and how far down you were, for opening Live TV again within 10 minutes */
+@Composable
+internal fun RememberLiveSpot(
+    view: String,
+    listState: LazyListState,
+) {
+    DisposableEffect(Unit) {
+        onDispose {
+            DoorMemory.keep(
+                BenflixDoor.LIVE_TV,
+                DoorMemory.Spot(
+                    section = view,
+                    scroll = listState.firstVisibleItemIndex,
+                    scrollOffset = listState.firstVisibleItemScrollOffset,
+                ),
+            )
+        }
+    }
+}
+
+/** A channel watched 3 times that isn't a favourite yet, and what its two answers do */
+internal class SuggestedFavourite(
+    val channel: ChannelSchedule?,
+    val add: () -> Unit,
+    val decline: () -> Unit,
+)
+
+@Composable
+internal fun rememberSuggestedFavourite(
+    byKey: Map<String, ChannelSchedule>,
+    recentKeys: List<String>,
+    favourites: List<String>,
+): SuggestedFavourite {
+    var declined by remember { mutableStateOf(emptySet<String>()) }
+    return remember(recentKeys, favourites, byKey, declined) {
+        val channel = ChannelPrefs.suggestion(recentKeys)?.takeIf { it !in declined }?.let { byKey[it] }
+        SuggestedFavourite(
+            channel,
+            add = { channel?.let { ChannelPrefs.toggleFavourite(it.key) } },
+            decline = {
+                channel?.let {
+                    ChannelPrefs.declineSuggestion(it.key)
+                    declined = declined + it.key
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun LivePopupsHost(
+    popups: LivePopups,
+    all: List<ChannelSchedule>,
+    now: Long,
+    onWatch: (ChannelSchedule) -> Unit,
+) {
+    val favourites by ChannelPrefs.favourites.collectAsState()
+    val reminders by ChannelPrefs.reminders.collectAsState()
+    val calm = GlowfinTheme.calm
+    if (popups.types) {
         val groups = remember(all) { all.map { it.group() }.distinct() }
         val hiddenNow by ChannelPrefs.hidden.collectAsState()
-        HideTypesDialog(groups = groups, hidden = hiddenNow) { showTypes = false }
+        HideTypesDialog(groups = groups, hidden = hiddenNow) { popups.types = false }
     }
-    if (addChannels) {
-        AddChannelsDialog(list = all, favourites = favourites, onDismiss = { addChannels = false })
+    if (popups.addChannels) {
+        AddChannelsDialog(list = all, favourites = favourites, onDismiss = { popups.addChannels = false })
     }
-    // Ben (2026-11-08): no "Pick your channels" pop-up when Live TV opens. Favourites are added
-    // from a channel or the Add channels box instead.
-    laterMenu?.let { (schedule, program) ->
+    popups.later?.let { (schedule, program) ->
         val reminded = reminders.any { it.key == schedule.key && it.startMs == program.startMs }
         val starred = schedule.key in favourites
         if (calm) {
@@ -945,12 +627,12 @@ private fun GuideGrid(
                                 ChannelPrefs.addEveryTime(ChannelSession.lineup)
                             }
                         },
-                        LiveShowRow("Watch this channel now", BenflixIcon.PLAY) { viewModel.watch(schedule) },
+                        LiveShowRow("Watch this channel now", BenflixIcon.PLAY) { onWatch(schedule) },
                         LiveShowRow(if (starred) "Remove from favourites" else "Add to favourites", BenflixIcon.STAR) {
                             ChannelPrefs.toggleFavourite(schedule.key)
                         },
                     ),
-                onDismiss = { laterMenu = null },
+                onDismiss = { popups.later = null },
             )
             return@let
         }
@@ -981,36 +663,24 @@ private fun GuideGrid(
                             },
                         )
                     },
-                    BenflixChoice("Watch this channel now", { viewModel.watch(schedule) }),
+                    BenflixChoice("Watch this channel now", { onWatch(schedule) }),
                     BenflixChoice(
                         if (starred) "Remove from favourites" else "Add to favourites",
                         { ChannelPrefs.toggleFavourite(schedule.key) },
                     ),
                 ),
-            onDismissRequest = { laterMenu = null },
+            onDismissRequest = { popups.later = null },
         )
     }
-    channelPage?.let { schedule ->
+    popups.channel?.let { schedule ->
         ChannelTitleSheet(
             schedule = schedule,
             now = now,
             onWatch = {
-                channelPage = null
-                viewModel.watch(schedule)
+                popups.channel = null
+                onWatch(schedule)
             },
-            onDismiss = { channelPage = null },
-        )
-    }
-    favouriteMenu?.let { schedule ->
-        BenflixChoiceDialog(
-            title = schedule.title,
-            choices =
-                listOf(
-                    BenflixChoice("Move left", { ChannelPrefs.moveFavourite(schedule.key, -1) }),
-                    BenflixChoice("Move right", { ChannelPrefs.moveFavourite(schedule.key, 1) }),
-                    BenflixChoice("Remove from favourites", { ChannelPrefs.toggleFavourite(schedule.key) }),
-                ),
-            onDismissRequest = { favouriteMenu = null },
+            onDismiss = { popups.channel = null },
         )
     }
 }
@@ -1040,7 +710,7 @@ private fun ChannelTileRow(
 
 /** "Add <channel>?" with Add and No thanks, after a channel was watched 3 times */
 @Composable
-private fun SuggestFavouriteTile(
+internal fun SuggestFavouriteTile(
     name: String,
     onAdd: () -> Unit,
     onNo: () -> Unit,
@@ -1177,19 +847,16 @@ internal fun LivePill(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun GuideHeader(
-    focused: () -> Pair<ChannelSchedule, ChannelProgram>?,
+    pair: LivePick?,
     now: Long,
 ) {
     val imageUrlService = LocalImageUrlService.current
-    // Phones get a smaller picture and title
-    val isTv = rememberIsTv()
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(if (isTv) HEADER_HEIGHT else PHONE_HEADER_HEIGHT),
+                .height(PHONE_HEADER_HEIGHT),
     ) {
-        val pair = focused()
         if (pair != null) {
             val (schedule, program) = pair
             // The guide loads its shows without picture info (to stay fast), so ask the server
@@ -1242,7 +909,7 @@ private fun GuideHeader(
             modifier =
                 Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(if (isTv) .56f else .62f),
+                    .fillMaxWidth(.62f),
         ) {
             if (pair == null) return@Column
             val (schedule, program) = pair
@@ -1262,8 +929,8 @@ private fun GuideHeader(
                 text = program.name(),
                 fontFamily = GlowfinDisplayFont,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = if (isTv) BenflixType.pageTitle else BenflixType.lead,
-                lineHeight = if (isTv) 32.sp else 22.sp,
+                fontSize = BenflixType.lead,
+                lineHeight = 22.sp,
                 color = Glowfin.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1301,7 +968,7 @@ private fun GuideHeader(
                     text = it,
                     fontSize = BenflixType.small,
                     color = BenflixColors.Soft,
-                    maxLines = if (isTv) 2 else 1,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1549,21 +1216,10 @@ fun ChannelBanner(
     }
 }
 
-private const val HALF_HOUR = 30L * 60_000L
-private const val GUIDE_HOURS = 2L
-private const val NUMBER_WAIT_MS = 1_500L
 private const val BANNER_MS = 5_000L
-private val CHANNEL_COL = 232.dp
-private val HEADER_HEIGHT = 170.dp
-
-/** New look: how much of the page (under the header) what's on now takes; the guide peeks under it */
-private const val HERO_SHARE = .64f
 
 /** On phones the header (and so its 16:9 picture) is shorter, leaving room for the title */
 private val PHONE_HEADER_HEIGHT = 110.dp
-private val BenflixRed get() = BenflixColors.LiveTv
-
-private val ROW_HEIGHT = 56.dp
 
 /** Glowfin L1: a type's name between the groups in the guide (an aqua star for Favourites) */
 @Composable
@@ -1593,9 +1249,6 @@ private fun GroupHeading(name: String) {
         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
     )
 }
-
-/** How long a side-menu jump waits for the list to settle before focus moves */
-private const val JUMP_SETTLE_MS = 90L
 
 /** One row in the calm show panel (V5) */
 private data class LiveShowRow(
