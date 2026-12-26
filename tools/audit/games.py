@@ -486,6 +486,37 @@ def table_act(p, v):
     return True
 
 
+def host_act(host, view_text):
+    """The person whose cards show on this screen takes their turn, with the remote (TV) or a finger (phone)"""
+    if MODE == "tv":
+        for _ in range(3 if "Pass" in view_text else 1):
+            for _ in range(random.randrange(1, 4)):
+                d.key("DPAD_RIGHT", wait=0.15)
+            d.key("DPAD_CENTER", wait=0.4)
+        d.key("DPAD_DOWN", wait=0.2)
+        d.key("DPAD_CENTER", wait=0.4)
+        d.key("DPAD_UP", wait=0.2)
+        return
+    root = d.dump()
+    low = [(n, d.bounds(n)) for n in d.nodes(root) if n.get("text") and n.get("bounds")]
+    low = [(n, b) for n, b in low if b[1] > SIZE[1] * 0.78]
+    # the number in a card's corner, and everything lower down is a button
+    cards = [b for n, b in low if re.match(r"^(10|[2-9AJQK])\n?[♠♥♦♣]", n.get("text"))]
+    row = max([b[3] for b in cards], default=0)
+    buttons = [b for n, b in low if b[1] > row and re.match(r"^[A-Z+0-9]", n.get("text")) and not n.get("text").startswith(("Clear", "All in"))]
+    for a, b, c, e in random.sample(cards, min(3 if "Pass" in view_text else 1, len(cards))):
+        d.sh(f"input tap {a + 12} {b + 20}")
+        time.sleep(0.2)
+    if buttons:
+        a, b, c, e = random.choice([x for x in buttons if (x[0] + x[2]) // 2 < SIZE[0] - 20] or buttons)
+        d.sh(f"input tap {(a + c) // 2} {(b + e) // 2}")
+    time.sleep(0.4)
+
+
+# At these tables the phones play alone ("TV plays: Off"); at the others the person at this screen plays too
+PHONES_ONLY = {"SPADES", "CRAZY_EIGHTS", "HOLDEM"}
+
+
 def play_table(game, players, secs=75):
     """Phones sit at the card table. One leaves part way (Glowfin should take over the seat) and comes back"""
     entry(game, f"card table, {players} phones")
@@ -509,8 +540,10 @@ def play_table(game, players, secs=75):
     for p in phones:
         if d.find(root, rf"\b{p.name}\b") is None:
             problem(game, "phone not at the table", p.name)
-    tv = d.find(root, r"^TV plays: On$")
-    if tv is not None:
+    tv = d.find(root, r"^(TV plays|I play): On$")
+    if tv is None:
+        problem(game, "a button is missing", "the table has no 'TV plays' button on screen")
+    elif game in PHONES_ONLY:
         d.tap(tv)
         time.sleep(1)
     start_btn = d.find_scrolling(r"^Start$") if MODE != "tv" else d.find(d.dump(), r"^Start$")
@@ -524,6 +557,7 @@ def play_table(game, players, secs=75):
     began, last, same_since = time.time(), None, time.time()
     turns = {p.name: 0 for p in phones}
     left = back = False
+    host_turns = 0
     pics = [4, 30, 55]
     while time.time() - began < secs and not d.out_of_time():
         t = time.time() - began
@@ -554,8 +588,13 @@ def play_table(game, players, secs=75):
         for p, v in views:
             if v and table_act(p, v):
                 turns[p.name] += 1
+        said = " ".join((v or {}).get("text") or "" for _, v in views)
+        waits = re.search(r"Waiting for (\w+)", said)
+        if waits and waits[1] not in names and not waits[1].startswith("Glowfin"):
+            host_act(waits[1], said)
+            host_turns += 1
         time.sleep(0.6)
-    note(f"moves pressed on each phone: {turns}")
+    note(f"moves pressed on each phone: {turns}, on this screen: {host_turns}")
     if not any(turns.values()):
         problem(game, "phones never got a turn", str(turns))
     stop_all_phones()

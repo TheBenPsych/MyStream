@@ -523,6 +523,7 @@ internal fun FourRowGame(
     again: () -> Unit,
     leave: () -> Unit,
 ) {
+    val isTv = rememberIsTv()
     val game = remember { FourRow() }
     val history = remember { ArrayList<FourRow>() }
     var version by remember { mutableIntStateOf(0) }
@@ -566,7 +567,11 @@ internal fun FourRowGame(
             PlayerTag(names[0], colors[0], game.turn == 1 && result == 0)
             PlayerTag(names[1], colors[1], game.turn == 2 && result == 0)
             TableLine(
-                if (glowfinTurn) "Glowfin is thinking…" else "${names[game.turn - 1]}: pick a column and press OK.",
+                when {
+                    glowfinTurn -> "Glowfin is thinking…"
+                    isTv -> "${names[game.turn - 1]}: pick a column and press OK."
+                    else -> "${names[game.turn - 1]}: tap a column."
+                },
                 Color.White,
             )
             TableLine("Back opens the menu.", BenflixColors.Muted)

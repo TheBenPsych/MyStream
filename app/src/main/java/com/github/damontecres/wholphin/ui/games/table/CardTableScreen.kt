@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -86,6 +86,7 @@ private fun CardLobby(
     leave: () -> Unit,
 ) {
     BackHandler { leave() }
+    val isTv = rememberIsTv()
     val seats = vm.lobbySeats(ui)
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.tryRequestFocus() }
@@ -100,7 +101,12 @@ private fun CardLobby(
     ) {
         TableTitle(ui.game.title)
         TableLine("Who's at the table?", Color.White, bold = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
+        // Rows that wrap: a phone is too narrow for every seat or button side by side
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             seats.forEach { s ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -123,7 +129,7 @@ private fun CardLobby(
                     )
                     Text(
                         when (s.kind) {
-                            SeatKind.TV -> "This TV"
+                            SeatKind.TV -> if (isTv) "This TV" else "This screen"
                             SeatKind.PHONE -> "Phone"
                             SeatKind.GLOWFIN -> "Played by Glowfin"
                         },
@@ -141,15 +147,21 @@ private fun CardLobby(
         if (ui.tvPlays &&
             ui.phones.isNotEmpty()
         ) {
-            TableLine("The TV player's cards show on the TV, so everyone can see them.", BenflixColors.Muted)
+            TableLine(
+                if (isTv) "The TV player's cards show on the TV, so everyone can see them." else "Your own cards show on this screen.",
+                BenflixColors.Muted,
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             TableButton("Start", vm::start, primary = true, modifier = Modifier.focusRequester(first))
             if (ui.game.seatsMin < ui.game.seatsMax) {
                 TableButton("Fewer seats", { vm.setSeatCount(ui.seatCount - 1) })
                 TableButton("More seats", { vm.setSeatCount(ui.seatCount + 1) })
             }
-            TableButton(if (ui.tvPlays) "TV plays: On" else "TV plays: Off", { vm.setTvPlays(!ui.tvPlays) })
+            TableButton((if (isTv) "TV plays: " else "I play: ") + if (ui.tvPlays) "On" else "Off", { vm.setTvPlays(!ui.tvPlays) })
             TableButton("Back", leave)
         }
     }
@@ -223,6 +235,8 @@ private fun Felt(
         val tagW = minOf(170.dp, w / 4.5f)
         val tagH = 50.dp
         val cardW = minOf(56.dp, h / 6f)
+        // The middle stays clear of the seats on the left and right
+        val midW = minOf(w * .56f, w - tagW * 2 - 24.dp)
 
         // Seat 0 sits at the bottom, the rest go round clockwise
         fun spot(
@@ -238,7 +252,7 @@ private fun Felt(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.align(Alignment.Center).widthIn(max = w * .56f),
+            modifier = Modifier.align(Alignment.Center).widthIn(max = midW),
         ) {
             if (g.message.isNotBlank()) {
                 Text(
@@ -263,7 +277,7 @@ private fun Felt(
                 }
             }
             if (center.melds.isNotEmpty()) {
-                val per = maxOf(1, ((w * .56f) / (cardW * 1.6f)).toInt())
+                val per = maxOf(1, (midW / (cardW * 1.6f)).toInt())
                 center.melds.chunked(per).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { m ->
@@ -410,10 +424,11 @@ private fun HandPanel(
                         width = cardW,
                         picked = up,
                         cursor = isTv && active && r == 0 && s == i,
+                        dim = t != null && !can,
+                        tight = step < cardW * .55f,
                         modifier =
                             Modifier
                                 .offset(x = step * i, y = if (up) 0.dp else 10.dp)
-                                .alpha(if (t == null || can) 1f else .45f)
                                 .onTap {
                                     row = 0
                                     spot = i

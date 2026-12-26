@@ -48,6 +48,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -403,7 +404,8 @@ internal fun TableButton(
             },
         modifier = modifier,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        // No fillMaxWidth here: a button in a row would take the whole row and push the others off the screen
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (sub != null) Text(sub, fontSize = BenflixType.small, textAlign = TextAlign.Center)
         }
@@ -525,6 +527,7 @@ private fun TableSetup(
     BackHandler { onLeave() }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.tryRequestFocus() }
+    val isTv = rememberIsTv()
     var people by remember { mutableIntStateOf(1) }
     var bots by remember { mutableIntStateOf(1) }
     var level by remember { mutableIntStateOf(2) }
@@ -562,7 +565,14 @@ private fun TableSetup(
                     primary = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TableLine("People take turns with the remote. Glowfin plays its own turns.", BenflixColors.Muted)
+                TableLine(
+                    if (isTv) {
+                        "People take turns with the remote. Glowfin plays its own turns."
+                    } else {
+                        "People take turns on this screen. Glowfin plays its own turns."
+                    },
+                    BenflixColors.Muted,
+                )
             } else {
                 TableButton(
                     "Play Glowfin",
@@ -575,7 +585,7 @@ private fun TableSetup(
                 TableButton(
                     "Two people",
                     { onStart(TableSeats(people = 2, glowfin = 0)) },
-                    sub = "Pass the remote after each move",
+                    sub = if (isTv) "Pass the remote after each move" else "Take turns on this screen",
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
