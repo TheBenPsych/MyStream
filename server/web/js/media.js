@@ -221,18 +221,22 @@ B.doorTop = doorTop;
 // Top 10 rows (Ben 2026-12-07): "trending this week" from Requests (the same list the TV app uses; the browser used
 // to ask for "most popular", which moves slowly), only titles on Glowfin; thumbs-down titles never take a spot
 const liked = (x) => !(x.UserData && x.UserData.Likes === false);
-B.trending = async (type, onlyAnime) => {
-  if (onlyAnime) return B.animeTop();
-  const want = type === "Movie" ? "movie" : "tv";
-  let ids = [];
+// What's trending now (from Seerr) that is on Glowfin: their Jellyfin ids. want = "movie", "tv" or nothing for both
+B.trendingIds = async (want) => {
+  const ids = [];
   try {
     const pages = await B.cached("trend-week", 1800000, () => Promise.all([1, 2, 3, 4, 5].map((p) => B.get(`/JellyfinEnhanced/jellyseerr/discover/trending?page=${p}`).then((r) => (B.specialsFix ? B.specialsFix(r) : r)).catch(() => null))));
     pages.forEach((p) => ((p && p.results) || []).forEach((r) => {
-      if (r.mediaType !== want) return;
+      if (want && r.mediaType !== want) return;
       const id = r.mediaInfo && (r.mediaInfo.jellyfinMediaId || r.mediaInfo.jellyfinMediaId4k);
       if (id && !ids.includes(id)) ids.push(id);
     }));
   } catch (e) {}
+  return ids;
+};
+B.trending = async (type, onlyAnime) => {
+  if (onlyAnime) return B.animeTop();
+  const ids = await B.trendingIds(type === "Movie" ? "movie" : "tv");
   const anime = await B.animeIds(type);
   const keep = (x) => !anime.has(x.Id) && liked(x);
   let items = [];
@@ -332,7 +336,7 @@ const topRated = async (libs, type, all) => {
   return notStarted(ids.map((id) => by[id]).filter(Boolean));
 };
 // A title's place in the day's mix hangs on the title alone, so one you watch leaves and the rest stay where they are
-const mixOf = (id, day) => { let h = (day * 2654435761) | 0; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h ^ (h >>> 13); };
+const mixOf = B.mixOf = (id, day) => { let h = (day * 2654435761) | 0; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h ^ (h >>> 13); };
 // "Because you watched": like the last one of this kind watched, kept to [keep]
 const becauseRow = async (type, keep) => {
   const u = B.uid(), F = B.ROW_FIELDS;
@@ -490,6 +494,7 @@ B.route(/^\/movies$/, async (m, nav) => {
     justreleased: () => fewer ? "" : B.justReleased({ movies: true, keep: (it) => !anime.has(it.Id) }).then((justOut) => B.rowOf("Just released", justOut, (card) => card, ["movies", "released"])),
     because: () => because().then((b) => (b ? B.rowOf(`Because you watched ${b.name}`, b.items, (it) => B.posterCard(it), ["movies", "because", b.id]) : "")),
     loved: () => Promise.all([because(), loved()]).then(([b, l]) => (l && !(b && b.name === l.name) ? B.rowOf(`Because you loved ${l.name}`, l.items, (it) => B.posterCard(it), ["movies", "loved", l.id]) : "")),
+    kids: () => fewer ? B.kidsRows("movies").catch(() => "") : "",
     new: () => fromLibs(main.concat(standLibs), "Movie", "DateCreated").then((l) => l.sort(newestFirst("DateCreated")))
       .then((fresh) => B.row("Recently added", fresh.slice(0, 20).map((it) => B.posterCard(it, { markNew: true })), { seeAll: "#/grid/movies?anime=hide&title=All%20movies" })),
     toprated: () => fewer ? "" : topRated(main, "Movie")
@@ -539,6 +544,7 @@ B.route(/^\/shows$/, async (m, nav) => {
     justreleased: () => fewer ? "" : B.justReleased({ shows: true, keep: (it) => !anime.has(it.Id) }).then((released) => B.rowOf("Just released", released, (card) => card, ["shows", "released"])),
     because: () => because().then((b) => (b ? B.rowOf(`Because you watched ${b.name}`, b.items, (it) => B.posterCard(it), ["shows", "because", b.id]) : "")),
     loved: () => Promise.all([because(), loved()]).then(([b, l]) => (l && !(b && b.name === l.name) ? B.rowOf(`Because you loved ${l.name}`, l.items, (it) => B.posterCard(it), ["shows", "loved", l.id]) : "")),
+    kids: () => fewer ? B.kidsRows("shows").catch(() => "") : "",
     new: () => fromLibs(main, "Series", "DateCreated").then((l) => l.sort(newestFirst("DateCreated")))
       .then((fresh) => B.row("Recently added", fresh.slice(0, 20).map((it) => B.posterCard(it, { markNew: true })), { seeAll: "#/grid/shows?anime=hide&sort=newshow&title=All%20shows" })),
     toprated: () => fewer ? "" : topRated(main, "Series")
@@ -595,6 +601,7 @@ B.route(/^\/anime$/, async (m, nav) => {
 // ---------- See all: a row's whole list (better rows, Ben 2026-12-26) ----------
 // The same lists the app's See all opens (DoorViewModel.fullRow). Every answer is titles, or cards that are ready.
 const rowList = async (place, key, about) => {
+  if (B.me.kids) { const kids = await B.kidsRowAll(place, key); if (kids) return kids; }
   const u = B.uid(), F = B.ROW_FIELDS, home = place === "home", onAnime = place === "anime";
   const [movieLibs, showLibs, movieIds, showIds] = await Promise.all([B.libs("movies"), B.libs("shows"), B.animeIds("Movie"), B.animeIds("Series")]);
   const isAnime = (id) => movieIds.has(id) || showIds.has(id);

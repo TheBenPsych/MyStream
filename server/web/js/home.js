@@ -120,7 +120,7 @@
   // rows = { key: () => its html or a promise of it }, asked for only when the row is on.
   B.chosenRows = async (page, fixed, rows) => {
     if (!B.me.kids) await B.rowsReady();
-    const keys = B.me.kids ? PAGES[page].rows.map(([key]) => key) : choices(page).filter((x) => x.on).map((x) => x.key);
+    const keys = B.me.kids ? ["holiday", "kids", "new"] : choices(page).filter((x) => x.on).map((x) => x.key);
     return fixed.concat(keys.filter((k) => rows[k]).map((k) => rows[k]()));
   };
 

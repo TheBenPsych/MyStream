@@ -290,7 +290,7 @@ B.route(/^\/home(?:\?v=(\w+))?$/, async (m, nav) => {
   B.loadFamilyRow(nav, true);
 });
 
-// Kids: Picked for you (Ben's picks), then one Keep watching row with names under the pictures
+// Kids: Picked for you (Ben's picks), Keep watching, then the Kids rows
 B.loadFamilyRow = async (nav, kids) => {
   const u = B.uid(), F = B.ROW_FIELDS;
   const get = (path) => B.get(path + (path.includes("?") ? "&" : "?") + "EnableTotalRecordCount=false").then((r) => B.keep(r.Items || [])).catch(() => []);
@@ -315,8 +315,12 @@ B.loadFamilyRow = async (nav, kids) => {
   if (box) {
     box.innerHTML = (picks.length ? B.row("Picked for you", picks.map((it) => B.posterCard(it))) : "") + (list.length
       ? B.row("Keep watching", list.map(card))
-      : `<section class="rowx"><h3>Keep watching</h3><p class="sub">Nothing started yet. Pick Movies or Shows to find something fun!</p></section>`);
+      : `<section class="rowx"><h3>Keep watching</h3><p class="sub">Nothing started yet. Pick Movies or Shows to find something fun!</p></section>`)
+      + '<div id="kidsRows"></div>';
   }
+  // Watch it again, Top cartoons, Top for kids, Movie sets, Learn something and one row for each age (js/kids.js)
+  const more = kids ? await B.kidsRows("home").catch(() => "") : "";
+  if (B.alive(nav) && $("#kidsRows")) $("#kidsRows").innerHTML = more;
 };
 
 // Home has no news list any more (Ben 2026-11-18). It still gives a corner card for each request of yours

@@ -2,6 +2,8 @@ package com.github.damontecres.wholphin.ui.main
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
 import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
+import com.github.damontecres.wholphin.ui.door.SeeAllTile
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
@@ -51,11 +54,13 @@ import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
+import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 
 /**
  * Glowfin Kids Home (Ben's pick K1, ui-17, 18 Nov 2026). Easy mode and Guest are gone.
  * - Kids: "Hi there! What do you want to watch?" (no names: Kids is shared by every kid on the TV), three big
- *   round buttons (Movies lilac, Shows sky blue, Games mint), then one Keep watching row ("Picked for you" first).
+ *   round buttons (Movies lilac, Shows sky blue, Games mint), then Keep watching ("Picked for you" first) and the Kids
+ *   rows: Watch it again, Top cartoons, Top for kids, Movie sets, Learn something and one row for each age (KidsRows).
  */
 enum class FamilyKind { KIDS, }
 
@@ -76,6 +81,16 @@ data class FamilyCard(
     val item: com.github.damontecres.wholphin.data.model.BaseItem? = null,
 )
 
+/** One of the Kids Home's rows under Keep watching (Ben 2026-12-26) */
+data class FamilyRowData(
+    val title: String,
+    val cards: List<FamilyCard>,
+    /** An age row's ratings, in small boxes beside its name */
+    val ratings: List<String> = emptyList(),
+    /** Where See all goes, when there is more than the row shows */
+    val all: Destination? = null,
+)
+
 /** What the Kids Homes show, for one profile ([key] says whose) */
 data class FamilyHomeData(
     val key: String = "",
@@ -83,6 +98,8 @@ data class FamilyHomeData(
     /** Kids only (Idea Box 25): titles Ben put on the Kids home, shown first as "Picked for you" */
     val picks: List<FamilyCard> = emptyList(),
     val lines: Map<BenflixDoor, String> = emptyMap(),
+    /** Watch it again, Top cartoons, Top for kids, Movie sets, Learn something and the age rows */
+    val rows: List<FamilyRowData> = emptyList(),
     val loaded: Boolean = false,
 )
 
@@ -104,6 +121,7 @@ fun KidsHome(
     firstFocus: FocusRequester,
     onDoor: (BenflixDoor) -> Unit,
     onCard: (FamilyCard) -> Unit,
+    onSeeAll: (Destination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scroll = rememberScrollState()
@@ -174,6 +192,19 @@ fun KidsHome(
                 onCard = onCard,
                 onFocus = { focus.raw = it },
             )
+        }
+        data.rows.forEach { row ->
+            androidx.compose.runtime.key(row.title) {
+                FamilyRow(
+                    title = row.title,
+                    cards = row.cards,
+                    ratings = row.ratings,
+                    posterHeight = if (wide) 150.dp else 140.dp,
+                    onCard = onCard,
+                    onFocus = { focus.raw = it },
+                    onSeeAll = row.all?.let { { onSeeAll(it) } },
+                )
+            }
         }
     }
 }
@@ -283,20 +314,54 @@ private fun FamilyRow(
     empty: String? = null,
     firstFocus: FocusRequester? = null,
     onFocus: (FamilyCard) -> Unit = {},
+    ratings: List<String> = emptyList(),
+    onSeeAll: (() -> Unit)? = null,
 ) {
     val isTv =
         com.github.damontecres.wholphin.ui.touch
             .rememberIsTv()
-    Column {
-        Text(
-            text = title,
-            color = BenflixColors.Text,
-            fontSize = BenflixType.rowName,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
+    // TV: the row's name always comes into view with its covers
+    Column(Modifier.scrollAsOneBlock()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            Text(
+                text = title,
+                color = BenflixColors.Text,
+                fontSize = BenflixType.rowName,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (ratings.isNotEmpty()) Spacer(Modifier.width(6.dp))
+            ratings.forEach {
+                Text(
+                    text = it,
+                    color = BenflixColors.Soft,
+                    fontSize = BenflixType.tag,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier =
+                        Modifier
+                            .padding(start = 6.dp)
+                            .border(1.dp, BenflixColors.Line, BenflixShapes.Small)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
+            // A finger doesn't have to swipe past twenty covers for the rest
+            if (onSeeAll != null && !isTv) {
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "See all",
+                    color = BenflixColors.Soft,
+                    fontSize = BenflixType.small,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.clickable(onClick = onSeeAll).padding(start = 12.dp, end = 4.dp),
+                )
+            }
+        }
         if (cards.isEmpty()) {
             if (empty != null) Text(text = empty, color = BenflixColors.Soft, fontSize = BenflixType.body)
         } else {
@@ -325,6 +390,9 @@ private fun FamilyRow(
                                     },
                                 ),
                     )
+                }
+                if (onSeeAll != null) {
+                    item(key = "all") { SeeAllTile(width = posterHeight * 2f / 3f, onClick = onSeeAll) }
                 }
             }
         }

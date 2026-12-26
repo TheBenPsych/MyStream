@@ -814,12 +814,6 @@ class DoorDataService
                 .take(BEST)
                 .map { it.id }
 
-        /** A title's place in the day's mix: it hangs on the title alone, so one you watch leaves and the rest stay put */
-        private fun mixOf(
-            id: UUID,
-            day: Long,
-        ): Int = java.util.Random(id.mostSignificantBits xor id.leastSignificantBits xor (day * MIX_STEP)).nextInt()
-
         /** The ones you haven't started; too few to be worth a row is no row at all */
         private fun notStarted(items: List<BaseItem>): List<BaseItem> =
             items
@@ -1228,6 +1222,152 @@ class DoorDataService
             )
 
         /**
+         * Kids rows (Ben 2026-12-26): every movie and show Kids may see, with only what sorts them into rows. Pictures
+         * are asked for the covers a row really shows. Kept for a few minutes: Home, Movies and Shows all use it.
+         */
+        private suspend fun kidsTitles(userId: UUID): List<KidsTitle> =
+            kidsLock.withLock {
+                kidsKept?.let { (id, at, list) ->
+                    if (id == userId && System.currentTimeMillis() - at < KEEP_MS) return@withLock list
+                }
+                val list =
+                    items(
+                        GetItemsRequest(
+                            userId = userId,
+                            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                            recursive = true,
+                            imageTypes = listOf(ImageType.PRIMARY),
+                            fields = listOf(ItemFields.CUSTOM_RATING, ItemFields.GENRES, ItemFields.TAGS, ItemFields.PROVIDER_IDS),
+                            enableImages = false,
+                            enableUserData = false,
+                            limit = EVERYTHING_LIMIT,
+                        ),
+                    ).map {
+                        KidsTitle(
+                            id = it.id,
+                            name = it.name.orEmpty(),
+                            show = it.type == BaseItemKind.SERIES,
+                            rating = it.data.customRating?.takeIf { r -> r.isNotBlank() } ?: it.data.officialRating,
+                            score = it.data.communityRating ?: 0f,
+                            genres = it.data.genres.orEmpty(),
+                            tags = it.data.tags.orEmpty(),
+                            set = it.data.providerIds?.get("TmdbCollection"),
+                        )
+                    }
+                if (list.isNotEmpty() && KidsMode.isActive) kidsKept = Triple(userId, System.currentTimeMillis(), list)
+                list
+            }
+
+        private val kidsLock = Mutex()
+        private var kidsKept: Triple<UUID, Long, List<KidsTitle>>? = null
+
+        /** Which titles each Kids row holds, the whole of it. [type] = only movies or only shows (null = both, for Home) */
+        private suspend fun kidsPicked(
+            userId: UUID,
+            keys: Collection<String>,
+            type: BaseItemKind?,
+            anime: Set<UUID>,
+            exclude: Set<UUID>,
+        ): Map<String, List<UUID>> {
+            // (Home's age rows have anime too; Movies and Shows leave it out, as in their other rows)
+            val titles =
+                kidsTitles(userId).filter {
+                    it.id !in exclude && (type == null || (it.show == (type == BaseItemKind.SERIES) && it.id !in anime))
+                }
+            val trending =
+                if (KidsRows.CARTOONS in keys || KidsRows.TOP in keys) {
+                    safe { if (seerrService.active.first()) trending().mapNotNull { it.jellyfinItemId } else emptyList() }
+                } else {
+                    emptyList()
+                }
+            return keys.associateWith {
+                if (it == KidsRows.SETS) kidsSets(userId, titles) else KidsRows.pick(it, titles, trending, anime)
+            }
+        }
+
+        /** The movie sets Kids has at least two movies of, another mix each day */
+        private suspend fun kidsSets(
+            userId: UUID,
+            titles: List<KidsTitle>,
+        ): List<UUID> {
+            val wanted = KidsRows.sets(titles)
+            if (wanted.isEmpty()) return emptyList()
+            val day = LocalDate.now().toEpochDay()
+            return items(
+                GetItemsRequest(
+                    userId = userId,
+                    includeItemTypes = listOf(BaseItemKind.BOX_SET),
+                    recursive = true,
+                    imageTypes = listOf(ImageType.PRIMARY),
+                    fields = listOf(ItemFields.CUSTOM_RATING, ItemFields.PROVIDER_IDS),
+                    enableImages = false,
+                    enableUserData = false,
+                    limit = EVERYTHING_LIMIT,
+                ),
+            ).filter { set -> set.data.providerIds?.let { it["Tmdb"] ?: it["TmdbCollection"] } in wanted }
+                .map { it.id }
+                .distinct()
+                .sortedBy { mixOf(it, day) }
+        }
+
+        /** The Kids rows of a page, ready to show; a row with too few titles isn't one */
+        suspend fun kidsRows(
+            userId: UUID,
+            type: BaseItemKind?,
+            anime: Set<UUID>,
+            exclude: Set<UUID>,
+        ): List<DoorRowData> {
+            val keys = KidsRows.NAMES.keys.filter { it != KidsRows.SETS || type != BaseItemKind.SERIES }
+            val picked = kidsPicked(userId, keys, type, anime, exclude).filterValues { it.size >= ROW_LEAST }
+            // Every cover of every row in one go (a title can be in two rows)
+            val found = byIds(userId, picked.values.flatMap { it.take(ASK) }.distinct()).associateBy { it.id }
+            return picked
+                .map { (key, ids) ->
+                    DoorRowData(
+                        key = key,
+                        title = KidsRows.NAMES.getValue(key),
+                        items = ids.take(ASK).mapNotNull { found[it] },
+                        note = KidsRows.SHOWN_RATINGS[key]?.joinToString(" · "),
+                    ).cut()
+                }.filter { it.items.isNotEmpty() }
+        }
+
+        /** A Kids row's See all */
+        suspend fun kidsRowAll(
+            userId: UUID,
+            key: String,
+            type: BaseItemKind?,
+            anime: Set<UUID>,
+            exclude: Set<UUID>,
+        ): List<BaseItem> = byIds(userId, kidsPicked(userId, listOf(key), type, anime, exclude)[key].orEmpty())
+
+        /** Kids' Watch it again (Ben 2026-12-26): what was already finished, the last one first, whatever its score */
+        suspend fun kidsWatchAgain(
+            userId: UUID,
+            type: BaseItemKind?,
+            anime: Set<UUID>,
+            exclude: Set<UUID>,
+            limit: Int = ASK,
+        ): List<BaseItem> =
+            items(
+                GetItemsRequest(
+                    imageTypeLimit = 1,
+                    userId = userId,
+                    includeItemTypes = type?.let { listOf(it) } ?: listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                    recursive = true,
+                    isPlayed = true,
+                    imageTypes = listOf(ImageType.PRIMARY),
+                    sortBy = listOf(ItemSortBy.DATE_PLAYED),
+                    sortOrder = listOf(SortOrder.DESCENDING),
+                    fields = SlimItemFields,
+                    enableUserData = true,
+                    limit = limit,
+                ),
+            ).filter { it.id !in exclude && (type == null || it.id !in anime) }
+                // (one started again is in Keep watching)
+                .filter { (it.data.userData?.playbackPositionTicks ?: 0L) == 0L }
+
+        /**
          * Ben 2026-12-02: every movie on Tower that fits [holiday] (see [Holiday]). Only movies (Ben 2026-12-26), never
          * a show or a show's holiday episode. Fitting titles come first in a mix that stays the same all day (so
          * posters don't swap under you), unwatched ones first, then genre picks for Halloween and Valentine's.
@@ -1392,7 +1532,6 @@ class DoorDataService
 
             /** Top rated you haven't seen is picked from this many of the best */
             private const val BEST = 150
-            private const val MIX_STEP = 1_000_003L
 
             /** Fewer titles than this don't make a row */
             private const val ROW_LEAST = 3
