@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.util.FastScroll
+import com.github.damontecres.wholphin.util.launch
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /**
  * Glowfin's base look (Ben's "Still Water" pick, Nov 2026): one deep night-blue background, the logo's

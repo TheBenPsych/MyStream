@@ -68,7 +68,8 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
-import kotlinx.coroutines.launch
+import com.github.damontecres.wholphin.util.launch
+import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.extensions.ticks
@@ -547,7 +548,7 @@ fun SongRow(
             androidx.compose.animation.core
                 .Animatable(0f)
         }
-    val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+    val swipeScope = rememberCoroutineScope()
     val swipeAt = with(LocalDensity.current) { 88.dp.toPx() }
     // Music redesign 3: on phones every song can be swiped right to go on the queue (TV: More > Add to Up next)
     val context = androidx.compose.ui.platform.LocalContext.current

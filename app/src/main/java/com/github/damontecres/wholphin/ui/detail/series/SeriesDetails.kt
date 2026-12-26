@@ -32,9 +32,10 @@ import com.github.damontecres.wholphin.ui.data.ItemDetailsDialogInfo
 import com.github.damontecres.wholphin.ui.detail.PlaylistDialog
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.util.DataLoadingState
-import kotlinx.coroutines.launch
+import com.github.damontecres.wholphin.util.launch
+import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.serializer.toUUID
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import java.util.UUID
 
 @Composable
@@ -72,7 +73,7 @@ fun SeriesDetails(
     var showFixMatch by remember { mutableStateOf(false) }
     var showPlaylistDialog by remember { mutableStateOf<Optional<UUID>>(Optional.absent()) }
     val story: StoryViewModel = hiltViewModel(key = "story-${destination.itemId}")
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     var firstAsk by remember { mutableStateOf<Triple<BaseItem, Boolean, org.jellyfin.sdk.model.api.BaseItemDto>?>(null) }
 
     val contextActions =
@@ -97,10 +98,7 @@ fun SeriesDetails(
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
                 onDeleteItem = viewModel::deleteItem,
                 onChooseVersion = { item, source ->
-                    viewModel.savePlayVersion(
-                        item,
-                        source.id!!.toUUID(),
-                    )
+                    source.id?.toUUIDOrNull()?.let { viewModel.savePlayVersion(item, it) }
                 },
                 onChooseTracks = { result ->
                     viewModel.saveTrackSelection(

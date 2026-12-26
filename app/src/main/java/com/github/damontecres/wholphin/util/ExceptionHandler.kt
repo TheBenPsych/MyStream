@@ -29,6 +29,7 @@ class ExceptionHandler(
             return
         }
         Timber.e(exception, "Exception in coroutine")
+        HiddenFaults.tell(exception)
 
         if (autoToast) {
             // Benflix: post the message to the main thread instead of waiting for it. Waiting

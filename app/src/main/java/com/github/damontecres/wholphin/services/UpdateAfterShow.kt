@@ -1,10 +1,10 @@
 package com.github.damontecres.wholphin.services
 
 import com.github.damontecres.wholphin.ui.nav.Destination
+import com.github.damontecres.wholphin.util.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Glowfin Help and updates (S1): "After this show" waits until the player closes, then opens Help and

@@ -14,11 +14,11 @@ import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.services.BenflixTower
 import com.github.damontecres.wholphin.services.DriveHealth
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.Locale
 import javax.inject.Inject
