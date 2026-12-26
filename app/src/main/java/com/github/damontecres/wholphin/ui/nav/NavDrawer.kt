@@ -698,7 +698,7 @@ fun NavDrawer(
     val railDoors =
         remember(kids) {
             when {
-                // Glowfin K1 (ui-17): Kids gets Home, Movies, Shows and Games only
+                // Glowfin K1 (ui-17): Kids gets Home, Movies and Shows only
                 kids -> com.github.damontecres.wholphin.ui.main.KidsDoors
 
                 // Anime isn't in this list: it has its own spot just under Shows (showAnime)

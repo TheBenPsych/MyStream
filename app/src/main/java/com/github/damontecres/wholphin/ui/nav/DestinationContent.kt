@@ -67,6 +67,11 @@ fun DestinationContent(
     if (destination.fullScreen) {
         LaunchedEffect(Unit) { onClearBackdrop.invoke() }
     }
+    // No games on Kids (Ben 2026-12-26): nothing there leads to one, and this keeps it so by any route
+    if (com.github.damontecres.wholphin.services.KidsMode.isActive && destination.isGame()) {
+        LaunchedEffect(Unit) { onClearBackdrop.invoke() }
+        return
+    }
     when (destination) {
         is Destination.Home -> {
             // Benflix redesign: Home is the four doors

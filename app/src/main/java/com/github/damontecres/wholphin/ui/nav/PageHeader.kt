@@ -165,12 +165,7 @@ fun BenflixPageHeader(
                 ),
         ) {
             when (start) {
-                is HeaderStart.Empty -> {}
-
-                is HeaderStart.None -> {
-                    com.github.damontecres.wholphin.ui.main
-                        .ProfileBadge(scale = scale)
-                }
+                is HeaderStart.Empty, is HeaderStart.None -> {}
 
                 is HeaderStart.Title -> {
                     Text(
@@ -182,8 +177,6 @@ fun BenflixPageHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    com.github.damontecres.wholphin.ui.main
-                        .ProfileBadge(scale = scale)
                 }
 
                 is HeaderStart.Back -> {
@@ -212,6 +205,9 @@ fun BenflixPageHeader(
             // Benflix Books: while an audiobook plays, a lime pill (OK opens the player)
             com.github.damontecres.wholphin.ui.books
                 .AudiobookPill(scale = scale, modifier = down)
+            // The Kids badge sits beside the clock (Ben 2026-12-26: on the left it was in the way of the page)
+            com.github.damontecres.wholphin.ui.main
+                .ProfileBadge(scale = scale)
             if (showClock) BigClock(scale = scale)
         }
     }
@@ -306,7 +302,10 @@ fun BenflixPhonePageHeader(
 ) {
     val start = headerStart(destination, stack)
     if (start is HeaderStart.None) {
-        Row(modifier.padding(start = 16.dp, top = 8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.End,
+            modifier = modifier.fillMaxWidth().padding(end = 16.dp, top = 8.dp),
+        ) {
             com.github.damontecres.wholphin.ui.main
                 .ProfileBadge(scale = 0.9f)
         }
@@ -350,12 +349,10 @@ fun BenflixPhonePageHeader(
                             BenflixIconImage(BenflixIcon.DOWN, color = start.color, size = 20.dp, contentDescription = null)
                         }
                     }
+                    Spacer(Modifier.weight(1f))
                     com.github.damontecres.wholphin.ui.main
                         .ProfileBadge(scale = 0.9f)
-                    if (onSearch != null) {
-                        Spacer(Modifier.weight(1f))
-                        PhoneSearchButton(onSearch)
-                    }
+                    if (onSearch != null) PhoneSearchButton(onSearch)
                 }
 
                 is HeaderStart.Back -> {

@@ -5,7 +5,6 @@ import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.KidsMode
-import com.github.damontecres.wholphin.services.LatestNextUpService
 import com.github.damontecres.wholphin.services.NextEpisode
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.services.SharedAnimeScores
@@ -66,7 +65,6 @@ class DoorDataService
     constructor(
         private val api: ApiClient,
         private val seerrService: SeerrService,
-        private val latestNextUpService: LatestNextUpService,
         private val towerAnime: SharedAnimeScores,
         private val tower: com.github.damontecres.wholphin.services.GameLibraryClient,
     ) {
@@ -104,57 +102,6 @@ class DoorDataService
                         ),
                     ).content.items
                     .map { BaseItem(it) }
-            }
-
-        /**
-         * Shows: half-watched episodes and the next episode of shows being watched, most recent first,
-         * one per show. Each card shows the show's poster; the top area names the episode.
-         */
-        suspend fun keepWatchingEpisodes(userId: UUID): List<BaseItem> =
-            safe {
-                coroutineScope {
-                    val resume =
-                        async {
-                            api.itemsApi
-                                .getResumeItems(
-                                    GetResumeItemsRequest(
-                                        imageTypeLimit = 1,
-                                        userId = userId,
-                                        fields = SlimItemFields,
-                                        limit = ROW,
-                                        mediaTypes = listOf(MediaType.VIDEO),
-                                        includeItemTypes = listOf(BaseItemKind.EPISODE),
-                                        enableTotalRecordCount = false,
-                                    ),
-                                ).content.items
-                                // Benflix: an episode already marked watched isn't "in progress" any more
-                                .let { NextEpisode.keepResume(api, it, userId) }
-                                .map { BaseItem(it, true) }
-                        }
-                    val next =
-                        async {
-                            api.tvShowsApi
-                                .getNextUp(
-                                    GetNextUpRequest(
-                                        imageTypeLimit = 1,
-                                        userId = userId,
-                                        fields = SlimItemFields,
-                                        limit = ROW,
-                                        enableResumable = false,
-                                        enableUserData = true,
-                                        enableRewatching = true,
-                                        nextUpDateCutoff = LocalDateTime.now().minusDays(NEXT_UP_DAYS),
-                                        enableTotalRecordCount = false,
-                                    ),
-                                ).content.items
-                                .let { NextEpisode.fixNextUp(api, it, userId, SlimItemFields) }
-                                .map { BaseItem(it, true) }
-                        }
-                    latestNextUpService
-                        .buildCombined(resume.await(), next.await())
-                        .distinctBy { it.data.seriesId ?: it.id }
-                        .take(ROW)
-                }
             }
 
         /**
@@ -1327,7 +1274,6 @@ class DoorDataService
                         key = key,
                         title = KidsRows.NAMES.getValue(key),
                         items = ids.take(ASK).mapNotNull { found[it] },
-                        note = KidsRows.SHOWN_RATINGS[key]?.joinToString(" · "),
                     ).cut()
                 }.filter { it.items.isNotEmpty() }
         }

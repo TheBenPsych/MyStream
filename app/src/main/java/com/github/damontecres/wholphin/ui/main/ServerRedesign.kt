@@ -164,7 +164,6 @@ enum class ServerTool(
     VERSIONS(ServerSection.TOOLS, ServerToolGroup.PEOPLE, "Glowfin versions", "Who needs to update", BenflixIcon.PHONE),
     MESSAGES(ServerSection.TOOLS, ServerToolGroup.PEOPLE, "Pop-up messages", "Send a note to someone's screen", BenflixIcon.BELL),
     KIDS_RATINGS(ServerSection.TOOLS, ServerToolGroup.PEOPLE, "Kids ratings", "Kids titles with no rating", BenflixIcon.LOCK),
-    KIDS_GAMES(ServerSection.TOOLS, ServerToolGroup.PEOPLE, "Kids games", "Which games Kids can play", BenflixIcon.PAD),
     SETUP(ServerSection.TOOLS, ServerToolGroup.TOWER, "Setup command", "Tower's setup and updates", BenflixIcon.SERVER),
     APPS(ServerSection.TOOLS, ServerToolGroup.TOWER, "Your apps", "Sonarr, Radarr and the rest", BenflixIcon.LIST),
     CHORES(

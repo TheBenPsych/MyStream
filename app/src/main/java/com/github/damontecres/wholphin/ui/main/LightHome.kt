@@ -74,6 +74,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BenflixWeight
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.LocalClock
@@ -363,8 +364,8 @@ private fun HomeWords(
         name = item.title.orEmpty(),
         facts = remember(item) { doorFacts(item) },
         story = item.data.overview,
-        // (the scores are looked up, so they come with the picture, once you stop; nothing after them moves)
-        scores = { if ((rested.value ?: first)?.id == item.id) DoorScoreIcons(item = item) },
+        // (the scores are looked up, so they come with the picture, once you stop; nothing after them moves. Kids has none)
+        scores = { if (!KidsLook.on && (rested.value ?: first)?.id == item.id) DoorScoreIcons(item = item) },
         note = { HomeNote(item, notes(item)) },
         modifier = modifier,
     )

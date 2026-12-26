@@ -106,8 +106,8 @@ object QuickJoin {
         when (what) {
             WAITING -> {
                 val kidsOk = args[ARG_KIDS] == "1"
-                // F2: Kids profiles never see grown-up games
-                if (KidsMode.isActive && !kidsOk) return true
+                // No games on Kids (Ben 2026-12-26), so no invites to one either
+                if (KidsMode.isActive) return true
                 if (dismissedSession == session) return true
                 _invite.value =
                     QuickJoinInvite(
