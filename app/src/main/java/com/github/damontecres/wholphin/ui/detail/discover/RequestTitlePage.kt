@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,6 +39,7 @@ import com.github.damontecres.wholphin.ui.discover.WishListViewModel
 import com.github.damontecres.wholphin.ui.discover.rememberCanRequestFor
 import com.github.damontecres.wholphin.ui.discover.rememberRequestFor
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlin.math.roundToInt
 

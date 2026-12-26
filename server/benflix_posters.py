@@ -760,9 +760,12 @@ def _nightly():
         if not (3 <= now.tm_hour < 5) or done_day == now.tm_yday:
             continue
         done_day = now.tm_yday
-        if _admin()[0]:
-            fill_missing()
-            _measure()
+        try:
+            if _admin()[0]:
+                fill_missing()
+                _measure()
+        except Exception as e:  # noqa: BLE001 - tomorrow night still runs
+            _quiet.noted("posters:_nightly", e)
 
 
 def admin_route(method, path, query, read_json):

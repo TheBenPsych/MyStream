@@ -1,9 +1,9 @@
 package com.github.damontecres.wholphin.ui.main
 
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import com.github.damontecres.wholphin.services.Release
+import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.Version
 import org.jellyfin.sdk.model.api.DeviceInfoDto
 import java.util.UUID

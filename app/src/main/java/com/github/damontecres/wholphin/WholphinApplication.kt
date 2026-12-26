@@ -84,6 +84,12 @@ class WholphinApplication :
     }
 
     override fun onCreate() {
+        // Glowfin (stability, 2026-12-26): a crash report is written by a small second copy of the app. It needs none of
+        // this, and starting it all again slowed a TV that was already struggling.
+        if (ACRA.isACRASenderServiceProcess()) {
+            super.onCreate()
+            return
+        }
         // Benflix: crashing on every open fixes itself (clears saved screen copies, keeps sign-ins)
         com.github.damontecres.wholphin.util.CrashLoopGuard
             .onStart(this)
@@ -142,14 +148,8 @@ class WholphinApplication :
         // Benflix: create the app-wide screen values here, on the main thread, before any screen
         // draws. If one was first created on a background thread while a screen was mid-draw,
         // Compose crashed with "Reading a state that was created after the snapshot was taken".
-        com.github.damontecres.wholphin.ui.setup.AvatarChoices
-            .init(this)
-        com.github.damontecres.wholphin.ui.theme.ProfileColours
-            .init(this)
-        com.github.damontecres.wholphin.ui.components.BenflixPopups.waiting.size
-        com.github.damontecres.wholphin.ui.downloads.OfflineScreenState.showing.value
-        com.github.damontecres.wholphin.ui.nav.TopBarInset.heightPx
-        com.github.damontecres.wholphin.ui.playback.PhonePip.active
+        com.github.damontecres.wholphin.util.SharedState
+            .prepare(this)
     }
 
     @Inject

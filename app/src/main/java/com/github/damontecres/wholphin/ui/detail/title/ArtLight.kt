@@ -57,6 +57,9 @@ internal fun rememberImageLight(url: String?): Float? {
                 } catch (ex: Exception) {
                     Timber.d(ex, "Picture light")
                     null
+                } catch (ex: OutOfMemoryError) {
+                    Timber.w(ex, "Picture light")
+                    null
                 }
             }
         if (value != null) {

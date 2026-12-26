@@ -54,6 +54,7 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.touch.Dialog
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
 
 private const val ERROR_AUTO_DISMISS_DELAY_MS = 3000L
@@ -308,7 +309,7 @@ private fun VoiceSearchOverlay(
 
     val statusFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        statusFocusRequester.requestFocus()
+        statusFocusRequester.tryRequestFocus()
     }
 
     Dialog(

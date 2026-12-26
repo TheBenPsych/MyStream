@@ -94,6 +94,9 @@ object ScreenSnap {
             } catch (ex: Exception) {
                 Timber.w(ex, "Couldn't take a picture of the screen")
                 null
+            } catch (ex: OutOfMemoryError) {
+                Timber.w(ex, "No memory left for a picture of the screen")
+                null
             } ?: return
         kotlinx.coroutines.CoroutineScope(WholphinDispatchers.IO).launch {
             runCatching { shrink(bitmap) }.getOrNull()?.let { pic ->
@@ -142,6 +145,9 @@ object ScreenSnap {
             throw ex
         } catch (ex: Exception) {
             Timber.w(ex, "Couldn't take a picture of the screen")
+            null
+        } catch (ex: OutOfMemoryError) {
+            Timber.w(ex, "No memory left for a picture of the screen")
             null
         }
 
