@@ -125,7 +125,11 @@ def update():
 
 def _loop():
     while True:
-        update()
+        try:
+            update()
+        except Exception as e:  # noqa: BLE001 - a download cut off halfway once would have ended these checks for good
+            with _lock:
+                _status.update(checked=int(time.time()), problem=f"Couldn't get the newest web version from GitHub: {e!r}. Tower tries again every hour.")
         time.sleep(CHECK_EVERY)
 
 

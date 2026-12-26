@@ -340,9 +340,17 @@ def playtest_again(item_id):
     return {"message": "Checking it again. Give it a minute."}
 
 
+def _safe_playtest(*args):
+    """One bad file or a Jellyfin restart must not end every later night"""
+    try:
+        playtest(*args)
+    except Exception as e:  # noqa: BLE001
+        log(f"play test stopped: {e!r}")
+
+
 def _nightly():
     time.sleep(600)
-    playtest(25, "start-up")
+    _safe_playtest(25, "start-up")
     done_day = None
     while True:
         time.sleep(600)
@@ -350,7 +358,7 @@ def _nightly():
         if not (1 <= now.tm_hour < 3) or done_day == now.tm_yday:
             continue
         done_day = now.tm_yday
-        playtest()
+        _safe_playtest()
         if now.tm_wday == 6:  # Sunday: have the report card ready for the morning
             try:
                 report(fresh=True)
