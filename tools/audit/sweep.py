@@ -97,41 +97,37 @@ def relaunch():
         d.sign_in()
 
 
+# Opened through the side menu (TV) or the bottom bar and More (phone)
+PLACES = {"Movies", "Shows", "Live TV", "Games", "Music", "Books", "Search", "Settings"}
+
+
 def home():
+    """Home through the menu, like a person (Home has no greeting to look for since the redesign)"""
     ok, _ = in_app()
     if not ok:
         relaunch()
-    for _ in range(7):
-        root = d.dump()
-        if d.find(root, d.HOME_GREETING_RE) is not None:
-            return True
-        if d.find(root, r"Who's watching") is not None:
-            d.sign_in()
-            continue
-        d.key("BACK", wait=1.2)
+    if d.open_place("Home"):
+        return True
     relaunch()
-    return d.find(d.dump(), d.HOME_GREETING_RE) is not None
+    return d.open_place("Home")
 
 
 def open_profile_menu():
     if MODE == "tv":
-        d.key("DPAD_UP", 3, wait=0.5)
-        # the profile picture is the right-most thing on the top bar
-        d.key("DPAD_RIGHT", 6, wait=0.4)
-        d.key("DPAD_CENTER", wait=1.5)
-    else:
-        n = d.find(d.dump(), r"^Search$")
-        if n is None:
-            return False
-        a, b, c, e = d.bounds(n)
-        d.sh(f"input tap {c + 60} {(b + e) // 2}")
-        time.sleep(1.5)
-    return True
+        return d.tv_open_profile()
+    return d.press(r"^More$", timeout=6) and d.press(r"^Your page", timeout=6)
 
 
 def go(path):
-    """Opens a screen from Home. path is a list of labels to press in turn ('@me' = the profile picture)"""
-    if not home():
+    """Opens a screen. path is a list of labels to press in turn ('@me' = the profile picture)"""
+    ok, _ = in_app()
+    if not ok:
+        relaunch()
+    if path and path[0] in PLACES:
+        if not d.open_place(path[0]):
+            return False
+        path = path[1:]
+    elif not home():
         return False
     for step in path:
         if step == "@me":
@@ -375,7 +371,7 @@ def main():
         ("Books", ["Books"], 1),
         ("Search", ["Search"], 1),
         ("Profile menu", ["@me"], 1),
-        ("Settings", ["@me", "Settings"], 1),
+        ("Settings", ["Settings"], 1),
     ]
     seen_screens = {q[0] for q in queue}
     sweep = sweep_tv if MODE == "tv" else sweep_phone
