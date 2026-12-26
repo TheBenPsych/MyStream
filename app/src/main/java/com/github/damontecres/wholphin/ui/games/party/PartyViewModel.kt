@@ -6,9 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.ui.games.ember.EmberLinkHost
 import com.github.damontecres.wholphin.ui.games.ember.Joined
 import com.github.damontecres.wholphin.ui.games.ember.PhoneAction
+import com.github.damontecres.wholphin.ui.games.ember.PhonePerson
 import com.github.damontecres.wholphin.ui.games.ember.PhoneView
 import com.github.damontecres.wholphin.ui.games.puzzles.PuzzlePool
 import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleTitle
+import com.github.damontecres.wholphin.ui.setup.PictureGroup
+import com.github.damontecres.wholphin.ui.setup.ProfilePicture
 import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -86,6 +89,10 @@ data class PartyPlayer(
     val score: Int = 0,
     /** Their phone left part way through a game: nobody waits for them, and they keep their points */
     val away: Boolean = false,
+    /** Which of the eight colours of light is theirs, the same from joining to the end */
+    val seat: Int = 0,
+    /** Their picture ([com.github.damontecres.wholphin.ui.setup.ProfilePicture.number]), different for everyone */
+    val picture: Int = 0,
 )
 
 /** One fake (or the real) plot in "Fake plot" */
@@ -108,9 +115,21 @@ data class PartyUi(
     val choices: List<String> = emptyList(),
     /** When the current question ends (System.currentTimeMillis()) */
     val endsAt: Long = 0,
+    /** How long the current question lasts in all, for the line that shows the time left */
+    val lasts: Long = 0,
     /** Players who answered this question */
     val answered: Set<String> = emptySet(),
     val reveal: String = "",
+    /** The answer: what everyone got this round (player id to points) */
+    val gained: Map<String, Int> = emptyMap(),
+    /** The answer: what everyone picked (player id to the number of the choice or plot) */
+    val picks: Map<String, Int> = emptyMap(),
+    /** The answer: the choice or plot that was right (or voted funniest); -1 = none */
+    val right: Int = -1,
+    /** Closest wins: everyone's number, the real one, and how the real one is written */
+    val guesses: Map<String, Double> = emptyMap(),
+    val truth: Double? = null,
+    val truthWords: String = "",
     val plots: List<PartyPlot> = emptyList(),
     /** Draw the movie: who is drawing, and the lines so far (each "x,y x,y …" out of 1000) */
     val drawer: String? = null,
@@ -170,7 +189,17 @@ class PartyViewModel
                             if (u.players.any { it.id == j.id }) {
                                 u.copy(players = u.players.map { if (it.id == j.id) it.copy(away = false) else it })
                             } else {
-                                u.copy(players = u.players + PartyPlayer(j.id, freeName(j.name, u.players.map { it.name })))
+                                val name = freeName(j.name, u.players.map { it.name })
+                                u.copy(
+                                    players =
+                                        u.players +
+                                            PartyPlayer(
+                                                id = j.id,
+                                                name = name,
+                                                seat = freeSeat(u.players.map { it.seat }),
+                                                picture = freePicture(name, u.players.map { it.picture }),
+                                            ),
+                                )
                             }
                         }
                         push()
@@ -318,6 +347,7 @@ class PartyViewModel
                         wide = q.wide,
                         choices = q.choices,
                         endsAt = startedAt + QUESTION_MS,
+                        lasts = QUESTION_MS,
                         answered = emptySet(),
                         title = q.title,
                     )
@@ -336,11 +366,20 @@ class PartyViewModel
                             }
                         }.toMap()
                 award(gained)
-                showReveal("It's ${q.choices[q.answer]}!", gained)
+                showReveal("It's ${q.choices[q.answer]}", gained, right = q.answer, picks = choicePicks())
             }
         }
 
         // ---------- Closest wins ----------
+
+        private data class NumberQuestion(
+            val prompt: String,
+            val value: Double,
+            /** The number as it is written under the line */
+            val shown: String,
+            /** The answer as a sentence */
+            val said: String,
+        )
 
         private suspend fun runClosest() {
             val rounds = 8
@@ -348,20 +387,36 @@ class PartyViewModel
                 val t = titles.shuffled().firstOrNull { it.year != null } ?: return
                 val options =
                     listOfNotNull(
-                        t.year?.let { Triple("What year did ${t.name} come out?", it.toDouble(), "$it") },
+                        t.year?.let {
+                            NumberQuestion("What year did ${t.name} come out?", it.toDouble(), "$it", "${t.name} came out in $it")
+                        },
                         t.runtimeMin?.takeIf { !t.isSeries }?.let {
-                            Triple(
+                            NumberQuestion(
                                 "How long is ${t.name}, in minutes?",
                                 it.toDouble(),
                                 "$it minutes",
+                                "${t.name} is $it minutes long",
                             )
                         },
                         t.rating.takeIf { it > 0 }?.let {
-                            Triple("What's the IMDb score of ${t.name}? (like 7.4)", it / 10.0, "${it / 10}.${it % 10}")
+                            val score = "${it / 10}.${it % 10}"
+                            NumberQuestion(
+                                "What's the IMDb score of ${t.name}? (like 7.4)",
+                                it / 10.0,
+                                score,
+                                "${t.name} has $score on IMDb",
+                            )
                         },
-                        t.episodes?.let { Triple("How many episodes of ${t.name} are on Tower?", it.toDouble(), "$it episodes") },
+                        t.episodes?.let {
+                            NumberQuestion(
+                                "How many episodes of ${t.name} are on Tower?",
+                                it.toDouble(),
+                                "$it episodes",
+                                "${t.name} has $it episodes on Tower",
+                            )
+                        },
                     )
-                val (prompt, value, shown) = options.random()
+                val (prompt, value, shown, said) = options.random()
                 answers.clear()
                 answerTimes.clear()
                 answerNumber = value
@@ -376,6 +431,7 @@ class PartyViewModel
                         wide = false,
                         choices = emptyList(),
                         endsAt = startedAt + CLOSEST_MS,
+                        lasts = CLOSEST_MS,
                         answered = emptySet(),
                         title = t,
                     )
@@ -398,11 +454,8 @@ class PartyViewModel
                     }
                 }
                 award(gained)
-                val list =
-                    guesses.joinToString("   ") { (id, g) ->
-                        "${name(id)}: ${if (g % 1.0 == 0.0) g.toInt().toString() else g.toString()}"
-                    }
-                showReveal("It's $shown!" + if (list.isNotBlank()) "\n$list" else "", gained)
+                _ui.update { it.copy(guesses = guesses.toMap(), truth = value, truthWords = shown) }
+                showReveal(said, gained)
             }
         }
 
@@ -425,6 +478,7 @@ class PartyViewModel
                         wide = false,
                         choices = emptyList(),
                         endsAt = System.currentTimeMillis() + WRITE_MS,
+                        lasts = WRITE_MS,
                         answered = emptySet(),
                         plots = emptyList(),
                         title = t,
@@ -442,6 +496,7 @@ class PartyViewModel
                         prompt = "Which is the REAL plot of ${t.label}?",
                         plots = plots,
                         endsAt = System.currentTimeMillis() + VOTE_MS,
+                        lasts = VOTE_MS,
                         answered = emptySet(),
                     )
                 }
@@ -463,8 +518,10 @@ class PartyViewModel
                         if (n > 0) "${name(p.by!!)} fooled $n" else null
                     }
                 showReveal(
-                    "The real plot was number ${realIndex + 1}." + if (fooled.isNotEmpty()) "\n" + fooled.joinToString(" · ") else "",
+                    "Number ${realIndex + 1} is the real plot" + if (fooled.isNotEmpty()) "\n" + fooled.joinToString(" · ") else "",
                     gained,
+                    right = realIndex,
+                    picks = votes.toMap(),
                 )
             }
         }
@@ -506,6 +563,7 @@ class PartyViewModel
                         wide = true,
                         choices = emptyList(),
                         endsAt = System.currentTimeMillis() + CAPTION_MS,
+                        lasts = CAPTION_MS,
                         answered = emptySet(),
                         plots = emptyList(),
                         title = t,
@@ -516,7 +574,7 @@ class PartyViewModel
                 val captions = answers.map { (id, text) -> PartyPlot(text.trim().take(160), id) }.shuffled()
                 if (captions.size < 2) {
                     showReveal(
-                        if (captions.isEmpty()) "No captions this time!" else "Only one caption: \"${captions[0].text}\"",
+                        if (captions.isEmpty()) "No captions this time" else "Only one caption: “${captions[0].text}”",
                         emptyMap(),
                     )
                     return@repeat
@@ -529,6 +587,7 @@ class PartyViewModel
                         prompt = "Which caption is the funniest?",
                         plots = captions,
                         endsAt = System.currentTimeMillis() + VOTE_MS,
+                        lasts = VOTE_MS,
                         answered = emptySet(),
                     )
                 }
@@ -544,10 +603,11 @@ class PartyViewModel
                         .maxByOrNull { it.value }
                 showReveal(
                     top?.let { (i, n) ->
-                        "Funniest: ${name(captions[i].by ?: "")}, with $n ${if (n == 1) "vote" else "votes"}\n\"${captions[i].text}\""
-                    }
-                        ?: "Nobody voted!",
+                        "${name(captions[i].by ?: "")} is the funniest, with $n ${if (n == 1) "vote" else "votes"}"
+                    } ?: "Nobody voted",
                     gained,
+                    right = top?.key ?: -1,
+                    picks = votes.toMap(),
                 )
             }
         }
@@ -585,6 +645,7 @@ class PartyViewModel
                         image = null,
                         choices = choices,
                         endsAt = startedAt + DRAW_MS,
+                        lasts = DRAW_MS,
                         answered = emptySet(),
                         drawer = drawer,
                         lines = emptyList(),
@@ -602,7 +663,7 @@ class PartyViewModel
                 right.forEachIndexed { i, id -> gained[id] = (1000 - i * 150).coerceAtLeast(300) }
                 if (right.isNotEmpty()) gained[drawer] = right.size * 300
                 award(gained)
-                showReveal("It was ${t.label}!", gained)
+                showReveal("It was ${t.label}", gained, right = answerIndex, picks = choicePicks())
             }
         }
 
@@ -731,6 +792,7 @@ class PartyViewModel
                         wide = false,
                         choices = choices,
                         endsAt = startedAt + QUESTION_MS,
+                        lasts = QUESTION_MS,
                         answered = emptySet(),
                         title = t,
                         sound = file.path,
@@ -752,7 +814,7 @@ class PartyViewModel
                             }
                         }.toMap()
                 award(gained)
-                showReveal("It's ${t.name}!", gained)
+                showReveal("It's ${t.name}", gained, right = answerIndex, picks = choicePicks())
             }
         }
 
@@ -778,12 +840,17 @@ class PartyViewModel
         private suspend fun showReveal(
             text: String,
             gained: Map<String, Int>,
+            right: Int = -1,
+            picks: Map<String, Int> = emptyMap(),
         ) {
-            val extra = gained.entries.sortedByDescending { it.value }.joinToString("   ") { "${name(it.key)} +${it.value}" }
-            _ui.update { it.copy(phase = PartyPhase.REVEAL, reveal = text + if (extra.isNotBlank()) "\n$extra" else "") }
+            _ui.update { it.copy(phase = PartyPhase.REVEAL, reveal = text, gained = gained, right = right, picks = picks) }
             push()
             delay(REVEAL_MS)
         }
+
+        /** Who picked which choice ("c2" is the third one) */
+        private fun choicePicks(): Map<String, Int> =
+            answers.mapNotNull { (id, a) -> a.removePrefix("c").toIntOrNull()?.let { id to it } }.toMap()
 
         private fun award(gained: Map<String, Int>) {
             _ui.update { u -> u.copy(players = u.players.map { p -> p.copy(score = p.score + (gained[p.id] ?: 0)) }) }
@@ -854,11 +921,36 @@ class PartyViewModel
         ) {
             val u = _ui.value
             if (u.phase != PartyPhase.DRAWING || j.id != u.drawer) return
-            _ui.update { if (line == "clear") it.copy(lines = emptyList()) else it.copy(lines = it.lines + line) }
+            _ui.update { it.copy(lines = drawnLines(it.lines, line)) }
         }
 
-        /** What each phone shows */
+        /** What each phone shows: the words and buttons for now, and who is playing */
         private fun viewFor(j: Joined): PhoneView {
+            val u = _ui.value
+            val me = u.players.firstOrNull { it.id == j.id } ?: return wordsFor(j)
+            val asked = u.players.filter { !it.away && !(u.phase == PartyPhase.DRAWING && it.id == u.drawer) }
+            val scored = u.phase == PartyPhase.REVEAL || u.phase == PartyPhase.OVER
+            return wordsFor(j).copy(
+                name = me.name,
+                seat = me.seat,
+                picture = me.picture,
+                score = me.score,
+                game = u.kind.title,
+                asked = asked.size,
+                answered = asked.count { it.id in u.answered },
+                gained = if (u.phase == PartyPhase.REVEAL) u.gained[me.id] ?: 0 else -1,
+                place = if (scored) placeOf(me, u.players) else 0,
+                behind = if (scored) behindWords(me, u.players) else "",
+                people =
+                    if (u.phase == PartyPhase.LOBBY || u.phase == PartyPhase.OVER) {
+                        u.players.sortedByDescending { it.score }.map { PhonePerson(it.name, it.seat, it.picture, it.score) }
+                    } else {
+                        emptyList()
+                    },
+            )
+        }
+
+        private fun wordsFor(j: Joined): PhoneView {
             val u = _ui.value
             val me = u.players.firstOrNull { it.id == j.id }
             val status = "${u.kind.title} · ${me?.name ?: j.name} · ${me?.score ?: 0} points"
@@ -992,6 +1084,59 @@ class PartyViewModel
             private const val INTRO_ROUNDS = 10
             private const val INTRO_AT_ONCE = 3
             private const val INTRO_WAIT_MS = 90_000L
+
+            /** The lowest colour nobody has yet */
+            fun freeSeat(taken: List<Int>): Int = generateSequence(0) { it + 1 }.first { it !in taken }
+
+            /** A character picked from the name, so it stays the same each time, but never one somebody else has */
+            fun freePicture(
+                name: String,
+                taken: List<Int>,
+            ): Int {
+                val all = ProfilePicture.entries.filter { it.group == PictureGroup.CHARACTERS }.map { it.number }
+                val start = (name.lowercase().hashCode() and Int.MAX_VALUE) % all.size
+                return all.indices.map { all[(start + it) % all.size] }.firstOrNull { it !in taken } ?: all[start]
+            }
+
+            /** The drawing after a phone sent something: one more line, "clear", or "undo 3" (the last three lines) */
+            fun drawnLines(
+                lines: List<String>,
+                sent: String,
+            ): List<String> =
+                when {
+                    sent == "clear" -> {
+                        emptyList()
+                    }
+
+                    sent.startsWith("undo ") -> {
+                        lines.dropLast(
+                            sent
+                                .removePrefix("undo ")
+                                .trim()
+                                .toIntOrNull()
+                                ?.coerceAtLeast(0) ?: 0,
+                        )
+                    }
+
+                    else -> {
+                        lines + sent
+                    }
+                }
+
+            /** 1 for the most points; people with the same points share a place */
+            fun placeOf(
+                me: PartyPlayer,
+                players: List<PartyPlayer>,
+            ): Int = 1 + players.count { it.score > me.score }
+
+            /** "170 points behind Theo", or nothing for whoever is ahead */
+            fun behindWords(
+                me: PartyPlayer,
+                players: List<PartyPlayer>,
+            ): String {
+                val next = players.filter { it.score > me.score }.minByOrNull { it.score } ?: return ""
+                return "%,d points behind %s".format(next.score - me.score, next.name)
+            }
 
             /** Two phones signed in as Ben are "Ben" and "Ben 2", so the scores say who is who */
             fun freeName(
