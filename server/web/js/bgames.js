@@ -124,7 +124,7 @@
       puzzles: () => B.row("Movie puzzles", puzzles.map((g) => tile(g, badge(g.board)))),
       party: () => B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
       table: () => B.row("Board and dice games", TABLE.filter((g) => g.group !== "Card game").map((g) => tile(g, g.players))) + B.row("Card games", TABLE.filter((g) => g.group === "Card game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))),
-      ember: () => `<div class="wrap"><a class="bg-ember" href="#/bgame/EMBER"><small>Only on Glowfin</small><b>Ember Road</b><span>Carry a dragon egg across a wild land, one chapter at a time. It plays on the TV, with your phone.</span><img src="web/img/games/ember.png" alt=""></a></div>`,
+      ember: () => `<div class="wrap"><a class="bg-ember" href="#/bgame/EMBER"><small>Only on Glowfin</small><b>Ember Road</b><span>Carry a dragon egg across a wild land, one chapter at a time. It plays on the TV, with your phone.</span><img src="${art({ key: "ember" })}" alt=""></a></div>`,
     };
     return (keys || Object.keys(parts)).map((k) => (parts[k] ? parts[k]() : "")).join("");
   };
