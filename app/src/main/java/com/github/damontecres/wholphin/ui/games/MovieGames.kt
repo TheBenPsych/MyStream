@@ -7,7 +7,6 @@ import com.github.damontecres.wholphin.ui.games.puzzles.BlitzViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.MovieGridViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.QuoteItViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.TimelineViewModel
-import com.github.damontecres.wholphin.ui.games.puzzles.WhichSeasonViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.WhoPlayedViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.WhosThatActorViewModel
 
@@ -116,20 +115,6 @@ enum class MovieGame(
         "most right in a blitz",
         listOf(Color(0xFFEAB308), Color(0xFF713F12)),
         R.string.fa_bolt,
-        false,
-        MovieGameGroup.PUZZLE,
-    ),
-    SEASON(
-        "Which season?",
-        "A scene from a show. Which season is it from?",
-        "A real scene from one of your shows. Guess which season it's from.",
-        listOf("Look at the scene.", "Pick the season.", "One wrong guess ends the run."),
-        "1 player",
-        "About 3 min",
-        WhichSeasonViewModel.BOARD_KEY,
-        "most points in a run",
-        listOf(Color(0xFF2563EB), Color(0xFF172554)),
-        R.string.fa_tv,
         false,
         MovieGameGroup.PUZZLE,
     ),
