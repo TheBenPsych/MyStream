@@ -287,7 +287,7 @@ body.has-mbar #doorTop ~ .rows::after { height: 124px; }
 .rowx { margin: 0 0 26px; position: relative; }
 .rowx h3 { font-size: var(--fs-4); font-weight: 600; margin: 0 0 10px; padding: 0 var(--gutter); display: flex; align-items: center; gap: 12px; }
 .rowx h3 .rnote { font-size: var(--fs-2); font-weight: 500; color: var(--ink3); text-shadow: none; }
-.rowx h3 .more { font-size: var(--fs-2); color: var(--ink3); font-weight: 600; cursor: pointer; background: none; border: 0; }
+.rowx h3 .more { margin-left: auto; font-size: var(--fs-2); color: var(--aqua); font-weight: 600; cursor: pointer; background: none; border: 0; }
 .rowx h3 .more:hover { color: var(--ink); }
 .strip { display: flex; gap: 12px; overflow-x: auto; scroll-behavior: smooth; padding: 6px var(--gutter) 10px; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
@@ -5194,11 +5194,11 @@ html.touch .hlines { display: none; }
 @media (max-width: 760px) { .hlines { display: none; } }
 .ghome > #opdock .opin { top: 10px; }
 .hrow:empty { display: none; }
-/* Coming up: the day stands over each cover, on one line in the logo's colours */
-.hrow[data-row="coming"] .strip { padding-top: 34px; }
+/* Coming up and Airing this season: the day stands over each cover, on one line in the logo's colours */
+.strip.days { padding-top: 34px; }
 .dayo { position: absolute; left: 0; right: calc(-1 * var(--dayo-gap, 14px)); top: -34px; height: 24px; border-bottom: 3px solid var(--dayo); color: var(--ink); font-size: var(--fs-2); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hrow .poster:nth-child(5n + 1) .dayo { --dayo: #A855F7; } .hrow .poster:nth-child(5n + 2) .dayo { --dayo: #7C6CF8; } .hrow .poster:nth-child(5n + 3) .dayo { --dayo: #4C8DFA; } .hrow .poster:nth-child(5n + 4) .dayo { --dayo: #45B8F7; } .hrow .poster:nth-child(5n) .dayo { --dayo: #4FE8E0; }
-.hrow .poster:last-child .dayo { right: 0; }
+.strip.days .poster:nth-child(5n + 1) .dayo { --dayo: #A855F7; } .strip.days .poster:nth-child(5n + 2) .dayo { --dayo: #7C6CF8; } .strip.days .poster:nth-child(5n + 3) .dayo { --dayo: #4C8DFA; } .strip.days .poster:nth-child(5n + 4) .dayo { --dayo: #45B8F7; } .strip.days .poster:nth-child(5n) .dayo { --dayo: #4FE8E0; }
+.strip.days .poster:last-child .dayo { right: 0; }
 
 /* What fits tonight */
 .hpage { padding: 10px var(--gutter) 60px; }

@@ -61,6 +61,37 @@
   };
   const saveChoices = (list) => { try { localStorage.setItem(rowsKey(), list.map((x) => (x.on ? "" : "-") + x.key).join(",")); } catch (e) { B.toast("This browser didn't keep that."); } };
 
+  // "Today", "Tomorrow", "Friday", "January 9", and "Season 2, episode 5 · Friday"
+  const dayWords = (at) => {
+    const n = daysTo(at * 1000);
+    return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : new Date(at * 1000).toLocaleDateString("en-US", n < 7 ? { weekday: "long" } : { month: "long", day: "numeric" });
+  };
+  const soonNote = (x) => `Season ${x.season}, episode ${x.episode} \u00B7 ${dayWords(x.at)}`;
+  // A cover with the day over it, on a line in the logo's colours. No day known: the line alone, so the covers stand level.
+  B.dayCard = (it, day) => B.posterCard(it).replace(/<\/a>\s*$/, `<span class="dayo">${day ? esc(day) : "&nbsp;"}</span></a>`);
+  // ---------- Airing this season, on Home and Anime ----------
+  // Better rows (Ben 2026-12-26): only anime MyAnimeList says is airing now (Tower keeps that list), the next episode
+  // soonest first. Sonarr or Harbor only adds the day. While Tower has no list yet: what Jellyfin calls Continuing.
+  B.airing = async () => {
+    const F = B.ROW_FIELDS, liked = (it) => (it.UserData || {}).Likes !== false;
+    const [r, ids] = await Promise.all([B.call("GET", "api/home/airing").catch(() => null), B.animeIds("Series")]);
+    const list = ((r && r.shows) || []).filter((x) => ids.has(x.id)).slice(0, 60);
+    if (list.length) {
+      const by = {};
+      (await get(`/Items?userId=${B.uid()}&Ids=${list.map((x) => x.id).join(",")}&Fields=${F}`)).forEach((it) => { by[it.Id] = it; });
+      const found = list.map((x) => ({ item: by[x.id], season: x.season, episode: x.episode, at: x.at && daysTo(x.at * 1000) >= 0 ? x.at : 0 })).filter((x) => x.item && liked(x.item));
+      if (found.length) return found;
+    }
+    const libs = (await B.libs("shows")).filter(B.isAnimeLib);
+    const lists = await Promise.all(libs.map((l) => get(`/Items?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=Series&Recursive=true&SeriesStatus=Continuing&SortBy=DateLastContentAdded&SortOrder=Descending&Limit=60&ImageTypes=Primary&Fields=${F}`)));
+    return lists.flat().filter(liked).map((item) => ({ item, at: 0 }));
+  };
+  B.airingRow = async (title, place) => {
+    const list = await B.airing(), days = list.slice(0, 20).some((x) => x.at);
+    list.forEach((x) => { if (x.at) airNotes[x.item.Id] = soonNote(x); });
+    return B.rowOf(title, list, (x) => (days ? B.dayCard(x.item, x.at ? dayWords(x.at) : "") : B.posterCard(x.item)), [place, "airing"], { days });
+  };
+
   // ---------- what the first three rows hold (ui/door/Tonight.kt) ----------
   B.tonight = ({ partWay, nextUp, newest, asked, soon, last }) => {
     const added = (it) => (it.DateCreated ? daysTo(it.DateCreated) : -999);
@@ -81,9 +112,8 @@
       notes[it.Id] = isAsked(it) ? "You asked for this" : it.Type === "Episode" ? `New episode \u00B7 S${it.ParentIndexNumber || 1} E${it.IndexNumber || 1}` : it.Type === "Series" ? "New show" : "New movie";
     });
     coming.forEach((x) => {
-      const n = daysTo(x.at * 1000), d = new Date(x.at * 1000);
-      days[x.item.Id] = n <= 0 ? "Today" : n === 1 ? "Tomorrow" : d.toLocaleDateString("en-US", n < 7 ? { weekday: "long" } : { month: "long", day: "numeric" });
-      notes[x.item.Id] = `Season ${x.season}, episode ${x.episode} \u00B7 ${days[x.item.Id]}`;
+      days[x.item.Id] = dayWords(x.at);
+      notes[x.item.Id] = soonNote(x);
     });
     return { keep, arrived, arrivedName: today.length ? "Arrived today" : "Arrived this week", coming: coming.map((x) => x.item), asked: arrived.filter(isAsked).map((it) => it.Id), notes, days };
   };
@@ -119,6 +149,7 @@
 
   // ---------- the words at the top ----------
   let notes = {};
+  const airNotes = {};
   const words = (it) => {
     const ud = it.UserData || {}, ep = it.Type === "Episode", bits = [];
     const year = ep ? (it.PremiereDate || "").slice(0, 4) : it.ProductionYear;
@@ -130,7 +161,7 @@
     const left = ud.PlaybackPositionTicks && it.RunTimeTicks && ud.PlayedPercentage > 1 && ud.PlayedPercentage < 99 ? B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks) : 0;
     const added = Date.parse(it.DateLastMediaAdded || it.DateCreated || "");
     const note = left > 0 ? [where, `${B.len(left)} left`, `ends at ${B.clock(new Date(Date.now() + left * 60000))}`].filter(Boolean).join(" \u00B7 ")
-      : notes[it.Id] ? notes[it.Id]
+      : notes[it.Id] || airNotes[it.Id] ? notes[it.Id] || airNotes[it.Id]
         : ep ? [where, it.EpisodeName || it.Name].filter(Boolean).join(" \u00B7 ")
           : !ud.Played && added && Date.now() - added < 7 * 864e5 ? (it.Type === "Series" ? "New episodes on Glowfin" : "New on Glowfin") : "";
     const title = (ep ? it.SeriesName : it.Name) || "";
@@ -190,7 +221,7 @@
       put("arrived", B.row(t.arrivedName, t.arrived.map((it) => cover(it, t.asked.includes(it.Id) ? { chip: "You asked" } : {}))));
       // The day stands over each cover, on a line in the logo's colours
       ["keep", "arrived", "coming"].forEach((k) => { if (last) settled.add(k); });
-      put("coming", B.row("Coming up", t.coming.map((it) => B.posterCard(it).replace(/<\/a>\s*$/, `<span class="dayo">${esc(t.days[it.Id])}</span></a>`))));
+      put("coming", B.row("Coming up", t.coming.map((it) => B.dayCard(it, t.days[it.Id])), { days: true }));
       land();
     };
 
@@ -207,8 +238,8 @@
     }
 
     const byDate = (a, b) => String(b.DateCreated || "").localeCompare(String(a.DateCreated || ""));
-    const newestOf = (type, more) => get(`/Items?userId=${u}&IncludeItemTypes=${type}&Recursive=true${more || ""}&SortBy=DateCreated&SortOrder=Descending&Limit=20&Fields=${F}`);
-    const both = (more) => Promise.all([newestOf("Movie", more), newestOf("Series", more)]).then(([m, s]) => m.concat(s).sort(byDate).slice(0, 20));
+    const newestOf = (type, more) => get(`/Items?userId=${u}&IncludeItemTypes=${type}&Recursive=true${more || ""}&SortBy=DateCreated&SortOrder=Descending&Limit=30&Fields=${F}`);
+    const both = (more) => Promise.all([newestOf("Movie", more), newestOf("Series", more)]).then(([m, s]) => m.concat(s).sort(byDate).slice(0, 30));
     const quick = (p, ms) => Promise.race([p, new Promise((done) => setTimeout(() => done(null), ms))]);
     const alive = () => B.alive(nav) && rowsEl.isConnected;
     // Everything is asked for at the same time, and only the rows that are on. Home never waits for its slowest row.
@@ -217,7 +248,7 @@
     const later = (key, ask) => (has(key) ? Promise.resolve().then(ask).catch(() => "").then((html) => { if (alive()) { settled.add(key); put(key, html); land(); } }) : null);
     const slow = [
       later("holiday", () => (B.holidayRow ? B.holidayRow() : "")),
-      later("list", async () => B.row("My List", (await both("&Filters=IsFavorite")).map((it) => B.posterCard(it)))),
+      later("list", async () => B.rowOf("My List", await both("&Filters=IsFavorite"), (it) => B.posterCard(it), ["home", "list"])),
       later("top", async () => {
         const [m, s] = B.trending ? await Promise.all([B.trending("Movie").catch(() => []), B.trending("Series").catch(() => [])]) : [[], []];
         const top = [];
@@ -226,24 +257,20 @@
       }),
       later("because", async () => {
         const b = (await B.becauseRow("Movie", () => true)) || (await B.becauseRow("Series", () => true));
-        return b ? B.row(`Because you watched ${b.name}`, b.items.map((it) => B.posterCard(it))) : "";
+        return b ? B.rowOf(`Because you watched ${b.name}`, b.items, (it) => B.posterCard(it), ["home", "because", b.id]) : "";
       }),
-      later("new", async () => B.row("Recently added", (await newest).map((it) => B.posterCard(it, { markNew: true })))),
-      later("released", async () => B.row("Just released", B.justReleased ? await B.justReleased({ movies: true, shows: true }) : [])),
-      later("missing", async () => B.row("Trending, not on Glowfin", (B.trendingMissing ? await B.trendingMissing() : []).map(({ r, kind }) => (B.askCard ? B.askCard(Object.assign({ mediaType: kind === "movies" ? "movie" : "tv" }, r)) : "")))),
-      later("airing", async () => {
-        const libs = (await B.libs("shows")).filter(B.isAnimeLib);
-        const lists = await Promise.all(libs.map((l) => get(`/Items?userId=${u}&ParentId=${l.Id}&IncludeItemTypes=Series&Recursive=true&SeriesStatus=Continuing&SortBy=DateLastContentAdded&SortOrder=Descending&Limit=20&ImageTypes=Primary&Fields=${F}`)));
-        return B.row("Anime airing this season", lists.flat().slice(0, 20).map((it) => B.posterCard(it)));
-      }),
-      later("again", async () => B.row("Watch it again", (await get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series&Recursive=true&Filters=IsPlayed&MinCommunityRating=7&SortBy=Random&Limit=20&ImageTypes=Primary&Fields=${F}`)).map((it) => B.posterCard(it)))),
+      later("new", async () => B.rowOf("Recently added", await newest, (it) => B.posterCard(it, { markNew: true }), ["home", "new"])),
+      later("released", async () => B.rowOf("Just released", B.justReleased ? await B.justReleased({ movies: true, shows: true }) : [], (card) => card, ["home", "released"])),
+      later("missing", async () => B.row("Trending, not on Glowfin", (B.trendingMissing ? await B.trendingMissing() : []).map(({ r, kind }) => (B.askCard ? B.askCard(Object.assign({ mediaType: kind === "movies" ? "movie" : "tv" }, r)) : "")), B.me.kids ? {} : { seeAll: "#/requests" })),
+      later("airing", () => B.airingRow("Anime airing this season", "home")),
+      later("again", async () => B.rowOf("Watch it again", await get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series&Recursive=true&Filters=IsPlayed&MinCommunityRating=7&SortBy=Random&Limit=30&ImageTypes=Primary&Fields=${F}`), (it) => B.posterCard(it), ["home", "again"])),
     ];
     if (has("keep", "arrived", "coming")) {
       const [mine, fresh] = await Promise.all([watching(F), newest]);
       const [soon0, asked0] = await Promise.all([quick(soonP, 1200), quick(askedP, 1200)]);
       if (!alive()) return;
       const draw = (soon, asked) => {
-        const d = { partWay: mine.partWay, nextUp: mine.nextUp, last: mine.last, newest: fresh, soon, asked };
+        const d = { partWay: mine.partWay, nextUp: mine.nextUp, last: mine.last, newest: fresh.slice(0, 20), soon, asked };
         try { localStorage.setItem(savedKey, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* full: not kept */ }
         tonight(d, true);
       };

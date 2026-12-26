@@ -105,6 +105,8 @@
   };
   const spotOfHash = (hash) => {
     if (/^#\/home/.test(hash)) return "home";
+    const row = hash.match(/^#\/row\/(home|movies|shows|anime)\//);
+    if (row) return row[1];
     if (/^#\/(anime$|browse\/anime)/.test(hash) || /^#\/grid\/(shows|movies)\?(.*&)?anime=only/.test(hash)) return "anime";
     if (isAnimeTitle(hash)) return "anime";
     // Ben 2026-11-18: your page and everything it opens light up your picture

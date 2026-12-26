@@ -53,6 +53,7 @@ import com.github.damontecres.wholphin.ui.door.DoorEntry
 import com.github.damontecres.wholphin.ui.door.DoorFrameState
 import com.github.damontecres.wholphin.ui.door.DoorPageState
 import com.github.damontecres.wholphin.ui.door.DoorRow
+import com.github.damontecres.wholphin.ui.door.DoorRowData
 import com.github.damontecres.wholphin.ui.door.DoorRowStyle
 import com.github.damontecres.wholphin.ui.door.DoorScoreIcons
 import com.github.damontecres.wholphin.ui.door.DoorViewModel
@@ -101,6 +102,7 @@ internal fun LightHome(
     viewModel: DoorViewModel,
     frame: DoorFrameState,
     onClick: (BaseItem) -> Unit,
+    onSeeAll: (DoorRowData) -> Unit,
     modifier: Modifier,
     /** Right after someone was picked: how much of the light is there, 0 to 1 (only read while drawing) */
     intro: () -> Float,
@@ -287,7 +289,7 @@ internal fun LightHome(
                                 dim = { rowsHaveFocus && litRow.value != null && litRow.value != row.key },
                                 dimBy = DIM,
                                 onClick = onClick,
-                                onSeeAll = {},
+                                onSeeAll = { onSeeAll(row) },
                                 onFocusAsk = { asked.value = it },
                                 onFocus = { index, item ->
                                     asked.value = null

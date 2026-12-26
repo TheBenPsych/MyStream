@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -145,9 +146,7 @@ fun DoorPage(
     val config = LocalConfiguration.current
     val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val onClick: (BaseItem) -> Unit = { viewModel.navigationManager.navigateTo(it.destination()) }
-    val onSeeAll: (DoorRowData) -> Unit = { row ->
-        viewModel.navigationManager.navigateTo(Destination.DoorRowGrid(door.name, row.key, row.title))
-    }
+    val onSeeAll: (DoorRowData) -> Unit = { row -> viewModel.seeAll(door, row) }
     val frame = rememberDoorFrameState(door)
     // Ben: a door opened again within 10 minutes comes back on the row and card you were on
     remember(viewModel) {
@@ -888,36 +887,52 @@ internal fun DoorRow(
                     }
                 }.then(if (onUp != null) Modifier.onArrow(Key.DirectionUp, onUp) else Modifier),
     ) {
-        Text(
-            text =
-                if (row.note == null) {
-                    androidx.compose.ui.text
-                        .AnnotatedString(row.title)
-                } else {
-                    androidx.compose.ui.text.buildAnnotatedString {
-                        append(row.title)
-                        // Famous lists: the count in the small grey style, after the same row name every row has
-                        withStyle(
-                            androidx.compose.ui.text.SpanStyle(
-                                color = BenflixColors.Muted,
-                                fontSize = BenflixType.small,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                        ) { append("   ${row.note}") }
-                    }
-                },
-            color = BenflixColors.Text,
-            // Calm H5 (Ben 2026-12-02): row names in medium, not bold
-            fontSize = rowNameSize,
-            lineHeight = rowNameSize * 1.25f,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier =
-                Modifier
-                    .padding(start = side, end = side, bottom = 8.dp)
-                    .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = side, end = side, bottom = 8.dp),
+        ) {
+            Text(
+                text =
+                    if (row.note == null) {
+                        androidx.compose.ui.text
+                            .AnnotatedString(row.title)
+                    } else {
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append(row.title)
+                            // Famous lists: the count in the small grey style, after the same row name every row has
+                            withStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = BenflixColors.Muted,
+                                    fontSize = BenflixType.small,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                            ) { append("   ${row.note}") }
+                        }
+                    },
+                color = BenflixColors.Text,
+                // Calm H5 (Ben 2026-12-02): row names in medium, not bold
+                fontSize = rowNameSize,
+                lineHeight = rowNameSize * 1.25f,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
+            )
+            // Better rows (Ben 2026-12-26): a finger doesn't have to swipe past twenty covers for the rest
+            if (row.seeAll && !isTv) {
+                Text(
+                    text = "See all",
+                    color = Glowfin.Aqua,
+                    fontSize = BenflixType.small,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    modifier = Modifier.clickable(onClick = onSeeAll).padding(start = 12.dp),
+                )
+            }
+        }
         // TV: the row keeps a little room under its posters for the logo stripes. That room sits in the gap that was
         // already between rows (the row still reports its old height), so no row moved.
         val stripes = !showName
@@ -1040,13 +1055,13 @@ internal fun DoorRow(
                             dateChip = dateChip,
                         )
                     }
-                    // Home's Coming up: the day it comes stands over the cover, on one line that goes through the row
-                    val day = row.days[item.id.toString()]
-                    if (day == null) {
+                    // Coming up and Airing this season: the day it comes stands over the cover, on one line that goes
+                    // through the row (a cover whose day isn't known keeps the line, so they all stand level)
+                    if (row.days.isEmpty()) {
                         cover()
                     } else {
                         Column {
-                            DayOver(day = day, at = index, of = row.items.size, width = posterWidth)
+                            DayOver(day = row.days[item.id.toString()].orEmpty(), at = index, of = row.items.size, width = posterWidth)
                             cover()
                         }
                     }

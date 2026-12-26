@@ -82,12 +82,16 @@ internal object Tonight {
                 items = coming.map { it.show },
                 days = coming.associate { it.show.id.toString() to dayWords(it.day, today) },
                 notes =
-                    coming.associate {
-                        it.show.id.toString() to "Season ${it.season}, episode ${it.episode} · ${dayWords(it.day, today)}"
-                    },
+                    coming.associate { it.show.id.toString() to soonNote(it, today) },
             ),
         )
     }
+
+    /** "Season 2, episode 5 · Tomorrow" */
+    fun soonNote(
+        next: SoonShow,
+        today: LocalDate,
+    ): String = "Season ${next.season}, episode ${next.episode} · ${dayWords(next.day, today)}"
 
     private fun arrivedNote(
         item: BaseItem,
