@@ -1423,6 +1423,12 @@ def _speed_card():
                 diff = _median(before) - _median(week)
                 if abs(diff) >= 200:
                     change = f" · {abs(diff) / 1000:.1f} s {'quicker' if diff > 0 else 'slower'} than the week before"
+            # Speed (Ben 2026-12-26): right after an update a TV runs slower until Android has prepared Glowfin
+            latest = max((x for x in mine if x.get("device") == d), key=lambda x: x["at"]).get("what") or ""
+            if kind == "open" and latest.startswith("unprepared"):
+                change += " · Android has not prepared this version yet, so it runs slower for now"
+            if kind == "open" and "plain updates" in latest:
+                change += " · updates do not arrive prepared here"
             rows.append({"light": light, "t": f"{words[kind]} on {d}: {mid / 1000:.1f} s", "s": f"Middle of {len(week or these)} times this week, quickest {min(these) / 1000:.1f} s{change}", "acts": []})
     if not rows:
         return {"title": "Speed", "intro": "How fast Glowfin opens and starts videos on each screen.", "level": "off", "headline": "No timings yet", "reason": "Each TV and phone sends its timings after its next update.", "rows": []}

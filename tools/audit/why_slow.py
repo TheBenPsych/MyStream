@@ -4,6 +4,8 @@ Where does the time go? Records which parts of Glowfin's own code run while the 
 around, and prints it to the job log. speed.py says THAT something is slow, this says WHY.
 
 Usage: why_slow.py <package> <results dir>
+       why_slow.py <package> <results dir> <before.apk> <after.apk>   walks both builds in turns on the same TV and
+                                                                      prints how long each picture took
 Needs a build made with -dontobfuscate and <profileable android:shell="true"/> (profile.yml does both).
 """
 import collections
@@ -13,6 +15,7 @@ import sys
 import time
 
 PKG, OUT = sys.argv[1], sys.argv[2]
+BUILDS = sys.argv[3:5]
 sys.argv = [sys.argv[0], "tv", PKG, OUT]
 import drive as d  # noqa: E402
 
@@ -168,5 +171,36 @@ def main():
     print(d.sh(f"dumpsys meminfo {PKG}")[:3500])
 
 
+def compare():
+    d.sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    d.sh(f"am start -n {ACT}")
+    d.sign_in()
+    time.sleep(25)
+    for turn in range(2):
+        for name, apk in zip(("before", "after"), BUILDS):
+            d.adb("install", "-r", "-g", apk, timeout=300)
+            d.sh(f"cmd package compile -m speed -f {PKG}", timeout=400)
+            d.sh(f"am force-stop {PKG}")
+            time.sleep(5)
+            d.sh(f"am start -n {ACT}")
+            time.sleep(10)
+            d.sign_in()
+            time.sleep(8)
+            for page in ("Home", "Movies", "Live TV"):
+                if not d.open_place(page):
+                    print(f"could not open {page}")
+                    continue
+                time.sleep(8)
+                walk()  # the first walk loads the covers, the second is timed
+                d.open_place(page)
+                time.sleep(4)
+                d.shot(f"{name}-{turn}-{page.replace(' ', '')}")
+                d.sh(f"dumpsys gfxinfo {PKG} reset")
+                walk()
+                out = d.sh(f"dumpsys gfxinfo {PKG}")
+                took = re.findall(r"(50|90)th (gpu )?percentile: (\d+)ms", out)
+                print(f"{page} {name} (turn {turn + 1}): {frames()[0]} pictures, " + ", ".join(f"{'drawing ' if g else ''}{p}% within {ms} ms" for p, g, ms in took), flush=True)
+
+
 if __name__ == "__main__":
-    main()
+    compare() if BUILDS else main()

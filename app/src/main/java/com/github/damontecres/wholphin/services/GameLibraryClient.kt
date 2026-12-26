@@ -69,7 +69,8 @@ class GameLibraryClient
                             JSONObject()
                                 .put("kind", kind)
                                 .put("ms", ms)
-                                .put("device", android.os.Build.MODEL ?: "A screen"),
+                                .put("device", android.os.Build.MODEL ?: "A screen")
+                                .put("what", if (kind == SpeedReport.OPEN) SpeedReport.state(context) else ""),
                         )
                     } catch (ex: kotlinx.coroutines.CancellationException) {
                         throw ex

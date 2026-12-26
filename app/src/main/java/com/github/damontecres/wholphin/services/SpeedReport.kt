@@ -1,5 +1,9 @@
 package com.github.damontecres.wholphin.services
 
+import android.content.Context
+import androidx.profileinstaller.ProfileVerifier
+import java.util.concurrent.TimeUnit
+
 /**
  * Speed batch 6 (F6): how long Glowfin took to open and to start a video, sent to Tower, so Server > Health > Speed
  * shows every screen's times over two weeks (before, each TV only remembered its own last opening). Only the kind of
@@ -30,6 +34,25 @@ object SpeedReport {
                 while (early.size > 5) early.removeFirst()
             }
         }
+    }
+
+    /**
+     * Speed (Ben 2026-12-26): whether Android has prepared this version yet (until then Glowfin's code needs about
+     * twice the work), and whether updates still arrive prepared here. Sent along with the opening time, so Tower
+     * shows why a screen is slow. Asks Android, so not for the screen's own thread.
+     */
+    fun state(context: Context): String {
+        val prepared =
+            runCatching {
+                ProfileVerifier
+                    .getCompilationStatusAsync()
+                    .get(5, TimeUnit.SECONDS)
+                    .isCompiledWithProfile
+            }.getOrNull()
+        return listOfNotNull(
+            prepared?.let { if (it) "prepared" else "unprepared" },
+            "plain updates".takeUnless { SpeedUpInstall.isOn(context) },
+        ).joinToString(" - ")
     }
 
     const val OPEN = "open"

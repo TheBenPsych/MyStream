@@ -11,12 +11,9 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
-import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,16 +25,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -107,46 +105,62 @@ internal fun BoxScope.HomePicture(
     SideEffect { HomeLight.ground = ground }
     DisposableEffect(Unit) { onDispose { HomeLight.ground = null } }
 
-    Crossfade(
-        targetState = look,
-        animationSpec = BenflixMotion.slow(),
-        label = "homePicture",
-        modifier = Modifier.align(Alignment.TopEnd),
-    ) { shown ->
-        Box(Modifier.size(LINES_WIDTH.steps(grow), (PICTURE_TOP + PICTURE_HEIGHT + LINES_UNDER).steps(grow))) {
-            if (shown.picture != null) {
-                Image(
-                    bitmap = shown.picture,
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = -PICTURE_END.steps(grow), y = PICTURE_TOP.steps(grow))
-                            .size(HOME_PICTURE_WIDTH.steps(grow), PICTURE_HEIGHT.steps(grow))
-                            .graphicsLayer { alpha = intro() },
-                )
-            }
-            // Right after someone was picked the lines are uncovered from left to right
-            if (shown.lines != null) {
-                Image(
-                    bitmap = shown.lines,
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(LINES_WIDTH.steps(grow), LINES_HEIGHT.steps(grow))
-                            .drawWithContent {
-                                val much = intro()
-                                if (much >= 1f) {
-                                    drawContent()
-                                } else {
-                                    clipRect(right = size.width * much) { this@drawWithContent.drawContent() }
-                                }
-                            },
-                )
-            }
+    // Speed (Ben 2026-12-26): one picture fades into the next by drawing both with their own strength. A Crossfade
+    // first drew each of them on a see-through layer of its own, extra work for a weak TV with every move.
+    var shown by remember { mutableStateOf(look) }
+    var gone by remember { mutableStateOf<HomeLook?>(null) }
+    val swap = remember { Animatable(1f) }
+    LaunchedEffect(look) {
+        if (look === shown) return@LaunchedEffect
+        gone = shown
+        shown = look
+        swap.snapTo(0f)
+        swap.animateTo(1f, BenflixMotion.slow())
+        gone = null
+    }
+    Spacer(
+        Modifier
+            .align(Alignment.TopEnd)
+            .size(LINES_WIDTH.steps(grow), (PICTURE_TOP + PICTURE_HEIGHT + LINES_UNDER).steps(grow))
+            .drawBehind {
+                val much = intro()
+                val part = swap.value
+                gone?.let { drawLook(it, grow, much, 1f - part) }
+                drawLook(shown, grow, much, part)
+            },
+    )
+}
+
+private fun DrawScope.drawLook(
+    look: HomeLook,
+    grow: Float,
+    intro: Float,
+    strength: Float,
+) {
+    if (strength <= 0f) return
+    if (look.picture != null && intro > 0f) {
+        val wide = HOME_PICTURE_WIDTH.steps(grow).roundToPx()
+        drawImage(
+            image = look.picture,
+            dstOffset =
+                IntOffset(
+                    size.width.roundToInt() - PICTURE_END.steps(grow).roundToPx() - wide,
+                    PICTURE_TOP.steps(grow).roundToPx(),
+                ),
+            dstSize = IntSize(wide, PICTURE_HEIGHT.steps(grow).roundToPx()),
+            alpha = strength * intro.coerceAtMost(1f),
+        )
+    }
+    if (look.lines != null) {
+        val tall = LINES_HEIGHT.steps(grow).roundToPx()
+        // Right after someone was picked the lines are uncovered from left to right
+        clipRect(right = size.width * intro.coerceIn(0f, 1f)) {
+            drawImage(
+                image = look.lines,
+                dstOffset = IntOffset(0, size.height.roundToInt() - tall),
+                dstSize = IntSize(size.width.roundToInt(), tall),
+                alpha = strength,
+            )
         }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.GameStreamReturn
@@ -38,6 +40,8 @@ import com.github.damontecres.wholphin.ui.components.AppScreensaver
 import com.github.damontecres.wholphin.ui.nav.ApplicationContent
 import com.github.damontecres.wholphin.ui.setup.SwitchServerContent
 import com.github.damontecres.wholphin.ui.setup.SwitchUserContent
+import com.github.damontecres.wholphin.ui.theme.BenflixMotion
+import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.util.InterfaceCustomization
 import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
 
@@ -51,11 +55,20 @@ fun MainContent(
     modifier: Modifier = Modifier,
 ) {
     val preferences by rememberUpdatedState(userPreferences)
+    // Every title brings its colours (Ben 2026-12-24): the dark colour behind Home, faded in together with its picture
+    val light = HomeLight.ground
+    LaunchedEffect(light) { HomeLight.shown.animateTo(light ?: Color.Transparent, BenflixMotion.slow()) }
+    // Speed (Ben 2026-12-26): the whole screen is painted once behind a page. The page's colour, the surface's own
+    // fill and Home's light used to be three full-screen paints on top of each other in every picture the TV drew.
+    val ink = MaterialTheme.colorScheme.surface
     Surface(
-        modifier =
-            modifier
-                .background(MaterialTheme.colorScheme.background),
+        modifier = modifier.drawBehind { drawRect(HomeLight.over(ink)) },
         shape = RectangleShape,
+        colors =
+            SurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
     ) {
 //                            val backStack = rememberNavBackStack(SetupDestination.Loading)
 //                            setupNavigationManager.backStack = backStack
