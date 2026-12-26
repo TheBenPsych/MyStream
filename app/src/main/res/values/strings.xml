@@ -4,6 +4,8 @@
 
     <string name="about">About</string>
     <string name="active_recordings">Active Recordings</string>
+    <string name="my_list_add">Add to My List</string>
+    <string name="my_list_remove">Take off My List</string>
     <string name="add_favorite">Favourite</string>
     <string name="add_server">Add Server</string>
     <string name="add_user">Add profile</string>
@@ -54,9 +56,9 @@
     <string name="file_size">Size</string>
     <string name="forced_track">Forced</string>
     <string name="genres">Genres</string>
-    <string name="go_to_series">Go to show</string>
+    <string name="go_to_series">Open the show</string>
     <string name="go_to_show">Go to show</string>
-    <string name="go_to">Go To</string>
+    <string name="go_to">Open</string>
     <string name="hide_controller_timeout">Hide playback controls</string>
     <string name="hide_debug_info">Hide debug info</string>
     <string name="hide">Hide</string>
@@ -109,7 +111,7 @@
     <string name="record_program">Record Program</string>
     <string name="record_series">Record Whole Show</string>
     <string name="remove_favorite">Remove favourite</string>
-    <string name="restart">Restart</string>
+    <string name="restart">Play from the start</string>
     <string name="resume">Resume</string>
     <string name="save">Save</string>
     <string name="search_and_download"><![CDATA[Search & Download]]></string>
@@ -136,7 +138,7 @@
     <string name="select_server">Select Server</string>
     <string name="select_user">Who\'s watching?</string>
     <string name="show_debug_info">Show debug info</string>
-    <string name="show_next_up_when">Show next up</string>
+    <string name="show_next_up_when">Show the Up next card</string>
     <string name="show">Show</string>
     <string name="shuffle">Shuffle</string>
     <string name="benflix_random_episodes">Random episodes</string>
@@ -184,7 +186,7 @@
         <item quantity="other">%1$d years old</item>
     </plurals>
     <string name="play_with_transcoding">Play with transcoding</string>
-    <string name="media_information">Media Information</string>
+    <string name="media_information">About this file</string>
     <string name="show_clock">Show clock</string>
     <string name="aired_episode_order">Aired Episode Order</string>
     <string name="create_playlist">Create new playlist</string>
@@ -329,8 +331,8 @@
     <string name="advanced_ui">Advanced UI</string>
     <string name="app_theme">Application Theme</string>
     <string name="auto_check_for_updates">Automatically check for updates</string>
-    <string name="auto_play_next_delay">Delay before playing next up</string>
-    <string name="auto_play_next">Auto play next up</string>
+    <string name="auto_play_next_delay">Wait before it starts</string>
+    <string name="auto_play_next">Play the next episode by itself</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="combine_continue_next_summary">Applies to shows only</string>
     <string name="combine_continue_next"><![CDATA[Combine Keep watching & Up next]]></string>
@@ -359,12 +361,12 @@
     <string name="settings">Settings</string>
     <string name="skip_back_on_resume_preference">Skip back when resuming playback</string>
     <string name="skip_back_preference">Skip back</string>
-    <string name="skip_commercials_behavior">Skip commercials behavior</string>
+    <string name="skip_commercials_behavior">Skip ads</string>
     <string name="skip_forward_preference">Skip forward</string>
-    <string name="skip_intro_behavior">Skip intro behavior</string>
-    <string name="skip_outro_behavior">Skip outro behavior</string>
-    <string name="skip_previews_behavior">Skip previews behavior</string>
-    <string name="skip_recap_behavior">Skip recap behavior</string>
+    <string name="skip_intro_behavior">Skip intros</string>
+    <string name="skip_outro_behavior">Skip credits</string>
+    <string name="skip_previews_behavior">Skip previews</string>
+    <string name="skip_recap_behavior">Skip recaps</string>
     <string name="update_available">Update available</string>
     <string name="update_url_summary">URL used to check for app updates</string>
     <string name="update_url">Update URL</string>
@@ -647,9 +649,12 @@
         <item>@string/mystream_theme</item>
     </string-array>
 
-    <string name="skip_ignore">Ignore</string>
-    <string name="skip_automatically">Skip automatically</string>
-    <string name="skip_ask">Ask to skip</string>
+    <string name="skip_intro_explain">Jumps past the opening on shows that have one marked. Ask me shows a Skip button.</string>
+    <string name="skip_credits_explain">Jumps past the end credits, on to the next episode</string>
+    <string name="skip_recap_explain">Jumps past “Previously on”</string>
+    <string name="skip_ignore">Never</string>
+    <string name="skip_automatically">By itself</string>
+    <string name="skip_ask">Ask me</string>
     <string-array name="skip_behaviors">
         <item>@string/skip_ignore</item>
         <item>@string/skip_automatically</item>
@@ -674,8 +679,8 @@
         <item>@string/ffmpeg_never</item>
     </string-array>
 
-    <string name="next_up_playback_end">At the end of playback</string>
-    <string name="next_up_outro">During end credits/outro</string>
+    <string name="next_up_playback_end">When the episode ends</string>
+    <string name="next_up_outro">When the credits start</string>
     <string name="next_up_never">Never</string>
     <string-array name="show_next_up_when_options">
         <item>@string/next_up_playback_end</item>
@@ -854,9 +859,9 @@
     <string name="ass_subtitle_playback">SSA/ASS subtitle playback</string>
     <string name="cinema_mode">Cinema mode</string>
     <string name="show_more">Show %1$s more</string>
-    <string name="skip_behavior">Skip behavior</string>
-    <string name="skip_behavior_summary">For intros, credits, etc</string>
-    <string name="play_with">Play with</string>
+    <string name="skip_behavior">Skip ads and previews</string>
+    <string name="skip_behavior_summary">Intros, credits and recaps are in Watching</string>
+    <string name="play_with">Play another way</string>
     <string name="transcoding">Transcoding</string>
     <string name="user_interface_language">User interface language</string>
     <string name="display_toggles_title">Ratings display</string>
@@ -943,8 +948,8 @@
 
     <string name="preferred_subtitle_language">Preferred subtitle language</string>
     <string name="preferred_audio_language">Preferred audio language</string>
-    <string name="override_user_profile_settings">More user profile settings</string>
-    <string name="override_user_profile_settings_summary">Use these instead of your saved settings on Tower</string>
+    <string name="override_user_profile_settings">More sound and subtitle choices</string>
+    <string name="override_user_profile_settings_summary">Pick different ones for this device only</string>
     <string name="any_language">Any language</string>
     <string name="hash_matches">Hash matches</string>
     <string name="subtitles_hearing_impaired">SDH</string>
@@ -1007,7 +1012,7 @@
     <string name="browse">Browse</string>
     <string name="watch_in_order">Watch in order</string>
     <string name="mood_quiz">Mood quiz</string>
-    <string name="my_benflix">My Glowfin</string>
+    <string name="my_benflix">My watching</string>
     <string name="in_my_list">In My List</string>
     <string name="surprise_me">Surprise me</string>
     <string name="featured_new">New on Glowfin</string>
@@ -1127,7 +1132,7 @@
     <string name="offline_hide_details">Hide details</string>
     <string name="download_delete_title">Delete this download?</string>
     <string name="downloads_none">Nothing downloaded yet. Tap Download on a movie or episode to save it on this phone and watch it without internet. Downloads only happen on Wi-Fi.</string>
-    <string name="phone_my_benflix">My Glowfin</string>
+    <string name="phone_my_benflix">My watching</string>
     <string name="phone_switch_profile">Switch profile</string>
     <string name="phone_my_page">My page</string>
     <string name="benflix_requests">Requests</string>
@@ -1141,7 +1146,7 @@
     <string name="player_episodes">Episodes</string>
     <string name="player_now_playing">Now playing</string>
     <string name="benflix_update_tip_tv">New update ready! Find it in Settings, under Help.</string>
-    <string name="benflix_update_tip_phone">New update ready! Tap My Glowfin, then Settings, then Help.</string>
+    <string name="benflix_update_tip_phone">New update ready! Tap More, your name, then Help and updates.</string>
     <string name="benflix_mark_watched_up_to_here">Mark watched up to here</string>
     <string name="benflix_mark_season_watched">Mark season watched</string>
     <string name="benflix_mark_season_unwatched">Mark season unwatched</string>

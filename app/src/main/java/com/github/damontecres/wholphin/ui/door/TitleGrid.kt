@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.door
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,6 +57,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.services.VoicesFilter
 import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
@@ -67,6 +70,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.extensions.ticks
 import java.time.LocalDate
@@ -79,7 +83,7 @@ enum class TitleSort(
     val label: String,
 ) {
     /** The order the list came in (See all / My List). Anime and Stand-up rows come A to Z, so not "Recently added". */
-    AS_LISTED("Same as the row"),
+    AS_LISTED("Usual order"),
     NEWEST_EPISODE("Newest episode"),
     NEWEST("Newest added"),
     A_TO_Z("A to Z"),
@@ -88,22 +92,22 @@ enum class TitleSort(
     LENGTH("Length"),
 }
 
-/** The Anime chip: tap to go round the three */
+/** The Anime pick: OK or a tap opens a list of the three (Easier to use e4, Ben 2026-12-26) */
 enum class AnimeFilter(
     val label: String,
 ) {
-    ALL("Anime: All"),
-    ONLY("Anime only"),
-    HIDE("Hide anime"),
+    ALL("Shown"),
+    ONLY("Only anime"),
+    HIDE("Hidden"),
 }
 
-/** The Shows Watching chip */
+/** The Shows Watching pick, a list too */
 enum class WatchingFilter(
     val label: String,
 ) {
-    ALL("Watching: All"),
+    ALL("Everything"),
     NOT_STARTED("Not started"),
-    WATCHING("Watching"),
+    WATCHING("Part way through"),
     FINISHED("Finished"),
 }
 
@@ -168,14 +172,16 @@ fun TitleGrid(
     }
     var voicesPick by remember(rememberKey) {
         mutableStateOf(
-            com.github.damontecres.wholphin.services.VoicesFilter.entries
+            VoicesFilter.entries
                 .firstOrNull { it.name == prefs.getString("$rememberKey-voices", null) }
-                ?: com.github.damontecres.wholphin.services.VoicesFilter.ALL,
+                ?: VoicesFilter.ALL,
         )
     }
     val subDub = if (voices) com.github.damontecres.wholphin.services.AnimeSubDub.items else emptyMap()
     var search by rememberSaveable { mutableStateOf("") }
     var pickSort by remember { mutableStateOf(false) }
+    var pickAnime by remember { mutableStateOf(false) }
+    var pickWatching by remember { mutableStateOf(false) }
     val save = { key: String, value: String -> prefs.edit { putString("$rememberKey-$key", value) } }
 
     val shown =
@@ -235,7 +241,7 @@ fun TitleGrid(
             maxLines = 1,
             modifier = Modifier.padding(start = 10.dp, end = 2.dp),
         )
-        com.github.damontecres.wholphin.services.VoicesFilter.entries.forEach { option ->
+        VoicesFilter.entries.forEach { option ->
             ToolWord(
                 label = option.label,
                 on = voicesPick == option,
@@ -266,43 +272,35 @@ fun TitleGrid(
         val watched = remember(shown) { shown.count { it.data.userData?.played == true } }
         // Calm M3: the chips become one quiet line of words (Search, sort, Anime, Watching), only the one the remote is
         // on turns into a white pill; the count sits small and grey on the right
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
-        ) {
+        // Easier to use e4: every filter opens its choices, keeps its name, and a filtered page says how many it hides
+        val filtered = anime != AnimeFilter.ALL || watching != WatchingFilter.ALL || (voices && voicesPick != VoicesFilter.ALL)
+        val hidden = if (filtered && search.isBlank()) items.size - count else 0
+        val tools: @Composable () -> Unit = {
             SearchWord(value = search, onValueChange = { search = it })
-            ToolWord(label = "${sort.label} \u25BE", onClick = { pickSort = true })
+            ToolWord(label = "Sort: ${sort.label} \u25BE", onClick = { pickSort = true })
             if (voices && isTv) voicesWords()
             if (animeIds.isNotEmpty()) {
                 ToolWord(
-                    label = anime.label,
+                    label = "Anime: ${anime.label} \u25BE",
                     on = anime != AnimeFilter.ALL,
-                    onClick = {
-                        anime = AnimeFilter.entries[(anime.ordinal + 1) % AnimeFilter.entries.size]
-                        save("anime", anime.name)
-                    },
+                    onClick = { pickAnime = true },
                 )
             }
             if (!movies) {
                 ToolWord(
-                    label = watching.label,
+                    label = "Watching: ${watching.label} \u25BE",
                     on = watching != WatchingFilter.ALL,
-                    onClick = {
-                        watching = WatchingFilter.entries[(watching.ordinal + 1) % WatchingFilter.entries.size]
-                        save("watching", watching.name)
-                    },
+                    onClick = { pickWatching = true },
                 )
             }
-            Spacer(Modifier.weight(1f))
+        }
+        val countWords: @Composable () -> Unit = {
             Text(
                 text =
-                    if (noun == null ||
-                        watched > 0
-                    ) {
-                        "%,d %s · %,d watched".format(count, word, watched)
-                    } else {
-                        "%,d %s".format(count, word)
+                    when {
+                        hidden > 0 -> "%,d %s · %,d hidden".format(count, word, hidden)
+                        noun == null || watched > 0 -> "%,d %s · %,d watched".format(count, word, watched)
+                        else -> "%,d %s".format(count, word)
                     },
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.small,
@@ -310,6 +308,50 @@ fun TitleGrid(
                 maxLines = 1,
                 modifier = Modifier.padding(end = 16.dp),
             )
+        }
+        val showEverything: @Composable () -> Unit = {
+            if (filtered) {
+                ToolWord(
+                    label = "Show everything",
+                    on = true,
+                    onClick = {
+                        anime = AnimeFilter.ALL
+                        watching = WatchingFilter.ALL
+                        voicesPick = VoicesFilter.ALL
+                        save("anime", anime.name)
+                        save("watching", watching.name)
+                        save("voices", voicesPick.name)
+                        scope.launch {
+                            gridState.scrollToItem(0)
+                            // This button goes away now, so the remote moves on to the first cover
+                            if (isTv) {
+                                delay(FIRST_COVER_MS)
+                                first.tryRequestFocus()
+                            }
+                        }
+                    },
+                )
+            }
+        }
+        val line = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp)
+        if (isTv) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = line) {
+                tools()
+                showEverything()
+                Spacer(Modifier.weight(1f))
+                countWords()
+            }
+        } else {
+            // Phones: the picks slide sideways and the count gets its own line, so nothing is cut off
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = line.horizontalScroll(rememberScrollState()),
+            ) { tools() }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)) {
+                countWords()
+                showEverything()
+            }
         }
         if (voices && !isTv) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) { voicesWords() }
@@ -325,7 +367,12 @@ fun TitleGrid(
         }
         if (shown.isEmpty()) {
             Text(
-                text = if (items.isEmpty()) emptyText ?: "Nothing here yet" else "Nothing matches",
+                text =
+                    when {
+                        items.isEmpty() -> emptyText ?: "Nothing here yet"
+                        hidden > 0 -> "Your picks above hide all %,d. Show everything brings them back.".format(hidden)
+                        else -> "Nothing matches"
+                    },
                 color = BenflixColors.Soft,
                 fontSize = BenflixType.body,
                 modifier = Modifier.padding(top = 16.dp).widthIn(max = 640.dp),
@@ -428,6 +475,42 @@ fun TitleGrid(
                     )
                 },
             onDismissRequest = { pickSort = false },
+        )
+    }
+    if (pickAnime) {
+        BenflixChoiceDialog(
+            title = "Anime",
+            choices =
+                AnimeFilter.entries.map { option ->
+                    BenflixChoice(
+                        label = option.label,
+                        selected = option == anime,
+                        onClick = {
+                            anime = option
+                            save("anime", option.name)
+                            scope.launch { gridState.scrollToItem(0) }
+                        },
+                    )
+                },
+            onDismissRequest = { pickAnime = false },
+        )
+    }
+    if (pickWatching) {
+        BenflixChoiceDialog(
+            title = "Watching",
+            choices =
+                WatchingFilter.entries.map { option ->
+                    BenflixChoice(
+                        label = option.label,
+                        selected = option == watching,
+                        onClick = {
+                            watching = option
+                            save("watching", option.name)
+                            scope.launch { gridState.scrollToItem(0) }
+                        },
+                    )
+                },
+            onDismissRequest = { pickWatching = false },
         )
     }
 }
@@ -548,6 +631,9 @@ private fun headingFor(
             }
         }
     }
+
+/** The covers need a moment to be drawn before the remote can go onto one */
+private const val FIRST_COVER_MS = 120L
 
 /** Calm M3: one quiet word in the grid's tool line; the remote turns it into a white pill with black words */
 @Composable

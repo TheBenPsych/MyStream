@@ -117,7 +117,7 @@ private fun openButtons(
             off = if (open.trailerKnown && open.trailer == null) "No trailer for this one yet" else null,
         ),
         TitleButton(
-            label = "My List",
+            label = if (open.favorite) "On My List" else "My List",
             icon = if (open.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
             onClick = onMyList,
         ),

@@ -178,7 +178,7 @@ B.route(/^\/signin/, async () => {
       </form>`;
     const phone = `<div class="half phone">
         <h2>Sign in with your phone</h2>
-        <p>On your phone, open Glowfin, then My Glowfin › Quick Connect, and type this code:</p>
+        <p>In Glowfin on your phone, tap More, then your name, then Sign in a TV, and type this code:</p>
         <div id="code">${B.spinner()}</div>
         <div id="qcProb"></div>
         ${wide() ? "" : `<button class="btn" type="button" id="useForm">Type it in instead</button>`}
@@ -370,6 +370,7 @@ const homeNotices = async (c, ready) => {
 B.profileItems = () => [
   ["#/mine", "chart", "My watching", "Your hours, top shows and history"],
   ["#/settings", "gear", "Settings", "Subtitles, sound, theme, text size"],
+  ["#/settings/devices", "tv", "Sign in a phone or TV", "Type the code it shows"],
   B.offline && B.offline.can() ? ["#/downloads", "dl", "Downloads", "Watch on this computer with no connection"] : null,
   B.me && B.me.admin ? ["#/server", "server", "Server", "Who's watching and how Tower is doing"] : null,
   B.lobby && B.lobby.allowed() ? ["#/lobby", "tv", "Lobby: watch together", "Start or join a room"] : null,

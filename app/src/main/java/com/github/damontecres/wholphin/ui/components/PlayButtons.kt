@@ -296,14 +296,14 @@ fun ExpandablePlayButtons(
                     }
                 }
 
-                // Favorite button
+                // My List button
                 if (!flat) {
                     item("favorite") {
                         ExpandableFaButton(
-                            title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
-                            iconStringRes = R.string.fa_heart,
+                            // Movies, shows and episodes only: music has its own buttons, with the heart
+                            title = if (favorite) R.string.my_list_remove else R.string.my_list_add,
+                            iconStringRes = if (favorite) R.string.fa_check else R.string.fa_plus,
                             onClick = favoriteOnClick,
-                            iconColor = if (favorite) Color.Red else Color.Unspecified,
                             modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
                         )
                     }

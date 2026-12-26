@@ -1,8 +1,10 @@
 package com.github.damontecres.wholphin.ui.nav
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,10 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -26,6 +31,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.components.GlowfinIcon
+import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
@@ -294,6 +301,8 @@ fun BenflixPhonePageHeader(
     onPick: (Int) -> Unit,
     onPlaces: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Search on the right of the page's name (null = none) */
+    onSearch: (() -> Unit)? = null,
 ) {
     val start = headerStart(destination, stack)
     if (start is HeaderStart.None) {
@@ -303,7 +312,16 @@ fun BenflixPhonePageHeader(
         }
         return
     }
-    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp)) {
+    val withSearch = onSearch != null && start is HeaderStart.Title
+    Column(
+        modifier.fillMaxWidth().padding(
+            start = 16.dp,
+            end = if (withSearch) 12.dp else 16.dp,
+            // The button is taller than the name, so the line keeps its height
+            top = if (withSearch) 4.dp else 10.dp,
+            bottom = if (withSearch) 0.dp else 6.dp,
+        ),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -334,6 +352,10 @@ fun BenflixPhonePageHeader(
                     }
                     com.github.damontecres.wholphin.ui.main
                         .ProfileBadge(scale = 0.9f)
+                    if (onSearch != null) {
+                        Spacer(Modifier.weight(1f))
+                        PhoneSearchButton(onSearch)
+                    }
                 }
 
                 is HeaderStart.Back -> {
@@ -354,6 +376,35 @@ fun BenflixPhonePageHeader(
         }
     }
 }
+
+/** The five pages along the phone's bottom bar have Search in their top corner */
+internal fun Destination.hasPhoneSearch(): Boolean =
+    this is Destination.Home ||
+        this is Destination.MoviesDoor ||
+        this is Destination.ShowsDoor ||
+        this is Destination.AnimeDoor ||
+        this is Destination.MusicDoor
+
+/** Phones: the round Search button in a page's top corner */
+@Composable
+internal fun PhoneSearchButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .size(PHONE_SEARCH)
+                .clip(CircleShape)
+                .background(BenflixColors.Raised)
+                .clickable(onClickLabel = "Search", role = Role.Button, onClick = onClick),
+    ) {
+        GlowfinIconImage(GlowfinIcon.SEARCH, color = BenflixColors.Text, size = 20.dp, contentDescription = "Search")
+    }
+}
+
+private val PHONE_SEARCH = 44.dp
 
 /** The header starts this far right of the rail. Finish F3: on the page's one left line (it sat 12 further in). */
 private val HEADER_START = BenflixSpace.tvEdge

@@ -657,6 +657,7 @@ sealed interface AppPreference<Pref, T> {
                 displayValues = R.array.skip_behaviors,
                 indexToValue = { SkipSegmentBehavior.forNumber(it) },
                 valueToIndex = { if (it != SkipSegmentBehavior.UNRECOGNIZED) it.number else 0 },
+                summary = R.string.skip_intro_explain,
             )
 
         val SkipOutros =
@@ -670,6 +671,7 @@ sealed interface AppPreference<Pref, T> {
                 displayValues = R.array.skip_behaviors,
                 indexToValue = { SkipSegmentBehavior.forNumber(it) },
                 valueToIndex = { if (it != SkipSegmentBehavior.UNRECOGNIZED) it.number else 0 },
+                summary = R.string.skip_credits_explain,
             )
 
         val SkipCommercials =
@@ -709,6 +711,7 @@ sealed interface AppPreference<Pref, T> {
                 displayValues = R.array.skip_behaviors,
                 indexToValue = { SkipSegmentBehavior.forNumber(it) },
                 valueToIndex = { if (it != SkipSegmentBehavior.UNRECOGNIZED) it.number else 0 },
+                summary = R.string.skip_recap_explain,
             )
 
         val SkipSegments =
@@ -1403,6 +1406,11 @@ val basicPreferences =
             title = R.string.benflix_settings_watching,
             preferences =
                 listOf(
+                    // Easier to use e3 (Ben 2026-12-26): everyone can set these; they were in Behind the scenes, for
+                    // the main profile only
+                    AppPreference.SkipIntros,
+                    AppPreference.SkipOutros,
+                    AppPreference.SkipRecaps,
                     AppPreference.AutoPlayNextUp,
                     AppPreference.AutoPlayNextDelay,
                     AppPreference.AutoplayTimeLimit,
@@ -1529,11 +1537,8 @@ val SkipSegmentPreferences =
             title = R.string.skip,
             preferences =
                 listOf(
-                    AppPreference.SkipIntros,
-                    AppPreference.SkipOutros,
                     AppPreference.SkipCommercials,
                     AppPreference.SkipPreviews,
-                    AppPreference.SkipRecaps,
                 ),
         ),
     )

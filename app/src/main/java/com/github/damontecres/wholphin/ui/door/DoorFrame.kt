@@ -152,6 +152,9 @@ class DoorFrameState(
     }
 }
 
+/** Room for the phone's Search button beside Home's words */
+private val PHONE_SEARCH_ROOM = 56.dp
+
 /** The frame's state for a door. Opening a door again within 10 minutes starts on the section you were on. */
 @Composable
 fun rememberDoorFrameState(
@@ -308,6 +311,8 @@ fun DoorFrame(
                     topTabs,
                     wide = false,
                     onPick = onTab,
+                    // Home's words share their line with the round Search button in the corner
+                    endRoom = if (places) 0.dp else PHONE_SEARCH_ROOM,
                     modifier = Modifier.padding(top = overlap).height(tabsHeight),
                     down = underTabs,
                 )

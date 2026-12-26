@@ -525,6 +525,7 @@ fun NavDrawer(
     var showMenu by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
     var showReport by remember { mutableStateOf(false) }
+    var signInOther by remember { mutableStateOf(false) }
     val reportViewModel: com.github.damontecres.wholphin.services.ReportProblemViewModel = hiltViewModel()
     // Phones: Downloads (saved on this phone) covers the page until closed
     var downloadsOpen by remember { mutableStateOf(false) }
@@ -582,6 +583,18 @@ fun NavDrawer(
                     ),
                 )
             }
+            // Easier to use e7 (Ben 2026-12-26): one line for it, right where the sign-in steps say it is
+            add(
+                ProfileMenuItem(
+                    icon = com.github.damontecres.wholphin.ui.components.BenflixIcon.TV,
+                    title = if (isTv) "Sign in a phone or TV" else "Sign in a TV",
+                    line = "Type the code it shows",
+                    onClick = {
+                        showMenu = false
+                        signInOther = true
+                    },
+                ),
+            )
             add(
                 ProfileMenuItem(
                     icon = com.github.damontecres.wholphin.ui.components.BenflixIcon.GEAR,
@@ -657,6 +670,10 @@ fun NavDrawer(
             onDismissRequest = { showReport = false },
             waitToLoad = false,
         )
+    }
+    if (signInOther) {
+        com.github.damontecres.wholphin.ui.preferences
+            .BenflixQuickConnect(onDismiss = { signInOther = false })
     }
     if (confirmSignOut) {
         com.github.damontecres.wholphin.ui.components.ConfirmDialog(
@@ -844,9 +861,18 @@ fun NavDrawer(
                             destination.fullBleed() &&
                             (destination is Destination.MediaItem || destination is Destination.SeriesOverview) &&
                             stack.size >= 2
+                    // Easier to use e5 (Ben 2026-12-26): Search is one tap away on the five pages along the bottom bar
+                    // (the bar stays as Ben set it, and More keeps its Search too)
+                    val openSearch: (() -> Unit)? =
+                        if (!kids && destination.hasPhoneSearch()) {
+                            { nav.navigateTo(Destination.Search()) }
+                        } else {
+                            null
+                        }
                     Column(Modifier.fillMaxSize()) {
                         if (!calmTitle) {
                             BenflixPhonePageHeader(
+                                onSearch = openSearch,
                                 destination = destination,
                                 stack = stack,
                                 onBack = { nav.goBack() },
@@ -896,6 +922,10 @@ fun NavDrawer(
                             com.github.damontecres.wholphin.ui.games
                                 .QuickJoinBar()
                         }
+                    }
+                    // Home has no name line, so there it sits beside Home's own words
+                    if (destination is Destination.Home && !moreOpen && openSearch != null) {
+                        PhoneSearchButton(openSearch, Modifier.align(Alignment.TopEnd).padding(top = 11.dp, end = 12.dp))
                     }
                     if (calmTitle && !moreOpen) RoundBack(onClick = { nav.goBack() }, modifier = Modifier.padding(12.dp))
                     if (moreOpen) {

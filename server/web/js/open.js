@@ -59,7 +59,7 @@
     const noTrailer = t.known && !(t.full.LocalTrailerCount || (t.full.RemoteTrailers || []).length);
     return bigOp("play", "play", playLabel(t), left, pct)
       + op("trailer", "trailer", "Trailer", noTrailer ? { off: "No trailer for this one yet" } : null)
-      + op("list", ud.IsFavorite ? "check" : "plus", "My List")
+      + op("list", ud.IsFavorite ? "check" : "plus", B.listWord(ud.IsFavorite))
       + op("rate", "thumb", B.rateLabel(t.full)).replace("<button ", '<button id="bRate" ')
       + pageOps(t);
   };

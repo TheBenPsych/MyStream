@@ -198,6 +198,7 @@ fun ContextMenu(
     val chosenStreams = contextMenu.chosenStreams
     val resources = LocalResources.current
     var chooseVersion by remember { mutableStateOf<DialogParams?>(null) }
+    var showMore by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlayWithDialog by remember { mutableStateOf(false) }
     // Benflix "Report a problem"
@@ -208,7 +209,7 @@ fun ContextMenu(
     // Benflix (admins): refresh info and pictures, file details
     val adminTitle: com.github.damontecres.wholphin.ui.main.AdminTitleViewModel = hiltViewModel()
 
-    val dialogItems =
+    val menu =
         remember(resources, item, chosenStreams) {
             buildContextMenuItems(
                 resources = resources,
@@ -339,6 +340,7 @@ fun ContextMenu(
                     } else {
                         null
                     },
+                isAdmin = markUpToViewModel.isAdmin,
                 onReportProblem = {
                     val title = item.title ?: item.name ?: "this"
                     chooseVersion =
@@ -371,7 +373,11 @@ fun ContextMenu(
     DialogPopup(
         showDialog = true,
         title = item.title ?: "",
-        dialogItems = dialogItems,
+        // A title page's own More button is already one step in, so it shows the whole list at once
+        dialogItems =
+            remember(menu, contextMenu.fromLongClick) {
+                if (contextMenu.fromLongClick) menu.short(onMore = { showMore = true }) else menu.whole()
+            },
         onDismissRequest = onDismissRequest,
         dismissOnClick = false,
         waitToLoad = contextMenu.fromLongClick,
@@ -404,6 +410,19 @@ fun ContextMenu(
                 null
             },
     )
+    if (showMore) {
+        DialogPopup(
+            showDialog = true,
+            title = "More",
+            dialogItems = remember(menu) { menu.rest(closeAll = onDismissRequest) },
+            // Back goes to the short menu
+            onDismissRequest = { showMore = false },
+            dismissOnClick = false,
+            waitToLoad = false,
+            elevation = 3.dp,
+            anchor = LocalHoldAnchor.current,
+        )
+    }
     if (chooseVersion != null) {
         chooseVersion?.let { params ->
             DialogPopup(
@@ -499,13 +518,15 @@ private fun buildContextMenuItems(
     onFileDetails: (() -> Unit)? = null,
     onKidsChoice: (() -> Unit)? = null,
     onFixDetails: (() -> Unit)? = null,
-): List<DialogItem> =
-    buildList {
+    isAdmin: Boolean = false,
+): HoldMenu =
+    holdMenu {
         // Songs should not show Go to
         if (contextMenu.showGoTo && item.type != BaseItemKind.AUDIO) {
-            add(
+            line(
+                HoldLine.OPEN,
                 DialogItem(
-                    resources.getString(R.string.go_to),
+                    if (item.type == BaseItemKind.EPISODE) "Open this episode" else resources.getString(R.string.go_to),
                     BenflixIcon.ARROW.vector,
                     dismissOnClick = true,
                 ) {
@@ -515,7 +536,8 @@ private fun buildContextMenuItems(
         }
         if (item.type in supportedPlayableTypes) {
             if (item.playbackPosition > Duration.ZERO) {
-                add(
+                line(
+                    HoldLine.PLAY,
                     DialogItem(
                         resources.getString(R.string.resume),
                         BenflixPlayFilled,
@@ -529,7 +551,8 @@ private fun buildContextMenuItems(
                         )
                     },
                 )
-                add(
+                line(
+                    HoldLine.RESTART,
                     DialogItem(
                         resources.getString(R.string.restart),
                         BenflixIcon.REFRESH.vector,
@@ -544,7 +567,8 @@ private fun buildContextMenuItems(
                     },
                 )
             } else {
-                add(
+                line(
+                    HoldLine.PLAY,
                     DialogItem(
                         resources.getString(R.string.play),
                         BenflixPlayFilled,
@@ -561,7 +585,8 @@ private fun buildContextMenuItems(
             }
         }
         if (item.type in supportedShufflableTypes) {
-            add(
+            line(
+                HoldLine.SHUFFLE,
                 DialogItem(
                     resources.getString(R.string.shuffle),
                     R.string.fa_shuffle,
@@ -585,7 +610,8 @@ private fun buildContextMenuItems(
                     val audioCount = streams.count { it.type == MediaStreamType.AUDIO }
                     val subtitleCount = streams.count { it.type == MediaStreamType.SUBTITLE }
                     if (audioCount > 1) {
-                        add(
+                        line(
+                            HoldLine.AUDIO,
                             DialogItem(
                                 resources.getString(
                                     R.string.choose_stream,
@@ -599,7 +625,8 @@ private fun buildContextMenuItems(
                         )
                     }
                     if (subtitleCount > 0) {
-                        add(
+                        line(
+                            HoldLine.SUBTITLES,
                             DialogItem(
                                 resources.getString(
                                     R.string.choose_stream,
@@ -614,7 +641,8 @@ private fun buildContextMenuItems(
                     }
                 }
                 if (sources.size > 1) {
-                    add(
+                    line(
+                        HoldLine.VERSION,
                         DialogItem(
                             resources.getString(
                                 R.string.choose_stream,
@@ -630,7 +658,8 @@ private fun buildContextMenuItems(
             }
         }
         if (item.type == BaseItemKind.MUSIC_ALBUM || item.type == BaseItemKind.AUDIO) {
-            add(
+            line(
+                HoldLine.QUEUE,
                 DialogItem(
                     resources.getString(R.string.add_to_queue),
                     BenflixIcon.PLUS.vector,
@@ -641,7 +670,8 @@ private fun buildContextMenuItems(
             )
         }
         if (contextMenu.showRemoveFromPlaylist) {
-            add(
+            line(
+                HoldLine.OUT_OF_PLAYLIST,
                 DialogItem(
                     text = R.string.remove_from_playlist,
                     iconStringRes = R.string.fa_circle_xmark,
@@ -651,7 +681,8 @@ private fun buildContextMenuItems(
                 },
             )
         }
-        add(
+        line(
+            HoldLine.PLAYLIST,
             DialogItem(
                 text = R.string.add_to_playlist,
                 iconStringRes = R.string.fa_list_ul,
@@ -661,7 +692,8 @@ private fun buildContextMenuItems(
             },
         )
         if (contextMenu.canDelete) {
-            add(
+            line(
+                HoldLine.DELETE,
                 DialogItem(
                     resources.getString(R.string.delete),
                     BenflixIcon.TRASH.vector,
@@ -673,7 +705,8 @@ private fun buildContextMenuItems(
             )
         }
         if (contextMenu.canRemoveContinueWatching && !watched && item.playbackPosition > Duration.ZERO) {
-            add(
+            line(
+                HoldLine.OUT_OF_KEEP_WATCHING,
                 DialogItem(
                     text = R.string.remove_continue_watching,
                     iconStringRes = R.string.fa_eye,
@@ -684,7 +717,8 @@ private fun buildContextMenuItems(
             )
         }
         if (contextMenu.canRemoveNextUp && item.type == BaseItemKind.EPISODE && item.data.seriesId != null) {
-            add(
+            line(
+                HoldLine.OUT_OF_UP_NEXT,
                 DialogItem(
                     text = R.string.remove_next_up,
                     iconStringRes = R.string.fa_tag,
@@ -694,7 +728,8 @@ private fun buildContextMenuItems(
                 },
             )
         }
-        add(
+        line(
+            HoldLine.WATCHED,
             DialogItem(
                 text = if (watched) R.string.mark_unwatched else R.string.mark_watched,
                 iconStringRes = if (watched) R.string.fa_eye else R.string.fa_eye_slash,
@@ -705,7 +740,8 @@ private fun buildContextMenuItems(
         )
         // Benflix (admins): matched to the wrong movie or show on the internet
         if (onFixMatch != null) {
-            add(
+            line(
+                HoldLine.FIX_MATCH,
                 DialogItem(
                     text = R.string.benflix_fix_match,
                     iconStringRes = R.string.fa_magnifying_glass,
@@ -717,7 +753,8 @@ private fun buildContextMenuItems(
         }
         // Benflix (admins): get fresh info and pictures from the internet
         if (onRefreshInfo != null) {
-            add(
+            line(
+                HoldLine.REFRESH,
                 DialogItem(
                     "Refresh info and pictures",
                     BenflixIcon.REFRESH.vector,
@@ -728,7 +765,8 @@ private fun buildContextMenuItems(
         }
         // Benflix (main profile): pick a different poster, season poster, background or title logo
         if (onChangePoster != null) {
-            add(
+            line(
+                HoldLine.PICTURE,
                 DialogItem(
                     "Pick a picture",
                     BenflixIcon.IMAGE.vector,
@@ -739,7 +777,8 @@ private fun buildContextMenuItems(
         }
         // Finish W1: the wallpaper the wide Keep watching and Up next cards (and the top of the page) show
         if (onChangeWide != null) {
-            add(
+            line(
+                HoldLine.WIDE_PICTURE,
                 DialogItem(
                     "Change the wide picture",
                     BenflixIcon.IMAGE.vector,
@@ -750,7 +789,8 @@ private fun buildContextMenuItems(
         }
         // Glowfin (admins, 2026-11-22): fix a wrong name, year, age rating or description
         if (onFixDetails != null) {
-            add(
+            line(
+                HoldLine.FIX_DETAILS,
                 DialogItem(
                     "Fix details",
                     BenflixIcon.INFO.vector,
@@ -761,7 +801,8 @@ private fun buildContextMenuItems(
         }
         // Benflix (admins, Idea Box 25): let a title into Kids, hide it, or put it on the Kids home
         if (onKidsChoice != null) {
-            add(
+            line(
+                HoldLine.KIDS,
                 DialogItem(
                     "Kids profile",
                     BenflixIcon.STAR.vector,
@@ -772,7 +813,8 @@ private fun buildContextMenuItems(
         }
         // Benflix (admins): the file's size, quality, sound and subtitle tracks
         if (onFileDetails != null) {
-            add(
+            line(
+                HoldLine.FILE_DETAILS,
                 DialogItem(
                     "File details",
                     BenflixIcon.INFO.vector,
@@ -783,7 +825,8 @@ private fun buildContextMenuItems(
         }
         // Benflix: catch up a show you watched somewhere else in one go
         if (item.type == BaseItemKind.EPISODE && seriesId != null) {
-            add(
+            line(
+                HoldLine.WATCHED_UP_TO,
                 DialogItem(
                     text = R.string.benflix_mark_watched_up_to_here,
                     iconStringRes = R.string.fa_eye,
@@ -793,18 +836,25 @@ private fun buildContextMenuItems(
                 },
             )
         }
-        add(
+        line(
+            HoldLine.MY_LIST,
             DialogItem(
-                text = if (favorite) R.string.remove_favorite else R.string.add_favorite,
-                iconStringRes = R.string.fa_heart,
-                iconColor = if (favorite) Color.Red else Color.Unspecified,
+                myListWords(item.type, favorite)?.let(resources::getString)
+                    ?: resources.getString(if (favorite) R.string.remove_favorite else R.string.add_favorite),
+                when {
+                    item.type in HEART_TYPES -> BenflixIcon.HEART.vector
+                    favorite -> BenflixIcon.CHECK.vector
+                    else -> BenflixIcon.PLUS.vector
+                },
+                iconColor = if (favorite && item.type in HEART_TYPES) Color.Red else null,
                 dismissOnClick = true,
             ) {
                 actions.onClickFavorite.invoke(item.id, !favorite)
             },
         )
         item.data.albumId?.let { albumId ->
-            add(
+            line(
+                HoldLine.ALBUM,
                 DialogItem(
                     resources.getString(R.string.go_to_album),
                     R.string.fa_compact_disc,
@@ -821,7 +871,8 @@ private fun buildContextMenuItems(
             )
         }
         item.data.artistItems?.firstOrNull()?.id?.let { artistId ->
-            add(
+            line(
+                HoldLine.ARTIST,
                 DialogItem(
                     resources.getString(R.string.go_to_artist),
                     R.string.fa_user,
@@ -838,7 +889,8 @@ private fun buildContextMenuItems(
             )
         }
         seriesId?.let {
-            add(
+            line(
+                HoldLine.SHOW,
                 DialogItem(
                     resources.getString(R.string.go_to_series),
                     BenflixIcon.ARROW.vector,
@@ -855,7 +907,8 @@ private fun buildContextMenuItems(
             )
         }
         if (item.data.mediaSources?.isNotEmpty() == true) {
-            add(
+            line(
+                HoldLine.ABOUT_FILE,
                 DialogItem(
                     resources.getString(R.string.media_information),
                     BenflixIcon.INFO.vector,
@@ -866,7 +919,8 @@ private fun buildContextMenuItems(
             )
         }
         if (contextMenu.showStreamChoices && canClearChosenStreams) {
-            add(
+            line(
+                HoldLine.CLEAR_TRACKS,
                 DialogItem(
                     resources.getString(R.string.clear_track_choices),
                     BenflixIcon.TRASH.vector,
@@ -877,7 +931,8 @@ private fun buildContextMenuItems(
             )
         }
         if (item.type in supportedPlayableTypes) {
-            add(
+            line(
+                HoldLine.PLAY_WITH,
                 DialogItem(
                     resources.getString(R.string.play_with),
                     BenflixPlayFilled,
@@ -888,7 +943,8 @@ private fun buildContextMenuItems(
         }
         // Benflix: "Something's wrong" sends Ben a fix request
         if (item.type in supportedPlayableTypes || item.type == BaseItemKind.SERIES) {
-            add(
+            line(
+                HoldLine.REPORT,
                 DialogItem(
                     "Report a problem",
                     BenflixIcon.WARNING.vector,
@@ -897,8 +953,10 @@ private fun buildContextMenuItems(
                 ),
             )
         }
-        if (item.data.mediaSources?.isNotEmpty() == true) {
-            add(
+        // Only helps whoever looks after Tower, so the family doesn't see it
+        if (isAdmin && item.data.mediaSources?.isNotEmpty() == true) {
+            line(
+                HoldLine.SEND_LOG,
                 DialogItem(
                     text = R.string.send_media_info_log_to_server,
                     iconStringRes = R.string.fa_file_video,

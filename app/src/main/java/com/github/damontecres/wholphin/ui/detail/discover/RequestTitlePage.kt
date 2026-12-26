@@ -156,7 +156,7 @@ fun RequestTitlePage(
             if (!here && !kids && tmdbId != null) {
                 add(
                     TitleButton(
-                        "My List",
+                        if (wished) "On My List" else "My List",
                         if (wished) BenflixIcon.CHECK else BenflixIcon.PLUS,
                         {
                             wishViewModel.set(isMovie, tmdbId, title, posterPath, !wished)

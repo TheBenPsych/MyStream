@@ -435,7 +435,8 @@ fun GlowfinSettingRow(
     val isTv = rememberIsTv()
     val focused by interactionSource.collectIsFocusedAsState()
     // The setting you're on is solid white with the aqua ring; the rest are see-through cards
-    val white = focused && enabled
+    // Phones are touch: nothing is lit there, a tap just opens it (Easier to use e6, Ben 2026-12-26)
+    val white = focused && enabled && isTv
     val nameColor =
         when {
             !enabled -> Glowfin.Dim
@@ -461,10 +462,14 @@ fun GlowfinSettingRow(
         border =
             ClickableSurfaceDefaults.border(
                 focusedBorder =
-                    androidx.tv.material3.Border(
-                        androidx.compose.foundation.BorderStroke(3.dp, GlowfinRing),
-                        shape = CardShape,
-                    ),
+                    if (isTv) {
+                        androidx.tv.material3.Border(
+                            androidx.compose.foundation.BorderStroke(3.dp, GlowfinRing),
+                            shape = CardShape,
+                        )
+                    } else {
+                        androidx.tv.material3.Border.None
+                    },
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         interactionSource = interactionSource,
@@ -496,10 +501,21 @@ fun GlowfinSettingRow(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
+                // Phones: the choice goes under the name, so a long one never squeezes the words into a thin column
+                if (!isTv && value != null && !(plainList && checked != null)) {
+                    Text(
+                        text = value,
+                        color = if (enabled && valueColor == ValueColor) Glowfin.Aqua else valueColor,
+                        fontSize = BenflixType.small,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
             if (plainList && checked != null) {
                 TickBox(checked, lit = white, modifier = Modifier.padding(start = 16.dp))
-            } else if (value != null) {
+            } else if (value != null && isTv) {
                 Text(
                     text = value,
                     color = if (white && (valueColor == Glowfin.Aqua || valueColor == ValueColor)) OnWhiteValue else valueColor,

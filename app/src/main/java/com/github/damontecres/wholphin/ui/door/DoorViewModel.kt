@@ -1330,7 +1330,7 @@ class DoorViewModel
             const val BECAUSE = "because"
             const val LOVED = "loved"
 
-            /** Watch history: not a row, only the full page opened from My Glowfin */
+            /** Watch history: not a row, only the full page opened from My watching */
             const val HISTORY = "history"
             const val MORE_GENRE = "moregenre"
             const val ANIME = "anime"
