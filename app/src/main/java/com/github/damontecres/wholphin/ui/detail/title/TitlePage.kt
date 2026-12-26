@@ -85,8 +85,9 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
+import com.github.damontecres.wholphin.util.launch
+import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.ImageType
 
 /*
@@ -534,7 +535,7 @@ private fun WideTitlePage(
                         // so the story above it stayed hidden. Leaving the tab's content (Up to the tab line) now
                         // puts it back at its top.
                         val bodyScroll = rememberScrollState()
-                        val bodyScope = androidx.compose.runtime.rememberCoroutineScope()
+                        val bodyScope = rememberCoroutineScope()
                         Column(
                             Modifier
                                 .fillMaxSize()

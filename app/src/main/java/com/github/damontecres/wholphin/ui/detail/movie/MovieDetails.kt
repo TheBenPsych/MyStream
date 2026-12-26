@@ -33,6 +33,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.util.DataLoadingState
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.serializer.toUUID
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import java.util.UUID
 
 @Composable
@@ -74,10 +75,7 @@ fun MovieDetails(
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
                 onDeleteItem = viewModel::deleteItem,
                 onChooseVersion = { item, source ->
-                    viewModel.savePlayVersion(
-                        item,
-                        source.id!!.toUUID(),
-                    )
+                    source.id?.toUUIDOrNull()?.let { viewModel.savePlayVersion(item, it) }
                 },
                 onChooseTracks = { result ->
                     viewModel.saveTrackSelection(

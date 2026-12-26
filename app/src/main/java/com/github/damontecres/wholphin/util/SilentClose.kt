@@ -11,7 +11,6 @@ import androidx.core.content.edit
 import com.github.damontecres.wholphin.BuildConfig
 import com.github.damontecres.wholphin.services.AutoProblems
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.io.File
 

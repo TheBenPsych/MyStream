@@ -24,7 +24,7 @@ import com.github.damontecres.wholphin.ui.components.PlayOnTvViewModel
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.tryRequestFocus
-import kotlinx.coroutines.launch
+import com.github.damontecres.wholphin.util.launch
 
 /*
  * Music redesign 3 (np cards): behind About on Now playing, four cards about the playing song: About the

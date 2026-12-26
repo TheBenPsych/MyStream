@@ -3,11 +3,11 @@ package com.github.damontecres.wholphin.services
 import androidx.media3.common.Player
 import com.github.damontecres.wholphin.data.model.AudioItem
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import com.github.damontecres.wholphin.util.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
 /**
  * Benflix (Batch list 1, B1): "Fade between songs", off unless turned on in Settings.

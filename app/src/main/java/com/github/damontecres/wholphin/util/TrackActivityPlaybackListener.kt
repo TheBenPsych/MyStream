@@ -8,6 +8,7 @@ import com.github.damontecres.wholphin.services.BenflixWatchTime
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.playback.CurrentPlayback
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
@@ -60,7 +61,7 @@ class TrackActivityPlaybackListener(
         playingSinceMs = if (stillPlaying ?: (playingSinceMs > 0)) now else 0L
     }
 
-    private val coroutineScope = CoroutineScope(WholphinDispatchers.Main)
+    private val coroutineScope = CoroutineScope(SupervisorJob() + WholphinDispatchers.Main)
     private val task: TimerTask =
         object : TimerTask() {
             override fun run() {

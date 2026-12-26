@@ -81,13 +81,14 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import com.github.damontecres.wholphin.util.launch
+import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -412,7 +413,7 @@ fun ServerStatusPage(
     // Harbor on the TV (part 6): when Harbor is on Tower, Overview reads it instead of Sonarr and Seerr
     val harbor by data.harbor.collectAsState()
     val hb = harbor?.takeIf { it.linked }
-    val harborScope = androidx.compose.runtime.rememberCoroutineScope()
+    val harborScope = rememberCoroutineScope()
     var harborMiss by remember { mutableStateOf(false) }
     val answerHarbor: (Int, Boolean) -> Unit = { id, yes ->
         harborScope.launch { harborMiss = !data.harborAnswer(id, yes) }

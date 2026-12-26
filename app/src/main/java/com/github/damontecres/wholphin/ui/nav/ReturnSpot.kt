@@ -16,8 +16,8 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireLayoutCoordinates
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
+import com.github.damontecres.wholphin.util.launch
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Glowfin speed + navigation check (Ben 2026-11-27): Back puts the remote on the card you opened.

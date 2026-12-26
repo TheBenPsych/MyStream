@@ -1457,6 +1457,7 @@ PROBLEM_KINDS = {
     "fallback": "Switched to Tower's converted copy",
     "fixer": "A player check stepped in",
     "slow": "Slow to start",
+    "hidden": "Something behind the scenes failed (Glowfin stayed open)",
 }
 _problem_lock = threading.Lock()
 

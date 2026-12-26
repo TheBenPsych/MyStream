@@ -57,6 +57,8 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.toServerString
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import com.github.damontecres.wholphin.util.launch
+import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -64,7 +66,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
@@ -752,7 +753,7 @@ fun NavDrawer(
                 onSwitchProfile = onSwitchProfile,
             )
         }
-    val snapScope = androidx.compose.runtime.rememberCoroutineScope()
+    val snapScope = rememberCoroutineScope()
     val openMe: () -> Unit = {
         menuViewModel.load()
         MeFocus.picks++
@@ -989,7 +990,7 @@ fun NavDrawer(
     val underBar = destination.underTopBar()
     // Benflix remote shortcuts (hold Back for Home, Play plays, Search, page jumps)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    val shortcutScope = androidx.compose.runtime.rememberCoroutineScope()
+    val shortcutScope = rememberCoroutineScope()
     LaunchedEffect(destination) { RemoteShortcuts.focused = null }
     // The header's own height: 18 above, 6 below, and the row itself
     val barHeight = 24.dp + TopNavBarHeight * (if (easy) 1.2f else 1f)

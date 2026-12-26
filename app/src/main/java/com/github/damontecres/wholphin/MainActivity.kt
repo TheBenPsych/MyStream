@@ -85,6 +85,7 @@ import com.github.damontecres.wholphin.ui.util.ProvideLocalClock
 import com.github.damontecres.wholphin.util.DebugLogTree
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.requestSerializersModule
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -94,7 +95,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -621,7 +621,8 @@ class MainActivity : AppCompatActivity() {
         Timber.d("onSaveInstanceState")
         try {
             val str = json.encodeToString(navigationManager.backStack.toList())
-            outState.putString(KEY_BACK_STACK, str)
+            // Android closes the app when too much is put away here, so a very long way back is left out
+            if (str.length <= MAX_BACK_STACK) outState.putString(KEY_BACK_STACK, str)
         } catch (ex: Exception) {
             // Best-effort: some destinations carry types we can't serialize; skip persisting
             // the back stack rather than crashing in onSaveInstanceState.
@@ -699,6 +700,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val KEY_BACK_STACK = "backStack"
+        private const val MAX_BACK_STACK = 150_000
         private const val KEY_EXTERNAL_PLAYER = "extPlayer"
         private const val KEY_IN_APP = "benflixInApp"
 

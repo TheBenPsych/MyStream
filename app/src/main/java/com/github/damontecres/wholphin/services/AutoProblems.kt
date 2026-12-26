@@ -102,6 +102,9 @@ object AutoProblems {
     /** One of the player's own checks stepped in (sound brought back, picture restarted...) */
     const val FIXER = "fixer"
 
+    /** Something in the background failed; before, this closed the app */
+    const val HIDDEN = "hidden"
+
     /** Play to first picture took more than 10 seconds */
     const val SLOW = "slow"
 
