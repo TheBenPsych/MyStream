@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.games.turns.TurnBadge
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
@@ -439,16 +440,14 @@ private enum class DiceZone { DICE, ROLL, SHEET }
 @Composable
 internal fun FiveDiceGame(
     seats: TableSeats,
-    me: String,
     again: () -> Unit,
     leave: () -> Unit,
 ) {
     val isTv = rememberIsTv()
     val game =
         remember {
-            val people = seats.people.coerceAtLeast(1)
             val players =
-                List(people) { DicePlayer(if (it == 0) me else "Player ${it + 1}", false) } +
+                seats.names.map { DicePlayer(it.name, false) } +
                     List(seats.glowfin) { DicePlayer(if (seats.glowfin == 1) "Glowfin" else "Glowfin ${it + 1}", true) }
             FiveDice(players)
         }
@@ -602,17 +601,12 @@ internal fun FiveDiceGame(
             redrawOn(version)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TableTitle("Five Dice")
-                TableLine(
-                    if (over) {
-                        "Game over"
-                    } else if (glowfinTurn) {
-                        "${game.player.name} is playing…"
-                    } else {
-                        "${game.player.name}'s turn"
-                    },
-                    Color.White,
-                    bold = true,
-                )
+                val person = seats.names.getOrNull(game.current)
+                if (over || person == null) {
+                    TableLine(if (over) "Game over" else "${game.player.name} is playing…", Color.White, bold = true)
+                } else {
+                    TurnBadge(person, game.current)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(dieSize * .18f)) {
                     for (i in 0..4) {
                         Die(

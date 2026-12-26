@@ -26,7 +26,7 @@ BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "baseline.js
 
 # Places with a look of their own
 # The games themselves keep their looks; the Games pages you browse follow the rulebook like any page
-SKIP_DIRS = ("theme/", "playback/", "games/party/", "games/ember/", "games/puzzles/", "games/table/")
+SKIP_DIRS = ("theme/", "playback/", "games/party/", "games/ember/", "games/puzzles/", "games/table/", "games/turns/")
 SKIP_NAMES = (
     "Cover", "Screensaver", "Reef", "Avatar", "Kids", "Logo", "GlowRank", "Intro", "Subtitle", "Lobby",
     "GuessTheMovie", "HigherLower", "MovieGame", "GameRoulette", "BoxArt", "FitScreen",
