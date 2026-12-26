@@ -143,7 +143,7 @@
     tiles.sort(by);
     main.innerHTML = `<div class="row bk-chips">${CHIPS.map(([k, l]) => `<a class="chip ${k === chip ? "on" : ""}" style="--accent:${LIME}" href="${link({ c: k })}">${l}</a>`).join("")}
         <select class="field" id="bkSort" aria-label="Sort by">${SORTS.map(([k, l]) => `<option value="${k}" ${k === sort ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing on your list yet. Press Want to read on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
+      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing on your list yet. Press My List on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
     $("#bkSort").onchange = (e) => B.go(link({ s: e.target.value }));
   });
 
@@ -266,7 +266,7 @@
           ? { label: "Listen from here", icon: "ears", note: `Starts ${t.handoff}, where you are in the book`, onClick: async () => { await api("POST", "handoff/" + enc(t.id)); B.cache = {}; BK.play(await api("GET", "title/" + enc(t.other.id))); } }
           : { label: "Read from here", icon: "book", note: `Opens at ${t.handoff}, where you are in the audiobook`, onClick: async () => { await api("POST", "handoff/" + enc(t.id)); B.cache = {}; B.go(`#/books/read/${enc(t.other.id)}`); } })
         : t.other ? (t.other.kind === "audiobook" ? { label: "Listen", icon: "ears", onClick: async () => BK.play(await api("GET", "title/" + enc(t.other.id))) } : { label: "Read", icon: "book", href: `#/books/read/${enc(t.other.id)}` }) : null,
-        { label: t.want ? "On Want to read" : "Want to read", icon: t.want ? "check" : "plus", onClick: async () => { await api("POST", "want", { id: t.id, want: !t.want }); B.cache = {}; B.render(); } },
+        { label: t.want ? "On My List" : "My List", icon: t.want ? "check" : "plus", onClick: async () => { await api("POST", "want", { id: t.id, want: !t.want }); B.cache = {}; B.render(); } },
         { label: "More", icon: "more", onClick: () => B.tpMore(t.name, [
           { label: t.status === "done" ? "Mark not finished" : "Mark finished", icon: "check", onClick: async () => { await api("POST", "mark", { id: t.id, done: t.status !== "done" }); B.cache = {}; B.render(); } },
           t.kind === "book" && t.readable && t.file === ".epub" ? { label: "Download", icon: "dl", href: `api/books/file/${enc(t.id)}?api_key=${enc(B.me.token)}` } : null,
@@ -319,7 +319,7 @@
       info: ["Manga", t.author, t.year || "", t.pubStatus || "", t.line || ""],
       buttons: [
         main,
-        { label: t.want ? "On Want to read" : "Want to read", icon: t.want ? "check" : "plus", onClick: async () => { await api("POST", "want", { id: t.id, want: !t.want }); B.cache = {}; B.render(); } },
+        { label: t.want ? "On My List" : "My List", icon: t.want ? "check" : "plus", onClick: async () => { await api("POST", "want", { id: t.id, want: !t.want }); B.cache = {}; B.render(); } },
         { label: "More", icon: "more", onClick: () => B.tpMore(t.name, [
           { label: "Mark every " + unit + " read", icon: "check", onClick: () => markAll(true) },
           { label: "Mark every " + unit + " not read", icon: "x", onClick: () => markAll(false) },
@@ -1044,7 +1044,7 @@
     // The one Ask for it panel: Ebook and audiobook (first), Ebook, or Audiobook. Asking adds it to Want to read too.
     const askPanel = (f) => {
       const p = B.side(`<h3>${esc(f.name)}</h3><p class="dim">${esc(f.author || "")}</p><h4 style="margin:14px 0 8px">Ask for ${esc(f.name)}</h4>
-        <p class="dim">Also adds it to Want to read${admin ? "" : ". Ben says yes first"}.</p>
+        <p class="dim">Also adds it to My List${admin ? "" : ". Ben says yes first"}.</p>
         <button class="opt" data-types="ebook,audiobook">Ebook and audiobook</button><button class="opt" data-types="ebook">Ebook</button><button class="opt" data-types="audiobook">Audiobook</button>`);
       p.addEventListener("click", (ev) => {
         const o = ev.target.closest("[data-types]");
@@ -1205,7 +1205,7 @@
         <div class="grow"><div class="kick" style="color:${LIME}">${audioOnly ? "AUDIOBOOK" : "BOOK"}</div><div class="h1" style="font-size:40px;margin:4px 0">${esc(a.name)}</div>
           <div class="meta">${esc([a.author, a.year, (a.genres || []).slice(0, 2).join(", ")].filter(Boolean).join(" · "))}</div>
           ${scores ? `<div class="scores">${scores}</div>` : ""}
-          <div class="btns" style="flex-wrap:wrap">${ask}${a.have ? "" : `<button class="btn big" data-act="want">${B.I(a.want ? "check" : "plus")} ${a.want ? "On Want to read" : "Want to read"}</button>`}</div>
+          <div class="btns" style="flex-wrap:wrap">${ask}${a.have ? "" : `<button class="btn big" data-act="want">${B.I(a.want ? "check" : "plus")} ${a.want ? "On My List" : "My List"}</button>`}</div>
           <h3 style="margin:22px 0 8px">About this book</h3><p class="bq-about">${esc(a.desc || "No description yet.")}</p></div></div>
         ${seriesRow}
         ${(a.facts || []).length ? `<div class="wrap"><div class="bq-facts">${a.facts.map((f) => `<div class="bq-fact"><small>${esc(f.label)}</small>${esc(f.value)}</div>`).join("")}</div></div>` : ""}
@@ -1226,7 +1226,7 @@
           for (const x of missing()) await api("POST", "request", { key: x.key, name: x.name, author: x.author, cover: x.cover, types: ["ebook", "audiobook"] });
           words = "Asked for them.";
         }
-        if (act === "want") words = (await api("POST", "want", { id: a.key, want: !a.want, name: a.name, author: a.author, cover: a.cover, kind: "book" })).want ? "Added to Want to read." : "Taken off Want to read.";
+        if (act === "want") words = (await api("POST", "want", { id: a.key, want: !a.want, name: a.name, author: a.author, cover: a.cover, kind: "book" })).want ? "Added to My List." : "Taken off My List.";
         await draw();
         return words;
       });

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -715,6 +717,53 @@ internal fun SearchPopularRow(
     }
 }
 
+/**
+ * Easier to use 10 (Ben 2026-12-26): a phone's Search opens with the same Popular titles as the TV, as a wall of
+ * covers under your recent searches, so you can tap one without typing.
+ */
+@Composable
+internal fun SearchPopularWall(
+    titles: List<BaseItem>,
+    onClick: (BaseItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val side = edge(false)
+    BoxWithConstraints(modifier) {
+        val across = ((maxWidth - side * 2 + WALL_GAP) / (WALL_COVER + WALL_GAP)).toInt().coerceAtLeast(3)
+        val cover = (maxWidth - side * 2 - WALL_GAP * (across - 1)) / across
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(WALL_GAP),
+            contentPadding = PaddingValues(start = side, end = side, top = 8.dp, bottom = 24.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "name") {
+                Text(
+                    text = "Popular on Glowfin",
+                    color = BenflixColors.Text,
+                    fontSize = BenflixType.rowName,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+            itemsIndexed(titles.chunked(across), key = { row, _ -> "popular-$row" }) { _, line ->
+                Row(horizontalArrangement = Arrangement.spacedBy(WALL_GAP)) {
+                    line.forEach { title ->
+                        ResultPosterCard(
+                            line = ResultLine.Item(title),
+                            isTv = false,
+                            onClick = { onClick(title) },
+                            coverWidth = cover,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val WALL_COVER = 100.dp
+private val WALL_GAP = 10.dp
+
 /** "Music, Books and Games" */
 private fun List<String>.joinToSentence(): String = if (size <= 1) joinToString("") else dropLast(1).joinToString(", ") + " and " + last()
 
@@ -1118,8 +1167,10 @@ private fun ResultPosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    /** A cover in a wall is as wide as its column; a row's covers keep their own size */
+    coverWidth: Dp? = null,
 ) {
-    val (w, h) = cardSize(line, isTv)
+    val (w, h) = if (coverWidth != null) coverWidth to coverWidth * 1.5f else cardSize(line, isTv)
     val shape = if (shapeOf(line) == CardShape.ROUND) BenflixShapes.Pill else BenflixShapes.Card
     val px = with(LocalDensity.current) { h.roundToPx() }
     val look = rememberCardLook(line, px)

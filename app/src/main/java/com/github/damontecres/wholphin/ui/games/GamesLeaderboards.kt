@@ -263,15 +263,19 @@ internal fun DeviceCard(
     power: DevicePower,
     isTv: Boolean,
 ) {
-    val good = LocalConsole.ALL.filter { power.fit(it.power) == DevicePower.Fit.GOOD }.map { it.title }
+    // Easier to use 14 (Ben 2026-12-26): what plays well here comes first, in plain words; the part names go last and
+    // small. OK (or a tap) shows every console's name.
+    val good = remember(power) { knownFirst(LocalConsole.ALL.filter { power.fit(it.power) == DevicePower.Fit.GOOD }.map { it.title }) }
+    var all by remember { mutableStateOf(false) }
+    val device = if (isTv) "TV" else "phone"
     val slow = LocalConsole.ALL.filter { power.fit(it.power) == DevicePower.Fit.MAY_BE_SLOW }.map { it.title }
     val shape = BenflixShapes.Card
     Surface(
-        onClick = {},
+        onClick = { all = !all },
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, BenflixColors.Focus), shape = shape)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1C1C1C), focusedContainerColor = Color(0xFF262626)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = BenflixColors.Raised, focusedContainerColor = BenflixColors.Raised),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -279,16 +283,47 @@ internal fun DeviceCard(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(
-                text = (if (isTv) "This TV: " else "This phone: ") + power.summary,
+                text = playsWellWords(good.size, device),
                 fontSize = BenflixType.body,
                 fontWeight = FontWeight.Medium,
-                color = Color.White,
+                color = BenflixColors.Text,
             )
-            Text("Plays well: ${good.joinToString(", ")}", fontSize = BenflixType.small, color = BenflixColors.Soft)
+            if (good.isNotEmpty()) {
+                Text(
+                    text = if (all) good.joinToString(", ") else shortList(good),
+                    fontSize = BenflixType.small,
+                    color = BenflixColors.Soft,
+                )
+            }
             if (slow.isNotEmpty()) Text("May be slow: ${slow.joinToString(", ")}", fontSize = BenflixType.small, color = BenflixColors.Soft)
+            Text(power.summary, fontSize = BenflixType.tag, color = BenflixColors.Muted)
         }
     }
 }
+
+/** "14 consoles play well on this TV" */
+internal fun playsWellWords(
+    count: Int,
+    device: String,
+): String =
+    when (count) {
+        0 -> "Consoles may be slow on this $device"
+        1 -> "1 console plays well on this $device"
+        else -> "$count consoles play well on this $device"
+    }
+
+/** The consoles people know come first, the rest keep their order */
+internal fun knownFirst(titles: List<String>): List<String> =
+    KNOWN_CONSOLES.filter { it in titles } + titles.filter { it !in KNOWN_CONSOLES }
+
+/** "NES, SNES, Game Boy and 7 more"; a list one longer than it would show is written out in full */
+internal fun shortList(
+    names: List<String>,
+    most: Int = 7,
+): String = if (names.size <= most + 1) names.joinToString(", ") else "${names.take(most).joinToString(", ")} and ${names.size - most} more"
+
+private val KNOWN_CONSOLES =
+    listOf("NES", "SNES", "Nintendo 64", "PlayStation", "Sega Genesis", "Game Boy", "Game Boy Advance", "Atari 2600", "Arcade")
 
 /** How the games inside a console are grouped after the top rows */
 enum class GameSort(

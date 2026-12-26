@@ -1070,24 +1070,28 @@
     </div>`;
   };
   const songMenu = (anchor, s, extra) => {
+    // Easier to use 12 (Ben 2026-12-26): the everyday lines first, the rest behind More
+    const more = [];
     const opts = [{ label: "Play next", value: "next" }, { label: "Add to Up next", value: "add" }, { label: "Add to a playlist", value: "pl" }, { label: M.liked.has(s.Id) || (s.UserData || {}).IsFavorite ? "Unlike" : "Like", value: "like" }];
     // Dislikes (Ben 2026-12-02)
     if (!B.me.kids) {
-      opts.push({ label: isDisliked(s.Id) ? "Remove dislike" : "Dislike song", value: "dislike" });
+      more.push({ label: isDisliked(s.Id) ? "Remove dislike" : "Dislike song", value: "dislike" });
       const who = s.AlbumArtist || (s.Artists || [])[0];
-      if (who) opts.push({ label: ((me || {}).noartists || []).some((n) => n.toLowerCase() === who.toLowerCase()) ? `Play ${who} in my mixes again` : "Don't play this artist", value: "noartist" });
+      if (who) more.push({ label: ((me || {}).noartists || []).some((n) => n.toLowerCase() === who.toLowerCase()) ? `Play ${who} in my mixes again` : "Don't play this artist", value: "noartist" });
     }
     opts.push({ label: "Start a radio", value: "radio" });
-    if (!B.me.kids) opts.push({ label: "Start a discovery radio", value: "dradio" });
+    if (!B.me.kids) more.push({ label: "Start a discovery radio", value: "dradio" });
     if (s.AlbumArtists && s.AlbumArtists[0]) opts.push({ label: "Go to artist", value: "artist" });
-    if (s.AlbumId) opts.push({ label: "Go to album", value: "album" });
-    (extra || []).forEach((o) => opts.push(o));
+    if (s.AlbumId) more.push({ label: "Go to album", value: "album" });
+    (extra || []).forEach((o) => (o.value === "similar" ? more : opts).push(o));
     // Ben only: a bad copy (wrong song, cut off, bad sound) is deleted on Tower and a new copy is found
-    if (B.me.admin) opts.push({ label: "Delete and find again", value: "redo" });
+    if (B.me.admin) more.push({ label: "Delete and find again", value: "redo" });
     // Admins only: a song you just don't want is deleted from Tower, Jellyfin and Lidarr for good
-    if (B.me.admin) opts.push({ label: "Delete song", value: "delete" });
-    B.dropdown(anchor, opts, null, async (v) => {
-      if (v === "next") M.playNext(s);
+    if (B.me.admin) more.push({ label: "Delete song", value: "delete" });
+    if (more.length) opts.push({ label: "More", value: "more" });
+    const act = async (v) => {
+      if (v === "more") B.dropdown(anchor, more, null, act);
+      else if (v === "next") M.playNext(s);
       else if (v === "add") M.addToUpNext(s);
       else if (v === "like") M.like(s.Id, !(M.liked.has(s.Id) || (s.UserData || {}).IsFavorite)).then(() => { s.UserData = Object.assign(s.UserData || {}, { IsFavorite: M.liked.has(s.Id) }); });
       else if (v === "dislike") { const on = !isDisliked(s.Id); setDisliked(s, on); B.toast(on ? "Disliked. It won't play in your mixes or shuffles." : "Dislike taken back"); }
@@ -1107,7 +1111,8 @@
       else if (v === "radio") startRadio(s);
       else if (v === "dradio") startDiscoveryRadio(s);
       else (extra || []).forEach((o) => { if (o.value === v && o.run) o.run(); });
-    });
+    };
+    B.dropdown(anchor, opts, null, act);
   };
   // Ben 2026-11-16: this song, then songs like it from your music
   const startRadio = async (s) => {

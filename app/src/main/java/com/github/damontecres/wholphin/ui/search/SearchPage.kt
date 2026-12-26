@@ -408,6 +408,20 @@ private fun SearchPageBody(
                     keyboardController?.hide()
                     triggerImmediateSearch(query)
                 },
+                placeholder = {
+                    Text(
+                        text =
+                            if (com.github.damontecres.wholphin.services.KidsMode.isActive) {
+                                "Movies and shows"
+                            } else {
+                                "Movies, shows, music, books"
+                            },
+                        color = BenflixColors.Muted,
+                        fontSize = BenflixType.body,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 modifier =
                     Modifier
                         .weight(1f)
@@ -705,7 +719,7 @@ private fun SearchPageBody(
                 searchBox(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp))
                 BenflixTipLine(tip = BenflixTipId.SEARCH, modifier = Modifier.padding(horizontal = 16.dp))
                 if (query.isBlank()) {
-                    // Opens nearly empty: just your recent searches and the Browse pill
+                    // Your recent searches and the Browse pill, then what's popular (Easier to use 10)
                     RecentLine(
                         recent = recent,
                         onPick = { text ->
@@ -732,7 +746,19 @@ private fun SearchPageBody(
                     }
                     kindPills(Modifier.fillMaxWidth())
                 }
-                results(Modifier.weight(1f).fillMaxWidth())
+                if (query.isBlank()) {
+                    LaunchedEffect(Unit) { viewModel.loadPopular() }
+                    val popular by viewModel.popular.collectAsState()
+                    if (popular.isNotEmpty()) {
+                        SearchPopularWall(
+                            titles = popular,
+                            onClick = { onClickItem(0, it) },
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    results(Modifier.weight(1f).fillMaxWidth())
+                }
             }
         }
         contextMenu.Compose()

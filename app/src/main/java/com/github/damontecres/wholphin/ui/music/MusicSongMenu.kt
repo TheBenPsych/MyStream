@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,9 +19,12 @@ import com.github.damontecres.wholphin.services.BenflixMusic
 import com.github.damontecres.wholphin.services.DownloadService
 import com.github.damontecres.wholphin.services.MusicService
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.ConfirmDialog
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
+import com.github.damontecres.wholphin.ui.components.HoldLine
+import com.github.damontecres.wholphin.ui.components.holdMenu
 import com.github.damontecres.wholphin.ui.data.AddPlaylistViewModel
 import com.github.damontecres.wholphin.ui.detail.PlaylistDialog
 import com.github.damontecres.wholphin.ui.launchIO
@@ -294,8 +298,9 @@ class MusicActionsViewModel
     }
 
 /**
- * A song's More menu (approved m3-more): Play next, Add to Up next, Add to a playlist, Like, Go to artist,
- * Go to album, and Song info, "Delete and find again" and "Delete song" (admins only). Own playlists also get
+ * A song's menu (Easier to use 12, Ben 2026-12-26: short, like a cover's): Play next, Add to Up next, Add to a
+ * playlist, Like, Start a radio and Go to artist, the rest behind More, and Song info, "Delete and find again" and
+ * "Delete song" under "Only you" there (admins only). Own playlists also get
  * "Remove from this playlist". [onDeleted] runs once Tower has deleted a bad copy (so the page can drop the song).
  */
 @Composable
@@ -378,139 +383,122 @@ fun SongMenu(
         )
         return
     }
-    val items =
-        buildList {
-            add(
-                DialogItem(headlineContent = { Text("Play next") }, onClick = {
-                    actions.playNext(song)
-                    onDismiss()
+    var showMore by remember { mutableStateOf(false) }
+    // Every line closes the menu, then does its job
+    val then: (() -> Unit) -> () -> Unit = { job ->
+        {
+            job()
+            onDismiss()
+        }
+    }
+    val menu =
+        holdMenu {
+            line(HoldLine.SONG_NEXT, DialogItem("Play next", BenflixIcon.PLAY.vector, onClick = then { actions.playNext(song) }))
+            line(HoldLine.SONG_UP_NEXT, DialogItem("Add to Up next", BenflixIcon.PLUS.vector, onClick = then { actions.addToUpNext(song) }))
+            line(
+                HoldLine.SONG_PLAYLIST,
+                DialogItem("Add to a playlist", BenflixIcon.LIST.vector, onClick = {
+                    playlistViewModel.loadPlaylists()
+                    pickPlaylist = true
                 }),
             )
-            add(
-                DialogItem(headlineContent = { Text("Add to Up next") }, onClick = {
-                    actions.addToUpNext(song)
-                    onDismiss()
-                }),
-            )
-            add(
+            line(
+                HoldLine.SONG_LIKE,
                 DialogItem(
-                    headlineContent = { Text("Add to a playlist") },
-                    onClick = {
-                        playlistViewModel.loadPlaylists()
-                        pickPlaylist = true
-                    },
+                    if (liked) "Unlike" else "Like",
+                    BenflixIcon.HEART.vector,
+                    onClick = then { actions.setLiked(song, !liked) { onLikedChanged(!liked) } },
                 ),
             )
-            add(
-                DialogItem(
-                    headlineContent = { Text(if (liked) "Unlike" else "Like") },
-                    onClick = {
-                        actions.setLiked(song, !liked) { onLikedChanged(!liked) }
-                        onDismiss()
-                    },
-                ),
-            )
+            line(HoldLine.SONG_RADIO, DialogItem("Start a radio", BenflixIcon.REFRESH.vector, onClick = then { actions.startRadio(song) }))
+            if (!song.data.albumArtists.isNullOrEmpty() || !song.data.artistItems.isNullOrEmpty()) {
+                line(
+                    HoldLine.SONG_ARTIST,
+                    DialogItem("Go to artist", BenflixIcon.ARROW.vector, onClick = then { actions.goToArtist(song) }),
+                )
+            }
+            if (onRemoveFromPlaylist != null) {
+                line(
+                    HoldLine.SONG_OUT_OF_PLAYLIST,
+                    DialogItem("Remove from this playlist", BenflixIcon.CLOSE.vector, onClick = then(onRemoveFromPlaylist)),
+                )
+            }
+            if (onNotForThisPlaylist != null) {
+                line(
+                    HoldLine.SONG_NOT_HERE,
+                    DialogItem("Not for this playlist", BenflixIcon.CLOSE.vector, onClick = then(onNotForThisPlaylist)),
+                )
+            }
+
+            if (!isTv) {
+                val saved = actions.downloads.find(song.id) != null
+                line(
+                    HoldLine.SONG_ON_PHONE,
+                    DialogItem(
+                        if (saved) "Remove from this phone" else "Download to this phone",
+                        onClick = then { if (saved) actions.removeDownload(song) else actions.download(listOf(song)) },
+                    ),
+                )
+            }
             // Dislikes (Ben 2026-12-02): kept out of mixes, radios and shuffles; disliking takes it out of Liked songs
             val disliked = actions.isDisliked(song)
-            add(
+            line(
+                HoldLine.SONG_DISLIKE,
                 DialogItem(
-                    headlineContent = { Text(if (disliked) "Remove dislike" else "Dislike song") },
-                    onClick = {
-                        actions.setDisliked(song, !disliked)
-                        if (!disliked && liked) onLikedChanged(false)
-                        onDismiss()
-                    },
+                    if (disliked) "Remove dislike" else "Dislike song",
+                    onClick =
+                        then {
+                            actions.setDisliked(song, !disliked)
+                            if (!disliked && liked) onLikedChanged(false)
+                        },
                 ),
             )
             actions.songArtist(song)?.takeIf { it.isNotBlank() }?.let { who ->
                 val off = actions.isNoArtist(who)
-                add(
+                line(
+                    HoldLine.SONG_NO_ARTIST,
                     DialogItem(
-                        headlineContent = { Text(if (off) "Play $who in my mixes again" else "Don't play this artist") },
-                        onClick = {
-                            actions.setNoArtist(who, !off)
-                            onDismiss()
-                        },
+                        if (off) "Play $who in my mixes again" else "Don't play this artist",
+                        onClick = then { actions.setNoArtist(who, !off) },
                     ),
                 )
             }
-            if (!isTv) {
-                val saved = actions.downloads.find(song.id) != null
-                add(
-                    DialogItem(headlineContent = { Text(if (saved) "Remove from this phone" else "Download to this phone") }, onClick = {
-                        if (saved) actions.removeDownload(song) else actions.download(listOf(song))
-                        onDismiss()
-                    }),
-                )
-            }
-            if (onRemoveFromPlaylist != null) {
-                add(
-                    DialogItem(headlineContent = { Text("Remove from this playlist") }, onClick = {
-                        onRemoveFromPlaylist()
-                        onDismiss()
-                    }),
-                )
-            }
-            if (onNotForThisPlaylist != null) {
-                add(
-                    DialogItem(headlineContent = { Text("Not for this playlist") }, onClick = {
-                        onNotForThisPlaylist()
-                        onDismiss()
-                    }),
-                )
-            }
-            add(
-                DialogItem(headlineContent = { Text("Start a radio") }, onClick = {
-                    actions.startRadio(song)
-                    onDismiss()
-                }),
-            )
-            add(
-                DialogItem(headlineContent = { Text("Start a discovery radio") }, onClick = {
-                    actions.startDiscoveryRadio(song)
-                    onDismiss()
-                }),
-            )
+            line(HoldLine.SONG_DISCOVERY, DialogItem("Start a discovery radio", onClick = then { actions.startDiscoveryRadio(song) }))
             if (onSongsLikeThis != null) {
-                add(DialogItem(headlineContent = { Text("Songs like this to ask for") }, onClick = { onSongsLikeThis() }))
-            }
-            if (!song.data.albumArtists.isNullOrEmpty() || !song.data.artistItems.isNullOrEmpty()) {
-                add(
-                    DialogItem(headlineContent = { Text("Go to artist") }, onClick = {
-                        actions.goToArtist(song)
-                        onDismiss()
-                    }),
-                )
+                line(HoldLine.SONG_LIKE_THIS, DialogItem("Songs like this to ask for", onClick = { onSongsLikeThis() }))
             }
             if (song.data.albumId != null) {
-                add(
-                    DialogItem(headlineContent = { Text("Go to album") }, onClick = {
-                        actions.goToAlbum(song)
-                        onDismiss()
-                    }),
-                )
+                line(HoldLine.SONG_ALBUM, DialogItem("Go to album", onClick = then { actions.goToAlbum(song) }))
             }
+
             if (actions.isAdmin) {
-                add(
-                    DialogItem(headlineContent = { Text("Song info") }, onClick = {
-                        actions.songInfo(song)
-                        onDismiss()
-                    }),
-                )
+                line(HoldLine.SONG_INFO, DialogItem("Song info", onClick = then { actions.songInfo(song) }))
                 // A bad copy (wrong song, cut off, bad sound): Tower deletes it and finds another one
-                add(DialogItem(headlineContent = { Text("Delete and find again") }, onClick = { confirmRedo = true }))
+                line(HoldLine.SONG_FIND_AGAIN, DialogItem("Delete and find again", onClick = { confirmRedo = true }))
                 // A song Ben just doesn't want: gone from Tower, Jellyfin and Lidarr for good
-                add(DialogItem(headlineContent = { Text("Delete song") }, onClick = { confirmDelete = true }))
+                line(HoldLine.SONG_DELETE, DialogItem("Delete song", onClick = { confirmDelete = true }))
             }
         }
     DialogPopup(
         showDialog = true,
         title = song.title.orEmpty(),
-        dialogItems = items,
+        dialogItems = menu.short(onMore = { showMore = true }),
         onDismissRequest = onDismiss,
         // "Add to a playlist" opens the playlist picker in place of this menu
         dismissOnClick = false,
     )
+    if (showMore) {
+        DialogPopup(
+            showDialog = true,
+            title = "More",
+            dialogItems = menu.rest(closeAll = onDismiss),
+            // Back goes to the short menu
+            onDismissRequest = { showMore = false },
+            dismissOnClick = false,
+            waitToLoad = false,
+            elevation = 3.dp,
+        )
+    }
 }
 
 /** The album, playlist or artist [item] as a place you played music from */

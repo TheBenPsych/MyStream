@@ -231,7 +231,7 @@ private fun BookOnTitleFrame(
             }
             add(
                 TitleButton(
-                    if (t.want) "On Want to read" else "Want to read",
+                    if (t.want) "On My List" else "My List",
                     if (t.want) BenflixIcon.CHECK else BenflixIcon.PLUS,
                     { viewModel.toggleWant(p) },
                 ),

@@ -694,7 +694,7 @@ class BookAboutViewModel
         fun toggleWant(a: BookAbout) =
             act {
                 val now = books.want(a.card.key, !a.want, a.card.name, a.card.author, a.card.cover, "book")
-                if (now) "Added to Want to read." else "Taken off Want to read."
+                if (now) "Added to My List." else "Taken off My List."
             }
 
         fun open(card: BookCard) {
@@ -1004,7 +1004,7 @@ private fun AboutTop(
             }
             if (a.have == null) {
                 MusicButton(
-                    if (a.want) "On Want to read" else "Want to read",
+                    if (a.want) "On My List" else "My List",
                     if (a.want) BenflixIcon.CHECK else BenflixIcon.PLUS,
                     onClick = { viewModel.toggleWant(a) },
                 )

@@ -77,7 +77,11 @@ fun LoadingPage(
  * moving parts, so the page feels ready straight away and stays quick on older TVs.
  */
 @Composable
-fun StillPosters(modifier: Modifier = Modifier) {
+fun StillPosters(
+    modifier: Modifier = Modifier,
+    /** Music: album covers are square */
+    square: Boolean = false,
+) {
     val isTv = rememberIsTv()
     val posterWidth = if (isTv) 120.dp else 100.dp
     val gap = if (isTv) 16.dp else 10.dp
@@ -103,7 +107,7 @@ fun StillPosters(modifier: Modifier = Modifier) {
                         repeat(count) {
                             Box(
                                 Modifier
-                                    .size(width = posterWidth, height = posterWidth * 1.5f)
+                                    .size(width = posterWidth, height = if (square) posterWidth else posterWidth * 1.5f)
                                     .background(BenflixColors.Raised, shape),
                             )
                         }

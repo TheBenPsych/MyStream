@@ -176,7 +176,7 @@ class BookTitleViewModel
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
-                    note.value = "Couldn't change Want to read."
+                    note.value = "Couldn't change My List."
                 }
             }
         }

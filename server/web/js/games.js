@@ -175,8 +175,12 @@ const powerLine = (consoles) => {
   if (!p) return "";
   const tooMuch = consoles.filter((c) => EJS_CORES[c.slug] && B.gameFit(c.slug) === "no" && c.games.length).map((c) => c.name);
   const slow = consoles.filter((c) => B.gameFit(c.slug) === "slow" && c.games.length).map((c) => c.name);
-  const say = tooMuch.length ? `Too much for this ${p.kind}, so not shown: ${tooMuch.join(", ")}.` : slow.length ? `Everything else should run well.` : `This ${p.kind} should run every console here well.`;
-  return `<div class="wrap gpower"><p class="dim" style="max-width:80ch;margin:0 0 10px"><b style="color:var(--ink)">This ${esc(p.kind)}</b>${p.summary ? ": " + esc(p.summary) : ""}<br>${slow.length ? `May be slow: ${esc(slow.join(", "))}. ` : ""}${esc(say)}</p><button class="btn small" id="gPower">Check again</button></div>`;
+  const good = consoles.filter((c) => B.gameFit(c.slug) === "good" && c.games.length).map((c) => c.name);
+  const say = `Too much for this ${p.kind}, so not shown: ${tooMuch.join(", ")}.`;
+  // Easier to use 14 (Ben 2026-12-26): what plays well here comes first, the part names go last and small
+  const some = good.length > 8 ? `${good.slice(0, 7).join(", ")} and ${good.length - 7} more` : good.join(", ");
+  const lead = !good.length ? `Consoles may be slow on this ${p.kind}` : good.length === 1 ? `1 console plays well on this ${p.kind}` : `${good.length} consoles play well on this ${p.kind}`;
+  return `<div class="wrap gpower"><p class="dim" style="max-width:80ch;margin:0 0 10px"><b style="color:var(--ink)">${esc(lead)}</b>${some ? `<br>${esc(some)}` : ""}${slow.length ? `<br>May be slow: ${esc(slow.join(", "))}.` : ""}${tooMuch.length ? `<br>${esc(say)}` : ""}${p.summary ? `<br><small>${esc(p.summary)}</small>` : ""}</p><button class="btn small" id="gPower">Check again</button></div>`;
 };
 
 // The cover of the game you're on stands at the top right of For you and Ember Road (box art keeps its shape)

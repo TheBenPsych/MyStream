@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -23,7 +24,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -57,8 +61,12 @@ import com.github.damontecres.wholphin.services.BookGroup
 import com.github.damontecres.wholphin.services.BookRow
 import com.github.damontecres.wholphin.services.BookTile
 import com.github.damontecres.wholphin.ui.cards.LocalCardNamesOff
+import com.github.damontecres.wholphin.ui.components.BenflixChoice
+import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
+import com.github.damontecres.wholphin.ui.components.LoadingBlocks
+import com.github.damontecres.wholphin.ui.components.LoadingShape
 import com.github.damontecres.wholphin.ui.discover.RequestsJump
 import com.github.damontecres.wholphin.ui.door.CoverDoorTop
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
@@ -105,6 +113,7 @@ import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import com.github.damontecres.wholphin.ui.util.tvRowCardFit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * Glowfin Books (Ben's B1 pick, Nov 2026): the same word tabs as Movies and Music along the top: For you, Books,
@@ -149,7 +158,19 @@ fun BooksDoorPage(
 
     val overlap = LocalTopBarOverlap.current
     if (!state.loaded) {
-        Box(modifier.fillMaxSize())
+        if (isTv) {
+            Box(modifier.fillMaxSize())
+        } else {
+            // Easier to use 11 (Ben 2026-12-26): a phone shows the tabs and cover shapes while Books is on its way,
+            // not an empty page that looks broken
+            val coming = remember(viewModel.isKids) { bookSections(null, viewModel.isKids) }
+            DoorFrame(frame, coming, modifier, ready = false, tabs = true, tabsInHeader = true) { inner ->
+                LoadingBlocks(
+                    shape = if (frame.section == DOOR_HOME) LoadingShape.ROWS else LoadingShape.WALL,
+                    modifier = inner.padding(top = if (wide) overlap else 0.dp),
+                )
+            }
+        }
         return
     }
     if (home == null) {
@@ -177,18 +198,7 @@ fun BooksDoorPage(
     }
     val onTile: (BookTile) -> Unit = { viewModel.open(it) }
     val sections =
-        remember(home.counts, viewModel.isKids) {
-            BooksPlace.entries.filter { it != BooksPlace.MANGA || !viewModel.isKids }.map { p ->
-                DoorSection(
-                    key = placeKey(p),
-                    label = p.label,
-                    icon = placeIcon(p),
-                    count = p.kind?.let { home.counts[it] },
-                    // New UI 4: For you, All and My List are the tabs; the rest are filters inside All
-                    inAll = p != BooksPlace.HOME && p != BooksPlace.WANT,
-                )
-            }
-        }
+        remember(home.counts, viewModel.isKids) { bookSections(home.counts, viewModel.isKids) }
     DoorFrame(frame, sections, modifier, ready = state.loaded, tabs = true, tabsInHeader = true) { inner ->
         // TV and wide screens: the tabs sit over the top of the page, so the grids start under them
         val top = if (wide) LocalTopBarOverlap.current else 0.dp
@@ -222,6 +232,22 @@ fun BooksDoorPage(
         }
     }
 }
+
+/** The page's places, with how many books each has once Tower has said ([counts]) */
+private fun bookSections(
+    counts: Map<String, Int>?,
+    isKids: Boolean,
+): List<DoorSection> =
+    BooksPlace.entries.filter { it != BooksPlace.MANGA || !isKids }.map { p ->
+        DoorSection(
+            key = placeKey(p),
+            label = p.label,
+            icon = placeIcon(p),
+            count = p.kind?.let { counts?.get(it) },
+            // New UI 4: For you, All and My List are the tabs; the rest are filters inside All
+            inAll = p != BooksPlace.HOME && p != BooksPlace.WANT,
+        )
+    }
 
 /** The tab's key (For you is the frame's own Home) */
 private fun placeKey(place: BooksPlace): String = if (place == BooksPlace.HOME) DOOR_HOME else place.name
@@ -566,7 +592,28 @@ private fun SectionGrid(
     val tiles = remember(lib, place, filter, sort) { lib?.let { viewModel.sectionTiles(it, place, filter, sort) }.orEmpty() }
     val edge = side(wide)
     val w = cardWidth(wide)
+    var pickSort by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val gridState = rememberLazyGridState()
+    if (pickSort) {
+        BenflixChoiceDialog(
+            title = "Sort by",
+            choices =
+                BookSort.entries.map { option ->
+                    BenflixChoice(
+                        label = option.label,
+                        selected = option == sort,
+                        onClick = {
+                            viewModel.sort.value = option
+                            scope.launch { gridState.scrollToItem(0) }
+                        },
+                    )
+                },
+            onDismissRequest = { pickSort = false },
+        )
+    }
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(w),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -579,9 +626,8 @@ private fun SectionGrid(
                     BookChip(f.label, f == filter, onClick = { viewModel.filter.value = f })
                 }
                 item(key = "sort") {
-                    BookChip("Sort: ${sort.label}", false, onClick = {
-                        viewModel.sort.value = BookSort.entries[(sort.ordinal + 1) % BookSort.entries.size]
-                    })
+                    // Easier to use 13 (Ben 2026-12-26): it opens its choices, like Movies and Shows
+                    BookChip("Sort: ${sort.label} \u25BE", false, onClick = { pickSort = true })
                 }
             }
         }
@@ -605,10 +651,10 @@ private fun SectionGrid(
                 item(key = "all-name", span = { GridItemSpan(maxLineSpan) }) { MusicRowName("All manga") }
             }
         }
-        if (lib == null) {
-            item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
-                StillLoading(state.missed, viewModel::retry)
-            }
+        if (lib == null && !state.missed) {
+            coverShapes(w)
+        } else if (lib == null) {
+            item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { BooksMissed(viewModel::retry) }
         } else if (tiles.isEmpty()) {
             item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
@@ -616,7 +662,7 @@ private fun SectionGrid(
                         if (place == BooksPlace.MANGA && filter == BookFilter.ALL) {
                             "No manga on Glowfin yet. Manga that Angler downloads shows up here within 10 minutes."
                         } else if (place == BooksPlace.WANT && filter == BookFilter.ALL) {
-                            "Nothing on your list yet. Press Want to read on any book's page."
+                            "Nothing on your list yet. Press My List on any book's page."
                         } else {
                             when (filter) {
                                 BookFilter.READING -> "Nothing in progress. A book you start shows up here."
@@ -635,16 +681,18 @@ private fun SectionGrid(
     }
 }
 
-/** While a tab's books are on their way, or Try again when Tower didn't send them */
-@Composable
-private fun StillLoading(
-    missed: Boolean,
-    onRetry: () -> Unit,
-) {
-    if (!missed) {
-        Text("Loading…", color = BenflixColors.Muted, fontSize = BenflixType.body)
-        return
+/** While a tab's books are on their way: cover shapes where the books will be (Easier to use 11) */
+private fun LazyGridScope.coverShapes(width: Dp) {
+    items(WAITING_COVERS, key = { "waiting-$it" }) {
+        Box(Modifier.size(width, width / BOOK_RATIO).background(BenflixColors.Raised, BenflixShapes.Card))
     }
+}
+
+private const val WAITING_COVERS = 12
+
+/** Try again when Tower didn't send a tab's books */
+@Composable
+private fun BooksMissed(onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Your books didn't load. Tower may be busy.", color = BenflixColors.Text, fontSize = BenflixType.body)
         MusicButton("Try again", BenflixIcon.REFRESH, onClick = onRetry)
@@ -671,10 +719,12 @@ private fun GroupGrid(
         modifier = modifier,
     ) {
         when {
+            groups == null && !missed -> {
+                coverShapes(w)
+            }
+
             groups == null -> {
-                item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
-                    StillLoading(missed, onRetry)
-                }
+                item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { BooksMissed(onRetry) }
             }
 
             groups.isEmpty() -> {
