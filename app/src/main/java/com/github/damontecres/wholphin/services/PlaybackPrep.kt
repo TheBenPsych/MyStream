@@ -134,6 +134,10 @@ class PlaybackPrep
                         }
                         val took = SystemClock.elapsedRealtime() - now
                         Timber.v("Woke the disk for %s at byte %s in %s ms", item.id, offset, took)
+                        if (took >= ASLEEP_MS) {
+                            com.github.damontecres.wholphin.util.PlayerTimer
+                                .stepTook("Tower's drive answering", took)
+                        }
                         // Only a drive that was really asleep takes this long; Server > Health > Speed shows it
                         if (took >= ASLEEP_MS && reported.add(item.id)) SpeedReport.note(SpeedReport.WAKE, took)
                     } catch (ex: CancellationException) {
