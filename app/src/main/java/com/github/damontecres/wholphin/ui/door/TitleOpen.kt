@@ -442,7 +442,7 @@ private fun SeasonTile(
     val seasons = open.seasons.count { it.indexNumber != 0 }
     val shape = BenflixShapes.Card
     Surface(
-        onClick = { if (several) onClick() },
+        onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
