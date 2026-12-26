@@ -308,13 +308,29 @@ const q = (path) => B.get(path).then((r) => B.keep((r && r.Items) || r || []));
 
 // ---------- Glowfin (ui-7): Movies, Shows and Anime "For you" rows ----------
 // Rows of one kind from some libraries
-const fromLibs = async (libs, type, sort, extra) => {
+const fromLibs = async (libs, type, sort, extra, limit, fields) => {
   const u = B.uid(), F = B.ROW_FIELDS, out = [];
-  const lists = await Promise.all(libs.map((l) => q(`/Items?userId=${u}&ParentId=${l.Id}&IncludeItemTypes=${type}&Recursive=true&SortBy=${sort}&SortOrder=Descending&Limit=20&ImageTypes=Primary&Fields=${F}${extra || ""}`).catch(() => [])));
+  const lists = await Promise.all(libs.map((l) => q(`/Items?userId=${u}&ParentId=${l.Id}&IncludeItemTypes=${type}&Recursive=true&SortBy=${sort}&SortOrder=Descending&Limit=${limit || 20}&ImageTypes=Primary&Fields=${F}${fields || ""}${extra || ""}`).catch(() => [])));
   lists.forEach((l) => out.push(...l));
   return out;
 };
 const newestFirst = (key) => (a, b) => String(b[key] || "").localeCompare(String(a[key] || ""));
+// Better rows (Ben 2026-12-26): a row of ideas leaves out what you have finished, and "you haven't seen" also what you
+// have started. Fewer than three left is not a row.
+const unfinished = (x) => !(x.UserData || {}).Played && liked(x);
+const notStarted = (list) => { const l = list.filter((x) => !B.begun(x) && liked(x)).slice(0, 20); return l.length < 3 ? [] : l; };
+// "Top rated you haven't seen": twenty of the best 150 you haven't started, another mix each day and the same all day
+const topRated = async (libs, type) => {
+  const u = B.uid(), day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+  const lists = await Promise.all(libs.map((l) => B.get(`/Items?userId=${u}&ParentId=${l.Id}&IncludeItemTypes=${type}&Recursive=true&IsPlayed=false&ImageTypes=Primary&SortBy=CommunityRating&SortOrder=Descending&Limit=150&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false`).then((r) => r.Items || []).catch(() => [])));
+  const ids = lists.flat().sort((a, b) => (b.CommunityRating || 0) - (a.CommunityRating || 0)).slice(0, 150).map((x) => [mixOf(x.Id, day), x.Id]).sort((a, b) => a[0] - b[0]).slice(0, 40).map((x) => x[1]);
+  if (!ids.length) return [];
+  const by = {};
+  (await q(`/Items?userId=${u}&Ids=${ids.join(",")}&Fields=${B.ROW_FIELDS},RecursiveItemCount`)).forEach((x) => { by[x.Id] = x; });
+  return notStarted(ids.map((id) => by[id]).filter(Boolean));
+};
+// A title's place in the day's mix hangs on the title alone, so one you watch leaves and the rest stay where they are
+const mixOf = (id, day) => { let h = (day * 2654435761) | 0; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h ^ (h >>> 13); };
 // "Because you watched": like the last one of this kind watched, kept to [keep]
 const becauseRow = async (type, keep) => {
   const u = B.uid(), F = B.ROW_FIELDS;
@@ -325,11 +341,12 @@ const becauseRow = async (type, keep) => {
     if (!id || seen.has(id) || !keep(id)) continue;
     seen.add(id);
     if (seen.size > 4) break;
-    const like = (await q(`/Items/${id}/Similar?userId=${u}&Limit=20&Fields=${F}`).catch(() => [])).filter((x) => x.Type === type && keep(x.Id));
-    if (like.length >= 5) return { name, items: like };
+    const like = (await q(`/Items/${id}/Similar?userId=${u}&Limit=40&Fields=${F}`).catch(() => [])).filter((x) => x.Type === type && keep(x.Id) && unfinished(x));
+    if (like.length >= 5) return { name, items: like.slice(0, 20) };
   }
   return null;
 };
+B.becauseRow = becauseRow;
 // "Because you loved": like one this person pressed "Love it" on (liked and in My List); a different one each visit
 const lovedRow = async (type, keep) => {
   const u = B.uid(), F = B.ROW_FIELDS;
@@ -342,8 +359,8 @@ const lovedRow = async (type, keep) => {
     .filter((x) => x.Type === type && keep(x.Id) && !seenLoved.has(x.Id) && seenLoved.add(x.Id))
     .sort(() => Math.random() - 0.5).slice(0, 4);
   for (const p of loved) {
-    const like = (await q(`/Items/${p.Id}/Similar?userId=${u}&Limit=20&Fields=${F}`).catch(() => [])).filter((x) => x.Type === type && keep(x.Id));
-    if (like.length >= 5) return { name: p.Name, items: like };
+    const like = (await q(`/Items/${p.Id}/Similar?userId=${u}&Limit=40&Fields=${F}`).catch(() => [])).filter((x) => x.Type === type && keep(x.Id) && unfinished(x));
+    if (like.length >= 5) return { name: p.Name, items: like.slice(0, 20) };
   }
   return null;
 };
@@ -470,8 +487,8 @@ B.route(/^\/movies$/, async (m, nav) => {
     Promise.all([because, loved]).then(([b, l]) => (l && !(b && b.name === l.name) ? B.row(`Because you loved ${l.name}`, l.items.map((it) => B.posterCard(it))) : "")),
     fromLibs(main.concat(standLibs), "Movie", "DateCreated").then((l) => l.sort(newestFirst("DateCreated")))
       .then((fresh) => B.row("Recently added", fresh.slice(0, 20).map((it) => B.posterCard(it, { markNew: true })), { seeAll: "#/grid/movies?anime=hide&title=All%20movies" })),
-    fewer ? "" : fromLibs(main, "Movie", "CommunityRating", "&IsPlayed=false").then((l) => l.sort((a, b) => (b.CommunityRating || 0) - (a.CommunityRating || 0)))
-      .then((best) => B.row("Top rated you haven't seen", best.slice(0, 20).map((it) => B.posterCard(it)))),
+    fewer ? "" : topRated(main, "Movie")
+      .then((best) => B.row("Top rated you haven't seen", best.map((it) => B.posterCard(it)))),
     fewer ? "" : fromLibs(standLibs, "Movie", "Random", "&IsPlayed=false").then((stand) => B.row("Stand-up", stand.map((it) => B.posterCard(it)))),
     fewer ? "" : B.trendingMissing("movies").then((missing) => B.row("Trending, not on Glowfin", missingCards(missing))),
   ]);
@@ -487,18 +504,15 @@ B.route(/^\/shows$/, async (m, nav) => {
   if (!B.alive(nav)) return;
   const notAnime = (ep) => !anime.has(ep.SeriesId || ep.Id);
   const fewer = B.me.kids;
-  // Keep watching, Up next and New episodes share one look-up of their shows (for the posters)
+  // Keep watching and Up next share one look-up of their shows (for the pictures)
   const watching = Promise.all([
     q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume).catch(() => []),
     q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
-    q(`/Items?userId=${u}&IncludeItemTypes=Episode&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=80&Fields=DateCreated,SeriesId,UserData&Filters=IsUnplayed`).catch(() => []),
-  ]).then(async ([resume, next, latestEps]) => {
+    B.lastWatched(),
+  ]).then(async ([resume, next, last]) => {
     const one = (list) => { const seen = new Set(); return list.filter((e) => notAnime(e) && !seen.has(e.SeriesId) && seen.add(e.SeriesId)); };
-    const cont = one(resume), nextUp = one(next);
-    const follows = new Set(nextUp.map((e) => e.SeriesId));
-    const newCount = {};
-    latestEps.filter((e) => B.isNew(e) && follows.has(e.SeriesId)).forEach((e) => { newCount[e.SeriesId] = (newCount[e.SeriesId] || 0) + 1; });
-    const ids = [...new Set(cont.concat(nextUp).map((e) => e.SeriesId).concat(Object.keys(newCount)))];
+    const cont = one(resume), nextUp = B.watchingOrder([], one(next), last);
+    const ids = [...new Set(cont.concat(nextUp).map((e) => e.SeriesId))];
     const series = ids.length ? await q(`/Items?userId=${u}&Ids=${ids.join(",")}&Fields=${F}`).catch(() => []) : [];
     const sById = {}; series.forEach((x) => { sById[x.Id] = x; });
     // Glowfin Finish (B4): the same episode as a wide card with the show's wallpaper (Keep watching and Up next)
@@ -508,22 +522,21 @@ B.route(/^\/shows$/, async (m, nav) => {
       B.items[ep.Id] = ep;
       return card.replace(`data-id="${esc((sh || ep).Id)}"`, `data-id="${esc(ep.Id)}"`);
     };
-    return { cont, nextUp, newCount, sById, epWide };
+    return { cont, nextUp, epWide };
   });
   const because = fewer ? Promise.resolve(null) : becauseRow("Series", (id) => !anime.has(id)).catch(() => null);
   const loved = fewer ? Promise.resolve(null) : lovedRow("Series", (id) => !anime.has(id)).catch(() => null);
   await rowsAsTheyCome(nav, [
     watching.then((w) => B.row("Keep watching", w.cont.map(w.epWide))),
+    watching.then((w) => B.row("Up next", w.nextUp.map(w.epWide))),
     fewer ? "" : B.trending("Series").catch(() => []).then((top) => B.row("Top 10 shows this week", B.top10(top))),
     fewer ? "" : B.justReleased({ shows: true, keep: (it) => !anime.has(it.Id) }).then((released) => B.row("Just released", released)),
-    watching.then((w) => B.row("Up next", w.nextUp.map(w.epWide))),
-    fewer ? "" : watching.then((w) => B.row("New episodes", Object.keys(w.newCount).map((id) => w.sById[id]).filter(Boolean).map((sh) => B.posterCard(sh, { newCount: w.newCount[sh.Id] })))),
     because.then((b) => (b ? B.row(`Because you watched ${b.name}`, b.items.map((it) => B.posterCard(it))) : "")),
     Promise.all([because, loved]).then(([b, l]) => (l && !(b && b.name === l.name) ? B.row(`Because you loved ${l.name}`, l.items.map((it) => B.posterCard(it))) : "")),
     fromLibs(main, "Series", "DateCreated").then((l) => l.sort(newestFirst("DateCreated")))
       .then((fresh) => B.row("Recently added", fresh.slice(0, 20).map((it) => B.posterCard(it, { markNew: true })), { seeAll: "#/grid/shows?anime=hide&sort=newshow&title=All%20shows" })),
-    fewer ? "" : fromLibs(main, "Series", "CommunityRating", "&IsPlayed=false").then((l) => l.sort((a, b) => (b.CommunityRating || 0) - (a.CommunityRating || 0)))
-      .then((best) => B.row("Top rated you haven't seen", best.slice(0, 20).map((it) => B.posterCard(it)))),
+    fewer ? "" : topRated(main, "Series")
+      .then((best) => B.row("Top rated you haven't seen", best.map((it) => B.posterCard(it)))),
     fewer ? "" : B.trendingMissing("tv").then((missing) => B.row("Trending, not on Glowfin", missingCards(missing))),
   ]);
 });
@@ -542,10 +555,10 @@ B.route(/^\/anime$/, async (m, nav) => {
       q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=20&Fields=${F}`).catch(() => []),
       q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume).catch(() => []),
       q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
-    ]).then(([resumeM, resumeE, next]) => {
-      const seen = new Set();
-      const cont = resumeM.filter((x) => movieIds.has(x.Id)).concat(resumeE.concat(next).filter((e) => showIds.has(e.SeriesId)))
-        .filter((x) => { const k = x.SeriesId || x.Id; if (seen.has(k)) return false; seen.add(k); return true; });
+      B.lastWatched(),
+    ]).then(([resumeM, resumeE, next, last]) => {
+      const mine = (e) => showIds.has(e.SeriesId);
+      const cont = B.watchingOrder(resumeM.filter((x) => movieIds.has(x.Id)).concat(resumeE.filter(mine)), next.filter(mine), last);
       return B.row("Keep watching", cont.map((it) => (it.Type === "Episode"
         ? B.keepCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it) })
         : B.keepCard(it))));
@@ -554,7 +567,7 @@ B.route(/^\/anime$/, async (m, nav) => {
     B.justReleased({ movies: true, shows: true, keep: (it) => showIds.has(it.Id) || movieIds.has(it.Id) }).then((released) => B.row("Just released", released)),
     fromLibs(showLibs, "Series", "DateLastContentAdded", "&SeriesStatus=Continuing").then((airing) => B.row("Airing this season", airing.map((it) => B.posterCard(it)))),
     becauseRow("Series", (id) => showIds.has(id)).catch(() => null).then((b) => (b ? B.row(`Because you watched ${b.name}`, b.items.map((it) => B.posterCard(it))) : "")),
-    fromLibs(showLibs, "Series", "Random", "&IsPlayed=false&MinCommunityRating=7.5").then((gems) => B.row("Hidden gem anime", gems.map((it) => B.posterCard(it)))),
+    fromLibs(showLibs, "Series", "Random", "&IsPlayed=false&MinCommunityRating=7.5", 40, ",RecursiveItemCount").then((gems) => B.row("Hidden gem anime", notStarted(gems).map((it) => B.posterCard(it)))),
     films.then((l) => B.row("Anime movies", l.slice(0, 20).map((it) => B.posterCard(it)), { seeAll: "#/grid/movies?anime=only&title=Anime%20movies" })),
     // Sub and dub (Ben 2026-12-18, D3): anime with English voices, a fresh mix each day, ones you haven't seen first
     B.subDubSoon(4000).then(async (sd) => {

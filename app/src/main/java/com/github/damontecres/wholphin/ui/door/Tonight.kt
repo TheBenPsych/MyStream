@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.door
 import com.github.damontecres.wholphin.data.model.BaseItem
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -26,8 +27,6 @@ internal object Tonight {
     private const val ARRIVED = 10
     private const val WEEK_DAYS = 7L
 
-    private val BaseItem.titleId: UUID get() = data.seriesId ?: id
-
     /** Keep watching, Arrived today (or this week) and Coming up, in that order. A row with nothing in it is empty. */
     fun rows(
         partWay: List<BaseItem>,
@@ -38,6 +37,8 @@ internal object Tonight {
         asked: Set<UUID>,
         soon: List<SoonShow>,
         today: LocalDate,
+        /** When each show was watched last ([WatchingOrder]) */
+        lastWatched: Map<UUID, LocalDateTime> = emptyMap(),
     ): List<DoorRowData> {
         fun BaseItem.added(): LocalDate? = data.dateCreated?.toLocalDate()
 
@@ -57,7 +58,13 @@ internal object Tonight {
                 .take(ARRIVED)
         val arrivedIds = arrived.mapTo(HashSet()) { it.titleId }
         // (more arrived today than the row holds: an episode that didn't fit stays with what you're watching)
-        val keep = resuming + laterEpisodes + freshEpisodes.filter { it.titleId !in arrivedIds }
+        val keep =
+            WatchingOrder.sort(
+                partWay = resuming,
+                nextUp = laterEpisodes + freshEpisodes.filter { it.titleId !in arrivedIds },
+                lastWatched = lastWatched,
+                today = today,
+            )
         val coming = soon.filter { it.show.id !in watching && it.show.id !in arrivedIds }.distinctBy { it.show.id }
 
         return listOf(

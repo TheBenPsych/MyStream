@@ -62,7 +62,7 @@
   const saveChoices = (list) => { try { localStorage.setItem(rowsKey(), list.map((x) => (x.on ? "" : "-") + x.key).join(",")); } catch (e) { B.toast("This browser didn't keep that."); } };
 
   // ---------- what the first three rows hold (ui/door/Tonight.kt) ----------
-  B.tonight = ({ partWay, nextUp, newest, asked, soon }) => {
+  B.tonight = ({ partWay, nextUp, newest, asked, soon, last }) => {
     const added = (it) => (it.DateCreated ? daysTo(it.DateCreated) : -999);
     const once = (list) => { const seen = new Set(); return list.filter((it) => !seen.has(showOf(it)) && seen.add(showOf(it))); };
     const resuming = once(partWay), on = new Set(resuming.map(showOf));
@@ -74,7 +74,7 @@
     const today = todays.filter(isAsked).concat(fresh, todays.filter((it) => !isAsked(it))).slice(0, 10);
     const arrived = today.length ? today : titles.filter((it) => added(it) > -7).slice(0, 10);
     const here = new Set(arrived.map(showOf));
-    const keep = resuming.concat(next).filter((it) => !here.has(showOf(it)));
+    const keep = B.watchingOrder(resuming, next, last).filter((it) => !here.has(showOf(it)));
     const coming = soon.filter((x) => !on.has(x.item.Id) && !here.has(x.item.Id));
     const notes = {}, days = {};
     arrived.forEach((it) => {
@@ -108,10 +108,12 @@
     return Promise.all([
       get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=20&Fields=${F}`),
       get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume),
-      get(`/Shows/NextUp?userId=${u}&Limit=24&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep),
-    ]).then(([movies, eps, nextUp]) => ({
+      get(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep),
+      B.lastWatched(),
+    ]).then(([movies, eps, nextUp, last]) => ({
       partWay: movies.concat(eps).sort((a, b) => String((b.UserData || {}).LastPlayedDate || "").localeCompare(String((a.UserData || {}).LastPlayedDate || ""))),
       nextUp,
+      last,
     }));
   };
 
@@ -223,9 +225,8 @@
         return B.row("Top 10 this week", B.top10(top.slice(0, 10)));
       }),
       later("because", async () => {
-        const last = (await get(`/Items?userId=${u}&IncludeItemTypes=Movie&Recursive=true&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=1&Fields=${F}`))[0];
-        const like = last ? await get(`/Items/${last.Id}/Similar?userId=${u}&Limit=20&Fields=${F}`) : [];
-        return like.length >= 5 ? B.row(`Because you watched ${last.Name}`, like.map((it) => B.posterCard(it))) : "";
+        const b = (await B.becauseRow("Movie", () => true)) || (await B.becauseRow("Series", () => true));
+        return b ? B.row(`Because you watched ${b.name}`, b.items.map((it) => B.posterCard(it))) : "";
       }),
       later("new", async () => B.row("Recently added", (await newest).map((it) => B.posterCard(it, { markNew: true })))),
       later("released", async () => B.row("Just released", B.justReleased ? await B.justReleased({ movies: true, shows: true }) : [])),
@@ -242,7 +243,7 @@
       const [soon0, asked0] = await Promise.all([quick(soonP, 1200), quick(askedP, 1200)]);
       if (!alive()) return;
       const draw = (soon, asked) => {
-        const d = { partWay: mine.partWay, nextUp: mine.nextUp, newest: fresh, soon, asked };
+        const d = { partWay: mine.partWay, nextUp: mine.nextUp, last: mine.last, newest: fresh, soon, asked };
         try { localStorage.setItem(savedKey, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* full: not kept */ }
         tonight(d, true);
       };
@@ -286,10 +287,10 @@
   const loadFits = async () => {
     const u = B.uid(), F = B.ROW_FIELDS;
     if (fitsKept && fitsKept.id === B.me.id && Date.now() - fitsKept.t < 300000) return fitsKept;
-    const best = (type, n) => get(`/Items?userId=${u}&IncludeItemTypes=${type}&Recursive=true&Filters=IsUnplayed&ImageTypes=Primary&SortBy=CommunityRating&SortOrder=Descending&Limit=${n}&Fields=${F}`);
+    const best = (type, n) => get(`/Items?userId=${u}&IncludeItemTypes=${type}&Recursive=true&Filters=IsUnplayed&ImageTypes=Primary&SortBy=CommunityRating&SortOrder=Descending&Limit=${n}&Fields=${F}${type === "Series" ? ",RecursiveItemCount" : ""}`);
     const [mine, movies, shows] = await Promise.all([watching(F), best("Movie", 140), best("Series", 40)]);
     const own = mine.partWay.concat(mine.nextUp), started = new Set(own.map(showOf)), seen = new Set();
-    const titles = own.concat(movies.concat(shows.filter((it) => !((it.UserData || {}).PlayedPercentage > 0))).filter((it) => !started.has(it.Id)))
+    const titles = own.concat(movies.concat(shows.filter((it) => !B.begun(it))).filter((it) => !started.has(it.Id)))
       .filter((it) => !(it.UserData || {}).Played && (it.UserData || {}).Likes !== false && !seen.has(showOf(it)) && seen.add(showOf(it)))
       .map(fitTitle).filter(Boolean);
     const kept = { id: B.me.id, t: Date.now(), titles, people: [], seen: {} };

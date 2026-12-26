@@ -283,25 +283,6 @@ class DoorDataService
                 .sortedByDescending { it.data.dateCreated }
                 .take(limit)
 
-        /** Of the shows being watched ([seriesIds]), the ones that got a new episode in the last 2 weeks */
-        suspend fun newEpisodes(
-            userId: UUID,
-            seriesIds: List<UUID>,
-        ): List<BaseItem> {
-            if (seriesIds.isEmpty()) return emptyList()
-            val since = LocalDateTime.now().minusDays(NEW_EPISODE_DAYS)
-            return items(
-                GetItemsRequest(
-                    imageTypeLimit = 1,
-                    userId = userId,
-                    ids = seriesIds,
-                    fields = SlimItemFields,
-                    enableUserData = true,
-                ),
-            ).filter { it.data.dateLastMediaAdded?.isAfter(since) == true && (it.data.userData?.unplayedItemCount ?: 0) > 0 }
-                .sortedByDescending { it.data.dateLastMediaAdded }
-        }
-
         /**
          * Top 10: what is trending now (from Seerr) that is on the server, topped up to a full ten with
          * the best rated of this year and last, then the best rated of any year. [anime] picks anime
@@ -484,13 +465,28 @@ class DoorDataService
                                 userId = userId,
                                 itemId = itemId,
                                 fields = SlimItemFields,
-                                limit = ROW,
+                                limit = SIMILAR,
                             ),
                         ).content.items
                 }
             // Only answers that worked are kept (safe gives an empty list on a failure)
             if (list.isNotEmpty()) similarKept[key] = now to list
             return list
+        }
+
+        /** Titles like this one that you haven't finished (asked about now: the kept answer can be hours old) */
+        private suspend fun unfinishedLike(
+            userId: UUID,
+            itemId: UUID,
+            type: BaseItemKind,
+            exclude: Set<UUID>,
+            within: ((UUID) -> Boolean)?,
+        ): List<BaseItem> {
+            val ids =
+                similarTo(userId, itemId)
+                    .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
+                    .map { it.id }
+            return byIds(userId, ids).filter { !it.played }.take(ROW)
         }
 
         /**
@@ -526,10 +522,7 @@ class DoorDataService
                     .mapNotNull { dto -> dto.name?.let { dto.id to it } }
                     .take(BECAUSE_TRIES)
             for ((id, name) in sources) {
-                val similar =
-                    similarTo(userId, id)
-                        .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
-                        .map { BaseItem(it) }
+                val similar = unfinishedLike(userId, id, type, exclude, within)
                 if (similar.size >= BECAUSE_MIN) return name to similar
             }
             return null
@@ -576,10 +569,7 @@ class DoorDataService
                     .filter { it.first !in exclude && (within == null || within(it.first)) }
                     .take(BECAUSE_TRIES)
             for ((id, name) in sources) {
-                val similar =
-                    similarTo(userId, id)
-                        .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
-                        .map { BaseItem(it) }
+                val similar = unfinishedLike(userId, id, type, exclude, within)
                 if (similar.size >= BECAUSE_MIN) return name to similar
             }
             return null
@@ -625,7 +615,7 @@ class DoorDataService
                             imageTypes = listOf(ImageType.PRIMARY),
                             sortBy = listOf(ItemSortBy.COMMUNITY_RATING),
                             sortOrder = listOf(SortOrder.DESCENDING),
-                            fields = SlimItemFields,
+                            fields = if (type == BaseItemKind.SERIES) STARTED_FIELDS else SlimItemFields,
                             enableUserData = true,
                             limit = limit,
                         ),
@@ -633,7 +623,7 @@ class DoorDataService
                 }
                 val movies = best(BaseItemKind.MOVIE, TONIGHT_MOVIES)
                 val shows = best(BaseItemKind.SERIES, TONIGHT_SHOWS)
-                movies.await() + shows.await().filter { (it.data.userData?.playedPercentage ?: 0.0) <= 0.0 }
+                movies.await() + shows.await().filter { !it.started }
             }
 
         /** Glowfin "Next up": the next episode of each show you're watching (not ones you're partway through) */
@@ -645,7 +635,8 @@ class DoorDataService
                             imageTypeLimit = 1,
                             userId = userId,
                             fields = SlimItemFields,
-                            limit = ROW,
+                            // (more than a row: a show with a brand new episode may stand far down Jellyfin's own order)
+                            limit = NEXT_UP,
                             enableResumable = false,
                             enableUserData = true,
                             enableRewatching = true,
@@ -656,6 +647,26 @@ class DoorDataService
                     .let { NextEpisode.fixNextUp(api, it, userId, SlimItemFields) }
                     .map { BaseItem(it, true) }
                     .distinctBy { it.data.seriesId ?: it.id }
+            }
+
+        /** When each show was watched last, for [WatchingOrder] */
+        suspend fun lastWatched(userId: UUID): Map<UUID, LocalDateTime> = NextEpisode.lastWatched(api, userId)
+
+        /** Up next on Shows: the next episodes, last watched first, and a brand new one in front ([WatchingOrder]) */
+        suspend fun nextUpInOrder(userId: UUID): List<BaseItem> =
+            coroutineScope {
+                val last = async { lastWatched(userId) }
+                WatchingOrder.sort(emptyList(), nextUp(userId), last.await(), LocalDate.now())
+            }
+
+        /** Movies and episodes part of the way through and the next episodes, in one order ([WatchingOrder]) */
+        suspend fun watching(userId: UUID): List<BaseItem> =
+            coroutineScope {
+                val movies = async { resumeMovies(userId) }
+                val episodes = async { continueEpisodes(userId) }
+                val next = async { nextUp(userId) }
+                val last = async { lastWatched(userId) }
+                WatchingOrder.sort(movies.await() + episodes.await(), next.await(), last.await(), LocalDate.now())
             }
 
         /**
@@ -746,29 +757,54 @@ class DoorDataService
                     .take(ROW)
             }
 
-        /** Glowfin "Top rated you haven't seen": the best scores, unwatched, in these libraries */
+        /**
+         * Glowfin "Top rated you haven't seen". Better rows (Ben 2026-12-26): it used to be the same twenty best scores
+         * every day. Now it is twenty of the best [BEST] you haven't started, another mix each day and the same all day.
+         */
         suspend fun topRatedUnseen(
             userId: UUID,
             parentIds: List<UUID>,
             type: BaseItemKind,
-        ): List<BaseItem> =
-            fromLibraries(parentIds) { parentId ->
-                GetItemsRequest(
-                    imageTypeLimit = 1,
-                    userId = userId,
-                    parentId = parentId,
-                    includeItemTypes = listOf(type),
-                    recursive = true,
-                    isPlayed = false,
-                    imageTypes = listOf(ImageType.PRIMARY),
-                    sortBy = listOf(ItemSortBy.COMMUNITY_RATING),
-                    sortOrder = listOf(SortOrder.DESCENDING),
-                    fields = SlimItemFields,
-                    enableUserData = true,
-                    limit = ROW,
-                )
-            }.sortedByDescending { it.data.communityRating ?: 0f }
+            exclude: Set<UUID> = emptySet(),
+        ): List<BaseItem> {
+            // Only the names of the best ones: pictures and how far you are are asked for the few that are shown
+            val best =
+                fromLibraries(parentIds) { parentId ->
+                    GetItemsRequest(
+                        userId = userId,
+                        parentId = parentId,
+                        includeItemTypes = listOf(type),
+                        recursive = true,
+                        isPlayed = false,
+                        imageTypes = listOf(ImageType.PRIMARY),
+                        sortBy = listOf(ItemSortBy.COMMUNITY_RATING),
+                        sortOrder = listOf(SortOrder.DESCENDING),
+                        enableImages = false,
+                        enableUserData = false,
+                        limit = BEST,
+                    )
+                }.sortedByDescending { it.data.communityRating ?: 0f }
+                    .take(BEST)
+                    .map { it.id }
+                    .filter { it !in exclude }
+            val day = LocalDate.now().toEpochDay()
+            val some = best.sortedBy { mixOf(it, day) }.take(ROW * 2)
+            return notStarted(byIds(userId, some, STARTED_FIELDS))
+        }
+
+        /** A title's place in the day's mix: it hangs on the title alone, so one you watch leaves and the rest stay put */
+        private fun mixOf(
+            id: UUID,
+            day: Long,
+        ): Int = java.util.Random(id.mostSignificantBits xor id.leastSignificantBits xor (day * MIX_STEP)).nextInt()
+
+        /** A row's worth of the ones you haven't started; too few to be worth a row is no row at all */
+        private fun notStarted(items: List<BaseItem>): List<BaseItem> =
+            items
+                .filter { !it.started }
                 .take(ROW)
+                .takeIf { it.size >= ROW_LEAST }
+                .orEmpty()
 
         /** Glowfin "Airing this season": anime shows still airing, the ones with the newest episodes first */
         suspend fun airing(
@@ -810,12 +846,12 @@ class DoorDataService
                     minCommunityRating = GEM_MIN_SCORE,
                     imageTypes = listOf(ImageType.PRIMARY),
                     sortBy = listOf(ItemSortBy.RANDOM),
-                    fields = SlimItemFields,
+                    fields = STARTED_FIELDS,
                     enableUserData = true,
-                    limit = ROW,
+                    limit = ROW * 2,
                 )
             }.shuffled()
-                .take(ROW)
+                .let { notStarted(it) }
 
         /** Glowfin Home "Watch it again": favourites you've finished, picked at random */
         suspend fun watchAgain(userId: UUID): List<BaseItem> =
@@ -1202,10 +1238,11 @@ class DoorDataService
         suspend fun byIds(
             userId: UUID,
             ids: List<UUID>,
+            fields: List<ItemFields> = SlimItemFields,
         ): List<BaseItem> {
             if (ids.isEmpty()) return emptyList()
             val found =
-                items(GetItemsRequest(userId = userId, ids = ids, fields = SlimItemFields, enableUserData = true))
+                items(GetItemsRequest(userId = userId, ids = ids, fields = fields, enableUserData = true))
                     .associateBy { it.id }
             return ids.mapNotNull { found[it] }
         }
@@ -1270,6 +1307,18 @@ class DoorDataService
         companion object {
             const val ROW = 20
             const val TOP = 10
+
+            /** Top rated you haven't seen is picked from this many of the best */
+            private const val BEST = 150
+            private const val MIX_STEP = 1_000_003L
+
+            /** Fewer titles than this don't make a row */
+            private const val ROW_LEAST = 3
+            private const val SIMILAR = 40
+            private const val NEXT_UP = 40
+
+            /** With the episode count, Jellyfin also says how much of a show you've seen ([started]) */
+            private val STARTED_FIELDS = SlimItemFields + ItemFields.RECURSIVE_ITEM_COUNT
             private const val TONIGHT_MOVIES = 140
             private const val TONIGHT_SHOWS = 40
 
@@ -1304,7 +1353,6 @@ class DoorDataService
             private const val DISLIKE_CACHE_MS = 10L * 60 * 1000
             private const val ID_CACHE_MS = 60L * 60 * 1000
             private const val NEXT_UP_DAYS = 60L
-            private const val NEW_EPISODE_DAYS = 14L
             private const val GEM_MIN_SCORE = 7.5
             private const val AGAIN_MIN_SCORE = 7.0
 

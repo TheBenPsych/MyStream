@@ -4225,6 +4225,7 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
 .poster.kw .kwcap.wp { padding-bottom: 20px; }
 .poster.kw .kwcap .nm { font-size: var(--fs-3); font-weight: 600; line-height: 1.25; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .poster.kw .kwcap small { font-size: var(--fs-2); font-weight: 400; line-height: 1.3; color: rgba(255,255,255,.84); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.poster.kw .kwcap small .kwnew { color: var(--aqua); font-weight: 400; }
 .poster.kw .prog { left: 12px; right: 12px; bottom: 9px; }
 .poster.kw.nowall .im { background: linear-gradient(rgba(6,8,12,.5), rgba(6,8,12,.5)), var(--kwtiny, none) center/cover no-repeat, color-mix(in srgb, var(--door) 34%, #0b0f14); }
 .poster.kw.nowall .im > img.kwcover { inset: 0 auto 0 0; width: 37.5%; height: 100%; }
