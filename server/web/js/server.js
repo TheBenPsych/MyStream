@@ -149,7 +149,7 @@ PAGES.health = (el) => {
 const TOOL_GROUPS = [
   { id: "tlib", label: "Library", icon: "film", line: "The library checkup, posters and better copies", subs: [["missing", "Missing episodes"], ["tidy", "Checkup"], ["animemovies", "Anime movies"], ["onepace", "One Pace"], ["specialsbonus", "Specials & bonus"], ["groups", "Skipped groups"], ["posters", "Fix posters"], ["find", "Find copies"], ["playtest", "Play test"]] },
   { id: "tdl", label: "Downloads", icon: "dl", line: "What's downloading, and stuck ones", subs: [["downloads", "Downloads"]] },
-  { id: "tppl", label: "People", icon: "user", line: "Messages, Glowfin versions, Kids ratings and Kids games", subs: [["messages", "Messages"], ["versions", "Versions"], ["kidsratings", "Kids ratings"], ["kidsgames", "Kids games"]] },
+  { id: "tppl", label: "People", icon: "user", line: "Messages, Glowfin versions and Kids ratings", subs: [["messages", "Messages"], ["versions", "Versions"], ["kidsratings", "Kids ratings"]] },
   { id: "tfix", label: "Playback fixes", icon: "play", line: "Tidy track names, games that didn't start, game streaming, converting", subs: [["devicecheck", "Check this browser"], ["tracks", "Track names"], ["gameproblems", "Games that didn't start"], ["gamestream", "Game streaming"], ["convert", "Converting"], ["tvready", "TV sound and subtitles"]] },
   { id: "ttower", label: "Tower", icon: "server", line: "Setup command, apps, drive health, jobs, safety copy, away check", subs: [["setup", "Setup command"], ["apps", "Apps"], ["drives", "Drive health"], ["drivemap", "What's on each drive"], ["updates", "Night updates"], ["unstick", "Stuck apps"], ["dockerspace", "App space"], ["chores", "Jobs and restart"], ["backup", "Safety copy"], ["away", "Away check"], ["addons", "Jellyfin add-ons"], ["livetv", "Live TV lists"], ["booklists", "Lists and keys"], ["webversion", "Web version"], ["jellyfin", "Rarely needed"]] },
 ];
@@ -169,7 +169,7 @@ const TOOL_LINES = {
   specialsbonus: "Specials and bonus videos for shows", posters: "Missing, blurry or wrong-shaped posters", find: "Look for better copies", playtest: "Night-time play test", groups: "Uploaders skipped after two bad copies",
   drivemap: "If a drive dies, what was on it", updates: "Tower's apps update one at a time", unstick: "An app that stops answering gets a restart", dockerspace: "Old app versions and big logs, cleared at night",
   downloads: "What's downloading, and stuck ones",
-  messages: "Send a note to someone's screen", versions: "Who needs to update", kidsratings: "Kids titles with no rating", kidsgames: "Which games Kids can play",
+  messages: "Send a note to someone's screen", versions: "Who needs to update", kidsratings: "Kids titles with no rating",
   devicecheck: "Find problems here, then a report for Claude", tracks: "Sound and subtitle names that read well", gameproblems: "Games that failed to open", gamestream: "Games Tower plays and sends to your TV", convert: "How Tower converts for your TVs", tvready: "Files every TV plays, fixed at night",
   setup: "Tower's setup and updates", apps: "Sonarr, Radarr and the rest", drives: "Warning signs on Tower's drives", chores: "Jellyfin's chores, and restarting it",
   backup: "A copy of Glowfin's settings", away: "Can people reach Tower from outside", addons: "Add-ons and their updates", livetv: "The free Live TV lists",
@@ -181,7 +181,7 @@ const toolLine = (id) => ["tools", id, (TOOL_GROUPS.flatMap((t) => t.subs).find(
 const NAV = [
   { label: "Server", items: [["overview", "overview", "Dashboard"], ["overview", "week", "This week"], ["overview", "problems", "Problems"], ["health", "health", "Health"]] },
   { label: "Watching", items: [["watching", "now", "Right now"], ["watching", "activity", "Activity"]] },
-  { label: "People", items: [["people", "people", "People"]].concat(["messages", "versions", "kidsratings", "kidsgames"].map(toolLine)) },
+  { label: "People", items: [["people", "people", "People"]].concat(["messages", "versions", "kidsratings"].map(toolLine)) },
   { label: "Library", items: [["library", "library", "Library"]].concat(["downloads", "missing", "tidy", "posters", "find", "specialsbonus", "animemovies", "onepace", "groups", "playtest"].map(toolLine)) },
   { label: "Playback", items: ["devicecheck", "tracks", "convert", "tvready", "gameproblems", "gamestream"].map(toolLine) },
   { label: "Tower", items: TOOL_GROUPS.find((g) => g.id === "ttower").subs.map(([id]) => toolLine(id)) },
@@ -683,48 +683,6 @@ PAGES.kidsratings = (el) => {
     } catch (err) { if (current === "kidsratings") $("#kr").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; }
   };
   draw();
-};
-
-// ---------- Kids games (Idea Box 24): which games Kids get ----------
-// Games rated E start on for Kids. Games with no rating start off (listed first), so they
-// can be switched on here. Tower keeps the choices, so every TV, phone and browser follows them.
-// Calm D3 (Ben 2026-12-02): Big kids is gone, so a game is simply on or off for Kids
-const KIDS_GAME_WHO = (g) => (g.kids ? "On for Kids" : "Not on Kids");
-PAGES.kidsgames = (el) => {
-  el.innerHTML = `<p class="sub">Games rated E start on for Kids. Games with no rating start off, so they're listed first. Pick Change to switch a game on or off.</p><div id="kg">${loading()}</div>`;
-  let all = [], showAll = false;
-  const paint = () => {
-    const unrated = all.filter((g) => g.level === "none" && !g.chosen).length;
-    const shown = showAll ? all : all.slice(0, 40);
-    $("#kg").innerHTML = `<div class="list"><div class="item"><span class="dot ${unrated ? "warn" : "ok"}"></span><div class="grow"><div class="t">${all.filter((g) => g.kids).length} for Kids${unrated ? ` · ${unrated} with no rating` : ""}</div></div></div>
-      ${shown.map((g) => `<div class="item"><div class="grow"><div class="t">${esc(g.name)}</div><div class="s">${esc([g.console, g.rating, KIDS_GAME_WHO(g) + (g.chosen ? " (your pick)" : "")].filter(Boolean).join(" · "))}</div></div>
-        <div class="acts"><button class="btn small" data-kg="${g.id}">Change</button></div></div>`).join("")}
-      ${!showAll && all.length > shown.length ? `<div class="item"><div class="grow"><div class="t">${all.length - shown.length} more</div></div><div class="acts"><button class="btn small" id="kgAll">Show all</button></div></div>` : ""}</div>`;
-    const more = $("#kgAll"); if (more) more.onclick = () => { showAll = true; paint(); };
-    el.querySelectorAll("[data-kg]").forEach((b) => {
-      b.onclick = () => {
-        const g = all.find((x) => x.id === +b.dataset.kg); if (!g) return;
-        const choices = [{ value: "both", label: "On for Kids" }, { value: "off", label: "Not on Kids" }];
-        if (g.chosen) choices.push({ value: "reset", label: "Follow its age rating" });
-        B.dropdown(b, choices, null, (v) => B.busy(b, async () => {
-          const body = v === "reset" ? { id: g.id, reset: true } : { id: g.id, kids: v === "both" };
-          await call("POST", "api/games/kids", body);
-          await load();
-          return v === "reset" ? `${g.name} follows its age rating again.` : v === "both" ? `${g.name} is on for Kids.` : `${g.name} is off for Kids.`;
-        }));
-      };
-    });
-  };
-  const load = async () => {
-    try {
-      const r = await call("GET", "api/games/kids");
-      if (current !== "kidsgames") return;
-      all = r.games || [];
-      if (!all.length) { $("#kg").innerHTML = `<div class="list"><div class="item"><div class="grow"><div class="t">No games yet</div><div class="s">Games you add to RomM show up here.</div></div></div></div>`; return; }
-      paint();
-    } catch (err) { if (current === "kidsgames") $("#kg").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; }
-  };
-  load();
 };
 
 // ---------- Drive health (Idea Box 24, from the Scrutiny app) ----------

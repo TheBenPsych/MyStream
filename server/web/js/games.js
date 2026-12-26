@@ -131,7 +131,7 @@ const playableHere = (c) => B.webPlayable(c.slug);
 const slowNote = (slug) => (B.gameFit(slug) === "slow" ? `May be slow on this ${powerNow ? powerNow.kind : "computer"}` : "");
 const gameCard = (g, sub) => {
   B.items["g" + g.id] = g;
-  return `<a class="poster gm" href="#/game/${g.id}" data-id="g${g.id}" title="${esc(g.name)}"><div class="im" style="position:relative">${g.players >= 2 ? `<span class="pbadge">${g.players}P</span>` : ""}${cover(g) ? `<i class="gbk" style="background-image:url('${cover(g)}')"></i><img class="art" src="${cover(g)}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--games)"><span class="nt">${esc(g.name)}</span></div>`}</div><div class="cap"><span class="nm">${esc(g.name)}</span><small>${esc(sub || g.console || "")}</small></div></a>`;
+  return `<a class="poster gm" href="#/game/${g.id}" data-id="g${g.id}" title="${esc(g.name)}"><div class="im" style="position:relative">${g.players >= 2 ? `<span class="gplayers">${g.players}P</span>` : ""}${cover(g) ? `<i class="gbk" style="background-image:url('${cover(g)}')"></i><img class="art" src="${cover(g)}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--games)"><span class="nt">${esc(g.name)}</span></div>`}</div><div class="cap"><span class="nm">${esc(g.name)}</span><small>${esc(sub || g.console || "")}</small></div></a>`;
 };
 const favKey = () => "benflix.gamefavs." + B.me.id;
 const favs = () => loadJson(favKey(), []);

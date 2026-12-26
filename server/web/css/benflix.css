@@ -287,7 +287,7 @@ body.has-mbar #doorTop ~ .rows::after { height: 124px; }
 .rowx { margin: 0 0 26px; position: relative; }
 .rowx h3 { font-size: var(--fs-4); font-weight: 600; margin: 0 0 10px; padding: 0 var(--gutter); display: flex; align-items: center; gap: 12px; }
 /* An age row's ratings, in small boxes beside its name (Kids, Ben 2026-12-26) */
-.rowx h3 .rage { flex: none; font-size: var(--fs-1); font-weight: 500; color: var(--ink2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 1px 6px; text-shadow: none; }
+.rowx h3 .rage { flex: none; font-size: var(--fs-2); font-weight: 700; color: var(--kon, var(--night)); background: var(--kacc, var(--aqua)); border-radius: var(--r-s); padding: 2px 8px; text-shadow: none; }
 .rowx h3 .rage + .rage { margin-left: -6px; }
 .rowx h3 .rnote { font-size: var(--fs-2); font-weight: 500; color: var(--ink3); text-shadow: none; }
 .rowx h3 .more { margin-left: auto; font-size: var(--fs-2); color: var(--aqua); font-weight: 600; cursor: pointer; background: none; border: 0; }
@@ -1262,31 +1262,9 @@ body.has-rail #page > :not(.top):not(.drail) { margin-left: calc(var(--rail) - v
   body.has-rail .door-top { margin-top: 0; padding-top: 24px; }
 }
 
-/* Redesign 2, section 11: the Kids Homes (big doors, one Keep watching row) and the Kids badge */
+/* Redesign 2, section 11: the Kids badge, beside the clock */
 .pbadge { background: #FFB547; color: #0B0C10; font-weight: 800; font-size: var(--fs-3); padding: 4px 12px; border-radius: var(--r-pill); white-space: nowrap; }
-.home.fam { gap: 18px; }
-.home.fam .fdoors { flex: 0 0 auto; height: min(44vh, 420px); min-height: 260px; }
-.home.fam .fdoors.n3 { grid-template-columns: repeat(3, 1fr); }
-.home.fam .fdoors.n4 { grid-template-columns: repeat(4, 1fr); }
-.home.fam .fdoors.n5 { grid-template-columns: repeat(4, 1fr) .55fr; }
-.home.fam .door .d { min-height: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.home.fam .moredoor { --c: var(--pg3); color: var(--ink); justify-content: center; align-items: center; text-align: center; font: inherit; }
-.home.fam .moredoor .n { font-size: min(30px, 2.2vw); }
-.home.fam .moredoor .d { color: var(--ink2); }
-.home.fam .rowx { margin-top: 6px; }
-/* The rows start on the same line as the greeting and run to the edge: they have their own side room (2026-12-26) */
-.home.fam #famrow { margin: 0 calc(-1 * var(--gutter)); }
-.home.fam #famrow .rowx > .sub { padding: 0 var(--gutter); }
-.fmore { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
-.fmore .door { min-height: 110px; padding: 18px 20px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; }
-.fmore .door .n { font-size: var(--fs-5); }
 @media (max-width: 900px) {
-  .home.fam .fdoors { height: auto; min-height: 0; }
-  .home.fam .fdoors.n3 { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 150px; }
-  .home.fam .fdoors.n3 .door .d { display: none; }
-  .home.fam .fdoors.n4, .home.fam .fdoors.n5 { grid-template-columns: 1fr 1fr; grid-auto-rows: 140px; }
-  .home.fam .fdoors.n5 .moredoor { grid-column: 1 / -1; min-height: 0; }
-  .home.fam .moredoor .n { font-size: var(--fs-4); }
   .pbadge { font-size: var(--fs-2); padding: 3px 10px; }
 }
 /* Benflix standard subtitle look (every player, every video): Atkinson Hyperlegible Bold, white with a
@@ -1382,21 +1360,9 @@ html.kids .btn.white, html.kids .btn.red, html.kids .circle.white, html.kids #to
 html.kids .btn.white:hover, html.kids .btn.red:hover, html.kids .circle.white:hover { background: #fff; color: var(--kon); }
 html.kids .poster .prog i, html.kids .kwbar .line i, html.kids .player .bar .segs i b, html.kids .player .bar .track b, html.kids .player .bar .knob { background: var(--kacc); }
 html.kids .poster:focus-visible, html.kids .wide:focus-visible { outline-color: var(--kacc); }
-/* Glowfin for Kids Home (K1): three big round buttons in their own colours, white ring + mint glow on focus */
-.home.kidsh .greet { font-size: clamp(30px, 3.4vw, 44px); font-weight: 700; }
-.kbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 300px)); gap: 20px; }
-.kbtn { display: flex; align-items: center; gap: 16px; height: 112px; padding: 0 26px; border-radius: 28px; background: var(--c); color: var(--night); font-size: 30px; font-weight: 700; text-decoration: none; transition: transform .15s; }
-.kbtn[data-door="movies"] { --c: var(--movies); } .kbtn[data-door="shows"] { --c: var(--shows); } .kbtn[data-door="games"] { --c: var(--games); }
-.kbtn svg.i { width: 48px; height: 48px; display: block; flex: 0 0 auto; }
-.kbtn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kbtn:hover, .kbtn:focus-visible { outline: none; box-shadow: 0 0 0 5px #fff, 0 0 26px 6px var(--kacc, #7FF5E8); transform: scale(1.04); }
-@media (max-width: 700px) {
-  .kbtns { grid-template-columns: 1fr; gap: 14px; }
-  .kbtn { height: 76px; font-size: 26px; border-radius: 24px; }
-  .kbtn svg.i { width: 38px; height: 38px; }
-}
-@media (prefers-reduced-motion: reduce) { .kbtn { transition: none; } .kbtn:hover, .kbtn:focus-visible { transform: none; } }
-html.kids .home.fam .greet .kq { display: block; font-size: .5em; font-weight: 600; color: var(--ink2); margin-top: 4px; letter-spacing: 0; }
+/* Kids Home on a phone or tablet: a hello where a computer has the top that tells about the cover you're on */
+.kidhi { display: none; padding: 20px var(--gutter) 14px; font-size: var(--fs-6); font-weight: 700; }
+.kidhi small { display: block; font-size: var(--fs-4); font-weight: 500; color: var(--ink2); }
 @media (prefers-reduced-motion: reduce) { html.kids .door { transition: none; } html.kids .door:focus-visible { transform: none; } }
 
 /* ---------- The Lobby (lobby.js): a town by the sea to walk around in together ---------- */
@@ -2967,6 +2933,7 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 /* Phones and small tablets (same width as Music, Books and Games): no top, the rows start right under the tabs */
 @media (max-width: 760px), (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 1100px) {
   #doorTop { display: none; }
+  .kidhi { display: block; }
   .ptabs a, #page:has(#doorTop) .ptabs a { padding: 6px 12px; }
   #doorTop ~ .rows .poster .cap { display: none; }
   /* V6 (Ben 2026-12-14): with no top, Search results are part of the page, not their own scroll box (it opened scrolled,
@@ -3286,7 +3253,7 @@ html.kids .poster:hover .im, html.kids .poster:focus-visible .im, html.kids .wid
 html.kids .mcard:hover .im, html.kids .mcard:focus-visible .im {
   box-shadow: 0 0 0 3px var(--kacc), 0 0 0 7px rgba(255, 255, 255, .3);
 }
-html.kids .door:focus-visible, .kbtn:hover, .kbtn:focus-visible { transform: none; }
+html.kids .door:focus-visible { transform: none; }
 .clock { padding: 1px 12px; border-radius: var(--r-p); background: rgba(var(--nightrgb), .35); }
 
 /* Glowfin new look, "Friendly empty and error pages" (Ben 2026-11-22): the icon sits on a soft little picture
@@ -4811,7 +4778,7 @@ html.calm:not(.kids) .lt-guide .gridbar .chip.on { font-weight: 500; border-radi
 html.touch .keysonly, html.touch .bg-choice .n { display: none; }
 /* 8C: game boxes in a grid: every tile the same size, the whole box on its own picture dimmed, no names under covers */
 .gbk { display: none; }
-.pbadge { position: absolute; top: 6px; left: 6px; z-index: 1; padding: 2px 8px; border-radius: var(--r-pill); background: rgba(var(--trayrgb), .82); color: var(--ink); font-size: var(--fs-1); font-weight: 500; }
+.gplayers { position: absolute; top: 6px; left: 6px; z-index: 1; padding: 2px 8px; border-radius: var(--r-pill); background: rgba(var(--trayrgb), .82); color: var(--ink); font-size: var(--fs-1); font-weight: 500; }
 .grid .poster.gm .im { height: auto; aspect-ratio: 3/4; overflow: hidden; border-radius: var(--r); background: var(--pg3); }
 .grid .poster.gm .im > img.art { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
 .grid .poster.gm .gbk { display: block; position: absolute; inset: 0; background: center/170% no-repeat; }

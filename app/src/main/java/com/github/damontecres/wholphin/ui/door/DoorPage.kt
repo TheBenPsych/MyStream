@@ -751,6 +751,9 @@ internal fun DoorRow(
                     }
                 },
     ) {
+        // Kids: an age row says its ratings, on bright tags beside its name
+        val ratings = KidsRows.SHOWN_RATINGS[row.key].orEmpty()
+        val nameDim = if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = side, end = side, bottom = 8.dp),
@@ -780,11 +783,12 @@ internal fun DoorRow(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .then(if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier),
+                modifier = (if (ratings.isEmpty()) Modifier.weight(1f) else Modifier.padding(end = 6.dp)).then(nameDim),
             )
+            if (ratings.isNotEmpty()) {
+                ratings.forEach { RatingBox(it, Modifier.padding(start = 6.dp)) }
+                Spacer(Modifier.weight(1f))
+            }
             // Better rows (Ben 2026-12-26): a finger doesn't have to swipe past twenty covers for the rest
             if (row.seeAll && !isTv) {
                 Text(
@@ -941,6 +945,26 @@ internal fun DoorRow(
     }
 }
 
+/** "TV-Y7" on a filled tag, so it stands out from the row's name (Ben 2026-12-26) */
+@Composable
+private fun RatingBox(
+    rating: String,
+    modifier: Modifier,
+) {
+    Text(
+        text = rating,
+        color = BenflixColors.OnFocusFill,
+        fontSize = BenflixType.small,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
+        modifier =
+            modifier
+                .background(BenflixColors.FocusFill, BenflixShapes.Small)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
 /**
  * Ben 2026-12-02: picking (or landing on) a title in the holiday row lines up the rest of the row to play after it;
  * picking anything in another row ends that
@@ -983,6 +1007,8 @@ internal fun PhoneDoor(
     onSeeAll: (DoorRowData) -> Unit,
     onOpen: (Destination) -> Unit,
     modifier: Modifier,
+    /** The Kids Home: words over the first row, and the covers keep their names */
+    greeting: (@Composable () -> Unit)? = null,
 ) {
     // Ben: open at the very top. The picked card and rows load in one by one; until you touch the
     // page, go back to the top whenever something new arrives above what's showing.
@@ -1027,6 +1053,9 @@ internal fun PhoneDoor(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
+                if (greeting != null) {
+                    item(key = "greeting") { Box(Modifier.padding(horizontal = PHONE_SIDE)) { greeting() } }
+                }
                 state.entries().forEach { entry ->
                     val row = (entry as? DoorEntry.Real)?.row
                     item(key = entry.key) {
@@ -1039,7 +1068,7 @@ internal fun PhoneDoor(
                                 row = row,
                                 posterWidth = posterWidth,
                                 // Cover art only, no names under the posters (Ben 2026-11-22)
-                                showName = false,
+                                showName = greeting != null,
                                 onOpen = onOpen,
                                 startIndex = 0,
                                 focusRequester = null,
