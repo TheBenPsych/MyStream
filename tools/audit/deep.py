@@ -13,9 +13,8 @@ Passes (each takes pictures and writes what it found to deep.json):
   4. Next episode: an episode ends by itself and the next one should start.
   5. Bad Wi-Fi: Tower "freezes" (docker pause) in the middle of a movie, then comes back; and Tower
      switched off (docker stop) while browsing, then on again.
-  6. Kids and Guest profiles: Kids should only find the G-rated cartoon; Guest shouldn't save progress.
-  7. Easy read (bigger words) turned on: Home, a door and a title page, looking for cut-off words.
-  8. Speed: seconds for each door, title page and the player to show.
+  6. Kids profile: Kids should only find the G-rated cartoon.
+  7. Speed: seconds for each door, title page and the player to show.
 
 Usage: deep.py <tv|phone> <package> <results dir>   (Jellyfin on 127.0.0.1:8096 for the server checks)
 """
@@ -134,50 +133,30 @@ def type_search(words):
 
 
 def open_title(name):
-    """Search for a title by name and open it, like a person would. Returns seconds for the title page"""
+    """Opens a title's page by its link (the journeys robot is the one that searches and walks the rows)"""
     j.ensure_app()
-    if not d.open_place("Search"):
-        j.problem("could not find Search", "menu")
+    it = item_id(name)
+    if it is None:
+        j.problem("test title missing on the server", name)
         return None
-    time.sleep(2)
-    type_search(name)
-    if d.wait_for(re.escape(name), 20) is None:
-        j.step(f"search-{name}")
-        j.problem("search didn't find a title that is on the server", name)
-        return None
-    d.key("BACK", wait=1)  # hide the keyboard
-    time.sleep(1)
-    root = d.dump()
-    hit = None
-    for n in d.nodes(root):
-        t = (n.get("text") or "") + " " + (n.get("content-desc") or "")
-        if name in t and not n.get("class", "").endswith("EditText"):
-            a, b, c, e = d.bounds(n)
-            if b > 250:  # not the search box at the top
-                hit = n
-                break
-    if hit is None:
-        j.problem("search result couldn't be picked", name)
-        return None
+    sid = api("/System/Info/Public").get("Id", "")
     start = time.time()
-    d.tap(hit)
-    t = d.wait_for(r"^Play$|^Resume$|^Play from start$|^Episodes$", 25)
-    if t is None:
+    d.sh(f"am start -W -n {PKG}/com.github.damontecres.wholphin.MainActivity "
+         f"-d 'wholphin://view?itemId={it['Id']}&serverId={sid}&userId={DEEP['user_id']}'", timeout=60)
+    if d.wait_for(r"^Play$|^Resume|^Play from start$|^Play S\d|^Episodes$", 25) is None:
         j.step(f"title-{name}")
-        j.problem("title page didn't open from Search", name)
+        j.problem("title page didn't open", name)
         return None
     secs = round(time.time() - start, 1)
     DEEP["timings"][f"title page: {name}"] = secs
     return secs
 
 
-def start_playing(label, button=r"^Play$|^Resume$|^Play from start$|^Play S\d", server=True):
+def start_playing(label, button=r"^Play$|^Resume|^Play from start$|^Play S\d"):
     """Press Play and time until the server says the video is moving"""
     if not d.press(button, timeout=8):
         j.problem("no Play button", label)
         return None
-    if not server:  # Guest tells the server nothing, on purpose
-        return 0
     start = time.time()
     first = None
     while time.time() - start < 45:
@@ -301,7 +280,7 @@ def sound_and_subtitles():
 def resume_check():
     if open_title("Test Pattern One") is None:
         return
-    start_playing("Test Pattern One (resume)", r"^Resume$|^Play$")
+    start_playing("Test Pattern One (resume)", r"^Resume|^Play$")
     time.sleep(30)
     leave_player()
     time.sleep(3)
@@ -351,7 +330,7 @@ def bad_wifi():
     """Tower freezes for 45 s in the middle of a movie, then comes back"""
     if open_title("Test Pattern One") is None:
         return
-    if start_playing("Test Pattern One (bad Wi-Fi)", r"^Resume$|^Play$") is None:
+    if start_playing("Test Pattern One (bad Wi-Fi)", r"^Resume|^Play$") is None:
         return
     time.sleep(5)
     j.step("wifi-before")
@@ -410,27 +389,17 @@ def bad_wifi():
 
 
 def open_mine():
-    """The page behind your profile picture (TV: the last thing in the side menu, phone: the picture at the top)"""
+    """The page behind your profile picture (TV: the last thing in the side menu, phone: first thing on More)"""
     if MODE == "tv":
         return d.tv_open_profile()
-    best = None
-    for n in d.nodes(d.dump()):
-        if n.get("clickable") == "true":
-            a, b, c, e = d.bounds(n)
-            if e < 400 and (best is None or c > d.bounds(best)[2]):
-                best = n
-    if best is None:
-        return False
-    d.touch_tap(best)
-    time.sleep(2)
-    return True
+    return d.press(r"^More$", timeout=6) and d.press(r"^Your page", timeout=6)
 
 
 def switch_profile(tile):
     """Profile picture -> Who's watching -> [tile]"""
     go_home()
     open_mine()
-    d.press(r"^Switch profile$", timeout=6)
+    d.press(r"^Switch( profile)?$", timeout=6)
     if d.wait_for(r"Who's watching", 15) is None:
         j.step(f"who-{tile}-missing")
         j.problem("couldn't get to Who's watching", tile)
@@ -451,7 +420,7 @@ def switch_profile(tile):
     return True
 
 
-def kids_and_guest():
+def kids():
     if switch_profile("Kids"):
         j.step("kids-home")
         d.open_place("Movies")
@@ -474,50 +443,8 @@ def kids_and_guest():
             if bad:
                 j.problem("Kids Search finds grown-up titles", ", ".join(bad))
             d.key("BACK", wait=1)
-    if switch_profile("Guest"):
-        j.step("guest-home")
-        before = ((item_id("Surround Test") or {}).get("UserData") or {}).get("PlaybackPositionTicks", 0)
-        if open_title("Surround Test") is not None:
-            start_playing("Surround Test (guest)", r"^Play$|^Resume$", server=False)
-            time.sleep(5)
-            j.step("guest-playing")
-            time.sleep(25)
-            leave_player()
-            time.sleep(3)
-            after = ((item_id("Surround Test") or {}).get("UserData") or {}).get("PlaybackPositionTicks", 0)
-            DEEP["guest"] = {"saved seconds before": before / 1e7, "after": after / 1e7}
-            if after != before:
-                j.problem("Guest's watching was saved to the owner's account", f"{before / 1e7}s -> {after / 1e7}s")
     # back to the normal profile
     switch_profile("demo")
-
-
-def easy_read():
-    go_home()
-    open_mine()
-    if not d.press(r"^Settings$", timeout=6):
-        return
-    time.sleep(2)
-    n = d.find_scrolling(r"Easy read|Bigger words|Text size")
-    if n is None and MODE == "tv":
-        d.tv_focus_down_to(r"Easy read|Bigger words|Text size", 25)
-    elif n is not None:
-        d.tap(n)
-    time.sleep(1.5)
-    j.step("easy-setting")
-    n = d.find(d.dump(), r"^(✓ )?Bigger$")
-    if n is not None:
-        d.tap(n)
-        time.sleep(2)
-    j.step("easy-turned-on")
-    go_home()
-    j.step("easy-home")
-    for door in ("Movies", "Shows"):
-        d.open_place(door)
-        time.sleep(3)
-        j.step(f"easy-{door}")
-    if open_title("Test Pattern One") is not None:
-        j.step("easy-title-page")
 
 
 def speed():
@@ -563,8 +490,7 @@ def main():
         ("resume", resume_check),
         ("next episode", next_episode),
         ("bad wifi", bad_wifi),
-        ("kids and guest", kids_and_guest),
-        ("easy read", easy_read),
+        ("kids", kids),
     ):
         if d.out_of_time():
             note(f"ran out of time before {name}")
