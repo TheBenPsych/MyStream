@@ -113,6 +113,10 @@ private const val ANSWER_MS = 900f
 /** Seconds for each frame of the turning */
 private const val TURN = .1f
 
+/** Where the near edge of the hole in the ceiling and in the floor is on the picture */
+private const val CEILING_EDGE = 57f
+private const val FLOOR_EDGE = 445f
+
 /** How far off the middle the windows in the doors are */
 private const val WINDOW = .53f
 
@@ -229,13 +233,23 @@ private fun picture(
         }
     }[look.ordinal]
 
-private val Halls =
-    listOf(
-        R.drawable.game_art_lift_hall_amber,
-        R.drawable.game_art_lift_hall_red,
-        R.drawable.game_art_lift_hall_green,
-        R.drawable.game_art_lift_hall_blue,
-    )
+@get:DrawableRes
+private val Hall.picture: Int
+    get() =
+        when (this) {
+            Hall.AMBER -> R.drawable.game_art_lift_hall_amber
+            Hall.RED -> R.drawable.game_art_lift_hall_red
+            Hall.GREEN -> R.drawable.game_art_lift_hall_green
+            Hall.BLUE -> R.drawable.game_art_lift_hall_blue
+            Hall.FLOODED -> R.drawable.game_art_lift_hall_flooded
+            Hall.BURNT -> R.drawable.game_art_lift_hall_burnt
+            Hall.CEILING_AMBER -> R.drawable.game_art_lift_hall_ceiling_amber
+            Hall.CEILING_BLUE -> R.drawable.game_art_lift_hall_ceiling_blue
+            Hall.DOOR_RED -> R.drawable.game_art_lift_hall_door_red
+            Hall.DOOR_GREEN -> R.drawable.game_art_lift_hall_door_green
+            Hall.FLOOR_AMBER -> R.drawable.game_art_lift_hall_floor_amber
+            Hall.FLOOR_GREEN -> R.drawable.game_art_lift_hall_floor_green
+        }
 
 private val Elevator =
     listOf(R.drawable.game_art_lift_door, R.drawable.game_art_lift_slab, R.drawable.game_art_lift_side, R.drawable.game_art_lift_panel)
@@ -244,7 +258,7 @@ private val Elevator =
 private fun picturesFor(stop: Stop): Set<Int> =
     buildSet {
         addAll(Elevator)
-        add(Halls[stop.light])
+        add(stop.hall.picture)
         stop.walkers.forEach { walker ->
             walker.looks.forEach { add(picture(walker.who, it.second)) }
             // It shows in full when it gets in
@@ -260,7 +274,7 @@ private class Behind(
 ) {
     val pictures: Set<Int> =
         buildSet {
-            add(Halls[stop.light])
+            add(stop.hall.picture)
             stop.walkers.filter { shutAt != null && it.arrives > shutAt }.forEach { walker ->
                 add(picture(walker.who, walker.look(time)))
                 add(picture(walker.who, walker.looks.last().second))
@@ -331,7 +345,7 @@ internal fun GoingDownGame(
     val focus = remember { FocusRequester() }
 
     // The floor they ride away from
-    var behind by remember { mutableStateOf(Behind(Stop(RidePlan.TOP + 3, game.stop.light, emptyList()), 0f, null)) }
+    var behind by remember { mutableStateOf(Behind(Stop(RidePlan.TOP + 3, game.stop.hall, emptyList()), 0f, null)) }
 
     // The floor above lets go of its pictures as soon as the doors are open
     LaunchedEffect(game.stop, phase == Phase.RIDING) {
@@ -583,11 +597,19 @@ private fun verdict(game: RideGame): Pair<String, String> {
             .filter { !it.monster }
             .takeLast(game.left)
             .joinToString(" and ") { it.who.called }
+    val through =
+        when (monster?.way) {
+            Way.CEILING -> "came through the ceiling"
+            Way.DOOR -> "broke through the door"
+            Way.FLOOR -> "came up through the floor"
+            else -> null
+        }?.let { "${name.replaceFirstChar { c -> c.uppercase() }} $it." }
     return when {
         game.monster != null -> "It got in!" to "That wasn't $name anymore."
         game.left > 0 -> "Too soon!" to "You left $late behind."
-        game.aboard > 0 && monster != null -> "Just in time!" to "${name.replaceFirstChar { it.uppercase() }} didn't get in."
+        game.aboard > 0 && monster != null -> "Just in time!" to (through ?: "${name.replaceFirstChar { it.uppercase() }} didn't get in.")
         game.aboard > 0 -> (if (game.aboard > 1) "Both are safe" else "Safe!") to "Nobody else was there."
+        through != null -> "Good call!" to through
         monster?.who == Tenant.OLD -> "Good call!" to "Mrs. Petrak is not herself anymore."
         else -> "Good call!" to "${name.replaceFirstChar { it.uppercase() }} is not a person anymore."
     }
@@ -715,7 +737,7 @@ private fun DrawScope.elevator(
 private fun DrawScope.hall(
     stop: Stop,
     pictures: Map<Int, ImageBitmap>,
-) = put(pictures[Halls[stop.light]], HALL_LEFT, 0f, HALL_WIDTH, HIGH)
+) = put(pictures[stop.hall.picture], HALL_LEFT, 0f, HALL_WIDTH, HIGH)
 
 /** One floor: the hallway and whoever is in it. Whoever came too late stands at the doors and looks in. */
 private fun DrawScope.storey(
@@ -745,6 +767,7 @@ private fun DrawScope.storey(
         .sortedByDescending { it.spot(time).depth }
         .forEach { walker ->
             val place = late.indexOf(walker)
+            if (walker.way != Way.WALK) debris(walker, time)
             walker(
                 walker,
                 time,
@@ -776,6 +799,48 @@ private fun DrawScope.sideDoor(side: Int) {
     )
 }
 
+/** Always the same number between 0 and 1 for the same piece, so nothing has to be remembered between two frames */
+private fun odd(number: Float): Float = (sin(number * 12.9898f) * 437.585f).let { it - floor(it) }
+
+/** Plaster falls before something drops out of the ceiling, and boards fly when it comes through a door or the floor */
+private fun DrawScope.debris(
+    walker: Walker,
+    time: Float,
+) {
+    val from = walker.path.first()
+    val center = WIDE / 2 + from.lane * 250f / from.depth
+    val lead =
+        when (walker.way) {
+            Way.CEILING -> .6f
+            Way.FLOOR -> .2f
+            else -> .05f
+        }
+    for (i in 0 until 12) {
+        val age = time - walker.appears + lead - i * .035f
+        if (age < 0f || age > .75f) continue
+        val a = odd(i + 1f)
+        val b = odd(i + 20f)
+        val x =
+            when (walker.way) {
+                Way.CEILING -> center + (a - .5f) * 170f
+                Way.FLOOR -> center + (a - .5f) * (120f + 160f * age)
+                else -> center - (if (from.lane < 0f) -1f else 1f) * (60f + 260f * a) * age
+            }
+        val y =
+            when (walker.way) {
+                Way.CEILING -> 95f + b * 20f
+                Way.FLOOR -> 400f - (170f + 230f * b) * age
+                else -> 190f + 170f * b - 90f * age
+            }
+        val big = 4f + 7f * odd(i + 40f)
+        drawRect(
+            if (i % 2 == 0) Color(0xFF6B5D45) else Color(0xFF3E3A30),
+            Offset(x, min(430f, y + 900f * age * age)),
+            Size(big, big * .7f),
+        )
+    }
+}
+
 private fun DrawScope.walker(
     walker: Walker,
     time: Float,
@@ -797,14 +862,15 @@ private fun DrawScope.walker(
         when {
             turned != null && turned < strip.turning * TURN -> 3 + floor(turned / TURN).toInt()
 
-            ahead == 0f -> 0
+            ahead == 0f && walker.out(time) == 1f -> 0
 
             // Whoever runs takes quicker steps
-            else -> Steps[((time - walker.appears) * if (ahead > .12f) 9 else 6).toInt() % Steps.size]
+            else -> Steps[((time - walker.appears) * if (ahead > .12f || walker.way != Way.WALK) 9 else 6).toInt() % Steps.size]
         }
     val leaves = gone > 0f && !waits
     val z = 1f / (if (leaves) spot.depth - gone * .6f else spot.depth)
-    val alpha = minOf(1f, (time - walker.appears) * 4f, 1.35f - spot.depth * .16f, if (leaves) 1f - gone / .3f else 1f)
+    val appearing = if (walker.way == Way.CEILING || walker.way == Way.FLOOR) 1f else (time - walker.appears) * 4f
+    val alpha = minOf(1f, appearing, 1.35f - spot.depth * .16f, if (leaves) 1f - gone / .3f else 1f)
     val lane = if (waits) spot.lane + (window - spot.lane) * min(1f, gone / .3f) else spot.lane
     // Turning shakes it, and what stands outside bangs on the glass
     val shakes =
@@ -813,14 +879,35 @@ private fun DrawScope.walker(
             waits && walker.monster -> sin(time * 26f) * 6f * max(0f, sin(time * 5f))
             else -> 0f
         }
-    withTransform({
-        translate(WIDE / 2 + lane * 250f * z, 220f + 320f * z)
-        scale(z, z, Offset.Zero)
-    }) {
-        drawOval(Color.Black, Offset(-strip.shadow, -12f), Size(strip.shadow * 2, 24f), alpha = .5f * max(0f, alpha))
-        // A step lifts the body a little
-        translate(shakes, if (step == 1 || step == 2) -7f else 0f) {
-            body(pictures[picture(walker.who, look)], strip, step, max(0f, alpha))
+    // Out of the ceiling it falls and lands on its knees, out of the floor it squeezes itself up
+    val out = walker.out(time)
+    val landed = time - walker.appears - RidePlan.OUT
+    val low = if (walker.way == Way.CEILING && landed >= 0f && landed < .25f) 1f - .22f * sin(landed / .25f * 3.1416f) else 1f
+    val lift =
+        when (walker.way) {
+            Way.CEILING -> -600f * (1f - out * out)
+            Way.FLOOR -> 620f * (1f - out) * (1f - out)
+            else -> 0f
+        }
+    val narrow = if (walker.way == Way.FLOOR) .6f + .4f * out else 1f
+    // The near edge of the hole hides the rest of it
+    val top = if (walker.way == Way.CEILING && out < 1f) CEILING_EDGE else -HIGH
+    val bottom = if (walker.way == Way.FLOOR && out < 1f) FLOOR_EDGE else HIGH * 2
+    clipRect(0f, top, WIDE, bottom) {
+        withTransform({
+            translate(WIDE / 2 + lane * 250f * z, 220f + 320f * z)
+            scale(z, z, Offset.Zero)
+        }) {
+            if (out == 1f) {
+                drawOval(Color.Black, Offset(-strip.shadow, -12f), Size(strip.shadow * 2, 24f), alpha = .5f * max(0f, alpha))
+            }
+            // A step lifts the body a little
+            withTransform({
+                translate(shakes, lift + if (step == 1 || step == 2) -7f else 0f)
+                scale(narrow, low, Offset.Zero)
+            }) {
+                body(pictures[picture(walker.who, look)], strip, step, max(0f, alpha))
+            }
         }
     }
 }

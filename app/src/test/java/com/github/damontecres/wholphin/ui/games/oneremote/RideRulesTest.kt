@@ -63,6 +63,25 @@ class RideRulesTest {
     }
 
     @Test
+    fun `broken floors let monsters through and nobody walks into a hole`() {
+        val stops = rides.flatMap { it.stops }
+        rides.forEach { ride -> assertTrue(ride.stops.zipWithNext().none { (a, b) -> a.hall == b.hall }) }
+        listOf(Way.CEILING, Way.DOOR, Way.FLOOR).forEach { way ->
+            val broken = stops.filter { it.hall.broken == way }
+            val through = broken.count { stop -> stop.walkers.any { it.way == way } }
+            assertTrue("$through of ${broken.size}", through in broken.size * 4 / 10..broken.size * 7 / 10)
+        }
+        stops.forEach { stop ->
+            stop.walkers.forEach { walker ->
+                assertTrue(walker.way == Way.WALK || (walker.monster && walker.way == stop.hall.broken))
+                if (stop.hall.broken == Way.FLOOR && walker.way == Way.WALK) {
+                    assertTrue(walker.path.filter { it.depth > 1f }.all { it.lane * stop.hall.side < 0f })
+                }
+            }
+        }
+    }
+
+    @Test
     fun `everybody walks at their own speed`() {
         val times =
             rides

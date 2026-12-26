@@ -197,6 +197,14 @@ img/games/art_island_night.webp
 img/games/art_lift_door.webp
 img/games/art_lift_hall_amber.webp
 img/games/art_lift_hall_blue.webp
+img/games/art_lift_hall_burnt.webp
+img/games/art_lift_hall_ceiling_amber.webp
+img/games/art_lift_hall_ceiling_blue.webp
+img/games/art_lift_hall_door_green.webp
+img/games/art_lift_hall_door_red.webp
+img/games/art_lift_hall_flooded.webp
+img/games/art_lift_hall_floor_amber.webp
+img/games/art_lift_hall_floor_green.webp
 img/games/art_lift_hall_green.webp
 img/games/art_lift_hall_red.webp
 img/games/art_lift_hood_face.webp

@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.games.oneremote
 
+import kotlin.math.abs
 import kotlin.random.Random
 
 /*
@@ -27,6 +28,31 @@ internal enum class Tenant(
     SINGER(.95f),
 }
 
+/** How something gets into the hallway: on foot, or through what is broken there */
+internal enum class Way { WALK, CEILING, DOOR, FLOOR }
+
+/**
+ * What a floor looks like, in the order of the pictures (Ben: "various looking floors, some with broken ceilings or
+ * doors or floors, and monsters can come through those"). [side] is where the broken door or floor is.
+ */
+internal enum class Hall(
+    val broken: Way = Way.WALK,
+    val side: Int = 0,
+) {
+    AMBER,
+    RED,
+    GREEN,
+    BLUE,
+    FLOODED,
+    BURNT,
+    CEILING_AMBER(Way.CEILING),
+    CEILING_BLUE(Way.CEILING),
+    DOOR_RED(Way.DOOR, -1),
+    DOOR_GREEN(Way.DOOR, 1),
+    FLOOR_AMBER(Way.FLOOR, -1),
+    FLOOR_GREEN(Way.FLOOR, 1),
+}
+
 /** At [time] seconds somebody is this far away (4 = the end of the hallway, 1 = the doors) and this far off the middle */
 internal data class Spot(
     val time: Float,
@@ -42,11 +68,15 @@ internal class Walker(
     val looks: List<Pair<Float, Look>> = listOf(0f to Look.HUMAN),
     /** Comes out of the side door on the left (-1) or right (1) instead of from the end of the hallway */
     val side: Int = 0,
+    val way: Way = Way.WALK,
 ) {
     val appears: Float get() = path.first().time
 
     /** When it steps into the elevator, if the doors are still open */
     val arrives: Float get() = path.last().time
+
+    /** 0 = still inside the hole it comes out of, 1 = all of it is in the hallway */
+    fun out(time: Float): Float = if (way == Way.WALK) 1f else ((time - appears) / RidePlan.OUT).coerceIn(0f, 1f)
 
     /** From when anybody can see it's a monster */
     val shows: Float get() = maxOf(appears, looks.first { it.second != Look.HUMAN }.first)
@@ -64,10 +94,10 @@ internal class Walker(
     }
 }
 
-/** One stop: a floor number, the light in the hallway and who is there */
+/** One stop: a floor number, what the hallway looks like and who is there */
 internal class Stop(
     val floor: Int,
-    val light: Int,
+    val hall: Hall,
     val walkers: List<Walker>,
 ) {
     val people: Int get() = walkers.count { !it.monster }
@@ -95,9 +125,20 @@ internal class RidePlan(
             .take(RideGame.PEOPLE - busy)
             .forEach { people[it]++ }
         val floors = (2..TOP - 1).shuffled(random).take(count - 1).sortedDescending()
+        val halls = halls(count)
         return List(count) { i ->
-            Stop(if (i == 0) TOP else floors[i - 1], random.nextInt(LIGHTS), walkers(people[i], i / (count - 1f), i == 0))
+            Stop(if (i == 0) TOP else floors[i - 1], halls[i], walkers(people[i], i / (count - 1f), i == 0, halls[i]))
         }
+    }
+
+    /** Every look comes by before one comes back, and never twice in a row */
+    private fun halls(count: Int): List<Hall> {
+        val out = mutableListOf(Hall.AMBER)
+        while (out.size < count) {
+            val round = Hall.entries.shuffled(random)
+            out += if (round.first() == out.last()) round.drop(1) else round
+        }
+        return out.take(count)
     }
 
     fun walkers(
@@ -105,6 +146,7 @@ internal class RidePlan(
         /** 0 at the top, 1 at the bottom: people walk faster and there is less time to think */
         hard: Float,
         first: Boolean = false,
+        hall: Hall = Hall.AMBER,
     ): List<Walker> {
         val cast = Tenant.entries.shuffled(random).toMutableList()
         val walk = 4.6f - 1.4f * hard
@@ -124,7 +166,7 @@ internal class RidePlan(
             out +=
                 when {
                     // Somebody opens a side door when it already looks as if nobody comes
-                    how == 9 || (how == 8 && i > 0) -> sideDoor(who, maxOf(next, between(1.4f, 2.4f) + 2f), between(1.6f, 2.3f))
+                    how == 9 || (how == 8 && i > 0) -> sideDoor(who, maxOf(next, between(1.4f, 2.4f) + 2f), between(1.6f, 2.3f), hall)
 
                     how >= 6 -> hallway(who, start, maxOf(next, start + walk * between(.45f, .6f))).also { chased = true }
 
@@ -132,7 +174,9 @@ internal class RidePlan(
                 }
             last = out.last().arrives
         }
-        if (first || (people > 0 && random.nextInt(100) >= 68)) return out
+        // Not every hole has something in it
+        val broken = hall.broken != Way.WALK
+        if (first || (people > 0 && random.nextInt(100) >= if (broken) 80 else 68)) return out.map { it.around(hall) }
         val who = cast.removeAt(0)
         val lead = out.lastOrNull()
         val turned =
@@ -147,6 +191,10 @@ internal class RidePlan(
         val how = random.nextInt(10)
         out +=
             when {
+                broken && random.nextInt(10) < 7 -> {
+                    through(who, maxOf(last, .8f) + space + between(0f, .8f), space, hall)
+                }
+
                 // Right after somebody who runs for their life
                 lead != null && chased && lead.side == 0 && how < 6 -> {
                     val at = lead.arrives + space
@@ -187,7 +235,7 @@ internal class RidePlan(
                 // Out of a side door. It looks wrong from the first moment.
                 how < 8 -> {
                     val at = maxOf(last, .8f) + space + between(0f, .8f)
-                    sideDoor(who, at, space, listOf(0f to if (turned == Look.HUMAN) Look.FULL else turned))
+                    sideDoor(who, at, space, hall, listOf(0f to turned))
                 }
 
                 // Turned long ago, slow, and it never stops
@@ -195,7 +243,50 @@ internal class RidePlan(
                     hallway(who, .1f, maxOf(last + space, pace(who)), listOf(0f to turned))
                 }
             }
-        return out
+        return out.map { it.around(hall) }
+    }
+
+    /** Nobody walks across a hole in the floor */
+    private fun Walker.around(hall: Hall): Walker =
+        if (hall.broken != Way.FLOOR || side != 0 || way != Way.WALK) {
+            this
+        } else {
+            Walker(who, monster, path.map { it.copy(lane = -hall.side * (.22f + abs(it.lane) * .45f)) }, looks)
+        }
+
+    /** Drops out of the ceiling, bursts through what is left of a door, or climbs out of the floor */
+    private fun through(
+        who: Tenant,
+        at: Float,
+        space: Float,
+        hall: Hall,
+    ): Walker {
+        val from = at - space - OUT * .9f
+        val lane = between(-.3f, .3f)
+        val path =
+            when (hall.broken) {
+                Way.CEILING -> {
+                    listOf(Spot(from, 1.7f, lane), Spot(from + OUT, 1.7f, lane), Spot(at, 1f, between(-.3f, .3f)))
+                }
+
+                Way.FLOOR -> {
+                    listOf(
+                        Spot(from, 1.8f, hall.side * .55f),
+                        Spot(from + OUT, 1.8f, hall.side * .55f),
+                        Spot(from + OUT + .3f, 1.7f, hall.side * -.05f),
+                        Spot(at, 1f, lane),
+                    )
+                }
+
+                else -> {
+                    listOf(
+                        Spot(from, DOOR, hall.side * .95f),
+                        Spot(from + OUT, DOOR - .1f, hall.side * .6f),
+                        Spot(at, 1f, hall.side * abs(lane)),
+                    )
+                }
+            }
+        return Walker(who, true, path, listOf(0f to Look.FULL), way = hall.broken)
     }
 
     /** Down the hallway, seldom straight down the middle (Ben: "they can vary"). Some dawdle and then hurry, some slow down. */
@@ -220,9 +311,18 @@ internal class RidePlan(
         who: Tenant,
         at: Float,
         takes: Float,
+        hall: Hall,
         looks: List<Pair<Float, Look>> = listOf(0f to Look.HUMAN),
     ): Walker {
-        val side = if (random.nextBoolean()) 1 else -1
+        // Never the side where the door or the floor is broken
+        val side =
+            if (hall.side != 0) {
+                -hall.side
+            } else if (random.nextBoolean()) {
+                1
+            } else {
+                -1
+            }
         return Walker(
             who,
             looks.any { it.second != Look.HUMAN },
@@ -268,10 +368,12 @@ internal class RidePlan(
 
     companion object {
         const val TOP = 50
-        const val LIGHTS = 4
 
         /** How far away the side doors are */
         const val DOOR = 1.74f
+
+        /** Seconds it takes to get out of the ceiling, a door or the floor */
+        const val OUT = .5f
 
         /** Seconds between pressing OK and the doors being shut */
         const val SHUT = .45f
