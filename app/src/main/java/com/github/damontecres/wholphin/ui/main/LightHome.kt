@@ -53,6 +53,7 @@ import com.github.damontecres.wholphin.ui.door.DoorEntry
 import com.github.damontecres.wholphin.ui.door.DoorFrameState
 import com.github.damontecres.wholphin.ui.door.DoorPageState
 import com.github.damontecres.wholphin.ui.door.DoorRow
+import com.github.damontecres.wholphin.ui.door.DoorRowData
 import com.github.damontecres.wholphin.ui.door.DoorRowStyle
 import com.github.damontecres.wholphin.ui.door.DoorScoreIcons
 import com.github.damontecres.wholphin.ui.door.DoorViewModel
@@ -93,6 +94,8 @@ import org.jellyfin.sdk.model.extensions.ticks
  *
  * Made for browsing fast on an old TV. The words change at once and the picture only after you stop, nothing opens as
  * you pass, and only the rows are drawn again while they slide.
+ *
+ * Part 2 (Ben 2026-12-26): For you on Movies, Shows and Anime is this same page with its own rows.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -103,7 +106,8 @@ internal fun LightHome(
     onClick: (BaseItem) -> Unit,
     modifier: Modifier,
     /** Right after someone was picked: how much of the light is there, 0 to 1 (only read while drawing) */
-    intro: () -> Float,
+    intro: () -> Float = { 1f },
+    onSeeAll: (DoorRowData) -> Unit = {},
 ) {
     // The cover you're on. The words follow it at once; the picture waits until you stop.
     val focused = remember { mutableStateOf<BaseItem?>(null) }
@@ -287,7 +291,7 @@ internal fun LightHome(
                                 dim = { rowsHaveFocus && litRow.value != null && litRow.value != row.key },
                                 dimBy = DIM,
                                 onClick = onClick,
-                                onSeeAll = {},
+                                onSeeAll = { onSeeAll(row) },
                                 onFocusAsk = { asked.value = it },
                                 onFocus = { index, item ->
                                     asked.value = null

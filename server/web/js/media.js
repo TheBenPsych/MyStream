@@ -428,7 +428,7 @@ const rowsAsTheyCome = (nav, list) => {
     const card = (rowEl && rowEl.querySelector("[data-id]")) || box.querySelector("[data-id]");
     if (!card || !B.items[card.dataset.id]) return;
     wired = true;
-    B.wireDescribe(B.items[card.dataset.id]);
+    B.wireDescribe(B.items[card.dataset.id], B.me.kids ? null : { words: B.lightWords });
     if (!box.contains(document.activeElement)) { const f = (rowEl && rowEl.querySelector(".poster")) || box.querySelector(".poster"); if (f) f.focus({ preventScroll: true }); }
   };
   setTimeout(() => { if (here()) { giveUp = true; wire(); } }, 2500);
@@ -449,7 +449,7 @@ const rowsAsTheyCome = (nav, list) => {
 };
 
 B.route(/^\/movies$/, async (m, nav) => {
-  B.page().innerHTML = B.top("Movies", DOORS.movies.color) + doorTop(!B.me.kids) + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
+  B.lightDoor("Movies", DOORS.movies.color);
   B.wireTop();
   const u = B.uid(), F = B.ROW_FIELDS;
   const libs = await B.libs("movies");
@@ -478,7 +478,7 @@ B.route(/^\/movies$/, async (m, nav) => {
 });
 
 B.route(/^\/shows$/, async (m, nav) => {
-  B.page().innerHTML = B.top("Shows", DOORS.shows.color) + doorTop(!B.me.kids) + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
+  B.lightDoor("Shows", DOORS.shows.color);
   B.wireTop();
   const u = B.uid(), F = B.ROW_FIELDS;
   const libs = await B.libs("shows");
@@ -530,7 +530,7 @@ B.route(/^\/shows$/, async (m, nav) => {
 
 // Glowfin (ui-7, Ben's pick A): Anime's own page. Anime shows and movies together, no requests tab
 B.route(/^\/anime$/, async (m, nav) => {
-  B.page().innerHTML = B.top("Anime", DOORS.shows.color) + doorTop(!B.me.kids) + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
+  B.lightDoor("Anime", DOORS.shows.color);
   B.wireTop();
   const u = B.uid(), F = B.ROW_FIELDS;
   const showLibs = (await B.libs("shows")).filter(B.isAnimeLib), movieLibs = (await B.libs("movies")).filter(B.isAnimeLib);

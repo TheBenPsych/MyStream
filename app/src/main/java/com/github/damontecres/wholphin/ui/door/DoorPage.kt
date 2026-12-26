@@ -2,7 +2,6 @@ package com.github.damontecres.wholphin.ui.door
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,7 +33,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,10 +52,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -70,13 +66,13 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.KidsMode
-import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
 import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.series.StoryViewModel
 import com.github.damontecres.wholphin.ui.main.DoorWipe
+import com.github.damontecres.wholphin.ui.main.LightHome
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
@@ -180,10 +176,16 @@ fun DoorPage(
                 DoorSectionPage(door, frame.section, preferences, wide, inner)
             }
 
+            // Light Trails part 2 (Ben 2026-12-26): the same page as Home, so its top half stays while the rows scroll and
+            // OK opens the title's own page
+            isTv && !easy -> {
+                LightHome(state, viewModel, frame, onClick, inner, onSeeAll = onSeeAll)
+            }
+
             // Glowfin new look (Ben 2026-11-22): the big top is for the TV remote only. Phones, tablets and phones
-            // turned sideways all land on the rows, right under the tabs (a tap opens the title's own page anyway).
+            // turned sideways all land on the rows, right under the tabs (a tap opens the title there).
             isTv -> {
-                WideDoor(state, easy, isTv, viewModel, frame, onClick, onSeeAll, inner)
+                KidsDoor(state, viewModel, frame, onClick, onSeeAll, inner)
             }
 
             else -> {
@@ -297,12 +299,11 @@ private fun DoorSectionPage(
     }
 }
 
+/** Movies and Shows for Kids on a TV: bigger covers, the picture over the whole page, and no scores */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun WideDoor(
+private fun KidsDoor(
     state: DoorPageState,
-    easy: Boolean,
-    isTv: Boolean,
     viewModel: DoorViewModel,
     frame: DoorFrameState,
     onClick: (BaseItem) -> Unit,
@@ -320,28 +321,13 @@ internal fun WideDoor(
     // poster rebuilds just those and not the whole page around them.
     // Calm Home H7 (Ben 2026-12-02): the name changes the moment you move; the facts, story and picture change
     // together once you stop, so words and picture never disagree.
-    // New UI 1 (Ben 2026-12-21): a title opened in place. Coming back from its video starts with it still open.
-    var opened by viewModel.opened
-    val shownState =
-        remember {
-            mutableStateOf(
-                opened?.let { at ->
-                    state.rows
-                        .firstOrNull { it.key == at.row }
-                        ?.items
-                        ?.firstOrNull { it.id == at.id }
-                },
-            )
-        }
-    val shownArtState = shownState
+    val shownState = remember { mutableStateOf<BaseItem?>(null) }
     var shown by shownState
     LaunchedEffect(Unit) {
         snapshotFlow { focused.value }.collectLatest { item ->
             if (item == null) return@collectLatest
             if (shown != null) delay(REST_DELAY_MS)
             shown = item
-            // Left and Right on the row flip through titles while one is open
-            opened?.let { at -> opened = if (item.opensInPlace()) at.copy(id = item.id) else null }
             viewModel.rested(item)
         }
     }
@@ -354,7 +340,6 @@ internal fun WideDoor(
         if (shown != null && shown?.id !in onPage) {
             focused.value = null
             shown = null
-            opened = null
         }
     }
 
@@ -371,11 +356,6 @@ internal fun WideDoor(
     var topRequest by remember { mutableIntStateOf(0) }
     // True while a card in the rows has the focus (not the tabs or the side menu)
     var rowsHaveFocus by remember { mutableStateOf(false) }
-    // New UI 1: the opened title's buttons and episodes, and how far the page has opened (0 to 1)
-    val playFocus = remember { FocusRequester() }
-    var dockHasFocus by remember { mutableStateOf(false) }
-    val slide = remember { Animatable(if (opened != null) 1f else 0f) }
-    val lite = LocalContext.current.let { context -> remember { LiteMode.isOn(context) } }
     LaunchedEffect(Unit) {
         // Wait until the top row has really loaded (not a grey placeholder), so focus starts on its first card
         withTimeoutOrNull(FIRST_FOCUS_WAIT_MS) {
@@ -389,21 +369,19 @@ internal fun WideDoor(
                 .isNotEmpty()
         }.first { it }
         delay(FOCUS_SETTLE_MS)
-        if (isTv) {
-            // Seen on the robot's TV pictures (2026-12-15): on a first, slow load of Shows the highlight stayed on
-            // the "For you" tab. One request is not enough when the first card isn't drawn yet (it then does
-            // nothing), so keep asking for a moment, until a card has the focus or a button is pressed.
-            val askedAt = android.os.SystemClock.uptimeMillis()
-            var tries = 0
-            while (tries++ < FIRST_FOCUS_TRIES && !rowsHaveFocus && !dockHasFocus && LastRemoteKey.pressAt <= askedAt) {
-                if (opened != null) playFocus.tryRequestFocus() else restore.tryRequestFocus()
-                delay(FIRST_FOCUS_RETRY_MS)
-            }
+        // Seen on the robot's TV pictures (2026-12-15): on a first, slow load of Shows the highlight stayed on
+        // the "For you" tab. One request is not enough when the first card isn't drawn yet (it then does
+        // nothing), so keep asking for a moment, until a card has the focus or a button is pressed.
+        val askedAt = android.os.SystemClock.uptimeMillis()
+        var tries = 0
+        while (tries++ < FIRST_FOCUS_TRIES && !rowsHaveFocus && LastRemoteKey.pressAt <= askedAt) {
+            restore.tryRequestFocus()
+            delay(FIRST_FOCUS_RETRY_MS)
         }
         restored = true
     }
     // Ben (TV): cards were too small to read; 120 wide with a slightly shorter top area still shows the next row
-    val posterWidth = if (easy) 128.dp else 120.dp
+    val posterWidth = 128.dp
     val columnState =
         rememberLazyListState(
             // Speed check (Ben 2026-11-28): the rows just below and above are built in spare moments, so Down and Up
@@ -416,7 +394,6 @@ internal fun WideDoor(
             .collect { frame.atTop = it }
     }
     frame.toTop = {
-        opened = null
         viewModel.focusedRow = firstKey
         viewModel.focusedIndex = 0
         focusedKey = firstKey
@@ -426,16 +403,14 @@ internal fun WideDoor(
         if (topRequest == 0) return@LaunchedEffect
         columnState.scrollToItem(0)
         delay(FOCUS_SETTLE_MS * 2)
-        if (isTv) restore.tryRequestFocus()
+        restore.tryRequestFocus()
     }
     // A row that loads in above the top one: go back to the very top and onto its first card
     LaunchedEffect(firstKey, restored) {
         if (!restored || viewModel.userMoved || firstKey == null) return@LaunchedEffect
         columnState.scrollToItem(0)
-        if (isTv) {
-            delay(FOCUS_SETTLE_MS)
-            restore.tryRequestFocus()
-        }
+        delay(FOCUS_SETTLE_MS)
+        restore.tryRequestFocus()
     }
 
     // Ben (robot find): coming Back after finishing a movie, Keep watching drops that card while it has the
@@ -446,52 +421,9 @@ internal fun WideDoor(
     val rowsSignature = state.rows.map { r -> r.key to r.items.map { it.id } }
     LaunchedEffect(rowsSignature) {
         val changedAt = System.currentTimeMillis()
-        if (!isTv || !restored) return@LaunchedEffect
+        if (!restored) return@LaunchedEffect
         delay(FOCUS_SETTLE_MS)
-        if (!rowsHaveFocus && !dockHasFocus && rowsLostFocusAt >= changedAt - FOCUS_SETTLE_MS) restore.tryRequestFocus()
-    }
-
-    // New UI 1: opening puts the remote on Play, closing puts it back on the same cover
-    val isOpen = opened != null
-    BackHandler(enabled = isOpen) {
-        // (what you just watched may have moved along its row meanwhile, so the cover is looked up again)
-        val at = opened
-        val items =
-            state.rows
-                .firstOrNull { it.key == at?.row }
-                ?.items
-                .orEmpty()
-        items.indexOfFirst { it.id == at?.id }.takeIf { it >= 0 }?.let { viewModel.focusedIndex = it }
-        opened = null
-    }
-    LaunchedEffect(isOpen) {
-        if (isTv && isOpen) {
-            launch {
-                var tries = 0
-                while (tries++ < FIRST_FOCUS_TRIES && !dockHasFocus) {
-                    playFocus.tryRequestFocus()
-                    delay(OPEN_FOCUS_RETRY_MS)
-                }
-            }
-        } else if (isTv && dockHasFocus) {
-            restore.tryRequestFocus()
-        }
-        val to = if (isOpen) 1f else 0f
-        if (lite) slide.snapTo(to) else slide.animateTo(to, BenflixMotion.slow())
-    }
-    // (the dock stays while it fades out, so the remote is never left on something that is gone)
-    val dockShown by remember { derivedStateOf { viewModel.opened.value != null || slide.value > 0f } }
-    val openCard: (DoorRowData, BaseItem) -> Unit = { row, item ->
-        if (easy || KidsLook.on || !isTv || !item.opensInPlace()) {
-            onClick(item)
-        } else {
-            shown = item
-            if (opened?.id == item.id) {
-                playFocus.tryRequestFocus()
-            } else {
-                opened = OpenedCard(row.key, item.id)
-            }
-        }
+        if (!rowsHaveFocus && rowsLostFocusAt >= changedAt - FOCUS_SETTLE_MS) restore.tryRequestFocus()
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize().onFirstUserMove { viewModel.userMoved = true }) {
@@ -499,30 +431,17 @@ internal fun WideDoor(
         val overlap = LocalTopBarOverlap.current
         // Glowfin new look (part 2): the top describes the card you're on, then the first row. The top stays
         // locked while the rows move, so the page never jumps. About half the screen, like the approved design.
-        val topHeight =
-            if (!easy) {
-                // New UI 1 (Ben 2026-12-21): the same fixed top on Home, Movies, Shows and Anime. The words end just
-                // above the place an opened title's buttons take, and the next row's name always peeks in at the
-                // bottom. A taller screen gives part of its extra room to the picture.
-                (TOP_ROOM + (maxHeight - TV_HEIGHT) * TOP_EXTRA).coerceIn(TOP_ROOM_MIN, TOP_ROOM_MAX)
-            } else {
-                (maxHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp)
-            }
-        val wordsTop = if (!easy) WORDS_TOP else overlap + 2.dp
+        val topHeight = (maxHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp)
         var brightArt by remember { mutableStateOf(false) }
         // Speed batch 1 (A2): episode pictures' sizes are checked once when the rows arrive, not when you stop on one
         PrefetchEpisodeArtWidths(remember(state.rows) { state.rows.flatMap { it.items } })
         // The art of the card you're on fills the whole page, behind the tabs and the rows too
         ShownArt(
-            shown = shownArtState,
+            shown = shownState,
             onPage = onPage,
             first = first,
             pageHeight = maxHeight,
             onBright = { brightArt = it },
-            // Calm M2: For you's rows sit low like Home's, so its picture fades the same way
-            shadeFrom = if (!easy) LOW_ROWS_SHADE_FROM else BOTTOM_SHADE_FROM,
-            big = !easy,
-            open = { slide.value },
         )
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(topHeight).clipToBounds()) {
@@ -531,28 +450,23 @@ internal fun WideDoor(
                     shown = shownState,
                     onPage = onPage,
                     first = first,
-                    easy = easy,
                     brightArt = brightArt,
-                    tight = !easy,
-                    modifier = Modifier.padding(start = SIDE, end = SIDE, top = wordsTop).widthIn(max = 560.dp),
+                    modifier = Modifier.padding(start = SIDE, end = SIDE, top = overlap + 2.dp).widthIn(max = 560.dp),
                 )
             }
             // Like Wholphin: the row you move to jumps up whole (name and all) right under the locked top area
             val defaultSpec = LocalBringIntoViewSpec.current
             val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
-            CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides toTop) {
                 LazyColumn(
                     state = columnState,
                     contentPadding = PaddingValues(bottom = 48.dp),
                     // Ben: a little more room between rows so the next row only just peeks in
-                    verticalArrangement = Arrangement.spacedBy(if (isTv && !easy) ROW_GAP else 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            // New UI 1: the rows slide down for an opened title. Only the finished layer moves (read
-                            // while drawing), so nothing is measured again during the slide.
-                            .graphicsLayer { translationY = slide.value * OPEN_SLIDE.toPx() }
                             .onFocusChanged {
                                 if (rowsHaveFocus && !it.hasFocus) rowsLostFocusAt = System.currentTimeMillis()
                                 rowsHaveFocus = it.hasFocus
@@ -573,17 +487,17 @@ internal fun WideDoor(
                                     // DT3 (TV): a row above the one you're on never shows as a thin slice under the top
                                     Modifier.graphicsLayer {
                                         val on = focusedKey?.let { order[it] }
-                                        alpha = if (isTv && on != null && index < on) 0f else 1f
+                                        alpha = if (on != null && index < on) 0f else 1f
                                     },
                                 ) {
                                     if (row == null) {
-                                        WaitingRow(posterWidth = posterWidth, showName = !isTv)
+                                        WaitingRow(posterWidth = posterWidth, showName = false)
                                         return@CompositionLocalProvider
                                     }
                                     DoorRow(
                                         row = row,
                                         posterWidth = posterWidth,
-                                        showName = !isTv,
+                                        showName = false,
                                         onOpen = onOpen,
                                         startIndex = if (row.key == targetRow) targetIndex else 0,
                                         focusRequester = if (row.key == targetRow) restore else null,
@@ -591,16 +505,13 @@ internal fun WideDoor(
                                         scrollKey = if (row.key == targetRow) topRequest else 0,
                                         // Calm Home D4 (Ben 2026-12-02): the rows you're not on are a little darker
                                         dim = { rowsHaveFocus && focusedKey != null && focusedKey != row.key },
-                                        onUp = if (opened?.row == row.key) ({ playFocus.tryRequestFocus() }) else null,
-                                        onClick = { openCard(row, it) },
+                                        onClick = onClick,
                                         onSeeAll = { onSeeAll(row) },
                                         onFocus = { index, item ->
                                             focused.value = item
                                             focusedKey = row.key
                                             viewModel.focusedRow = row.key
                                             viewModel.focusedIndex = index
-                                            // Moving on to another row closes the opened title
-                                            if (opened != null && opened?.row != row.key) opened = null
                                         },
                                     )
                                 }
@@ -611,46 +522,7 @@ internal fun WideDoor(
                 }
             }
         }
-        if (dockShown) {
-            ShownDock(
-                shown = shownState,
-                onPage = onPage,
-                playFocus = playFocus,
-                viewModel = viewModel,
-                modifier =
-                    Modifier
-                        .padding(top = topHeight - DOCK_RISE)
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = slide.value }
-                        .onFocusChanged { dockHasFocus = it.hasFocus },
-            )
-        }
     }
-}
-
-/** New UI 1: the buttons and episodes of the opened title. It follows [shown], so only this part changes as you flip. */
-@Composable
-private fun ShownDock(
-    shown: State<BaseItem?>,
-    onPage: Set<UUID>,
-    playFocus: FocusRequester,
-    viewModel: DoorViewModel,
-    modifier: Modifier,
-) {
-    val item = shown.value?.takeIf { it.id in onPage && it.opensInPlace() } ?: return
-    val model: TitleOpenViewModel = hiltViewModel(key = "open-${viewModel.pageKey}")
-    val story: StoryViewModel = hiltViewModel(key = "open-story-${viewModel.pageKey}")
-    // Closed for good, not just hidden behind the video it is playing
-    DisposableEffect(model) { onDispose { if (viewModel.opened.value == null) model.close() } }
-    OpenTitleDock(
-        card = item,
-        pinned = viewModel.focusedRow == DoorViewModel.HOLIDAY && item.type == BaseItemKind.EPISODE,
-        model = model,
-        story = story,
-        playFocus = playFocus,
-        side = SIDE,
-        modifier = modifier,
-    )
 }
 
 /** The art of the poster you stopped on (the first poster until you move, or once that title has left the rows) */
@@ -661,12 +533,9 @@ private fun ShownArt(
     first: BaseItem?,
     pageHeight: Dp,
     onBright: (Boolean) -> Unit,
-    shadeFrom: Float,
-    big: Boolean,
-    open: () -> Float,
 ) {
     val item = shown.value?.takeIf { it.id in onPage } ?: first
-    DoorArt(item = item, pageHeight = pageHeight, onBright = onBright, shadeFrom = shadeFrom, big = big, open = open)
+    DoorArt(item = item, pageHeight = pageHeight, onBright = onBright)
 }
 
 /** The words about the poster you stopped on (the name follows [name], the poster you're on right now) */
@@ -676,10 +545,8 @@ private fun ShownInfo(
     shown: State<BaseItem?>,
     onPage: Set<UUID>,
     first: BaseItem?,
-    easy: Boolean,
     brightArt: Boolean,
     modifier: Modifier,
-    tight: Boolean = false,
 ) {
     val item = shown.value?.takeIf { it.id in onPage } ?: first
     if (item == null) {
@@ -689,13 +556,12 @@ private fun ShownInfo(
     val now = name.value?.takeIf { it.id in onPage } ?: item
     DoorInfo(
         item = item,
-        easy = easy,
+        easy = true,
         brightArt = brightArt,
         modifier = modifier,
         name = now.title.orEmpty(),
-        gap = if (tight) 4.dp else 6.dp,
-        // New UI 1: a third line of story, in the space left of the picture (two when the name itself takes two)
-        storyLines = if (easy || now.title.orEmpty().length > TWO_LINE_NAME) 2 else 3,
+        gap = 6.dp,
+        storyLines = 2,
         storyWidth = STORY_WIDTH,
     )
 }
@@ -846,8 +712,6 @@ internal fun DoorRow(
     dimBy: Float = DIM_POSTERS,
     /** Finish B4: how wide a Keep watching or Up next card is here (the TV's size unless the page says) */
     wideWidth: Dp = WIDE_CARD_WIDTH,
-    /** New UI 1: a title of this row is open, so Up goes to its buttons (not to the row above, which would close it) */
-    onUp: (() -> Boolean)? = null,
 ) {
     val isTv = rememberIsTv()
     val wideHeight = if (wideWidth == WIDE_CARD_WIDTH) WIDE_CARD_HEIGHT else wideWidth * WIDE_RATIO
@@ -886,7 +750,7 @@ internal fun DoorRow(
                     onEnter = {
                         if (LastRemoteKey.upDownJustNow()) spot.land()
                     }
-                }.then(if (onUp != null) Modifier.onArrow(Key.DirectionUp, onUp) else Modifier),
+                },
     ) {
         Text(
             text =
@@ -1276,27 +1140,8 @@ private val COVER_GAP = 12.dp
 private const val DIM_POSTERS = .5f
 private const val DIM_NAME = .5f
 
-/** New UI 1: how much of a 540 tall TV the words take before the first row's name (its covers start 36 lower) */
-private val TV_HEIGHT = 540.dp
-private val TOP_ROOM = 264.dp
-private val TOP_ROOM_MIN = 232.dp
-private val TOP_ROOM_MAX = 360.dp
-private const val TOP_EXTRA = .4f
-
-/** New UI 1: the words start here on every browsing page, right under the tabs' line */
-private val WORDS_TOP = 64.dp
-
-/** The story stops where the picture starts to clear, and a name longer than this takes two lines */
+/** The story stops where the picture starts to clear */
 private val STORY_WIDTH = 430.dp
-private const val TWO_LINE_NAME = 36
-
-/** New UI 1: how far the rows slide down for an opened title, and how far above the row's name its buttons start */
-private val OPEN_SLIDE = 152.dp
-private val DOCK_RISE = 16.dp
-private const val OPEN_FOCUS_RETRY_MS = 40L
-
-/** The gap between rows on TV */
-private val ROW_GAP = 14.dp
 
 private const val FIRST_FOCUS_WAIT_MS = 4_000L
 
