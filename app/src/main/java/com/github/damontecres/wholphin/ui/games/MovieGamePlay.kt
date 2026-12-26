@@ -10,11 +10,7 @@ import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.games.party.PartyJoinScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.BlitzScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.LocalPuzzleAccent
-import com.github.damontecres.wholphin.ui.games.puzzles.MovieGridScreen
-import com.github.damontecres.wholphin.ui.games.puzzles.QuoteItScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.TimelineScreen
-import com.github.damontecres.wholphin.ui.games.puzzles.WhoPlayedScreen
-import com.github.damontecres.wholphin.ui.games.puzzles.WhosThatActorScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -37,24 +33,8 @@ private fun MovieGamePlayContent(
     modifier: Modifier,
 ) {
     when (game) {
-        MovieGame.GRID -> {
-            MovieGridScreen(modifier)
-        }
-
         MovieGame.TIMELINE -> {
             TimelineScreen(modifier)
-        }
-
-        MovieGame.ACTOR -> {
-            WhosThatActorScreen(modifier)
-        }
-
-        MovieGame.QUOTE -> {
-            QuoteItScreen(modifier)
-        }
-
-        MovieGame.ROLE -> {
-            WhoPlayedScreen(modifier)
         }
 
         MovieGame.BLITZ -> {

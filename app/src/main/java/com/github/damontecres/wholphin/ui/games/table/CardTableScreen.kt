@@ -50,7 +50,7 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** A card table game (Hearts, Spades, Crazy Eights, Rummy, Go Fish, Hold'em): the seats, then the table */
+/** A card table game (Crazy Eights, Go Fish, Blackjack): the seats, then the table */
 @Composable
 fun CardTablePage(
     game: TableGame,
@@ -456,7 +456,7 @@ private fun HandPanel(
                     )
                 }
             }
-            // A narrow phone can't fit every button (Spades has 14 bids), so the row slides
+            // A narrow phone can't fit every button so the row slides
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = if (isTv) Modifier else Modifier.horizontalScroll(rememberScrollState()),

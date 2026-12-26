@@ -41,12 +41,6 @@ enum class PartyKind(
         1,
         listOf("A question shows on the TV.", "Answer on your phone.", "Fast right answers score more."),
     ),
-    FAKE_PLOT(
-        "Fake plot",
-        "Everyone writes a made-up plot for a real title. Then vote for the one you think is real.",
-        3,
-        listOf("Write a fake plot on your phone.", "Vote for the real plot.", "Score for finding it and for fooling others."),
-    ),
     DRAW(
         "Draw the movie",
         "One phone gets a secret movie and draws it. The drawing shows on the TV and everyone else guesses.",
@@ -63,16 +57,6 @@ enum class PartyKind(
         1,
         listOf("A question shows on the TV.", "Type a number on your phone.", "Closest gets 1,000. Exactly right gets a bonus."),
     ),
-    CAPTION(
-        "Caption this",
-        "A real scene from a movie shows on the TV. Everyone writes a funny caption on their phone, then votes for the best one.",
-        3,
-        listOf(
-            "Look at the scene on the TV.",
-            "Write a funny caption on your phone.",
-            "Vote for the best. 500 points for every vote you get.",
-        ),
-    ),
     NAME_INTRO(
         "Name that intro",
         "The TV plays a few seconds of a show's opening song. Everyone picks the show on their own Android phone.",
@@ -81,7 +65,7 @@ enum class PartyKind(
     ),
 }
 
-enum class PartyPhase { LOBBY, QUESTION, WRITE, VOTE, DRAWING, REVEAL, OVER }
+enum class PartyPhase { LOBBY, QUESTION, DRAWING, REVEAL, OVER }
 
 data class PartyPlayer(
     val id: String,
@@ -93,13 +77,6 @@ data class PartyPlayer(
     val seat: Int = 0,
     /** Their picture ([com.github.damontecres.wholphin.ui.setup.ProfilePicture.number]), different for everyone */
     val picture: Int = 0,
-)
-
-/** One fake (or the real) plot in "Fake plot" */
-data class PartyPlot(
-    val text: String,
-    /** Who wrote it; null = the real plot */
-    val by: String?,
 )
 
 data class PartyUi(
@@ -122,15 +99,14 @@ data class PartyUi(
     val reveal: String = "",
     /** The answer: what everyone got this round (player id to points) */
     val gained: Map<String, Int> = emptyMap(),
-    /** The answer: what everyone picked (player id to the number of the choice or plot) */
+    /** The answer: what everyone picked (player id to the number of the choice) */
     val picks: Map<String, Int> = emptyMap(),
-    /** The answer: the choice or plot that was right (or voted funniest); -1 = none */
+    /** The answer: the choice that was right; -1 = none */
     val right: Int = -1,
     /** Closest wins: everyone's number, the real one, and how the real one is written */
     val guesses: Map<String, Double> = emptyMap(),
     val truth: Double? = null,
     val truthWords: String = "",
-    val plots: List<PartyPlot> = emptyList(),
     /** Draw the movie: who is drawing, and the lines so far (each "x,y x,y …" out of 1000) */
     val drawer: String? = null,
     val lines: List<String> = emptyList(),
@@ -167,8 +143,6 @@ class PartyViewModel
         private var answerNumber = 0.0
         private var startedAt = 0L
 
-        /** Fake plot: who voted for which plot (player id to plot index) */
-        private val votes = mutableMapOf<String, Int>()
         private var drawOrder: List<String> = emptyList()
 
         /** Name that intro: opening songs already fetched from Tower, ready to play, and the player for them */
@@ -252,9 +226,7 @@ class PartyViewModel
                     when (_ui.value.kind) {
                         PartyKind.QUIZ -> runQuiz()
                         PartyKind.CLOSEST -> runClosest()
-                        PartyKind.FAKE_PLOT -> runFakePlot()
                         PartyKind.DRAW -> runDraw()
-                        PartyKind.CAPTION -> runCaption()
                         PartyKind.NAME_INTRO -> runNameIntro()
                     }
                     stopClip()
@@ -456,159 +428,6 @@ class PartyViewModel
                 award(gained)
                 _ui.update { it.copy(guesses = guesses.toMap(), truth = value, truthWords = shown) }
                 showReveal(said, gained)
-            }
-        }
-
-        // ---------- Fake plot ----------
-
-        private suspend fun runFakePlot() {
-            val rounds = 3
-            val candidates = titles.filter { firstSentences(it.overview, 2).length >= 60 }.shuffled()
-            repeat(rounds) { r ->
-                val t = candidates.getOrNull(r) ?: return
-                answers.clear()
-                answerTimes.clear()
-                _ui.update {
-                    it.copy(
-                        phase = PartyPhase.WRITE,
-                        round = r + 1,
-                        rounds = rounds,
-                        prompt = "Write a made-up plot for ${t.label}",
-                        image = t.poster,
-                        wide = false,
-                        choices = emptyList(),
-                        endsAt = System.currentTimeMillis() + WRITE_MS,
-                        lasts = WRITE_MS,
-                        answered = emptySet(),
-                        plots = emptyList(),
-                        title = t,
-                    )
-                }
-                push()
-                waitForAnswers(WRITE_MS)
-                val real = hideName(firstSentences(t.overview, 2), t.name)
-                val plots = (answers.map { (id, text) -> PartyPlot(text.trim().take(300), id) } + PartyPlot(real, null)).shuffled()
-                votes.clear()
-                answers.clear()
-                _ui.update {
-                    it.copy(
-                        phase = PartyPhase.VOTE,
-                        prompt = "Which is the REAL plot of ${t.label}?",
-                        plots = plots,
-                        endsAt = System.currentTimeMillis() + VOTE_MS,
-                        lasts = VOTE_MS,
-                        answered = emptySet(),
-                    )
-                }
-                push()
-                waitForAnswers(VOTE_MS)
-                val realIndex = plots.indexOfFirst { it.by == null }
-                val gained = mutableMapOf<String, Int>()
-                votes.forEach { (voter, i) ->
-                    if (i == realIndex) {
-                        gained[voter] = (gained[voter] ?: 0) + 1000
-                    } else {
-                        plots[i].by?.let { writer -> gained[writer] = (gained[writer] ?: 0) + 500 }
-                    }
-                }
-                award(gained)
-                val fooled =
-                    plots.withIndex().filter { it.value.by != null }.mapNotNull { (i, p) ->
-                        val n = votes.values.count { it == i }
-                        if (n > 0) "${name(p.by!!)} fooled $n" else null
-                    }
-                showReveal(
-                    "Number ${realIndex + 1} is the real plot" + if (fooled.isNotEmpty()) "\n" + fooled.joinToString(" · ") else "",
-                    gained,
-                    right = realIndex,
-                    picks = votes.toMap(),
-                )
-            }
-        }
-
-        // ---------- Caption this ----------
-
-        /** A real frame from the movie (Tower takes it from the file), else one of its own pictures */
-        private suspend fun captionScene(t: PuzzleTitle): String? {
-            val real =
-                kotlinx.coroutines.withTimeoutOrNull(4_000) {
-                    try {
-                        helper.getJson("/api/scenes/ok").optBoolean("ok")
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (_: Exception) {
-                        false
-                    }
-                } == true
-            if (!real) return t.stills.randomOrNull()
-            val id = t.id.toString().replace("-", "")
-            return "${helper.address}/api/scenes/$id/${(0 until 6).random()}.jpg?api_key=${android.net.Uri.encode(helper.token)}"
-        }
-
-        private suspend fun runCaption() {
-            val rounds = 4
-            val candidates = titles.filter { !it.isSeries || it.stills.isNotEmpty() }.shuffled()
-            repeat(rounds) { r ->
-                val t = candidates.getOrNull(r) ?: return
-                val scene = captionScene(t) ?: return@repeat
-                answers.clear()
-                answerTimes.clear()
-                _ui.update {
-                    it.copy(
-                        phase = PartyPhase.WRITE,
-                        round = r + 1,
-                        rounds = rounds,
-                        prompt = "Write a funny caption for this scene from ${t.label}",
-                        image = scene,
-                        wide = true,
-                        choices = emptyList(),
-                        endsAt = System.currentTimeMillis() + CAPTION_MS,
-                        lasts = CAPTION_MS,
-                        answered = emptySet(),
-                        plots = emptyList(),
-                        title = t,
-                    )
-                }
-                push()
-                waitForAnswers(CAPTION_MS)
-                val captions = answers.map { (id, text) -> PartyPlot(text.trim().take(160), id) }.shuffled()
-                if (captions.size < 2) {
-                    showReveal(
-                        if (captions.isEmpty()) "No captions this time" else "Only one caption: “${captions[0].text}”",
-                        emptyMap(),
-                    )
-                    return@repeat
-                }
-                votes.clear()
-                answers.clear()
-                _ui.update {
-                    it.copy(
-                        phase = PartyPhase.VOTE,
-                        prompt = "Which caption is the funniest?",
-                        plots = captions,
-                        endsAt = System.currentTimeMillis() + VOTE_MS,
-                        lasts = VOTE_MS,
-                        answered = emptySet(),
-                    )
-                }
-                push()
-                waitForAnswers(VOTE_MS)
-                val gained = mutableMapOf<String, Int>()
-                votes.values.forEach { i -> captions[i].by?.let { gained[it] = (gained[it] ?: 0) + 500 } }
-                award(gained)
-                val top =
-                    votes.values
-                        .groupingBy { it }
-                        .eachCount()
-                        .maxByOrNull { it.value }
-                showReveal(
-                    top?.let { (i, n) ->
-                        "${name(captions[i].by ?: "")} is the funniest, with $n ${if (n == 1) "vote" else "votes"}"
-                    } ?: "Nobody voted",
-                    gained,
-                    right = top?.key ?: -1,
-                    picks = votes.toMap(),
-                )
             }
         }
 
@@ -880,14 +699,6 @@ class PartyViewModel
                     markAnswered(j.id)
                 }
 
-                PartyPhase.VOTE -> {
-                    if (j.id in u.answered) return
-                    val i = action.removePrefix("p").toIntOrNull() ?: return
-                    if (u.plots.getOrNull(i)?.by == j.id) return
-                    votes[j.id] = i
-                    markAnswered(j.id)
-                }
-
                 else -> {}
             }
         }
@@ -904,11 +715,6 @@ class PartyViewModel
                         answers[j.id] = text.trim()
                         markAnswered(j.id)
                     }
-                }
-
-                PartyPhase.WRITE -> {
-                    answers[j.id] = text.trim()
-                    markAnswered(j.id)
                 }
 
                 else -> {}
@@ -986,40 +792,6 @@ class PartyViewModel
                     }
                 }
 
-                PartyPhase.WRITE -> {
-                    PhoneView(
-                        title = "Round ${u.round} of ${u.rounds}",
-                        text =
-                            if (done) {
-                                "Sent! Waiting for the others…"
-                            } else {
-                                u.prompt +
-                                    if (u.kind == PartyKind.CAPTION) ". The scene is on the TV. Make it funny!" else ". Make it sound real!"
-                            },
-                        input = if (done) "" else "text",
-                        hint = if (u.kind == PartyKind.CAPTION) "Your funny caption" else "Your made-up plot",
-                        status = status,
-                        round = u.round,
-                    )
-                }
-
-                PartyPhase.VOTE -> {
-                    PhoneView(
-                        title = "Vote",
-                        text = if (done) "Vote in! Waiting for the others…" else u.prompt + " (yours isn't shown)",
-                        actions =
-                            if (done) {
-                                emptyList()
-                            } else {
-                                u.plots.withIndex().filter { it.value.by != j.id }.map { (i, p) ->
-                                    PhoneAction("p$i", "${i + 1}. ${p.text}")
-                                }
-                            },
-                        status = status,
-                        round = u.round * 100 + 1,
-                    )
-                }
-
                 PartyPhase.DRAWING -> {
                     if (j.id == u.drawer) {
                         PhoneView(
@@ -1076,10 +848,7 @@ class PartyViewModel
             const val LABEL = "Glowfin party"
             private const val QUESTION_MS = 20_000L
             private const val CLOSEST_MS = 25_000L
-            private const val WRITE_MS = 90_000L
-            private const val VOTE_MS = 40_000L
             private const val DRAW_MS = 70_000L
-            private const val CAPTION_MS = 75_000L
             private const val REVEAL_MS = 5_000L
             private const val INTRO_ROUNDS = 10
             private const val INTRO_AT_ONCE = 3
