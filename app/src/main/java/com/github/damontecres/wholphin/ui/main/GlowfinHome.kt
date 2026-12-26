@@ -58,7 +58,7 @@ fun GlowfinHome(
             }
 
             frame.section == ROWS -> {
-                viewModel.userId?.let { HomeRows(it, frame, inner) }
+                viewModel.userId?.let { HomeRows(it, frame, viewModel::freshRowChoices, inner) }
             }
 
             state.loaded && state.rows.isEmpty() && !state.offline && state.order.isEmpty() -> {

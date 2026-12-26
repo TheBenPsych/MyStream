@@ -138,6 +138,7 @@ class DoorViewModel
         private val subDub: com.github.damontecres.wholphin.services.AnimeSubDub,
         private val dubIndex: com.github.damontecres.wholphin.services.AnimeDubIndex,
         private val arrivedRequests: com.github.damontecres.wholphin.ui.main.RequestReadyService,
+        private val settingsSync: com.github.damontecres.wholphin.services.BenflixSettingsSync,
     ) : ViewModel() {
         private val _state = MutableStateFlow(DoorPageState())
         val state: StateFlow<DoorPageState> = _state
@@ -348,12 +349,14 @@ class DoorViewModel
             }
             this.door = door
             loadedFor = key
+            rowsChosen = PageRows.changes.intValue
             val snapKey = snapshotKey(door, userId)
             // Benflix speed: every trip through a door used to start from nothing and wait for ~10 server
             // answers while the door colour held the screen. Last time's rows now show at once instead.
             if (_state.value.rows.isEmpty()) {
                 val saved = memory[snapKey]
-                if (saved != null && LiveChanges.quiet(saved.savedAt, REFRESH_MS, heardNothing = true)) {
+                val sameRows = memoryRows[snapKey] == PageRows.changes.intValue
+                if (saved != null && sameRows && LiveChanges.quiet(saved.savedAt, REFRESH_MS, heardNothing = true)) {
                     // Just looked at (Home and back): nothing to ask the server again
                     show(saved)
                     loadedAt = saved.savedAt
@@ -423,6 +426,10 @@ class DoorViewModel
                 )
         }
 
+        /** The choice of rows ([PageRows.changes]) this page was loaded with */
+        @Volatile
+        private var rowsChosen = 0
+
         private fun save(snapKey: String) {
             val st = _state.value
             if (st.rows.isEmpty()) return
@@ -440,6 +447,7 @@ class DoorViewModel
                     savedAt = System.currentTimeMillis(),
                 )
             memory[snapKey] = snap
+            memoryRows[snapKey] = rowsChosen
             diskCache.write(snapKey, DoorSnapshot.serializer(), snap)
         }
 
@@ -554,28 +562,18 @@ class DoorViewModel
             row: DoorRowData,
         ) = if (row.isEmpty || row.key !in order) remove(row.key) else put(order, row)
 
-        /** The rows this person switched on for [page] (Settings > Look > Home rows), after the ones that always stay */
+        /**
+         * The rows this person switched on for [page] (Home > Choose your rows), after the ones that always stay. In
+         * exactly their order (better rows, Ben 2026-12-26: Top 10 and Just released no longer jump to the top).
+         */
         private fun picked(
             userId: UUID,
             page: PageRows.Page,
             fixed: List<String>,
-        ): List<String> {
-            val shown = PageRows.shown(context, userId, page).filter { it !in fixed }
-            // Ben 2026-11-18: Top 10 sits right under Continue watching on Movies, Shows and Anime (when it's on)
-            val top =
-                shown.filter { it == TOP_10 || it == TOP_10_ANIME }.let { t ->
-                    // Ben 2026-11-24: Just released stays right under Top 10
-                    if (t.isNotEmpty() && JUST_RELEASED in shown) t + JUST_RELEASED else t
-                }
-            // Ben 2026-12-02: the holiday row sits right under Continue watching and Up next, above Top 10
-            val holiday = if (HOLIDAY in shown) listOf(HOLIDAY) else emptyList()
-            val rest = shown - holiday.toSet()
-            return if (top.isEmpty()) {
-                fixed + holiday + rest
-            } else {
-                listOf(fixed.first()) + fixed.drop(1) + holiday + top + (rest - top.toSet())
-            }
-        }
+        ): List<String> = fixed + PageRows.shown(context, userId, page).filter { it !in fixed }
+
+        /** Rows chosen on another TV, phone or browser since this one last looked */
+        suspend fun freshRowChoices() = settingsSync.readRows()
 
         /**
          * Glowfin Movies, For you (ui-7): Continue watching, Top 10 this week, Because you watched, Recently added,
@@ -1469,6 +1467,9 @@ class DoorViewModel
 
             /** The doors' snapshots in memory, for this run of the app */
             private val memory = java.util.concurrent.ConcurrentHashMap<String, DoorSnapshot>()
+
+            /** Which choice of rows ([PageRows.changes]) each page in [memory] was loaded with */
+            private val memoryRows = java.util.concurrent.ConcurrentHashMap<String, Int>()
             private const val LIBRARY_WAIT_MS = 5_000L
             private const val FULL = 300
             private const val SOON_WAIT_MS = 1_500L

@@ -5244,6 +5244,11 @@ button.fface { cursor: pointer; }
 }
 
 /* Choose your rows */
+.rpages { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.rpages button { flex: none; height: 36px; padding: 0 16px; border: 2px solid transparent; border-radius: var(--r-pill); background: var(--pg2); color: var(--ink2); font: inherit; font-size: var(--fs-3); cursor: pointer; }
+.rpages button.on { border-color: var(--aqua); color: var(--ink); }
+.rpages button:focus-visible { background: #fff; color: #000; outline: 0; }
+html.touch .rpages button { height: 44px; }
 .rlist { max-width: 860px; }
 .rline { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-c); background: none; color: var(--ink); font: inherit; font-size: var(--fs-3); text-align: left; cursor: pointer; }
 .rline b { color: var(--ink3); font-weight: 400; }
@@ -5255,9 +5260,11 @@ button.fface { cursor: pointer; }
 .rpick { position: sticky; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: 860px; margin-top: 10px; padding: 14px; border-top: 1px solid var(--line); background: var(--tray); }
 .rpick > div { flex: 1; min-width: 200px; }
 .rpick > div b { display: block; font-weight: 500; }
-.rpick > div small { color: var(--ink2); font-size: var(--fs-2); }
+.rpick > div small { display: block; color: var(--ink2); font-size: var(--fs-2); }
+.rpick > div small.rsame { color: var(--ink3); }
 .rpick .btn:disabled { opacity: .35; }
 html.nav-phone .rpick { bottom: 68px; }
+html.nav-phone .rpick > div { flex-basis: 100%; }
 
 /* ---------- Light Trails, part 1: Who's watching ----------
    The logo's five lines are uncovered from left to right, and the people come up with them. */

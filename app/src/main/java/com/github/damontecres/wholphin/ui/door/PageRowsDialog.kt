@@ -66,9 +66,10 @@ fun PageRowsDialog(
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp),
         ) {
-            Text("Home rows", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Glowfin.Text)
+            Text("Choose your rows", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Glowfin.Text)
             Text(
-                "Switch rows on or off and move them up or down. On Movies, Shows and Anime, Keep watching always stays at the top.",
+                "Switch rows on or off and move them up or down. On Movies, Shows and Anime, Keep watching always stays at the top. " +
+                    "The same on all your TVs, phones and browsers.",
                 color = Glowfin.Dim,
                 fontSize = BenflixType.small,
             )

@@ -1,14 +1,21 @@
 package com.github.damontecres.wholphin.ui.door
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.core.content.edit
+import com.github.damontecres.wholphin.services.KidsMode
 import timber.log.Timber
 import java.util.UUID
 
 /**
  * Glowfin (ui-7, Ben 2026-11-18): Settings > Look > Home rows. Each person switches every row of Home, Movies,
- * Shows and Anime on or off and puts them in their own order. Kept on this TV or phone, per profile.
- * Continue watching (and Next up) always stay at the top, so they aren't in the list.
+ * Shows and Anime on or off and puts them in their own order. Continue watching (and Next up) always stay at the top,
+ * so they aren't in the list.
+ *
+ * Better rows (Ben 2026-12-26): the choice follows the profile to every TV, phone and browser (it's saved to the
+ * Jellyfin account by BenflixSettingsSync). A page keeps showing what it showed before until someone chooses its rows
+ * on the new page; from then on that choice counts everywhere, in exactly that order.
  */
 object PageRows {
     /** One row someone can switch on or off */
@@ -99,33 +106,26 @@ object PageRows {
         page: Page,
     ): List<Choice> {
         val all = all(page)
-        val saved =
-            try {
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(userId, page), null)
-            } catch (ex: Exception) {
-                Timber.w(ex, "Could not read the row choices")
-                null
-            }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val chosen = read(prefs, chosenKey(userId, page))
+        if (!chosen.isNullOrBlank()) return RowOrder.read(chosen, all)
+        // Not chosen since the choice follows the profile: what this TV or phone showed until now
         // Home's rarely opened rows start switched off (see [RARE])
         val off = if (page == Page.HOME && !rareChosen(context, userId)) RARE else emptySet()
-        if (saved.isNullOrBlank()) return all.map { (k, label) -> Choice(k, label, k !in off) }
-        val labels = all.toMap()
-        val mine =
-            saved.split(",").mapNotNull { part ->
-                val k = part.removePrefix("-")
-                labels[k]?.let { Choice(k, it, !part.startsWith("-") && k !in off) }
-            }
-        // New rows (added in an update) join right after the row they follow in the usual order, on
-        val result = mine.toMutableList()
-        all.forEachIndexed { index, (k, label) ->
-            if (result.none { it.key == k }) {
-                val before = all.take(index).map { it.first }
-                val at = result.indexOfLast { it.key in before } + 1
-                result.add(at, Choice(k, label, k !in off))
-            }
-        }
-        return result.distinctBy { it.key }
+        val before = RowOrder.read(read(prefs, key(userId, page)).orEmpty(), all).map { if (it.key in off) it.copy(on = false) else it }
+        return if (page == Page.HOME) before else RowOrder.asBefore(before)
     }
+
+    private fun read(
+        prefs: SharedPreferences,
+        key: String,
+    ): String? =
+        try {
+            prefs.getString(key, null)
+        } catch (ex: Exception) {
+            Timber.w(ex, "Could not read the row choices")
+            null
+        }
 
     /** The row keys that are switched on, in order */
     fun shown(
@@ -167,23 +167,80 @@ object PageRows {
         list: List<Choice>,
     ) {
         try {
-            context
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putString(key(userId, page), list.joinToString(",") { if (it.on) it.key else "-${it.key}" })
-                .apply {
-                    if (page == Page.HOME) putBoolean("$userId-unfolded", true)
-                }.apply()
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            prefs.edit {
+                putString(chosenKey(userId, page), RowOrder.write(list))
+                // (what's changed while the Kids profile is open never reaches the grown-up's account)
+                if (!KidsMode.isActive) putStringSet(unsentKey(userId), unsentPages(prefs, userId) + page.name)
+            }
         } catch (ex: Exception) {
             Timber.w(ex, "Could not keep the row choices")
         }
         changes.intValue++
     }
 
+    private fun unsentPages(
+        prefs: SharedPreferences,
+        userId: UUID,
+    ): Set<String> = prefs.getStringSet(unsentKey(userId), null).orEmpty().toSet()
+
+    /** The pages whose rows were chosen here and aren't on the account yet, with those rows */
+    fun unsent(
+        context: Context,
+        userId: UUID,
+    ): Map<String, String> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return unsentPages(prefs, userId)
+            .mapNotNull { name ->
+                val page = Page.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
+                read(prefs, chosenKey(userId, page))?.let { name to it }
+            }.toMap()
+    }
+
+    /** These are on the account now (a page chosen again in the meantime still has to go) */
+    fun sent(
+        context: Context,
+        userId: UUID,
+        pages: Map<String, String>,
+    ) {
+        val now = unsent(context, userId)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit { putStringSet(unsentKey(userId), now.filter { (name, rows) -> pages[name] != rows }.keys) }
+    }
+
+    /**
+     * Takes over the rows chosen on another TV, phone or browser ([saved] is what the account holds: each page's rows).
+     * A choice made here that isn't on the account yet stays. Call on the main thread: open pages load again.
+     */
+    fun fromAccount(
+        context: Context,
+        userId: UUID,
+        saved: String?,
+    ) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val unsent = unsentPages(prefs, userId)
+        val fresh =
+            RowOrder.pages(saved).filter { (name, rows) ->
+                name !in unsent && Page.entries.any { it.name == name && read(prefs, chosenKey(userId, it)) != rows }
+            }
+        if (fresh.isEmpty()) return
+        prefs.edit { fresh.forEach { (name, rows) -> putString(chosenKey(userId, Page.valueOf(name)), rows) } }
+        changes.intValue++
+    }
+
+    /** Where a page's rows are kept since the choice follows the profile */
+    private fun chosenKey(
+        userId: UUID,
+        page: Page,
+    ) = "$userId-${page.name}-chosen"
+
+    private fun unsentKey(userId: UUID) = "$userId-unsent"
+
+    /** Where a page's rows were kept before that (only read) */
     private fun key(
         userId: UUID,
         page: Page,
     ) = "$userId-${page.name}"
 
-    private const val PREFS = "glowfin_page_rows"
+    const val PREFS = "glowfin_page_rows"
 }

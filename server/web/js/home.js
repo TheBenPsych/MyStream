@@ -3,7 +3,8 @@
    - Home: Keep watching, Arrived today and Coming up (with the day over each cover), then the rows you switched on.
      The top says what the cover you're on is and where you are in it; its picture stands on the logo's five lines.
    - What fits tonight: when do you want to be done, and who's here? It shows what still fits, the longest first.
-   - Choose your rows: every row Home can have, on or off, in your order. Kept in this browser for each profile.
+   - Choose your rows: every row Home, Movies, Shows and Anime can have, on or off, in your order. The choice follows
+     your profile to every TV, phone and browser (better rows, Ben 2026-12-26).
    Everything sits in one closure: the web scripts share one scope, so nothing here is a top-level name. */
 
 (() => {
@@ -18,7 +19,7 @@
 
   B.openHome = (page, nav, grow) => {
     if (page === "fits") return fitsPage(nav);
-    if (page === "rows") return rowsPage();
+    if (page === "rows") return rowsPage(nav);
     B.page().innerHTML = B.top("") + `<div class="home ghome${grow ? " grow" : ""}">${B.doorTop(true)}<div class="rows" id="rows">${B.spinner("rows")}</div></div>`;
     // The logo's five lines the picture stands on, in the picture's own colours
     $("#doorTop").insertAdjacentHTML("beforeend", LINES);
@@ -31,35 +32,103 @@
   const LINES = '<svg class="hlines" viewBox="0 0 660 32" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20.4C62 20.4 135 15.2 187.5 11.0C254 6.4 300 3.3 394 7.4C445.5 10.0 549 16.7 660 4.8"/><path d="M0 20.8C62 21.6 135 17.8 187.5 13.6C254 9.0 300 5.9 394 10.0C445.5 12.6 549 19.3 660 7.4"/><path d="M0 21.2C62 22.7 135 20.4 187.5 16.2C254 11.6 300 8.5 394 12.6C445.5 15.2 549 21.9 660 10.0"/><path d="M0 21.6C62 23.9 135 23.0 187.5 18.8C254 14.2 300 11.1 394 15.2C445.5 17.8 549 24.5 660 12.6"/><path d="M0 22.0C62 25.1 135 25.6 187.5 21.4C254 16.8 300 13.7 394 17.8C445.5 20.4 549 27.1 660 15.2"/></svg>';
 
   // ---------- the rows and which are on ----------
-  const ROWS = [
-    ["keep", "Keep watching"], ["arrived", "Arrived today"], ["coming", "Coming up"], ["holiday", "Holiday movies (Christmas and more)"],
-    ["list", "My List"], ["top", "Top 10 this week"], ["because", "Because you watched\u2026"], ["new", "Recently added"], ["released", "Just released"],
-    ["missing", "Trending, not on Glowfin"], ["airing", "Anime airing this season"], ["again", "Watch it again"],
-  ];
-  // These start switched off (they used to be folded into one line at the bottom of Home)
-  const RARE = ["new", "released", "missing", "airing", "again"];
-  const rowsKey = () => "gf-homerows-" + B.me.id;
-  const choices = () => {
+  // The same keys as the TV and phone app (PageRows.kt), so one choice works everywhere
+  const PAGES = {
+    HOME: { name: "Home", rows: [
+      ["keep", "Keep watching"], ["arrived", "Arrived today"], ["coming", "Coming up"], ["holiday", "Holiday movies (Christmas and more)"],
+      ["mylist", "My List"], ["top10", "Top 10 this week"], ["because", "Because you watched\u2026"], ["new", "Recently added"], ["justreleased", "Just released"],
+      ["trendingmissing", "Trending, not on Glowfin"], ["airing", "Anime airing this season"], ["watchagain", "Watch it again"],
+    ] },
+    MOVIES: { name: "Movies", rows: [
+      ["holiday", "Holiday movies (Christmas and more)"], ["top10", "Top 10 this week"], ["justreleased", "Just released"], ["because", "Because you watched\u2026"],
+      ["loved", "Because you loved\u2026"], ["new", "Recently added"], ["toprated", "Top rated you haven't seen"], ["standup", "Stand-up"], ["trendingmissing", "Trending, not on Glowfin"],
+    ] },
+    SHOWS: { name: "Shows", rows: [
+      ["top10", "Top 10 this week"], ["justreleased", "Just released"], ["because", "Because you watched\u2026"], ["loved", "Because you loved\u2026"],
+      ["new", "Recently added"], ["toprated", "Top rated you haven't seen"], ["trendingmissing", "Trending, not on Glowfin"],
+    ] },
+    ANIME: { name: "Anime", rows: [
+      ["top10anime", "Top 10 anime this week"], ["justreleased", "Just released"], ["airing", "Airing this season"], ["because", "Because you watched\u2026"],
+      ["gems", "Hidden gem anime"], ["animemovies", "Anime movies"], ["dubbed", "Dubbed anime"], ["new", "Recently added"], ["trendingmissing", "Trending, not on Glowfin"],
+    ] },
+  };
+  // These start switched off on Home (they used to be folded into one line at the bottom of it)
+  const RARE = ["new", "justreleased", "trendingmissing", "airing", "watchagain"];
+  // What the account holds: {"HOME": "keep,-new,...", "MOVIES": "..."}, only the pages someone chose rows for. This
+  // browser keeps a copy; "unsent" names the pages chosen here that aren't on the account yet.
+  const ACCOUNT = "glowfin.rows.v1";
+  const parse = (s) => { try { const o = JSON.parse(s || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const copyKey = () => "gf-rows-" + B.me.id;
+  const copy = () => { let s = ""; try { s = localStorage.getItem(copyKey()); } catch (e) { /* not kept here */ } const c = parse(s); return { pages: c.pages || {}, unsent: c.unsent || [] }; };
+  const keepCopy = (c) => { try { localStorage.setItem(copyKey(), JSON.stringify(c)); return true; } catch (e) { return false; } };
+  // Rows chosen on a TV, a phone or another browser since this one last looked. One made here that isn't sent yet stays.
+  const readAccount = async () => {
+    const saved = parse(((await B.prefs()).CustomPrefs || {})[ACCOUNT]), c = copy();
+    Object.keys(PAGES).forEach((p) => { if (typeof saved[p] === "string" && saved[p] && !c.unsent.includes(p)) c.pages[p] = saved[p]; });
+    keepCopy(c);
+    if (c.unsent.length) await sendRows();
+  };
+  // Each page goes by itself, so a page chosen on the TV meanwhile isn't undone (the Kids profile's never go)
+  let sending = Promise.resolve();
+  const sendRows = () => (sending = sending.catch(() => {}).then(async () => {
+    const c = copy(), sent = {};
+    c.unsent.forEach((p) => { if (c.pages[p]) sent[p] = c.pages[p]; });
+    if (!Object.keys(sent).length || B.me.kids) return;
+    await B.savePrefs((custom) => { custom[ACCOUNT] = JSON.stringify(Object.assign(parse(custom[ACCOUNT]), sent)); });
+    const now = copy();
+    now.unsent = now.unsent.filter((p) => now.pages[p] !== sent[p]);
+    keepCopy(now);
+  }));
+  // Asked once for each profile when the browser opens; a page waits a moment for it, never long
+  let askedFor = "", asking = null;
+  B.rowsReady = () => {
+    if (askedFor !== B.me.id) { askedFor = B.me.id; asking = readAccount().catch(() => {}); }
+    return Promise.race([asking, new Promise((done) => setTimeout(done, 700))]);
+  };
+  // Not chosen since the choice follows the profile: what this browser showed until now (only Home had a choice)
+  const OLD_KEYS = { list: "mylist", top: "top10", released: "justreleased", missing: "trendingmissing", again: "watchagain" };
+  const before = () => {
     let saved = "", unfolded = false;
     try {
-      saved = localStorage.getItem(rowsKey()) || "";
+      saved = localStorage.getItem("gf-homerows-" + B.me.id) || "";
       unfolded = localStorage.getItem("gf-unfold-" + B.uid()) === "1"; // brought back with the old line: they stay
     } catch (e) { /* not kept in this browser: the usual rows */ }
-    const usual = ([key, name]) => ({ key, name, on: unfolded || !RARE.includes(key) });
-    const list = saved.split(",").map((x) => {
-      const row = ROWS.find(([key]) => key === x.replace("-", ""));
-      return row && { key: row[0], name: row[1], on: !x.startsWith("-") };
+    const rows = saved.split(",").filter(Boolean).map((x) => { const off = x.startsWith("-"), k = x.replace("-", ""); return (off ? "-" : "") + (OLD_KEYS[k] || k); });
+    return { rows, off: unfolded ? [] : RARE };
+  };
+  const choices = (page) => {
+    const all = PAGES[page].rows, chosen = copy().pages[page];
+    const { rows, off } = chosen ? { rows: chosen.split(","), off: [] } : page === "HOME" ? before() : { rows: [], off: [] };
+    const seen = new Set();
+    const list = rows.map((x) => {
+      const row = all.find(([key]) => key === x.replace("-", ""));
+      return row && !seen.has(row[0]) && seen.add(row[0]) && { key: row[0], name: row[1], on: !x.startsWith("-") };
     }).filter(Boolean);
-    if (!list.length) return ROWS.map(usual);
     // A row that came with an update stands after the one it usually follows
-    ROWS.forEach((row, i) => {
-      if (list.some((x) => x.key === row[0])) return;
-      const before = ROWS.slice(0, i).map(([key]) => key);
-      list.splice(list.reduce((at, x, n) => (before.includes(x.key) ? n + 1 : at), 0), 0, usual(row));
+    all.forEach(([key, name], i) => {
+      if (seen.has(key)) return;
+      const first = all.slice(0, i).map(([k]) => k);
+      list.splice(list.reduce((at, x, n) => (first.includes(x.key) ? n + 1 : at), 0), 0, { key, name, on: !off.includes(key) });
     });
     return list;
   };
-  const saveChoices = (list) => { try { localStorage.setItem(rowsKey(), list.map((x) => (x.on ? "" : "-") + x.key).join(",")); } catch (e) { B.toast("This browser didn't keep that."); } };
+  let sendSoon = 0;
+  const saveChoices = (page, list) => {
+    const c = copy();
+    c.pages[page] = list.map((x) => (x.on ? "" : "-") + x.key).join(",");
+    if (!B.me.kids && !c.unsent.includes(page)) c.unsent.push(page);
+    if (!keepCopy(c)) return B.toast("This browser didn't keep that.");
+    clearTimeout(sendSoon);
+    // (Tower away: they go the next time Glowfin opens)
+    sendSoon = setTimeout(() => sendRows().catch(() => {}), 800);
+  };
+  // The rows of Movies, Shows and Anime, top to bottom: the ones that always stay, then the chosen ones in their order.
+  // rows = { key: () => its html or a promise of it }, asked for only when the row is on.
+  B.chosenRows = async (page, fixed, rows) => {
+    if (!B.me.kids) await B.rowsReady();
+    const keys = B.me.kids ? PAGES[page].rows.map(([key]) => key) : choices(page).filter((x) => x.on).map((x) => x.key);
+    return fixed.concat(keys.filter((k) => rows[k]).map((k) => rows[k]()));
+  };
 
   // "Today", "Tomorrow", "Friday", "January 9", and "Season 2, episode 5 · Friday"
   const dayWords = (at) => {
@@ -176,7 +245,9 @@
     if (B.savingSpot) await B.savingSpot;
     if (!B.alive(nav)) return;
     const u = B.uid(), F = B.ROW_FIELDS, rowsEl = $("#rows");
-    const shown = choices().filter((x) => x.on).map((x) => x.key), has = (...keys) => keys.some((k) => shown.includes(k));
+    await B.rowsReady();
+    if (!B.alive(nav)) return;
+    const shown = choices("HOME").filter((x) => x.on).map((x) => x.key), has = (...keys) => keys.some((k) => shown.includes(k));
     if (!shown.length) {
       $("#doorTop")?.remove();
       rowsEl.innerHTML = B.emptyPage("list", "Every row is switched off", "Choose your rows, at the top, brings them back.", '<a class="btn white" href="#/home?v=rows">Choose your rows</a>');
@@ -248,8 +319,8 @@
     const later = (key, ask) => (has(key) ? Promise.resolve().then(ask).catch(() => "").then((html) => { if (alive()) { settled.add(key); put(key, html); land(); } }) : null);
     const slow = [
       later("holiday", () => (B.holidayRow ? B.holidayRow() : "")),
-      later("list", async () => B.rowOf("My List", await both("&Filters=IsFavorite"), (it) => B.posterCard(it), ["home", "list"])),
-      later("top", async () => {
+      later("mylist", async () => B.rowOf("My List", await both("&Filters=IsFavorite"), (it) => B.posterCard(it), ["home", "list"])),
+      later("top10", async () => {
         const [m, s] = B.trending ? await Promise.all([B.trending("Movie").catch(() => []), B.trending("Series").catch(() => [])]) : [[], []];
         const top = [];
         for (let i = 0; i < 10 && top.length < 10; i++) { if (m[i]) top.push(m[i]); if (s[i]) top.push(s[i]); }
@@ -260,10 +331,10 @@
         return b ? B.rowOf(`Because you watched ${b.name}`, b.items, (it) => B.posterCard(it), ["home", "because", b.id]) : "";
       }),
       later("new", async () => B.rowOf("Recently added", await newest, (it) => B.posterCard(it, { markNew: true }), ["home", "new"])),
-      later("released", async () => B.rowOf("Just released", B.justReleased ? await B.justReleased({ movies: true, shows: true }) : [], (card) => card, ["home", "released"])),
-      later("missing", async () => B.row("Trending, not on Glowfin", (B.trendingMissing ? await B.trendingMissing() : []).map(({ r, kind }) => (B.askCard ? B.askCard(Object.assign({ mediaType: kind === "movies" ? "movie" : "tv" }, r)) : "")), B.me.kids ? {} : { seeAll: "#/requests" })),
+      later("justreleased", async () => B.rowOf("Just released", B.justReleased ? await B.justReleased({ movies: true, shows: true }) : [], (card) => card, ["home", "released"])),
+      later("trendingmissing", async () => B.row("Trending, not on Glowfin", (B.trendingMissing ? await B.trendingMissing() : []).map(({ r, kind }) => (B.askCard ? B.askCard(Object.assign({ mediaType: kind === "movies" ? "movie" : "tv" }, r)) : "")), B.me.kids ? {} : { seeAll: "#/requests" })),
       later("airing", () => B.airingRow("Anime airing this season", "home")),
-      later("again", async () => B.rowOf("Watch it again", await get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series&Recursive=true&Filters=IsPlayed&MinCommunityRating=7&SortBy=Random&Limit=30&ImageTypes=Primary&Fields=${F}`), (it) => B.posterCard(it), ["home", "again"])),
+      later("watchagain", async () => B.rowOf("Watch it again", await get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series&Recursive=true&Filters=IsPlayed&MinCommunityRating=7&SortBy=Random&Limit=30&ImageTypes=Primary&Fields=${F}`), (it) => B.posterCard(it), ["home", "again"])),
     ];
     if (has("keep", "arrived", "coming")) {
       const [mine, fresh] = await Promise.all([watching(F), newest]);
@@ -399,14 +470,18 @@
   };
 
   // ---------- Choose your rows ----------
-  const rowsPage = () => {
-    let list = choices(), at = list[0].key;
-    B.page().innerHTML = B.top("") + `<div class="hpage hrows"><div class="rlist" id="rowL" role="listbox" aria-label="Home's rows"></div><div class="rpick" id="rowP"></div></div>`;
+  const rowsPage = async (nav) => {
+    let page = "HOME", list = choices(page), at = list[0].key;
+    B.page().innerHTML = B.top("") + `<div class="hpage hrows"><div class="rpages" id="rowT" role="tablist" aria-label="Which page">${Object.keys(PAGES).map((p) => `<button type="button" role="tab" data-page="${p}">${PAGES[p].name}</button>`).join("")}</div>
+      <div class="rlist" id="rowL" role="listbox"></div><div class="rpick" id="rowP"></div></div>`;
     B.wireTop();
     const draw = (focus) => {
-      const i = list.findIndex((x) => x.key === at), row = list[i];
+      const i = list.findIndex((x) => x.key === at), row = list[i], name = PAGES[page].name;
+      $$("[data-page]", $("#rowT")).forEach((b) => { const on = b.dataset.page === page; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+      $("#rowL").setAttribute("aria-label", `${name}'s rows`);
       $("#rowL").innerHTML = list.map((x) => `<button type="button" role="option" aria-selected="${x.key === at}" class="rline${x.key === at ? " on" : ""}" data-row="${x.key}"><span>${esc(x.name)}</span><b class="${x.on ? "yes" : ""}">${x.on ? "On" : "Off"}</b></button>`).join("");
-      $("#rowP").innerHTML = `<div><b>${esc(row.name)}</b><small>${row.on ? `Shown in place ${list.slice(0, i + 1).filter((x) => x.on).length}.` : "Not shown on Home."}</small></div>
+      const place = list.slice(0, i + 1).filter((x) => x.on).length;
+      $("#rowP").innerHTML = `<div><b>${esc(row.name)}</b><small>${row.on ? `Shown in place ${place}${page === "HOME" ? "." : ", under Keep watching."}` : `Not shown on ${name}.`}</small><small class="rsame">${B.me.kids ? "" : "Same on all your TVs, phones and browsers"}</small></div>
         <button type="button" class="btn" data-do="flip">${row.on ? "Turn off" : "Turn on"}</button>
         <button type="button" class="btn" data-do="up" ${i === 0 ? "disabled" : ""}>Up</button>
         <button type="button" class="btn" data-do="down" ${i === list.length - 1 ? "disabled" : ""}>Down</button>`;
@@ -415,6 +490,11 @@
       else if (el) $('[data-do="flip"]').focus({ preventScroll: true });
     };
     draw(B.touchScreen() ? null : ".rline.on");
+    $("#rowT").onclick = (e) => {
+      const b = e.target.closest("[data-page]"); if (!b || b.dataset.page === page) return;
+      page = b.dataset.page; list = choices(page); at = list[0].key;
+      draw();
+    };
     $("#rowL").onclick = (e) => {
       const b = e.target.closest("[data-row]"); if (!b) return;
       at = b.dataset.row;
@@ -427,9 +507,17 @@
       const i = list.findIndex((x) => x.key === at), what = b.dataset.do;
       if (what === "flip") list[i].on = !list[i].on;
       else { const to = i + (what === "up" ? -1 : 1); if (to < 0 || to >= list.length) return; list = list.slice(); list.splice(to, 0, list.splice(i, 1)[0]); }
-      saveChoices(list);
+      saveChoices(page, list);
       draw(`[data-do="${what}"]`);
       const line = $(".rline.on"); if (line) line.scrollIntoView({ block: "nearest" });
     };
+    // Rows chosen on a TV or phone just now
+    if (B.me.kids) return;
+    await readAccount().catch(() => {});
+    if (!B.alive(nav) || !$("#rowL")) return;
+    const fresh = choices(page), same = (l) => l.map((x) => x.key + x.on).join();
+    if (same(fresh) === same(list)) return;
+    list = fresh;
+    draw($("#rowL").contains(document.activeElement) ? ".rline.on" : null);
   };
 })();
