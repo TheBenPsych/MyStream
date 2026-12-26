@@ -59,6 +59,8 @@ class GoFish(
             else -> "${r}s"
         }
 
+    private fun oneWord(r: Int) = if (r == 6) "six" else rankWord(r).dropLast(1)
+
     private fun refillIfEmpty(seat: Int) {
         if (hands[seat].isEmpty() && deck.isNotEmpty()) hands[seat].add(deck.removeAt(deck.size - 1))
     }
@@ -103,7 +105,7 @@ class GoFish(
             hands[who].removeAll(got)
             asked[who].remove(rank)
             hands[seat].addAll(got)
-            message = "${names[who]} gave ${names[seat]} ${got.size} ${if (got.size == 1) rankWord(rank).dropLast(1) else rankWord(rank)}"
+            message = "${names[who]} gave ${names[seat]} ${got.size} ${if (got.size == 1) oneWord(rank) else rankWord(rank)}"
             afterGain(seat)
             refillIfEmpty(who)
             if (!over) {

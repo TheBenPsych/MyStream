@@ -76,6 +76,11 @@ fun EmberRoadPage(
         game = "Ember Road",
         kidsOk = true,
     )
+    // With phones joined nobody has to touch the remote, so keep the screensaver away
+    com.github.damontecres.wholphin.ui.games.KeepGameAwake(
+        viewModel.screen == EmberScreen.PLAY && viewModel.joined.isNotEmpty(),
+        viewModel.version,
+    )
     LaunchedEffect(viewModel.screen) {
         if (!isTv &&
             viewModel.screen == EmberScreen.TITLE &&

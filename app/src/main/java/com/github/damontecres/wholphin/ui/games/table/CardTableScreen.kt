@@ -3,10 +3,12 @@ package com.github.damontecres.wholphin.ui.games.table
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.ui.games.KeepGameAwake
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -69,6 +71,8 @@ fun CardTablePage(
         game = game.title,
         kidsOk = game.kids,
     )
+    // Moves come from phones, so nobody touches the remote: keep the screensaver away
+    KeepGameAwake(ui.phase == TablePhase.PLAYING, ui.version)
     when (ui.phase) {
         TablePhase.LOBBY -> CardLobby(ui, viewModel, leave)
         else -> CardTable(ui, viewModel, leave)
@@ -82,6 +86,7 @@ private fun CardLobby(
     leave: () -> Unit,
 ) {
     BackHandler { leave() }
+    val isTv = rememberIsTv()
     val seats = vm.lobbySeats(ui)
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.tryRequestFocus() }
@@ -96,7 +101,12 @@ private fun CardLobby(
     ) {
         TableTitle(ui.game.title)
         TableLine("Who's at the table?", Color.White, bold = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
+        // Rows that wrap: a phone is too narrow for every seat or button side by side
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             seats.forEach { s ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -119,7 +129,7 @@ private fun CardLobby(
                     )
                     Text(
                         when (s.kind) {
-                            SeatKind.TV -> "This TV"
+                            SeatKind.TV -> if (isTv) "This TV" else "This screen"
                             SeatKind.PHONE -> "Phone"
                             SeatKind.GLOWFIN -> "Played by Glowfin"
                         },
@@ -137,15 +147,21 @@ private fun CardLobby(
         if (ui.tvPlays &&
             ui.phones.isNotEmpty()
         ) {
-            TableLine("The TV player's cards show on the TV, so everyone can see them.", BenflixColors.Muted)
+            TableLine(
+                if (isTv) "The TV player's cards show on the TV, so everyone can see them." else "Your own cards show on this screen.",
+                BenflixColors.Muted,
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             TableButton("Start", vm::start, primary = true, modifier = Modifier.focusRequester(first))
             if (ui.game.seatsMin < ui.game.seatsMax) {
                 TableButton("Fewer seats", { vm.setSeatCount(ui.seatCount - 1) })
                 TableButton("More seats", { vm.setSeatCount(ui.seatCount + 1) })
             }
-            TableButton(if (ui.tvPlays) "TV plays: On" else "TV plays: Off", { vm.setTvPlays(!ui.tvPlays) })
+            TableButton((if (isTv) "TV plays: " else "I play: ") + if (ui.tvPlays) "On" else "Off", { vm.setTvPlays(!ui.tvPlays) })
             TableButton("Back", leave)
         }
     }
@@ -199,6 +215,9 @@ private fun CardTable(
     }
 }
 
+/** Suits as plain signs in the words' own colour: as emoji, black clubs and spades can't be seen on the green table */
+private fun plainSuits(text: String) = text.replace(Regex("[♠♥♦♣](?!\\uFE0E)")) { it.value + "\uFE0E" }
+
 @Composable
 private fun Felt(
     ui: CardTableUi,
@@ -219,6 +238,14 @@ private fun Felt(
         val tagW = minOf(170.dp, w / 4.5f)
         val tagH = 50.dp
         val cardW = minOf(56.dp, h / 6f)
+        // The middle stays clear of the seats on the left and right
+        val midW = minOf(w * .56f, w - tagW * 2 - 24.dp)
+        // With 4 or 8 at the table two seats are level with the middle, else the cards there may spread out
+        val rowW = if (n % 4 == 0) midW else w - 40.dp
+        val shown = center.shared.size + center.hidden + if (center.deck >= 0) 1 else 0
+        val midCardW = if (shown == 0) cardW else minOf(cardW, (rowW - 6.dp * (shown - 1)) / shown)
+        // While cards lie in front of the seats there is only room for one line of words between them
+        val textW = if (center.played.isEmpty()) midW else minOf(midW, w / 2 - tagW / 2 - 8.dp - cardW)
 
         // Seat 0 sits at the bottom, the rest go round clockwise
         fun spot(
@@ -234,11 +261,12 @@ private fun Felt(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.align(Alignment.Center).widthIn(max = w * .56f),
+            modifier = Modifier.align(Alignment.Center).widthIn(max = rowW),
         ) {
             if (g.message.isNotBlank()) {
                 Text(
-                    g.message,
+                    plainSuits(g.message),
+                    modifier = Modifier.widthIn(max = textW),
                     color = Color.White,
                     fontSize = BenflixType.small,
                     fontWeight = FontWeight.SemiBold,
@@ -250,16 +278,16 @@ private fun Felt(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (center.deck >= 0) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            PlayingCard(if (center.deck > 0) Card(1, 0) else null, faceUp = false, width = cardW)
+                            PlayingCard(if (center.deck > 0) Card(1, 0) else null, faceUp = false, width = midCardW)
                             Text("${center.deck} left", color = BenflixColors.Soft, fontSize = BenflixType.small)
                         }
                     }
-                    center.shared.forEach { PlayingCard(it, faceUp = true, width = cardW) }
-                    repeat(center.hidden) { PlayingCard(Card(1, 0), faceUp = false, width = cardW) }
+                    center.shared.forEach { PlayingCard(it, faceUp = true, width = midCardW) }
+                    repeat(center.hidden) { PlayingCard(Card(1, 0), faceUp = false, width = midCardW) }
                 }
             }
             if (center.melds.isNotEmpty()) {
-                val per = maxOf(1, ((w * .56f) / (cardW * 1.6f)).toInt())
+                val per = maxOf(1, (midW / (cardW * 1.6f)).toInt())
                 center.melds.chunked(per).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { m ->
@@ -272,9 +300,10 @@ private fun Felt(
                     }
                 }
             }
-            if (center.label.isNotBlank()) {
+            if (center.label.isNotBlank() && center.played.isEmpty()) {
                 Text(
-                    center.label,
+                    plainSuits(center.label),
+                    modifier = Modifier.widthIn(max = midW),
                     color = TableColors.Gold,
                     fontSize = BenflixType.small,
                     textAlign = TextAlign.Center,
@@ -289,10 +318,20 @@ private fun Felt(
         ui.seats.forEachIndexed { i, s ->
             val (x, y) = spot(i, 1f)
             val turn = i == turnSeat
+            // The TV player's cards already show in the hand under the table
+            val open = center.reveal[i]?.takeIf { s.kind != SeatKind.TV }
+            val openCards = @Composable {
+                open?.let { cards ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { cards.forEach { PlayingCard(it, true, cardW * .6f) } }
+                }
+            }
+            // The seat at the bottom shows its cards above its name, or they'd fall off the table
+            val up = if (i == 0 && open != null) cardW * .84f else 0.dp
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.offset(x - tagW / 2, y - tagH / 2).width(tagW),
+                modifier = Modifier.offset(x - tagW / 2, y - tagH / 2 - up).width(tagW),
             ) {
+                if (i == 0) openCards()
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -301,7 +340,7 @@ private fun Felt(
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        s.name + if (s.kind == SeatKind.GLOWFIN) " ✦" else "",
+                        s.name + if (s.glowfinPlays) " ✦" else "",
                         color = Color.White,
                         fontSize = BenflixType.small,
                         fontWeight = FontWeight.SemiBold,
@@ -316,9 +355,7 @@ private fun Felt(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                center.reveal[i]?.let { cards ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { cards.forEach { PlayingCard(it, true, cardW * .6f) } }
-                }
+                if (i != 0) openCards()
             }
         }
     }
@@ -386,7 +423,7 @@ private fun HandPanel(
                 onOk = ::ok,
             ).padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        val cardW = minOf(74.dp, (maxHeight - 64.dp) / 1.55f)
+        val cardW = minOf(74.dp, (maxHeight - if (isTv) 64.dp else 84.dp) / 1.55f)
         val step = if (hand.isEmpty()) cardW else minOf(cardW + 6.dp, (maxWidth - cardW) / maxOf(1, hand.size - 1))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TableLine(
@@ -406,10 +443,11 @@ private fun HandPanel(
                         width = cardW,
                         picked = up,
                         cursor = isTv && active && r == 0 && s == i,
+                        dim = t != null && !can,
+                        tight = step < cardW * .55f,
                         modifier =
                             Modifier
                                 .offset(x = step * i, y = if (up) 0.dp else 10.dp)
-                                .alpha(if (t == null || can) 1f else .45f)
                                 .onTap {
                                     row = 0
                                     spot = i
@@ -418,7 +456,11 @@ private fun HandPanel(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // A narrow phone can't fit every button (Spades has 14 bids), so the row slides
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = if (isTv) Modifier else Modifier.horizontalScroll(rememberScrollState()),
+            ) {
                 buttons.forEachIndexed { i, b ->
                     val cursorOn = isTv && active && r == 1 && s == i
                     val ready = b.cards == 0 || (b.cards == -1 && picked.isNotEmpty()) || b.cards == picked.size

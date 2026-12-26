@@ -328,7 +328,7 @@ private fun StatTile(
     Column(
         modifier
             .background(EmberPanelDark, BenflixShapes.Small)
-            .padding(horizontal = if (isTv) 8.dp else 5.dp, vertical = if (isTv) 4.dp else 3.dp),
+            .padding(horizontal = if (isTv) 6.dp else 5.dp, vertical = if (isTv) 4.dp else 3.dp),
     ) {
         Text(
             label.uppercase(),
@@ -341,7 +341,8 @@ private fun StatTile(
         Text(
             value,
             color = if (warn) EmberBad else EmberText,
-            fontSize = if (isTv) 21.sp else 15.sp,
+            // 18: "10/10" has to fit in a fifth of the panel
+            fontSize = if (isTv) 18.sp else 15.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -381,14 +382,30 @@ private fun PartyPanel(
             add { m -> StatTile("Herbs", "${st.herbs}", isTv, m) }
             add { m ->
                 when {
-                    e.hatched -> StatTile("Dragon", "Ember", isTv, m, sub = "hatched!")
-                    !e.eggHere -> StatTile("Egg", "gone!", isTv, m, warn = true)
-                    else -> StatTile("Egg warmth", "${st.warmth}/10", isTv, m, sub = "hatches ~${st.hatchIn}d", warn = st.warmth <= 3)
+                    e.hatched -> {
+                        StatTile("Dragon", "Ember", isTv, m, sub = "hatched!")
+                    }
+
+                    !e.eggHere -> {
+                        StatTile("Egg", "gone!", isTv, m, warn = true)
+                    }
+
+                    else -> {
+                        StatTile(
+                            if (isTv) "Warmth" else "Egg warmth",
+                            "${st.warmth}/10",
+                            isTv,
+                            m,
+                            sub = (if (isTv) "hatch" else "hatches") + " ~${st.hatchIn}d",
+                            warn = st.warmth <= 3,
+                        )
+                    }
                 }
             }
             add { m -> StatTile("Cart", "${st.cart}/10", isTv, m, warn = st.cart <= 3) }
             add { m -> StatTile("Magic", if (st.wild == 0) "calm" else "wild ${st.wild}", isTv, m, warn = st.wild >= 5) }
-            add { m -> StatTile("Road", "${st.miles}/${st.legMiles}", isTv, m, sub = "mi · leg ${e.legIndex + 1} of ${st.legs}") }
+            val leg = "leg ${e.legIndex + 1} of ${st.legs}"
+            add { m -> StatTile("Road", "${st.miles}/${st.legMiles}", isTv, m, sub = if (isTv) leg else "mi · $leg") }
             if (vm.joined.isNotEmpty()) add { m -> StatTile("Phones", "${vm.joined.size}", isTv, m, sub = "voting") }
         }
     val people =

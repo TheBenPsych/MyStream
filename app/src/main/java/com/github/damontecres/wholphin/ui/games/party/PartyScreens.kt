@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +68,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.ui.games.FitScreen
+import com.github.damontecres.wholphin.ui.games.KeepGameAwake
 import com.github.damontecres.wholphin.ui.games.ember.EmberLinkClient
 import com.github.damontecres.wholphin.ui.games.ember.FoundEmberTv
 import com.github.damontecres.wholphin.ui.games.ember.PhoneView
@@ -182,6 +184,8 @@ fun PartyHostScreen(
         game = ui.kind.title,
         kidsOk = true,
     )
+    // Everyone answers on their phones, so nobody touches the remote: keep the screensaver away
+    KeepGameAwake(ui.phase != PartyPhase.LOBBY && ui.phase != PartyPhase.OVER, ui.round to ui.answered.size)
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier =
@@ -607,6 +611,8 @@ fun PartyJoinScreen(
             Button(onClick = onLeave, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Back") }
             return@Column
         }
+        // The phone doesn't lock while its person waits for the others
+        KeepGameAwake(true, v.title to v.round)
         if (v.status.isNotBlank()) Text(v.status, fontSize = 14.sp, color = Color.White.copy(alpha = .6f))
         if (v.title.isNotBlank()) Text(v.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = PuzzleGold)
         if (v.secret.isNotBlank()) {
@@ -623,7 +629,7 @@ fun PartyJoinScreen(
         if (v.text.isNotBlank()) Text(v.text, fontSize = 18.sp, lineHeight = 26.sp, color = Color.White)
         when (v.input) {
             "number" -> SendBox(v.round, number = true, hint = "Your number") { client.type(it) }
-            "text" -> SendBox(v.round, number = false, hint = "Your made-up plot") { client.type(it) }
+            "text" -> SendBox(v.round, number = false, hint = v.hint.ifBlank { "Your made-up plot" }) { client.type(it) }
             "draw" -> DrawPad(v.round, onLine = { client.draw(it) })
         }
         if (v.hand.isNotEmpty()) PhoneHand(v) { client.press("card:$it") }
@@ -707,7 +713,14 @@ private fun DrawPad(
         Box(
             Modifier
                 .fillMaxSize()
+                // A tap is a dot (an eye, a star), not only strokes
                 .pointerInput(round) {
+                    detectTapGestures {
+                        val dot = encode(listOf(Offset(it.x / size.width * 1000f, it.y / size.height * 1000f)))
+                        lines.add(dot)
+                        onLine(dot)
+                    }
+                }.pointerInput(round) {
                     detectDragGestures(
                         onDragStart = { current = listOf(Offset(it.x / size.width * 1000f, it.y / size.height * 1000f)) },
                         onDrag = { change, _ ->
