@@ -675,7 +675,6 @@ textarea.field { min-height: 90px; resize: vertical; }
   .item .acts { width: 100%; justify-content: flex-start; padding-left: 24px; }
   .bigweek { font-size: 48px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
-  .letters { display: none; }
 }
 .subpage > h2:first-child { display: none; }
 /* Redesign 2 (rc-q-web): the web has a mouse, not a remote, so every card keeps its name under it like the phone */
@@ -4481,7 +4480,7 @@ html.calm:not(.kids) .mcard .im.calmpl b.lw { font-size: var(--fs-1); }
   .gridbar > * { flex: none; }
   .gridbar .gvoices { display: flex; }
   html.calm:not(.kids) .gridbar .search-in { width: 136px; }
-  .grid-body ~ .letters, .slim { display: none; }
+  .slim { display: none; }
 }
 /* 2K: covers no longer peek out above the filter bar while you scroll */
 body.scrolled #page:has(> .gridbar) > .top { background: var(--tray); }
@@ -5335,3 +5334,23 @@ html:not(.kids) .who > :is(h1, .people, .hint, .add) { animation: calmfade var(-
 .greset { min-height: 32px; padding: 4px 14px; border: 0; border-radius: var(--r-pill); background: var(--pg3); color: var(--ink); font: inherit; font-size: var(--fs-2); cursor: pointer; }
 .greset:hover, .greset:focus-visible { background: var(--ink); color: var(--tray); }
 .gtally { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 12px; padding: 0 16px; color: var(--ink2); font-size: var(--fs-2); }
+/* 22: places to jump to down the right edge of a long list, in every order */
+.letters.hidden { display: none; }
+html .letters { max-height: calc(100vh - var(--bar) - 90px); overflow-y: auto; scrollbar-width: none; }
+.letters::-webkit-scrollbar { display: none; }
+.letters button { flex: none; border-radius: var(--r-pill); }
+.letters button[hidden] { display: none; }
+html .letters button.on { color: var(--aqua) !important; }
+.letters button:focus-visible { background: #fff; color: #000 !important; outline: 0; }
+.jumpbig { position: fixed; right: 64px; z-index: 30; transform: translateY(-50%); min-width: 64px; padding: 8px 16px; text-align: center; border-radius: var(--r-pill); background: #fff; color: #000; font-size: var(--fs-5); font-weight: 600; pointer-events: none; }
+/* (the same width as B.phoneLayout: a finger slides here, so the page must not scroll with it) */
+@media (max-width: 900px) {
+  .grid-wrap { gap: 0; }
+  html .letters { width: 38px; margin-right: calc(-1 * var(--gutter)); max-height: none; overflow: visible; touch-action: none; user-select: none; -webkit-user-select: none; }
+  html .letters button { padding: 0; line-height: 16px; }
+}
+/* 24: genres, studios and names in Details that open everything like it */
+.facts .fact-go { display: inline-block; margin: 2px 12px 2px 0; padding: 2px 0; color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink3); text-underline-offset: 4px; }
+.facts .fact-go:focus-visible { background: #fff; color: #000; outline: 0; }
+@media (hover: hover) { .facts .fact-go:hover { text-decoration-color: currentColor; } }
+@media (hover: none) { .facts .fact-go { padding: 8px 0; } }

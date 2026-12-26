@@ -73,6 +73,7 @@ import com.github.damontecres.wholphin.ui.detail.title.endsAtWords
 import com.github.damontecres.wholphin.ui.detail.title.logoChoiceItem
 import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
 import com.github.damontecres.wholphin.ui.detail.title.titleDetails
+import com.github.damontecres.wholphin.ui.detail.title.titleLinks
 import com.github.damontecres.wholphin.ui.door.WIDE_CARD_WIDTH
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.door.progress
@@ -107,6 +108,8 @@ class SeriesHeroActions(
     val fixMatch: (() -> Unit)?,
     val request: (() -> Unit)?,
     val openAsk: (DiscoverItem) -> Unit,
+    /** Easier to use 24: a genre, network or creator pressed in About */
+    val openLink: (com.github.damontecres.wholphin.ui.nav.Destination) -> Unit,
     /** Admin only: Change poster */
     val pickPoster: (() -> Unit)? = null,
     /** Change logo in More (the poster picker on its logo tab) */
@@ -297,6 +300,7 @@ fun SeriesHeroContent(
                         strip = strip,
                         extra = if (anime && !easy) ({ AnimeFacts(series) }) else null,
                         details = remember(series, state.isAdmin) { titleDetails(series, state.isAdmin, show = true) },
+                        links = if (easy) emptyMap() else remember(series) { titleLinks(series, show = true, open = actions.openLink) },
                     )
                     if (!easy && state.people.isNotEmpty()) {
                         com.github.damontecres.wholphin.ui.detail.title

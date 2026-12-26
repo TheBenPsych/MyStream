@@ -764,7 +764,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       <button class="chip on" id="gSort"></button>
       ${type === "BoxSet" ? "" : `<button class="chip ${st.genre ? "on" : ""}" id="gGenre">${esc(st.genre || "Genre")}</button>
       ${B.q("anime") ? "" : `<button class="chip ${st.anime !== "all" ? "on" : ""}" id="gAnime"></button>`}
-      ${doorKey === "shows" ? `<button class="chip" id="gWatched"></button>` : ""}`}
+      <button class="chip" id="gWatched"></button>`}
       ${voicesOn ? `<span class="gvoices" id="gVoices"><span class="dim">Voices</span>${[["all", "All"], ["dub", "Dubbed"], ["sub", "Sub only"]].map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join("")}</span>` : ""}
       <input class="search-in" id="gText" placeholder="Search ${place === "Anime" ? "anime" : esc(door.name.toLowerCase())}" value="${esc(st.text)}">
       ${B.phoneLayout() ? "" : tally}
@@ -780,11 +780,14 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   B.wireTop();
   // Easier to use e4 (Ben 2026-12-26): every pick opens its choices and keeps its name
   const labels = { all: "Shown", only: "Only anime", hide: "Hidden" };
-  const wlabels = { all: "Everything", notstarted: "Not started", watching: "Part way through", finished: "Finished" };
+  // 23: movies have the pick too, in their own words
+  const wlabels = doorKey === "movies"
+    ? { all: "Everything", notstarted: "Not seen yet", watching: "Part way through", finished: "Seen" }
+    : { all: "Everything", notstarted: "Not started", watching: "Part way through", finished: "Finished" };
   const paintChips = () => {
     $("#gSort").textContent = "Sort: " + SORTS[doorKey].find((s) => s[0] === st.sort)[1];
     if ($("#gAnime")) { $("#gAnime").textContent = "Anime: " + labels[st.anime]; $("#gAnime").classList.toggle("on", st.anime !== "all"); }
-    if ($("#gWatched")) { $("#gWatched").textContent = "Watching: " + wlabels[st.watched]; $("#gWatched").classList.toggle("on", st.watched !== "all"); }
+    if ($("#gWatched")) { $("#gWatched").textContent = (doorKey === "movies" ? "Watched: " : "Watching: ") + wlabels[st.watched]; $("#gWatched").classList.toggle("on", st.watched !== "all"); }
     if ($("#gGenre")) { $("#gGenre").textContent = st.genre || "Genre"; $("#gGenre").classList.toggle("on", !!st.genre); }
     document.querySelectorAll("#gVoices [data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === st.voices));
   };
@@ -842,8 +845,25 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       return d.toLocaleDateString([], { month: "long", year: "numeric" });
     }
     if (st.sort === "score") return it.CommunityRating ? `${Math.floor(it.CommunityRating)} and up` : "No score";
+    if (st.sort === "length") {
+      const m = B.minutes(it.RunTimeTicks);
+      return !m ? "Length unknown" : m < 90 ? "Under 90 minutes" : m <= 120 ? "90 minutes to 2 hours" : "Over 2 hours";
+    }
     return "";
   };
+  // Easier to use 22 (Ben 2026-12-26): every order has places to jump to down the right edge, not only A to Z. Older
+  // months fold into their year, so the list stays short (the same names as the app's GridJumps.kt).
+  const year = new Date(now).getFullYear();
+  const jumpName = (h) => {
+    if (st.sort === "score") return /^\d/.test(h) ? h.split(" ")[0] + "+" : "?";
+    if (st.sort === "length") return { "Under 90 minutes": "Short", "90 minutes to 2 hours": "2h", "Over 2 hours": "Long" }[h] || "?";
+    if (h === "Year unknown") return "?";
+    if (h === "This week") return "New";
+    if (h === "Earlier this month") return new Date(now).toLocaleDateString([], { month: "short" });
+    const month = h.match(/^(.+) (\d{4})$/);
+    return month ? (+month[2] === year ? month[1].slice(0, 3) : month[2]) : h;
+  };
+  let jumps = [];
   let shown = [], drawn = 0;
   const draw = () => {
     const text = st.text.trim().toLowerCase();
@@ -855,6 +875,8 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       (st.watched === "all" || (() => {
         const ud = it.UserData || {};
         if (st.watched === "finished") return ud.Played;
+        // (a movie you stopped part way through isn't seen yet either)
+        if (doorKey === "movies") return !ud.Played && (st.watched === "notstarted" || ud.PlaybackPositionTicks > 0);
         if (st.watched === "notstarted") return !ud.Played && (ud.UnplayedItemCount == null || ud.UnplayedItemCount === it.RecursiveItemCount || !ud.PlayedPercentage) && !ud.LastPlayedDate;
         return !ud.Played && !!ud.LastPlayedDate;
       })())
@@ -878,9 +900,36 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
     if ($("#gCount")) $("#gCount").textContent = shown.length ? `${shown.length} ${shown.length === 1 ? noun.replace(/s$/, "") : noun}${hidden ? ` · ${hidden} hidden` : seen ? ` · ${seen} watched` : ""}` : "";
     $("#gReset").classList.toggle("hidden", !filtered);
     more();
+    jumps = [];
+    let was = null;
+    shown.forEach((it) => {
+      const h = heading(it);
+      if (h === was) return;
+      was = h;
+      const name = jumpName(h), last = jumps[jumps.length - 1];
+      if (last && last.name === name) last.heads.push(h); else jumps.push({ name, heads: [h] });
+    });
     const L = $("#letters");
-    L.classList.toggle("hidden", st.sort !== "az");
-    if (st.sort === "az") L.innerHTML = [..."#ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => `<button data-l="${c}">${c}</button>`).join("");
+    L.classList.toggle("hidden", jumps.length < 2);
+    // A phone has room for so many: the rest are left out, but a finger sliding down still reaches them
+    const every = B.phoneLayout() ? Math.ceil(jumps.length / Math.max(2, Math.floor((innerHeight - 365) / 16))) : 1;
+    L.innerHTML = jumps.map((j, i) => `<button data-j="${i}"${i % every ? " hidden" : ""}>${esc(j.name)}</button>`).join("");
+    L.dataset.every = every;
+    mark();
+  };
+  const under = () => { const bar = $(".gridbar"); return bar ? bar.offsetHeight + (parseFloat(getComputedStyle(bar).top) || 0) : 0; };
+  // The place you're in is aqua
+  const mark = () => {
+    const L = $("#letters"); if (!L || jumps.length < 2) return;
+    const line = under() + 24;
+    let h = jumps[0].heads[0];
+    for (const el of document.querySelectorAll("#gBody .grid-head")) { if (el.getBoundingClientRect().top > line) break; h = el.dataset.h; }
+    const every = +L.dataset.every || 1, at = jumps.findIndex((j) => j.heads.includes(h)), on = at - (at % every);
+    L.querySelectorAll("button").forEach((b) => {
+      const here = +b.dataset.j === on;
+      if (here && !b.classList.contains("on") && L.scrollHeight > L.clientHeight) L.scrollTop = b.offsetTop - L.clientHeight / 2;
+      b.classList.toggle("on", here);
+    });
   };
   const more = () => {
     const body = $("#gBody"); if (!body) return;
@@ -897,7 +946,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
     body.insertAdjacentHTML("beforeend", html);
     drawn += next.length;
   };
-  const onScroll = () => { if (window.innerHeight + window.scrollY > document.body.scrollHeight - 900) more(); };
+  const onScroll = () => { if (window.innerHeight + window.scrollY > document.body.scrollHeight - 900) more(); mark(); };
   window.addEventListener("scroll", onScroll);
   B.onLeave(() => window.removeEventListener("scroll", onScroll));
   // Slim line: what the poster you point at is
@@ -917,12 +966,31 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   };
   B.page().addEventListener("mouseover", onPoint);
   B.onLeave(() => B.page().removeEventListener("mouseover", onPoint));
-  $("#letters").onclick = (e) => {
-    const b = e.target.closest("[data-l]"); if (!b) return;
-    while (!$(`.grid-head[data-h="${b.dataset.l}"]`) && drawn < shown.length) more();
-    const h = $(`.grid-head[data-h="${b.dataset.l}"]`);
-    if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - 150, behavior: "smooth" });
+  const jump = (i, smooth) => {
+    const j = jumps[i]; if (!j) return;
+    const find = () => [...document.querySelectorAll("#gBody .grid-head")].find((el) => el.dataset.h === j.heads[0]);
+    while (!find() && drawn < shown.length) more();
+    const h = find();
+    if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - under() - 8, behavior: smooth ? "smooth" : "instant" });
   };
+  const L = $("#letters");
+  let slid = false;
+  L.onclick = (e) => { const b = e.target.closest("[data-j]"); if (b && !slid) jump(+b.dataset.j, true); slid = false; };
+  // A finger can slide down the edge: the grid follows, with the place's name big beside it
+  let at = -1;
+  const slide = (e) => {
+    const box = L.getBoundingClientRect();
+    const i = Math.max(0, Math.min(jumps.length - 1, Math.floor(((e.clientY - box.top) / box.height) * jumps.length)));
+    let big = $("#jumpBig");
+    if (!big) { big = document.createElement("div"); big.id = "jumpBig"; big.className = "jumpbig"; B.page().appendChild(big); }
+    big.style.top = Math.max(box.top, Math.min(box.bottom, e.clientY)) + "px";
+    if (i === at) return;
+    at = i; big.textContent = jumps[i].name; jump(i, false);
+  };
+  const letGo = () => { at = -1; const big = $("#jumpBig"); if (big) big.remove(); };
+  L.onpointerdown = (e) => { if (e.pointerType === "mouse" || !jumps.length) return; slid = true; L.setPointerCapture(e.pointerId); slide(e); };
+  L.onpointermove = (e) => { if (at >= 0) slide(e); };
+  L.onpointerup = L.onpointercancel = letGo;
   $("#gSort").onclick = (e) => B.dropdown(e.currentTarget, SORTS[doorKey].map(([v, l]) => ({ value: v, label: l })), st.sort, (v) => { st.sort = v; remember(); paintChips(); draw(); });
   if ($("#gGenre")) $("#gGenre").onclick = (e) => B.dropdown(e.currentTarget, [{ value: "", label: "Every genre" }, ...genres.map((g) => ({ value: g, label: g }))], st.genre, (v) => { st.genre = v; paintChips(); draw(); });
   const choices = (o) => Object.entries(o).map(([value, label]) => ({ value, label }));
@@ -1016,12 +1084,19 @@ B.peopleRow = (it) => {
   if (!cast.length) return "";
   return `<section class="rowx people-row"><h3>Cast and crew</h3><div class="strip">${cast.map((p) => `<a class="person-c" href="#/person/${p.Id}"><span class="pic" style="${p.PrimaryImageTag ? `background-image:url('${B.img(p.Id, "Primary", { h: 240, tag: p.PrimaryImageTag })}')` : ""}">${p.PrimaryImageTag ? "" : esc(B.initials(p.Name))}</span>${esc(p.Name)}<small>${esc(p.Role || "")}</small></a>`).join("")}</div></section>`;
 };
+// Easier to use 24 (Ben 2026-12-26): genres, the studio or network, and the director or creator can be pressed. Each
+// opens everything on Glowfin with it (not in Kids)
 B.facts = async (it) => {
   const f = [];
   const show = it.Type === "Series";
-  if (it.Studios && it.Studios.length) f.push([show ? "Network" : "Studio", it.Studios.map((s) => s.Name).slice(0, 2).join(", ")]);
+  const door = show ? "shows" : "movies", easy = !!(B.me && B.me.kids);
+  const linked = (list) => easy ? "" : list.map(([name, href]) => `<a class="fact-go" href="${esc(href)}">${esc(name)}</a>`).join(" ");
+  const makers = (it.People || []).filter((p) => p.Type === (show ? "Creator" : "Director") && p.Id && p.Name).slice(0, 2);
+  if (makers.length && !easy) f.push([show ? "Created by" : "Director", "", linked(makers.map((p) => [p.Name, `#/person/${p.Id}`]))]);
+  const studios = (it.Studios || []).map((s) => s.Name).filter(Boolean).slice(0, 2);
+  if (studios.length) f.push([show ? "Network" : "Studio", studios.join(", "), linked(studios.map((s) => [s, `#/grid/${door}?studio=${enc(s)}&title=${enc(s)}`]))]);
   if (it.PremiereDate) f.push([show ? "First aired" : "Released", B.day(it.PremiereDate)]);
-  if (it.Genres && it.Genres.length) f.push(["Genres", it.Genres.join(", ")]);
+  if (it.Genres && it.Genres.length) f.push(["Genres", it.Genres.join(", "), linked(it.Genres.map((g) => [g, `#/grid/${door}?genre=${enc(g)}&title=${enc(g + " " + door)}`]))]);
   if (it.ProductionLocations && it.ProductionLocations.length) f.push(["Country", it.ProductionLocations[0]]);
   const ms = (it.MediaSources || [])[0];
   if (ms && B.me.admin) {
@@ -1031,7 +1106,7 @@ B.facts = async (it) => {
     if (v) f.push(["Video", [v.Width && v.Height ? `${v.Width}×${v.Height}` : "", (v.Codec || "").toUpperCase(), v.VideoRangeType && v.VideoRangeType !== "SDR" ? v.VideoRangeType : ""].filter(Boolean).join(" · ")]);
   }
   if (!f.length) return "";
-  return `<section class="rowx"><h3>Details</h3><div class="facts">${f.map(([k, v]) => `<div${k === "File" ? ` class="fact-file"` : ""}><b>${esc(k)}</b>${esc(v)}</div>`).join("")}</div></section>`;
+  return `<section class="rowx"><h3>Details</h3><div class="facts">${f.map(([k, v, links]) => `<div${k === "File" ? ` class="fact-file"` : ""}><b>${esc(k)}</b>${links || esc(v)}</div>`).join("")}</div></section>`;
 };
 B.audioLine = (it) => {
   const ms = (it.MediaSources || [])[0];
@@ -1098,7 +1173,7 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
     open: "More like this",
     story: it.Overview,
     scores: B.tpStrip(scores),
-    strip: B.tpStrip([audio ? [audio] : null, directors.length ? ["Director", directors.join(", "), true] : null]),
+    strip: B.tpStrip([audio ? [audio] : null, directors.length && B.me.kids ? ["Director", directors.join(", "), true] : null]),
     tabs: [
       { name: "Watch order", id: "tpWatch", html: "" },
       { name: "Cast", id: "tpCast", html: B.peopleRow(it), under: "tpOverview" },
@@ -1243,7 +1318,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const timeLeft = resuming && target.RunTimeTicks ? `${B.len(B.minutes(Math.max(0, target.RunTimeTicks - target.UserData.PlaybackPositionTicks)))} left` : "";
   const bits = [it.ProductionYear ? (it.Status === "Ended" && it.EndDate ? `${it.ProductionYear}–${new Date(it.EndDate).getFullYear()}` : it.ProductionYear) : "", seasons.filter((s) => s.IndexNumber > 0).length ? B.many(seasons.filter((s) => s.IndexNumber > 0).length, "season") : "", it.OfficialRating ? `<span class="rate">${esc(it.OfficialRating)}</span>` : "", it.Status === "Ended" ? "Ended" : it.AirDays && it.AirDays.length ? `New episodes on ${it.AirDays[0]}s` : ""].filter(Boolean);
   const creators = (it.People || []).filter((p) => p.Type === "Creator").map((p) => p.Name).slice(0, 2);
-  const maker = creators.length ? ["Created by", creators.join(", "), true] : it.Studios && it.Studios.length ? ["Network", it.Studios[0].Name, true] : null;
+  const maker = creators.length ? (B.me.kids ? ["Created by", creators.join(", "), true] : null) : it.Studios && it.Studios.length ? ["Network", it.Studios[0].Name, true] : null;
   const hasTrailer = !!(it.LocalTrailerCount || (it.RemoteTrailers || []).length);
   const scores = B.me.kids ? [] : [it.CommunityRating ? ["IMDb", (+it.CommunityRating).toFixed(1)] : null, it.CriticRating ? ["Rotten Tomatoes", Math.round(it.CriticRating) + "%"] : null];
   const plainBits = bits.filter((x) => !String(x).startsWith("<"));

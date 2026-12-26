@@ -77,7 +77,10 @@ import com.github.damontecres.wholphin.ui.main.LightHome
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
+import com.github.damontecres.wholphin.ui.nav.ReturnSpot
+import com.github.damontecres.wholphin.ui.nav.TitleTrail
 import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
+import com.github.damontecres.wholphin.ui.nav.rememberTapAgainList
 import com.github.damontecres.wholphin.ui.nav.rowSpot
 import com.github.damontecres.wholphin.ui.nav.sectionArt
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -713,6 +716,11 @@ internal fun DoorRow(
     wideWidth: Dp = WIDE_CARD_WIDTH,
 ) {
     val isTv = rememberIsTv()
+    // Easier to use 25 (Ben 2026-12-26): the title's own page knows this row, for its Next and Previous
+    val open: (BaseItem) -> Unit = { item ->
+        if (isTv) TitleTrail.from(row.items, item)
+        onClick(item)
+    }
     val wideHeight = if (wideWidth == WIDE_CARD_WIDTH) WIDE_CARD_HEIGHT else wideWidth * WIDE_RATIO
     val listState =
         rememberLazyListState(
@@ -722,6 +730,10 @@ internal fun DoorRow(
         )
     LaunchedEffect(scrollKey) {
         if (scrollKey > 0) listState.scrollToItem(focusIndex.coerceIn(0, (row.items.size - 1).coerceAtLeast(0)))
+    }
+    // Back after Next: the title you stopped at may be further along than the row shows
+    LaunchedEffect(Unit) {
+        if (isTv) ReturnSpot.movedTo(row.items.map { it.id.toString() })?.let { listState.scrollToItem(it) }
     }
     // Full check 2D (Ben 2026-12-21): what you just watched moves to the front of Keep watching, but the row stayed
     // scrolled where it was, so the card you're on sat half under the side menu. When a row's order changes, it slides
@@ -858,7 +870,7 @@ internal fun DoorRow(
                         item = item,
                         onClick = {
                             holidayPick(row, item)
-                            onClick(item)
+                            open(item)
                         },
                         onFocus = {
                             holidayChain(row, item)
@@ -879,7 +891,7 @@ internal fun DoorRow(
                         showName = showName,
                         onClick = {
                             HolidayQueue.clear()
-                            onClick(item)
+                            open(item)
                         },
                         onFocus = {
                             lastLit = item.id.toString()
@@ -907,7 +919,7 @@ internal fun DoorRow(
                             showName = showName,
                             onClick = {
                                 holidayPick(row, item)
-                                onClick(item)
+                                open(item)
                             },
                             onFocus = {
                                 holidayChain(row, item)
@@ -986,7 +998,7 @@ internal fun PhoneDoor(
 ) {
     // Ben: open at the very top. The picked card and rows load in one by one; until you touch the
     // page, go back to the top whenever something new arrives above what's showing.
-    val columnState = rememberLazyListState()
+    val columnState = rememberTapAgainList()
     var touched by remember { mutableStateOf(false) }
     val topKey = state.rows.firstOrNull()?.key
     LaunchedEffect(topKey) {

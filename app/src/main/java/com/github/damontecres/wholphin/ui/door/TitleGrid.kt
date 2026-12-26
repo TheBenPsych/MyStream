@@ -9,16 +9,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -31,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,8 +47,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
@@ -60,6 +59,8 @@ import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
 import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
+import com.github.damontecres.wholphin.ui.nav.TapAgainTop
+import com.github.damontecres.wholphin.ui.nav.TitleTrail
 import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixFont
@@ -102,7 +103,7 @@ enum class AnimeFilter(
     HIDE("Hidden"),
 }
 
-/** The Shows Watching pick, a list too */
+/** The Watching pick (Watched on movies), a list too */
 enum class WatchingFilter(
     val label: String,
 ) {
@@ -110,7 +111,25 @@ enum class WatchingFilter(
     NOT_STARTED("Not started"),
     WATCHING("Part way through"),
     FINISHED("Finished"),
+    ;
+
+    /** Movies say it their own way (Easier to use 23) */
+    fun words(movies: Boolean): String =
+        when {
+            !movies -> label
+            this == NOT_STARTED -> "Not seen yet"
+            this == FINISHED -> "Seen"
+            else -> label
+        }
 }
+
+/** The genres these titles have, A to Z */
+internal fun gridGenres(items: List<BaseItem>): List<String> =
+    items
+        .flatMap { it.data.genres.orEmpty() }
+        .filter { it.isNotBlank() }
+        .distinct()
+        .sorted()
 
 private sealed interface GridEntry {
     data class Heading(
@@ -125,7 +144,7 @@ private sealed interface GridEntry {
 /**
  * Benflix redesign: the combined title grid used by All movies, All shows, See all and My List.
  * Calm M3 (Ben 2026-12-02): one quiet line of words on top (Search, sort, Anime, Watching) with the count on the
- * right; the grid has plain headings that follow the sort, and A to Z letters down the right edge. The picks are
+ * right; the grid has plain headings that follow the sort, and places to jump to down the right edge. The picks are
  * remembered per person.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -179,6 +198,10 @@ fun TitleGrid(
         )
     }
     val subDub = if (voices) com.github.damontecres.wholphin.services.AnimeSubDub.items else emptyMap()
+    // Easier to use 23 (Ben 2026-12-26): one genre at a time, on top of the other picks (it goes when you leave the page)
+    var genre by rememberSaveable(rememberKey) { mutableStateOf("") }
+    val genres = remember(items) { if (boxSetLine) emptyList() else gridGenres(items) }
+    var pickGenre by remember { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var pickSort by remember { mutableStateOf(false) }
     var pickAnime by remember { mutableStateOf(false) }
@@ -186,7 +209,7 @@ fun TitleGrid(
     val save = { key: String, value: String -> prefs.edit { putString("$rememberKey-$key", value) } }
 
     val shown =
-        remember(items, animeIds, sort, anime, watching, search, voicesPick, subDub) {
+        remember(items, animeIds, sort, anime, watching, search, voicesPick, subDub, genre) {
             items
                 .asSequence()
                 .filter {
@@ -203,11 +226,16 @@ fun TitleGrid(
                         AnimeFilter.ONLY -> it.id in animeIds
                         AnimeFilter.HIDE -> it.id !in animeIds
                     }
-                }.filter {
+                }.filter { genre.isEmpty() || genre in it.data.genres.orEmpty() }
+                .filter {
                     when (watching) {
                         WatchingFilter.ALL -> true
-                        WatchingFilter.NOT_STARTED -> it.data.userData?.played != true && !it.started()
+
+                        // (a movie you stopped part way through isn't seen yet either)
+                        WatchingFilter.NOT_STARTED -> it.data.userData?.played != true && (movies || !it.started())
+
                         WatchingFilter.WATCHING -> it.data.userData?.played != true && it.started()
+
                         WatchingFilter.FINISHED -> it.data.userData?.played == true
                     }
                 }.filter { search.isBlank() || it.name?.contains(search.trim(), ignoreCase = true) == true }
@@ -215,22 +243,43 @@ fun TitleGrid(
                 .sortedFor(sort)
         }
     val entries = remember(shown, sort) { withHeadings(shown, sort) }
-    val letters =
+    // Easier to use 22 (Ben 2026-12-26): every order has places to jump to, not only A to Z
+    val jumps =
         remember(entries, sort) {
-            if (sort != TitleSort.A_TO_Z) {
-                emptyList()
-            } else {
-                entries.mapIndexedNotNull { index, entry -> (entry as? GridEntry.Heading)?.let { it.text to index } }
-            }
+            gridJumps(
+                entries.mapIndexedNotNull { index, entry -> (entry as? GridEntry.Heading)?.let { it.text to index } },
+                sort,
+                LocalDate.now(),
+            )
         }
 
     val isTv = rememberIsTv()
     // The next screen of posters is built ahead of time, so scrolling down a big grid shows pictures right away
     val gridState = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = .5f))
     val scope = rememberCoroutineScope()
+    TapAgainTop(gridState)
     val first = remember { FocusRequester() }
+    // 22: where the remote is in the grid, the cover a jump goes to, and the place a finger slides over
+    var litAt by remember { mutableIntStateOf(0) }
+    var jumpTo by remember { mutableIntStateOf(-1) }
+    val jumpFocus = remember { FocusRequester() }
+    var sliding by remember { mutableStateOf<Pair<String, Float>?>(null) }
     // Back from a title: the remote goes back to the poster that was opened, not to the top of the grid
-    LaunchedEffect(Unit) { if (isTv && items.isNotEmpty() && !ReturnSpot.settle()) first.tryRequestFocus() }
+    LaunchedEffect(Unit) {
+        if (!isTv || items.isEmpty()) return@LaunchedEffect
+        // (after Next on a title page, the title you stopped at may be further down than the grid shows)
+        ReturnSpot
+            .movedTo(
+                entries.map {
+                    (it as? GridEntry.Title)
+                        ?.item
+                        ?.id
+                        ?.toString()
+                        .orEmpty()
+                },
+            )?.let { gridState.scrollToItem((it - ROW_BEFORE).coerceAtLeast(0)) }
+        if (!ReturnSpot.settle()) first.tryRequestFocus()
+    }
 
     // D1: the Voices words; on TV they sit in the tool line, on phones on their own line under it
     val voicesWords: @Composable () -> Unit = {
@@ -274,11 +323,19 @@ fun TitleGrid(
         // Calm M3: the chips become one quiet line of words (Search, sort, Anime, Watching), only the one the remote is
         // on turns into a white pill; the count sits small and grey on the right
         // Easier to use e4: every filter opens its choices, keeps its name, and a filtered page says how many it hides
-        val filtered = anime != AnimeFilter.ALL || watching != WatchingFilter.ALL || (voices && voicesPick != VoicesFilter.ALL)
+        val filtered =
+            genre.isNotEmpty() || anime != AnimeFilter.ALL || watching != WatchingFilter.ALL || (voices && voicesPick != VoicesFilter.ALL)
         val hidden = if (filtered && search.isBlank()) items.size - count else 0
         val tools: @Composable () -> Unit = {
             SearchWord(value = search, onValueChange = { search = it })
             ToolWord(label = "Sort: ${sort.label} \u25BE", onClick = { pickSort = true })
+            if (genres.size > 1 || genre.isNotEmpty()) {
+                ToolWord(
+                    label = if (genre.isEmpty()) "Genre \u25BE" else "Genre: $genre \u25BE",
+                    on = genre.isNotEmpty(),
+                    onClick = { pickGenre = true },
+                )
+            }
             if (voices && isTv) voicesWords()
             if (animeIds.isNotEmpty()) {
                 ToolWord(
@@ -287,9 +344,9 @@ fun TitleGrid(
                     onClick = { pickAnime = true },
                 )
             }
-            if (!movies) {
+            if (!boxSetLine) {
                 ToolWord(
-                    label = "Watching: ${watching.label} \u25BE",
+                    label = "${if (movies) "Watched" else "Watching"}: ${watching.words(movies)} \u25BE",
                     on = watching != WatchingFilter.ALL,
                     onClick = { pickWatching = true },
                 )
@@ -316,6 +373,7 @@ fun TitleGrid(
                     label = "Show everything",
                     on = true,
                     onClick = {
+                        genre = ""
                         anime = AnimeFilter.ALL
                         watching = WatchingFilter.ALL
                         voicesPick = VoicesFilter.ALL
@@ -337,9 +395,15 @@ fun TitleGrid(
         val line = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp)
         if (isTv) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = line) {
-                tools()
-                showEverything()
-                Spacer(Modifier.weight(1f))
+                // (with every pick in use the words are wider than the page, so they slide and the count stays put)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                ) {
+                    tools()
+                    showEverything()
+                }
                 countWords()
             }
         } else {
@@ -380,85 +444,159 @@ fun TitleGrid(
             )
             return@Column
         }
-        Row(Modifier.fillMaxSize()) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                val columns =
-                    when {
-                        // The For you rows' card size: 120dp on TVs, about 3.5 across on phones
-                        bigCards && isTv -> ((maxWidth + 12.dp) / (BIG_CARD + 12.dp)).toInt().coerceIn(4, 8)
+        Box(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                    val columns =
+                        when {
+                            // The For you rows' card size: 120dp on TVs, about 3.5 across on phones
+                            bigCards && isTv -> ((maxWidth + 12.dp) / (BIG_CARD + 12.dp)).toInt().coerceIn(4, 8)
 
-                        bigCards -> ((maxWidth / 128.dp).toInt()).coerceIn(2, 6)
+                            bigCards -> ((maxWidth / 128.dp).toInt()).coerceIn(2, 6)
 
-                        isTv -> 8
+                            isTv -> 8
 
-                        else -> ((maxWidth / 110.dp).toInt()).coerceIn(3, 8)
-                    }
-                val width = (maxWidth - 12.dp * (columns - 1) - 8.dp) / columns
-                val firstTitle = remember(entries) { entries.indexOfFirst { it is GridEntry.Title } }
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Fixed(columns),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp, end = 8.dp, start = 4.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    // Speed check (Ben 2026-11-28): one list of entries instead of one entry per poster, so a library
-                    // of thousands isn't registered title by title every time the sort or the search box changes
-                    items(
-                        count = entries.size,
-                        key = { index ->
+                            else -> ((maxWidth / 110.dp).toInt()).coerceIn(3, 8)
+                        }
+                    val width = (maxWidth - 12.dp * (columns - 1) - 8.dp) / columns
+                    val firstTitle = remember(entries) { entries.indexOfFirst { it is GridEntry.Title } }
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Fixed(columns),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp, end = 8.dp, start = 4.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        // Speed check (Ben 2026-11-28): one list of entries instead of one entry per poster, so a library
+                        // of thousands isn't registered title by title every time the sort or the search box changes
+                        items(
+                            count = entries.size,
+                            key = { index ->
+                                when (val entry = entries[index]) {
+                                    is GridEntry.Heading -> "h-${entry.text}-$index"
+                                    is GridEntry.Title -> entry.item.id.toString()
+                                }
+                            },
+                            span = { index -> if (entries[index] is GridEntry.Heading) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                            contentType = { index -> if (entries[index] is GridEntry.Heading) "heading" else "title" },
+                        ) { index ->
                             when (val entry = entries[index]) {
-                                is GridEntry.Heading -> "h-${entry.text}-$index"
-                                is GridEntry.Title -> entry.item.id.toString()
-                            }
-                        },
-                        span = { index -> if (entries[index] is GridEntry.Heading) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-                        contentType = { index -> if (entries[index] is GridEntry.Heading) "heading" else "title" },
-                    ) { index ->
-                        when (val entry = entries[index]) {
-                            is GridEntry.Heading -> {
-                                // Calm M3: headings ("This week", "A", "1990s") are plain white words
-                                Text(
-                                    text = entry.text,
-                                    color = BenflixColors.Text,
-                                    fontSize = BenflixType.lead,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
-                            }
-
-                            is GridEntry.Title -> {
-                                Box(contentAlignment = Alignment.TopCenter) {
-                                    DoorPoster(
-                                        item = entry.item,
-                                        width = width,
-                                        showName = !isTv,
-                                        onClick = { onClick(entry.item) },
-                                        stripes = isTv,
-                                        onFocus = if (boxSetLine || isTv) ({ lit = entry.item }) else null,
-                                        modifier = if (index == firstTitle) Modifier.focusRequester(first) else Modifier,
+                                is GridEntry.Heading -> {
+                                    // Calm M3: headings ("This week", "A", "1990s") are plain white words
+                                    Text(
+                                        text = entry.text,
+                                        color = BenflixColors.Text,
+                                        fontSize = BenflixType.lead,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(top = 8.dp),
                                     )
+                                }
+
+                                is GridEntry.Title -> {
+                                    Box(contentAlignment = Alignment.TopCenter) {
+                                        DoorPoster(
+                                            item = entry.item,
+                                            width = width,
+                                            showName = !isTv,
+                                            onClick = {
+                                                if (isTv) TitleTrail.from(shown, entry.item)
+                                                onClick(entry.item)
+                                            },
+                                            stripes = isTv,
+                                            onFocus =
+                                                if (boxSetLine || isTv) {
+                                                    {
+                                                        lit = entry.item
+                                                        litAt = index
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                            modifier =
+                                                Modifier
+                                                    .then(if (index == firstTitle) Modifier.focusRequester(first) else Modifier)
+                                                    .then(if (index == jumpTo) Modifier.focusRequester(jumpFocus) else Modifier),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            if (letters.size > 1) {
-                // Calm M3: A to Z letters sit down the right edge in grey
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-                    modifier = Modifier.width(LETTERS_WIDTH).fillMaxHeight(),
-                ) {
-                    items(letters, key = { it.first }) { (letter, index) ->
-                        LetterWord(letter = letter, onClick = { scope.launch { gridState.scrollToItem(index) } })
+                if (jumps.size > 1) {
+                    // Easier to use 22 (Ben 2026-12-26): places to jump to down the right edge, in every order
+                    val edge = Modifier.width(jumpsWidth(jumps, isTv))
+                    if (isTv) {
+                        JumpList(
+                            jumps = jumps,
+                            at = { litAt },
+                            onJump = { jump ->
+                                scope.launch {
+                                    gridState.scrollToItem(jump.index)
+                                    // (the cover right after that place's heading)
+                                    jumpTo = jump.index + 1
+                                    delay(FIRST_COVER_MS)
+                                    jumpFocus.tryRequestFocus()
+                                }
+                            },
+                            modifier = edge.fillMaxHeight(),
+                        )
+                    } else {
+                        JumpSlide(
+                            jumps = jumps,
+                            at = { gridState.firstVisibleItemIndex },
+                            onSlide = { jump, y ->
+                                sliding = jump?.let { it.label to y }
+                                if (jump != null) scope.launch { gridState.scrollToItem(jump.index) }
+                            },
+                            modifier = edge,
+                        )
                     }
                 }
             }
+            // The place the finger is on, big, beside it (the finger covers the small one)
+            sliding?.let { (label, y) ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset {
+                                IntOffset(
+                                    -(jumpsWidth(jumps, false) + 12.dp).roundToPx(),
+                                    (y - 28.dp.toPx()).toInt().coerceAtLeast(0),
+                                )
+                            }.background(BenflixColors.FocusFill, BenflixShapes.Pill)
+                            .widthIn(min = 64.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = label,
+                        color = BenflixColors.OnFocusFill,
+                        fontSize = BenflixType.pageTitle,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
+    }
+    if (pickGenre) {
+        BenflixChoiceDialog(
+            title = "Genre",
+            choices =
+                (listOf("") + genres).map { option ->
+                    BenflixChoice(
+                        label = option.ifEmpty { "Every genre" },
+                        selected = option == genre,
+                        onClick = {
+                            genre = option
+                            scope.launch { gridState.scrollToItem(0) }
+                        },
+                    )
+                },
+            onDismissRequest = { pickGenre = false },
+        )
     }
     if (pickSort) {
         BenflixChoiceDialog(
@@ -498,11 +636,11 @@ fun TitleGrid(
     }
     if (pickWatching) {
         BenflixChoiceDialog(
-            title = "Watching",
+            title = if (movies) "Watched" else "Watching",
             choices =
                 WatchingFilter.entries.map { option ->
                     BenflixChoice(
-                        label = option.label,
+                        label = option.words(movies),
                         selected = option == watching,
                         onClick = {
                             watching = option
@@ -632,6 +770,9 @@ private fun headingFor(
             }
         }
     }
+
+/** A cover further down opens with about a row above it */
+private const val ROW_BEFORE = 8
 
 /** The covers need a moment to be drawn before the remote can go onto one */
 private const val FIRST_COVER_MS = 120L
@@ -777,33 +918,6 @@ private fun SearchWord(
     }
 }
 
-/** Calm M3: one letter down the right edge; the remote turns it white */
-@Composable
-private fun LetterWord(
-    letter: String,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = BenflixColors.Soft,
-                focusedContainerColor = BenflixColors.FocusFill,
-                focusedContentColor = BenflixColors.OnFocusFill,
-                pressedContainerColor = BenflixColors.FocusFill,
-                pressedContentColor = BenflixColors.OnFocusFill,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = Modifier.size(LETTERS_WIDTH - 4.dp, 20.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Text(text = letter, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        }
-    }
-}
-
 /**
  * Calm M5 (Ben 2026-12-02): the box set the remote is on, with "3 movies · 2 watched", in one line above the grid.
  * Always the same height, so the grid never moves. No names under the covers.
@@ -881,9 +995,6 @@ internal fun boxSetCount(item: BaseItem): String? {
 }
 
 private const val PREFS = "benflix-grid"
-
-/** Calm M3: the A to Z letters down the right edge */
-private val LETTERS_WIDTH = 26.dp
 
 /** A For you row card's width on TVs */
 private val BIG_CARD = 120.dp

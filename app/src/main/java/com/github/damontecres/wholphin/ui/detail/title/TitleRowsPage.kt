@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -67,6 +68,7 @@ import com.github.damontecres.wholphin.ui.main.LightSize
 import com.github.damontecres.wholphin.ui.main.PICTURE_END
 import com.github.damontecres.wholphin.ui.main.homePictureTall
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
+import com.github.damontecres.wholphin.ui.nav.TitleTrail
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -190,7 +192,13 @@ internal fun WideRowsTitlePage(
     // the main button goes grey then, and the tab's content slides back to its top once you go up again
     var tabsHaveFocus by remember { mutableStateOf(false) }
     var bodyHasFocus by remember { mutableStateOf(false) }
-    val onTop = focusedButton != null || tabsHaveFocus
+    // Easier to use 25 (Ben 2026-12-26): the row this title was opened from, for Previous and Next along the top
+    val depth = remember { TitleTrail.depth() }
+    val trail = remember { if (isTv && !big) TitleTrail.at(depth) else null }
+    val trailSpots = remember { listOf(FocusRequester(), FocusRequester()) }
+    val trailUp = trail?.let { if (it.after != null) trailSpots[1] else trailSpots[0] }
+    var trailHasFocus by remember { mutableStateOf(false) }
+    val onTop = focusedButton != null || tabsHaveFocus || trailHasFocus
     // The tab you're on is kept by name, so a tab that turns up later (Watch order fills in) doesn't move you
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = sections.indexOfFirst { it.name == picked }.takeIf { it >= 0 } ?: 0
@@ -201,7 +209,13 @@ internal fun WideRowsTitlePage(
         if (isTv) {
             delay(60)
             // Back from a title opened from this page: the remote goes back to that card, not to Play
-            if (!ReturnSpot.settle()) firstButton.tryRequestFocus()
+            val landed = TitleTrail.takeLanding()
+            if (landed != 0 && trail != null) {
+                // Next was pressed: this page lands on Next too, so OK keeps going along the row
+                (if (landed < 0 && trail.before != null) trailSpots[0] else trailUp)?.tryRequestFocus()
+            } else if (!ReturnSpot.settle()) {
+                firstButton.tryRequestFocus()
+            }
         }
     }
     // Glass theme (Ben 2026-12-12): no solid background, so the glass colour behind the page shows; the picture draws in
@@ -283,6 +297,18 @@ internal fun WideRowsTitlePage(
                 QualityChips()
             }
         }
+        if (trail != null) {
+            TrailWords(
+                trail = trail,
+                spots = trailSpots,
+                down = firstButton,
+                onStep = { TitleTrail.step(depth, it) },
+                modifier =
+                    Modifier
+                        .padding(start = side - 10.dp, top = 6.dp)
+                        .onFocusChanged { trailHasFocus = it.hasFocus },
+            )
+        }
         // The buttons. Jellyfin feel T1 (Ben 2026-12-16): every small button has its word under it, like Jellyfin's
         // own TV app, so you can read what each one does without moving to it. A small button no longer widens when
         // the remote lands on it, so the row never shifts. (The bigger buttons already show their words inside.)
@@ -320,7 +346,10 @@ internal fun WideRowsTitlePage(
                                 focusedButton = null
                             }
                         },
-                        modifier = if (index == 0) Modifier.focusRequester(firstButton) else Modifier,
+                        modifier =
+                            Modifier
+                                .then(if (index == 0) Modifier.focusRequester(firstButton) else Modifier)
+                                .then(if (trailUp != null) Modifier.focusProperties { up = trailUp } else Modifier),
                     )
                     if (under) {
                         Text(
@@ -440,6 +469,50 @@ internal fun WideRowsTitlePage(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Easier to use 25: "‹ Dracula" and "Next: Sahara ›" along the top of a TV's title page, like the words along the top of
+ * the other pages. Up from the buttons goes there, on Next.
+ */
+@Composable
+private fun TrailWords(
+    trail: TitleTrail.Trail,
+    spots: List<FocusRequester>,
+    down: FocusRequester,
+    onStep: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
+        listOf(trail.before to -1, trail.after to 1).forEachIndexed { index, (item, by) ->
+            if (item == null) return@forEachIndexed
+            val name = item.data.seriesName ?: item.name.orEmpty()
+            Surface(
+                onClick = { onStep(by) },
+                shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
+                colors =
+                    ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = BenflixColors.Soft,
+                        focusedContainerColor = BenflixColors.FocusFill,
+                        focusedContentColor = BenflixColors.OnFocusFill,
+                        pressedContainerColor = BenflixColors.FocusFill,
+                        pressedContentColor = BenflixColors.OnFocusFill,
+                    ),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                modifier = Modifier.focusRequester(spots[index]).focusProperties { this.down = down },
+            ) {
+                Text(
+                    text = if (by < 0) "\u2039  $name" else "Next: $name  \u203A",
+                    fontSize = BenflixType.small,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 260.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
             }
         }
     }

@@ -957,7 +957,14 @@ fun NavDrawer(
                         selected = if (moreOpen) TAB_MORE else phoneTabFor(litAs, tabs),
                         moreDot = updateAlert && !kids,
                         onTab = { tab ->
+                            val sameHome = tab.key == TAB_HOME && destination is Destination.Home
+                            val sameDoor = tab.door != null && destination.isDoorRoot() && destination.door() == tab.door
                             when {
+                                // Easier to use 27 (Ben 2026-12-26): far down the page you're in, the first tap goes to its top
+                                !moreOpen && (sameHome || sameDoor) && TapAgain.toTop() -> {
+                                    Unit
+                                }
+
                                 tab.key == TAB_HOME -> {
                                     moreOpen = false
                                     nav.goToHome()

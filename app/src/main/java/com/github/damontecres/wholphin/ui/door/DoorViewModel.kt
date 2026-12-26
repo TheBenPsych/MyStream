@@ -1360,6 +1360,14 @@ class DoorViewModel
                     kinds.flatMap { data.unfinishedLike(userId, about, it, dislikes) }.here()
                 }
 
+                GENRE_OF -> {
+                    data.allLike(userId, type, genre = key.substringAfter(':'))
+                }
+
+                STUDIO_OF -> {
+                    data.allLike(userId, type, studio = key.substringAfter(':'))
+                }
+
                 MY_LIST -> {
                     if (movies || door == BenflixDoor.SHOWS) {
                         data.myList(userId, type, limit = FULL)
@@ -1453,6 +1461,10 @@ class DoorViewModel
 
             /** Calm M8: a "See all" key for one anime tag's titles ("tag:Mecha") */
             const val TAG_PREFIX = "tag:"
+
+            /** Easier to use 24: a genre or a studio pressed on a title's page ("genre-of:Comedy") */
+            const val GENRE_OF = "genre-of"
+            const val STUDIO_OF = "studio-of"
             const val NEW = "new"
             const val NEW_SHOWS = "newshows"
             const val TOP_10 = "top10"

@@ -43,6 +43,9 @@ object ReturnSpot {
 
     @Volatile private var claimed = false
 
+    /** The card Next or Previous stopped at (see [moved]) */
+    @Volatile private var movedKey: String? = null
+
     /** [page] (at [depth] in the back stack) is about to be covered by [opening] */
     fun leaving(
         page: Destination?,
@@ -63,6 +66,28 @@ object ReturnSpot {
         }
     }
 
+    /**
+     * Easier to use 25: Next was pressed on a title page, so Back to [page] goes on to the card with [key] instead
+     */
+    fun moved(
+        page: Destination,
+        depth: Int,
+        key: String,
+    ) {
+        synchronized(left) { left[depth to page] = key to left[depth to page]?.second }
+        movedKey = key
+    }
+
+    /**
+     * For a row or grid that is showing again after Back: where the card you stopped at sits in [keys], when Next was
+     * used on the way. It may be past the edge of the screen, so the row has to go there first. Null = leave it be.
+     */
+    fun movedTo(keys: List<String>): Int? {
+        val key = movedKey ?: return null
+        if (!wants(key)) return null
+        return keys.indexOf(key).takeIf { it >= 0 }
+    }
+
     /** Back was pressed and [page] (at [depth]) is showing again */
     fun backTo(
         page: Destination?,
@@ -78,6 +103,7 @@ object ReturnSpot {
     /** The back stack was thrown away (Home, the side menu, a new profile) */
     fun forget() {
         wanted = null
+        movedKey = null
         synchronized(left) { left.clear() }
     }
 
@@ -94,7 +120,10 @@ object ReturnSpot {
     }
 
     internal fun claimedBy(key: String) {
-        if (wanted == key) claimed = true
+        if (wanted == key) {
+            claimed = true
+            movedKey = null
+        }
     }
 
     /** True while a card on the page coming back is still expected to take the focus */
