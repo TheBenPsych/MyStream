@@ -446,8 +446,8 @@ def play_party(game, players, drop_at=None, late_join=None):
     # The end screen buttons
     if over:
         root = d.dump()
-        if d.find(root, r"^Back to players$") is not None:
-            d.press(r"^Back to players$", timeout=5)
+        if d.find(root, r"^Change players$") is not None:
+            d.press(r"^Change players$", timeout=5)
             time.sleep(2.5)
             shot("tv-back-to-players")
     stop_all_phones()
@@ -667,6 +667,14 @@ def phone_join_screens():
         ("reveal", {"title": "Answer", "text": "It's Jungle Book!\nAna +950   Robot +720", "status": st, "round": 3}, None, None),
         ("over", {"title": "You win!", "text": "Robot: 4,120\nAna: 3,900\nBen: 1,200", "status": st}, None, None),
     ]
+    # What a party TV also sends: who this phone is, how many have answered and who is playing
+    me = {"name": "Robot", "seat": 2, "picture": 106, "score": 1250, "game": "Quiz night", "asked": 4, "answered": 1}
+    people = [{"name": n, "seat": i, "picture": 100 + i, "score": s} for i, (n, s) in enumerate([("Robot", 4120), ("Ana", 3900), ("Ben", 1200)])]
+    more = {"reveal": {"gained": 720, "place": 2, "behind": "170 points behind Ana"}, "over": {"place": 1, "people": people}}
+    tv.show({**tv.view, **me, "people": people})
+    time.sleep(2)
+    shot("joined-party")
+    screens = [(name, {**view, **me, **more.get(name, {})}, how, expect) for name, view, how, expect in screens]
     w, h = SIZE
     for name, view, how, expect in screens:
         tv.show(view)
