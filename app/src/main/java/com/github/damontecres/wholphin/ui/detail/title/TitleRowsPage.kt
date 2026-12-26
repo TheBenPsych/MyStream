@@ -65,6 +65,7 @@ import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.main.LightPicture
 import com.github.damontecres.wholphin.ui.main.LightSize
 import com.github.damontecres.wholphin.ui.main.PICTURE_END
+import com.github.damontecres.wholphin.ui.main.homePictureTall
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.nav.underRail
@@ -140,12 +141,18 @@ private const val LIGHT_LEAST = .5f
 private val LIGHT_WORDS = 490.dp
 private val LIGHT_GAP = 16.dp
 
+/** Stands for the picture of a title that has none */
+private const val NO_PICTURE = "none"
+
 /**
  * Jellyfin feel E1: how far a tab that pins its first row may slide up into the gap under the tab line, where the
  * top of that tab's content counts as its opening line of words (the season line) and where its first row of
  * pictures can still be, and how far under the tab line the lit row then rests (room for its lift).
  */
 private val CALM_BODY_LIFT = 14.dp
+
+/** The room above any other tab's content, so the white frame and the lift of a lit cover are not cut off at the top */
+private val CALM_BODY_ROOM = 10.dp
 private val PIN_TOP_LINE = 40.dp
 private val PIN_FIRST_ROW = 120.dp
 private val PIN_SPACE = 10.dp
@@ -219,15 +226,17 @@ internal fun WideRowsTitlePage(
         }
         if (light) {
             val images = LocalImageUrlService.current
+            val tall = with(LocalDensity.current) { homePictureTall(w) }
+            val address =
+                when (picture) {
+                    is TitlePicture.Backdrop -> images.getItemImageUrl(picture.item, ImageType.BACKDROP, fillHeight = tall)
+                    is TitlePicture.Wide -> picture.url
+                    is TitlePicture.Cover -> null
+                }
             LightPicture(
-                title = picture,
-                url = { tall ->
-                    when (picture) {
-                        is TitlePicture.Backdrop -> images.getItemImageUrl(picture.item, ImageType.BACKDROP, fillHeight = tall)
-                        is TitlePicture.Wide -> picture.url
-                        is TitlePicture.Cover -> null
-                    }
-                },
+                // (by its address: the title itself changes when you like it or finish it, its picture doesn't)
+                title = address ?: NO_PICTURE,
+                url = { address },
                 place = place,
                 grow = grow,
             )
@@ -324,7 +333,7 @@ internal fun WideRowsTitlePage(
         val focused = focusedButton?.let { buttons.getOrNull(it) }
         val main = buttons.firstOrNull()
         // (Finish F5: Resume carries its own time left and progress now, so the line only repeats neither)
-        val inside = main != null && main.progress != null && main.note != null && main.off == null
+        val inside = main != null && main.progress != null && main.off == null
         val line =
             when {
                 focused != null && focused !== main -> focused.off ?: focused.note
@@ -371,7 +380,7 @@ internal fun WideRowsTitlePage(
             )
             // E1: a tab that pins its first row may slide it up into the gap under the tab line
             val pins = sections.getOrNull(tab)?.let { it.scrolls && it.pinFirstRow } == true
-            val lift = if (pins) CALM_BODY_LIFT else 0.dp
+            val lift = if (pins) CALM_BODY_LIFT else CALM_BODY_ROOM
             Box(
                 Modifier
                     .padding(top = CALM_BODY_TOP - lift)
@@ -416,7 +425,7 @@ internal fun WideRowsTitlePage(
                                 }
                             }
                         } else {
-                            Box(Modifier.fillMaxSize()) { section.content(scope) }
+                            Box(Modifier.fillMaxSize().padding(top = lift)) { section.content(scope) }
                         }
                     }
                 }

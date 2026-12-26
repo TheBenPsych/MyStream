@@ -52,6 +52,7 @@ fun SetPinFlow(
                             if (it == currentPin) onRemovePin.invoke()
                         },
                         onConfirm = null,
+                        pin = currentPin,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
@@ -82,7 +83,7 @@ fun SetPinFlow(
                                 onAddPin.invoke(pendingPin)
                             } else {
                                 com.github.damontecres.wholphin.ui.components.BenflixNotices
-                                    .pill(context.getString(R.string.incorrect))
+                                    .pill("Those two PINs don't match. Start again.")
                                 flowState = PinFlowState.ENTER_PIN
                             }
                         },

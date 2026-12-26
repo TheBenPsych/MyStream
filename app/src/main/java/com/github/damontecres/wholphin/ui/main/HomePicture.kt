@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -56,6 +57,7 @@ import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.theme.TitleColors
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.math.roundToInt
@@ -106,6 +108,12 @@ internal class LightSize(
     val top: Float,
 )
 
+/**
+ * How many pixels tall Home, Movies, Shows and Anime ask for their picture on a page this wide. A title's own page asks
+ * for the same one, so the picture you were just looking at is there at once instead of being fetched again.
+ */
+internal fun Density.homePictureTall(page: Dp): Int = ((HOME_SIZE.tall + PICTURE_MORE) * (1.dp * homeGrow(page)).toPx()).roundToInt()
+
 /** The picture on the lines in the page's top right corner: Home's, and the one on a title's own page */
 @Composable
 internal fun BoxScope.LightPicture(
@@ -128,6 +136,11 @@ internal fun BoxScope.LightPicture(
         // (another episode of the same show has the same picture, so it just stays)
         if (from == null || from != look.url) look = loadLook(context, from, step, place)
         known = true
+        if (from != null && look.picture == null) {
+            // A server that was slow for a moment: one more try while you are still on this title
+            delay(TRY_AGAIN_MS)
+            look = loadLook(context, from, step, place)
+        }
     }
     val ground = look.colors?.ground.takeIf { !GlowfinTheme.glass }
     val me = remember { Any() }
@@ -353,6 +366,9 @@ private val HOME_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 
 
 /** A picture is asked for this much taller than its place, so none of it is stretched */
 private const val PICTURE_MORE = 6f
+
+/** How long after a picture that didn't come it is asked for once more */
+private const val TRY_AGAIN_MS = 3_000L
 internal const val PICTURE_END = 16f
 private const val CORNER = 7f
 

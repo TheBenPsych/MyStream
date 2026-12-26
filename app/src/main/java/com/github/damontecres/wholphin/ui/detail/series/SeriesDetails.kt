@@ -178,7 +178,7 @@ fun SeriesDetails(
                         setEpisodeWatched = { episode, watched -> viewModel.setWatched(episode.id, watched, null) },
                         trailer = { TrailerService.onClick(context, it, viewModel::navigateTo) },
                         setMyList = { viewModel.setFavorite(series.id, it, null) },
-                        rate = { viewModel.setLikes(series.id, it) },
+                        rate = { likes, loved -> viewModel.setLikes(series.id, likes, loved) },
                         markShowWatched = { showWatchConfirmation = true },
                         pickSeason = viewModel::showSeasonEpisodes,
                         openItem = { viewModel.navigateTo(it.destination()) },

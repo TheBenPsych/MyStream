@@ -60,7 +60,7 @@
     return bigOp("play", "play", playLabel(t), left, pct)
       + op("trailer", "trailer", "Trailer", noTrailer ? { off: "No trailer for this one yet" } : null)
       + op("list", ud.IsFavorite ? "check" : "plus", B.listWord(ud.IsFavorite))
-      + op("rate", "thumb", B.rateLabel(t.full)).replace("<button ", '<button id="bRate" ')
+      + op("rate", B.rateIcon(t.full), B.rateLabel(t.full)).replace("<button ", '<button id="bRate" ')
       + pageOps(t);
   };
   const episodes = (t) => {
@@ -76,8 +76,10 @@
         <span class="th">${src ? `<img src="${src}" alt="" loading="lazy" decoding="async">` : ""}${pct ? `<u style="width:${pct}%"></u>` : ""}${ud.Played ? `<b class="seen">${I("check")}</b>` : ""}</span>
         <span class="nm">${esc(no + (e.Name || ""))}</span></${soon ? "span" : "a"}>`;
     }).join("");
-    if (!tiles && !name) return "";
-    return `${t.phone ? "" : `<button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>`}<div class="strip">${name ? `<button type="button" class="opep opseason" data-op="season"${t.seasons.length > 1 ? "" : " disabled"}><b>${esc(name)}</b><small>${t.seasons.length > 1 ? `of ${count}, change` : "the only one"}</small></button>` : ""}${tiles}</div>${t.phone ? "" : `<button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button>`}`;
+    // Easier to use 19 (Ben 2026-12-26): one season = no season tile, the line starts with the episodes
+    const pick = name && t.seasons.length > 1;
+    if (!tiles && !pick) return "";
+    return `${t.phone ? "" : `<button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>`}<div class="strip">${pick ? `<button type="button" class="opep opseason" data-op="season"><b>${esc(name)}</b><small>of ${count}, change</small></button>` : ""}${tiles}</div>${t.phone ? "" : `<button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button>`}`;
   };
 
   const paintButtons = (t) => {
@@ -105,6 +107,7 @@
   // ---------- asking Tower for the rest (the card alone already draws the title at once) ----------
   const load = async (t) => {
     const u = B.uid(), here = () => now === t;
+    B.loadLoved().then(() => here() && paintButtons(t)); // "Loved" is kept apart from Jellyfin's own liked or not
     const full = B.get(`/Users/${u}/Items/${t.id}?Fields=${B.FIELDS},RemoteTrailers,LocalTrailerCount`).then((x) => {
       if (!here() || !x) return;
       t.full = x; t.known = true;

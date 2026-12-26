@@ -339,6 +339,9 @@ fun PhoneMorePage(
     onAnime: (() -> Unit)? = null,
     onRequests: () -> Unit,
     onMyList: () -> Unit,
+    /** Easier to use 17 (Ben 2026-12-26): what's saved on this phone, one tap from here (null = Kids) */
+    onDownloads: (() -> Unit)? = null,
+    downloadsNote: String? = null,
     onSwitchProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -398,6 +401,7 @@ fun PhoneMorePage(
             doors.forEach { door -> MoreLine(door.glowIcon(), door.title, null, { onDoor(door) }) }
         }
         if (showMyList) MoreLine(null, "My List", null, onMyList, benflixIcon = BenflixIcon.PLUS)
+        if (onDownloads != null) MoreLine(null, "Downloads", downloadsNote, onDownloads, benflixIcon = BenflixIcon.DOWNLOAD)
         Spacer(Modifier.height(14.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,

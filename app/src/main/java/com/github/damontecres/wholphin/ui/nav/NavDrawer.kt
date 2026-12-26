@@ -782,6 +782,9 @@ fun NavDrawer(
         LaunchedEffect(destination) { moreOpen = false }
         val morePage: @Composable (Modifier) -> Unit = { pageModifier ->
             val tabDoors = tabs.mapNotNull { it.door }
+            val saved =
+                com.github.damontecres.wholphin.ui.downloads
+                    .rememberSavedCount()
             PhoneMorePage(
                 doors = railDoors.filter { it !in tabDoors },
                 showSearch = !kids,
@@ -832,6 +835,16 @@ fun NavDrawer(
                     moreOpen = false
                     nav.navigateTo(Destination.Favorites)
                 },
+                onDownloads =
+                    if (kids) {
+                        null
+                    } else {
+                        {
+                            moreOpen = false
+                            downloadsOpen = true
+                        }
+                    },
+                downloadsNote = if (saved > 0) "$saved saved" else null,
                 onSwitchProfile = {
                     moreOpen = false
                     onSwitchProfile()

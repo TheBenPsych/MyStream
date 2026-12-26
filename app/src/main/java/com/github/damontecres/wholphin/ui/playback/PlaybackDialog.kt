@@ -56,7 +56,10 @@ enum class PlaybackDialogType {
     /** Benflix: mark where the intro or credits really are, when a skip was wrong */
     FIX_SKIPS,
 
-    /** Benflix: "Report a problem" from the player's Fix a problem list */
+    /** Easier to use 20: every repair in one list, behind "Something wrong?" in Settings */
+    SOMETHING_WRONG,
+
+    /** Benflix: "Something else, tell Ben" from the player's Something wrong? list */
     REPORT,
 
     /** Benflix (Idea Box 29): "This copy is bad" asks before Tower throws the file away and finds a new one */
@@ -101,9 +104,8 @@ data class PlaybackSettings(
  * Centralized UI component for displaying dialogs during playback
  *
  * Redesign 2 (approved pl-family): every list here is the one player side panel ([PlayerPanel]), in
- * words. The gear opens Settings: Subtitles, Audio, Subtitle timing and Quality first, then the "Fix a
- * problem" list (No sound, Subtitles wrong, Skip at the wrong time, Picture stutters, Report a problem),
- * then the rarely used extras.
+ * words. The gear opens Settings: Speed, Picture size, Quality and the rest people change, then "Something
+ * wrong?", which holds every repair (No sound, Skip at the wrong time, Picture stutters, tell Ben).
  *
  * @see com.github.damontecres.wholphin.ui.playback.overlay.PlaybackAction
  */
@@ -196,124 +198,8 @@ fun PlaybackDialog(
         PlaybackDialogType.SETTINGS -> {
             val lines =
                 buildList {
-                    // Clean-up (Ben 2026-11-18): Subtitles, Audio and Subtitle timing have their own buttons now, so they
-                    // are not repeated here
-                    add(
-                        PanelLine.Row(
-                            label = "Quality",
-                            value = qualityWords(settings.maxBitrate),
-                            closes = false,
-                            onClick = { onClickPlaybackDialogType(PlaybackDialogType.BITRATE) },
-                        ),
-                    )
-                    if (settings.canAlsoCount) {
-                        val also =
-                            com.github.damontecres.wholphin.services.AlsoCountsFor.chosen.value
-                        add(
-                            PanelLine.Row(
-                                label = "Also counts for",
-                                value = if (also.isEmpty()) "Just you" else also.joinToString(", ") { it.name },
-                                note = "Someone watching with you on your profile keeps up too",
-                                icon = BenflixIcon.PERSON,
-                                closes = false,
-                                onClick = { onClickPlaybackDialogType(PlaybackDialogType.ALSO_COUNTS) },
-                            ),
-                        )
-                    }
-                    // Full check 3O: this could only be turned on from the Skip button while it showed, and never seen
-                    // or turned off here (the browser has the same two under Settings)
-                    if (settings.alwaysSkipIntro != null && settings.alwaysSkipOutro != null) {
-                        add(PanelLine.Heading("This show"))
-                        listOf(
-                            Triple("Always skip the intro", true, settings.alwaysSkipIntro),
-                            Triple("Always skip the credits", false, settings.alwaysSkipOutro),
-                        ).forEach { (label, intro, on) ->
-                            add(
-                                PanelLine.Row(
-                                    label = label,
-                                    value = if (on) "On" else "Off",
-                                    closes = false,
-                                    onClick = { onPlaybackActionClick(PlaybackAction.AlwaysSkip(intro = intro, on = !on)) },
-                                ),
-                            )
-                        }
-                    }
-                    add(PanelLine.Heading("Fix a problem"))
-                    add(
-                        PanelLine.Row(
-                            label = "No sound",
-                            note = "Glowfin brings the sound back",
-                            icon = BenflixIcon.WARNING,
-                            onClick = { onPlaybackActionClick(PlaybackAction.FixNoSound) },
-                        ),
-                    )
-                    if (settings.canFixSkips) {
-                        add(
-                            PanelLine.Row(
-                                label = "Skip at the wrong time",
-                                note = "Mark where the intro or credits really are",
-                                icon = BenflixIcon.WARNING,
-                                closes = false,
-                                onClick = { onClickPlaybackDialogType(PlaybackDialogType.FIX_SKIPS) },
-                            ),
-                        )
-                    }
-                    add(
-                        PanelLine.Row(
-                            label = "Sound and lips don't match",
-                            note = "Move the picture a little later or sooner",
-                            icon = BenflixIcon.WARNING,
-                            closes = false,
-                            onClick = { onClickPlaybackDialogType(PlaybackDialogType.LIP_SYNC) },
-                        ),
-                    )
-                    add(
-                        PanelLine.Row(
-                            label = "Picture stutters",
-                            note = "Restarts the picture, then tries a lighter one",
-                            icon = BenflixIcon.WARNING,
-                            onClick = { onPlaybackActionClick(PlaybackAction.FixPicture) },
-                        ),
-                    )
-                    if (settings.canSwapCopy) {
-                        add(
-                            PanelLine.Row(
-                                label = "This copy is bad",
-                                note = "Glitches, wrong language, wrong episode or cut off",
-                                icon = BenflixIcon.WARNING,
-                                closes = false,
-                                onClick = { onClickPlaybackDialogType(PlaybackDialogType.BAD_COPY) },
-                            ),
-                        )
-                    }
-                    add(
-                        PanelLine.Row(
-                            label = "Report a problem",
-                            note = "Ben gets a note to fix it",
-                            icon = BenflixIcon.FLAG,
-                            closes = false,
-                            onClick = { onClickPlaybackDialogType(PlaybackDialogType.REPORT) },
-                        ),
-                    )
-                    add(PanelLine.Heading("More"))
-                    add(
-                        PanelLine.Row(
-                            label =
-                                stringResource(
-                                    if (SurroundPassthrough.isOn(context)) {
-                                        R.string.surround_passthrough_on
-                                    } else {
-                                        R.string.surround_passthrough_off
-                                    },
-                                ),
-                            note = stringResource(R.string.surround_passthrough_summary),
-                            onClick = {
-                                SurroundPassthrough.toggle(context)
-                                com.github.damontecres.wholphin.ui.components.BenflixNotices
-                                    .pill(R.string.surround_passthrough_next_video)
-                            },
-                        ),
-                    )
+                    // Easier to use 20 (Ben 2026-12-26): what people really change comes first, and every repair sits
+                    // behind one line at the end. Subtitles, Audio and Subtitle timing have their own buttons.
                     add(
                         PanelLine.Row(
                             label = "Speed",
@@ -341,12 +227,145 @@ fun PlaybackDialog(
                     }
                     add(
                         PanelLine.Row(
-                            label = if (settings.showDebugInfo) "Hide playback info" else "Show playback info",
-                            onClick = { onPlaybackActionClick.invoke(PlaybackAction.ShowDebug) },
+                            label = "Quality",
+                            value = qualityWords(settings.maxBitrate),
+                            closes = false,
+                            onClick = { onClickPlaybackDialogType(PlaybackDialogType.BITRATE) },
+                        ),
+                    )
+                    if (settings.canAlsoCount) {
+                        val also =
+                            com.github.damontecres.wholphin.services.AlsoCountsFor.chosen.value
+                        add(
+                            PanelLine.Row(
+                                label = "Also counts for",
+                                value = if (also.isEmpty()) "Just you" else also.joinToString(", ") { it.name },
+                                note = "Someone watching with you on your profile keeps up too",
+                                icon = BenflixIcon.PERSON,
+                                closes = false,
+                                onClick = { onClickPlaybackDialogType(PlaybackDialogType.ALSO_COUNTS) },
+                            ),
+                        )
+                    }
+                    // Full check 3O: this could only be turned on from the Skip button while it showed, and never seen
+                    // or turned off here (the browser has the same two under Settings)
+                    if (settings.alwaysSkipIntro != null && settings.alwaysSkipOutro != null) {
+                        listOf(
+                            Triple("Always skip the intro", true, settings.alwaysSkipIntro),
+                            Triple("Always skip the credits", false, settings.alwaysSkipOutro),
+                        ).forEach { (label, intro, on) ->
+                            add(
+                                PanelLine.Row(
+                                    label = label,
+                                    value = if (on) "On" else "Off",
+                                    closes = false,
+                                    onClick = { onPlaybackActionClick(PlaybackAction.AlwaysSkip(intro = intro, on = !on)) },
+                                ),
+                            )
+                        }
+                    }
+                    add(
+                        PanelLine.Row(
+                            label = stringResource(R.string.surround_passthrough),
+                            value = if (SurroundPassthrough.isOn(context)) "On" else "Off",
+                            note = stringResource(R.string.surround_passthrough_summary),
+                            onClick = {
+                                SurroundPassthrough.toggle(context)
+                                com.github.damontecres.wholphin.ui.components.BenflixNotices
+                                    .pill(R.string.surround_passthrough_next_video)
+                            },
+                        ),
+                    )
+                    add(
+                        PanelLine.Row(
+                            label = "Something wrong?",
+                            note = "No sound, stutters, a bad copy and more",
+                            icon = BenflixIcon.WARNING,
+                            closes = false,
+                            onClick = { onClickPlaybackDialogType(PlaybackDialogType.SOMETHING_WRONG) },
                         ),
                     )
                 }
             PlayerPanel(title = "Settings", subtitle = settings.title, lines = lines, onDismissRequest = onDismissRequest)
+        }
+
+        PlaybackDialogType.SOMETHING_WRONG -> {
+            // A repair closes the whole panel and gets to work; Back goes to Settings, where this list came from
+            val repair: (PlaybackAction) -> Unit = {
+                onDismissRequest()
+                onPlaybackActionClick(it)
+            }
+            val lines =
+                buildList {
+                    add(
+                        PanelLine.Row(
+                            label = "No sound",
+                            note = "Glowfin brings the sound back",
+                            icon = BenflixIcon.WARNING,
+                            closes = false,
+                            onClick = { repair(PlaybackAction.FixNoSound) },
+                        ),
+                    )
+                    if (settings.canFixSkips) {
+                        add(
+                            PanelLine.Row(
+                                label = "Skip at the wrong time",
+                                note = "Mark where the intro or credits really are",
+                                icon = BenflixIcon.WARNING,
+                                closes = false,
+                                onClick = { onClickPlaybackDialogType(PlaybackDialogType.FIX_SKIPS) },
+                            ),
+                        )
+                    }
+                    add(
+                        PanelLine.Row(
+                            label = "Sound and lips don't match",
+                            note = "Move the picture a little later or sooner",
+                            icon = BenflixIcon.WARNING,
+                            closes = false,
+                            onClick = { onClickPlaybackDialogType(PlaybackDialogType.LIP_SYNC) },
+                        ),
+                    )
+                    add(
+                        PanelLine.Row(
+                            label = "Picture stutters",
+                            note = "Restarts the picture, then tries a lighter one",
+                            icon = BenflixIcon.WARNING,
+                            closes = false,
+                            onClick = { repair(PlaybackAction.FixPicture) },
+                        ),
+                    )
+                    if (settings.canSwapCopy) {
+                        add(
+                            PanelLine.Row(
+                                label = "This copy is bad",
+                                note = "Glitches, wrong language, wrong episode or cut off",
+                                icon = BenflixIcon.WARNING,
+                                closes = false,
+                                onClick = { onClickPlaybackDialogType(PlaybackDialogType.BAD_COPY) },
+                            ),
+                        )
+                    }
+                    add(
+                        PanelLine.Row(
+                            label = "Something else, tell Ben",
+                            note = "He gets a note to fix it",
+                            icon = BenflixIcon.FLAG,
+                            closes = false,
+                            onClick = { onClickPlaybackDialogType(PlaybackDialogType.REPORT) },
+                        ),
+                    )
+                    add(
+                        PanelLine.Row(
+                            label = if (settings.showDebugInfo) "Hide playback info" else "Show playback info",
+                            closes = false,
+                            onClick = { repair(PlaybackAction.ShowDebug) },
+                        ),
+                    )
+                }
+            PlayerPanel(title = "Something wrong?", subtitle = settings.title, lines = lines, onDismissRequest = {
+                onClickPlaybackDialogType(PlaybackDialogType.SETTINGS)
+            })
         }
 
         PlaybackDialogType.SUBTITLE_TIMING -> {

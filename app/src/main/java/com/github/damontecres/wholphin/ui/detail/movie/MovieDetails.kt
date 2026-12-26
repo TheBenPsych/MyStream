@@ -116,7 +116,7 @@ fun MovieDetails(
                         play = { viewModel.navigateTo(Destination.Playback(movie.id, it.inWholeMilliseconds)) },
                         trailer = { TrailerService.onClick(context, it, viewModel::navigateTo) },
                         setMyList = { viewModel.setFavorite(movie.id, it) },
-                        rate = { viewModel.setLikes(movie.id, it) },
+                        rate = { likes, loved -> viewModel.setLikes(movie.id, likes, loved) },
                         setWatched = { viewModel.setWatched(movie.id, it) },
                         streams = {
                             showContextMenu =

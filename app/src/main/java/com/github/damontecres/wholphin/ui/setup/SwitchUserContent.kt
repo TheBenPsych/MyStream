@@ -326,6 +326,7 @@ fun SwitchUserContent(
                     null
                 },
             onDismissRequest = { switchUserWithPin = null },
+            pin = user.pin,
             onClickServerAuth = {
                 showAddUserDialog(user)
                 switchUserWithPin = null

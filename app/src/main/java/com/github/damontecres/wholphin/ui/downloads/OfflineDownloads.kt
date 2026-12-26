@@ -216,6 +216,7 @@ private fun OfflineDownloads(
     askPinFor?.let { user ->
         PinEntryDialog(
             onDismissRequest = { askPinFor = null },
+            pin = user.pin,
             onClickServerAuth = { askPinFor = null },
             onTextChange = {
                 if (it == user.pin) {
