@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.VoicesFilter
@@ -69,6 +68,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.OwnPart
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope

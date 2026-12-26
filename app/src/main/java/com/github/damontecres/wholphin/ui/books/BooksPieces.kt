@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.services.BookTile
@@ -46,6 +45,7 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.theme.glowFocus
+import com.github.damontecres.wholphin.ui.util.Surface
 
 /** Book covers are a little taller than wide (2 by 3), like a paperback */
 const val BOOK_RATIO = 2f / 3f

@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -44,6 +43,7 @@ import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.TabStyle
 import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.lightAmount
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 
 /**

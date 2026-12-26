@@ -37,7 +37,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.preferences.AppPreference
@@ -82,6 +81,7 @@ import com.github.damontecres.wholphin.ui.theme.toChoice
 import com.github.damontecres.wholphin.ui.touch.PhoneFit
 import com.github.damontecres.wholphin.ui.touch.touchTaps
 import com.github.damontecres.wholphin.ui.util.ProvideLocalClock
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.util.DebugLogTree
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -303,7 +303,16 @@ class MainActivity : AppCompatActivity() {
         }
         if (aniListSync.isSignInReturn(intent)) aniListSync.finishSignIn(intent)
         if (malSync.isSignInReturn(intent)) malSync.finishSignIn(intent)
-        viewModel.appStart(intent, resume = if (checkResume) null else false)
+        justMade = checkResume
+        // Stability (Ben 2026-12-26): Android made the screen again while someone was using it (dark mode came on, the
+        // language or a picture setting changed): stay on the page. It used to end on Who's watching
+        val remade = checkResume && savedInstanceState?.getBoolean(KEY_REMADE, false) == true && inApp()
+        if (remade) {
+            com.github.damontecres.wholphin.util.StartupTimer
+                .markSignedIn()
+        } else {
+            viewModel.appStart(intent, resume = if (checkResume) null else false)
+        }
         // Benflix: learn TV or phone before anything draws, so the shared text sizes are right
         val isTv =
             com.github.damontecres.wholphin.ui.touch
@@ -515,8 +524,19 @@ class MainActivity : AppCompatActivity() {
     /** OK went down while a corner card was showing, so letting go opens it (not the page under it) */
     private var okToCard = false
 
+    /** Made again with a saved place (Android had closed Glowfin while away), and not on screen yet */
+    private var justMade = false
+
+    /** Coming back from another app, and not on screen yet */
+    private var comingBack = false
+
+    /** Past Who's watching, on Glowfin's own pages */
+    private fun inApp() = setupNavigationManager.backStack.lastOrNull() is SetupDestination.AppContent
+
     override fun onResume() {
         super.onResume()
+        justMade = false
+        comingBack = false
         Timber.d("onResume")
         viewModel.appResume()
         lifecycleScope.launchDefault {
@@ -527,6 +547,7 @@ class MainActivity : AppCompatActivity() {
     override fun onRestart() {
         super.onRestart()
         Timber.d("onRestart")
+        comingBack = true
         if (GameStreamReturn.pending || ResumeTimer.expectedTrip || playExternalViewModel.launched.value) {
             // Back from playing a game (stay on the Games tab), the external player, the AniList
             // sign-in or the updater's Android screens: stay where we were
@@ -536,7 +557,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         // Benflix: came back soon enough? Then go right back to where they were
-        val inApp = setupNavigationManager.backStack.lastOrNull() is SetupDestination.AppContent
+        val inApp = inApp()
         val pinProfile =
             viewModel.serverRepository.current.value
                 ?.user
@@ -631,8 +652,9 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean(KEY_EXTERNAL_PLAYER, playerBackend == PlayerBackend.EXTERNAL_PLAYER)
         outState.putBoolean(
             KEY_IN_APP,
-            setupNavigationManager.backStack.lastOrNull() is SetupDestination.AppContent,
+            inApp(),
         )
+        outState.putBoolean(KEY_REMADE, isChangingConfigurations)
     }
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -679,7 +701,13 @@ class MainActivity : AppCompatActivity() {
             return
         }
         setIntent(intent)
-        viewModel.appStart(intent, resume = ResumeTimer.resumeAllowed)
+        viewModel.appStart(
+            intent,
+            // Android had closed Glowfin while away: the come-back timer decides, as it does without this press
+            resume = if (justMade) null else ResumeTimer.resumeAllowed,
+            // Glowfin's own button on the remote while Glowfin is already open: nothing changes
+            stay = !justMade && !comingBack && inApp(),
+        )
     }
 
     fun changeDisplayMode(modeId: Int) {
@@ -703,6 +731,7 @@ class MainActivity : AppCompatActivity() {
         private const val MAX_BACK_STACK = 150_000
         private const val KEY_EXTERNAL_PLAYER = "extPlayer"
         private const val KEY_IN_APP = "benflixInApp"
+        private const val KEY_REMADE = "glowfinRemade"
 
         lateinit var instance: MainActivity
             private set
@@ -728,10 +757,12 @@ class MainActivityViewModel
         /**
          * @param resume true = the person came back soon, skip Who's watching. null = check the
          * Benflix come-back timer (used when Android had closed the app in the background).
+         * @param stay true = Glowfin is open and in use, so only a link in [intent] may change the page
          */
         fun appStart(
             intent: Intent?,
             resume: Boolean? = false,
+            stay: Boolean = false,
         ) {
             viewModelScope.launchDefault {
                 mutex.withLock {
@@ -757,6 +788,7 @@ class MainActivityViewModel
                         Timber.e(ex, "Error parsing intent")
                     }
 
+                    if (stay) return@withLock
                     try {
                         val resumeNow =
                             resume

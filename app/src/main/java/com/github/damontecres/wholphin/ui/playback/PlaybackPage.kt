@@ -135,6 +135,7 @@ import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.touch.swipeDownToClosePlayer
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.LoadingState
 import com.github.damontecres.wholphin.util.Media3SubtitleOverride
@@ -1082,7 +1083,7 @@ fun PlaybackPageContent(
         )
 
         if (watchingChannel && !isTv && controllerViewState.controlsVisible && !showSideGuide) {
-            androidx.tv.material3.Surface(
+            Surface(
                 onClick = { showSideGuide = true },
                 shape =
                     androidx.tv.material3.ClickableSurfaceDefaults

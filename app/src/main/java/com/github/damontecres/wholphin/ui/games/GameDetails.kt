@@ -53,6 +53,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.glowFocus
+import com.github.damontecres.wholphin.ui.util.Surface
 
 /** What the game details page shows besides the buttons */
 data class GameInfo(
@@ -383,7 +384,7 @@ private fun NewGameTile(
     onClick: () -> Unit,
 ) {
     val shape = BenflixShapes.Card
-    androidx.tv.material3.Surface(
+    Surface(
         onClick = onClick,
         shape =
             androidx.tv.material3.ClickableSurfaceDefaults
