@@ -6,6 +6,8 @@ Glowfin games robot. Opens every game built into Glowfin on a pretend TV (remote
   - every movie puzzle (Scene by scene, Poster puzzle, Movie grid, ...): its page, then a run
   - the 5 party games, with up to 4 pretend phones joined at once. One phone drops out part way and
     another joins late, to check nothing gets stuck waiting for someone who left
+  - the card tables (Hearts, Spades, ...) with pretend phones holding the hands; one leaves and comes back
+  - the board games and Solitaire against Glowfin
   - Ember Road (the adventure)
   - phone only: the party "join" screen a phone shows (question buttons, typing, the drawing pad, voting)
 
@@ -39,6 +41,9 @@ random.seed(7)
 
 PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "HIGHER_LOWER"]
 PARTY = ["QUIZ", "CLOSEST", "FAKE_PLOT", "DRAW", "CAPTION"]
+# Card tables with pretend phones: how many phones sit down (the TV, and Glowfin, take the other seats)
+TABLES = {"HEARTS": 3, "SPADES": 2, "CRAZY_EIGHTS": 3, "RUMMY": 2, "GO_FISH": 3, "HOLDEM": 3, "BLACKJACK": 2}
+BOARDS = ["SOLITAIRE", "CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE"]
 ONLY = [g for g in os.environ.get("GAMES_ONLY", "").split(",") if g]
 
 
@@ -450,6 +455,147 @@ def play_party(game, players, drop_at=None, late_join=None):
     leave()
 
 
+# ---------- card tables: phones hold the hands ----------
+
+def table_act(p, v):
+    """A person at the card table: picks cards that can be played, then presses a button"""
+    if v.get("title") != "Your turn":
+        return False
+    acts = v.get("actions") or []
+    if not acts:
+        return False
+    hand, playable, picked = v.get("hand") or [], v.get("playable") or [], v.get("picked") or []
+    ids = [a["id"] for a in acts]
+    need = {a["id"]: int((re.search(r"Pick (\d+) cards", a.get("hint") or "") or [0, 1])[1]) if "Pick" in (a.get("hint") or "") else 0 for a in acts}
+    if "discard" in ids:
+        if len(picked) == 1 and random.random() < 0.7:
+            p.send("DO discard")
+        elif picked:
+            p.send(f"DO card:{picked[0]}")
+        else:
+            p.send(f"DO card:{random.randrange(len(hand))}")
+        return True
+    b = random.choice([i for i in ids if not i.startswith("allin")] or ids)
+    if playable and "draw" in ids:
+        b = "play"
+    if need[b] > len(picked) and playable:
+        for i in random.sample([x for x in playable if x not in picked], min(need[b] - len(picked), len(playable))):
+            p.send(f"DO card:{i}")
+        time.sleep(0.3)
+    p.send(f"DO {b}")
+    return True
+
+
+def play_table(game, players, secs=75):
+    """Phones sit at the card table. One leaves part way (Glowfin should take over the seat) and comes back"""
+    entry(game, f"card table, {players} phones")
+    stop_all_phones()
+    d.adb("logcat", "-c")
+    open_link(f"table:{game}")
+    if not press_play(game):
+        leave()
+        return
+    time.sleep(2)
+    port = link_port("Glowfin party")
+    if port is None:
+        shot("lobby-no-port")
+        problem(game, "robot", "could not find the table's phone link port in the log")
+        leave()
+        return
+    names = ["Ana", "Ben", "Cy"]
+    phones = [Phone(i + 1, names[i], port) for i in range(players)]
+    time.sleep(4)
+    root = shot("lobby-with-phones")
+    for p in phones:
+        if d.find(root, rf"\b{p.name}\b") is None:
+            problem(game, "phone not at the table", p.name)
+    tv = d.find(root, r"^TV plays: On$")
+    if tv is not None:
+        d.tap(tv)
+        time.sleep(1)
+    start_btn = d.find_scrolling(r"^Start$") if MODE != "tv" else d.find(d.dump(), r"^Start$")
+    if start_btn is None:
+        problem(game, "can't start", "no Start button at the table")
+        stop_all_phones()
+        leave()
+        return
+    d.tap(start_btn)
+    time.sleep(2)
+    began, last, same_since = time.time(), None, time.time()
+    turns = {p.name: 0 for p in phones}
+    left = back = False
+    pics = [4, 30, 55]
+    while time.time() - began < secs and not d.out_of_time():
+        t = time.time() - began
+        if pics and t > pics[0]:
+            pics.pop(0)
+            shot(f"table-{int(t)}s")
+        if t > 25 and not left:
+            left = True
+            phones[-1].stop()
+            note(f"{phones[-1].name}'s phone left at {int(t)} s")
+        if t > 50 and left and not back:
+            back = True
+            phones[-1] = Phone(len(phones), phones[-1].name, port)
+            note(f"{phones[-1].name}'s phone came back at {int(t)} s")
+        here = phones if (back or not left) else phones[:-1]
+        views = [(p, p.view()) for p in here]
+        words = json.dumps([v for _, v in views], sort_keys=True)
+        if words != last:
+            last, same_since = words, time.time()
+        elif time.time() - same_since > 15:
+            shot("table-stuck")
+            problem(game, "table is stuck", f"nothing changed for 15 s at {int(t)} s (left={left}, back={back}): {[(p.name, (v or {}).get('text', '')[-60:]) for p, v in views]}")
+            break
+        if any(v and v.get("title") == "Game over" for _, v in views):
+            shot("table-over")
+            note(f"the game finished after {int(t)} s")
+            break
+        for p, v in views:
+            if v and table_act(p, v):
+                turns[p.name] += 1
+        time.sleep(0.6)
+    note(f"moves pressed on each phone: {turns}")
+    if not any(turns.values()):
+        problem(game, "phones never got a turn", str(turns))
+    stop_all_phones()
+    d.check_crash(game)
+    leave()
+
+
+def play_board(game):
+    """A game for one at the TV (or on the phone): start it against Glowfin and press around"""
+    entry(game, "board or card game against Glowfin")
+    open_link(f"table:{game}")
+    if not press_play(game):
+        leave()
+        return
+    shot("start")
+    n = d.find(d.dump(), r"^(Play Glowfin|Start)$")
+    if n is not None:
+        d.tap(n)
+        time.sleep(2)
+    began, words0, changed = time.time(), None, 0
+    pics = [2, 20, 38]
+    while time.time() - began < 42 and not d.out_of_time():
+        if pics and time.time() - began > pics[0]:
+            pics.pop(0)
+            shot(f"playing-{int(time.time() - began)}s")
+        root = d.dump()
+        w = screen_words(root)
+        changed += w != words0
+        words0 = w
+        if MODE == "tv":
+            tv_move()
+        else:
+            x, y = random.randrange(40, SIZE[0] - 40), random.randrange(SIZE[1] // 5, SIZE[1] * 9 // 10)
+            d.sh(f"input tap {x} {y}")
+            time.sleep(0.5)
+    note(f"the words on screen changed {changed} times")
+    d.check_crash(game)
+    leave()
+
+
 # ---------- phone only: the screen a phone shows when it joins a TV's party ----------
 
 class FakeTv:
@@ -677,6 +823,8 @@ def main():
     jobs = [("games", games_page)] if want("GAMES_PAGE") else []
     jobs += [(g, lambda g=g: play_party(g, *{"QUIZ": (4, 3, None), "CLOSEST": (2, None, 2), "FAKE_PLOT": (4, None, None),
                                              "DRAW": (3, 1, None), "CAPTION": (3, None, None)}[g])) for g in PARTY if want(g)]
+    jobs += [(g, lambda g=g, n=n: play_table(g, n)) for g, n in TABLES.items() if want(g)]
+    jobs += [(g, lambda g=g: play_board(g)) for g in BOARDS if want(g)]
     if MODE != "tv" and want("PARTY_PHONE"):
         jobs.append(("PARTY_PHONE", phone_join_screens))
     jobs += [(g, lambda g=g: play_puzzle(g)) for g in PUZZLES if want(g)]

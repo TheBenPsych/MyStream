@@ -429,7 +429,14 @@ class EmberViewModel
                 EmberLinkHost(
                     context,
                     onJoin = { j -> onMain { if (joined.none { it.id == j.id }) joined.add(j) } },
-                    onLeave = { j -> onMain { joined.removeAll { it.id == j.id } } },
+                    onLeave = { j ->
+                        onMain {
+                            joined.removeAll { it.id == j.id }
+                            votes.remove(j.id)
+                            // The road doesn't wait for a phone that left: everyone still here may have voted already
+                            maybeCount()
+                        }
+                    },
                     onDo = { j, a -> onMain { phoneDo(j, a) } },
                     onType = { j, w -> onMain { phoneType(j, w) } },
                 ).also {

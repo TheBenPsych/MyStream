@@ -19,12 +19,12 @@
     { key: "HIGHER_LOWER", title: "Higher or Lower", short: "Is the next one rated higher or lower on IMDb?", about: "Two posters. Is the second one rated higher or lower on IMDb? Keep your streak going.", steps: ["Look at the first rating.", "Higher or lower?", "One wrong answer ends the streak."], minutes: "About 2 min", board: "HIGHER_LOWER_STREAK", ranked: "best streak", colors: C("#15803D", "#7F1D1D"), icon: "chart", kids: false },
   ];
   const PARTY = [
-    { key: "QUIZ", title: "Quiz night", short: "10 quick rounds. Everyone answers on their Android phone.", colors: C("#E50914", "#450A0A") },
+    { key: "QUIZ", min: 1, title: "Quiz night", short: "10 quick rounds. Everyone answers on their Android phone.", colors: C("#E50914", "#450A0A") },
     { key: "FAKE_PLOT", title: "Fake plot", short: "Write a fake plot, then spot the real one.", colors: C("#EA580C", "#431407") },
     { key: "DRAW", title: "Draw the movie", short: "Draw a secret movie on your Android phone. Others guess.", colors: C("#0284C7", "#082F49") },
-    { key: "CLOSEST", title: "Closest wins", short: "Guess the year, length or score. Closest wins.", colors: C("#65A30D", "#1A2E05"), kids: true },
+    { key: "CLOSEST", min: 1, title: "Closest wins", short: "Guess the year, length or score. Closest wins.", colors: C("#65A30D", "#1A2E05"), kids: true },
     { key: "CAPTION", title: "Caption this", short: "Write a funny caption for a real scene, then vote.", colors: C("#F43F5E", "#4C0519"), kids: true },
-    { key: "NAME_INTRO", title: "Name that intro", short: "Hear a show's opening song. Name the show first.", colors: C("#0D9488", "#042F2E"), kids: true },
+    { key: "NAME_INTRO", min: 1, title: "Name that intro", short: "Hear a show's opening song. Name the show first.", colors: C("#0D9488", "#042F2E"), kids: true },
   ];
   // Table games (2026-11-28): the same as the app's Table tab (ui/games/table/TableGames.kt), played in js/btable.js
   const TABLE = [
@@ -110,7 +110,7 @@
   const describe = (g) => {
     const t = g.board ? top3(g.board) : [];
     const best = g.board ? B.bgBest(g.board) : 0;
-    const kick = [g.kind === "party" ? "Party · 3 to 8 players" : g.kind === "table" ? `${g.group} · ${g.players}` : "Movie puzzle", best ? `Your best ${best.toLocaleString()}` : ""].filter(Boolean).join(" · ");
+    const kick = [g.kind === "party" ? `Party · ${g.min || 3} to 8 players` : g.kind === "table" ? `${g.group} · ${g.players}` : "Movie puzzle", best ? `Your best ${best.toLocaleString()}` : ""].filter(Boolean).join(" · ");
     const works = g.kind === "party" ? ["Phone"] : ["Remote", "Phone"];
     return `<div class="kick">${esc(kick)}</div><div class="t">${esc(g.title)}</div><div class="ov">${esc(g.about || g.short)}</div>${t.length ? `<div class="bg-top3">${t.map((s, i) => `<span>${i + 1}. ${esc(s.name)} ${s.score.toLocaleString()}</span>`).join("")}</div>` : ""}<span class="gw-chips">${works.map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>`;
   };
@@ -189,7 +189,7 @@
       rows: true,
       kicker: kindName,
       cover: { url: art(g), ratio: 2 / 3 },
-      info: [table ? g.group : party ? "Party" : "Movie puzzle", party ? "Needs phones · 3 to 8 players" : table ? g.players : "1 player", g.minutes || "", best ? `Your best ${best.toLocaleString()}` : ""],
+      info: [table ? g.group : party ? "Party" : "Movie puzzle", party ? `Needs phones · ${g.min || 3} to 8 players` : table ? g.players : "1 player", g.minutes || "", best ? `Your best ${best.toLocaleString()}` : ""],
       story: g.about || g.short,
       status: party ? "Plays on the TV · everyone answers on their Android phone" : (B.touchScreen() ? "" : "Works with: Mouse · Keyboard · Touch") + (table && g.versus ? (B.touchScreen() ? "" : " · ") + "Play Glowfin or a friend" : ""),
       buttons: [

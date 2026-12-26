@@ -170,7 +170,7 @@ class PartyViewModel
                             if (u.players.any { it.id == j.id }) {
                                 u.copy(players = u.players.map { if (it.id == j.id) it.copy(away = false) else it })
                             } else {
-                                u.copy(players = u.players + PartyPlayer(j.id, j.name))
+                                u.copy(players = u.players + PartyPlayer(j.id, freeName(j.name, u.players.map { it.name })))
                             }
                         }
                         push()
@@ -384,7 +384,7 @@ class PartyViewModel
                 waitForAnswers(CLOSEST_MS)
                 val guesses =
                     answers
-                        .mapNotNull { (id, a) -> a.replace(',', '.').toDoubleOrNull()?.let { id to it } }
+                        .mapNotNull { (id, a) -> typedNumber(a)?.let { id to it } }
                         .sortedBy { abs(it.second - value) }
                 val gained = mutableMapOf<String, Int>()
                 guesses.firstOrNull()?.let { (_, best) ->
@@ -905,6 +905,7 @@ class PartyViewModel
                                     if (u.kind == PartyKind.CAPTION) ". The scene is on the TV. Make it funny!" else ". Make it sound real!"
                             },
                         input = if (done) "" else "text",
+                        hint = if (u.kind == PartyKind.CAPTION) "Your funny caption" else "Your made-up plot",
                         status = status,
                         round = u.round,
                     )
@@ -991,6 +992,24 @@ class PartyViewModel
             private const val INTRO_ROUNDS = 10
             private const val INTRO_AT_ONCE = 3
             private const val INTRO_WAIT_MS = 90_000L
+
+            /** Two phones signed in as Ben are "Ben" and "Ben 2", so the scores say who is who */
+            fun freeName(
+                name: String,
+                taken: List<String>,
+            ): String =
+                if (name !in taken) {
+                    name
+                } else {
+                    generateSequence(2) { it + 1 }.map { "$name $it" }.first { it !in taken }
+                }
+
+            /** A number typed on a phone: "1994", "1,994" and "7,4" (a comma for the point) all work */
+            fun typedNumber(text: String): Double? =
+                text
+                    .trim()
+                    .let { if (Regex("\\d{1,3}(,\\d{3})+").matches(it)) it.replace(",", "") else it.replace(',', '.') }
+                    .toDoubleOrNull()
 
             /** The first few sentences of a plot */
             fun firstSentences(

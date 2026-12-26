@@ -306,7 +306,7 @@ class EmberLinkClient(
     private val label: String = "Ember Road",
 ) {
     private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-    private val id = UUID.randomUUID().toString().take(8)
+    private val id = PHONE_ID
     private val found = mutableListOf<FoundEmberTv>()
     private var socket: DatagramSocket? = null
 
@@ -490,5 +490,10 @@ class EmberLinkClient(
                 onView(null)
             }
         }
+    }
+
+    private companion object {
+        /** The same every time this phone joins, so leaving and joining again gives back your seat and your points */
+        val PHONE_ID = UUID.randomUUID().toString().take(8)
     }
 }

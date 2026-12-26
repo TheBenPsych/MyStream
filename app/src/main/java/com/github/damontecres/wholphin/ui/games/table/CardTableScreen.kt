@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.games.table
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.ui.games.KeepGameAwake
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -69,6 +71,8 @@ fun CardTablePage(
         game = game.title,
         kidsOk = game.kids,
     )
+    // Moves come from phones, so nobody touches the remote: keep the screensaver away
+    KeepGameAwake(ui.phase == TablePhase.PLAYING, ui.version)
     when (ui.phase) {
         TablePhase.LOBBY -> CardLobby(ui, viewModel, leave)
         else -> CardTable(ui, viewModel, leave)
@@ -301,7 +305,7 @@ private fun Felt(
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        s.name + if (s.kind == SeatKind.GLOWFIN) " ✦" else "",
+                        s.name + if (s.glowfinPlays) " ✦" else "",
                         color = Color.White,
                         fontSize = BenflixType.small,
                         fontWeight = FontWeight.SemiBold,
@@ -418,7 +422,11 @@ private fun HandPanel(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // A narrow phone can't fit every button (Spades has 14 bids), so the row slides
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = if (isTv) Modifier else Modifier.horizontalScroll(rememberScrollState()),
+            ) {
                 buttons.forEachIndexed { i, b ->
                     val cursorOn = isTv && active && r == 1 && s == i
                     val ready = b.cards == 0 || (b.cards == -1 && picked.isNotEmpty()) || b.cards == picked.size

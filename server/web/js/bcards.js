@@ -469,7 +469,7 @@
       if (got.length) {
         this.hands[who] = this.hands[who].filter((c) => c.r !== rank); this.asked[who].delete(rank);
         this.hands[s].push(...got);
-        this.message = `${this.names[who]} gave ${this.names[s]} ${got.length} ${got.length === 1 ? rankWord(rank).slice(0, -1) : rankWord(rank)}`;
+        this.message = `${this.names[who]} gave ${this.names[s]} ${got.length} ${got.length === 1 ? (rank === 6 ? "six" : rankWord(rank).slice(0, -1)) : rankWord(rank)}`;
         this.afterGain(s); this.refill(who);
         if (!this.over) { this.refill(s); if (!this.hands[s].length) this.nextTurn(); }
         return true;

@@ -18,7 +18,10 @@ const OUT = process.argv[3] || "results/web";
 fs.mkdirSync(OUT, { recursive: true });
 
 const PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "SEASON", "GUESS", "HIGHER_LOWER"];
-const PARTY = ["QUIZ", "FAKE_PLOT", "DRAW", "CLOSEST", "CAPTION"];
+const PARTY = ["QUIZ", "FAKE_PLOT", "DRAW", "CLOSEST", "CAPTION", "NAME_INTRO"];
+const ONLY = (process.env.GAMES_ONLY || "").split(",").filter(Boolean);
+const want = (k) => !ONLY.length || ONLY.includes(k);
+const TABLES = ["CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE", "HEARTS", "SPADES", "CRAZY_EIGHTS", "RUMMY", "GO_FISH", "HOLDEM", "BLACKJACK", "SOLITAIRE"];
 const report = { started: new Date().toISOString(), games: [], problems: [] };
 let shots = 0;
 let cur = null;
@@ -116,6 +119,37 @@ async function playPuzzle(page, vp, key, isPhone, size) {
   if (!over) await shot(page, vp, "after-50s", isPhone);
 }
 
+// Table games: start against Glowfin, then click cards, squares and buttons like a person learning the game
+async function playTable(page, vp, key, isPhone) {
+  cur = { size: vp, game: key, kind: "table", shots: [], notes: [] };
+  report.games.push(cur);
+  await page.goto(BASE + `#/playb/TABLE_${key}`);
+  await page.waitForTimeout(2000);
+  await shot(page, vp, "setup", isPhone);
+  const go = page.locator('#bgStage [data-a="go"]');
+  if (await go.count()) await go.click().catch(() => {});
+  else await page.locator("#bgStage button", { hasText: /^(Start|Play|Deal)/ }).first().click({ timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  await shot(page, vp, "start", isPhone);
+  const t0 = Date.now();
+  let last = "", changes = 0, same = Date.now(), over = false;
+  while (Date.now() - t0 < 22000) {
+    const w = await page.evaluate(() => document.querySelector("#bgStage").innerHTML.length + document.querySelector("#bgStage").innerText).catch(() => "");
+    if (w !== last) { last = w; changes++; same = Date.now(); }
+    if (await page.locator("#bgStage .bg-over").count()) { over = true; await shot(page, vp, "over", isPhone); break; }
+    // Whatever can be pressed now, twice as fast as a person
+    await page.evaluate(() => {
+      const all = Array.from(document.querySelectorAll("#bgStage [data-i], #bgStage [data-b], #bgStage [data-sq], #bgStage [data-c], #bgStage [data-r], #bgStage [data-box], #bgStage button:not([disabled])")).filter((e) => e.offsetParent && !/leave|back/i.test(e.innerText || ""));
+      const el = all[Math.floor(Math.random() * all.length)];
+      if (el) el.click();
+    }).catch(() => {});
+    await page.waitForTimeout(160);
+  }
+  await shot(page, vp, "after", isPhone);
+  cur.notes.push(`the table changed ${changes} times${over ? ", and the game reached its end card" : ""}`);
+  if (changes < 4) problem(vp, key, "table looks stuck", `only ${changes} changes in 22 s of clicking`);
+}
+
 async function run(browser, vp, size, isPhone) {
   const ctx = await browser.newContext({ viewport: size, isMobile: isPhone, hasTouch: isPhone, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
@@ -132,9 +166,10 @@ async function run(browser, vp, size, isPhone) {
   await page.goto(BASE + "#/games"); await settle(page, 8000);
   await shot(page, vp, "games", isPhone);
   for (let i = 1; i <= 3; i++) { await page.mouse.wheel(0, size.height * 0.8); await page.waitForTimeout(700); await shot(page, vp, `games-scroll-${i}`, isPhone); }
-  for (const k of PUZZLES) { try { await playPuzzle(page, vp, k, isPhone, size); } catch (e) { problem(vp, k, "robot crashed", String(e).slice(0, 300)); } }
+  for (const k of PUZZLES.filter(want)) { try { await playPuzzle(page, vp, k, isPhone, size); } catch (e) { problem(vp, k, "robot crashed", String(e).slice(0, 300)); } }
+  for (const k of TABLES.filter(want)) { try { await playTable(page, vp, k, isPhone); } catch (e) { problem(vp, k, "robot crashed", String(e).slice(0, 300)); } }
   // party games play on the TV: their pages should say so
-  for (const k of PARTY) {
+  for (const k of PARTY.filter(want)) {
     cur = { size: vp, game: k, kind: "party page", shots: [], notes: [] };
     report.games.push(cur);
     await page.goto(BASE + `#/bgame/${k}`); await settle(page, 6000);

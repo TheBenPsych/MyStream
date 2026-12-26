@@ -29,7 +29,11 @@ data class TableSeat(
     val kind: SeatKind,
     val name: String,
     val phoneId: String? = null,
-)
+    /** Their phone left part way through: Glowfin plays the seat until it comes back */
+    val away: Boolean = false,
+) {
+    val glowfinPlays: Boolean get() = kind == SeatKind.GLOWFIN || away
+}
 
 enum class TablePhase { LOBBY, PLAYING, OVER }
 
@@ -84,12 +88,22 @@ class CardTableViewModel
                 EmberLinkHost(
                     context = context.applicationContext,
                     onJoin = { j ->
-                        _ui.update { u -> if (u.phones.any { it.id == j.id }) u else u.copy(phones = u.phones + j) }
+                        _ui.update { u ->
+                            u.copy(
+                                phones = if (u.phones.any { it.id == j.id }) u.phones else u.phones + j,
+                                seats = u.seats.awayIf(j.id, false),
+                                version = u.version + 1,
+                            )
+                        }
                         push()
                     },
                     onLeave = { j ->
                         _ui.update { u ->
-                            if (u.phase == TablePhase.LOBBY) u.copy(phones = u.phones.filter { it.id != j.id }) else u
+                            u.copy(
+                                phones = u.phones.filter { it.id != j.id },
+                                seats = u.seats.awayIf(j.id, true),
+                                version = u.version + 1,
+                            )
                         }
                         push()
                     },
@@ -102,6 +116,11 @@ class CardTableViewModel
                     it.start()
                 }
         }
+
+        private fun List<TableSeat>.awayIf(
+            phoneId: String,
+            away: Boolean,
+        ) = map { if (it.phoneId == phoneId) it.copy(away = away) else it }
 
         fun setSeatCount(n: Int) {
             val g = _ui.value.game
@@ -188,7 +207,7 @@ class CardTableViewModel
                     continue
                 }
                 val seats = _ui.value.seats
-                val bot = seats.indices.firstOrNull { seats[it].kind == SeatKind.GLOWFIN && g.turn(it) != null }
+                val bot = seats.indices.firstOrNull { seats[it].glowfinPlays && g.turn(it) != null }
                 if (bot != null) {
                     delay(if (g is Holdem) 900 else 750)
                     val choice = withContext(Dispatchers.Default) { g.glowfin(bot) }
