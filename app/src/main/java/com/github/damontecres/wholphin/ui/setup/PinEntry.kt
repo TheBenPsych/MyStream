@@ -57,8 +57,17 @@ fun PinEntry(
     onClickServerAuth: () -> Unit,
     modifier: Modifier = Modifier,
     heading: String? = null,
+    /** The PIN that opens it, so a wrong one can say so */
+    pin: String? = null,
 ) {
     var input by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    // Easier to use 15 (Ben 2026-12-26): a wrong PIN used to do nothing at all, and the dots just piled up
+    val enter: (String) -> Unit = { typed ->
+        onTextChange.invoke(typed)
+        wrong = isWrongPin(typed, pin)
+        input = if (wrong) "" else typed
+    }
     val isTv = rememberIsTv()
     val calm = GlowfinTheme.calm
     val keys =
@@ -89,13 +98,12 @@ fun PinEntry(
         )
         if (isTv) PinArrowRow(Modifier.align(Alignment.CenterHorizontally))
         PinEntryDots(input.length, Modifier.align(Alignment.CenterHorizontally))
-        if (isTv) PinBackHint(input.isNotEmpty(), Modifier.align(Alignment.CenterHorizontally))
+        PinNote(typed = input.isNotEmpty(), wrong = wrong, isTv = isTv, modifier = Modifier.align(Alignment.CenterHorizontally))
         if (!isTv) {
             // Phones have no remote, so the PIN is typed on these buttons
             PhonePinPad(
                 onKey = { key ->
-                    input = if (key == null) input.dropLast(1) else input + key
-                    onTextChange.invoke(input)
+                    enter(if (key == null) input.dropLast(1) else input + key)
                 },
                 onConfirm = null,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -112,8 +120,7 @@ fun PinEntry(
                         // Benflix: Back takes off the last press (and closes when nothing is entered)
                         if (input.isEmpty()) return@onKeyEvent false
                         if (it.type == KeyEventType.KeyUp) {
-                            input = input.dropLast(1)
-                            onTextChange.invoke(input)
+                            enter(input.dropLast(1))
                         }
                         return@onKeyEvent true
                     }
@@ -137,8 +144,7 @@ fun PinEntry(
                                 Key.Nine, Key.NumPad9 -> "9"
                                 else -> return@onKeyEvent false
                             }
-                        onTextChange.invoke(str)
-                        input = str
+                        enter(str)
                         return@onKeyEvent true
                     } else {
                         return@onKeyEvent false
@@ -180,16 +186,24 @@ fun PinEntryCreate(
     onTextChange: (String) -> Unit,
     onConfirm: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Without [onConfirm]: the PIN being asked for, so a wrong one can say so */
+    pin: String? = null,
 ) {
     var input by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val enter: (String) -> Unit = { typed ->
+        onTextChange.invoke(typed)
+        wrong = isWrongPin(typed, pin)
+        input = if (wrong) "" else typed
+    }
     val isTv = rememberIsTv()
 
     // Benflix: the entered numbers are cleared after each try, so after "Incorrect" they can start again
     fun confirm() {
-        val pin = input
+        val entered = input
         input = ""
         onTextChange.invoke(input)
-        onConfirm?.invoke(pin)
+        onConfirm?.invoke(entered)
     }
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -205,8 +219,7 @@ fun PinEntryCreate(
                         // Benflix: Back takes off the last press (and closes when nothing is entered)
                         if (input.isEmpty()) return@onKeyEvent false
                         if (it.type == KeyEventType.KeyUp) {
-                            input = input.dropLast(1)
-                            onTextChange.invoke(input)
+                            enter(input.dropLast(1))
                         }
                         return@onKeyEvent true
                     }
@@ -230,8 +243,7 @@ fun PinEntryCreate(
                                 Key.Nine, Key.NumPad9 -> "9"
                                 else -> return@onKeyEvent false
                             }
-                        onTextChange.invoke(str)
-                        input = str
+                        enter(str)
                         return@onKeyEvent true
                     } else {
                         return@onKeyEvent false
@@ -246,13 +258,12 @@ fun PinEntryCreate(
         )
         if (isTv) PinArrowRow(Modifier.align(Alignment.CenterHorizontally))
         PinEntryDots(input.length, Modifier.align(Alignment.CenterHorizontally))
-        if (isTv) PinBackHint(input.isNotEmpty(), Modifier.align(Alignment.CenterHorizontally))
+        PinNote(typed = input.isNotEmpty(), wrong = wrong, isTv = isTv, modifier = Modifier.align(Alignment.CenterHorizontally))
         if (!isTv) {
             // Phones have no remote, so the PIN is typed on these buttons
             PhonePinPad(
                 onKey = { key ->
-                    input = if (key == null) input.dropLast(1) else input + key
-                    onTextChange.invoke(input)
+                    enter(if (key == null) input.dropLast(1) else input + key)
                 },
                 onConfirm = onConfirm?.let { { confirm() } },
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -366,16 +377,29 @@ private fun PadKey(
 private fun isPinDeleteKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean =
     event.key == Key.Back || event.key == Key.Backspace || event.key == Key.Delete
 
-/** On TV, a note that Back takes off the last press (kept in place so the dialog doesn't jump) */
+/** As many presses as the PIN has, and not the PIN. [pin] null = not known here, so nothing is said. */
+internal fun isWrongPin(
+    typed: String,
+    pin: String?,
+): Boolean = !pin.isNullOrEmpty() && typed.length >= pin.length && typed != pin
+
+/** Under the dots: that the PIN was wrong, or on TV that Back takes off the last press (its room is kept, so nothing jumps) */
 @Composable
-private fun PinBackHint(
-    show: Boolean,
+private fun PinNote(
+    typed: Boolean,
+    wrong: Boolean,
+    isTv: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = if (show) "Pressed the wrong one? Press Back to take it off" else " ",
+        text =
+            when {
+                wrong -> "That PIN isn't right. Try again."
+                typed && isTv -> "Pressed the wrong one? Press Back to take it off"
+                else -> " "
+            },
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (wrong) BenflixColors.Problem else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
 }
@@ -474,9 +498,11 @@ fun PinEntryDialog(
     /** Kids is on: the calm look first shows the Leaving Kids page */
     leavingKids: Boolean = false,
     onStayInKids: () -> Unit = onDismissRequest,
+    /** The PIN that opens it, so a wrong one can say so */
+    pin: String? = null,
 ) {
     if (GlowfinTheme.calm) {
-        CalmPinScreen(onDismissRequest, onTextChange, onClickServerAuth, who, leavingKids, onStayInKids)
+        CalmPinScreen(onDismissRequest, onTextChange, onClickServerAuth, who, leavingKids, onStayInKids, pin)
         return
     }
     // Benflix: the shared side panel on TV, a sheet on phones
@@ -488,6 +514,7 @@ fun PinEntryDialog(
             onClickServerAuth = onClickServerAuth,
             modifier = Modifier.padding(16.dp),
             heading = heading,
+            pin = pin,
         )
     }
 }
@@ -516,6 +543,7 @@ private fun CalmPinScreen(
     who: JellyfinUserAndImage?,
     leavingKids: Boolean,
     onStayInKids: () -> Unit,
+    pin: String?,
 ) {
     var asking by remember { mutableStateOf(leavingKids) }
     com.github.damontecres.wholphin.ui.touch.Dialog(
@@ -594,6 +622,7 @@ private fun CalmPinScreen(
                         onTextChange = onTextChange,
                         onClickServerAuth = onClickServerAuth,
                         modifier = Modifier.padding(top = 8.dp),
+                        pin = pin,
                     )
                 }
             }

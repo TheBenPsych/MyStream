@@ -872,10 +872,16 @@ B.toggleList = async (it, btn) => {
 // of going back to "Rate". "Loved" lives in the person's saved prefs (benflix.loved), read once.
 const lovedIds = new Set();
 let lovedLoad = null;
-const loadLoved = () => lovedLoad || (lovedLoad = B.prefs().then((p) => { Object.keys(loadJsonStr((p.CustomPrefs || {})["benflix.loved"])).forEach((id) => lovedIds.add(id)); }).catch(() => {}));
+const loadLoved = B.loadLoved = () => lovedLoad || (lovedLoad = B.prefs().then((p) => { Object.keys(loadJsonStr((p.CustomPrefs || {})["benflix.loved"])).forEach((id) => lovedIds.add(id)); }).catch(() => {}));
 B.rateLabel = (it) => { const l = (it.UserData || {}).Likes; return l === false ? "Not for me" : l === true ? (lovedIds.has(it.Id) ? "Loved" : "Liked") : "Rate"; };
-const showRateLabel = (it) => { const sp = document.querySelector("#bRate span"); if (sp) sp.textContent = B.rateLabel(it); };
-B.rateButton = (it) => { loadLoved().then(() => showRateLabel(it)); return { id: "bRate", label: B.rateLabel(it), icon: "thumb", onClick: () => B.rate(it) }; };
+// Easier to use 16 (Ben 2026-12-26): "Not for me" shows a thumbs down, everything else a thumbs up
+B.rateIcon = (it) => (it.UserData || {}).Likes === false ? "thumbdown" : "thumb";
+const showRateLabel = (it) => {
+  const b = document.querySelector("#bRate"), sp = b && b.querySelector("span"), pic = b && b.querySelector("svg");
+  if (sp) sp.textContent = B.rateLabel(it);
+  if (pic) pic.outerHTML = I(B.rateIcon(it));
+};
+B.rateButton = (it) => { loadLoved().then(() => showRateLabel(it)); return { id: "bRate", label: B.rateLabel(it), icon: B.rateIcon(it), onClick: () => B.rate(it) }; };
 B.rate = (it) => {
   const ud = it.UserData || {};
   const cur = ud.Likes === false ? "no" : ud.Likes === true ? (lovedIds.has(it.Id) || ud.Rating >= 9 ? "love" : "like") : "";
@@ -888,13 +894,14 @@ B.rate = (it) => {
     const r = b.dataset.r;
     // Show the choice on the button straight away; the server catches up behind it
     it.UserData = Object.assign({}, it.UserData, { Likes: r === "clear" ? null : r !== "no" });
+    const wasLoved = lovedIds.has(it.Id); // it was loved before, so taking that back is saved too
     if (r === "love") lovedIds.add(it.Id); else lovedIds.delete(it.Id);
     showRateLabel(it);
     B.busy(null, async () => {
       if (r === "clear") await B.jf("DELETE", `/UserItems/${it.Id}/Rating?userId=${B.uid()}`).catch(() => B.jf("DELETE", `/Users/${B.uid()}/Items/${it.Id}/Rating`));
       else await B.jf("POST", `/UserItems/${it.Id}/Rating?userId=${B.uid()}&likes=${r !== "no"}`).catch(() => B.jf("POST", `/Users/${B.uid()}/Items/${it.Id}/Rating?likes=${r !== "no"}`));
       it.UserData = Object.assign({}, it.UserData, { Likes: r === "clear" ? null : r !== "no" });
-      if (r === "love" || r === "like") await B.savePrefs((c) => { const map = loadJsonStr(c["benflix.loved"]); if (r === "love") map[it.Id] = 1; else delete map[it.Id]; c["benflix.loved"] = Object.keys(map).length ? JSON.stringify(map) : null; }).catch(() => {});
+      if (r === "love" || wasLoved) await B.savePrefs((c) => { const map = loadJsonStr(c["benflix.loved"]); if (r === "love") map[it.Id] = 1; else delete map[it.Id]; c["benflix.loved"] = Object.keys(map).length ? JSON.stringify(map) : null; }).catch(() => {});
       return r === "clear" ? "Rating taken off." : "Thanks, saved.";
     });
   };

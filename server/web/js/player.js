@@ -184,7 +184,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         <button class="pbtn lab" id="pAud" title="Audio (M mutes)">${I("audio")}<em>Audio</em></button>
         <span class="vlab">${B.volume("pVol")}<em>Volume</em></span>
         ${isEp ? `<button class="pbtn lab" id="pList" title="Episodes (E)">${I("eps")}<em>Episodes</em></button>` : ""}
-        <button class="pbtn lab" id="pGear" title="Settings: quality, speed and Fix a problem">${I("gear")}<em>Settings</em></button>
+        <button class="pbtn lab" id="pGear" title="Settings: speed, quality and Something wrong?">${I("gear")}<em>Settings</em></button>
         <span class="extra">
           <button class="pbtn" id="pKeys" title="Keyboard shortcuts (?)">?</button>
           ${document.pictureInPictureEnabled ? `<button class="pbtn" id="pPip" title="Pop out: keeps playing in a small window on top">${I("pip")}</button>` : ""}
@@ -965,13 +965,13 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   B.every(10000, progress);
 
   // ---------- the one settings panel (Redesign 2 pl-family, same as the TV and phone) ----------
-  // Subtitles, Audio, Subtitle timing and Quality first, then the "Fix a problem" list.
+  // Speed, Quality and the rest people change first, then "Something wrong?" with every repair.
   const QUALITY_WORDS = { auto: "Best", "1080": "Sharp (1080p)", "720": "Good (720p)", "480": "Light (480p)" };
   const QUALITY_STEPS = ["auto", "1080", "720", "480"];
   const fixNoSound = () => { B.toast("No sound? Bringing it back…"); audioIndex = audioIndex ?? 0; forceTranscode(); };
   const fixPicture = () => {
     const now = settings.quality || "auto", next = QUALITY_STEPS[QUALITY_STEPS.indexOf(now) + 1];
-    if (!next) return B.toast("That's the lightest picture already. Report a problem so Ben can look at it.");
+    if (!next) return B.toast("That's the lightest picture already. Pick Something else, tell Ben, so he can look at it.");
     settings.quality = next; B.setWebSetting("quality", next);
     B.toast(`Trying a lighter picture: ${QUALITY_WORDS[next]}. Change it back in Settings > Quality.`);
     load(v.currentTime).catch((err) => fail(B.say(err)));
@@ -1024,16 +1024,17 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       <h4>Volume</h4>
       <div class="pvol"><button class="circle" data-mute title="Sound on / off (M)">${I(volOn ? "vol" : "mute")}</button><input type="range" min="0" max="100" step="1" value="${volPct}" style="--v:${volPct}%" aria-label="Volume" data-vol><b data-volnum>${volPct}%</b></div>`;
     else p.innerHTML = head("Settings") + `
-      <h4>Quality</h4>${QUALITY_STEPS.map((k) => `<button class="opt ${(settings.quality || "auto") === k ? "on" : ""}" data-q="${k}">${QUALITY_WORDS[k]}</button>`).join("")}
       <h4>Play speed</h4><div class="delay-row five">${SPEEDS.map((r) => `<button class="opt ${v.playbackRate === r ? "on" : ""}" data-speed="${r}">${r === 1 ? "Normal" : r + "×"}</button>`).join("")}</div>
+      <h4>Quality</h4>${QUALITY_STEPS.map((k) => `<button class="opt ${(settings.quality || "auto") === k ? "on" : ""}" data-q="${k}">${QUALITY_WORDS[k]}</button>`).join("")}
       ${series ? `<h4>This show</h4><button class="opt ${alwaysSkip.intro.has(plain(series)) ? "on" : ""}" data-skip="intro">Always skip the intro</button><button class="opt ${alwaysSkip.outro.has(plain(series)) ? "on" : ""}" data-skip="outro">Always skip the credits</button>` : ""}
       ${alsoOk ? `<h4>Also counts for</h4><p class="dim" style="font-size:13px;margin:-4px 0 8px">Tick who's watching with you. When this ends, it's marked watched for them too.</p><div data-alsolist><p class="dim">Looking for family profiles…</p></div>` : ""}
-      <h4>Fix a problem</h4>
+      <button class="opt more" data-wrong aria-expanded="false">${I("flag")} Something wrong?<small>No sound, stutters, a bad copy and more</small></button>
+      <div class="wronglist hidden">
       <button class="opt" data-nosound>${I("flag")} No sound<small>Glowfin brings it back</small></button>
       ${segments.tower && !B.me.kids ? `<button class="opt" data-skipwrong>${I("flag")} Skip at the wrong time<small>Mark the right spot</small></button><div class="fixlist hidden"><p class="dim" style="font-size:13px;margin:4px 0 10px">Pause at the right spot, then press one. Glowfin finds the same spot in the show's other episodes too.</p>${FIXES.map(([k, label, hint]) => `<button class="opt" data-fix="${k}">${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ""}</button>`).join("")}</div>` : ""}
       <button class="opt" data-stutter>${I("flag")} Picture stutters<small>Tries a lighter picture</small></button>
       ${(it.Type === "Movie" || it.Type === "Episode") && !B.me.kids ? `<button class="opt" data-badcopy>${I("flag")} This copy is bad<small>Glitches, wrong language, wrong episode or cut off</small></button><div class="badask hidden"><p class="dim" style="font-size:13px;margin:4px 0 10px">Tower throws this copy away, never picks it again, and finds a new one. It's usually back within an hour. Ben sees it on the Server page.</p><button class="opt" data-badyes>Yes, find a new copy</button></div>` : ""}
-      <button class="opt" data-report>${I("flag")} Report a problem<small>Ben gets a note</small></button>
+      <button class="opt" data-report>${I("flag")} Something else, tell Ben<small>He gets a note</small></button></div>
       ${B.me.admin ? `<p class="dim" style="font-size:13px;margin-top:16px">${esc(method === "DirectPlay" ? "Playing the file as it is" : method === "DirectStream" ? "Repackaged on the fly (light work for the server)" : "Converted on the fly (the server is working)")}</p>` : ""}`;
     pl.appendChild(p);
     pl.classList.add("ui");
@@ -1072,6 +1073,14 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       const sp = e.target.closest("[data-speed]");
       if (sp) { setSpeed(+sp.dataset.speed); $$("[data-speed]", p).forEach((b) => b.classList.toggle("on", b === sp)); return B.toast("Play speed: " + (+sp.dataset.speed === 1 ? "normal" : sp.dataset.speed + "×")); }
       if (fx) { p.remove(); return fixSkip(fx.dataset.fix); }
+      const wr = e.target.closest("[data-wrong]");
+      if (wr) {
+        // Easier to use 20 (Ben 2026-12-26): every repair sits behind this one line
+        const shut = $(".wronglist", p).classList.toggle("hidden");
+        wr.setAttribute("aria-expanded", String(!shut));
+        if (!shut) wr.scrollIntoView({ block: "start", behavior: "smooth" });
+        return;
+      }
       if (e.target.closest("[data-skipwrong]")) return $(".fixlist", p).classList.toggle("hidden");
       if (e.target.closest("[data-nosound]")) { p.remove(); return fixNoSound(); }
       if (e.target.closest("[data-stutter]")) { p.remove(); return fixPicture(); }

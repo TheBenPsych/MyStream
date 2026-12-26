@@ -60,6 +60,9 @@ import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.components.rateIcon
+import com.github.damontecres.wholphin.ui.components.rateWord
+import com.github.damontecres.wholphin.ui.components.rememberLoved
 import com.github.damontecres.wholphin.ui.detail.series.EpisodeCard
 import com.github.damontecres.wholphin.ui.detail.series.StoryViewModel
 import com.github.damontecres.wholphin.ui.detail.series.episodeNumber
@@ -82,6 +85,7 @@ import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import java.util.UUID
 
@@ -96,6 +100,7 @@ import java.util.UUID
 /** The buttons of an opened title, in the same order everywhere */
 private fun openButtons(
     open: OpenTitle,
+    loved: Boolean,
     onPlay: () -> Unit,
     onTrailer: () -> Unit,
     onMyList: () -> Unit,
@@ -122,13 +127,8 @@ private fun openButtons(
             onClick = onMyList,
         ),
         TitleButton(
-            label =
-                when (open.likes) {
-                    true -> if (open.favorite) "Loved" else "Liked"
-                    false -> "Not for me"
-                    null -> "Rate"
-                },
-            icon = BenflixIcon.THUMB,
+            label = rateWord(open.likes, loved),
+            icon = rateIcon(open.likes),
             onClick = onRate,
         ),
         TitleButton(label = "Full page", icon = BenflixIcon.ARROW, onClick = onFullPage),
@@ -153,7 +153,8 @@ private fun rememberOpenActions(
     var choosing by remember(open.card.id) { mutableStateOf(false) }
     var firstAsk by remember(open.card.id) { mutableStateOf<Pair<BaseItem, BaseItemDto>?>(null) }
     val name = open.card.title.orEmpty()
-    if (rating) RateChoices(name, open, model) { rating = false }
+    val loved = rememberLoved(open.titleId)
+    if (rating) RateChoices(name, open, loved, model) { rating = false }
     if (choosing) {
         BenflixChoiceDialog(
             title = name,
@@ -185,6 +186,7 @@ private fun rememberOpenActions(
         buttons =
             openButtons(
                 open = open,
+                loved = loved,
                 onPlay = model::play,
                 onTrailer = { open.trailer?.let { TrailerService.onClick(context, it, model::navigateTo) } },
                 onMyList = { model.setMyList(!open.favorite) },
@@ -206,11 +208,12 @@ private fun rememberOpenActions(
 private fun RateChoices(
     name: String,
     open: OpenTitle,
+    lovedBefore: Boolean,
     model: TitleOpenViewModel,
     onDismiss: () -> Unit,
 ) {
-    val loved = open.likes == true && open.favorite
-    val liked = open.likes == true && !open.favorite
+    val loved = open.likes == true && lovedBefore
+    val liked = open.likes == true && !lovedBefore
     BenflixChoiceDialog(
         title = "Rate $name",
         subtitle = "This shapes what Glowfin picks for you",
@@ -219,14 +222,14 @@ private fun RateChoices(
             listOf(
                 BenflixChoice(
                     "Not for me",
-                    { model.rate(if (open.likes == false) null else false) },
+                    { model.rate(if (open.likes == false) null else false, false) },
                     selected = open.likes == false,
                 ),
-                BenflixChoice("I like it", { model.rate(if (liked) null else true) }, selected = liked),
+                BenflixChoice("I like it", { model.rate(if (liked) null else true, false) }, selected = liked),
                 BenflixChoice(
                     "Love it",
                     {
-                        model.rate(true)
+                        model.rate(true, true)
                         if (!open.favorite) model.setMyList(true)
                     },
                     note = "Also adds it to My List",
@@ -377,14 +380,16 @@ private fun EpisodeLine(
     }
     if (open.episodes.isEmpty()) return
     // A row of its own for every show and season, so it always opens on the right episode
+    // Easier to use 19 (Ben 2026-12-26): one season = no season tile, the line starts with the episodes
+    val before = if (open.seasons.size > 1) 1 else 0
     key(open.card.id, open.seasonIndex, open.play?.id) {
         val start =
             remember {
                 val next = open.episodes.indexOfFirst { it.id == open.play?.id }
-                (if (next >= 0) next else open.episodes.indexOfFirst { !it.played }).coerceAtLeast(0) + 1
+                (if (next >= 0) next else open.episodes.indexOfFirst { !it.played }).coerceAtLeast(0) + before
             }
         // The card before it stays in sight on the left, so you can see there is more that way
-        val list = rememberLazyListState(initialFirstVisibleItemIndex = start - 1)
+        val list = rememberLazyListState(initialFirstVisibleItemIndex = (start - 1).coerceAtLeast(0))
         val spot = rememberRowSpot(start)
         var litId by remember { mutableStateOf<UUID?>(null) }
         CoverRowMotion(side + width + EPISODE_GAP) {
@@ -401,12 +406,14 @@ private fun EpisodeLine(
                             }
                         },
             ) {
-                item(key = "season") {
-                    SeasonTile(
-                        open = open,
-                        onClick = onSeason,
-                        modifier = Modifier.rowSpot(spot, 0).size(width, tileHeight),
-                    )
+                if (before > 0) {
+                    item(key = "season") {
+                        SeasonTile(
+                            open = open,
+                            onClick = onSeason,
+                            modifier = Modifier.rowSpot(spot, 0).size(width, tileHeight),
+                        )
+                    }
                 }
                 itemsIndexed(open.episodes, key = { _, it -> it.id.toString() }) { index, episode ->
                     EpisodeCard(
@@ -416,7 +423,7 @@ private fun EpisodeLine(
                         onClick = { onPlay(episode) },
                         onLongClick = null,
                         onFocus = { litId = episode.id },
-                        modifier = Modifier.rowSpot(spot, index + 1),
+                        modifier = Modifier.rowSpot(spot, index + before),
                         lit = litId == episode.id,
                     )
                 }
@@ -433,7 +440,6 @@ private fun SeasonTile(
     modifier: Modifier = Modifier,
 ) {
     val seasons = open.seasons.count { it.indexNumber != 0 }
-    val several = open.seasons.size > 1
     val shape = BenflixShapes.Card
     Surface(
         onClick = { if (several) onClick() },
@@ -462,7 +468,7 @@ private fun SeasonTile(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (several) "of $seasons, change" else "the only one",
+                text = "of $seasons, change",
                 fontSize = BenflixType.tag,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -494,18 +500,27 @@ internal fun OpenTitlePanel(
     val offTap = rememberOffTap()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val roomy = maxWidth >= ROOMY
+        // Easier to use 18 (Ben 2026-12-26): with no wide picture an upright phone showed half a black screen
+        val besideCover = !roomy && remember(card) { !hasWidePicture(card) }
+        val name: @Composable (Int) -> Unit = { lines ->
+            Text(
+                text = card.title.orEmpty(),
+                color = BenflixColors.Text,
+                fontSize = BenflixType.pageTitle,
+                lineHeight = BenflixType.pageTitle * 1.15f,
+                fontWeight = BenflixWeight.BigName,
+                maxLines = lines,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         val words: @Composable (Modifier) -> Unit = { mod ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = mod) {
-                Text(
-                    text = card.title.orEmpty(),
-                    color = BenflixColors.Text,
-                    fontSize = BenflixType.pageTitle,
-                    lineHeight = BenflixType.pageTitle * 1.15f,
-                    fontWeight = BenflixWeight.BigName,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                DoorInfo(item = card, easy = false, brightArt = false, showName = false, storyLines = 4)
+                if (!besideCover) {
+                    name(2)
+                    DoorInfo(item = card, easy = false, brightArt = false, showName = false, storyLines = 4)
+                } else {
+                    DoorStory(card, lines = 4)
+                }
                 CalmTitleButton(
                     button = actions.buttons.first(),
                     primary = true,
@@ -528,6 +543,20 @@ internal fun OpenTitlePanel(
             remember(
                 card.id,
             ) { imageUrlService.getItemImageUrl(card, ImageType.PRIMARY, fillHeight = SHADE_COVER, useSeriesForPrimary = true) }
+        val density = LocalDensity.current
+        val coverPicture =
+            remember(card.id, besideCover) {
+                if (besideCover) {
+                    imageUrlService.getItemImageUrl(
+                        card,
+                        ImageType.PRIMARY,
+                        fillWidth = with(density) { COVER_WIDTH.roundToPx() },
+                        useSeriesForPrimary = true,
+                    )
+                } else {
+                    null
+                }
+            }
         val shade = rememberCoverGlow(cover, BenflixColors.Tray).main.copy(alpha = SHADE)
         val wash =
             remember(shade) {
@@ -544,6 +573,27 @@ internal fun OpenTitlePanel(
                     words(Modifier.padding(start = side, top = 20.dp).fillMaxWidth(ROOMY_WORDS))
                     CloseButton(onClose, Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
+            } else if (besideCover) {
+                Box(Modifier.fillMaxWidth()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.padding(start = side, end = side, top = 20.dp).fillMaxWidth(),
+                    ) {
+                        AsyncImage(
+                            model = coverPicture,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(COVER_WIDTH, COVER_WIDTH * 1.5f).clip(BenflixShapes.Card),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            // The first line keeps clear of the Close button
+                            Box(Modifier.padding(end = 40.dp)) { name(3) }
+                            DoorInfo(item = card, easy = false, brightArt = false, showName = false, storyLines = 0)
+                        }
+                    }
+                    CloseButton(onClose, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                }
+                words(Modifier.padding(horizontal = side))
             } else {
                 Box(Modifier.fillMaxWidth()) {
                     PanelPicture(card = card, roomy = false, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
@@ -563,6 +613,14 @@ internal fun OpenTitlePanel(
         }
     }
 }
+
+/** Whether Jellyfin has a wide picture for it (an episode uses its show's) */
+internal fun hasWidePicture(card: BaseItem): Boolean =
+    if (card.type == BaseItemKind.EPISODE || card.type == BaseItemKind.SEASON) {
+        !card.data.parentBackdropImageTags.isNullOrEmpty()
+    } else {
+        !card.data.backdropImageTags.isNullOrEmpty()
+    }
 
 /** The opened title's own wide picture, melting into the page (loaded at the size it is shown) */
 @Composable
@@ -641,4 +699,7 @@ private const val ROOMY_PICTURE = .6f
 /** New UI 3: how strong the cover's shade is behind the panel, and how big a copy of the cover it is read from */
 internal const val SHADE = .4f
 private const val SHADE_COVER = 96
+
+/** The cover beside the name, when a phone has no wide picture to show */
+private val COVER_WIDTH = 138.dp
 private const val ROOMY_WORDS = .46f

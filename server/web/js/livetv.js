@@ -401,7 +401,7 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
           <button class="pbtn lab" id="pGuide" title="Guide (left arrow)">${I("list")}</button>
           <button class="pbtn lab" id="pStar">${I("star")}</button>
           <span class="vlab">${B.volume("pVol")}</span>
-          <button class="pbtn lab" id="pGear" title="Settings and Fix a problem">${I("gear")}</button>
+          <button class="pbtn lab" id="pGear" title="Settings and Something wrong?">${I("gear")}</button>
           <span class="extra"><button class="pbtn" id="pFull" title="Full screen (double-click)">${I("full")}</button></span>
         </div>
       </div></div></div>`;
@@ -553,7 +553,7 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
     b.classList.toggle("behind", behind); b.textContent = behind ? "Go to live" : "LIVE"; b.title = behind ? "Jump to what's on right now" : "You're watching live";
   });
   $("#pPause").onclick = pause;
-  // The same settings panel as the movie player, with Live TV's own Fix a problem list
+  // The same settings panel as the movie player, with Live TV's own Something wrong? list
   const openPanel = () => {
     if ($(".player .panel")) return $(".player .panel")?.remove();
     if ($(".sideguide")) $(".sideguide")?.remove();
@@ -561,11 +561,11 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
     p.className = "panel";
     p.innerHTML = `<button class="circle" style="float:right" data-x>${I("x")}</button><h3 style="margin:4px 0 0">Settings</h3>
       <p class="dim" style="font-size:13px;margin:2px 0 0">${esc(c.Name)}</p>
-      <h4>Fix a problem</h4>
+      <h4>Something wrong?</h4>
       <button class="opt" data-nosound>${I("flag")} No sound<small>Tunes in again</small></button>
       <button class="opt" data-stutter>${I("flag")} Picture stutters<small>Tunes in again</small></button>
       <button class="opt" data-broken>${I("flag")} This channel is broken<small>Tower swaps it tonight</small></button>
-      <button class="opt" data-report>${I("flag")} Report a problem<small>Ben gets a note</small></button>
+      <button class="opt" data-report>${I("flag")} Something else, tell Ben<small>He gets a note</small></button>
       ${mouseHover ? `<h4>Keys</h4><p class="dim">Up and Down change the channel. Left opens the guide. Type a number to jump to it. Space pauses, F stars the channel.</p>` : ""}`;
     pl.appendChild(p);
     pl.classList.add("ui");

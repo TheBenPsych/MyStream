@@ -132,6 +132,20 @@ class DownloadsViewModel
         }
     }
 
+/** How many things this profile has saved on this phone: videos, songs, books, and manga by series (as Downloads lists them) */
+@Composable
+fun rememberSavedCount(viewModel: DownloadsViewModel = hiltViewModel()): Int {
+    val all by viewModel.service.items.collectAsState()
+    val manga by viewModel.manga.items.collectAsState()
+    val books by viewModel.books.items.collectAsState()
+    return remember(all, manga, books) {
+        viewModel.service
+            .visibleItems(all)
+            .distinctBy { it.itemId }
+            .size + viewModel.mangaFor(manga, null).distinctBy { it.titleId }.size + viewModel.booksFor(books, null).size
+    }
+}
+
 /**
  * Benflix on phones: the Download button under Play on a movie or episode page.
  * Shows how far along a download is, and once it's done, tapping it plays the saved copy.

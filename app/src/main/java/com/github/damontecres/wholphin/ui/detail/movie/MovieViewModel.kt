@@ -33,6 +33,9 @@ import com.github.damontecres.wholphin.services.TrailerService
 import com.github.damontecres.wholphin.services.UserPreferencesService
 import com.github.damontecres.wholphin.services.deleteItem
 import com.github.damontecres.wholphin.ui.ItemRowFields
+import com.github.damontecres.wholphin.ui.components.RATING_NOT_SAVED
+import com.github.damontecres.wholphin.ui.components.myListNotSaved
+import com.github.damontecres.wholphin.ui.components.watchedNotSaved
 import com.github.damontecres.wholphin.ui.launchDefault
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.letNotEmpty
@@ -99,6 +102,7 @@ class MovieViewModel
 
         init {
             init()
+            viewModelScope.launchIO { favoriteWatchManager.loadLoved() }
             viewModelScope.launchDefault {
                 mediaManagementService.collectCanDelete(state.map { it.movie }) { canDelete ->
                     _state.update {
@@ -250,7 +254,7 @@ class MovieViewModel
                 }
             } catch (ex: Exception) {
                 Timber.e(ex, "Error updating watch status for movie %s", itemId)
-                showToast(context, "Something went wrong...")
+                showToast(context, watchedNotSaved(played))
             }
         }
 
@@ -272,23 +276,24 @@ class MovieViewModel
                 }
             } catch (ex: Exception) {
                 Timber.e(ex, "Error updating favorite  %s", itemId)
-                showToast(context, "Something went wrong...")
+                showToast(context, myListNotSaved(favorite))
             }
         }
 
         fun setLikes(
             itemId: UUID,
             likes: Boolean?,
+            loved: Boolean,
         ) = viewModelScope.launchDefault {
             try {
-                favoriteWatchManager.setLikes(itemId, likes)
+                favoriteWatchManager.setLikes(itemId, likes, loved)
                 val movie = getMovie()
                 _state.update {
                     it.copy(loading = DataLoadingState.Success(movie))
                 }
             } catch (ex: Exception) {
                 Timber.e(ex, "Error updating rating %s", itemId)
-                showToast(context, "Something went wrong...")
+                showToast(context, RATING_NOT_SAVED)
             }
         }
 
