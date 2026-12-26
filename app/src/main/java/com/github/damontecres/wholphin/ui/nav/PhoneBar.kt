@@ -23,12 +23,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,7 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.components.BenflixNotices
 import com.github.damontecres.wholphin.ui.components.BenflixPanelDialog
 import com.github.damontecres.wholphin.ui.components.CalmIconGrey
 import com.github.damontecres.wholphin.ui.components.GlowfinIcon
@@ -126,9 +129,13 @@ fun PhoneBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val glass = GlowfinTheme.glass
+    // The quick messages sit above the bar (Ben 2026-12-26: they covered its buttons)
+    val me = remember { Any() }
+    DisposableEffect(me) { onDispose { BenflixNotices.barGone(me) } }
     Row(
         modifier =
             modifier
+                .onSizeChanged { BenflixNotices.barDrawn(me, it.height) }
                 .fillMaxWidth()
                 .then(
                     if (glass) {

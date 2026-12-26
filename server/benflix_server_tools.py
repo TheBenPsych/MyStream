@@ -1106,8 +1106,8 @@ def _movie_holdup(tmdb):
         return {
             "state": "notsent",
             "line": "Radarr doesn't have this movie yet.",
-            "detail": "The ask hasn't been handed over to the downloader. Glowfin tries again by itself every few hours.",
-            "search": False,
+            "detail": "The ask never got there, or got lost on the way. Look again now sends it over again.",
+            "search": True,
         }
     if movie.get("hasFile"):
         return {
@@ -1124,8 +1124,8 @@ def _movie_holdup(tmdb):
         return {
             "state": "off",
             "line": "Radarr has stopped looking for it.",
-            "detail": "It was switched off in Radarr (not monitored). Look again now turns nothing on; ask for it again instead.",
-            "search": False,
+            "detail": "It was switched off in Radarr (not monitored). Look again now switches it back on.",
+            "search": True,
         }
     if not movie.get("isAvailable", True):
         home = _nice_day(movie.get("digitalRelease") or movie.get("physicalRelease"))
@@ -1156,8 +1156,8 @@ def _show_holdup(tmdb):
         return {
             "state": "notsent",
             "line": "Sonarr doesn't have this show yet.",
-            "detail": "The ask hasn't been handed over to the downloader. Glowfin tries again by itself every few hours.",
-            "search": False,
+            "detail": "The ask never got there, or got lost on the way. Look again now sends it over again.",
+            "search": True,
         }
     queue = _arr("sonarr", "GET", f"/api/v3/queue/details?seriesId={series['id']}&includeSeries=true&includeEpisode=true") or []
     rows = _group_packs([_download("sonarr", r) for r in queue])
@@ -1171,6 +1171,13 @@ def _show_holdup(tmdb):
     if words:
         words["detail"] = count + " " + words["detail"]
         return words
+    if not aired and not _show_wanted(series):
+        return {
+            "state": "off",
+            "line": "Sonarr has stopped looking for it.",
+            "detail": "It was switched off in Sonarr (not monitored). Look again now switches it back on.",
+            "search": True,
+        }
     if not aired:
         return {
             "state": "notout",
@@ -1193,6 +1200,11 @@ def _show_holdup(tmdb):
     }
 
 
+def _show_wanted(series):
+    """Sonarr is looking after at least one real season of this show"""
+    return bool(series.get("monitored", True)) and any(s.get("monitored") for s in series.get("seasons") or [] if s.get("seasonNumber", 0) > 0)
+
+
 def holdup(kind, tmdb):
     app = "radarr" if kind == "movie" else "sonarr"
     if not arr_ready(app):
@@ -1200,16 +1212,76 @@ def holdup(kind, tmdb):
     return _movie_holdup(tmdb) if kind == "movie" else _show_holdup(tmdb)
 
 
-def holdup_search(kind, tmdb):
-    """Look again now: asks Radarr / Sonarr to search for it this minute"""
+def holdup_search(kind, tmdb, how=None):
+    """Look again now: asks Radarr / Sonarr to search for it this minute. One that was switched off is switched back
+    on, and one they never got is handed over again, set up the way [how] says (see _ask_how in the helper)."""
+    how = how or {}
     if kind == "movie":
         movie = _find_movie(tmdb)
         if not movie:
-            raise ToolError(404, "Radarr doesn't have this movie yet.")
+            return {"message": hand_over(kind, tmdb, how)}
+        if not movie.get("monitored", True) and not movie.get("hasFile"):
+            movie["monitored"] = True
+            _arr("radarr", "PUT", f"/api/v3/movie/{movie['id']}", movie)
         _arr("radarr", "POST", "/api/v3/command", {"name": "MoviesSearch", "movieIds": [movie["id"]]})
         _forget()
         return {"message": f"Radarr is looking for {movie['title']} right now. If it finds a good copy, the download starts by itself."}
-    return search_missing({"tmdb": tmdb})
+    series = _find_series({"tmdb": tmdb, "tvdb": how.get("tvdb")})
+    if not series:
+        return {"message": hand_over(kind, tmdb, how)}
+    if not _show_wanted(series):
+        wanted = set(how.get("seasons") or []) or {s.get("seasonNumber") for s in series.get("seasons") or [] if s.get("seasonNumber", 0) > 0}
+        series["monitored"] = True
+        for s in series.get("seasons") or []:
+            if s.get("seasonNumber") in wanted:
+                s["monitored"] = True
+        _arr("sonarr", "PUT", f"/api/v3/series/{series['id']}", series)
+        search_missing({"tmdb": tmdb, "tvdb": how.get("tvdb")})
+        return {"message": f"Sonarr is looking for {series['title']} again."}
+    return search_missing({"tmdb": tmdb, "tvdb": how.get("tvdb")})
+
+
+def arr_numbers(app):
+    """Every TMDB number (Radarr) or TVDB number (Sonarr) it has, with whether it's still looking after it"""
+    if app == "radarr":
+        return {m["tmdbId"]: bool(m.get("monitored")) or bool(m.get("hasFile")) for m in _arr("radarr", "GET", "/api/v3/movie", timeout=60) or [] if m.get("tmdbId")}
+    return {s["tvdbId"]: _show_wanted(s) for s in _arr("sonarr", "GET", "/api/v3/series", timeout=60) or [] if s.get("tvdbId")}
+
+
+def hand_over(kind, tmdb, how):
+    """Adds something that was asked for to Radarr / Sonarr and has it searched for, the way Seerr does. For an ask
+    that never got there (Ben 2026-12-26: Jim Gaffigan: Noble Ape could be asked for, but only ever said "already")."""
+    app, nice = ("radarr", "Radarr") if kind == "movie" else ("sonarr", "Sonarr")
+    term = f"tmdb:{tmdb}" if kind == "movie" else f"tvdb:{how.get('tvdb')}"
+    if kind != "movie" and not how.get("tvdb"):
+        raise ToolError(404, "Sonarr doesn't know this show yet, so it can't be sent over.")
+    found = _arr(app, "GET", f"/api/v3/{'movie' if kind == 'movie' else 'series'}/lookup?term={urllib.parse.quote(term)}", timeout=60) or []
+    if not found:
+        raise ToolError(404, f"{nice} couldn't find it by its number.")
+    # The ask may name a profile or folder from before Angler took over: only ones that are still there count
+    profiles = [p.get("id") for p in _arr(app, "GET", "/api/v3/qualityprofile") or []]
+    folders = [str(f.get("path") or "").rstrip("/") for f in _arr(app, "GET", "/api/v3/rootfolder") or []]
+    profile = next((p for p in how.get("profiles") or [] if p in profiles), None) or (profiles or [None])[0]
+    folder = next((f for f in how.get("folders") or [] if f and f.rstrip("/") in folders), None) or (folders or [None])[0]
+    if not profile or not folder:
+        raise ToolError(502, f"{nice} has no folder or quality rules to put it with.")
+    body = {**found[0], "qualityProfileId": profile, "rootFolderPath": folder, "monitored": True, "tags": how.get("tags") or []}
+    if kind == "movie":
+        body.update({"minimumAvailability": how.get("minimum") or "released", "addOptions": {"searchForMovie": True}})
+        _arr(app, "POST", "/api/v3/movie", body, timeout=60)
+    else:
+        wanted = set(how.get("seasons") or [])
+        body.update({
+            "seasons": [{**s, "monitored": s.get("seasonNumber") in wanted if wanted else s.get("seasonNumber", 0) > 0} for s in found[0].get("seasons") or []],
+            "seasonFolder": bool(how.get("seasonFolder", True)),
+            "seriesType": how.get("seriesType") or "standard",
+            "addOptions": {"ignoreEpisodesWithFiles": True, "searchForMissingEpisodes": True},
+        })
+        if how.get("language"):
+            body["languageProfileId"] = how["language"]
+        _arr(app, "POST", "/api/v3/series", body, timeout=60)
+    _forget()
+    return f"Sent {found[0].get('title') or 'it'} over again. Tower is looking for it now."
 
 
 _PLAIN_REJECTS = (

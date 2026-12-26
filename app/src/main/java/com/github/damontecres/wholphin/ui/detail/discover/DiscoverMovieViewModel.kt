@@ -268,6 +268,8 @@ class DiscoverMovieViewModel
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error requesting %s", request.movieId)
                     showToast(context, askFailedWords(ex, "That didn't go through. Try again in a minute."))
+                    // The page can be a kept copy from before someone asked, so it isn't left saying "Ask for it"
+                    if (askedAlready(ex)) _state.update { it.copy(askedAlready = true) }
                 }
                 fetchAndSetItem().await()
                 updateCanCancel()
@@ -355,4 +357,6 @@ data class DiscoverMovieState(
     val requestData: SeerrRequestData = SeerrRequestData(),
     /** On Glowfin per Jellyfin (a Movies item, or an anime movie in its show's Specials), when Seerr lags */
     val libraryId: java.util.UUID? = null,
+    /** Seerr just refused an ask because it holds one already */
+    val askedAlready: Boolean = false,
 )

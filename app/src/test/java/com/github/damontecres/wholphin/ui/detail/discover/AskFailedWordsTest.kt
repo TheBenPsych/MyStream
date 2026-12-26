@@ -10,7 +10,7 @@ class AskFailedWordsTest {
     @Test
     fun `asked already is never try again`() {
         assertEquals(
-            "That's asked for already, so there's nothing more to do.",
+            "That's asked for already. You can follow it in Requests.",
             askFailedWords(ClientException("Client error : 409 Conflict", 409), "Try again"),
         )
     }

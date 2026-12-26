@@ -490,7 +490,7 @@ const seerrPlain = (words, status, method, path) => {
   const raw = /^\w*seerr returned (\d{3})\b/i.exec(words || "");
   const code = raw ? +raw[1] : status;
   if (raw) console.warn(words);
-  if (method === "POST" && /\/request$/.test(path) && code === 409) return "That's asked for already, so there's nothing more to do.";
+  if (method === "POST" && /\/request$/.test(path) && code === 409) return `That's asked for already. You can follow it in ${B.me && B.me.admin ? "Manage" : "Your asks"}.`;
   if (!raw) return "";
   if (code === 403) return "Seerr didn't allow that. The profile may not be allowed to ask, or has used up its asks for now.";
   if (code === 404) return "Seerr doesn't know that one any more.";
