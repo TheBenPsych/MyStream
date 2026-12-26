@@ -118,9 +118,9 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
   B.wireTop();
   let list, prefs;
   try { [list, prefs] = await Promise.all([B.channels(), chPrefs.read()]); }
-  catch (e) { if (!B.alive(nav)) return; $("#liveTop").remove(); $("#rows").innerHTML = B.loadFail(e, "The channels didn't load"); return; }
+  catch (e) { if (!B.alive(nav)) return; $("#liveTop")?.remove(); $("#rows").innerHTML = B.loadFail(e, "The channels didn't load"); return; }
   if (!B.alive(nav)) return;
-  if (!list.length) { $("#liveTop").remove(); $("#rows").innerHTML = B.emptyPage("live", "No channels yet", "Channels show up here once Tower has a channel list.", '<a class="btn" href="#/home">Go to Home</a>', "Add them in Jellyfin's Dashboard, under Live TV."); return; }
+  if (!list.length) { $("#liveTop")?.remove(); $("#rows").innerHTML = B.emptyPage("live", "No channels yet", "Channels show up here once Tower has a channel list.", '<a class="btn" href="#/home">Go to Home</a>', "Add them in Jellyfin's Dashboard, under Live TV."); return; }
   const byKey = {}; list.forEach((c) => { byKey[tvKey(c)] = c; B.items[c.Id] = c; });
   const favs = prefs.favourites.map((k) => byKey[k]).filter(Boolean);
   const recent = prefs.recent.map((k) => byKey[k]).filter(Boolean);
@@ -514,7 +514,7 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
   // The side guide: a heading with Close (on a phone it covered the whole screen with no way out), a box to find a
   // channel, then every channel with what's on
   const guide = () => {
-    if ($(".sideguide")) return $(".sideguide").remove();
+    if ($(".sideguide")) return $(".sideguide")?.remove();
     const old = $(".player .panel"); if (old) old.remove();
     const g = document.createElement("div");
     g.className = "sideguide";
@@ -555,8 +555,8 @@ B.route(/^\/watch\/([\w-]+)/, async (m, nav) => {
   $("#pPause").onclick = pause;
   // The same settings panel as the movie player, with Live TV's own Fix a problem list
   const openPanel = () => {
-    if ($(".player .panel")) return $(".player .panel").remove();
-    if ($(".sideguide")) $(".sideguide").remove();
+    if ($(".player .panel")) return $(".player .panel")?.remove();
+    if ($(".sideguide")) $(".sideguide")?.remove();
     const p = document.createElement("div");
     p.className = "panel";
     p.innerHTML = `<button class="circle" style="float:right" data-x>${I("x")}</button><h3 style="margin:4px 0 0">Settings</h3>

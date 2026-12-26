@@ -109,37 +109,38 @@ def docker(*args):
     return r.returncode == 0
 
 
-HOMES = d.HOME_GREETING_RE + r"|^Hi there!$|^Welcome!?$"
-
-
 def go_home():
-    for _ in range(6):
-        if d.find(d.dump(), HOMES) is not None:
-            return
-        d.key("BACK", wait=1)
-    if d.find(d.dump(), HOMES) is None:
-        j.ensure_app()
-
-
-def open_title(name):
-    """Search for a title by name and open it, like a person would. Returns seconds for the title page"""
-    go_home()
-    if not d.press(r"^Search$", timeout=8):
-        j.problem("could not find Search", "Home")
-        return None
+    """Home through the menu, like the other robots (Back on Home leaves the app)"""
+    j.ensure_app()
+    d.back_to_home()
     time.sleep(2)
-    root = d.dump()
-    edit = [n for n in d.nodes(root) if n.get("class", "").endswith("EditText")]
+
+
+def type_search(words):
+    """Types into the Search page's box (TV: OK on the box, then the letters)"""
+    edit = [n for n in d.nodes(d.dump()) if n.get("class", "").endswith("EditText")]
     if MODE != "tv" and edit:
         d.touch_tap(edit[0])
         time.sleep(1)
     elif MODE == "tv":
         d.key("DPAD_CENTER", wait=1.5)  # TV: the box says "OK to type"
     d.sh("input keyevent " + " ".join(["DEL"] * 30))
-    for w in name.split():
+    parts = words.split()
+    for i, w in enumerate(parts):
         d.sh(f"input text '{w}'")
-        d.sh("input keyevent SPACE")
+        if i < len(parts) - 1:
+            d.sh("input keyevent SPACE")
         time.sleep(0.3)
+
+
+def open_title(name):
+    """Search for a title by name and open it, like a person would. Returns seconds for the title page"""
+    j.ensure_app()
+    if not d.open_place("Search"):
+        j.problem("could not find Search", "menu")
+        return None
+    time.sleep(2)
+    type_search(name)
     if d.wait_for(re.escape(name), 20) is None:
         j.step(f"search-{name}")
         j.problem("search didn't find a title that is on the server", name)
@@ -251,29 +252,24 @@ def sound_and_subtitles():
         return
     time.sleep(3)
     before = play_info()
-    # show the controls, then Settings > Audio > Spanish
-    # the controls hide again after a few seconds, so press Settings straight from the same look
+    # the player's own Audio button; the controls hide again after a few seconds, so press it straight from the same look
     opened = False
     for _ in range(3):
         tap_player()
-        n = d.find(d.dump(), r"^Settings$")
+        n = d.find(d.dump(), r"^Audio$")
         if n is not None:
             d.tap(n)
             opened = True
             break
-    j.step("switch-controls")
+    j.step("switch-audio-list")
     if not opened:
-        j.problem("no Settings button on the player controls", "Test Pattern One")
+        j.problem("no Audio button on the player controls", "Test Pattern One")
         leave_player()
         return
-    time.sleep(2)
-    j.step("switch-settings-panel")
-    if d.press(r"^Audio", timeout=5):
-        time.sleep(1)
-        j.step("switch-audio-list")
-        if d.press(r"Spanish|Español|spa", timeout=5):
-            time.sleep(6)
-            j.step("switch-audio-spanish")
+    time.sleep(1)
+    if d.press(r"Spanish|Español|spa", timeout=5):
+        time.sleep(6)
+        j.step("switch-audio-spanish")
     after_audio = play_info()
     # subtitles: the player's own Subtitles button
     subs_open = False
@@ -383,12 +379,10 @@ def bad_wifi():
     leave_player()
 
     # Tower switched off while browsing: open Movies, then just wait like a person would
-    go_home()
-    d.press(r"^Movies$", timeout=6)
+    d.open_place("Movies")
     time.sleep(4)
     docker("stop", "jellyfin")
-    d.key("BACK", wait=2)
-    d.press(r"^Shows$", timeout=6)
+    d.open_place("Shows")
     for at in (8, 30):
         time.sleep(at - (8 if at == 30 else 0))
         j.step(f"tower-off-{at}s")
@@ -415,27 +409,28 @@ def bad_wifi():
         j.problem("after Tower came back, the app went to Who's watching instead of where you were", landed)
 
 
+def open_mine():
+    """The page behind your profile picture (TV: the last thing in the side menu, phone: the picture at the top)"""
+    if MODE == "tv":
+        return d.tv_open_profile()
+    best = None
+    for n in d.nodes(d.dump()):
+        if n.get("clickable") == "true":
+            a, b, c, e = d.bounds(n)
+            if e < 400 and (best is None or c > d.bounds(best)[2]):
+                best = n
+    if best is None:
+        return False
+    d.touch_tap(best)
+    time.sleep(2)
+    return True
+
+
 def switch_profile(tile):
     """Profile picture -> Who's watching -> [tile]"""
     go_home()
-    if MODE == "tv":
-        d.key("DPAD_UP", 4, wait=0.5)
-        d.key("DPAD_RIGHT", 2, wait=0.4)
-        d.key("DPAD_CENTER", wait=1.5)
-    else:
-        root = d.dump()
-        best = None
-        for n in d.nodes(root):
-            if n.get("clickable") == "true":
-                a, b, c, e = d.bounds(n)
-                if e < 400 and (best is None or c > d.bounds(best)[2]):
-                    best = n
-        if best is not None:
-            d.touch_tap(best)
-            time.sleep(1.5)
-    d.press(r"^Switch profile$|^My (?:Benflix|Glowfin)$", timeout=4)
-    if d.find(d.dump(), r"Who's watching") is None:
-        d.press(r"^Switch profile$", timeout=4)
+    open_mine()
+    d.press(r"^Switch profile$", timeout=6)
     if d.wait_for(r"Who's watching", 15) is None:
         j.step(f"who-{tile}-missing")
         j.problem("couldn't get to Who's watching", tile)
@@ -449,7 +444,7 @@ def switch_profile(tile):
         n = d.find(d.dump(), b)
         if n is not None:
             d.tap(n)
-    if d.wait_for(d.HOME_GREETING_RE + r"|^Hi there!$|^Welcome!?$", 30) is None:
+    if d.wait_for(d.DOORS_RE, 30) is None:
         j.step(f"{tile}-no-home")
         j.problem("profile didn't reach Home", tile)
         return False
@@ -459,8 +454,8 @@ def switch_profile(tile):
 def kids_and_guest():
     if switch_profile("Kids"):
         j.step("kids-home")
-        d.press(r"^Movies$", timeout=6)
-        time.sleep(6)
+        d.open_place("Movies")
+        time.sleep(4)
         root, s = j.step("kids-movies")
         seen = " | ".join(s.get("texts", []))
         bad = [t for t in TITLES[:3] if t in seen]
@@ -469,13 +464,8 @@ def kids_and_guest():
             j.problem("Kids can see grown-up movies", ", ".join(bad))
         go_home()
         # Search too
-        if d.press(r"^Search$", timeout=6):
-            time.sleep(2)
-            edit = [n for n in d.nodes(d.dump()) if n.get("class", "").endswith("EditText")]
-            if MODE != "tv" and edit:
-                d.touch_tap(edit[0])
-                time.sleep(1)
-            d.sh("input text 'Test'")
+        if d.open_place("Search"):
+            type_search("Test")
             time.sleep(6)
             root, s = j.step("kids-search")
             # (Test Show is TV-PG, which Kids may watch)
@@ -504,21 +494,7 @@ def kids_and_guest():
 
 def easy_read():
     go_home()
-    if MODE == "tv":
-        d.key("DPAD_UP", 4, wait=0.5)
-        d.key("DPAD_RIGHT", 2, wait=0.4)
-        d.key("DPAD_CENTER", wait=1.5)
-    else:
-        root = d.dump()
-        best = None
-        for n in d.nodes(root):
-            if n.get("clickable") == "true":
-                a, b, c, e = d.bounds(n)
-                if e < 400 and (best is None or c > d.bounds(best)[2]):
-                    best = n
-        if best is not None:
-            d.touch_tap(best)
-            time.sleep(1.5)
+    open_mine()
     if not d.press(r"^Settings$", timeout=6):
         return
     time.sleep(2)
@@ -537,10 +513,9 @@ def easy_read():
     go_home()
     j.step("easy-home")
     for door in ("Movies", "Shows"):
-        d.press(rf"^{door}$", timeout=6)
-        time.sleep(5)
+        d.open_place(door)
+        time.sleep(3)
         j.step(f"easy-{door}")
-        d.key("BACK", wait=2)
     if open_title("Test Pattern One") is not None:
         j.step("easy-title-page")
 
@@ -549,26 +524,13 @@ def speed():
     for door in ("Movies", "Shows", "Live TV", "Music", "Games", "Books"):
         if d.out_of_time():
             return
-        go_home()
-        n = d.find(d.dump(), rf"^{door}$")
-        if n is None:
-            continue
         start = time.time()
-        d.tap(n)
-        # the door is "open" once something other than Home's greeting shows and the screen settles
-        t = None
-        last = None
-        while time.time() - start < 30:
-            root = d.dump()
-            sig = tuple(x for x in d.texts(root) if x)[:30]
-            if d.find(root, d.HOME_GREETING_RE) is None and sig and sig == last:
-                t = round(time.time() - start, 1)
-                break
-            last = sig
-            time.sleep(0.4)
-        DEEP["timings"][f"door: {door}"] = t
+        if not d.open_place(door):
+            j.problem("could not open a page from the menu", door)
+            continue
+        # (with the walk through the menu, so only good for comparing with earlier runs)
+        DEEP["timings"][f"door: {door}"] = round(time.time() - start, 1)
         j.step(f"speed-{door}")
-        d.key("BACK", wait=2)
 
 
 def main():

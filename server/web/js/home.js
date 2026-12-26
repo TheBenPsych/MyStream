@@ -145,7 +145,7 @@
     const u = B.uid(), F = B.ROW_FIELDS, rowsEl = $("#rows");
     const shown = choices().filter((x) => x.on).map((x) => x.key), has = (...keys) => keys.some((k) => shown.includes(k));
     if (!shown.length) {
-      $("#doorTop").remove();
+      $("#doorTop")?.remove();
       rowsEl.innerHTML = B.emptyPage("list", "Every row is switched off", "Choose your rows, at the top, brings them back.", '<a class="btn white" href="#/home?v=rows">Choose your rows</a>');
       return;
     }
@@ -258,7 +258,7 @@
     const wait = $("#homeWait");
     if (wait) wait.remove();
     if (!$(".poster", rowsEl)) {
-      $("#doorTop").remove();
+      $("#doorTop")?.remove();
       rowsEl.innerHTML = B.emptyPage("film", "Nothing here yet", "Start something in Movies or Shows and it waits for you here.");
       B.lostPage();
     }

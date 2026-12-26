@@ -538,7 +538,7 @@ B.lostPage = () => {
   if (!lostTry) return;
   const at = $("#rows") || $("#page > .rows");
   const top = $("#doorTop .sk-b"); // the grey lines of a top that will not come
-  if (top) $("#doorTop").remove();
+  if (top) $("#doorTop")?.remove();
   if (at && !at.innerText.trim() && !at.querySelector("img, .poster")) at.innerHTML = B.emptyPage("server", "Tower isn't answering", "It may be restarting, which takes a few minutes. This page fills in by itself when it's back.");
 };
 B.towerLost = () => {
