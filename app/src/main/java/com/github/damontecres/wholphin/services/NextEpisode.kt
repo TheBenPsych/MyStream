@@ -292,6 +292,7 @@ object NextEpisode {
     private suspend fun lastPlayed(
         api: ApiClient,
         userId: UUID?,
+        limit: Int = LAST_PLAYED,
     ): List<BaseItemDto> =
         try {
             api.itemsApi
@@ -306,7 +307,7 @@ object NextEpisode {
                         enableImages = false,
                         enableUserData = true,
                         enableTotalRecordCount = false,
-                        limit = LAST_PLAYED,
+                        limit = limit,
                     ),
                 ).content.items
         } catch (ex: CancellationException) {
@@ -316,7 +317,22 @@ object NextEpisode {
             emptyList()
         }
 
+    /** When each show was watched last, for the shows of the last [LAST_PLAYED_SHOWS] episodes played */
+    suspend fun lastWatched(
+        api: ApiClient,
+        userId: UUID?,
+    ): Map<UUID, LocalDateTime> {
+        val out = HashMap<UUID, LocalDateTime>()
+        lastPlayed(api, userId, LAST_PLAYED_SHOWS).forEach { ep ->
+            val show = ep.seriesId ?: return@forEach
+            val at = ep.userData?.lastPlayedDate ?: return@forEach
+            if (out[show]?.isBefore(at) != false) out[show] = at
+        }
+        return out
+    }
+
     private const val LAST_PLAYED = 100
+    private const val LAST_PLAYED_SHOWS = 200
 
     /**
      * The episodes of [items] that are certainly their show's card: part way through, and the one of that show played

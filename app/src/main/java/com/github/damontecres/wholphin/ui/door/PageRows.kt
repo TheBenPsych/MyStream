@@ -69,7 +69,6 @@ object PageRows {
                 listOf(
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
-                    DoorViewModel.NEW_EPISODES to "New episodes",
                     DoorViewModel.BECAUSE to "Because you watched…",
                     DoorViewModel.LOVED to "Because you loved…",
                     DoorViewModel.NEW to "Recently added",

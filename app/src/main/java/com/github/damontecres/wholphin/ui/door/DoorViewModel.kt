@@ -284,18 +284,13 @@ class DoorViewModel
 
                             fun notAnime(list: List<BaseItem>) = list.filter { (it.data.seriesId ?: it.id) !in skip }
                             putOrRemove(order, DoorRowData(KEEP, "Keep watching", notAnime(data.continueEpisodes(userId))))
-                            putOrRemove(order, DoorRowData(NEXT_UP, "Up next", notAnime(data.nextUp(userId))))
+                            putOrRemove(order, DoorRowData(NEXT_UP, "Up next", notAnime(data.nextUpInOrder(userId))))
                         }
 
                         BenflixDoor.ANIME -> {
                             val series = data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_SHOWS), BaseItemKind.SERIES)
                             val films = data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE)
-                            val episodes = data.continueEpisodes(userId) + data.nextUp(userId)
-                            val keep =
-                                (
-                                    data.resumeMovies(userId).filter { it.id in films } +
-                                        episodes.filter { (it.data.seriesId ?: it.id) in series }
-                                ).distinctBy { it.data.seriesId ?: it.id }
+                            val keep = data.watching(userId).filter { it.titleId in films || it.titleId in series }
                             putOrRemove(order, DoorRowData(KEEP, "Keep watching", keep))
                         }
 
@@ -643,7 +638,7 @@ class DoorViewModel
                     }
                     launch {
                         val dislikes = disliked.await()
-                        val items = data.topRatedUnseen(userId, main, BaseItemKind.MOVIE).filter { it.id !in dislikes }
+                        val items = data.topRatedUnseen(userId, main, BaseItemKind.MOVIE, dislikes)
                         putOrRemove(order, DoorRowData(TOP_RATED, "Top rated you haven't seen", items))
                     }
                     launch {
@@ -670,7 +665,7 @@ class DoorViewModel
         }
 
         /**
-         * Glowfin Shows, For you (ui-7): Continue watching, Next up, New episodes (the Missing episodes tag),
+         * Glowfin Shows, For you (ui-7): Keep watching, Up next (a brand new episode says so on its card),
          * Because you watched, Recently added, Top rated you haven't seen, Trending not on Glowfin. No anime.
          */
         private suspend fun loadShows(userId: UUID) {
@@ -696,12 +691,8 @@ class DoorViewModel
                     putOrRemove(order, DoorRowData(KEEP, "Keep watching", items))
                 }
                 launch {
-                    val next = notAnime(data.nextUp(userId))
+                    val next = notAnime(data.nextUpInOrder(userId))
                     putOrRemove(order, DoorRowData(NEXT_UP, "Up next", next))
-                    if (!easy) {
-                        val fresh = data.newEpisodes(userId, next.mapNotNull { it.data.seriesId }.distinct())
-                        putOrRemove(order, DoorRowData(NEW_EPISODES, "New episodes", fresh))
-                    }
                 }
                 if (!easy) {
                     launch {
@@ -744,7 +735,7 @@ class DoorViewModel
                     }
                     launch {
                         val dislikes = disliked.await()
-                        val items = data.topRatedUnseen(userId, main, BaseItemKind.SERIES).filter { it.id !in dislikes }
+                        val items = data.topRatedUnseen(userId, main, BaseItemKind.SERIES, dislikes)
                         putOrRemove(order, DoorRowData(TOP_RATED, "Top rated you haven't seen", items))
                     }
                     launch {
@@ -866,12 +857,7 @@ class DoorViewModel
                 launch {
                     val series = showIds.await()
                     val films = movieIds.await()
-                    val episodes = data.continueEpisodes(userId) + data.nextUp(userId)
-                    val items =
-                        (
-                            data.resumeMovies(userId).filter { it.id in films } +
-                                episodes.filter { (it.data.seriesId ?: it.id) in series }
-                        ).distinctBy { it.data.seriesId ?: it.id }
+                    val items = data.watching(userId).filter { it.titleId in films || it.titleId in series }
                     putOrRemove(order, DoorRowData(KEEP, "Keep watching", items))
                 }
                 launch {
@@ -1076,6 +1062,7 @@ class DoorViewModel
             val movies = async { data.resumeMovies(userId) }
             val episodes = async { data.continueEpisodes(userId) }
             val next = async { data.nextUp(userId) }
+            val last = async { data.lastWatched(userId) }
             val fresh = async { newest(userId, libs, dislikes) }
             val partWay = (movies.await() + episodes.await()).sortedByDescending { it.data.userData?.lastPlayedDate }
             val newest = fresh.await()
@@ -1084,7 +1071,7 @@ class DoorViewModel
 
             suspend fun show(coming: List<SoonShow>) =
                 Tonight
-                    .rows(partWay, next.await(), newest, asked, coming, java.time.LocalDate.now())
+                    .rows(partWay, next.await(), newest, asked, coming, java.time.LocalDate.now(), last.await())
                     .forEach { putOrRemove(order, it) }
             // Tower may have to look for a while the first time: the row shows without waiting, and what's coming up
             // joins it once it's known
@@ -1314,7 +1301,6 @@ class DoorViewModel
             /** Calm M8: a "See all" key for one anime tag's titles ("tag:Mecha") */
             const val TAG_PREFIX = "tag:"
             const val NEW = "new"
-            const val NEW_EPISODES = "newepisodes"
             const val NEW_SHOWS = "newshows"
             const val TOP_10 = "top10"
             const val TOP_10_ANIME = "top10anime"

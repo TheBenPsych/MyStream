@@ -666,6 +666,26 @@ B.fixNextUp = async (items, fields) => {
     })
     .filter((x) => x && !seen.has(x.Id) && seen.add(x.Id));
 };
+// The episodes this person played last, newest first (short: no pictures). Asked once when two rows want it together.
+let playedAsk = null;
+B.lastPlayed = () => playedAsk || (playedAsk = B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Episode&Recursive=true&IsMissing=false&SortBy=DatePlayed&SortOrder=Descending&Limit=200&EnableImages=false&EnableUserData=true&EnableTotalRecordCount=false`)
+  .then((r) => r.Items || []).catch(() => []).finally(() => { playedAsk = null; }));
+// When each show was watched last
+B.lastWatched = async () => {
+  const out = {};
+  (await B.lastPlayed()).forEach((e) => { const at = (e.UserData || {}).LastPlayedDate; if (e.SeriesId && at && !(out[e.SeriesId] > at)) out[e.SeriesId] = at; });
+  return out;
+};
+// Better rows (Ben 2026-12-26, the app's WatchingOrder.kt): Keep watching and Up next start with what you watched last,
+// whether you stopped part of the way or are on to the next episode. A next episode that has just arrived counts from
+// the day it arrived, so its show comes to the front.
+B.begun = (it) => { const ud = it.UserData || {}; return !!ud.Played || ud.PlaybackPositionTicks > 0 || ud.PlayedPercentage > 0; };
+B.isNewEp = (it) => it.Type === "Episode" && !B.begun(it) && B.isNew(it) && (!it.PremiereDate || Date.now() - new Date(it.PremiereDate) < 30 * 86400000);
+B.watchingOrder = (partWay, nextUp, last) => {
+  const seen = new Set(), key = (it) => it.SeriesId || it.Id;
+  const at = (it) => Math.max(0, ...[(it.UserData || {}).LastPlayedDate, (last || {})[key(it)], B.isNewEp(it) ? it.DateCreated : ""].filter(Boolean).map((d) => Date.parse(d) || 0));
+  return partWay.concat(nextUp).filter((it) => !seen.has(key(it)) && seen.add(key(it))).map((it) => [at(it), it]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+};
 // Keep watching: an episode marked watched isn't "in progress" (old leftover progress), except the one you went back
 // to and are part way through rewatching (the pick above for its show)
 // R1 (Ben 2026-12-17): an unwatched episode with a stray spot (opened by mistake, further ahead than where you are) is
@@ -674,9 +694,9 @@ B.keepResume = async (items) => {
   items = items || [];
   if (!items.some((it) => it.Type === "Episode")) return items;
   // Speed check 2026-12-23: a part-way episode that is its show's most recently played one is always the pick (the first
-  // rule of B.pickNextEpisode). One small ask for the last 100 played settles those, so the shows' whole episode lists
+  // rule of B.pickNextEpisode). One small ask for the last ones played settles those, so the shows' whole episode lists
   // (over 1,000 for One Piece) are only asked for when there is a doubt.
-  const recent = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Episode&Recursive=true&IsMissing=false&SortBy=DatePlayed&SortOrder=Descending&Limit=100&EnableImages=false&EnableUserData=true&EnableTotalRecordCount=false`).then((r) => r.Items || []).catch(() => []);
+  const recent = await B.lastPlayed();
   const at = (e) => String((e.UserData || {}).LastPlayedDate || ""), latest = {};
   recent.forEach((e) => { if (e.SeriesId && at(e) && (!latest[e.SeriesId] || at(e) > at(latest[e.SeriesId]))) latest[e.SeriesId] = e; });
   const sure = (it) => (it.UserData || {}).PlaybackPositionTicks > 0 && (it.ParentIndexNumber !== 0 || B.isMovieSpecial(it)) && (latest[it.SeriesId] || {}).Id === it.Id;
@@ -1627,10 +1647,12 @@ B.keepCard = (it, opts) => {
   const where = ep && ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber} · E${ep.IndexNumber}` : "";
   const run = (ep || it).RunTimeTicks;
   const mins = pct && run ? B.minutes(Math.max(0, run - (ud.PlaybackPositionTicks || 0))) : 0;
+  // Better rows (Ben 2026-12-26): a brand new episode says so here (Shows had a second row for them)
+  const fresh = !opts.note && !!ep && B.isNewEp(Object.assign({ Type: "Episode" }, ep));
   const line = opts.note || [where, mins > 0 ? `${B.len(mins)} left` : ""].filter(Boolean).join(" · ");
   return `<a class="poster kw${src ? "" : " nowall"}" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(name)}">
     <div class="im" style="--door:${B.doorOf(it)}${tiny ? `;--kwtiny:url('${esc(tiny)}')` : ""}">${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : cover ? `<img class="art kwcover" src="${cover}" alt="" loading="lazy" decoding="async">` : ""}
-      <div class="kwcap${pct ? " wp" : ""}"><span class="nm">${esc(name)}</span>${line ? `<small>${esc(line)}</small>` : ""}</div>
+      <div class="kwcap${pct ? " wp" : ""}"><span class="nm">${esc(name)}</span>${line || fresh ? `<small>${fresh ? `<b class="kwnew">New episode</b>${line ? " · " : ""}` : ""}${esc(line)}</small>` : ""}</div>
       ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
     </div>
   </a>`;

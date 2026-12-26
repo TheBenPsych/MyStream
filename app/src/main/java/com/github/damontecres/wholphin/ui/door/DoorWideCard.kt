@@ -27,7 +27,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -116,6 +119,8 @@ fun DoorWideCard(
         }
     val name = item.title.orEmpty()
     val line = note ?: remember(item) { wideCardLine(item) }
+    // Better rows (Ben 2026-12-26): a brand new episode says so here (Shows had a second row for them)
+    val fresh = remember(item, note) { note == null && WatchingOrder.isNew(item, java.time.LocalDate.now()) }
     val progress = remember(item, note) { if (note == null) item.progress() else null }
     val shape = BenflixShapes.Card
     // Holding the card (OK on TV) opens the same menu as a cover, beside the card
@@ -203,7 +208,14 @@ fun DoorWideCard(
                 )
                 if (line != null) {
                     Text(
-                        text = line,
+                        text =
+                            buildAnnotatedString {
+                                if (fresh) {
+                                    withStyle(SpanStyle(color = Glowfin.Aqua)) { append("New episode") }
+                                    append(" · ")
+                                }
+                                append(line)
+                            },
                         color = BenflixColors.Soft,
                         fontSize = BenflixType.tag,
                         fontWeight = BenflixWeight.Read,
