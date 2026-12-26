@@ -1,8 +1,10 @@
 package com.github.damontecres.wholphin.ui.main
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
@@ -50,24 +55,30 @@ import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import java.util.UUID
 
 /**
- * Light Trails, part 1 (Ben approved 2026-12-23): Home > Choose your rows. Every row Home can have, in its order, with
- * On or Off beside it. OK on one goes to its choices at the bottom; Back (or Up) returns to the list. Each profile
- * keeps its own, and Settings > Look > Home rows shows the same list.
+ * Light Trails, part 1 (Ben approved 2026-12-23): Home > Choose your rows. Every row a page can have, in its order, with
+ * On or Off beside it. OK on one goes to its choices at the bottom; Back (or Up) returns to the list. Better rows (Ben
+ * 2026-12-26): Home, Movies, Shows and Anime are all chosen here, and the choice follows the profile to every TV, phone
+ * and browser. Settings > Look shows the same lists.
  */
 @Composable
 internal fun HomeRows(
     userId: UUID,
     frame: DoorFrameState,
+    /** Looks for rows chosen on another TV, phone or browser */
+    askFresh: suspend () -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     val isTv = rememberIsTv()
-    var rows by remember(userId) { mutableStateOf(PageRows.choices(context, userId, PageRows.Page.HOME)) }
-    var at by remember { mutableStateOf(rows.firstOrNull()?.key) }
+    var page by rememberSaveable { mutableStateOf(PageRows.Page.HOME) }
+    val changes = PageRows.changes.intValue
+    var rows by remember(userId, page, changes) { mutableStateOf(PageRows.choices(context, userId, page)) }
+    var at by remember(page) { mutableStateOf(rows.firstOrNull()?.key) }
+    LaunchedEffect(userId) { askFresh() }
     var choosing by remember { mutableStateOf(false) }
     val lines = remember { HashMap<String, FocusRequester>() }
     val choices = remember { FocusRequester() }
-    val list = rememberLazyListState()
+    val list = remember(page) { LazyListState() }
     val index = rows.indexOfFirst { it.key == at }.coerceAtLeast(0)
     val row = rows.getOrNull(index) ?: return
     val overlap = LocalTopBarOverlap.current
@@ -75,7 +86,7 @@ internal fun HomeRows(
 
     fun keep(next: List<PageRows.Choice>) {
         rows = next
-        PageRows.save(context, userId, PageRows.Page.HOME, next)
+        PageRows.save(context, userId, page, next)
     }
 
     fun move(by: Int) {
@@ -89,7 +100,26 @@ internal fun HomeRows(
     }
     BackHandler(enabled = choosing) { lines[row.key]?.tryRequestFocus() }
 
+    val chips = remember { PageRows.Page.entries.associateWith { FocusRequester() } }
     Column(modifier.fillMaxSize().padding(top = overlap)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier =
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = side, vertical = 8.dp)
+                    .focusRestorer(chips.getValue(page))
+                    .focusGroup(),
+        ) {
+            PageRows.Page.entries.forEach { p ->
+                PageChip(
+                    label = p.title,
+                    picked = p == page,
+                    onClick = { page = p },
+                    modifier = Modifier.focusRequester(chips.getValue(p)),
+                )
+            }
+        }
         LazyColumn(
             state = list,
             contentPadding = PaddingValues(vertical = 6.dp),
@@ -132,10 +162,17 @@ internal fun HomeRows(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (row.on) "Shown in place ${rows.take(index + 1).count { it.on }}." else "Not shown on Home.",
+                    text = whereShown(page, row, rows.take(index + 1).count { it.on }),
                     color = BenflixColors.Soft,
                     fontSize = BenflixType.body,
                     maxLines = 1,
+                )
+                Text(
+                    text = "Same on all your TVs, phones and browsers",
+                    color = BenflixColors.Muted,
+                    fontSize = BenflixType.small,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -174,6 +211,56 @@ internal fun HomeRows(
                 buttons()
             }
         }
+    }
+}
+
+/** "Shown in place 2." On Movies, Shows and Anime the rows stand under Keep watching, which always stays */
+private fun whereShown(
+    page: PageRows.Page,
+    row: PageRows.Choice,
+    place: Int,
+): String =
+    when {
+        !row.on -> "Not shown on ${page.title}."
+        page == PageRows.Page.HOME -> "Shown in place $place."
+        else -> "Shown in place $place, under Keep watching."
+    }
+
+/** Which page's rows the list shows: the one picked has an outline in Glowfin's aqua */
+@Composable
+private fun PageChip(
+    label: String,
+    picked: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = BenflixColors.Raised,
+                contentColor = if (picked) BenflixColors.Text else BenflixColors.Soft,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        border =
+            ClickableSurfaceDefaults.border(
+                border = if (picked) Border(BorderStroke(2.dp, Glowfin.Aqua), shape = BenflixShapes.Pill) else Border.None,
+                focusedBorder = Border.None,
+                pressedBorder = Border.None,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier,
+    ) {
+        Text(
+            text = label,
+            fontSize = BenflixType.body,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+        )
     }
 }
 

@@ -287,7 +287,7 @@ body.has-mbar #doorTop ~ .rows::after { height: 124px; }
 .rowx { margin: 0 0 26px; position: relative; }
 .rowx h3 { font-size: var(--fs-4); font-weight: 600; margin: 0 0 10px; padding: 0 var(--gutter); display: flex; align-items: center; gap: 12px; }
 .rowx h3 .rnote { font-size: var(--fs-2); font-weight: 500; color: var(--ink3); text-shadow: none; }
-.rowx h3 .more { font-size: var(--fs-2); color: var(--ink3); font-weight: 600; cursor: pointer; background: none; border: 0; }
+.rowx h3 .more { margin-left: auto; font-size: var(--fs-2); color: var(--aqua); font-weight: 600; cursor: pointer; background: none; border: 0; }
 .rowx h3 .more:hover { color: var(--ink); }
 .strip { display: flex; gap: 12px; overflow-x: auto; scroll-behavior: smooth; padding: 6px var(--gutter) 10px; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
@@ -5236,11 +5236,11 @@ html.touch :is(.hlines, .tp-light) { display: none; }
 @media (max-width: 760px) { .hlines, .tp-light { display: none; } }
 .ghome > #opdock .opin { top: 10px; }
 .hrow:empty { display: none; }
-/* Coming up: the day stands over each cover, on one line in the logo's colours */
-.hrow[data-row="coming"] .strip { padding-top: 34px; }
+/* Coming up and Airing this season: the day stands over each cover, on one line in the logo's colours */
+.strip.days { padding-top: 34px; }
 .dayo { position: absolute; left: 0; right: calc(-1 * var(--dayo-gap, 14px)); top: -34px; height: 24px; border-bottom: 3px solid var(--dayo); color: var(--ink); font-size: var(--fs-2); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hrow .poster:nth-child(5n + 1) .dayo { --dayo: #A855F7; } .hrow .poster:nth-child(5n + 2) .dayo { --dayo: #7C6CF8; } .hrow .poster:nth-child(5n + 3) .dayo { --dayo: #4C8DFA; } .hrow .poster:nth-child(5n + 4) .dayo { --dayo: #45B8F7; } .hrow .poster:nth-child(5n) .dayo { --dayo: #4FE8E0; }
-.hrow .poster:last-child .dayo { right: 0; }
+.strip.days .poster:nth-child(5n + 1) .dayo { --dayo: #A855F7; } .strip.days .poster:nth-child(5n + 2) .dayo { --dayo: #7C6CF8; } .strip.days .poster:nth-child(5n + 3) .dayo { --dayo: #4C8DFA; } .strip.days .poster:nth-child(5n + 4) .dayo { --dayo: #45B8F7; } .strip.days .poster:nth-child(5n) .dayo { --dayo: #4FE8E0; }
+.strip.days .poster:last-child .dayo { right: 0; }
 
 /* What fits tonight */
 .hpage { padding: 10px var(--gutter) 60px; }
@@ -5286,6 +5286,11 @@ button.fface { cursor: pointer; }
 }
 
 /* Choose your rows */
+.rpages { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.rpages button { flex: none; height: 36px; padding: 0 16px; border: 2px solid transparent; border-radius: var(--r-pill); background: var(--pg2); color: var(--ink2); font: inherit; font-size: var(--fs-3); cursor: pointer; }
+.rpages button.on { border-color: var(--aqua); color: var(--ink); }
+.rpages button:focus-visible { background: #fff; color: #000; outline: 0; }
+html.touch .rpages button { height: 44px; }
 .rlist { max-width: 860px; }
 .rline { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-c); background: none; color: var(--ink); font: inherit; font-size: var(--fs-3); text-align: left; cursor: pointer; }
 .rline b { color: var(--ink3); font-weight: 400; }
@@ -5297,9 +5302,11 @@ button.fface { cursor: pointer; }
 .rpick { position: sticky; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: 860px; margin-top: 10px; padding: 14px; border-top: 1px solid var(--line); background: var(--tray); }
 .rpick > div { flex: 1; min-width: 200px; }
 .rpick > div b { display: block; font-weight: 500; }
-.rpick > div small { color: var(--ink2); font-size: var(--fs-2); }
+.rpick > div small { display: block; color: var(--ink2); font-size: var(--fs-2); }
+.rpick > div small.rsame { color: var(--ink3); }
 .rpick .btn:disabled { opacity: .35; }
 html.nav-phone .rpick { bottom: 68px; }
+html.nav-phone .rpick > div { flex-basis: 100%; }
 
 /* ---------- Light Trails, part 1: Who's watching ----------
    The logo's five lines are uncovered from left to right, and the people come up with them. */

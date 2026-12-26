@@ -43,6 +43,19 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** "Because you watched [name]": titles like the one with this [id], more than a row shows when there are more */
+data class LikeRow(
+    val id: UUID,
+    val name: String,
+    val items: List<BaseItem>,
+)
+
+/** A show in Airing this season, and its next episode when Sonarr (or Harbor) knows the day */
+data class AiringShow(
+    val show: BaseItem,
+    val next: SoonShow?,
+)
+
 /**
  * Benflix redesign: the rows inside the Movies and Shows doors. Every function returns an empty
  * list when something goes wrong, so one bad row never stops the page.
@@ -164,11 +177,7 @@ class DoorDataService
             for (i in 0 until coming.length()) {
                 val o = coming.optJSONObject(i) ?: continue
                 val id = o.optString("id").toUUIDOrNull() ?: continue
-                val day =
-                    java.time.Instant
-                        .ofEpochSecond(o.optLong("at"))
-                        .atZone(java.time.ZoneId.systemDefault())
-                        .toLocalDate()
+                val day = dayAt(o.optLong("at"))
                 if (!day.isBefore(today)) shows[id] = Triple(o.optInt("season"), o.optInt("episode"), day)
             }
             if (shows.isEmpty()) return emptyList()
@@ -189,7 +198,7 @@ class DoorDataService
         suspend fun myList(
             userId: UUID,
             type: BaseItemKind,
-            limit: Int = ROW,
+            limit: Int = ASK,
         ): List<BaseItem> =
             items(
                 GetItemsRequest(
@@ -263,7 +272,7 @@ class DoorDataService
             userId: UUID,
             parentIds: List<UUID>,
             type: BaseItemKind,
-            limit: Int = ROW,
+            limit: Int = ASK,
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
@@ -475,18 +484,18 @@ class DoorDataService
         }
 
         /** Titles like this one that you haven't finished (asked about now: the kept answer can be hours old) */
-        private suspend fun unfinishedLike(
+        suspend fun unfinishedLike(
             userId: UUID,
             itemId: UUID,
             type: BaseItemKind,
             exclude: Set<UUID>,
-            within: ((UUID) -> Boolean)?,
+            within: ((UUID) -> Boolean)? = null,
         ): List<BaseItem> {
             val ids =
                 similarTo(userId, itemId)
                     .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
                     .map { it.id }
-            return byIds(userId, ids).filter { !it.played }.take(ROW)
+            return byIds(userId, ids).filter { !it.played }
         }
 
         /**
@@ -498,7 +507,7 @@ class DoorDataService
             type: BaseItemKind,
             exclude: Set<UUID>,
             within: ((UUID) -> Boolean)? = null,
-        ): Pair<String, List<BaseItem>>? {
+        ): LikeRow? {
             val favourites =
                 safe {
                     api.itemsApi
@@ -523,7 +532,7 @@ class DoorDataService
                     .take(BECAUSE_TRIES)
             for ((id, name) in sources) {
                 val similar = unfinishedLike(userId, id, type, exclude, within)
-                if (similar.size >= BECAUSE_MIN) return name to similar
+                if (similar.size >= BECAUSE_MIN) return LikeRow(id, name, similar)
             }
             return null
         }
@@ -538,7 +547,7 @@ class DoorDataService
             exclude: Set<UUID>,
             /** Glowfin: only titles that pass this (anime only on Anime, no anime on Movies and Shows) */
             within: ((UUID) -> Boolean)? = null,
-        ): Pair<String, List<BaseItem>>? {
+        ): LikeRow? {
             val watchType = if (type == BaseItemKind.SERIES) BaseItemKind.EPISODE else BaseItemKind.MOVIE
             val played =
                 safe {
@@ -570,7 +579,7 @@ class DoorDataService
                     .take(BECAUSE_TRIES)
             for ((id, name) in sources) {
                 val similar = unfinishedLike(userId, id, type, exclude, within)
-                if (similar.size >= BECAUSE_MIN) return name to similar
+                if (similar.size >= BECAUSE_MIN) return LikeRow(id, name, similar)
             }
             return null
         }
@@ -677,6 +686,7 @@ class DoorDataService
             userId: UUID,
             movieLibs: List<UUID>,
             showLibs: List<UUID>,
+            limit: Int = ASK,
         ): List<Pair<BaseItem, LocalDate>> =
             coroutineScope {
                 val today = LocalDate.now()
@@ -697,7 +707,7 @@ class DoorDataService
                                 sortOrder = listOf(SortOrder.DESCENDING),
                                 fields = SlimItemFields,
                                 enableUserData = true,
-                                limit = ROW,
+                                limit = limit,
                             )
                         }.mapNotNull { m -> m.data.premiereDate?.let { m to it.toLocalDate() } }
                     }
@@ -737,7 +747,7 @@ class DoorDataService
                                 .mapNotNull { e -> e.data.seriesId?.let { id -> e.data.premiereDate?.let { id to it.toLocalDate() } } }
                                 .sortedByDescending { it.second }
                                 .distinctBy { it.first }
-                                .take(ROW)
+                                .take(limit)
                         if (newest.isEmpty()) return@async emptyList<Pair<BaseItem, LocalDate>>()
                         val byId =
                             items(
@@ -754,7 +764,7 @@ class DoorDataService
                 (movies.await() + shows.await())
                     .distinctBy { it.first.id }
                     .sortedByDescending { it.second }
-                    .take(ROW)
+                    .take(limit)
             }
 
         /**
@@ -767,30 +777,42 @@ class DoorDataService
             type: BaseItemKind,
             exclude: Set<UUID> = emptySet(),
         ): List<BaseItem> {
-            // Only the names of the best ones: pictures and how far you are are asked for the few that are shown
-            val best =
-                fromLibraries(parentIds) { parentId ->
-                    GetItemsRequest(
-                        userId = userId,
-                        parentId = parentId,
-                        includeItemTypes = listOf(type),
-                        recursive = true,
-                        isPlayed = false,
-                        imageTypes = listOf(ImageType.PRIMARY),
-                        sortBy = listOf(ItemSortBy.COMMUNITY_RATING),
-                        sortOrder = listOf(SortOrder.DESCENDING),
-                        enableImages = false,
-                        enableUserData = false,
-                        limit = BEST,
-                    )
-                }.sortedByDescending { it.data.communityRating ?: 0f }
-                    .take(BEST)
-                    .map { it.id }
-                    .filter { it !in exclude }
+            val best = bestIds(userId, parentIds, type).filter { it !in exclude }
             val day = LocalDate.now().toEpochDay()
             val some = best.sortedBy { mixOf(it, day) }.take(ROW * 2)
             return notStarted(byIds(userId, some, STARTED_FIELDS))
         }
+
+        /** Top rated's See all: the best [BEST] you haven't started, best first */
+        suspend fun topRatedAll(
+            userId: UUID,
+            parentIds: List<UUID>,
+            type: BaseItemKind,
+        ): List<BaseItem> = byIds(userId, bestIds(userId, parentIds, type), STARTED_FIELDS).filter { !it.started }
+
+        /** The best [BEST] you haven't finished, only their ids: pictures and how far you are are asked for the ones shown */
+        private suspend fun bestIds(
+            userId: UUID,
+            parentIds: List<UUID>,
+            type: BaseItemKind,
+        ): List<UUID> =
+            fromLibraries(parentIds) { parentId ->
+                GetItemsRequest(
+                    userId = userId,
+                    parentId = parentId,
+                    includeItemTypes = listOf(type),
+                    recursive = true,
+                    isPlayed = false,
+                    imageTypes = listOf(ImageType.PRIMARY),
+                    sortBy = listOf(ItemSortBy.COMMUNITY_RATING),
+                    sortOrder = listOf(SortOrder.DESCENDING),
+                    enableImages = false,
+                    enableUserData = false,
+                    limit = BEST,
+                )
+            }.sortedByDescending { it.data.communityRating ?: 0f }
+                .take(BEST)
+                .map { it.id }
 
         /** A title's place in the day's mix: it hangs on the title alone, so one you watch leaves and the rest stay put */
         private fun mixOf(
@@ -798,16 +820,64 @@ class DoorDataService
             day: Long,
         ): Int = java.util.Random(id.mostSignificantBits xor id.leastSignificantBits xor (day * MIX_STEP)).nextInt()
 
-        /** A row's worth of the ones you haven't started; too few to be worth a row is no row at all */
+        /** The ones you haven't started; too few to be worth a row is no row at all */
         private fun notStarted(items: List<BaseItem>): List<BaseItem> =
             items
                 .filter { !it.started }
-                .take(ROW)
                 .takeIf { it.size >= ROW_LEAST }
                 .orEmpty()
 
-        /** Glowfin "Airing this season": anime shows still airing, the ones with the newest episodes first */
+        /**
+         * Glowfin "Airing this season". Better rows (Ben 2026-12-26): only anime MyAnimeList says is airing now (Tower
+         * keeps that list), the next episode soonest first. Sonarr or Harbor only adds the day: a show whose day isn't
+         * known stands after the others. While Tower has no list yet, it's what Jellyfin calls "Continuing", as before.
+         */
         suspend fun airing(
+            userId: UUID,
+            parentIds: List<UUID>,
+        ): List<AiringShow> {
+            val animeIds = idsIn(userId, parentIds, BaseItemKind.SERIES)
+            if (animeIds.isEmpty()) return emptyList()
+            val list =
+                try {
+                    tower.getJsonKept("/api/home/airing").optJSONArray("shows")
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.i("Tower doesn't know what is airing: %s", ex.message)
+                    null
+                }
+            val airing =
+                (0 until (list?.length() ?: 0)).mapNotNull { i ->
+                    list?.optJSONObject(i)?.let { o ->
+                        o
+                            .optString("id")
+                            .toUUIDOrNull()
+                            ?.takeIf { it in animeIds }
+                            ?.let { it to o }
+                    }
+                }
+            if (airing.isEmpty()) return continuing(userId, parentIds).map { AiringShow(it, null) }
+            val today = LocalDate.now()
+            val found = byIds(userId, airing.map { it.first }).associateBy { it.id }
+            return airing.mapNotNull { (id, o) ->
+                found[id]?.let { show ->
+                    val day = if (o.optLong("at") > 0) dayAt(o.optLong("at")) else null
+                    val next =
+                        if (day == null || day.isBefore(today)) null else SoonShow(show, o.optInt("season"), o.optInt("episode"), day)
+                    AiringShow(show, next)
+                }
+            }
+        }
+
+        private fun dayAt(seconds: Long): LocalDate =
+            java.time.Instant
+                .ofEpochSecond(seconds)
+                .atZone(java.time.ZoneId.systemDefault())
+                .toLocalDate()
+
+        /** The anime Jellyfin calls "Continuing" (also shows waiting for their next season), newest episodes first */
+        private suspend fun continuing(
             userId: UUID,
             parentIds: List<UUID>,
         ): List<BaseItem> =
@@ -824,16 +894,18 @@ class DoorDataService
                     sortOrder = listOf(SortOrder.DESCENDING),
                     fields = SlimItemFields,
                     enableUserData = true,
-                    limit = ROW,
+                    limit = AIRING,
                 )
             }.sortedByDescending { it.data.dateLastMediaAdded }
-                .take(ROW)
+                .take(AIRING)
 
         /** Glowfin "Hidden gem anime": well scored, unwatched, picked at random */
         suspend fun hiddenGems(
             userId: UUID,
             parentIds: List<UUID>,
             type: BaseItemKind,
+            /** See all: every one of them, best first */
+            all: Boolean = false,
         ): List<BaseItem> =
             fromLibraries(parentIds) { parentId ->
                 GetItemsRequest(
@@ -845,16 +917,20 @@ class DoorDataService
                     isPlayed = false,
                     minCommunityRating = GEM_MIN_SCORE,
                     imageTypes = listOf(ImageType.PRIMARY),
-                    sortBy = listOf(ItemSortBy.RANDOM),
+                    sortBy = listOf(if (all) ItemSortBy.COMMUNITY_RATING else ItemSortBy.RANDOM),
+                    sortOrder = listOf(SortOrder.DESCENDING),
                     fields = STARTED_FIELDS,
                     enableUserData = true,
-                    limit = ROW * 2,
+                    limit = if (all) BEST * 2 else ROW * 2,
                 )
-            }.shuffled()
+            }.shuffledIf(!all)
                 .let { notStarted(it) }
 
         /** Glowfin Home "Watch it again": favourites you've finished, picked at random */
-        suspend fun watchAgain(userId: UUID): List<BaseItem> =
+        suspend fun watchAgain(
+            userId: UUID,
+            limit: Int = ASK,
+        ): List<BaseItem> =
             items(
                 GetItemsRequest(
                     imageTypeLimit = 1,
@@ -867,7 +943,7 @@ class DoorDataService
                     sortBy = listOf(ItemSortBy.RANDOM),
                     fields = SlimItemFields,
                     enableUserData = true,
-                    limit = ROW,
+                    limit = limit,
                 ),
             )
 
@@ -1242,7 +1318,10 @@ class DoorDataService
         ): List<BaseItem> {
             if (ids.isEmpty()) return emptyList()
             val found =
-                items(GetItemsRequest(userId = userId, ids = ids, fields = fields, enableUserData = true))
+                // (a web address can only be so long, so many titles are asked for in a few goes)
+                ids
+                    .chunked(IDS_AT_ONCE)
+                    .flatMap { items(GetItemsRequest(userId = userId, ids = it, fields = fields, enableUserData = true)) }
                     .associateBy { it.id }
             return ids.mapNotNull { found[it] }
         }
@@ -1306,6 +1385,9 @@ class DoorDataService
 
         companion object {
             const val ROW = 20
+
+            /** What a row asks for: a few more than it shows, so it knows whether there is more behind See all */
+            const val ASK = ROW + 10
             const val TOP = 10
 
             /** Top rated you haven't seen is picked from this many of the best */
@@ -1316,6 +1398,8 @@ class DoorDataService
             private const val ROW_LEAST = 3
             private const val SIMILAR = 40
             private const val NEXT_UP = 40
+            private const val AIRING = 60
+            private const val IDS_AT_ONCE = 80
 
             /** With the episode count, Jellyfin also says how much of a show you've seen ([started]) */
             private val STARTED_FIELDS = SlimItemFields + ItemFields.RECURSIVE_ITEM_COUNT

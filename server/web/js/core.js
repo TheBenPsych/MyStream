@@ -1678,7 +1678,7 @@ B.justReleased = async (o) => {
   // Shown in local time: the date part of PremiereDate is the release day
   const dayOf = (iso) => { const t = String(iso || "").slice(0, 10).split("-"); return t.length === 3 ? new Date(+t[0], +t[1] - 1, +t[2]) : null; };
   const [movies, eps] = await Promise.all([
-    o.movies ? get(`/Items?userId=${u}&IncludeItemTypes=Movie${range}&Limit=40&Fields=${F}`) : [],
+    o.movies ? get(`/Items?userId=${u}&IncludeItemTypes=Movie${range}&Limit=${o.all ? 500 : 40}&Fields=${F}`) : [],
     // Only brand new shows count: Jellyfin dates season 1 by its episode 1
     // Speed check 2026-11-24: only each season's show and date are needed, so Jellyfin isn't asked to work out
     // watched counts and pictures for 300 seasons (seconds on every Home, Shows and Anime visit). Kept 10 minutes.
@@ -1697,7 +1697,8 @@ B.justReleased = async (o) => {
     .concat(newest.map((x) => ({ it: byId[x.id], day: x.day })))
     .filter((x) => x.it && x.day && keep(x.it));
   all.sort((a, b) => b.day - a.day);
-  return B.keep(all.map((x) => x.it)).slice(0, 20).map((it) => B.posterCard(it, { chip: B.releasedChip(all.find((x) => x.it === it).day) }));
+  // (more than a row shows, so the row knows whether there is a See all; o.all = every one of them)
+  return B.keep(all.map((x) => x.it)).slice(0, o.all ? 500 : 30).map((it) => B.posterCard(it, { chip: B.releasedChip(all.find((x) => x.it === it).day) }));
 };
 // Ben 2026-12-02: the holiday row (same as the TV and phone, see HolidayRows.kt). Only a row of titles that really fit
 // the holiday: hand-picked names, TMDB tags, and holiday words in names.
@@ -1786,15 +1787,14 @@ const holidayPool = (key) => {
   });
 };
 // The row for Home and Movies. keep(item) drops anime on Movies.
-B.holidayRow = async (keep) => {
-  const key = B.holidayNow();
-  if (!key) return "";
-  const list = (await holidayPool(key).catch(() => []))
-    .filter((it) => !keep || keep(it))
-    .slice(0, 20);
+B.holidayRow = async (keep, place) => {
+  const list = await B.holidayList(keep);
   if (list.length < 4) return "";
-  const cards = B.keep(list).map((it) => B.posterCard(it));
-  return B.row(HOL[key].row, cards, { id: "holidayRow" });
+  return B.rowOf(HOL[B.holidayNow()].row, list, (it) => B.posterCard(it), [place || "home", "holiday"], { id: "holidayRow" });
+};
+B.holidayList = async (keep) => {
+  const key = B.holidayNow();
+  return key ? B.keep((await holidayPool(key).catch(() => [])).filter((it) => !keep || keep(it))) : [];
 };
 // Ben 2026-12-02: playing something picked in the holiday row carries on with the next title in that row when it
 // ends (see player.js). Picking a poster in any other row ends that.
@@ -1929,13 +1929,23 @@ window.addEventListener("hashchange", () => { if (PV.id) B.previewStop(); });
 B.row = (title, cards, opts) => {
   opts = opts || {};
   if (!cards || !cards.length) return "";
+  // Better rows (Ben 2026-12-26): See all stands beside the row's name too, not only after its last cover
+  const more = opts.more || opts.seeAll;
   return `<section class="rowx at0" ${opts.id ? `id="${opts.id}"` : ""}>
-    <h3>${esc(title)}${opts.note ? `<small class="rnote">${esc(opts.note)}</small>` : ""}${opts.more ? `<a class="more" href="${opts.more}">See all</a>` : ""}</h3>
+    <h3>${esc(title)}${opts.note ? `<small class="rnote">${esc(opts.note)}</small>` : ""}${more ? `<a class="more" href="${more}">See all</a>` : ""}</h3>
     <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>
-    <div class="strip">${cards.join("")}${opts.seeAll ? `<a class="poster see" href="${opts.seeAll}">See all</a>` : ""}</div>
+    <div class="strip${opts.days ? " days" : ""}">${cards.join("")}${opts.seeAll ? `<a class="poster see" href="${opts.seeAll}">See all</a>` : ""}</div>
     <button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button>
   </section>`;
 };
+// A row of titles: twenty covers, and See all when there are more. see = [place, row key, the title it is about]
+B.rowOf = (title, items, card, see, opts) => {
+  items = items || [];
+  const all = see && items.length > 20 ? { seeAll: B.rowLink(see[0], see[1], title, see[2]) } : {};
+  return B.row(title, items.slice(0, 20).map(card), Object.assign(all, opts));
+};
+// The page with a row's whole list (media.js)
+B.rowLink = (place, key, title, about) => `#/row/${place}/${key}?title=${encodeURIComponent(title)}${about ? `&about=${about}` : ""}`;
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-scroll]");
   if (!a) return;
@@ -2002,6 +2012,9 @@ B.tabsFor = (hash) => {
   };
   const same = find((link) => hash === link);
   if (same) return same;
+  // A row's See all list belongs to the page the row is on
+  const row = hash.match(/^#\/row\/(home|movies|shows|anime)\//);
+  if (row) return { page: row[1], on: 0 };
   const grid = hash.match(/^#\/(?:grid|browse)\/(movies|shows|anime)/);
   if (grid) {
     const has = (x) => hash.includes(x);
