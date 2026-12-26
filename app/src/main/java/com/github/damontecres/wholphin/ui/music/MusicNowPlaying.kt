@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.OwnPart
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -536,11 +538,13 @@ fun MusicNowPlayingPage(
     val config = LocalConfiguration.current
     val wide = isTv || config.screenWidthDp > config.screenHeightDp
     val playing = music.status == NowPlayingStatus.PLAYING
-    var position by remember { mutableLongStateOf(0L) }
+    // Speed (Ben 2026-12-26): four times a second. Only the bar and the words may read it, each on their own, or the
+    // whole page is built again every time
+    val position = remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
         while (true) {
-            position = viewModel.player.currentPosition
+            position.longValue = viewModel.player.currentPosition
             // A song the server converts on the fly may not know its length yet: use the library's length
             duration =
                 viewModel.player.duration.takeIf { it > 0 }
@@ -567,7 +571,7 @@ fun MusicNowPlayingPage(
             playFocus.tryRequestFocus()
         }
     }
-    val lyricIndex = lyrics?.let { currentLine(it, position, duration) }
+    val lyricIndex by remember(lyrics) { derivedStateOf { lyrics?.let { currentLine(it, position.longValue, duration) } } }
     val checked by viewModel.lyricsChecked.collectAsState()
     // The words were looked up and there are none (Ben: the panel opens on About instead of an empty space)
     val noLyrics = lyrics == null && checked == audio?.id && audio != null
@@ -709,7 +713,9 @@ fun MusicNowPlayingPage(
                     Spacer(Modifier.height(16.dp))
                     SongName(audio, music.thenTitle, center = true)
                     Spacer(Modifier.height(8.dp))
-                    PlayerProgress(position, duration, playing, barsOn, isTv, onSeek = viewModel::seekTo, towers = 56)
+                    OwnPart {
+                        PlayerProgress(position.longValue, duration, playing, barsOn, isTv, onSeek = viewModel::seekTo, towers = 56)
+                    }
                     Spacer(Modifier.height(8.dp))
                     PlayerControls(viewModel, playing, shuffle, playFocus, onPlayFocus = { playFocused.value = it })
                     Spacer(Modifier.height(14.dp))
@@ -735,7 +741,9 @@ fun MusicNowPlayingPage(
                 Spacer(Modifier.height(14.dp))
                 SongName(audio, music.thenTitle, center = true)
                 Spacer(Modifier.height(8.dp))
-                PlayerProgress(position, duration, playing, barsOn, isTv, onSeek = viewModel::seekTo, towers = 40)
+                OwnPart {
+                    PlayerProgress(position.longValue, duration, playing, barsOn, isTv, onSeek = viewModel::seekTo, towers = 40)
+                }
                 Spacer(Modifier.height(8.dp))
                 PlayerControls(viewModel, playing, shuffle, playFocus, onPlayFocus = { playFocused.value = it })
                 Spacer(Modifier.height(12.dp))
@@ -752,7 +760,7 @@ fun MusicNowPlayingPage(
                 viewModel = viewModel,
                 audio = audio,
                 from = music.thenTitle,
-                position = position,
+                position = { position.longValue },
                 duration = duration,
                 playing = playing,
                 liked = music.liked,

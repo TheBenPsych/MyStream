@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 val LocalClock = compositionLocalOf<Clock> { Clock() }
 
@@ -37,8 +38,17 @@ fun ProvideLocalClock(content: @Composable () -> Unit) {
     val clock = remember { Clock() }
     LaunchedEffect(context) {
         withContext(WholphinDispatchers.Default) {
+            // Speed (Ben 2026-12-26): only told when the minute changes. A new time every two seconds built every
+            // "ends at" on the page again, for the same words.
+            var minute: LocalDateTime? = null
             while (isActive) {
                 val now = LocalDateTime.now()
+                val thisMinute = now.truncatedTo(ChronoUnit.MINUTES)
+                if (thisMinute == minute) {
+                    delay(2_000)
+                    continue
+                }
+                minute = thisMinute
                 val time = formatTime(context, now)
                 clock.now.value = now
                 clock.timeString.value = time

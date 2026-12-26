@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -501,10 +502,15 @@ private fun GuideGrid(
         val atHero by remember(heroIndex) {
             androidx.compose.runtime.derivedStateOf { heroIndex == 0 && listState.firstVisibleItemIndex == 0 }
         }
-        LaunchedEffect(wideLook, atHero, featured, focused, selected) {
+        // Speed (Ben 2026-12-26): the show you're on is watched here, never read while building the guide, or every
+        // press of an arrow builds the whole guide again
+        val fallbackNow by rememberUpdatedState(fallback)
+        LaunchedEffect(wideLook, atHero, featured) {
             if (!wideLook) return@LaunchedEffect
-            artPick.value = if (atHero) featured else (if (isTv) focused else selected ?: focused) ?: fallback()
             deep.value = !atHero
+            snapshotFlow { if (isTv) focused else selected ?: focused }.collect { on ->
+                artPick.value = if (atHero) featured else on ?: fallbackNow()
+            }
         }
         if (!wideLook) {
             GuideHeader(focused = { (if (isTv) focused else selected ?: focused) ?: fallback() }, now = now)

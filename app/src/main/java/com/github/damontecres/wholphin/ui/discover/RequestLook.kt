@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +79,6 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
@@ -424,25 +422,6 @@ fun RqCoverDot(
             .padding(2.dp)
             .background(color, CircleShape),
     )
-}
-
-/**
- * The cover the top describes: follows [focused] once you've stopped on a cover for a moment, so moving
- * along a row doesn't load a picture for every cover you pass
- */
-@Composable
-fun rememberShownCover(
-    focused: State<DiscoverItem?>,
-    fallback: DiscoverItem?,
-): DiscoverItem? {
-    var shown by remember { mutableStateOf<DiscoverItem?>(null) }
-    val target = focused.value
-    LaunchedEffect(target) {
-        if (target == null) return@LaunchedEffect
-        if (shown != null) delay(SHOW_DELAY_MS)
-        shown = target
-    }
-    return shown ?: fallback
 }
 
 /**
@@ -1138,4 +1117,3 @@ private val SOFT_EDGE = Shadow(color = Color.Black.copy(alpha = .6f), offset = O
 private val WAIT_FILL = Color(0xFFF2B33D).copy(alpha = .2f)
 private val WAIT_TEXT = Color(0xFFFFE3A6)
 private const val ART_FADE_MS = 400
-private const val SHOW_DELAY_MS = 450L
