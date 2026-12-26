@@ -89,6 +89,7 @@ data class GamePageInfo(
     val kicker: String
         get() =
             when {
+                table?.kind == "Party game" -> "Glowfin party game"
                 table != null -> "Glowfin table game"
                 movie?.group == MovieGameGroup.PARTY -> "Glowfin party game"
                 else -> "Glowfin movie puzzle"
@@ -110,6 +111,7 @@ data class GamePageInfo(
                         listOf(
                             t.players,
                             when {
+                                t.oneRemote -> "One remote for everyone"
                                 t.seatsMax > 0 -> "Phones hold your cards"
                                 t.versus -> "Play Glowfin or a friend"
                                 else -> "Remote or touch"
@@ -264,7 +266,16 @@ fun GameInfoPage(
                 info.steps.forEachIndexed { i, s -> InfoLine("${i + 1}.  $s") }
             },
             (if (info.boardKey != null) "Leaderboard" else "Players") to {
-                if (info.boardKey == null) {
+                if (info.table != null && !info.table.atTable) {
+                    InfoLine(
+                        when {
+                            info.table.oneRemote -> "Everybody plays on this screen. It says whose turn it is, so one remote is enough."
+                            info.table.versus -> "Play against Glowfin, or take turns on this screen."
+                            else -> "One player."
+                        },
+                    )
+                    if (info.table.oneRemote) InfoLine("No phones and no accounts needed. Anyone can just type a name.", dim = true)
+                } else if (info.boardKey == null) {
                     InfoLine("Everyone joins with their own Android phone: Glowfin › Games › Join party.")
                     InfoLine("iPhones can't join, because Glowfin is only on Android.", dim = true)
                     InfoLine("Scores are kept for the game, then start fresh.")

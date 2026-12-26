@@ -183,6 +183,16 @@ img/games/name_intro.webp
 img/games/closest.webp
 img/games/draw.webp
 img/games/ember.webp
+img/games/table_one_more_roll.webp
+img/games/table_bear.webp
+img/games/table_back_to_tv.webp
+img/games/table_island.webp
+img/games/art_cave.webp
+img/games/art_bear_asleep.webp
+img/games/art_bear_awake.webp
+img/games/art_jar.webp
+img/games/art_island_day.webp
+img/games/art_island_night.webp
 img/games/fake_plot.webp
 img/games/grid.webp
 img/games/guess.webp
@@ -203,6 +213,7 @@ fonts/lexend.LICENSE.txt
 try-list.json
 movie-quotes.json
 js/bturns.js
+js/bremote.js
 js/btable.js
 js/bcards.js
 img/games/table_solitaire.webp
@@ -223,3 +234,4 @@ fonts/literata_bold.woff2
 fonts/literata_bolditalic.woff2
 fonts/literata.LICENSE.txt
 playlist-covers.json
+one-remote.json

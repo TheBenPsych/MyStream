@@ -43,6 +43,12 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.ui.games.oneremote.BackToTheTvGame
+import com.github.damontecres.wholphin.ui.games.oneremote.DontWakeTheBearGame
+import com.github.damontecres.wholphin.ui.games.oneremote.OneMoreRollGame
+import com.github.damontecres.wholphin.ui.games.oneremote.OneRemoteSetup
+import com.github.damontecres.wholphin.ui.games.oneremote.TenDaysOnTheIslandGame
+import com.github.damontecres.wholphin.ui.games.oneremote.rememberOneRemoteShelf
 import com.github.damontecres.wholphin.ui.games.turns.TurnPlayer
 import com.github.damontecres.wholphin.ui.games.turns.WhoIsPlaying
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -262,10 +268,69 @@ enum class TableGame(
         seatsStart = 4,
         kids = false,
     ),
+    ONE_MORE_ROLL(
+        "One more roll",
+        "Dice game",
+        "2 to 8 players",
+        "About 15 min",
+        "Keep rolling to add points, or stop and keep them. Roll a one and you lose them all.",
+        listOf(
+            "Roll two dice and add them up.",
+            "Stop to keep your points, or roll for more.",
+            "A one wipes out your turn. First to 100 wins, or 50 with five or more players.",
+        ),
+        false,
+        listOf(Color(0xFF0B7F86), Color(0xFF02252B)),
+    ),
+    BEAR(
+        "Don't wake the bear",
+        "Party game",
+        "2 to 8 players",
+        "About 5 min",
+        "Take turns stealing honey. One jar wakes the bear, and nobody knows which one.",
+        listOf(
+            "On your turn, pick any jar.",
+            "Safe? Then it's the next player's turn.",
+            "Wake the bear and you lose a life. The last one in wins the honey.",
+        ),
+        false,
+        listOf(Color(0xFF24407F), Color(0xFF080F26)),
+    ),
+    BACK_TO_TV(
+        "Back to the TV",
+        "Party game",
+        "2 to 8 players",
+        "About 10 min",
+        "One person turns around. Everyone else sees the word and describes it without saying it.",
+        listOf(
+            "The guesser turns their back to the TV.",
+            "Everyone else describes the word, without the three words on the screen.",
+            "Guess as many as you can in a minute. Most words wins.",
+        ),
+        false,
+        listOf(Color(0xFF5A2BB0), Color(0xFF170738)),
+    ),
+    ISLAND(
+        "Ten days on the island",
+        "Party game",
+        "1 to 8 players, one team",
+        "About 10 min",
+        "You're all stuck on an island together. Each day, one person decides for everyone.",
+        listOf(
+            "See what happened today, and argue about it.",
+            "Whoever's turn it is makes the choice.",
+            "Keep food, water and spirits up for ten days, or finish the boat and sail home.",
+        ),
+        false,
+        listOf(Color(0xFF12A4C8), Color(0xFF033348)),
+    ),
     ;
 
     /** Card games where phones hold the hands (they have their own lobby with seats) */
     val atTable: Boolean get() = seatsMax > 0
+
+    /** A whole room plays these with one remote, and the screen says whose turn it is */
+    val oneRemote: Boolean get() = this in oneRemoteGames
 
     val needsSetup: Boolean get() = this != SOLITAIRE && !atTable
 
@@ -274,7 +339,11 @@ enum class TableGame(
 
         /** The Table tab's rows */
         val cardGames: List<TableGame> get() = listOf(HEARTS, SPADES, CRAZY_EIGHTS, RUMMY, GO_FISH, HOLDEM, BLACKJACK, SOLITAIRE)
-        val boardGames: List<TableGame> get() = listOf(CHECKERS, CHESS, FOUR_ROW, FIVE_DICE)
+        val boardGames: List<TableGame> get() = listOf(CHECKERS, CHESS, FOUR_ROW, FIVE_DICE, ONE_MORE_ROLL)
+
+        /** Party games that need no phones */
+        val partyGames: List<TableGame> get() = listOf(BEAR, BACK_TO_TV, ISLAND)
+        private val oneRemoteGames: List<TableGame> get() = partyGames + ONE_MORE_ROLL
     }
 }
 
@@ -497,6 +566,7 @@ fun TablePlayPage(
     var seats by remember { mutableStateOf<TableSeats?>(if (game.needsSetup) null else TableSeats()) }
     // A new number starts a fresh game with the same players
     var round by remember { mutableIntStateOf(0) }
+    val shelf = if (game.oneRemote) rememberOneRemoteShelf() else null
     Box(
         modifier
             .fillMaxSize()
@@ -507,6 +577,8 @@ fun TablePlayPage(
         if (s == null) {
             if (game == TableGame.FIVE_DICE) {
                 FiveDiceSetup(onStart = { seats = it }, onLeave = viewModel::leave)
+            } else if (game.oneRemote) {
+                OneRemoteSetup(game, onStart = { seats = it }, onLeave = viewModel::leave)
             } else {
                 TableSetup(game, viewModel.me, onStart = { seats = it }, onLeave = viewModel::leave)
             }
@@ -520,6 +592,10 @@ fun TablePlayPage(
                     TableGame.CHESS -> ChessGame(s, viewModel.me, again, leave)
                     TableGame.FOUR_ROW -> FourRowGame(s, viewModel.me, again, leave)
                     TableGame.FIVE_DICE -> FiveDiceGame(s, again, leave)
+                    TableGame.ONE_MORE_ROLL -> OneMoreRollGame(s, again, leave)
+                    TableGame.BEAR -> DontWakeTheBearGame(s, again, leave)
+                    TableGame.BACK_TO_TV -> shelf?.let { BackToTheTvGame(s, it.deck, again, leave) }
+                    TableGame.ISLAND -> shelf?.let { TenDaysOnTheIslandGame(s, it.story, it.storiesSeen, again, leave) }
                     else -> CardTablePage(game, viewModel.me, leave)
                 }
             }

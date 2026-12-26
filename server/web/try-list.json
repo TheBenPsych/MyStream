@@ -1,6 +1,7 @@
 {
   "about": "Things that went in without being tried on a real screen. Whoever ships something untested adds a line here (newest first) and it shows on Server > Overview as 'Try these on a real screen'. Remove a line once it is old news.",
   "items": [
+    {"id": "one-remote-games", "title": "Four new games for one remote: Don't wake the bear, Back to the TV, Ten days on the island and One more roll", "where": "any screen · Games, Party games and Board and dice games", "date": "Dec 26"},
     {"id": "whos-playing", "title": "Five Dice asks who is playing: pick people by their picture, or press Add someone and type a name or a letter. The game then says whose turn it is, with their picture", "where": "TV, phone and browser · Games, Five Dice", "date": "Dec 26"},
     {"id": "light-trails-3", "title": "Music, Books and Games take the colors of the cover you are on: a playing song runs along as a wave of light, books show how far you are, games show the best scores. Albums, books and games open their own page on a TV, and Ember Road leads Party games as one wide card", "where": "TV · Music, Books, Games, then OK on a cover; Games · All · Party; Now playing; browser · the same pages", "date": "Dec 26"},
     {"id": "light-trails-2", "title": "Movies, Shows and Anime look like Home: the picture stands on the lines, the page takes its colors, and the top stays while the rows scroll. OK on a title opens its own page on a TV, with the same look", "where": "TV · Movies, Shows, Anime, then OK on a title; browser · the same pages", "date": "Dec 26"},

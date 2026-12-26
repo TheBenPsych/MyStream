@@ -39,6 +39,10 @@
     { key: "TABLE_HOLDEM", game: "HOLDEM", title: "Hold'em night", group: "Card game", players: "2 to 8 players", minutes: "About 30 min", about: "Texas Hold'em with pretend chips. No money anywhere. Last one with chips wins.", steps: ["Two cards each, then five shared cards in three steps.", "Fold, call or raise between each step.", "Best five-card hand takes the pot."], versus: true, colors: C("#15803D", "#14532D"), grownUps: true },
     { key: "TABLE_BLACKJACK", game: "BLACKJACK", title: "Blackjack", group: "Card game", players: "1 to 6 players", minutes: "About 20 min", about: "Get closer to 21 than the dealer without going over. Pretend chips only. No money anywhere.", steps: ["Everyone starts with 1,000 pretend chips and bets each hand. Glowfin deals.", "Hit takes a card, Stand stops. Double or Split on your first two cards.", "Blackjack pays 3 to 2. After 15 hands, most chips wins."], versus: true, colors: C("#B45309", "#451A03"), grownUps: true },
     { key: "TABLE_SOLITAIRE", game: "SOLITAIRE", title: "Solitaire", group: "Card game", players: "1 player", minutes: "About 10 min", about: "The classic one-player card game. Build four piles from ace to king, one suit each.", steps: ["Move cards onto the next card down in the other colour.", "Click a card, then where it goes. Double-click sends it home.", "Only a king goes in an empty space."], versus: false, colors: C("#7C3AED", "#2E1065") },
+    { key: "TABLE_ONE_MORE_ROLL", game: "ONE_MORE_ROLL", title: "One more roll", group: "Dice game", remote: true, players: "2 to 8 players", minutes: "About 15 min", about: "Keep rolling to add points, or stop and keep them. Roll a one and you lose them all.", steps: ["Roll two dice and add them up.", "Stop to keep your points, or roll for more.", "A one wipes out your turn. First to 100 wins, or 50 with five or more players."], versus: false, colors: C("#0B7F86", "#02252B") },
+    { key: "TABLE_BEAR", game: "BEAR", title: "Don't wake the bear", group: "Party game", remote: true, players: "2 to 8 players", minutes: "About 5 min", about: "Take turns stealing honey. One jar wakes the bear, and nobody knows which one.", steps: ["On your turn, pick any jar.", "Safe? Then it's the next player's turn.", "Wake the bear and you lose a life. The last one in wins the honey."], versus: false, colors: C("#24407F", "#080F26") },
+    { key: "TABLE_BACK_TO_TV", game: "BACK_TO_TV", title: "Back to the TV", group: "Party game", remote: true, players: "2 to 8 players", minutes: "About 10 min", about: "One person turns around. Everyone else sees the word and describes it without saying it.", steps: ["The guesser turns their back to the screen.", "Everyone else describes the word, without the three words on the screen.", "Guess as many as you can in a minute. Most words wins."], versus: false, colors: C("#5A2BB0", "#170738") },
+    { key: "TABLE_ISLAND", game: "ISLAND", title: "Ten days on the island", group: "Party game", remote: true, players: "1 to 8 players, one team", minutes: "About 10 min", about: "You're all stuck on an island together. Each day, one person decides for everyone.", steps: ["See what happened today, and argue about it.", "Whoever's turn it is makes the choice.", "Keep food, water and spirits up for ten days, or finish the boat and sail home."], versus: false, colors: C("#12A4C8", "#033348") },
   ];
   B.bgTableGames = TABLE;
   const kids = () => !!(B.me && B.me.kids);
@@ -121,8 +125,8 @@
     const party = PARTY.filter((g) => !kids() || g.kids);
     const parts = {
       puzzles: () => B.row("Movie puzzles", puzzles.map((g) => tile(g, badge(g.board)))),
-      party: () => B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
-      table: () => B.row("Board and dice games", TABLE.filter((g) => g.group !== "Card game").map((g) => tile(g, g.players))) + B.row("Card games", TABLE.filter((g) => g.group === "Card game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))),
+      party: () => B.row("Party · one remote", TABLE.filter((g) => g.group === "Party game").map((g) => tile(g, g.players))) + B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
+      table: () => B.row("Board and dice games", TABLE.filter((g) => g.group !== "Card game" && g.group !== "Party game").map((g) => tile(g, g.players))) + B.row("Card games", TABLE.filter((g) => g.group === "Card game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))),
       ember: () => `<div class="wrap"><a class="bg-ember" href="#/bgame/EMBER"><small>Only on Glowfin</small><b>Ember Road</b><span>Carry a dragon egg across a wild land, one chapter at a time. It plays on the TV, with your phone.</span><img src="${art({ key: "ember" })}" alt=""></a></div>`,
     };
     return (keys || Object.keys(parts)).map((k) => (parts[k] ? parts[k]() : "")).join("");
@@ -171,7 +175,7 @@
     const table = g.kind === "table";
     // Glowfin game page (2026-11-18): the cover blurred behind the top, title on the left, the cover on the right,
     // then rows: How to play, Leaderboard, More Glowfin games, About this game
-    const kindName = table ? "Glowfin table game" : party ? "Glowfin party game" : "Glowfin movie puzzle";
+    const kindName = table && g.group !== "Party game" ? "Glowfin table game" : table || party ? "Glowfin party game" : "Glowfin movie puzzle";
     const steps = (g.steps || []).filter(Boolean);
     const howHtml = steps.length || (g.kind === "puzzle" && !kids())
       ? `<h3 class="tp-h">How to play</h3><div class="bg-how">${steps.map((st, i) => `<div class="bg-step"><b>${i + 1}</b><span>${esc(st)}</span></div>`).join("")}${g.kind === "puzzle" && !kids() ? `<div class="bg-step bg-anime"><span class="dim">Anime in the questions</span><button class="chip" id="bgAnime"></button></div>` : ""}</div>`
@@ -179,9 +183,9 @@
     const boardHtml = g.board
       ? `<h3 class="tp-h">Leaderboard · all time</h3><div class="bg-board">${t.length ? t.map((sc, i) => `<div><span><b class="m${i + 1}">${i + 1}</b>${esc(sc.name)}</span><b>${sc.score.toLocaleString()}</b></div>`).join("") : `<div><span class="dim">No scores yet. Be the first!</span></div>`}<div class="you"><span>Your best</span><b>${best ? best.toLocaleString() : "None yet"}</b></div><small class="dim">Ranked by ${esc(g.ranked || "most points")}</small></div>`
       : "";
-    const sameKind = table ? TABLE.filter((x) => !(x.grownUps && kids())).map((x) => find(x.key)) : party ? PARTY.map((x) => find(x.key)) : PUZZLES.map((x) => find(x.key));
+    const sameKind = table ? TABLE.filter((x) => !(x.grownUps && kids()) && (x.group === "Party game") === (g.group === "Party game")).map((x) => find(x.key)) : party ? PARTY.map((x) => find(x.key)) : PUZZLES.map((x) => find(x.key));
     const more = sameKind.filter((x) => x && x.key !== g.key && (!kids() || x.kids));
-    const moreName = table ? "More table games" : party ? "More party games" : "More movie puzzles";
+    const moreName = table && g.group !== "Party game" ? "More table games" : table || party ? "More party games" : "More movie puzzles";
     const tp = B.titlePage({
       open: "How to play",
       title: g.title,
@@ -191,7 +195,7 @@
       cover: { url: art(g), ratio: 2 / 3 },
       info: [table ? g.group : party ? "Party" : "Movie puzzle", party ? `Needs phones · ${g.min || 3} to 8 players` : table ? g.players : "1 player", g.minutes || "", best ? `Your best ${best.toLocaleString()}` : ""],
       story: g.about || g.short,
-      status: party ? "Plays on the TV · everyone answers on their Android phone" : (B.touchScreen() ? "" : "Works with: Mouse · Keyboard · Touch") + (table && g.versus ? (B.touchScreen() ? "" : " · ") + "Play Glowfin or a friend" : ""),
+      status: party ? "Plays on the TV · everyone answers on their Android phone" : (B.touchScreen() ? "" : "Works with: Mouse · Keyboard · Touch") + (table && (g.versus || g.remote) ? (B.touchScreen() ? "" : " · ") + (g.remote ? "Everyone takes turns on this screen" : "Play Glowfin or a friend") : ""),
       buttons: [
         party
           ? { label: "Host on the TV", icon: "tv", off: "Party games run on the TV, and everyone answers on their own Android phone. Start it from Games on the TV." }
@@ -245,7 +249,7 @@
       again: () => B.render(),
     };
     try {
-      if (g.kind === "table") B.bgTable(ctx);
+      if (g.kind === "table") await B.bgTable(ctx);
       else B.bgPuzzle(ctx);
     } catch (e) {
       console.warn(e);
