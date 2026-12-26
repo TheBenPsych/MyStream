@@ -140,7 +140,7 @@
     btns.insertAdjacentHTML(btns.id === "tpEpisodes" ? "beforeend" : "afterend", `<div class="nextask wrap0"><span>${esc(words)}. They aren't on Glowfin yet.</span><button class="btn white" id="askNext">${I("plus")} Ask for ${newer.length === 1 ? "it" : "them"}</button></div>`);
     $("#askNext").onclick = (e) => B.busy(e.currentTarget, async () => {
       await B.seerr("/request", "POST", { mediaType: "tv", mediaId: tmdb, seasons: newer });
-      $(".nextask").remove();
+      $(".nextask")?.remove();
       B.cache["seerr-mine"] = null;
       return `Asked for ${newer.length === 1 ? "Season " + newer[0] : newer.length + " seasons"}. You can follow it in ${B.me.admin ? "Manage" : "Your asks"}.`;
     });

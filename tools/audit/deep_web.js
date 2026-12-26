@@ -139,18 +139,18 @@ async function soundAndSubs(page) {
   await page.waitForTimeout(4000);
   const before = await playInfo();
   await page.mouse.move(600, 400);
-  await page.click("#pGear").catch(() => problem("computer", "no Settings (gear) button on the player", ""));
+  await page.click("#pAud").catch(() => problem("computer", "no Audio button on the player", ""));
   await page.waitForTimeout(800);
-  await shot(page, "switch-settings-panel");
+  await shot(page, "switch-audio-list");
   const spanishAudio = page.locator("button[data-a]", { hasText: /Spanish|Español|spa/i }).first();
-  if (await spanishAudio.count()) { await spanishAudio.click(); await page.waitForTimeout(7000); } else problem("computer", "no Spanish sound choice in the player Settings", "");
+  if (await spanishAudio.count()) { await spanishAudio.click(); await page.waitForTimeout(7000); } else problem("computer", "no Spanish choice under Audio", "");
   await shot(page, "switch-audio-spanish");
   const afterAudio = await playInfo();
   await page.mouse.move(600, 420);
-  await page.click("#pGear").catch(() => {});
+  await page.click("#pSub").catch(() => {});
   await page.waitForTimeout(800);
   const spanishSub = page.locator("button[data-s]", { hasText: /Spanish|Español|spa/i }).first();
-  if (await spanishSub.count()) { await spanishSub.click(); await page.waitForTimeout(12000); } else problem("computer", "no Spanish subtitle choice in the player Settings", "");
+  if (await spanishSub.count()) { await spanishSub.click(); await page.waitForTimeout(12000); } else problem("computer", "no Spanish choice under Subtitles", "");
   await shot(page, "switch-subtitles-spanish");
   const afterSubs = await playInfo();
   const shown = await page.evaluate(() => Array.from(document.querySelectorAll("video track, .subs, #pSubsText")).map((e) => e.label || e.innerText || "").join(" | ")).catch(() => "");
@@ -302,7 +302,7 @@ async function kids(browser) {
   try { browser = await chromium.launch(Object.assign({ channel: "chrome" }, opts)); report.browser = "chrome"; } catch (e) { browser = await chromium.launch(opts); report.browser = "chromium"; }
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
-  page.on("pageerror", (e) => problem("computer", "javascript error", String(e).slice(0, 300)));
+  page.on("pageerror", (e) => problem("computer", "javascript error", String(e.stack || e).slice(0, 600)));
   try {
     const s = Date.now();
     if (!(await signIn(page, "demo"))) { await shot(page, "no-sign-in"); problem("computer", "robot", "could not sign in"); }
