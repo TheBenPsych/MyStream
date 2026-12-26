@@ -102,7 +102,7 @@
 
   // ---------- tiles ----------
   // Each Glowfin game's own cover (web/img/games, the same pictures as the TV and phone app)
-  const art = (g) => `web/img/games/${String(g.key || "surprise").toLowerCase()}.png`;
+  const art = (g) => `web/img/games/${String(g.key || "surprise").toLowerCase()}.webp`;
   B.bgCover = art;
   const tile = (g, sub) => `<a class="poster bgm" href="#/bgame/${g.key}" data-bg="${g.key}" title="${esc(g.title)}"><div class="im"><img class="art" src="${art(g)}" alt=""></div><div class="cap"><span class="nm">${esc(g.title)}</span><small>${esc(sub)}</small></div></a>`;
   const badge = (board) => { const b = B.bgBest(board); return b > 0 ? `Best ${b.toLocaleString()}` : "New"; };
