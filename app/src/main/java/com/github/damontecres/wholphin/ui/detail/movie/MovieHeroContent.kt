@@ -31,6 +31,9 @@ import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.QrCode
+import com.github.damontecres.wholphin.ui.components.rateIcon
+import com.github.damontecres.wholphin.ui.components.rateWord
+import com.github.damontecres.wholphin.ui.components.rememberLoved
 import com.github.damontecres.wholphin.ui.detail.AskForSimilarRow
 import com.github.damontecres.wholphin.ui.detail.HeroButton
 import com.github.damontecres.wholphin.ui.detail.askForSimilarName
@@ -64,7 +67,8 @@ class MovieHeroActions(
     val play: (Duration) -> Unit,
     val trailer: (Trailer) -> Unit,
     val setMyList: (Boolean) -> Unit,
-    val rate: (Boolean?) -> Unit,
+    /** Liked or not (null = take the rating off), and whether it was "Love it" */
+    val rate: (likes: Boolean?, loved: Boolean) -> Unit,
     val setWatched: (Boolean) -> Unit,
     val streams: () -> Unit,
     val fileDetails: () -> Unit,
@@ -132,11 +136,12 @@ fun MovieHeroContent(
     // Calm B3: the page opens at once; the tab appears when Tower answers (any movie in a series, not only anime)
     androidx.compose.runtime.LaunchedEffect(movie.id) { watchOrder.load(movie.id, watchQuery) }
     val franchise = watchOrder.info.collectAsState().value
-    // Ben 2026-11-22: the Rate button shows the choice you just made right away (likes, and loved = on My List),
+    // Ben 2026-11-22: the Rate button shows the choice you just made right away (likes, and loved),
     // instead of waiting for the server copy, which could come back stale and flip it back to "Rate"
     var ratePick by remember(movie.id) { mutableStateOf<Pair<Boolean?, Boolean>?>(null) }
     val likes = ratePick.let { if (it != null) it.first else dto.userData?.likes }
-    val loved = ratePick?.second ?: movie.favorite
+    val lovedHere = rememberLoved(movie.id)
+    val loved = ratePick?.second ?: lovedHere
     // Sub and dub (Ben 2026-12-18): Tower's list says which voices this anime movie has (D4), and the Sub / Dub
     // button beside Play picks which ones it starts with (D5)
     val subDubInfo =
@@ -196,13 +201,8 @@ fun MovieHeroContent(
             if (!easy) {
                 add(
                     TitleButton(
-                        label =
-                            when (likes) {
-                                true -> if (loved) "Loved" else "Liked"
-                                false -> "Not for me"
-                                null -> "Rate"
-                            },
-                        icon = BenflixIcon.THUMB,
+                        label = rateWord(likes, loved),
+                        icon = rateIcon(likes),
                         onClick = { showRate = true },
                     ),
                 )
@@ -388,8 +388,8 @@ fun MovieHeroContent(
                         "Not for me",
                         {
                             val v = if (likes == false) null else false
-                            ratePick = v to loved
-                            actions.rate(v)
+                            ratePick = v to false
+                            actions.rate(v, false)
                         },
                         selected = likes == false,
                     ),
@@ -397,8 +397,8 @@ fun MovieHeroContent(
                         "I like it",
                         {
                             val v = if (likes == true && !loved) null else true
-                            ratePick = v to loved
-                            actions.rate(v)
+                            ratePick = v to false
+                            actions.rate(v, false)
                         },
                         selected = likes == true && !loved,
                     ),
@@ -406,7 +406,7 @@ fun MovieHeroContent(
                         "Love it",
                         {
                             ratePick = true to true
-                            actions.rate(true)
+                            actions.rate(true, true)
                             if (!movie.favorite) actions.setMyList(true)
                         },
                         note = "Also adds it to My List",

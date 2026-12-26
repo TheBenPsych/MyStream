@@ -54,6 +54,9 @@ import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.components.rateIcon
+import com.github.damontecres.wholphin.ui.components.rateWord
+import com.github.damontecres.wholphin.ui.components.rememberLoved
 import com.github.damontecres.wholphin.ui.detail.AskForSimilarRow
 import com.github.damontecres.wholphin.ui.detail.askForSimilarName
 import com.github.damontecres.wholphin.ui.detail.title.CalmWordTab
@@ -95,7 +98,8 @@ class SeriesHeroActions(
     val setEpisodeWatched: (BaseItem, Boolean) -> Unit,
     val trailer: (Trailer) -> Unit,
     val setMyList: (Boolean) -> Unit,
-    val rate: (Boolean?) -> Unit,
+    /** Liked or not (null = take the rating off), and whether it was "Love it" */
+    val rate: (likes: Boolean?, loved: Boolean) -> Unit,
     val markShowWatched: () -> Unit,
     val pickSeason: (Int) -> Unit,
     val openItem: (BaseItem) -> Unit,
@@ -155,11 +159,12 @@ fun SeriesHeroContent(
     // Calm B3: the page opens at once; the tab appears when Tower answers (anime, and shows with spin-offs)
     androidx.compose.runtime.LaunchedEffect(series.id) { watchOrder.load(series.id, watchQuery) }
     val franchise = watchOrder.info.collectAsState().value
-    // Ben 2026-11-22: the Rate button shows the choice you just made right away (likes, and loved = on My List),
+    // Ben 2026-11-22: the Rate button shows the choice you just made right away (likes, and loved),
     // instead of waiting for the server copy, which could come back stale and flip it back to "Rate"
     var ratePick by remember(series.id) { mutableStateOf<Pair<Boolean?, Boolean>?>(null) }
     val likes = ratePick.let { if (it != null) it.first else series.data.userData?.likes }
-    val loved = ratePick?.second ?: series.favorite
+    val lovedHere = rememberLoved(series.id)
+    val loved = ratePick?.second ?: lovedHere
     val trailer = state.trailers.firstOrNull()
     val buttons =
         buildList {
@@ -205,13 +210,8 @@ fun SeriesHeroContent(
             // Full check 2G (Ben 2026-12-21): Rate is a button here too, like on movies (it was tucked inside More)
             add(
                 TitleButton(
-                    label =
-                        when (likes) {
-                            true -> if (loved) "Loved" else "Liked"
-                            false -> "Not for me"
-                            null -> "Rate"
-                        },
-                    icon = BenflixIcon.THUMB,
+                    label = rateWord(likes, loved),
+                    icon = rateIcon(likes),
                     onClick = { showRate = true },
                 ),
             )
@@ -397,8 +397,8 @@ fun SeriesHeroContent(
                         "Not for me",
                         {
                             val v = if (likes == false) null else false
-                            ratePick = v to loved
-                            actions.rate(v)
+                            ratePick = v to false
+                            actions.rate(v, false)
                         },
                         selected = likes == false,
                     ),
@@ -406,8 +406,8 @@ fun SeriesHeroContent(
                         "I like it",
                         {
                             val v = if (likes == true && !loved) null else true
-                            ratePick = v to loved
-                            actions.rate(v)
+                            ratePick = v to false
+                            actions.rate(v, false)
                         },
                         selected = likes == true && !loved,
                     ),
@@ -415,7 +415,7 @@ fun SeriesHeroContent(
                         "Love it",
                         {
                             ratePick = true to true
-                            actions.rate(true)
+                            actions.rate(true, true)
                             if (!series.favorite) actions.setMyList(true)
                         },
                         note = "Also adds it to My List",

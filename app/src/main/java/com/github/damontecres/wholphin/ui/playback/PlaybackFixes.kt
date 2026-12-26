@@ -46,7 +46,7 @@ internal fun PlaybackViewModel.fixPictureByHand() {
         showNotice(
             PlayerNotice(
                 title = "That's the lightest picture already",
-                message = "Report a problem so Ben can look at this one.",
+                message = "Settings, Something wrong?, tell Ben, and he can look at this one.",
                 autoHideMs = 6_000L,
             ),
         )

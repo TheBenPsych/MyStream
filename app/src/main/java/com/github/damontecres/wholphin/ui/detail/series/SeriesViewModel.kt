@@ -41,7 +41,10 @@ import com.github.damontecres.wholphin.services.UserPreferencesService
 import com.github.damontecres.wholphin.services.deleteItem
 import com.github.damontecres.wholphin.services.loadShowProgress
 import com.github.damontecres.wholphin.ui.ItemRowFields
+import com.github.damontecres.wholphin.ui.components.RATING_NOT_SAVED
 import com.github.damontecres.wholphin.ui.components.SubDub
+import com.github.damontecres.wholphin.ui.components.myListNotSaved
+import com.github.damontecres.wholphin.ui.components.watchedNotSaved
 import com.github.damontecres.wholphin.ui.equalsNotNull
 import com.github.damontecres.wholphin.ui.gt
 import com.github.damontecres.wholphin.ui.launchDefault
@@ -140,6 +143,7 @@ class SeriesViewModel
         val position = MutableStateFlow(SeriesOverviewPosition(0, 0))
 
         init {
+            viewModelScope.launchIO { favoriteWatchManager.loadLoved() }
             viewModelScope.launchIO {
                 Timber.v("Start")
                 val series =
@@ -638,12 +642,27 @@ class SeriesViewModel
             }
         }
 
+        /** Easier to use 21: a save that didn't reach Tower says so (it used to stay quiet), then stops as before */
+        private suspend fun saying(
+            words: String,
+            save: suspend () -> Unit,
+        ) {
+            try {
+                save()
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                showToast(context, words)
+                throw ex
+            }
+        }
+
         fun setWatched(
             itemId: UUID,
             played: Boolean,
             listIndex: Int?,
         ) = viewModelScope.launch(WholphinDispatchers.IO + ExceptionHandler()) {
-            favoriteWatchManager.setWatched(itemId, played)
+            saying(watchedNotSaved(played)) { favoriteWatchManager.setWatched(itemId, played) }
             ShowEpisodes.forget(seriesId)
             listIndex?.let {
                 refreshEpisode(itemId, listIndex)
@@ -669,7 +688,7 @@ class SeriesViewModel
                     }
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error updating series")
-                    showToast(context, "Couldn't save that. Try again.")
+                    showToast(context, "Saved, but this page didn't refresh. Go back and open it again.")
                 }
             }
         }
@@ -679,7 +698,7 @@ class SeriesViewModel
             favorite: Boolean,
             listIndex: Int?,
         ) = viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
-            favoriteWatchManager.setFavorite(itemId, favorite)
+            saying(myListNotSaved(favorite)) { favoriteWatchManager.setFavorite(itemId, favorite) }
             if (listIndex != null) {
                 refreshEpisode(itemId, listIndex)
             } else {
@@ -690,8 +709,9 @@ class SeriesViewModel
         fun setLikes(
             itemId: UUID,
             likes: Boolean?,
+            loved: Boolean,
         ) = viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
-            favoriteWatchManager.setLikes(itemId, likes)
+            saying(RATING_NOT_SAVED) { favoriteWatchManager.setLikes(itemId, likes, loved) }
             updateSeries()
         }
 

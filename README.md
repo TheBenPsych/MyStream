@@ -79,7 +79,7 @@ slower TVs.
 - **Skip intro** and **Skip credits** that find the right spot by themselves
 - The next episode plays by itself (you choose when it stops)
 - **Subtitles are in English by default**, in one easy-to-read style everywhere
-- A **Fix a problem** list in the player if the sound or picture acts up
+- A **Something wrong?** list in the player's Settings if the sound or picture acts up
 - A **parents' guide** on every title
 - Two video players (ExoPlayer and MPV) for the best subtitle support
 

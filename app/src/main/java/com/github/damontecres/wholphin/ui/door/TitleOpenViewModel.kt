@@ -15,6 +15,8 @@ import com.github.damontecres.wholphin.services.NextEpisode
 import com.github.damontecres.wholphin.services.PlaybackPrep
 import com.github.damontecres.wholphin.services.ShowEpisodes
 import com.github.damontecres.wholphin.services.TrailerService
+import com.github.damontecres.wholphin.ui.components.RATING_NOT_SAVED
+import com.github.damontecres.wholphin.ui.components.myListNotSaved
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.showToast
@@ -213,6 +215,7 @@ class TitleOpenViewModel
             val now = _open.value ?: return
             loadJob?.cancel()
             seasonJob?.cancel()
+            viewModelScope.launchIO { favoriteWatchManager.loadLoved() }
             loadJob = viewModelScope.launchIO { if (now.isShow) loadShow(now) else loadMovie(now) }
         }
 
@@ -354,7 +357,7 @@ class TitleOpenViewModel
             viewModelScope.launch {
                 loadJob?.join()
                 val then = _open.value?.takeIf { it.card.id == now.card.id } ?: return@launch
-                if (then.play != null) startPlaying(then) else showToast(context, "Could not find an episode to play")
+                if (then.play != null) startPlaying(then) else showToast(context, "Couldn't find an episode of this one to play.")
             }
         }
 
@@ -378,17 +381,21 @@ class TitleOpenViewModel
         fun setMyList(on: Boolean) {
             val now = _open.value ?: return
             put(now.card) { it.copy(favorite = on) }
-            save(now, undo = { it.copy(favorite = !on) }) { favoriteWatchManager.setFavorite(now.titleId, on) }
+            save(now, myListNotSaved(on), undo = { it.copy(favorite = !on) }) { favoriteWatchManager.setFavorite(now.titleId, on) }
         }
 
-        fun rate(likes: Boolean?) {
+        fun rate(
+            likes: Boolean?,
+            loved: Boolean,
+        ) {
             val now = _open.value ?: return
             put(now.card) { it.copy(likes = likes) }
-            save(now, undo = { it.copy(likes = now.likes) }) { favoriteWatchManager.setLikes(now.titleId, likes) }
+            save(now, RATING_NOT_SAVED, undo = { it.copy(likes = now.likes) }) { favoriteWatchManager.setLikes(now.titleId, likes, loved) }
         }
 
         private fun save(
             now: OpenTitle,
+            failed: String,
             undo: (OpenTitle) -> OpenTitle,
             change: suspend () -> Unit,
         ) {
@@ -400,7 +407,7 @@ class TitleOpenViewModel
                 } catch (ex: Exception) {
                     Timber.e(ex, "Opened title: could not save")
                     put(now.card, undo)
-                    showToast(context, "Something went wrong...")
+                    showToast(context, failed)
                 }
             }
         }

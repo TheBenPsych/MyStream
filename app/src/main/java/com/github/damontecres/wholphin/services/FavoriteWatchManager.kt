@@ -20,6 +20,7 @@ class FavoriteWatchManager
     constructor(
         private val api: ApiClient,
         private val datePlayedService: DatePlayedService,
+        private val lovedTitles: LovedTitles,
     ) {
         suspend fun setWatched(
             itemId: UUID,
@@ -54,13 +55,16 @@ class FavoriteWatchManager
         }
 
         /**
-         * Thumbs up (true), thumbs down (false) or clear (null), using Jellyfin's built-in Likes
+         * Thumbs up (true), thumbs down (false) or clear (null), using Jellyfin's built-in Likes.
+         * [loved] = "Love it" was picked (or not); null leaves that as it is.
          */
         suspend fun setLikes(
             itemId: UUID,
             likes: Boolean?,
+            loved: Boolean? = null,
         ): UserItemDataDto {
             DetailsPrefetch.marked()
+            if (loved != null) lovedTitles.set(itemId, loved && likes == true)
             return (
                 if (likes == null) {
                     api.userLibraryApi.deleteUserItemRating(itemId).content
@@ -69,6 +73,9 @@ class FavoriteWatchManager
                 }
             ).also { DetailsPrefetch.marked() }
         }
+
+        /** Which titles were picked as "Love it", ready before a Rate button shows */
+        suspend fun loadLoved() = lovedTitles.load()
 
         /**
          * Glowfin (Idea Box 26, Ben 2026-11-22): take a title out of Keep watching without marking it

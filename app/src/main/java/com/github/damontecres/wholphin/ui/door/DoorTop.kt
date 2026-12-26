@@ -398,22 +398,32 @@ internal fun DoorInfo(
             }
         }
         DoorLeft(item, edge)
-        val story = item.data.overview
-        if (!easy && !story.isNullOrBlank()) {
-            Text(
-                text = story,
-                color = STORY,
-                fontSize = BenflixType.body,
-                // Calm C1 (Ben 2026-12-03): Lexend Light only from 18 up; the story is normal weight
-                fontWeight = if (BenflixType.body.value >= 18f) FontWeight.Light else FontWeight.Normal,
-                lineHeight = BenflixType.body * 1.4f,
-                style = LocalTextStyle.current.copy(shadow = edge),
-                maxLines = storyLines,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp).widthIn(max = storyWidth),
-            )
-        }
+        if (!easy && storyLines > 0) DoorStory(item, storyLines, storyWidth, edge)
     }
+}
+
+/** What it's about, a few lines (nothing when there is no story) */
+@Composable
+internal fun DoorStory(
+    item: BaseItem,
+    lines: Int,
+    width: Dp = 500.dp,
+    edge: Shadow = SOFT_EDGE,
+) {
+    val story = item.data.overview
+    if (story.isNullOrBlank()) return
+    Text(
+        text = story,
+        color = STORY,
+        fontSize = BenflixType.body,
+        // Calm C1 (Ben 2026-12-03): Lexend Light only from 18 up; the story is normal weight
+        fontWeight = if (BenflixType.body.value >= 18f) FontWeight.Light else FontWeight.Normal,
+        lineHeight = BenflixType.body * 1.4f,
+        style = LocalTextStyle.current.copy(shadow = edge),
+        maxLines = lines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 2.dp).widthIn(max = width),
+    )
 }
 
 /**
