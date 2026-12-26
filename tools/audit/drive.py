@@ -510,16 +510,31 @@ def focus_sweep(name, max_moves=60):
     log(f"focus sweep '{name}': {len(clickable)} buttons, {len(missed)} never focused")
 
 
+MENU_NAMES = re.compile(r"^(Search|Home|Movies|Shows|Anime|Live TV|Music|Games|Books|Requests)$")
+
+
+def tv_menu_names(root):
+    """TV: the names standing under each other in the open side menu. The same name also stands large over the page
+    (the section picture) and in the words at the top, and those are not the menu."""
+    if root is None:
+        return []
+    wide = max((bounds(n)[2] for n in nodes(root)), default=0)
+    left = [n for n in nodes(root) if (n.get("text") or "") and bounds(n)[0] < wide * 0.1]
+    for start in sorted({bounds(n)[0] for n in left if MENU_NAMES.search(n.get("text"))}):
+        column = [n for n in left if abs(bounds(n)[0] - start) <= 6]
+        if len({n.get("text") for n in column if MENU_NAMES.search(n.get("text"))}) >= 3:
+            return column
+    return []
+
+
 def tv_in_menu(root):
-    """TV: the remote is in the side menu. Its names show while the remote is in it (or always, when picked in
-    Settings), so what counts is the focus: the lit thing sits inside the open menu's strip at the left (132 of 960)."""
-    if root is None or find(root, r"^Search$") is None or find(root, r"^Requests$") is None:
-        return False
-    f = focused_node(root)
-    if f is None:
+    """TV: the remote is in the side menu: its names show, and the lit thing starts at the left edge (a page's own
+    things start further in)"""
+    f = focused_node(root) if root is not None else None
+    if f is None or not tv_menu_names(root):
         return False
     wide = max(bounds(n)[2] for n in nodes(root))
-    return bounds(f)[2] <= wide * 0.15
+    return bounds(f)[0] < wide * 0.06
 
 
 def tv_menu_open():
@@ -540,7 +555,7 @@ def tv_menu_pick(rx):
             time.sleep(0.5)
             continue
         f = focused_node(root)
-        target = find(root, rx)
+        target = next((n for n in tv_menu_names(root) if re.search(rx, n.get("text"), re.I)), None)
         if f is not None and target is not None:
             a, b, c, e = bounds(f)
             # the focused thing is one menu row (not the whole menu) and the name sits inside it
@@ -571,6 +586,17 @@ def tv_open_profile():
     return True
 
 
+def phone_bar_more(root):
+    """More on the phone's bottom bar (a title page has its own More button, with no Home beside it)"""
+    if root is None:
+        return None
+    homes = find_all(root, r"^Home$")
+    for n in find_all(root, r"^More$"):
+        if any(abs(bounds(h)[1] - bounds(n)[1]) < 40 for h in homes):
+            return n
+    return None
+
+
 def open_place(name):
     """Glowfin menu: open a place (Home, Movies, Live TV...) from wherever the robot is.
     TV: Left goes to the side menu. Phone: the bottom bar, or More.
@@ -592,23 +618,19 @@ def open_place(name):
                     # two rows off after the redesign, so "Movies" stayed on Home and "Music" opened Anime.)
                     if tv_menu_pick(rx):
                         return True
-                    n = find(dump(), rx)
-                    if n is not None:
-                        tap(n)
-                        time.sleep(3)
-                        return True
+                    break  # not in this menu (Kids has a shorter one)
                 key("DPAD_LEFT", wait=0.5)
         else:
             root = dump()
             # the bottom bar is the lowest thing on screen with that name (a row title higher up is not it)
             hits = [x for x in nodes(root) if re.search(rx, x.get("text") or "", re.I)] if root is not None else []
             n = max(hits, key=lambda x: bounds(x)[1]) if hits else None
-            bar = find(root, r"^More$") if root is not None else None
+            bar = phone_bar_more(root)
             if n is not None and bar is not None and abs(bounds(n)[1] - bounds(bar)[1]) < 40:
                 tap(n)
                 time.sleep(3)
                 return True
-            more = find(root, r"^More$") if root is not None else None
+            more = bar
             if more is not None:
                 tap(more)
                 time.sleep(2)

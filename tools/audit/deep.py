@@ -224,6 +224,17 @@ def tricky_files():
         j.step(f"file-{name}-after-back")
 
 
+def open_track_list(button, remote_key):
+    for _ in range(3):
+        tap_player()
+        n = d.find(d.dump(), button)
+        if n is not None:
+            d.tap(n)
+            return True
+    d.key(remote_key, wait=2)
+    return d.find(d.dump(), r"Spanish|Español|spa") is not None
+
+
 def sound_and_subtitles():
     if open_title("Test Pattern One") is None:
         return
@@ -231,15 +242,8 @@ def sound_and_subtitles():
         return
     time.sleep(3)
     before = play_info()
-    # the player's own Audio button; the controls hide again after a few seconds, so press it straight from the same look
-    opened = False
-    for _ in range(3):
-        tap_player()
-        n = d.find(d.dump(), r"^Audio$")
-        if n is not None:
-            d.tap(n)
-            opened = True
-            break
+    # the player's own Audio button, or the remote's audio key: the controls hide after a second, often before the look is done
+    opened = open_track_list(r"^Audio$", "MEDIA_AUDIO_TRACK")
     j.step("switch-audio-list")
     if not opened:
         j.problem("no Audio button on the player controls", "Test Pattern One")
@@ -251,14 +255,7 @@ def sound_and_subtitles():
         j.step("switch-audio-spanish")
     after_audio = play_info()
     # subtitles: the player's own Subtitles button
-    subs_open = False
-    for _ in range(3):
-        tap_player()
-        n = d.find(d.dump(), r"^Subtitles$")
-        if n is not None:
-            d.tap(n)
-            subs_open = True
-            break
+    subs_open = open_track_list(r"^Subtitles$", "CAPTIONS")
     if subs_open:
         time.sleep(1)
         j.step("switch-subtitle-list")
@@ -281,7 +278,7 @@ def resume_check():
     if open_title("Test Pattern One") is None:
         return
     start_playing("Test Pattern One (resume)", r"^Resume|^Play$")
-    time.sleep(30)
+    time.sleep(60)  # the server only keeps a place after 5% of the movie (36 s of this 12 minute one)
     leave_player()
     time.sleep(3)
     root, s = j.step("resume-title-page")
