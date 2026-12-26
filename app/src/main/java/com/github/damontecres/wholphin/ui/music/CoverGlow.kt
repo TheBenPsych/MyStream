@@ -92,6 +92,9 @@ fun rememberCoverGlow(
                 } catch (ex: Exception) {
                     Timber.d(ex, "Cover glow")
                     null
+                } catch (ex: OutOfMemoryError) {
+                    Timber.w(ex, "Cover glow")
+                    null
                 }
             }
         val colors = found ?: plain

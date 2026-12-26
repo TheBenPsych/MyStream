@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +65,7 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.items
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -176,7 +175,7 @@ internal fun LogoPlate(
             contentScale = ContentScale.Fit,
             onSuccess = { state ->
                 if (url != null && !LogoTone.known.containsKey(url)) {
-                    val isLight = LogoTone.isLightLogo(state.result.image.toBitmap())
+                    val isLight = LogoTone.isLightLogo { state.result.image.toBitmap() }
                     LogoTone.known[url] = isLight
                     light = isLight
                 }
@@ -195,8 +194,9 @@ internal object LogoTone {
      * True when the logo is mostly white/very light marks on a see-through background. Logos that
      * fill their own box (no see-through parts) already carry their background, so they stay on white.
      */
-    fun isLightLogo(bitmap: Bitmap): Boolean =
+    fun isLightLogo(logo: () -> Bitmap): Boolean =
         try {
+            val bitmap = logo()
             val w = bitmap.width
             val h = bitmap.height
             if (w <= 0 || h <= 0) {
@@ -226,6 +226,8 @@ internal object LogoTone {
                 solid > 0 && solid < total * .92f && lightCount > solid * .55f
             }
         } catch (_: Exception) {
+            false
+        } catch (_: OutOfMemoryError) {
             false
         }
 }
