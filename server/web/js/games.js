@@ -165,7 +165,7 @@ const saveFav = (id, on) => {
 // Glowfin G1 (Ben's pick, Nov 2026): the same word tabs as Movies and Music: For you | Consoles | Movie games |
 // Party | Scores. For you = the top area (the game you're on and what it works with), then Continue playing,
 // Movie puzzles, Favourites and Arcade. Each other tab holds one kind of game.
-const GAME_PLACES = ["home", "ember", "movie", "consoles", "party", "table", "scores", "mine"];
+const GAME_PLACES = ["home", "movie", "consoles", "party", "table", "scores", "mine"];
 const worksWith = (remote) => `<span class="gw-chips">${[remote ? "Remote" : "", "Controller", "Phone"].filter(Boolean).map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>`;
 const describeGame = (g, kick) => `<div class="kick">${esc(kick || [g.console, g.year || ""].filter(Boolean).join(" · "))}</div><div class="t">${esc(g.name)}</div><div class="ov">Plays in your browser. Use the keyboard or a controller.</div>${worksWith(false)}`;
 
@@ -183,13 +183,14 @@ const powerLine = (consoles) => {
   return `<div class="wrap gpower"><p class="dim" style="max-width:80ch;margin:0 0 10px"><b style="color:var(--ink)">${esc(lead)}</b>${some ? `<br>${esc(some)}` : ""}${slow.length ? `<br>May be slow: ${esc(slow.join(", "))}.` : ""}${tooMuch.length ? `<br>${esc(say)}` : ""}${p.summary ? `<br><small>${esc(p.summary)}</small>` : ""}</p><button class="btn small" id="gPower">Check again</button></div>`;
 };
 
-// The cover of the game you're on stands at the top right of For you and Ember Road (box art keeps its shape)
+// The cover of the game you're on stands at the top right of For you (box art keeps its shape)
 const setGameCover = (src) => {
   const art = $("#gTop .art");
   if (!art) return;
   if (!src) { art.classList.remove("on"); return; }
   if (art.dataset.src === src) return;
   art.dataset.src = src;
+  B.coverLight(src);
   art.classList.remove("on");
   const probe = new Image();
   probe.onload = () => {
@@ -216,26 +217,20 @@ const wireGameCover = () => {
 };
 
 B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
-  const place = GAME_PLACES.includes(B.q("p")) ? B.q("p") : "home";
+  // Ember Road leads Party games (Ben 2026-12-23), so its old address goes there
+  const place = B.q("p") === "ember" ? "party" : GAME_PLACES.includes(B.q("p")) ? B.q("p") : "home";
   const home = place === "home";
-  // Glowfin new look (part 3): For you and Ember Road get the top, with the cover of the game you're on top right
-  const withTop = home || place === "ember";
+  // Glowfin new look (part 3): For you gets the top, which says what the game you're on is
+  const withTop = home;
   B.page().innerHTML = B.top("Games", DOORS.games.color) + (withTop ? `<section class="door-top gtop${home ? " optop" : ""}" id="gTop"${home && !B.me.kids ? ' data-open="1"' : ""}><div class="art"></div><div class="info" id="gInfo"></div></section>` : "") + `<div class="rows gpage${withTop ? " ghome" : ""}" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
   const rows = $("#rows");
-  if (withTop) wireGameCover();
-  // Ben 2026-11-22: Ember Road has its own tab, right after For you
-  if (place === "ember") {
-    rows.innerHTML = B.row("Ember Road", [`<a class="poster gm" href="#/bgame/EMBER" data-bg="EMBER" title="Ember Road"><div class="im"><img class="art" src="web/img/games/ember.png" alt="" decoding="async"></div><div class="cap"><span class="nm">Ember Road</span><small>Adventure</small></div></a>`]);
-    $("#gInfo").innerHTML = `<div class="t">Ember Road</div><div class="kick">Adventure · Pixel story game</div><div class="ov">Pixel adventure: carry a dragon egg across a wild land, one chapter at a time.</div>${worksWith(true)}`;
-    setGameCover("web/img/games/ember.png");
-    return;
-  }
+  if (withTop) { B.lightLeave(); wireGameCover(); }
   // Glowfin's own games (puzzles, party games, table games, Ember Road) don't need RomM
   if (place === "movie" || place === "party" || place === "table" || place === "scores") {
     if (!B.bgRows) { rows.innerHTML = ""; return; }
     try {
-      rows.innerHTML = place === "scores" ? await B.bgScores() : await B.bgRows(place === "movie" ? ["puzzles"] : place === "table" ? ["table"] : ["party"]);
+      rows.innerHTML = place === "scores" ? await B.bgScores() : await B.bgRows(place === "movie" ? ["puzzles"] : place === "table" ? ["table"] : ["ember", "party"]);
     } catch (e) { rows.innerHTML = `<div class="wrap empty">${esc(B.say(e))}</div>`; }
     if (place === "party") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Party games run on the TV. Everyone opens Glowfin on their Android phone, goes to Games and presses Join a party, then answers on the phone. 3 to 8 players.</p></div>`);
     if (place === "table") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Every table game plays right here. Pass the ${powerNow ? powerNow.kind : powerKind()} to a friend, or play against Glowfin. On the TV app, friends can join a card game with their phones.</p></div>`);
@@ -418,7 +413,7 @@ B.route(/^\/game\/(\d+)/, async (m, nav) => {
     status: (B.touchScreen() ? "Works with: Touch · Controller" : "Works with: Keyboard · Controller") + (ok && fit === "slow" ? ` · May be slow on this ${kindWord}` : ok && fit === "no" ? ` · Too much for this ${kindWord}, it will stutter` : ""),
     buttons: [
       { label: kept ? "Keep playing" : "Play", icon: "play", href: ok ? `#/playgame/${id}` : "", off: ok ? "" : "This console doesn't play in a browser. Play it on the TV or phone.", note: B.touchScreen() ? "The buttons show on the screen. A controller works too." : "Arrow keys move. Z and X are the main buttons, Enter is Start. A controller works too." },
-      kept ? { label: "Saves", icon: "list", onClick: () => { const r = $("#tpSaves"); if (r) r.scrollIntoView({ behavior: "smooth", block: "center" }); } } : null,
+      kept ? { label: "Saves", icon: "list", onClick: () => tp.open("tpSaves") } : null,
       { id: "gFav", label: isFav ? "Favourite" : "Add to favourites", icon: isFav ? "check" : "heart", onClick: (e, el) => {
         const l = favs(), i = l.indexOf(id);
         i >= 0 ? l.splice(i, 1) : l.unshift(id);

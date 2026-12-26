@@ -330,7 +330,6 @@
   M.prev = () => { if (pos() > 4 || M.index === 0) seek(0); else load(M.index - 1); };
   M.toggle = () => {
     if (!M.queue.length) return;
-    wakeSound();
     // A song that failed to load starts again from where it was instead of doing nothing
     if (audio.error && M.current()) return reload(M.current(), pos());
     if (audio.paused) audio.play().catch(() => {}); else audio.pause();
@@ -794,19 +793,35 @@
     const d = songLen();
     $(".np-now", np).textContent = B.hms(pos());
     $(".np-len", np).textContent = d ? B.hms(d) : "";
+    drawNpLine(d ? pos() / d : 0);
     drawLyric();
   }
+  // The song as a wave of light, or a plain line when it is turned off in Settings
+  function drawNpLine(at) {
+    const c = $(".np-line", np), off = !!B.webSettings().musicBarsOff;
+    if (!c) return;
+    c.classList.toggle("plain", off);
+    c.style.setProperty("--at", Math.min(1, at));
+    if (!off) B.songWave(c, M.current().Id, at);
+  }
+  // Music's own page while a song plays: its wave at the top right, with the time and what is left
+  function drawTopLine() {
+    const box = $("#mTop .lplay"), s = M.current();
+    if (!box) return;
+    box.hidden = !s;
+    if (!s) return;
+    if (!box.firstChild) box.innerHTML = "<canvas></canvas><p><span></span><span></span></p>";
+    const d = songLen(), [now, left] = $$("p span", box);
+    B.songWave($("canvas", box), s.Id, d ? pos() / d : 0);
+    now.textContent = d ? B.hms(pos()) : ""; left.textContent = d ? B.hms(Math.max(0, d - pos())) + " left" : "";
+  }
 
-  // The towers: the same soft squares as the logo, now inside the progress line (Ben's pick). Played part lit in
-  // the glow colours, violet at the bottom up to aqua at the top, the rest grey. The bar at the bottom of every
-  // page gets the same line, smaller.
-  let ctx, analyser, data;
-  // Browsers pause the sound graph when the tab sleeps; wake it or the music goes silent
-  function wakeSound() { try { if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); } catch (e) {} }
-  audio.addEventListener("play", () => { wakeSound(); startTowers(); });
+  // The bar at the bottom of every page: a line of the soft squares, white for what's played, the rest grey. (Now
+  // playing had them too, until its line became the song's own wave of light: Light Trails part 3, Ben 2026-12-26.)
+  audio.addEventListener("play", () => startTowers());
   // Ben 2026-11-17: moving or resizing the window could hide the page for a moment, which stopped the towers for
   // good. Start them again whenever the page shows, gets focus or changes size (and the half-second check below).
-  const towersBack = () => { if (!document.hidden) { wakeSound(); if (!audio.paused) startTowers(); } };
+  const towersBack = () => { if (!document.hidden && !audio.paused) startTowers(); };
   document.addEventListener("visibilitychange", towersBack);
   window.addEventListener("focus", towersBack);
   window.addEventListener("resize", towersBack);
@@ -828,22 +843,6 @@
   const levels = [];
   let towersOn = false;
   function startTowers() {
-    if (np && np.classList.contains("on") && !B.webSettings().musicBarsOff) {
-      try {
-        if (!ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          ctx = new AC();
-          const node = ctx.createMediaElementSource(audio);
-          analyser = ctx.createAnalyser();
-          analyser.fftSize = 1024;
-          analyser.smoothingTimeConstant = 0.7;
-          node.connect(analyser);
-          analyser.connect(ctx.destination);
-          data = new Uint8Array(analyser.frequencyBinCount);
-        }
-        if (ctx.state === "suspended") ctx.resume();
-      } catch (e) { analyser = null; }
-    }
     if (towersOn) return;
     towersOn = true;
     const N = 32;
@@ -851,32 +850,22 @@
     const frame = () => {
       const npOpen = np && np.classList.contains("on");
       const barOn = bar && !bar.classList.contains("hidden") && !npOpen;
-      if (!M.current() || (!npOpen && !barOn) || document.hidden) { towersOn = false; return; }
+      if (!M.current() || !barOn || document.hidden) { towersOn = false; return; }
       raf = requestAnimationFrame(frame);
-      if (analyser && npOpen) analyser.getByteFrequencyData(data);
       const t = performance.now() / 1000;
       let any = false;
       for (let i = 0; i < N; i++) {
         let target = 0;
         if (!audio.paused) {
-          if (analyser && npOpen) {
-            const nyq = (ctx.sampleRate || 44100) / 2, bins = data.length;
-            const f0 = 40 * Math.pow(16000 / 40, i / N), f1 = 40 * Math.pow(16000 / 40, (i + 1) / N);
-            const b0 = Math.floor(f0 / nyq * bins), b1 = Math.max(b0 + 1, Math.floor(f1 / nyq * bins));
-            let sum = 0; for (let b = b0; b < b1 && b < bins; b++) sum += data[b];
-            target = Math.min(1, (sum / (b1 - b0) / 255) * 1.15);
-          } else {
-            const f = i / N, beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 1.05)), 6);
-            target = Math.max(0, Math.min(1, 0.55 - 0.35 * f + 0.18 * Math.sin(t * (2.1 + f * 3) + i * 1.7) + beat * (0.35 - 0.25 * f)));
-          }
+          const f = i / N, beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 1.05)), 6);
+          target = Math.max(0, Math.min(1, 0.55 - 0.35 * f + 0.18 * Math.sin(t * (2.1 + f * 3) + i * 1.7) + beat * (0.35 - 0.25 * f)));
         }
         levels[i] = levels[i] || 0;
         levels[i] = target > levels[i] ? levels[i] + (target - levels[i]) * 0.6 : Math.max(target, levels[i] - 0.04);
         if (levels[i] > 0.01) any = true;
       }
       const d = songLen(), f = d ? Math.min(1, pos() / d) : 0;
-      if (npOpen) towerLine($(".np-line", np), f, 56);
-      else if (barOn) towerLine($(".mbar-towers", bar), f, Math.max(24, Math.round((bar.clientWidth || 600) / 14)));
+      towerLine($(".mbar-towers", bar), f, Math.max(24, Math.round((bar.clientWidth || 600) / 14)));
       // Paused and settled: draw once more and stop (play starts it again)
       quiet = audio.paused && !any ? quiet + 1 : 0;
       if (quiet > 2) { towersOn = false; cancelAnimationFrame(raf); }
@@ -1456,11 +1445,14 @@
       const name = ($(".nm", a) || {}).textContent || "", line = ($(".cap small", a) || {}).textContent || "";
       // Glowfin new look (part 3): the name, the facts line, then the small aqua tag, like Home and Movies
       $(".info", top).innerHTML = `<h1>${esc(name)}</h1>${line ? `<p>${esc(line)}</p>` : ""}<span class="mtop-kick">${esc(kickOf(a.getAttribute("href") || ""))}</span>`;
+      if (!$(".lplay", top)) top.insertAdjacentHTML("beforeend", '<div class="lline lplay" hidden></div>');
       top.dataset.href = a.getAttribute("href") || "";
       const art = $(".art", top);
       const img = $("img.art", a), spans = $$(".collage span", a);
       const firstBg = spans.length ? (spans[0].style.backgroundImage.match(/url\(["']?([^"')]+)/) || [])[1] : null;
       B.coverGlow(img ? img.src : firstBg || null);
+      B.coverLight(img ? img.src : firstBg || null);
+      drawTopLine();
       art.classList.remove("on");
       if (img) art.innerHTML = `<span class="one" style="background-image:url('${esc(img.src)}')"></span>`;
       else if (spans.length) art.innerHTML = spans.map((x) => x.outerHTML).join("");
@@ -1481,6 +1473,9 @@
     B.onLeave(() => { B.page().removeEventListener("mouseover", pointAt); B.page().removeEventListener("focusin", pointAt); });
     top.onclick = () => { if (B.phoneTop() && top.dataset.href) B.go(top.dataset.href); };
     B.wireCoverGlow();
+    B.lightLeave();
+    const beat = setInterval(drawTopLine, 1000);
+    B.onLeave(() => clearInterval(beat));
     show($("#mrows .mcard"));
     if (!B.phoneTop()) B.lockTop(top, $("#mrows"));
     B.wireOpen(top, $("#mrows"), (a) => { clearTimeout(timer); show(a); }, { kind: openKind, closed: () => { if (B.musicDrawLater) setTimeout(B.musicDrawLater); } });
