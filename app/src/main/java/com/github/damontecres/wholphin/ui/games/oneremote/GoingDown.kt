@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
@@ -101,7 +100,10 @@ private const val HALL_WIDTH = 532f
 private const val TALL_LEFT = 200f
 private const val TALL_WIDTH = 560f
 
-private const val RIDE_MS = 1_700f
+/** From one floor to the next on the picture: the hallway, and what is between two floors */
+private const val SLAB = 100f
+private const val STOREY = HIGH + SLAB
+
 private const val OPEN_MS = 450f
 private const val LUNGE_MS = 260f
 
@@ -110,6 +112,15 @@ private const val ANSWER_MS = 900f
 
 /** Seconds for each frame of the turning */
 private const val TURN = .1f
+
+/** How far off the middle the windows in the doors are */
+private const val WINDOW = .53f
+
+/** Milliseconds for a ride past so many floors. A long way down goes faster. */
+private fun rideTime(floors: Int): Float = min(3_400f, 1_100f + 330f * floors)
+
+/** How much of the way is done: it starts slowly, picks up speed and slows down again */
+private fun eased(part: Float): Float = part * part * (3 - 2 * part)
 
 /** Standing and one foot up, then the other */
 private val Steps = listOf(1, 0, 2, 0)
@@ -226,7 +237,8 @@ private val Halls =
         R.drawable.game_art_lift_hall_blue,
     )
 
-private val Elevator = listOf(R.drawable.game_art_lift_door, R.drawable.game_art_lift_side, R.drawable.game_art_lift_panel)
+private val Elevator =
+    listOf(R.drawable.game_art_lift_door, R.drawable.game_art_lift_slab, R.drawable.game_art_lift_side, R.drawable.game_art_lift_panel)
 
 /** What one stop needs, and nothing else, so an old TV never holds the whole building in memory */
 private fun picturesFor(stop: Stop): Set<Int> =
@@ -239,6 +251,22 @@ private fun picturesFor(stop: Stop): Set<Int> =
             if (walker.monster) add(picture(walker.who, Look.FULL))
         }
     }
+
+/** A floor somebody is about to leave: the hallway, and whoever still looks in through the windows */
+private class Behind(
+    val stop: Stop,
+    val time: Float,
+    val shutAt: Float?,
+) {
+    val pictures: Set<Int> =
+        buildSet {
+            add(Halls[stop.light])
+            stop.walkers.filter { shutAt != null && it.arrives > shutAt }.forEach { walker ->
+                add(picture(walker.who, walker.look(time)))
+                add(picture(walker.who, walker.looks.last().second))
+            }
+        }
+}
 
 private suspend fun load(
     context: Context,
@@ -268,8 +296,11 @@ private suspend fun load(
 private class Scene {
     var doors = 1f
     var shake = 0f
-    var hall = false
     var lunge = 0f
+
+    /** The floor above, and how many floors are behind us. Only while the elevator moves. */
+    var behind: Behind? = null
+    var gone = 0f
 
     /** Milliseconds since the last thing happened */
     var age = 0f
@@ -299,8 +330,12 @@ internal fun GoingDownGame(
     var floor by remember { mutableIntStateOf(RidePlan.TOP + 3) }
     val focus = remember { FocusRequester() }
 
-    LaunchedEffect(game.stop) {
-        val wanted = picturesFor(game.stop)
+    // The floor they ride away from
+    var behind by remember { mutableStateOf(Behind(Stop(RidePlan.TOP + 3, game.stop.light, emptyList()), 0f, null)) }
+
+    // The floor above lets go of its pictures as soon as the doors are open
+    LaunchedEffect(game.stop, phase == Phase.RIDING) {
+        val wanted = if (phase == Phase.RIDING) picturesFor(game.stop) + behind.pictures else picturesFor(game.stop)
         val kept = pictures.filterKeys { it in wanted }
         pictures = kept
         pictures = kept + (wanted - kept.keys).mapNotNull { id -> load(context, id)?.let { id to it } }
@@ -312,7 +347,6 @@ internal fun GoingDownGame(
         LaunchedEffect(menu, phase) { if (!menu && phase != Phase.OVER) focus.tryRequestFocus() }
         LaunchedEffect(Unit) {
             var was = withFrameNanos { it }
-            var from = floor
             while (phase != Phase.OVER) {
                 withFrameNanos { now ->
                     // A slow frame, the menu or another app in between doesn't move anybody
@@ -323,18 +357,20 @@ internal fun GoingDownGame(
                         when (phase) {
                             Phase.RIDING -> {
                                 // The doors stay shut until everybody behind them can be drawn
-                                if (loaded !== game.stop) scene.age = min(scene.age, RIDE_MS - 1f)
-                                val part = min(1f, scene.age / RIDE_MS)
-                                floor = (from + (game.stop.floor - from) * part).roundToInt()
+                                val floors = behind.stop.floor - game.stop.floor
+                                val ride = rideTime(floors)
+                                if (loaded !== game.stop) scene.age = min(scene.age, ride - 1f)
+                                val part = min(1f, scene.age / ride)
+                                scene.behind = behind
+                                scene.gone = floors * eased(part)
+                                floor = (behind.stop.floor - scene.gone).roundToInt()
                                 scene.shake = if (part < 1f) sin(scene.age / 38f) * 1.4f else 0f
-                                scene.doors = if (part < 1f) 1f else 1f - min(1f, (scene.age - RIDE_MS) / OPEN_MS)
-                                scene.hall = false
+                                scene.doors = if (part < 1f) 1f else 1f - min(1f, (scene.age - ride) / OPEN_MS)
                                 scene.lunge = 0f
-                                if (scene.age > RIDE_MS + OPEN_MS) {
-                                    from = game.stop.floor
+                                if (scene.age > ride + OPEN_MS) {
                                     game.open()
                                     scene.age = 0f
-                                    scene.hall = true
+                                    scene.behind = null
                                     phase = Phase.HALL
                                 }
                             }
@@ -352,7 +388,6 @@ internal fun GoingDownGame(
                             Phase.SHUT -> {
                                 val hit = min(1f, scene.age / LUNGE_MS)
                                 val inside = game.monster != null
-                                scene.hall = inside
                                 scene.doors = if (inside) .18f else 1f
                                 scene.lunge = if (inside) hit else 0f
                                 scene.shake = sin(scene.age / 14f) * 5f * (1f - hit)
@@ -373,12 +408,14 @@ internal fun GoingDownGame(
 
                 Phase.SHUT -> {
                     if (scene.age > ANSWER_MS) {
+                        val left = Behind(game.stop, game.time + scene.age / 1_000f, game.shutAt)
                         game.next()
                         scene.age = 0f
                         if (game.step == RideGame.Step.OVER) {
                             if (game.saved > before) prefs.edit { putInt(BEST, game.saved) }
                             phase = Phase.OVER
                         } else {
+                            behind = left
                             phase = Phase.RIDING
                         }
                         version++
@@ -625,14 +662,29 @@ private fun DrawScope.elevator(
     pictures: Map<Int, ImageBitmap>,
 ) {
     val doors = scene.doors
-    if (doors < 1f) {
-        put(pictures[Halls[game.stop.light]], HALL_LEFT, 0f, HALL_WIDTH, HIGH)
-        if (scene.hall) {
-            game.stop.walkers.forEach { if (it.side != 0 && game.time > it.appears - .15f) sideDoor(it.side) }
-            game.stop.walkers
-                .sortedByDescending { it.spot(game.time).depth }
-                .forEach { walker(it, game.time, pictures) }
+    val behind = scene.behind
+    if (behind != null) {
+        val floors = behind.stop.floor - game.stop.floor
+        val first = scene.gone.toInt()
+        for (k in first..min(floors, first + 1)) {
+            val y = (k - scene.gone) * STOREY
+            if (y >= HIGH) continue
+            translate(0f, y) {
+                when {
+                    k == 0 -> storey(behind.stop, behind.time + scene.age / 1_000f, behind.shutAt, pictures)
+                    k == floors || k % 2 == 1 -> hall(game.stop, pictures)
+                    else -> hall(behind.stop, pictures)
+                }
+                // Nobody changed the bulbs here
+                if (k in 1 until floors && (behind.stop.floor + k * 7) % 3 == 0) {
+                    drawRect(Color.Black, Offset(HALL_LEFT, 0f), Size(HALL_WIDTH, HIGH), alpha = .72f)
+                }
+                put(pictures[R.drawable.game_art_lift_slab], HALL_LEFT, HIGH, HALL_WIDTH, SLAB)
+            }
         }
+    } else {
+        val after = if (game.step != RideGame.Step.HALL && game.monster == null) scene.age / 1_000f else 0f
+        storey(game.stop, game.time + after, game.shutAt, pictures)
     }
     if (doors > 0f) {
         val x = HALL_LEFT - HALL_WIDTH / 2 * (1f - doors)
@@ -660,6 +712,54 @@ private fun DrawScope.elevator(
     put(pictures[R.drawable.game_art_lift_panel], 798f, 142f, 112f, 248f)
 }
 
+private fun DrawScope.hall(
+    stop: Stop,
+    pictures: Map<Int, ImageBitmap>,
+) = put(pictures[Halls[stop.light]], HALL_LEFT, 0f, HALL_WIDTH, HIGH)
+
+/** One floor: the hallway and whoever is in it. Whoever came too late stands at the doors and looks in. */
+private fun DrawScope.storey(
+    stop: Stop,
+    time: Float,
+    shutAt: Float?,
+    pictures: Map<Int, ImageBitmap>,
+) {
+    hall(stop, pictures)
+    stop.walkers.forEach { if (it.side != 0 && time > it.appears - .15f) sideDoor(it.side) }
+    val late = stop.walkers.filter { shutAt != null && it.arrives > shutAt }
+    // In front of a window, each at their own
+    val first =
+        if ((
+                late
+                    .firstOrNull()
+                    ?.path
+                    ?.last()
+                    ?.lane ?: 0f
+            ) < 0f
+        ) {
+            -WINDOW
+        } else {
+            WINDOW
+        }
+    stop.walkers
+        .sortedByDescending { it.spot(time).depth }
+        .forEach { walker ->
+            val place = late.indexOf(walker)
+            walker(
+                walker,
+                time,
+                if (place < 0) {
+                    null
+                } else if (place % 2 == 0) {
+                    first
+                } else {
+                    -first
+                },
+                pictures,
+            )
+        }
+}
+
 /** The side door somebody comes out of stands open */
 private fun DrawScope.sideDoor(side: Int) {
     val x = { part: Float -> if (side < 0) HALL_LEFT + 200f * part else HALL_LEFT + HALL_WIDTH - 200f * part }
@@ -679,10 +779,13 @@ private fun DrawScope.sideDoor(side: Int) {
 private fun DrawScope.walker(
     walker: Walker,
     time: Float,
+    /** Where it stands in front of the shut doors, if it came too late */
+    window: Float?,
     pictures: Map<Int, ImageBitmap>,
 ) {
     val gone = time - walker.arrives
-    if (time < walker.appears || gone > .3f || (gone >= 0f && walker.monster)) return
+    val waits = window != null && gone >= 0f
+    if (time < walker.appears || (!waits && (gone > .3f || (gone >= 0f && walker.monster)))) return
     val spot = walker.spot(time)
     val now = walker.looks.indexOfLast { it.first <= time }.coerceAtLeast(0)
     val look = walker.looks[now].second
@@ -699,15 +802,24 @@ private fun DrawScope.walker(
             // Whoever runs takes quicker steps
             else -> Steps[((time - walker.appears) * if (ahead > .12f) 9 else 6).toInt() % Steps.size]
         }
-    val z = 1f / (if (gone > 0f) spot.depth - gone * .6f else spot.depth)
-    val alpha = minOf(1f, (time - walker.appears) * 4f, 1.35f - spot.depth * .16f, if (gone > 0f) 1f - gone / .3f else 1f)
+    val leaves = gone > 0f && !waits
+    val z = 1f / (if (leaves) spot.depth - gone * .6f else spot.depth)
+    val alpha = minOf(1f, (time - walker.appears) * 4f, 1.35f - spot.depth * .16f, if (leaves) 1f - gone / .3f else 1f)
+    val lane = if (waits) spot.lane + (window - spot.lane) * min(1f, gone / .3f) else spot.lane
+    // Turning shakes it, and what stands outside bangs on the glass
+    val shakes =
+        when {
+            turned != null && turned < .45f -> sin(time * 70f) * 5f
+            waits && walker.monster -> sin(time * 26f) * 6f * max(0f, sin(time * 5f))
+            else -> 0f
+        }
     withTransform({
-        translate(WIDE / 2 + spot.lane * 250f * z, 220f + 320f * z)
+        translate(WIDE / 2 + lane * 250f * z, 220f + 320f * z)
         scale(z, z, Offset.Zero)
     }) {
         drawOval(Color.Black, Offset(-strip.shadow, -12f), Size(strip.shadow * 2, 24f), alpha = .5f * max(0f, alpha))
-        // A step lifts the body a little, and turning shakes it
-        translate(if (turned != null && turned < .45f) sin(time * 70f) * 5f else 0f, if (step == 1 || step == 2) -7f else 0f) {
+        // A step lifts the body a little
+        translate(shakes, if (step == 1 || step == 2) -7f else 0f) {
             body(pictures[picture(walker.who, look)], strip, step, max(0f, alpha))
         }
     }

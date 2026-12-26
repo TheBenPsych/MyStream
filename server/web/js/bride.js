@@ -4,7 +4,7 @@
 (() => {
   // ======================================================= rules (the app's RideRules.kt: change both)
   const TOP = 50, LIGHTS = ["amber", "red", "green", "blue"], DOOR = 1.74, SHUT = 0.45, PEOPLE = 15, STOPS = 15;
-  const TENANTS = ["super", "nurse", "hood", "old", "welder", "singer"];
+  const PACE = { super: 1, nurse: 0.85, hood: 0.7, old: 1.3, welder: 1.1, singer: 0.95 }, TENANTS = Object.keys(PACE); // how long the hallway takes them
   const between = (a, b) => a + Math.random() * (b - a), dice = (n) => Math.floor(Math.random() * n);
   const shuffled = (list) => { const l = list.slice(); for (let i = l.length - 1; i > 0; i--) { const j = dice(i + 1); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const HUMAN = [[0, "human"]];
@@ -26,7 +26,7 @@
   }
   const hallway = (who, start, at, looks) => {
     const from = between(-0.6, 0.6), to = between(-0.4, 0.4), drift = dice(3) === 0 ? -from : (from + to) / 2;
-    return new Walker(who, [[start, 4, from], [(start + at) / 2, 2.5, drift], [at, 1, to]], looks);
+    return new Walker(who, [[start, 4, from], [start + (at - start) * between(0.35, 0.65), 2.5, drift], [at, 1, to]], looks);
   };
   const sideDoor = (who, at, takes, looks) => {
     const side = dice(2) ? 1 : -1;
@@ -40,13 +40,13 @@
 
   /** Everybody human gets in before anything else does, and a monster shows itself in time to shut the doors */
   const walkers = (people, hard, first) => {
-    const cast = shuffled(TENANTS), walk = 4.6 - 1.4 * hard, think = 1.25 - 0.4 * hard, out = [];
+    const cast = shuffled(TENANTS), walk = 4.6 - 1.4 * hard, think = 1.25 - 0.4 * hard, pace = (who) => walk * PACE[who] * between(0.85, 1.15), out = [];
     let last = 0, chased = false;
     for (let i = 0; i < people; i++) {
       const start = i === 0 ? between(0.2, 0.9) : between(0.1, 0.6), how = first ? 0 : dice(10), next = last + between(0.55, 1.1), who = cast.shift();
       chased = false;
-      if (how === 9 || (how === 8 && i > 0)) out.push(sideDoor(who, Math.max(next, between(1.4, 2.4) + 2), 2));
-      else if (how >= 6) { out.push(hallway(who, start, Math.max(next, start + walk * 0.55))); chased = true; } else out.push(hallway(who, start, Math.max(next, start + walk * between(0.9, 1.1))));
+      if (how === 9 || (how === 8 && i > 0)) out.push(sideDoor(who, Math.max(next, between(1.4, 2.4) + 2), between(1.6, 2.3)));
+      else if (how >= 6) { out.push(hallway(who, start, Math.max(next, start + walk * between(0.45, 0.6)))); chased = true; } else out.push(hallway(who, start, Math.max(next, start + pace(who))));
       last = out[out.length - 1].arrives;
     }
     if (first || (people > 0 && dice(100) >= 68)) return out;
@@ -55,13 +55,13 @@
       const at = lead.arrives + space, from = lead.path[0];
       out.push(chased ? new Walker(who, [[from[0] + 0.45, 4, from[2]], [at, 1, lead.path[lead.path.length - 1][2]]], [[0, "full"]]) : shadow(who, lead, at));
     } else if (how < 3) {
-      const start = between(0.4, 1.2), at = Math.max(last + space + between(0.1, 0.9), start + walk * between(0.85, 1.1));
+      const start = between(0.4, 1.2), at = Math.max(last + space + between(0.1, 0.9), start + pace(who));
       out.push(hallway(who, start, at, turning(at - space, turned)));
     } else if (how < 6) {
       const at = Math.max(last + space, 0.5 + space + between(0.6, 1.8)), run = Math.max(SHUT + 0.65, 1.5 - 0.4 * hard), lane = between(-0.5, 0.5);
       out.push(new Walker(who, [[0.1, 4, lane], [at - run, 3.7, lane], [at, 1, between(-0.3, 0.3)]], [[0, "full"]]));
     } else if (how < 8) out.push(sideDoor(who, Math.max(last, 0.8) + space + between(0, 0.8), space, [[0, turned]]));
-    else out.push(hallway(who, 0.1, Math.max(last + space, walk), [[0, turned]]));
+    else out.push(hallway(who, 0.1, Math.max(last + space, pace(who)), [[0, turned]]));
     return out;
   };
   const plan = (count) => {
@@ -107,37 +107,63 @@
   const frameAt = (look, walked, turned, fast) => (turned !== null && turned < BOX[look][4] * TURN ? 3 + Math.floor(turned / TURN) : STEPS[Math.floor(walked * (fast ? 9 : 6)) % 4]);
   const CALLED = { super: "the super", nurse: "the night nurse", hood: "the kid in 4B", old: "Mrs. Petrak", welder: "the welder", singer: "the singer" };
 
-  /** Draws the elevator on a 960 by 540 picture. show: {doors 0..1, floor, shake, lunge 0..1} */
+  /** From one floor to the next on the picture: the hallway, and what is between two floors */
+  const SLAB = 100, STOREY = 540 + SLAB;
+  /** Milliseconds for a ride past so many floors. A long way down goes faster. */
+  const rideTime = (floors) => Math.min(3400, 1100 + 330 * floors);
+  /** How much of the way is done: it starts slowly, picks up speed and slows down again */
+  const eased = (k) => k * k * (3 - 2 * k);
+
+  /** Draws the elevator on a 960 by 540 picture. show: {doors 0..1, floor, shake, lunge 0..1, after: seconds since the
+      doors shut, ride: {from: the stop above, its time and shutAt, floors, gone: how many floors are behind us}} */
   const paint = (c, game, show) => {
     const put = (n, x, y, w, h) => { const i = picture(n); if (i.complete && i.naturalWidth) c.drawImage(i, x, y, w, h); };
     const strip = (n, look, frame) => { const i = picture(n), b = BOX[look], all = 3 + b[4]; if (i.complete && i.naturalWidth) { const w = i.naturalWidth / all; c.drawImage(i, w * frame, 0, w, i.naturalHeight, b[0], b[1], b[2], b[3]); } };
-    const { stop, time } = game, D = Math.max(0, Math.min(1, show.doors));
-    c.save();
-    c.translate(0, show.shake || 0);
-    if (D < 1) {
+    const D = Math.max(0, Math.min(1, show.doors));
+    /** One floor: the hallway and whoever is in it. Whoever came too late stands at the doors and looks in. */
+    const storey = (stop, time, shutAt, hall) => {
       put(`hall_${stop.light}`, 214, 0, 532, 540);
-      const hall = show.hall;
+      if (!hall) return;
       stop.walkers.forEach((w) => {
-        if (!w.side || !hall || time < w.appears - 0.15) return;
+        if (!w.side || time < w.appears - 0.15) return;
         const X = (k) => (w.side < 0 ? 214 + 200 * k : 746 - 200 * k), Y = (k, f) => 540 - 240 * k + (412 * k - 540) * f;
         c.fillStyle = "#050505"; c.beginPath(); c.moveTo(X(0.5), Y(0.5, 0)); c.lineTo(X(0.5), Y(0.5, 0.74)); c.lineTo(X(0.63), Y(0.63, 0.74)); c.lineTo(X(0.63), Y(0.63, 0)); c.fill();
       });
-      if (hall) stop.walkers.map((w) => [w, w.spot(time)]).sort((a, b) => b[1][0] - a[1][0]).forEach(([w, [depth, lane]]) => {
-        const gone = time - w.arrives;
-        if (time < w.appears || gone > 0.3 || (gone >= 0 && w.monster)) return;
-        const now = w.looks.reduce((a, l, i) => (l[0] <= time ? i : a), 0), look = w.looks[now][1], turned = now ? time - w.looks[now][0] : null, near = gone > 0 ? depth - gone * 0.6 : depth, z = 1 / near;
+      const late = stop.walkers.filter((w) => shutAt !== null && w.arrives > shutAt);
+      stop.walkers.map((w) => [w, w.spot(time)]).sort((a, b) => b[1][0] - a[1][0]).forEach(([w, [depth, off]]) => {
+        const gone = time - w.arrives, out = late.indexOf(w), waits = out >= 0 && gone >= 0;
+        if (time < w.appears || (!waits && (gone > 0.3 || (gone >= 0 && w.monster)))) return;
+        const now = w.looks.reduce((a, l, i) => (l[0] <= time ? i : a), 0), look = w.looks[now][1], turned = now ? time - w.looks[now][0] : null, near = gone > 0 && !waits ? depth - gone * 0.6 : depth, z = 1 / near;
+        // In front of a window, each at their own
+        const lane = waits ? off + ((out % 2 ? -1 : 1) * (late[0].spot(99)[1] < 0 ? -0.53 : 0.53) - off) * Math.min(1, gone / 0.3) : off;
         // Whoever runs takes quicker steps
-        const next = w.spot(time + 0.1), fast = depth - next[0] > 0.12, still = depth === next[0], frame = still && turned === null ? 0 : frameAt(look, time - w.appears, turned, fast);
+        const next = w.spot(time + 0.1), fast = depth - next[0] > 0.12, still = depth === next[0], frame = still && (turned === null || turned >= BOX[look][4] * TURN) ? 0 : frameAt(look, time - w.appears, turned, fast);
         c.save();
-        c.globalAlpha = Math.min(1, (time - w.appears) * 4, 1.35 - depth * 0.16, gone > 0 ? 1 - gone / 0.3 : 1);
+        c.globalAlpha = Math.max(0, Math.min(1, (time - w.appears) * 4, 1.35 - depth * 0.16, gone > 0 && !waits ? 1 - gone / 0.3 : 1));
         c.translate(480 + lane * 250 * z, 220 + 320 * z);
         c.fillStyle = "rgba(0,0,0,.5)"; c.beginPath(); c.ellipse(0, 0, (look === "full" ? 120 : 70) * z, 12 * z, 0, 0, 7); c.fill();
-        // A step lifts the body a little, and turning shakes it
-        c.translate(turned !== null && turned < 0.45 ? Math.sin(time * 70) * 5 * z : 0, frame === 1 || frame === 2 ? -7 * z : 0); c.scale(z, z);
+        // A step lifts the body a little, turning shakes it, and what stands outside bangs on the glass
+        const shakes = turned !== null && turned < 0.45 ? Math.sin(time * 70) * 5 * z : waits && w.monster ? Math.sin(time * 26) * 6 * Math.max(0, Math.sin(time * 5)) : 0;
+        c.translate(shakes, frame === 1 || frame === 2 ? -7 * z : 0); c.scale(z, z);
         strip(`${w.who}_${look}`, look, frame);
         c.restore();
       });
-    }
+    };
+    c.save();
+    c.translate(0, show.shake || 0);
+    if (show.ride) {
+      const r = show.ride;
+      for (let k = Math.floor(r.gone); k <= Math.min(r.floors, Math.floor(r.gone) + 1); k++) {
+        const y = (k - r.gone) * STOREY, dark = k > 0 && k < r.floors && (r.from.floor + k * 7) % 3 === 0;
+        if (y >= 540) continue;
+        c.save(); c.translate(0, y);
+        if (k === 0) storey(r.from, r.time, r.shutAt, true); else storey(k === r.floors || k % 2 || !picture(`hall_${r.from.light}`).naturalWidth ? game.stop : r.from, 0, null, false);
+        // Nobody changed the bulbs here
+        if (dark) { c.fillStyle = "rgba(0,0,0,.72)"; c.fillRect(214, 0, 532, 540); }
+        put("slab", 214, 540, 532, SLAB);
+        c.restore();
+      }
+    } else storey(game.stop, game.time + (show.after || 0), game.shutAt, show.hall);
     if (D > 0) {
       put("door", 214 - 266 * (1 - D), 0, 266, 540);
       c.save(); c.translate(960, 0); c.scale(-1, 1); put("door", 214 - 266 * (1 - D), 0, 266, 540); c.restore();
@@ -179,7 +205,7 @@
     stage.innerHTML = `<div class="rd" role="button" tabindex="0" aria-label="Shut the doors"><div class="rd-top"><div class="rd-who"></div><div class="rd-score"></div></div><div class="rd-box"><canvas></canvas><div class="rd-say"></div></div></div>`;
     talk.ctx.setMenu(talk.menu);
     const $ = (q) => stage.querySelector(q), root = $(".rd"), canvas = $("canvas"), c = canvas.getContext("2d");
-    let phase = "ride", since = 0, from = TOP + 3, loaded = false, shownFloor = "", tall = null;
+    let phase = "ride", since = 0, above = { stop: { floor: TOP + 3, light: game.stop.light, walkers: [] }, time: 0, shutAt: null }, loaded = false, shownFloor = "", tall = null;
     const size = () => {
       const p = matchMedia("(orientation:portrait)").matches, q = Math.min(2, window.devicePixelRatio || 1), w = $(".rd-box").clientWidth || 960, high = Math.max(240, innerHeight - root.getBoundingClientRect().top);
       root.style.setProperty("--rdh", `${high}px`);
@@ -200,12 +226,12 @@
       } else if (phase === "hall" && game.number === 0) say.innerHTML = `<p><small style="margin:0">${B.touchScreen() ? "Tap" : "Press OK, Space or click"} to shut the doors, but let people in first</small></p>`;
       else say.innerHTML = "";
     };
-    const go = (next) => { phase = next; since = performance.now(); words(); if (next === "ride") { root.focus({ preventScroll: true }); loaded = false; ready([`hall_${game.stop.light}`, "door", "side", "panel", ...game.stop.walkers.flatMap((w) => [...w.looks.map((l) => `${w.who}_${l[1]}`), ...(w.monster ? [`${w.who}_full`] : [])])]).then(() => { loaded = true; }); } };
+    const go = (next) => { phase = next; since = performance.now(); words(); if (next === "ride") { root.focus({ preventScroll: true }); loaded = false; ready([`hall_${game.stop.light}`, "slab", "door", "side", "panel", ...game.stop.walkers.flatMap((w) => [...w.looks.map((l) => `${w.who}_${l[1]}`), ...(w.monster ? [`${w.who}_full`] : [])])]).then(() => { loaded = true; }); } };
     const act = () => {
       if (talk.busy()) return;
       if (phase === "hall") game.press();
       else if (phase === "shut" && performance.now() - since > 900) {
-        from = game.stop.floor; game.next();
+        above = { stop: game.stop, time: game.time + (performance.now() - since) / 1000, shutAt: game.shutAt }; game.next();
         if (game.step === "over") { phase = "over"; talk.theEnd(...ending(game)); } else go("ride");
       }
     };
@@ -218,7 +244,7 @@
     document.addEventListener("keydown", onKey, true);
     if (B.onLeave) B.onLeave(() => document.removeEventListener("keydown", onKey, true));
     let was = performance.now();
-    const RIDE = 1700, OPEN = 450;
+    const OPEN = 450;
     const frame = (now) => {
       if (!alive() || !stage.contains(root)) return;
       // A tab that was away, or the menu, doesn't move anybody
@@ -227,13 +253,14 @@
       let show = { doors: 1, floor: game.stop.floor };
       const age = now - since;
       if (phase === "ride") {
+        const floors = above.stop.floor - game.stop.floor, RIDE = rideTime(floors);
         if (age > RIDE && !loaded) since = now - RIDE;
-        const part = Math.min(1, age / RIDE);
-        show = { doors: age < RIDE ? 1 : 1 - (age - RIDE) / OPEN, floor: Math.round(from + (game.stop.floor - from) * part), shake: part < 1 ? Math.sin(now / 38) * 1.4 : 0 };
+        const part = Math.min(1, age / RIDE), gone = floors * eased(part);
+        show = { doors: age < RIDE ? 1 : 1 - (age - RIDE) / OPEN, floor: Math.round(above.stop.floor - gone), shake: part < 1 ? Math.sin(now / 38) * 1.4 : 0, ride: { from: above.stop, time: above.time + age / 1000, shutAt: above.shutAt, floors, gone } };
         if (age > RIDE + OPEN) { game.open(); go("hall"); }
       }
       if (phase === "hall") show = { doors: game.doors, floor: game.stop.floor, hall: true };
-      if (phase === "shut" || phase === "over") show = { doors: game.monster ? 0.18 : 1, floor: game.stop.floor, hall: !!game.monster, lunge: game.monster ? Math.min(1, age / 260) : 0, age, shake: age < 260 ? Math.sin(age / 14) * 5 * (1 - age / 260) : 0 };
+      if (phase === "shut" || phase === "over") show = { doors: game.monster ? 0.18 : 1, floor: game.stop.floor, hall: true, after: game.monster ? 0 : age / 1000, lunge: game.monster ? Math.min(1, age / 260) : 0, age, shake: age < 260 ? Math.sin(age / 14) * 5 * (1 - age / 260) : 0 };
       size();
       const k = canvas.width / (tall ? 560 : 960);
       c.setTransform(k, 0, 0, k, tall ? -200 * k : 0, 0);

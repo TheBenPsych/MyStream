@@ -217,6 +217,7 @@ img/games/art_lift_singer_face.webp
 img/games/art_lift_singer_full.webp
 img/games/art_lift_singer_human.webp
 img/games/art_lift_singer_part.webp
+img/games/art_lift_slab.webp
 img/games/art_lift_super_face.webp
 img/games/art_lift_super_full.webp
 img/games/art_lift_super_human.webp

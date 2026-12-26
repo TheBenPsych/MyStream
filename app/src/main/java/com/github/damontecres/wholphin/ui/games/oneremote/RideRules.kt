@@ -15,7 +15,17 @@ import kotlin.random.Random
 internal enum class Look { HUMAN, FACE, PART, FULL }
 
 /** The tenants, in the order of the pictures */
-internal enum class Tenant { SUPER, NURSE, HOOD, OLD, WELDER, SINGER }
+internal enum class Tenant(
+    /** How long the hallway takes them, next to everybody else */
+    val pace: Float,
+) {
+    SUPER(1f),
+    NURSE(.85f),
+    HOOD(.7f),
+    OLD(1.3f),
+    WELDER(1.1f),
+    SINGER(.95f),
+}
 
 /** At [time] seconds somebody is this far away (4 = the end of the hallway, 1 = the doors) and this far off the middle */
 internal data class Spot(
@@ -99,6 +109,8 @@ internal class RidePlan(
         val cast = Tenant.entries.shuffled(random).toMutableList()
         val walk = 4.6f - 1.4f * hard
         val think = 1.25f - .4f * hard
+        // Everybody walks at their own speed (Ben: "the speed should vary")
+        val pace = { who: Tenant -> walk * who.pace * between(.85f, 1.15f) }
         val gap = { SHUT + think + between(0f, .3f) }
         val out = mutableListOf<Walker>()
         var last = 0f
@@ -108,14 +120,15 @@ internal class RidePlan(
             val how = if (first) 0 else random.nextInt(10)
             chased = false
             val next = last + between(.55f, 1.1f)
+            val who = cast.removeAt(0)
             out +=
                 when {
                     // Somebody opens a side door when it already looks as if nobody comes
-                    how == 9 || (how == 8 && i > 0) -> sideDoor(cast.removeAt(0), maxOf(next, between(1.4f, 2.4f) + 2f), 2f)
+                    how == 9 || (how == 8 && i > 0) -> sideDoor(who, maxOf(next, between(1.4f, 2.4f) + 2f), between(1.6f, 2.3f))
 
-                    how >= 6 -> hallway(cast.removeAt(0), start, maxOf(next, start + walk * .55f)).also { chased = true }
+                    how >= 6 -> hallway(who, start, maxOf(next, start + walk * between(.45f, .6f))).also { chased = true }
 
-                    else -> hallway(cast.removeAt(0), start, maxOf(next, start + walk * between(.9f, 1.1f)))
+                    else -> hallway(who, start, maxOf(next, start + pace(who)))
                 }
             last = out.last().arrives
         }
@@ -154,7 +167,7 @@ internal class RidePlan(
                 // Looks like the next person, and then it doesn't
                 how < 3 -> {
                     val start = between(.4f, 1.2f)
-                    val at = maxOf(last + space + between(.1f, .9f), start + walk * between(.85f, 1.1f))
+                    val at = maxOf(last + space + between(.1f, .9f), start + pace(who))
                     hallway(who, start, at, turning(at - space, turned))
                 }
 
@@ -179,13 +192,13 @@ internal class RidePlan(
 
                 // Turned long ago, slow, and it never stops
                 else -> {
-                    hallway(who, .1f, maxOf(last + space, walk), listOf(0f to turned))
+                    hallway(who, .1f, maxOf(last + space, pace(who)), listOf(0f to turned))
                 }
             }
         return out
     }
 
-    /** Down the hallway, seldom straight down the middle (Ben: "they can vary") */
+    /** Down the hallway, seldom straight down the middle (Ben: "they can vary"). Some dawdle and then hurry, some slow down. */
     private fun hallway(
         who: Tenant,
         start: Float,
@@ -198,7 +211,7 @@ internal class RidePlan(
         return Walker(
             who,
             looks.any { it.second != Look.HUMAN },
-            listOf(Spot(start, 4f, from), Spot((start + at) / 2, 2.5f, drift), Spot(at, 1f, to)),
+            listOf(Spot(start, 4f, from), Spot(start + (at - start) * between(.35f, .65f), 2.5f, drift), Spot(at, 1f, to)),
             looks,
         )
     }

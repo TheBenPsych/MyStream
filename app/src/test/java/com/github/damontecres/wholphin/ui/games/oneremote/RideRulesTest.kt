@@ -62,6 +62,18 @@ class RideRulesTest {
         }
     }
 
+    @Test
+    fun `everybody walks at their own speed`() {
+        val times =
+            rides
+                .flatMap { it.stops }
+                .flatMap { it.walkers }
+                .filter { !it.monster && it.side == 0 }
+                .groupBy({ it.who }, { it.arrives - it.appears })
+        assertTrue(times.getValue(Tenant.OLD).average() > times.getValue(Tenant.HOOD).average() * 1.2)
+        times.values.forEach { assertTrue("${it.min()} to ${it.max()}", it.max() > it.min() * 1.8f) }
+    }
+
     /** Plays a whole ride. [press] says from when somebody with good eyes and slow hands presses OK. */
     private fun ride(
         ride: RideGame,
