@@ -1996,7 +1996,7 @@ B.PAGE_TABS = {
   live: [["Guide", "#/live"], ["Favourites", "#/live?v=fav"], ["Recently watched", "#/live?v=recent"]],
   // Glowfin Games (G1); My List = the console games with a heart. Consoles keeps a tab of its own (Ben 2026-12-22:
   // inside All it looked like the games were gone)
-  games: [["For you", "#/games"], ["Ember Road", "#/games?p=ember", true], ["Movie games", "#/games?p=movie", true], ["Consoles", "#/games?p=consoles"], ["Party", "#/games?p=party", true], ["Table", "#/games?p=table", true], ["Scores", "#/games?p=scores", true], ["My List", "#/games?p=mine"]],
+  games: [["For you", "#/games"], ["Movie games", "#/games?p=movie", true], ["Consoles", "#/games?p=consoles"], ["Party", "#/games?p=party", true], ["Table", "#/games?p=table", true], ["Scores", "#/games?p=scores", true], ["My List", "#/games?p=mine"]],
 };
 // Which page's tabs a link belongs to, and which place is on
 B.tabsFor = (hash) => {

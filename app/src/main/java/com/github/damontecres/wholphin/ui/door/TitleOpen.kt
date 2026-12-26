@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -31,10 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -253,72 +248,6 @@ private fun FollowPage(model: TitleOpenViewModel) {
     LifecycleStartEffect(model) {
         model.back()
         onStopOrDispose { model.away() }
-    }
-}
-
-/** TV: the buttons of something opened in place: the first one with its word, the rest as icons with their word under them */
-@Composable
-internal fun OpenButtonRow(
-    buttons: List<TitleButton>,
-    playFocus: FocusRequester,
-    side: Dp,
-    modifier: Modifier = Modifier,
-) {
-    val offTap = rememberOffTap()
-    var lit by remember { mutableStateOf<Int?>(null) }
-    Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier =
-            modifier
-                .padding(start = side)
-                .height(DOCK_BUTTONS)
-                .focusRestorer(playFocus),
-    ) {
-        buttons.forEachIndexed { index, button ->
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = if (index > 0) Modifier.widthIn(min = 48.dp) else Modifier,
-            ) {
-                CalmTitleButton(
-                    button = button,
-                    primary = index == 0,
-                    big = false,
-                    lit = lit == 0 && index == 0,
-                    noteInside = index == 0,
-                    showProgress = index == 0,
-                    wordUnder = index > 0,
-                    onOffTap = offTap,
-                    onFocus = {
-                        if (it) {
-                            lit = index
-                        } else if (lit == index) {
-                            lit = null
-                        }
-                    },
-                    modifier =
-                        Modifier
-                            // Up stops here: Back is what closes a title, and the tabs are behind it
-                            .focusProperties { up = FocusRequester.Cancel }
-                            .then(if (index == 0) Modifier.focusRequester(playFocus) else Modifier),
-                )
-                if (index > 0) {
-                    Text(
-                        text = button.label,
-                        color = if (lit == index) BenflixColors.Text else BenflixColors.Soft,
-                        fontSize = BenflixType.tag,
-                        lineHeight = BenflixType.tag * 1.2f,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            Modifier
-                                .padding(top = 2.dp)
-                                .widthIn(max = 104.dp)
-                                .alpha(if (button.off != null) .42f else 1f),
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -645,9 +574,6 @@ internal fun CloseButton(
         }
     }
 }
-
-/** TV: the button line with the small words under it */
-private val DOCK_BUTTONS = 60.dp
 
 /** An episode picture in an opened title */
 private val PANEL_EPISODE = 168.dp

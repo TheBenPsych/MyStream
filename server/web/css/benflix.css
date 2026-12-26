@@ -1745,12 +1745,11 @@ body.nav-on:has(.brail.always) .np, body.nav-on:has(.brail.always) .lb, body.nav
 .rl-i.lit { color: var(--lc, var(--c)); }
 
 /* ---------- Benflix's own games in the browser (js/bgames.js, bpuzzles.js) ---------- */
-.bg-top3 { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--ink2); }
-.bg-top3 b { color: var(--ink); margin-right: 4px; }
 .bg-steps { margin: 12px 0 4px; padding-left: 22px; color: var(--ink2); line-height: 1.6; max-width: 760px; }
 .bg-anime { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
-.bg-ember { display: flex; flex-direction: column; gap: 4px; padding: 18px 22px; border-radius: var(--r); background: linear-gradient(100deg, #B45309, #1C1917 70%); color: #fff; max-width: 760px; }
-.bg-ember b { font-size: 20px; } .bg-ember span { opacity: .85; font-size: 14px; }
+.bg-ember { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 172px; padding: 18px 134px 18px 24px; border-radius: var(--r-c); overflow: hidden; background: linear-gradient(90deg, #17121F, #3A1D2C 55%, #8A3A1E); color: var(--ink); }
+.bg-ember small { color: var(--aqua); font-size: var(--fs-2); font-weight: 500; } .bg-ember b { font-size: var(--fs-6); font-weight: 600; line-height: 1.15; } .bg-ember span { max-width: 46ch; font-size: var(--fs-3); opacity: .86; }
+.bg-ember img { position: absolute; right: 0; top: 0; width: 116px; height: 100%; object-fit: cover; }
 .bg-ember:hover, .bg-ember:focus-visible { box-shadow: 0 0 0 3px #fff; outline: none; }
 .bgplay { position: fixed; inset: 0; z-index: 90; background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--g1) 30%, #0B0C10), #0B0C10 70%); display: flex; flex-direction: column; }
 .bgbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; flex: none; }
@@ -2541,7 +2540,6 @@ html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px)
 .gtop .t { font-family: "Glowfin Lexend", sans-serif; font-weight: 700; }
 .gw-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .gw-chip { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: var(--r-pill); background: var(--pg3); border: 1px solid var(--edge); color: var(--ink); font-size: var(--fs-2); font-weight: 600; }
-.bg-top3 { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: var(--ink2); font-size: 14px; font-weight: 700; }
 .gscores { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 4px var(--gutter) 10px; }
 .gscore { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--r); background: var(--pg3); color: var(--ink); text-decoration: none; }
 .gscore:hover, .gscore:focus-visible { box-shadow: var(--glowring); outline: 0; }
@@ -5195,6 +5193,36 @@ html.calm:not(.kids):not(.th-glass) .ptabs a.on:focus-visible { color: #000; }
   .ghome .door-top .info { gap: calc(var(--u) * 5); }
   html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .ov { max-width: min(560px, calc(var(--u) * 340)); font-size: clamp(14px, calc(var(--u) * 13), 20px); line-height: 1.4; -webkit-line-clamp: 3; }
 }
+/* Music, Books and Games (part 3, Ben 2026-12-26): a short top with words on the left and one line of light on the right */
+.lline { display: none; }
+.np-line.plain { height: 4px; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--ink) calc(var(--at) * 100%), rgba(255,255,255,.22) 0); }
+@media (min-width: 761px) {
+  html.calm:not(.kids):not(.touch) :is(.mtop, .gtop) .art { display: none; }
+  html.calm:not(.kids):not(.touch) .mhome .mtop.optop { height: 150px; }
+  html.calm:not(.kids):not(.touch) .bkhome .mtop.bktop { height: 212px; }
+  html.calm:not(.kids):not(.touch) .gtop { height: 226px !important; min-height: 0; }
+  html.calm:not(.kids):not(.touch) .gtop .info { gap: 6px; } .gtop #gInfo .t { order: -1; margin: 0; } .gtop #gInfo .kick { margin: 0; font-weight: 500; }
+  html.calm:not(.kids):not(.touch) :is(.mhome, .bkhome) .mtop .info { max-width: calc(100% - 400px); }
+  html.calm:not(.kids):not(.touch) .gtop .info { position: static; max-width: calc(100% - 400px); }
+  html.calm:not(.kids):not(.touch) .lline:not([hidden]) { position: absolute; right: var(--gutter); top: calc(var(--bar) + 14px); width: 340px; display: flex; flex-direction: column; gap: 10px; color: var(--ink2); font-size: var(--fs-2); text-shadow: none; max-width: none; }
+  html.calm:not(.kids):not(.touch) .mtop .lline:not([hidden]) { top: 14px; right: 0; }
+  html.calm:not(.kids):not(.touch) .bktop .info { position: static; } html.calm:not(.kids):not(.touch) .bktop:has(.lread) .mtop-kick { display: none; }
+  html.calm:not(.kids):not(.touch) .gtop .gw-chips, html:not(.kids):not(.touch) .tp-calm .tp-pane > .tp-h:first-child { display: none; }
+  .lplay canvas { width: 100%; height: 48px; } .lplay p { display: flex; justify-content: space-between; margin: 0; }
+  .lread, .lscore { position: relative; display: block; height: 14px; }
+  .lread { background: linear-gradient(90deg, var(--hl4, #9D5EE6), var(--hl0, #4FE3E0) calc(var(--at) * 100%), rgba(255,255,255,.2) 0) center / 100% 3px no-repeat; }
+  .lread b, .lscore b { position: absolute; top: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; left: calc(7px + var(--at) * (100% - 14px)); }
+  .lbest { padding-bottom: 40px; } .lscore { background: linear-gradient(90deg, var(--hl4, #9D5EE6), var(--hl0, #4FE3E0)) 0 center / calc(100% - 40px) 3px no-repeat; }
+  .lscore b { left: calc(40px + var(--at) * (100% - 80px)); }
+  .lscore :is(em, small) { position: absolute; left: 50%; translate: -50%; top: 20px; font-style: normal; font-weight: 500; font-size: var(--fs-2); color: var(--ink); white-space: nowrap; }
+  .lscore small { top: 40px; color: var(--ink3); font-weight: 400; text-transform: uppercase; }
+  /* A cover on its own page stands on the lines in its own shape */
+  html.calm:not(.kids):not(.touch) .tp-hero:has(.tp-light) .tp-blur { display: none; }
+  html:not(.kids) .tp.tp-calm .tp-hero.covered:has(.tp-cover) .tp-name { align-self: flex-start; }
+  html.calm:not(.kids):not(.touch) .tp-hero:has(.tp-light) .tp-cover { right: calc(var(--u) * 16); top: auto; bottom: calc(100% - var(--u) * 242); transform: none; height: auto; width: auto; max-height: calc(var(--u) * 242 - var(--htop)); max-width: calc(var(--u) * 270); box-shadow: none; border-radius: var(--r-c) var(--r-c) 0 0; }
+  html.calm:not(.kids):not(.touch) .tp-hero:has(.tp-light):has(.tp-cover) .main { padding-right: var(--gutter); }
+  html.calm:not(.kids):not(.touch) .tp-hero:has(.tp-light):has(.tp-cover) .main > :not(.tp-tabs) { max-width: calc(100% - var(--u) * 270); }
+}
 @keyframes lightwipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .hfacts { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
 .hfacts .meta, .hfacts .dt-icons { flex: none; margin: 0; }
@@ -5206,6 +5234,10 @@ html.calm:not(.kids):not(.th-glass) .ptabs a.on:focus-visible { color: #000; }
 }
 html.touch :is(.hlines, .tp-light) { display: none; }
 @media (max-width: 760px) { .hlines, .tp-light { display: none; } }
+/* A playlist, a mix or Liked songs: its cover stands on the same lines (js/music.js) */
+.mhero.lit { position: relative; margin-bottom: 34px; }
+.mhero.lit .mhero-art { -webkit-mask-image: none; mask-image: none; }
+.mhero.lit .hlines { position: absolute; right: calc(var(--gutter) * -1); bottom: -14px; width: min(66vw, 1000px); height: 36px; fill: none; stroke-width: 1.05; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%); mask-image: linear-gradient(90deg, transparent, #000 20%); }
 .ghome > #opdock .opin { top: 10px; }
 .hrow:empty { display: none; }
 /* Coming up and Airing this season: the day stands over each cover, on one line in the logo's colours */

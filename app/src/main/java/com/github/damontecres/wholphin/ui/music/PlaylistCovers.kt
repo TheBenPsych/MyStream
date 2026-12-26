@@ -325,6 +325,33 @@ object PlaylistCovers {
         }
 }
 
+/** The colours a drawn cover is made of, its background counting most. Empty when the drawings can't be read. */
+@Composable
+internal fun playlistCoverColors(
+    name: String,
+    liked: Boolean,
+    mix: MusicMix?,
+    playlistId: UUID?,
+): List<Color> {
+    val context = LocalContext.current
+    val art = remember { PlaylistCovers.art(context) } ?: return emptyList()
+    val pick = playlistId?.let { PlaylistCovers.picks[PlaylistCovers.idOf(it)] }
+    return remember(name, liked, mix?.key, pick) {
+        val look = PlaylistCovers.look(art, name, liked, mix, pick)
+        val back = colourOf(look.bg)
+        List(BACK_COUNTS) { back } +
+            HEX
+                .findAll(look.art)
+                .map { colourOf(it.value, back) }
+                .take(MOST_COLOURS)
+                .toList()
+    }
+}
+
+private val HEX = Regex("#[0-9a-fA-F]{6}\\b")
+private const val BACK_COUNTS = 6
+private const val MOST_COLOURS = 24
+
 private fun colourOf(
     hex: String,
     fallback: Color = Color(0xFF17191D),

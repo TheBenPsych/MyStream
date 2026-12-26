@@ -12,18 +12,29 @@ import java.io.File
 class BooksTopNoCoverTest {
     private fun file(path: String) = listOf(File(path), File("../$path")).first { it.isFile }
 
+    /** The one top that Books, Music and Requests share on a TV: words and at most a line, so no page can switch a cover on */
+    @Test
+    fun sharedTvTopDrawsNoCover() {
+        val top = file("app/src/main/java/com/github/damontecres/wholphin/ui/door/DoorTop.kt").readText()
+        val body = top.substringAfter("internal fun CoverDoorTop(", "").substringBefore("\n}\n")
+        assertTrue("CoverDoorTop was not found in DoorTop.kt", body.contains("CoverWords("))
+        val picture = Regex("""\b(\w*Image|\w*Picture|\w*Cover|Canvas)\(""").find(body)?.value
+        assertTrue("The shared top on TV must not draw a cover, found: $picture", picture == null)
+    }
+
     @Test
     fun tvBooksTopHasNoCover() {
         val page = file("app/src/main/java/com/github/damontecres/wholphin/ui/books/BooksDoorPage.kt").readText()
-        assertTrue("The Books top on TV must keep showCover = false", page.contains("showCover = false"))
-        assertTrue("The Books top on TV must not turn its cover on", !page.contains("showCover = true"))
+        assertTrue("The Books top on TV must be the shared top with no cover", page.contains("CoverDoorTop("))
+        assertTrue("The Books top on TV must not turn a cover on", !page.contains("showCover"))
     }
 
     /** Requests > Music, Books and Your asks have the same kind of top, and showed the same second copy until 2026-12-21 */
     @Test
     fun requestsTopsHaveNoCover() {
         val page = file("app/src/main/java/com/github/damontecres/wholphin/ui/discover/RequestCoverRows.kt").readText()
-        assertTrue("The Requests tops on TV must keep showCover = false", page.contains("showCover = false"))
+        assertTrue("The Requests tops on TV must be the shared top with no cover", page.contains("CoverDoorTop("))
+        assertTrue("The Requests tops on TV must not turn a cover on", !page.contains("showCover"))
         val css = file("server/web/css/benflix.css").readText()
         assertTrue(
             "benflix.css must hide the Requests top cover",
