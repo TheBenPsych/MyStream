@@ -84,6 +84,8 @@ fun RequestTitlePage(
      * as (name, air date "2026-05-01" or null). They get their own Ask button.
      */
     openSeasons: List<Pair<String, String?>> = emptyList(),
+    /** Ben 2026-12-26: it's asked for and got a yes, but Seerr's notes don't show anything getting it */
+    maybeStuck: Boolean = false,
 ) {
     val kids by KidsMode.active.collectAsState()
     // Ben 2026-12-12 (bug check B1): cast and crew come as one list, and a person with two jobs (the director who also
@@ -96,17 +98,24 @@ fun RequestTitlePage(
     val wished = tmdbId != null && WishList.key(isMovie, tmdbId) in wishes
     val here = availability == SeerrAvailability.AVAILABLE || availability == SeerrAvailability.PARTIALLY_AVAILABLE
     val blocked = cantFind && !here
+    // Gone from Glowfin again, with no open ask: it can be asked for like any other
+    val canAskNow = availability == SeerrAvailability.UNKNOWN || availability == SeerrAvailability.DELETED
+    val asked = maybeStuck && availability == SeerrAvailability.PROCESSING
+    // Ben only, at home: Tower knows for sure whether it's stuck, and can start it again right from the button
+    val holdUp = if (asked && isAdmin && !kids && tmdbId != null) hiltViewModel<HoldUpViewModel>(key = "hold-up-$isMovie-$tmdbId") else null
+    LaunchedEffect(holdUp) { if (tmdbId != null) holdUp?.load(isMovie, tmdbId) }
+    val why = holdUp?.holdUp?.collectAsState()?.value
     val first =
         when {
             blocked -> {
                 TitleButton("Couldn't find it", BenflixIcon.WARNING, {}, off = "Ben looked, but couldn't find this one yet")
             }
 
-            kids && availability == SeerrAvailability.UNKNOWN -> {
+            kids && canAskNow -> {
                 TitleButton("Ask for it", BenflixIcon.REQUESTS, {}, off = "Ask a grown-up to ask for this one")
             }
 
-            availability == SeerrAvailability.UNKNOWN -> {
+            canAskNow -> {
                 TitleButton(
                     "Ask for it",
                     BenflixIcon.REQUESTS,
@@ -122,6 +131,23 @@ fun RequestTitlePage(
                     {},
                     note = if (isAdmin) "Approve or decline it in Overview" else "Ben has to say yes first",
                 )
+            }
+
+            asked && why?.lookingAgain == true -> {
+                TitleButton("On its way", BenflixIcon.DOWNLOAD, {}, note = "Tower is looking for it again")
+            }
+
+            asked && why?.lost == true -> {
+                TitleButton(
+                    "Try again",
+                    BenflixIcon.REFRESH,
+                    { holdUp?.lookAgain() },
+                    note = "It was asked for, but nothing is looking for it right now",
+                )
+            }
+
+            asked -> {
+                TitleButton("Asked for already", BenflixIcon.CHECK, {}, note = "You can follow it in Requests")
             }
 
             availability == SeerrAvailability.PROCESSING -> {
@@ -143,7 +169,7 @@ fun RequestTitlePage(
     val buttons =
         buildList {
             add(first)
-            if (forPick != null && availability == SeerrAvailability.UNKNOWN && canRequest && !blocked) {
+            if (forPick != null && canAskNow && canRequest && !blocked) {
                 add(
                     TitleButton(
                         "For: ${forPick.forName}",
@@ -161,7 +187,7 @@ fun RequestTitlePage(
                         {
                             wishViewModel.set(isMovie, tmdbId, title, posterPath, !wished)
                             // Not asked for yet: adding it to My List asks for it too
-                            if (!wished && !blocked && canRequest && availability == SeerrAvailability.UNKNOWN) requestOnClick()
+                            if (!wished && !blocked && canRequest && canAskNow) requestOnClick()
                         },
                         note =
                             if (wished) {
@@ -289,9 +315,13 @@ fun RequestTitlePage(
                                         // What happens next: three plain steps, lit up to where the ask is now
                                         val step =
                                             when (availability) {
-                                                SeerrAvailability.UNKNOWN -> 0
+                                                SeerrAvailability.UNKNOWN, SeerrAvailability.DELETED -> 0
+
                                                 SeerrAvailability.PENDING -> 1
-                                                SeerrAvailability.PROCESSING -> 2
+
+                                                // Not when it may be stuck: "Getting it now" wouldn't be true
+                                                SeerrAvailability.PROCESSING -> 2.takeIf { !asked }
+
                                                 else -> null
                                             }
                                         if (step != null && !kids && !blocked && (step > 0 || canRequest)) {

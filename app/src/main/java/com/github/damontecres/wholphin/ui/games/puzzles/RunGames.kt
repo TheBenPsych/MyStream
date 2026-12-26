@@ -1,13 +1,11 @@
 package com.github.damontecres.wholphin.ui.games.puzzles
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,8 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,8 +37,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import com.github.damontecres.wholphin.services.GameLibraryClient
-import com.github.damontecres.wholphin.ui.games.tvPictureHeight
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.Glowfin
@@ -55,13 +49,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
 
 /*
- * Ben's new one-player movie games (picked 2026-11-22; Close-up removed 2026-11-23): Quote it, Who played them?,
- * Which season? and 60-second blitz. The first three share one engine: a round has a clock, answering
+ * Ben's new one-player movie games (picked 2026-11-22; Close-up removed 2026-11-23, Which season? 2026-12-26): Quote it,
+ * Who played them? and 60-second blitz. The first two share one engine: a round has a clock, answering
  * early is worth more (100 to 500), and one wrong answer or running out of time ends the run.
  */
 
@@ -72,12 +65,10 @@ data class RunRound(
     val answer: String,
     /** The question, like "Who played Ellen Ripley?" */
     val ask: String,
-    /** Pictures for the round: a scene, a photo per choice, and so on */
+    /** Pictures for the round: a photo per choice */
     val pictures: List<String> = emptyList(),
     /** Lines of text for the round (Quote it) */
     val lines: List<String> = emptyList(),
-    /** Used when Tower can't take a picture */
-    val fallback: String? = null,
     /** Shown partway through the round (Quote it: who says the line) */
     val hint: String? = null,
 )
@@ -97,8 +88,6 @@ sealed interface RunState {
         /** Time left in the round, 1 = all of it */
         val left: Float = 1f,
         val won: Int? = null,
-        /** The picture failed, use the fallback */
-        val broken: Boolean = false,
     ) : RunState {
         val worth: Int get() = (100 + 400 * left).toInt()
     }
@@ -212,11 +201,6 @@ abstract class RunGameViewModel(
         }
     }
 
-    fun pictureFailed() {
-        val p = _state.value as? RunState.Playing ?: return
-        if (!p.broken) _state.value = p.copy(broken = true)
-    }
-
     private fun over(
         p: RunState.Playing,
         why: String,
@@ -258,27 +242,6 @@ abstract class RunGameViewModel(
                 .map { it.name } + answer.name
         ).distinct().shuffled()
 }
-
-/** Asks Tower once whether it can take pictures and read subtitles (benflix_scenes.py) */
-private suspend fun towerCan(
-    helper: GameLibraryClient,
-    what: String,
-): Boolean =
-    withTimeoutOrNull(4_000) {
-        try {
-            helper.getJson("/api/scenes/ok").let { it.optBoolean("ok") && (what == "ok" || it.optBoolean(what)) }
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (_: Exception) {
-            false
-        }
-    } == true
-
-private fun sceneUrl(
-    helper: GameLibraryClient,
-    t: PuzzleTitle,
-    file: String,
-) = "${helper.address}/api/scenes/${t.id.toString().replace("-", "")}/$file?api_key=${Uri.encode(helper.token)}"
 
 /** Hides the title's name inside a line ("I am ▇▇▇▇") */
 internal fun hideName(
@@ -437,70 +400,6 @@ internal fun cleanRole(role: String?): String? {
     return r
 }
 
-// ---------------- Which season? ----------------
-
-/** "Which season?": a real scene from a show. Which season is it from? */
-@HiltViewModel
-class WhichSeasonViewModel
-    @Inject
-    constructor(
-        pool: PuzzlePool,
-        actions: PuzzleActions,
-        private val helper: GameLibraryClient,
-    ) : RunGameViewModel(pool, actions) {
-        override val boardKey = BOARD_KEY
-        private var shows: List<PuzzleTitle> = emptyList()
-        private var deck = ArrayDeque<PuzzleTitle>()
-
-        init {
-            start()
-        }
-
-        override suspend fun setup(): String? {
-            if (!towerCan(helper, "seasons")) return "Which season? takes pictures on Tower. It arrives with Tower's next hourly update."
-            shows = pool.titles().filter { it.isSeries }
-            if (shows.size < 3) return notEnough("Not enough shows to play.", pool.mode())
-            deck = ArrayDeque(pool.freshFirst(BOARD_KEY, shows) { it.id })
-            return null
-        }
-
-        override suspend fun nextRound(): RunRound? {
-            repeat(8) {
-                if (deck.isEmpty()) deck = ArrayDeque(pool.freshFirst(BOARD_KEY, shows) { it.id })
-                val t = deck.removeFirst()
-                val seasons =
-                    try {
-                        val arr = helper.getJson("/api/scenes/${t.id.toString().replace("-", "")}/seasons").optJSONArray("seasons")
-                        (0 until (arr?.length() ?: 0)).map { arr!!.getInt(it) }
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                if (seasons.size >= 2) {
-                    val k = seasons.random()
-                    // Up to 6 seasons to pick from, around the right one
-                    val at = seasons.indexOf(k)
-                    val from = (at - 2).coerceIn(0, (seasons.size - 6).coerceAtLeast(0))
-                    val pick = seasons.subList(from, minOf(seasons.size, from + 6))
-                    return RunRound(
-                        t,
-                        pick.map { "Season $it" },
-                        "Season $k",
-                        "Which season of ${t.name} is this from?",
-                        listOf(sceneUrl(helper, t, "s$k-${(0..2).random()}.jpg")),
-                    )
-                }
-                pool.saw(BOARD_KEY, t.id)
-            }
-            return null
-        }
-
-        companion object {
-            const val BOARD_KEY = "WHICH_SEASON"
-        }
-    }
-
 // ---------------- the screens ----------------
 
 @Composable
@@ -533,39 +432,6 @@ fun QuoteItScreen(
         }
         // Who says it shows once 40% of the time has gone (or once it's answered)
         if (s.r.hint != null && (s.won != null || s.left < .6f)) HintChips(listOf(s.r.hint))
-    }
-}
-
-@Composable
-fun WhichSeasonScreen(
-    modifier: Modifier = Modifier,
-    viewModel: WhichSeasonViewModel = hiltViewModel(),
-) = RunGameScreen("Which season?", "Taking pictures from your shows…", viewModel, modifier) { s, isTv ->
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier =
-                (if (isTv) Modifier.width(tvPictureHeight(0.42f) * (16f / 9f)) else Modifier.weight(1f))
-                    .timerRing(s.left, corner = 14.dp)
-                    .padding(6.dp)
-                    .aspectRatio(16f / 9f)
-                    .clip(BenflixShapes.Card)
-                    .background(PuzzlePanel),
-        ) {
-            AsyncImage(
-                model =
-                    if (s.broken) {
-                        s.r.title.stills
-                            .firstOrNull()
-                    } else {
-                        s.r.pictures.first()
-                    },
-                onError = { viewModel.pictureFailed() },
-                contentDescription = "A scene",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        if (isTv) PuzzlePoster(s.r.title.poster, s.r.title.name, Modifier.width(tvPictureHeight(0.24f) * (2f / 3f)))
     }
 }
 

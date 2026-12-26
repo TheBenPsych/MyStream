@@ -34,6 +34,7 @@ js/bgames.js
 js/bpuzzles.js
 js/livetv.js
 js/home.js
+js/kids.js
 js/light.js
 js/lobby.js
 js/boardwalk.js
@@ -177,7 +178,6 @@ img/games/actor.webp
 img/games/quote.webp
 img/games/role.webp
 img/games/blitz.webp
-img/games/season.webp
 img/games/caption.webp
 img/games/name_intro.webp
 img/games/closest.webp
@@ -202,6 +202,7 @@ fonts/glowfin_lexend_bold.ttf
 fonts/lexend.LICENSE.txt
 try-list.json
 movie-quotes.json
+js/bturns.js
 js/btable.js
 js/bcards.js
 img/games/table_solitaire.webp

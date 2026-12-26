@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.util
 import android.content.Context
 import com.github.damontecres.wholphin.services.AnimeSubDub
 import com.github.damontecres.wholphin.ui.BenflixIntroState
+import com.github.damontecres.wholphin.ui.components.BenflixNotices
 import com.github.damontecres.wholphin.ui.components.BenflixPopups
 import com.github.damontecres.wholphin.ui.components.LogoChoice
 import com.github.damontecres.wholphin.ui.components.YouTubeTrailer
@@ -40,6 +41,7 @@ object SharedState {
         listOf(
             AnimeSubDub.items,
             BenflixIntroState,
+            BenflixNotices,
             BenflixPopups,
             BoxArt,
             DoorPlaces,

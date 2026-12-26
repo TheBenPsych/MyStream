@@ -17,6 +17,8 @@ import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.DiscoverRating
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.Trailer
+import com.github.damontecres.wholphin.data.model.askAvailability
+import com.github.damontecres.wholphin.data.model.askMayBeStuck
 import com.github.damontecres.wholphin.data.model.canRequestMovies
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.CantFindBlocked
@@ -114,6 +116,7 @@ fun DiscoverMovieDetails(
                     if (inLibrary != null) viewModel.goToLibrary(inLibrary) else viewModel.goTo(movie.mediaInfo, BaseItemKind.MOVIE)
                 },
                 inLibrary = state.libraryId != null,
+                askedAlready = state.askedAlready,
                 moreOnClick = {},
                 onLongClickPerson = { index, person -> },
                 onLongClickSimilar = { index, similar ->
@@ -181,7 +184,10 @@ fun DiscoverMovieDetailsContent(
     modifier: Modifier = Modifier,
     backdropUrl: String? = null,
     inLibrary: Boolean = false,
+    askedAlready: Boolean = false,
 ) {
+    val asked = movie.mediaInfo.askAvailability()
+    val refused = askedAlready && (asked == SeerrAvailability.UNKNOWN || asked == SeerrAvailability.DELETED)
     // Benflix: Ben couldn't find it, so the Ask button becomes a "Couldn't find it" label
     val cantFindKeys by CantFindBlocked.keys.collectAsState()
     val cantFindNow = movie.id?.let { cantFindKey(true, it) }?.let { it in cantFindKeys } == true
@@ -225,7 +231,12 @@ fun DiscoverMovieDetailsContent(
         backdropUrl = backdropUrl,
         // Ben 2026-11-29: on Glowfin per Jellyfin (an anime movie in its show's Specials too) even when Seerr lags
         availability =
-            if (inLibrary) SeerrAvailability.AVAILABLE else SeerrAvailability.from(movie.mediaInfo?.status) ?: SeerrAvailability.UNKNOWN,
+            when {
+                inLibrary -> SeerrAvailability.AVAILABLE
+                refused -> SeerrAvailability.PROCESSING
+                else -> asked
+            },
+        maybeStuck = refused || movie.mediaInfo.askMayBeStuck(),
         isAdmin = isAdmin,
         canRequest = userConfig.canRequestMovies,
         canCancel = canCancel,

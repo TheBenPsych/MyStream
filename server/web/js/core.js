@@ -490,7 +490,7 @@ const seerrPlain = (words, status, method, path) => {
   const raw = /^\w*seerr returned (\d{3})\b/i.exec(words || "");
   const code = raw ? +raw[1] : status;
   if (raw) console.warn(words);
-  if (method === "POST" && /\/request$/.test(path) && code === 409) return "That's asked for already, so there's nothing more to do.";
+  if (method === "POST" && /\/request$/.test(path) && code === 409) return `That's asked for already. You can follow it in ${B.me && B.me.admin ? "Manage" : "Your asks"}.`;
   if (!raw) return "";
   if (code === 403) return "Seerr didn't allow that. The profile may not be allowed to ask, or has used up its asks for now.";
   if (code === 404) return "Seerr doesn't know that one any more.";
@@ -1932,7 +1932,7 @@ B.row = (title, cards, opts) => {
   // Better rows (Ben 2026-12-26): See all stands beside the row's name too, not only after its last cover
   const more = opts.more || opts.seeAll;
   return `<section class="rowx at0" ${opts.id ? `id="${opts.id}"` : ""}>
-    <h3>${esc(title)}${opts.note ? `<small class="rnote">${esc(opts.note)}</small>` : ""}${more ? `<a class="more" href="${more}">See all</a>` : ""}</h3>
+    <h3>${esc(title)}${opts.note ? `<small class="rnote">${esc(opts.note)}</small>` : ""}${(opts.ratings || []).map((r) => `<small class="rage">${esc(r)}</small>`).join("")}${more ? `<a class="more" href="${more}">See all</a>` : ""}</h3>
     <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>
     <div class="strip${opts.days ? " days" : ""}">${cards.join("")}${opts.seeAll ? `<a class="poster see" href="${opts.seeAll}">See all</a>` : ""}</div>
     <button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button>

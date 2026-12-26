@@ -458,12 +458,9 @@
     keyFn = true; draw();
   };
 
-  // ---------- Ben's new games (2026-11-22; Close-up removed 2026-11-23): Quote it, Who played them?, Which season?, 60-second blitz ----------
+  // ---------- Ben's new games (2026-11-22; Close-up removed 2026-11-23, Which season? 2026-12-26): Quote it, Who played them?, 60-second blitz ----------
   // The first four share one engine: answering early is worth more (100 to 500), one wrong answer or
   // running out of time ends the run (the same as the app's RunGames.kt).
-  const sid = (t) => t.id.replace(/-/g, "");
-  const sceneSrc = (t, file) => `api/scenes/${sid(t)}/${file}?api_key=${encodeURIComponent(B.me.token)}`;
-  const can = (what) => B.call("GET", "api/scenes/ok").then((r) => !!(r && r.ok && (what === "ok" || r[what]))).catch(() => false);
   const hideName = (name, text) => [name, name.split(":")[0].trim()].filter((x, i, a) => x.length > 3 && a.indexOf(x) === i).reduce((s, p) => s.replace(new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "▇▇▇▇"), text);
   const cleanRole = (r) => { r = (r || "").replace(/\s*\((voice|uncredited|archive footage)\)/ig, "").trim(); return r.length < 3 || r.length > 40 || /^(him|her|them)sel(f|ves)$|^self$|^narrator$|^additional voices$/i.test(r) ? null : r; };
   /** Runs a game of rounds. make() returns { t, ask, choices, answer, html(q), tick(q, left) } or null. */
@@ -550,28 +547,6 @@
           const first = $(".bg-choice", box); if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
         },
       };
-    });
-  };
-
-  PUZ.SEASON = async (ctx) => {
-    if (!(await can("seasons"))) return notEnough(ctx, "Which season? takes pictures on Tower. It arrives with Tower's next hourly update.");
-    const shows = (await titles()).filter((t) => t.series);
-    if (shows.length < 3) return notEnough(ctx, "Which season? needs at least 3 shows on Tower." + tip());
-    let deck = fresh("SEASON", shows);
-    await runGame(ctx, "Which season?", "SEASON", async () => {
-      for (let i = 0; i < 8; i++) {
-        if (!deck.length) deck = fresh("SEASON", shows);
-        const t = deck.shift();
-        const seasons = ((await B.call("GET", `api/scenes/${sid(t)}/seasons`).catch(() => null)) || {}).seasons || [];
-        if (seasons.length < 2) { saw("SEASON", t.id); continue; }
-        const k = seasons[Math.floor(Math.random() * seasons.length)], at = seasons.indexOf(k);
-        const from = Math.min(Math.max(0, at - 2), Math.max(0, seasons.length - 6));
-        return {
-          t, ask: `Which season of ${t.name} is this from?`, answer: `Season ${k}`, choices: seasons.slice(from, from + 6).map((x) => `Season ${x}`),
-          html: `<div class="bg-ring"><div class="bgq-pic wide"><img src="${sceneSrc(t, `s${k}-${Math.floor(Math.random() * 3)}.jpg`)}" onerror="this.src='${t.stills[0] || t.poster}'" alt=""></div></div>`,
-        };
-      }
-      return null;
     });
   };
 

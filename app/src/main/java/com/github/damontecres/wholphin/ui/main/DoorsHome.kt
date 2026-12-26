@@ -31,10 +31,15 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.services.LibraryKind
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.BenflixIntroState
 import com.github.damontecres.wholphin.ui.IntroPace
+import com.github.damontecres.wholphin.ui.door.DoorRowData
+import com.github.damontecres.wholphin.ui.door.DoorViewModel
+import com.github.damontecres.wholphin.ui.door.KidsRows
 import com.github.damontecres.wholphin.ui.launchIO
+import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.destination
 import com.github.damontecres.wholphin.ui.runIntroTimeline
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
@@ -52,6 +57,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import timber.log.Timber
 import java.time.LocalTime
@@ -70,6 +76,7 @@ class HomeDoorsViewModel
         private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
         private val doorData: com.github.damontecres.wholphin.ui.door.DoorDataService,
         private val localGames: com.github.damontecres.wholphin.games.LocalGames,
+        private val navDrawer: com.github.damontecres.wholphin.services.NavDrawerService,
         val navigationManager: NavigationManager,
     ) : ViewModel() {
         private fun familyKey(kind: FamilyKind) = "${serverRepository.currentUser?.id}-${KidsMode.level}-${kind.name}"
@@ -92,9 +99,21 @@ class HomeDoorsViewModel
                     val picks = doorData.kidsPicks(userId).map { card(it) }
                     // Only if this profile is still the one on screen
                     if (familyKey(kind) != key) return@launchIO
-                    val data = FamilyHomeData(key = key, cards = cards, picks = picks, lines = lines, loaded = true)
-                    familyMemory[key] = data
+                    // (last time's rows stay until the fresh ones are in, a moment later)
+                    val data =
+                        FamilyHomeData(
+                            key = key,
+                            cards = cards,
+                            picks = picks,
+                            lines = lines,
+                            rows = _family.value.rows,
+                            loaded = true,
+                        )
                     _family.value = data
+                    val rows = kidsRows(userId).ifEmpty { data.rows }
+                    if (familyKey(kind) != key) return@launchIO
+                    familyMemory[key] = data.copy(rows = rows)
+                    _family.value = data.copy(rows = rows)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -103,6 +122,44 @@ class HomeDoorsViewModel
                 }
             }
         }
+
+        /** Watch it again, the Top rows, Movie sets, Learn something and one row for each age (Ben 2026-12-26) */
+        private suspend fun kidsRows(userId: java.util.UUID): List<FamilyRowData> =
+            coroutineScope {
+                val libs =
+                    navDrawer.state.value.allLibraries.ifEmpty {
+                        try {
+                            navDrawer.getAllUserLibraries(userId, tvAccess = false)
+                        } catch (ex: CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            Timber.w(ex, "Kids rows: libraries")
+                            emptyList()
+                        }
+                    }
+
+                fun ofKind(kind: LibraryKind) = libs.filter { LibraryKind.from(it.name, it.collectionType) == kind }.map { it.itemId }
+                val anime =
+                    doorData.idsIn(userId, ofKind(LibraryKind.ANIME_SHOWS), BaseItemKind.SERIES) +
+                        doorData.idsIn(userId, ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE)
+                val dislikes = doorData.disliked(userId)
+                val again =
+                    async {
+                        val items = doorData.kidsWatchAgain(userId, null, anime, dislikes)
+                        DoorRowData(DoorViewModel.WATCH_AGAIN, "Watch it again", items).cut()
+                    }
+                val rows = async { doorData.kidsRows(userId, null, anime, dislikes) }
+                (listOf(again.await()) + rows.await())
+                    .filter { it.items.isNotEmpty() }
+                    .map { row ->
+                        FamilyRowData(
+                            title = row.title,
+                            cards = row.items.map { card(it) }.distinctBy { it.id },
+                            ratings = KidsRows.SHOWN_RATINGS[row.key].orEmpty(),
+                            all = if (row.seeAll) Destination.DoorRowGrid(DoorViewModel.HOME, row.key, row.title) else null,
+                        )
+                    }
+            }
 
         private fun card(item: BaseItem): FamilyCard {
             val showId = if (item.type == org.jellyfin.sdk.model.api.BaseItemKind.EPISODE) item.data.seriesId else null
@@ -354,6 +411,7 @@ fun DoorsHomePage(
                 viewModel.navigationManager.navigateTo(door.destination())
             },
             onCard = openCard,
+            onSeeAll = { viewModel.navigationManager.navigateTo(it) },
             modifier = Modifier.graphicsLayer { alpha = bloom.floatValue },
         )
     }

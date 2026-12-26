@@ -289,7 +289,13 @@ fun DoorRowGridPage(
         sorts = sorts,
         onClick = { viewModel.navigationManager.navigateTo(it.destination()) },
         modifier = modifier,
-        noun = if (history || mixed) "title" to "titles" else null,
+        noun =
+            when {
+                destination.key == KidsRows.SETS -> "set" to "sets"
+                history || mixed -> "title" to "titles"
+                else -> null
+            },
+        boxSetLine = destination.key == KidsRows.SETS,
         inTab = inTab,
         // Calm M7 (Ben 2026-12-02): an empty My List says how to add something, in one sentence
         emptyText = if (mine) myListEmpty(rememberIsTv()) else null,
