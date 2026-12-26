@@ -49,7 +49,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.toColorInt
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -64,6 +63,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.benflixFocusBorder
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope

@@ -63,6 +63,7 @@ import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.benflixOuterFocusRing
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.util.Surface
 import java.time.LocalDate
 import java.time.Year
 import java.time.format.DateTimeFormatter
@@ -173,7 +174,7 @@ fun RequestsChip(
     // Glowfin (R1): the chip you're on is filled with the glow, the others sit on the raised colour.
     // The remote gets the glow ring (no grow), like every other Glowfin button.
     val shape = BenflixShapes.Panel
-    androidx.tv.material3.Surface(
+    Surface(
         onClick = onClick,
         shape =
             androidx.tv.material3.ClickableSurfaceDefaults

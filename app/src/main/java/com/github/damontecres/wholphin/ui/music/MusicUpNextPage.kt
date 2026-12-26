@@ -40,6 +40,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.Surface
 import kotlinx.coroutines.delay
 
 /**
@@ -210,7 +211,7 @@ private fun QueueRow(
                 }.graphicsLayer { translationY = dragged }
         }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = dragMod) {
-        androidx.tv.material3.Surface(
+        Surface(
             onClick = onPlay,
             shape =
                 androidx.tv.material3.ClickableSurfaceDefaults
