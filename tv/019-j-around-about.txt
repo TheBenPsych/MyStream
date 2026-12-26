@@ -1,0 +1,35 @@
+  [152,86][507,228] Dracula
+  [152,250][778,290] 1931 · 1h 14m · Ends 12:56 AM · Horror
+  [164,305][208,340] NR
+  [290,302][334,342] 7.2
+  [404,302][444,342] 94
+  [484,305][574,340] 1080p
+  [610,305][706,340] Stereo
+  [152,20][573,55] ‹  Caminandes: Gran Dillama
+  [625,20][845,55] Next: Sahara  ›
+  [232,390][306,430] Play
+  [363,454][457,489] [B&W]
+  [480,454][572,489] Trailer
+  [594,454][748,489] On My List
+  [782,454][850,489] Rate
+  [152,544][372,584] More like this
+* [404,518][559,604] 
+  [432,544][531,584] About
+  [152,624][909,889] British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London together and Dracula, a secret vampire, begins preying on London socialites.
+  [152,915][225,950] More
+  [152,976][261,1011] English
+  [989,624][1106,664] Details
+  [989,674][1169,709] Director
+  [1181,674][1378,691] Tod Browning
+  [989,721][1169,756] Studio
+  [1181,721][1442,756] Universal Pictures
+  [989,766][1181,801] Released
+  [1181,766][1432,801] February 12, 1931
+  [989,811][1169,846] Genres
+  [1181,811][1275,846] Horror
+  [989,856][1181,891] Country
+  [1181,856][1548,891] United States of America
+  [152,1043][389,1080] Cast and crew
+  [1645,49][1774,112] 11:42
+  [1782,73][1824,106] PM
+  [36,1001][84,1049] demo

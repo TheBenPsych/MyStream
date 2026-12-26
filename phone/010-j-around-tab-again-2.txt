@@ -1,0 +1,25 @@
+  [39,159][232,226] Movies
+  [973,168][1022,217] Search
+  [73,283][204,323] For you
+  [277,283][320,323] All
+  [393,283][512,323] My List
+  [39,369][1041,424] Top 10 movies this week
+  [258,444][530,852] King Lear
+  [783,444][1055,852] Night of the Living Dead
+  [39,896][902,951] Recently added
+  [902,865][1041,971] See all
+  [39,971][311,1379] Dracula
+  [340,971][612,1379] Sahara
+  [641,971][913,1379] Caminandes: Llama Drama
+  [942,971][1080,1379] Caminandes: Llamigos
+  [39,1423][1041,1478] Top rated you haven't seen
+  [39,1498][311,1906] King Lear
+  [340,1498][612,1906] The Great St. Louis Bank Robbery
+  [641,1498][913,1906] Jungle Book
+  [942,1498][1080,1906] Caminandes: Llamigos
+  [45,2278][135,2314] Home
+  [215,2278][325,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

@@ -1,0 +1,24 @@
+{
+ "mode": "phone",
+ "steps": [
+  "screen j-start-0: Looking for your server\u2026 | Checking your home Wi-Fi",
+  "screen j-start-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen j-start-2: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | Next",
+  "sign-in screen: Home | What fits tonight | Choose your rows | Keep watching | Pioneer One | S1 \u00b7 E6 \u00b7 23 min left | My List | Dracula | Caminandes: Llama Drama | Caminandes: Llamigos | Caminandes: Gran Dillama | Top 10 this week | King Lear | Pioneer One | Search | Home | Movies | Shows | Anime | Music | More",
+  "signed in",
+  "screen j-after-sign-in: Home | What fits tonight | Choose your rows | Keep watching | Pioneer One | S1 \u00b7 E6 \u00b7 23 min left | My List | Dracula | Caminandes: Llama Drama | Caminandes: Llamigos | Caminandes: Gran Dillama | Top 10 this week | King Lear | Pioneer One | Search | Home | Movies | Shows | Anime | Music | More",
+  "welcome setup: didn't open (this account already did it)",
+  "screen j-around-all: Movies | Search | For you | All | My List | All movies | Collections | Genres | Famous lists | Search | Sort: Newest added \u25be | Genre \u25be | Watched: Everything \u25be | 11 movies \u00b7 6 watched | February 2025 | Dracula | Dracula | 1931 | Sahara | Sahara | 1943 | November 2019 | Caminandes: Llama Drama | Camin",
+  "screen j-around-slid: Movies | Search | For you | All | My List | All movies | Collections | Genres | Famous lists | Search | Sort: Newest added \u25be | Genre \u25be | Watched: Everything \u25be | 11 movies \u00b7 6 watched | The Great Train Robbery | 1903 | October 2018 | The Great St. Louis Bank Robbery | The Great St. Louis Bank Robbery",
+  "screen j-around-tab-again-1: Movies | Search | For you | All | My List | All movies | Collections | Genres | Famous lists | Search | Sort: Newest added \u25be | Genre \u25be | Watched: Everything \u25be | 11 movies \u00b7 6 watched | February 2025 | Dracula | Dracula | 1931 | Sahara | Sahara | 1943 | November 2019 | Caminandes: Llama Drama | Camin",
+  "screen j-around-tab-again-2: Movies | Search | For you | All | My List | Top 10 movies this week | King Lear | Night of the Living Dead | Recently added | See all | Dracula | Sahara | Caminandes: Llama Drama | Caminandes: Llamigos | Top rated you haven't seen | King Lear | The Great St. Louis Bank Robbery | Jungle Book | Camina",
+  "screen j-around-pick-Genre: Movies | Search | For you | All | My List | All movies | Collections | Genres | Famous lists | Adventure | Animation | Comedy | Crime | Drama | Family | Fantasy | History | Horror | Thriller | TV Movie | War | Western | Action | # | A | B | C | D | E | F | G | H | I | J | K | L | M | N | O | P | Q |",
+  "could not find '^Watched'"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": [],
+ "welcome": "not shown"
+}
