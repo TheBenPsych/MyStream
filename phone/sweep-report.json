@@ -1,0 +1,583 @@
+{
+ "mode": "phone",
+ "screens": {
+  "Home": {
+   "buttons": [
+    "Home",
+    "What fits tonight",
+    "Choose your rows",
+    "Dracula",
+    "Jungle Book",
+    "Pioneer One",
+    "King Lear",
+    "Night of the Living Dead",
+    "Search",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Movies": {
+   "buttons": [
+    "Search",
+    "For you",
+    "All",
+    "My List",
+    "Dracula",
+    "Jungle Book",
+    "King Lear",
+    "Night of the Living Dead",
+    "Sahara",
+    "The Great Train Robbery",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Shows": {
+   "buttons": [
+    "Search",
+    "For you",
+    "All",
+    "My List",
+    "Pioneer One",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Live TV": {
+   "buttons": [
+    "Try again",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Games": {
+   "buttons": [
+    "For you",
+    "All",
+    "Consoles",
+    "My List",
+    "Movie grid",
+    "Timeline",
+    "Who's that actor?",
+    "Quote it",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Music": {
+   "buttons": [
+    "Search",
+    "For you",
+    "All",
+    "My List",
+    "Liked songs",
+    "Binaerpilot",
+    "Ask for music",
+    "Thraximundar",
+    "Nemesis",
+    "Promo",
+    "You Can't Stop Da Funk",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Books": {
+   "buttons": [
+    "Open a book from this phone",
+    "Try again",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Search": {
+   "buttons": [
+    "Search",
+    "Talk",
+    "Browse genres and moods",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Profile menu": {
+   "buttons": [
+    "Switch",
+    "Report this page",
+    "My watching",
+    "Downloads",
+    "Sign in a TV",
+    "Settings",
+    "Help and updates",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Settings": {
+   "buttons": [
+    "Back",
+    "Me",
+    "Find a setting",
+    "Subtitle style",
+    "Play the next episode by itself",
+    "Theme",
+    "Quality on mobile data",
+    "Phone notifications",
+    "You",
+    "Watching",
+    "Picture and sound",
+    "Look",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More",
+    "Family",
+    "Phones and TVs",
+    "Help"
+   ]
+  },
+  "Home > Be done by 3:00 PM": {
+   "buttons": [
+    "Home",
+    "What fits tonight",
+    "Choose your rows",
+    "2:30",
+    "3:00",
+    "3:30",
+    "4:00",
+    "4:30",
+    "5:00",
+    "Sahara",
+    "The Great St. Louis Bank Robbery",
+    "King Lear",
+    "The Boy in the Plastic Bubble",
+    "Search",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Home > On": {
+   "buttons": [
+    "Home",
+    "What fits tonight",
+    "Choose your rows",
+    "Keep watching",
+    "Arrived today",
+    "Coming up",
+    "Holiday row (Christmas and more)",
+    "My List",
+    "Top 10 this week",
+    "Because you watched\u2026",
+    "Recently added",
+    "Just released",
+    "Trending, not on Glowfin",
+    "Anime airing this season",
+    "Watch it again",
+    "Up",
+    "Down",
+    "Search",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Home > 1931 \u00b7 1h 14m": "could not open",
+  "Home > 1942 \u00b7 1h 44m": {
+   "buttons": [
+    "Home",
+    "What fits tonight",
+    "Choose your rows",
+    "Pioneer One",
+    "Jungle Book",
+    "Night of the Living Dead",
+    "King Lear",
+    "Play",
+    "Trailer",
+    "On My List",
+    "Loved",
+    "Full page",
+    "Search",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Home > 2010": {
+   "buttons": [
+    "Home",
+    "What fits tonight",
+    "Choose your rows",
+    "Pioneer One",
+    "Jungle Book",
+    "Night of the Living Dead",
+    "King Lear",
+    "Play S1 \u00b7 E2",
+    "Search",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More",
+    "Trailer",
+    "On My List",
+    "Loved",
+    "Full page",
+    "Earthfall",
+    "The Man From Mars"
+   ]
+  },
+  "Home > 1953 \u00b7 1h 22m": {
+   "buttons": [
+    "Home",
+    "What fits tonight",
+    "Choose your rows",
+    "King Lear",
+    "Pioneer One",
+    "Resume",
+    "Trailer",
+    "On My List",
+    "Loved",
+    "Full page",
+    "Search",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More",
+    "Jungle Book",
+    "Night of the Living Dead"
+   ]
+  },
+  "Home > 1968 \u00b7 1h 35m": {
+   "buttons": [
+    "Home",
+    "What fits tonight",
+    "Choose your rows",
+    "Pioneer One",
+    "The Boy in the Plastic Bubble",
+    "Night of the Living Dead",
+    "The Great Train Robbery",
+    "Play",
+    "Trailer",
+    "On My List",
+    "Rate",
+    "Full page",
+    "Search",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Home > For you": {
+   "buttons": [
+    "Search",
+    "For you",
+    "All",
+    "My List",
+    "King Lear",
+    "Night of the Living Dead",
+    "Sahara",
+    "Caminandes: Llama Drama",
+    "Caminandes: Llamigos",
+    "The Great St. Louis Bank Robbery",
+    "The Boy in the Plastic Bubble",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  "Home > Live TV": {
+   "buttons": [
+    "More",
+    "Search",
+    "Update",
+    "Live TV",
+    "Games",
+    "Books",
+    "Requests",
+    "My List",
+    "demo",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music"
+   ]
+  }
+ },
+ "problems": [
+  {
+   "type": "press did nothing",
+   "where": "Home",
+   "button": "Home",
+   "text": "",
+   "shot": "005-problem-home-home.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Movies",
+   "button": "For you",
+   "text": "",
+   "shot": "007-problem-movies-for-you.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Movies",
+   "button": "Movies",
+   "text": "",
+   "shot": "009-problem-movies-movies.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Shows",
+   "button": "For you",
+   "text": "",
+   "shot": "011-problem-shows-for-you.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Live TV",
+   "button": "Try again",
+   "text": "",
+   "shot": "014-problem-live-tv-try-again.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Games",
+   "button": "For you",
+   "text": "",
+   "shot": "017-problem-games-for-you.png"
+  },
+  {
+   "type": "error words after press",
+   "where": "Games",
+   "button": "Consoles",
+   "text": "Couldn't load your games right now.",
+   "shot": "018-problem-games-consoles.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Games",
+   "button": "Quote it",
+   "text": "",
+   "shot": "019-problem-games-quote-it.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Music",
+   "button": "For you",
+   "text": "",
+   "shot": "022-problem-music-for-you.png"
+  },
+  {
+   "type": "error words after press",
+   "where": "Music",
+   "button": "Ask for music",
+   "text": "Couldn't load what's popular right now.",
+   "shot": "023-problem-music-ask-for-music.png"
+  },
+  {
+   "type": "press dropped out of Benflix",
+   "where": "Books",
+   "button": "Open a book from this phone",
+   "text": "topResumedActivity=ActivityRecord{66af39b u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity t13}",
+   "shot": "026-problem-books-open-a-book-from-this-phone.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Books",
+   "button": "Try again",
+   "text": "",
+   "shot": "027-problem-books-try-again.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Search",
+   "button": "Search",
+   "text": "",
+   "shot": "030-problem-search-search.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Settings",
+   "button": "Look",
+   "text": "",
+   "shot": "036-problem-settings-look.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Settings",
+   "button": "Help",
+   "text": "",
+   "shot": "038-problem-settings-help.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Home > Be done by 3:00 PM",
+   "button": "What fits tonight",
+   "text": "",
+   "shot": "041-problem-home-be-done-by-3-00-pm-what-fits-tonight.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Home > On",
+   "button": "Keep watching",
+   "text": "",
+   "shot": "044-problem-home-on-keep-watching.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Home > 1953 \u00b7 1h 22m",
+   "button": "Home",
+   "text": "",
+   "shot": "048-problem-home-1953-1h-22m-home.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Home > 1953 \u00b7 1h 22m",
+   "button": "Trailer",
+   "text": "",
+   "shot": "050-problem-home-1953-1h-22m-trailer.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Home > For you",
+   "button": "For you",
+   "text": "",
+   "shot": "053-problem-home-for-you-for-you.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Home > Live TV",
+   "button": "More",
+   "text": "",
+   "shot": "055-problem-home-live-tv-more.png"
+  }
+ ],
+ "pressed": 258,
+ "steps": [
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | Next",
+  "sign-in screen: Home | What fits tonight | Choose your rows | Search | Home | Movies | Shows | Anime | Music | More",
+  "signed in",
+  "welcome setup: didn't open (this account already did it)",
+  "screen sweep-home: Home | What fits tonight | Choose your rows | Keep watching | Dracula | 54 min left | Jungle Book | 1 h 14 min left | My List | Pioneer One | King Lear | Top 10 this week | King Lear | Night of the Living Dead | Search | Home | Movies | Shows | Anime | Music | More",
+  "screen sweep-Home: Home | What fits tonight | Choose your rows | Keep watching | Dracula | 54 min left | Jungle Book | 1 h 14 min left | My List | Pioneer One | King Lear | Top 10 this week | King Lear | Night of the Living Dead | Search | Home | Movies | Shows | Anime | Music | More",
+  "screen sweep-Movies: Movies | Search | For you | All | My List | Keep watching | Dracula | 54 min left | Jungle Book | 1 h 14 min left | Top 10 movies this week | King Lear | Night of the Living Dead | Recently added | Dracula | Sahara | Caminandes: Llama Drama | Caminandes: Llamigos | Top rated you haven't seen | King ",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Shows: Shows | Search | For you | All | My List | Up next | Pioneer One | S1 \u00b7 E3 | Home | Movies | Shows | Anime | Music | More",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Live TV: Live TV | No live channels yet | Tower adds them when Live TV is set up. If it already is, try again in a moment. | Try again | Home | Movies | Shows | Anime | Music | More",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Games: Games | For you | All | Consoles | My List | Movie puzzles | Movie grid | Timeline | Who's that actor? | Quote it | Home | Movies | Shows | Anime | Music | More",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Music: Music | Search | For you | All | My List | Your playlists | Liked songs | Binaerpilot | Ask for music | Recently added | Thraximundar | Nemesis | Promo | You Can't Stop Da Funk | Most played albums | You Can't Stop Da Funk | Promo | Nemesis | Thraximundar | Home | Movies | Shows | Anime | Music | Mo",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Books: Books | Books can't reach Tower | Try again in a moment. If it keeps happening, ask Ben to check Tower. | Open a book from this phone | Try again | Home | Movies | Shows | Anime | Music | More",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Search: Search | Talk | Browse genres and moods | Home | Movies | Shows | Anime | Music | More",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Profile menu: Me | demo | demo | Switch | Report this page | Picture already taken | My watching | Your hours, top shows and history | Downloads | Shows and movies saved on this phone | Sign in a TV | Type the code it shows | Settings | Picture, sound, subtitles, Home rows | Help and updates | Guides and the late",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Settings: Back | Me | Me | \u203a | Settings | Settings | Find a setting | You change these most | Subtitle style | Play the next episode by itself | When an episode ends, the next one starts by itself after a short countdown | Off | Theme | Pick the colours and style of Glowfin | Glowfin | Quality on mobile data ",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Home > Be done by 3:00 PM: Home | What fits tonight | Choose your rows | Be done by 4:00 PM | 6 things fit in the next 2 hours and 13 minutes | Now | 2:30 | 3:00 | 3:30 | 4:00 | 4:30 | 5:00 | Sahara | 3:25 | The Great St. Louis Bank Robbery | 3:16 | King Lear | 3:10 | The Boy in the Plastic Bubble | 2:43 | Pioneer One | 2:22 ",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Home > On: Home | What fits tonight | Choose your rows | Keep watching | On | Arrived today | On | Coming up | On | Holiday row (Christmas and more) | On | My List | On | Top 10 this week | On | Because you watched\u2026 | On | Recently added | Off | Just released | Off | Trending, not on Glowfin | Off | Anime airi",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Home > 1942 \u00b7 1h 44m: Home | What fits tonight | Choose your rows | My List | Pioneer One | Jungle Book | Night of the Living Dead | King Lear | Jungle Book | 1942 \u00b7 1h 44m | NR | 6.3 | 54 | Mowgli, lost in the jungle when a toddler, raised by wolves, years later happens upon his human village and reconnects with its inh",
+  "screen sweep-Home > 2010: Home | What fits tonight | Choose your rows | My List | Pioneer One | Jungle Book | Night of the Living Dead | King Lear | Pioneer One | 2010 | NR | 6.2 | 35 min left | Pioneer One is a 2010 American web series produced by Josh Bernhard and Bracey Smith. It has been funded purely through donations, ",
+  "screen sweep-Home > 1953 \u00b7 1h 22m: Home | What fits tonight | Choose your rows | Keep watching | King Lear | 52 min left | Pioneer One | S1 \u00b7 E2 | King Lear | 1953 \u00b7 1h 22m | 8.0 | 52 min left | In this abridged television production, Lear vows revenge against his conniving daughters after they try to take swift control of his power.",
+  "screen login-1: Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server",
+  "signed in",
+  "screen sweep-Home > 1968 \u00b7 1h 35m: Home | What fits tonight | Choose your rows | My List | Pioneer One | The Boy in the Plastic Bubble | Night of the Living Dead | The Great Train Robbery | Night of the Living Dead | 1968 \u00b7 1h 35m | NR | 7.6 | 95 | A group of strangers trapped in a farmhouse find themselves fending off a horde of rec",
+  "screen sweep-Home > For you: Movies | Search | For you | All | My List | Keep watching | King Lear | 49 min left | Top 10 movies this week | King Lear | Night of the Living Dead | Recently added | Sahara | Caminandes: Llama Drama | Caminandes: Llamigos | Caminandes: Gran Dillama | Top rated you haven't seen | King Lear | Sahara",
+  "screen sweep-Home > Live TV: More | Search | Update | New version | Live TV | Games | Books | Requests | My List | demo | demo | Your page, Settings, Server page | Home | Movies | Shows | Anime | Music | More"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "welcome": "not shown",
+ "not_reached_in_time": [
+  "Movies > All movies",
+  "Movies > 1931 \u00b7 1h 14m",
+  "Movies > 1942 \u00b7 1h 44m",
+  "Movies > 1953 \u00b7 1h 22m",
+  "Movies > 1968 \u00b7 1h 35m",
+  "Movies > 1943 \u00b7 1h 37m",
+  "Movies > 1903 \u00b7 12m",
+  "Movies > What fits tonight",
+  "Movies > For you",
+  "Movies > Live TV",
+  "Shows > All shows",
+  "Shows > Sort: Usual order \u25be",
+  "Shows > 2011 \u00b7 31m",
+  "Shows > What fits tonight",
+  "Shows > Keep watching",
+  "Shows > For you",
+  "Shows > Live TV",
+  "Live TV > What fits tonight",
+  "Live TV > Search",
+  "Live TV > For you",
+  "Live TV > Live TV"
+ ]
+}

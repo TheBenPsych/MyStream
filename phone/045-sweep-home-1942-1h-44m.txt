@@ -1,0 +1,26 @@
+  [73,185][170,225] Home
+  [243,185][520,225] What fits tonight
+  [593,185][881,225] Choose your rows
+  [39,271][203,326] My List
+  [39,346][311,754] Pioneer One
+  [340,346][612,754] Jungle Book
+  [641,346][913,754] Night of the Living Dead
+  [942,346][1080,754] King Lear
+  [39,1430][405,1504] Jungle Book
+  [39,1533][259,1573] 1942 · 1h 44m
+  [54,1593][101,1629] NR
+  [201,1588][255,1634] 6.3
+  [340,1588][388,1634] 54
+  [39,1654][1041,1856] Mowgli, lost in the jungle when a toddler, raised by wolves, years later happens upon his human village and reconnects with its inhabitants, including his widowed mother. Continuing to maintain a relationship with the jungle, adventures follow.
+  [526,1919][609,1965] Play
+  [69,2157][167,2175] Trailer
+  [321,2157][483,2175] On My List
+  [640,2157][733,2175] Loved
+  [890,2157][1031,2175] Full page
+  [973,185][1022,234] Search
+  [44,2278][137,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

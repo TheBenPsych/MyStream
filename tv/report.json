@@ -1,0 +1,203 @@
+{
+ "mode": "tv",
+ "screens": {
+  "Home": {
+   "pressed": [
+    "Home",
+    "Dracula",
+    "Jungle Book",
+    "Pioneer One",
+    "King Lear"
+   ],
+   "reached": [
+    "Dracula",
+    "Home",
+    "Jungle Book",
+    "King Lear",
+    "Pioneer One"
+   ]
+  },
+  "Movies": {
+   "pressed": [
+    "Dracula",
+    "Jungle Book",
+    "King Lear",
+    "Night of the Living Dead",
+    "Caminandes: Gran Dillama",
+    "Sahara",
+    "Caminandes: Llama Drama",
+    "Caminandes: Llamigos",
+    "The Boy in the Plastic Bubble",
+    "The Great Train Robbery"
+   ],
+   "reached": [
+    "Caminandes: Gran Dillama",
+    "Caminandes: Llama Drama",
+    "Caminandes: Llamigos",
+    "Dracula",
+    "Jungle Book",
+    "King Lear",
+    "Night of the Living Dead",
+    "Sahara",
+    "The Boy in the Plastic Bubble",
+    "The Great St. Louis Bank Robbery",
+    "The Great Train Robbery"
+   ]
+  },
+  "Shows": {
+   "pressed": [
+    "Pioneer One"
+   ],
+   "reached": [
+    "Pioneer One"
+   ]
+  },
+  "Live TV": {
+   "pressed": [
+    "Try again"
+   ],
+   "reached": [
+    "Try again"
+   ]
+  },
+  "Games": {
+   "pressed": [
+    "Movie grid",
+    "Timeline",
+    "Who's that actor?",
+    "Quote it",
+    "Higher or Lower",
+    "Who played them?",
+    "60-second blitz",
+    "Which season?"
+   ],
+   "reached": [
+    "60-second blitz",
+    "Guess the movie",
+    "Higher or Lower",
+    "Movie grid",
+    "Quote it",
+    "Timeline",
+    "Which season?",
+    "Who played them?",
+    "Who's that actor?"
+   ]
+  },
+  "Music": {
+   "pressed": [
+    "Liked songs",
+    "Binaerpilot",
+    "Ask for music",
+    "Promo",
+    "You Can't Stop Da Funk",
+    "Recently added",
+    "Thraximundar"
+   ],
+   "reached": [
+    "Ask for music",
+    "Binaerpilot",
+    "Liked songs",
+    "Promo",
+    "Recently added",
+    "Thraximundar",
+    "You Can't Stop Da Funk"
+   ]
+  },
+  "Books": {
+   "pressed": [
+    "Try again"
+   ],
+   "reached": [
+    "Try again"
+   ]
+  },
+  "Search": {
+   "pressed": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H"
+   ],
+   "reached": [
+    "123",
+    "A",
+    "B",
+    "C",
+    "D",
+    "Delete",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "Space",
+    "T",
+    "Talk",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z"
+   ]
+  }
+ },
+ "problems": [
+  {
+   "type": "press did nothing",
+   "where": "Live TV",
+   "button": "Try again",
+   "text": "",
+   "shot": "008-problem-live-tv-try-again.png"
+  },
+  {
+   "type": "error words after press",
+   "where": "Music",
+   "button": "Ask for music",
+   "text": "Couldn't load what's popular right now.",
+   "shot": "011-problem-music-ask-for-music.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Books",
+   "button": "Try again",
+   "text": "",
+   "shot": "013-problem-books-try-again.png"
+  }
+ ],
+ "pressed": 41,
+ "steps": [
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t |",
+  "sign-in screen: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 54 min left \u00b7 ends at 2:02 PM | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London t",
+  "signed in",
+  "welcome setup: didn't open (this account already did it)",
+  "screen sweep-home: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 54 min left \u00b7 ends at 2:02 PM | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London t",
+  "screen sweep-Home: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 54 min left \u00b7 ends at 2:02 PM | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London t",
+  "screen sweep-Movies: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 54 min left | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London together and Dracul",
+  "screen sweep-Shows: Pioneer One | 2011 \u00b7 31m | NR | 6.2 | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | Up next | Pioneer One | S1 \u00b7 E3 | For you | All | My List | 1:14 | PM | demo",
+  "screen sweep-Live TV: 1:15 | PM | No live channels yet | Tower adds them when Live TV is set up. If it already is, try again in a moment. | Try again | demo",
+  "screen sweep-Games: Movie grid | Movie puzzle \u00b7 Plays with remote or phone | Fill a 3 by 3 board with titles that fit both rules. | Movie puzzles | Timeline | Who's that actor? | Quote it | Who played them? | 60-second blitz | Which season? | Movie grid | For you | All | Consoles | My List | 1:16 | PM | demo",
+  "screen sweep-Music: Liked songs | Liked songs | Press the heart on any song to keep it here | Your playlist | Your playlists | Liked songs | Binaerpilot | Ask for music | Recently added | Nemesis | Promo | You Can't Stop Da Funk | For you | All | My List | 1:21 | PM | demo",
+  "screen sweep-Books: Books can't reach Tower | Try again in a moment. If it keeps happening, ask Ben to check Tower. | Try again | 1:23 | PM | demo",
+  "screen sweep-Search: Movies, shows, music, books | Talk | B | C | D | E | F | G | H | I | J | K | L | M | N | O | P | Q | R | S | T | U | V | W | X | Y | Z | Space | Delete | 123 | A | Browse genres and moods | Popular on Glowfin | King Lear | Pioneer One | Night of the Living Dead | Caminandes: Gran Dillama | Dracula |",
+  "screen sweep-Profile menu: Me | 1:33 | PM | demo | demo | Switch profile | My watching | Your hours, top shows and history | Sign in a phone or TV | Type the code it shows | Report this page | Picture already taken | Settings | Picture, sound, subtitles, Home rows | Help and updates | Guides and the latest version | Sign out "
+ ],
+ "timings": {},
+ "unreachable": {},
+ "welcome": "not shown"
+}

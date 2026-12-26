@@ -1,0 +1,286 @@
+{
+ "mode": "tv",
+ "screens": {
+  "Home": {
+   "pressed": [
+    "Home",
+    "Dracula",
+    "Jungle Book",
+    "Pioneer One",
+    "King Lear"
+   ],
+   "reached": [
+    "Dracula",
+    "Home",
+    "Jungle Book",
+    "King Lear",
+    "Pioneer One"
+   ]
+  },
+  "Movies": {
+   "pressed": [
+    "Dracula",
+    "Jungle Book",
+    "King Lear",
+    "Night of the Living Dead",
+    "Caminandes: Gran Dillama",
+    "Sahara",
+    "Caminandes: Llama Drama",
+    "Caminandes: Llamigos",
+    "The Boy in the Plastic Bubble",
+    "The Great Train Robbery"
+   ],
+   "reached": [
+    "Caminandes: Gran Dillama",
+    "Caminandes: Llama Drama",
+    "Caminandes: Llamigos",
+    "Dracula",
+    "Jungle Book",
+    "King Lear",
+    "Night of the Living Dead",
+    "Sahara",
+    "The Boy in the Plastic Bubble",
+    "The Great St. Louis Bank Robbery",
+    "The Great Train Robbery"
+   ]
+  },
+  "Shows": {
+   "pressed": [
+    "Pioneer One"
+   ],
+   "reached": [
+    "Pioneer One"
+   ]
+  },
+  "Live TV": {
+   "pressed": [
+    "Try again"
+   ],
+   "reached": [
+    "Try again"
+   ]
+  },
+  "Games": {
+   "pressed": [
+    "Movie grid",
+    "Timeline",
+    "Who's that actor?",
+    "Quote it",
+    "Higher or Lower",
+    "Who played them?",
+    "60-second blitz",
+    "Which season?"
+   ],
+   "reached": [
+    "60-second blitz",
+    "Guess the movie",
+    "Higher or Lower",
+    "Movie grid",
+    "Quote it",
+    "Timeline",
+    "Which season?",
+    "Who played them?",
+    "Who's that actor?"
+   ]
+  },
+  "Music": {
+   "pressed": [
+    "Liked songs",
+    "Binaerpilot",
+    "Ask for music",
+    "Promo",
+    "You Can't Stop Da Funk",
+    "Recently added",
+    "Thraximundar"
+   ],
+   "reached": [
+    "Ask for music",
+    "Binaerpilot",
+    "Liked songs",
+    "Promo",
+    "Recently added",
+    "Thraximundar",
+    "You Can't Stop Da Funk"
+   ]
+  },
+  "Books": {
+   "pressed": [
+    "Try again"
+   ],
+   "reached": [
+    "Try again"
+   ]
+  },
+  "Search": {
+   "pressed": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H"
+   ],
+   "reached": [
+    "123",
+    "A",
+    "B",
+    "C",
+    "D",
+    "Delete",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "Space",
+    "T",
+    "Talk",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z"
+   ]
+  },
+  "Profile menu": {
+   "pressed": [
+    "Report this page",
+    "My watching",
+    "Sign in a phone or TV",
+    "Help and updates"
+   ],
+   "reached": [
+    "Help and updates",
+    "My watching",
+    "Report this page",
+    "Sign in a phone or TV"
+   ]
+  },
+  "Settings": {
+   "pressed": [
+    "Looks wrong",
+    "A button does nothing",
+    "Wrong name, picture or info",
+    "Slow to move",
+    "Won't play",
+    "The app closed by itself",
+    "Something else"
+   ],
+   "reached": [
+    "A button does nothing",
+    "Looks wrong",
+    "Slow to move",
+    "Something else",
+    "The app closed by itself",
+    "Won't play",
+    "Wrong name, picture or info"
+   ]
+  },
+  "Home > 1931 \u00b7 1h 14m \u00b7 Ends 2:03 PM \u00b7 Horror": "could not open",
+  "Home > SD": "could not open",
+  "Home > Play S1 \u00b7 E3": {
+   "pressed": [
+    "Caminandes: Llamigos",
+    "Jungle Book",
+    "The Great St. Louis Bank Robbery",
+    "The Boy in the Plastic Bubble"
+   ],
+   "reached": [
+    "Caminandes: Llamigos",
+    "Jungle Book",
+    "The Boy in the Plastic Bubble",
+    "The Great St. Louis Bank Robbery"
+   ]
+  },
+  "Movies > Play": "could not open",
+  "Movies > Resume": "could not open",
+  "Shows > Play S1 \u00b7 E3": {
+   "pressed": [
+    "Pioneer One",
+    "Sort: Newest episode \u25be",
+    "Watching: Everything \u25be"
+   ],
+   "reached": [
+    "Pioneer One",
+    "Sort: Newest episode \u25be",
+    "Watching: Everything \u25be"
+   ]
+  }
+ },
+ "problems": [
+  {
+   "type": "press did nothing",
+   "where": "Live TV",
+   "button": "Try again",
+   "text": "",
+   "shot": "008-problem-live-tv-try-again.png"
+  },
+  {
+   "type": "error words after press",
+   "where": "Music",
+   "button": "Ask for music",
+   "text": "Couldn't load what's popular right now.",
+   "shot": "011-problem-music-ask-for-music.png"
+  },
+  {
+   "type": "press did nothing",
+   "where": "Books",
+   "button": "Try again",
+   "text": "",
+   "shot": "013-problem-books-try-again.png"
+  },
+  {
+   "type": "could not reach with remote",
+   "text": "Pioneer One"
+  }
+ ],
+ "pressed": 59,
+ "steps": [
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | - | . | _ ",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t |",
+  "sign-in screen: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 54 min left \u00b7 ends at 2:02 PM | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London t",
+  "signed in",
+  "welcome setup: didn't open (this account already did it)",
+  "screen sweep-home: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 54 min left \u00b7 ends at 2:02 PM | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London t",
+  "screen sweep-Home: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 54 min left \u00b7 ends at 2:02 PM | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London t",
+  "screen sweep-Movies: Dracula | 1931 \u00b7 1h 14m | NR | 7.2 | 94 | 54 min left | British estate agent Renfield travels to Transylvania to meet the mysterious Count Dracula, who is interested in leasing a castle in London. After Dracula enslaves Renfield and drives him to insanity, the pair sail to London together and Dracul",
+  "screen sweep-Shows: Pioneer One | 2011 \u00b7 31m | NR | 6.2 | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | Up next | Pioneer One | S1 \u00b7 E3 | For you | All | My List | 1:14 | PM | demo",
+  "screen sweep-Live TV: 1:15 | PM | No live channels yet | Tower adds them when Live TV is set up. If it already is, try again in a moment. | Try again | demo",
+  "screen sweep-Games: Movie grid | Movie puzzle \u00b7 Plays with remote or phone | Fill a 3 by 3 board with titles that fit both rules. | Movie puzzles | Timeline | Who's that actor? | Quote it | Who played them? | 60-second blitz | Which season? | Movie grid | For you | All | Consoles | My List | 1:16 | PM | demo",
+  "screen sweep-Music: Liked songs | Liked songs | Press the heart on any song to keep it here | Your playlist | Your playlists | Liked songs | Binaerpilot | Ask for music | Recently added | Nemesis | Promo | You Can't Stop Da Funk | For you | All | My List | 1:21 | PM | demo",
+  "screen sweep-Books: Books can't reach Tower | Try again in a moment. If it keeps happening, ask Ben to check Tower. | Try again | 1:23 | PM | demo",
+  "screen sweep-Search: Movies, shows, music, books | Talk | B | C | D | E | F | G | H | I | J | K | L | M | N | O | P | Q | R | S | T | U | V | W | X | Y | Z | Space | Delete | 123 | A | Browse genres and moods | Popular on Glowfin | King Lear | Pioneer One | Night of the Living Dead | Caminandes: Gran Dillama | Dracula |",
+  "screen sweep-Profile menu: Me | 1:33 | PM | demo | demo | Switch profile | My watching | Your hours, top shows and history | Sign in a phone or TV | Type the code it shows | Report this page | Picture already taken | Settings | Picture, sound, subtitles, Home rows | Help and updates | Guides and the latest version | Sign out ",
+  "screen sweep-Settings: Report this page | A button does nothing | Wrong name, picture or info | Slow to move | Won't play | The app closed by itself | Something else | Looks wrong",
+  "TV: could not move focus to 'Pioneer One'",
+  "screen sweep-Home > Play S1 \u00b7 E3: Caminandes: Llamigos | 2016 \u00b7 2m | 6.7 | In this episode of the Caminandes cartoon series we learn to know our hero Koro even better! It's winter in Patagonia, food is getting scarce. Koro the Llama engages with Oti the pesky penguin in an epic fight over that last tasty berry.  This short animation",
+  "screen sweep-Shows > Play S1 \u00b7 E3: Search | Sort: Newest episode \u25be | Watching: Everything \u25be | 1 show \u00b7 0 watched | Pioneer One | 2010 \u00b7 \u2605 6.2 | January 2024 | Pioneer One | All shows | Genres | Famous lists | For you | All | My List | 2:23 | PM | demo"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "welcome": "not shown",
+ "not_reached_in_time": [
+  "Games > GLOWFIN MOVIE PUZZLE",
+  "Music > Play",
+  "Music > Couldn't load what's popular right now.",
+  "Search > a",
+  "Search > ab",
+  "Profile menu > A button does nothing",
+  "Profile menu > 1:34",
+  "Profile menu > Help",
+  "Settings > Me"
+ ]
+}

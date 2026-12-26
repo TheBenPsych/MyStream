@@ -1,0 +1,26 @@
+  [73,185][170,225] Home
+  [243,185][520,225] What fits tonight
+  [593,185][881,225] Choose your rows
+  [39,271][380,326] Keep watching
+  [339,645][501,685] King Lear
+  [339,685][500,721] 52 min left
+  [829,662][1031,702] Pioneer One
+  [829,702][929,738] S1 · E2
+  [39,1436][326,1510] King Lear
+  [39,1539][254,1579] 1953 · 1h 22m
+  [90,1594][148,1640] 8.0
+  [358,1655][531,1695] 52 min left
+  [39,1715][1041,1865] In this abridged television production, Lear vows revenge against his conniving daughters after they try to take swift control of his power.
+  [407,1928][555,1974] Resume
+  [575,1928][727,1974] 52m left
+  [69,2166][167,2175] Trailer
+  [321,2166][483,2175] On My List
+  [640,2166][733,2175] Loved
+  [890,2166][1031,2175] Full page
+  [973,185][1022,234] Search
+  [44,2278][137,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

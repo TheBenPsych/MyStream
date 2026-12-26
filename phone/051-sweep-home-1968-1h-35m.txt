@@ -1,0 +1,26 @@
+  [73,185][170,225] Home
+  [243,185][520,225] What fits tonight
+  [593,185][881,225] Choose your rows
+  [39,271][203,326] My List
+  [39,346][311,754] Pioneer One
+  [340,346][612,754] The Boy in the Plastic Bubble
+  [641,346][913,754] Night of the Living Dead
+  [942,346][1080,754] The Great Train Robbery
+  [39,1430][763,1504] Night of the Living Dead
+  [39,1533][255,1573] 1968 · 1h 35m
+  [54,1593][101,1629] NR
+  [201,1588][252,1634] 7.6
+  [337,1588][382,1634] 95
+  [39,1654][1041,1804] A group of strangers trapped in a farmhouse find themselves fending off a horde of recently dead, flesh-eating ghouls.
+  [526,1867][609,1913] Play
+  [69,2105][167,2141] Trailer
+  [321,2105][483,2141] On My List
+  [651,2105][723,2141] Rate
+  [890,2105][1031,2141] Full page
+  [973,185][1022,234] Search
+  [44,2278][137,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

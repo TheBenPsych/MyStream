@@ -1,0 +1,23 @@
+  [39,153][120,220] Me
+  [39,267][206,434] demo
+  [245,264][415,338] demo
+  [338,380][447,420] Switch
+  [156,506][497,555] Report this page
+  [156,560][509,600] Picture already taken
+  [156,685][416,734] My watching
+  [156,739][706,779] Your hours, top shows and history
+  [156,864][381,913] Downloads
+  [156,918][789,958] Shows and movies saved on this phone
+  [156,1043][403,1092] Sign in a TV
+  [156,1097][526,1137] Type the code it shows
+  [156,1222][324,1271] Settings
+  [156,1276][747,1316] Picture, sound, subtitles, Home rows
+  [156,1401][518,1450] Help and updates
+  [156,1455][633,1495] Guides and the latest version
+  [132,1568][269,1608] Sign out
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [950,2278][1030,2314] More

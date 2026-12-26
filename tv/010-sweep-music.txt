@@ -1,0 +1,19 @@
+  [1486,453][1665,488] Liked songs
+  [152,170][575,260] Liked songs
+  [152,272][777,307] Press the heart on any song to keep it here
+  [194,323][380,358] Your playlist
+  [152,570][379,610] Your playlists
+* [152,626][424,898] 
+  [175,843][354,878] Liked songs
+  [475,843][641,878] Binaerpilot
+  [789,783][988,818] Ask for music
+  [152,950][413,990] Recently added
+  [452,1006][724,1080] Nemesis
+  [752,1006][1024,1080] Promo
+  [1052,1006][1324,1080] You Can't Stop Da Funk
+  [152,60][282,100] For you
+  [342,60][383,100] All
+  [443,60][561,100] My List
+  [1677,49][1774,112] 1:21
+  [1782,73][1824,106] PM
+  [36,998][84,1046] demo

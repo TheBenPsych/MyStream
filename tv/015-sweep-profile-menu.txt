@@ -1,0 +1,19 @@
+  [152,43][241,118] Me
+  [1673,49][1774,112] 1:33
+  [1782,73][1824,106] PM
+  [152,152][360,360] demo
+  [408,172][604,257] demo
+  [484,291][687,326] Switch profile
+  [854,444][1065,484] My watching
+  [854,488][1215,563] Your hours, top shows and history
+  [1415,444][1773,484] Sign in a phone or TV
+  [1415,488][1744,523] Type the code it shows
+* [152,416][686,600] 
+  [292,444][571,484] Report this page
+  [292,488][606,523] Picture already taken
+  [292,656][428,696] Settings
+  [292,700][654,775] Picture, sound, subtitles, Home rows
+  [854,656][1153,696] Help and updates
+  [854,700][1215,775] Guides and the latest version
+  [228,854][350,889] Sign out
+  [36,998][84,1046] demo

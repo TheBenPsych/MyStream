@@ -1,0 +1,10 @@
+  [39,153][247,220] Live TV
+  [233,1079][847,1153] No live channels yet
+  [69,1178][1011,1276] Tower adds them when Live TV is set up. If it already is, try again in a moment.
+  [484,1357][666,1403] Try again
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [950,2278][1030,2314] More

@@ -1,0 +1,9 @@
+  [1024,72][1346,122] Report this page
+  [1056,262][1412,302] A button does nothing
+  [1056,358][1510,398] Wrong name, picture or info
+  [1056,454][1273,494] Slow to move
+  [1056,550][1229,590] Won't play
+  [1056,646][1441,686] The app closed by itself
+  [1056,742][1304,782] Something else
+* [1024,138][1856,234] 
+  [1056,166][1262,206] Looks wrong

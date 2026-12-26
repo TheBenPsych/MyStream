@@ -1,0 +1,12 @@
+  [39,153][209,220] Books
+  [171,1008][909,1082] Books can't reach Tower
+  [69,1107][1011,1205] Try again in a moment. If it keeps happening, ask Ben to check Tower.
+  [298,1429][851,1475] Open a book from this phone
+* [366,1250][715,1368] 
+  [484,1286][666,1332] Try again
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [950,2278][1030,2314] More
