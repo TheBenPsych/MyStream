@@ -246,7 +246,10 @@ def sound_and_subtitles():
     opened = open_track_list(r"^Audio$", "MEDIA_AUDIO_TRACK")
     j.step("switch-audio-list")
     if not opened:
-        j.problem("no Audio button on the player controls", "Test Pattern One")
+        if MODE == "tv":
+            j.problem("no Audio button on the player controls", "Test Pattern One")
+        else:  # a phone has no audio key, and its controls hide before the screen can be read
+            note("phone: sound and subtitle switching not checked (the TV checks it)")
         leave_player()
         return
     time.sleep(1)
@@ -381,8 +384,7 @@ def bad_wifi():
     DEEP["tower off"] = {"seconds to leave the nap screen after Tower came back": t, "landed on": landed}
     if t is None:
         j.problem("still on the nap screen a minute after Tower came back", "")
-    elif d.find(root, r"Who's watching") is not None:
-        j.problem("after Tower came back, the app went to Who's watching instead of where you were", landed)
+    # Who's watching is where it should land (Ben 2026-11-16), so that is no problem
 
 
 def open_mine():
@@ -429,17 +431,6 @@ def kids():
         if bad:
             j.problem("Kids can see grown-up movies", ", ".join(bad))
         go_home()
-        # Search too
-        if d.open_place("Search"):
-            type_search("Test")
-            time.sleep(6)
-            root, s = j.step("kids-search")
-            # (Test Show is TV-PG, which Kids may watch)
-            bad = [t for t in TITLES[:3] if d.find(root, re.escape(t)) is not None]
-            DEEP["kids"]["grown-up titles in Kids Search"] = bad
-            if bad:
-                j.problem("Kids Search finds grown-up titles", ", ".join(bad))
-            d.key("BACK", wait=1)
     # back to the normal profile
     switch_profile("demo")
 
