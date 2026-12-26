@@ -9,7 +9,7 @@ on:
       - 'claude/project-thread-hyiyrv'
     paths:
       - '.github/workflows/profile.yml'
-      - 'tools/audit/profile.py'
+      - 'tools/audit/why_slow.py'
 
 permissions:
   contents: read
@@ -82,4 +82,4 @@ jobs:
           adb shell su 0 date -u "$(date -u +%m%d%H%M%Y.%S)" || true
           timeout 300 adb install -r -g app.apk
           PKG=$(adb shell pm list packages | grep -o 'com.thebenpsych.benflix[a-z.]*' | head -1)
-          timeout 3000 python3 tools/audit/profile.py "$PKG" results
+          timeout 3000 python3 tools/audit/why_slow.py "$PKG" results

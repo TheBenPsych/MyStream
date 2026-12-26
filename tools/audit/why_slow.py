@@ -3,7 +3,7 @@
 Where does the time go? Records which parts of Glowfin's own code run while the TV emulator opens the app and walks
 around, and prints it to the job log. speed.py says THAT something is slow, this says WHY.
 
-Usage: profile.py <package> <results dir>
+Usage: why_slow.py <package> <results dir>
 Needs a build made with -dontobfuscate and <profileable android:shell="true"/> (profile.yml does both).
 """
 import collections
