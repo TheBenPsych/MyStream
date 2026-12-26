@@ -47,6 +47,8 @@ import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.games.puzzles.lookAlikes
+import com.github.damontecres.wholphin.ui.games.puzzles.rowPoints
+import com.github.damontecres.wholphin.ui.games.puzzles.twoToTake
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixRed
@@ -108,6 +110,10 @@ sealed interface GuessState {
         /** The choice picked this round, once the person picked */
         val picked: String? = null,
         val pointsThisRound: Int = 0,
+        /** The two names "Take two away" took (empty until it's pressed) */
+        val gone: Set<String> = emptySet(),
+        /** Right answers in a row before this round */
+        val row: Int = 0,
     ) : GuessState
 
     data class Finished(
@@ -122,7 +128,8 @@ sealed interface GuessState {
  * Glowfin "Guess the movie" (Ben 2026-12-07: Guess the movie, Movie riddle, Poster puzzle and Scene by scene
  * folded into one): 10 rounds, each a different kind in turn: a blurry picture that gets sharper, clues that
  * get easier, a poster under tiles that flip away, and a real scene from the movie. Pick from four; faster
- * answers score more. Kids only gets Kids titles (the Kids filter already covers every list from Tower).
+ * answers score more, a third right answer in a row counts double, and "Take two away" leaves two names for
+ * half the points. Kids only gets Kids titles (the Kids filter already covers every list from Tower).
  */
 @HiltViewModel
 class GuessTheMovieViewModel
@@ -145,6 +152,7 @@ class GuessTheMovieViewModel
         private var index = 0
         private var score = 0
         private var correct = 0
+        private var row = 0
         private var roundStarted = 0L
 
         /** Tower can take real frames from the movie files */
@@ -177,6 +185,7 @@ class GuessTheMovieViewModel
                     index = 0
                     score = 0
                     correct = 0
+                    row = 0
                     showRound()
                 } catch (ex: CancellationException) {
                     throw ex
@@ -189,18 +198,26 @@ class GuessTheMovieViewModel
 
         private fun showRound() {
             roundStarted = System.currentTimeMillis()
-            _state.value = GuessState.Playing(rounds[index], score)
+            _state.value = GuessState.Playing(rounds[index], score, row = row)
+        }
+
+        fun takeTwo() {
+            val playing = _state.value as? GuessState.Playing ?: return
+            if (playing.picked != null || playing.gone.isNotEmpty()) return
+            _state.value = playing.copy(gone = twoToTake(playing.round.choices, playing.round.answer))
         }
 
         fun pick(choice: String) {
             val playing = _state.value as? GuessState.Playing ?: return
-            if (playing.picked != null) return
+            if (playing.picked != null || choice in playing.gone) return
             val elapsed = System.currentTimeMillis() - roundStarted
             val points =
                 if (choice == playing.round.answer) {
                     correct++
-                    (MAX_POINTS - elapsed / POINTS_DROP_MS).toInt().coerceAtLeast(MIN_POINTS)
+                    val fast = (MAX_POINTS - elapsed / POINTS_DROP_MS).toInt().coerceAtLeast(MIN_POINTS)
+                    rowPoints(if (playing.gone.isEmpty()) fast else fast / 2, row++)
                 } else {
+                    row = 0
                     0
                 }
             score += points
@@ -236,14 +253,17 @@ class GuessTheMovieViewModel
 
         private suspend fun loadMovies(): List<BaseItemDto> =
             // "Anime only" loads straight from the anime libraries, so there's always enough to play
+            // Watched ones first, then anything
             (puzzlePool.animeParents() ?: listOf(null))
-                .flatMap { parent ->
+                .flatMap { parent -> listOf(parent to true, parent to null) }
+                .flatMap { (parent, watched) ->
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
                                 enableTotalRecordCount = false,
                                 userId = serverRepository.currentUser?.id,
                                 parentId = parent,
+                                isPlayed = watched,
                                 includeItemTypes = puzzlePool.animeTypes(),
                                 recursive = true,
                                 imageTypes = listOf(ImageType.BACKDROP),
@@ -260,7 +280,8 @@ class GuessTheMovieViewModel
 
         private fun buildRounds(movies: List<BaseItemDto>): List<GuessRound> {
             if (movies.size < CHOICES) return emptyList()
-            return puzzlePool.freshFirst(GAME_KEY, movies) { it.id }.take(ROUNDS).mapIndexedNotNull { i, movie ->
+            val dealt = puzzlePool.freshFirst(GAME_KEY, movies, { it.userData?.played == true }) { it.id }.take(ROUNDS)
+            return dealt.mapIndexedNotNull { i, movie ->
                 val answer = movie.name ?: return@mapIndexedNotNull null
                 puzzlePool.saw(GAME_KEY, movie.id)
                 // Wrong answers like the right one (same genres, around the same year), so it's not a guess by elimination
@@ -391,8 +412,8 @@ class GuessTheMovieViewModel
             private const val CHOICES = 4
             private const val CAST_SHOWN = 3
             private const val MAX_POINTS = 1_000L
-            private const val MIN_POINTS = 100
-            private const val POINTS_DROP_MS = 15L
+            private const val MIN_POINTS = 300
+            private const val POINTS_DROP_MS = 25L
             private const val REVEAL_MS = 1_800L
             private const val PICTURE_WIDTH = 960
             private const val POSTER_WIDTH = 500
@@ -449,7 +470,7 @@ private fun GuessContent(
             }
 
             is GuessState.Playing -> {
-                RoundContent(s, isTv, viewModel::pick)
+                RoundContent(s, isTv, viewModel::pick, viewModel::takeTwo)
             }
 
             is GuessState.Finished -> {
@@ -469,6 +490,7 @@ private fun RoundContent(
     state: GuessState.Playing,
     isTv: Boolean,
     onPick: (String) -> Unit,
+    onTakeTwo: () -> Unit,
 ) {
     val round = state.round
     Column(
@@ -611,7 +633,7 @@ private fun RoundContent(
         Text(
             text =
                 when (state.picked) {
-                    null -> " "
+                    null -> if (state.row >= 2) "${state.row} in a row! This one counts double." else " "
                     round.answer -> "Right! +${state.pointsThisRound}"
                     else -> "It was ${round.answer}"
                 },
@@ -623,14 +645,15 @@ private fun RoundContent(
             overflow = TextOverflow.Ellipsis,
         )
         val firstFocus = remember(round.number) { FocusRequester() }
-        LaunchedEffect(round.number) { firstFocus.tryRequestFocus() }
+        LaunchedEffect(round.number, state.gone) { firstFocus.tryRequestFocus() }
+        val firstLeft = round.choices.firstOrNull { it !in state.gone }
         // Two by two on TV, one per line on phones
-        round.choices.chunked(if (isTv) 2 else 1).forEachIndexed { rowIndex, row ->
+        round.choices.chunked(if (isTv) 2 else 1).forEach { row ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth(if (isTv) 0.62f else 1f),
             ) {
-                row.forEachIndexed { i, choice ->
+                row.forEach { choice ->
                     val picked = state.picked
                     val color =
                         when {
@@ -641,6 +664,7 @@ private fun RoundContent(
                         }
                     Button(
                         onClick = { onPick(choice) },
+                        enabled = choice !in state.gone,
                         colors =
                             ButtonDefaults.colors(
                                 containerColor = color,
@@ -651,11 +675,11 @@ private fun RoundContent(
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .then(if (rowIndex == 0 && i == 0) Modifier.focusRequester(firstFocus) else Modifier),
+                                .then(if (choice == firstLeft) Modifier.focusRequester(firstFocus) else Modifier),
                         scale = ButtonDefaults.scale(focusedScale = 1f),
                     ) {
                         Text(
-                            text = choice,
+                            text = if (choice in state.gone) " " else choice,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
@@ -664,6 +688,14 @@ private fun RoundContent(
                     }
                 }
             }
+        }
+        // Stays in its place once used, so nothing on the screen jumps
+        Button(
+            onClick = onTakeTwo,
+            enabled = state.picked == null && state.gone.isEmpty(),
+            scale = ButtonDefaults.scale(focusedScale = 1f),
+        ) {
+            Text(if (state.gone.isEmpty()) "Take two away (half the points)" else "Two are gone")
         }
     }
 }
