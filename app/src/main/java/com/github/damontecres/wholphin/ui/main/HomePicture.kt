@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -57,6 +57,7 @@ import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.theme.TitleColors
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.math.roundToInt
@@ -89,21 +90,65 @@ internal fun BoxScope.HomePicture(
 ) {
     val title = item()
     val asked = ask()
-    val context = LocalContext.current
     val images = LocalImageUrlService.current
+    LightPicture(
+        // (nothing yet: the lines alone, until the first title is there)
+        title = asked?.id ?: title?.id,
+        url = { tall -> if (asked != null) asked.backDropUrl else title?.let { titleArtUrl(images, it, tall) } },
+        place = HOME_SIZE,
+        grow = grow,
+        intro = intro,
+    )
+}
+
+/** How big a picture on the lines is and how far from the page's top it starts, in steps */
+internal class LightSize(
+    val wide: Float,
+    val tall: Float,
+    val top: Float,
+)
+
+/**
+ * How many pixels tall Home, Movies, Shows and Anime ask for their picture on a page this wide. A title's own page asks
+ * for the same one, so the picture you were just looking at is there at once instead of being fetched again.
+ */
+internal fun Density.homePictureTall(page: Dp): Int = ((HOME_SIZE.tall + PICTURE_MORE) * (1.dp * homeGrow(page)).toPx()).roundToInt()
+
+/** The picture on the lines in the page's top right corner: Home's, and the one on a title's own page */
+@Composable
+internal fun BoxScope.LightPicture(
+    /** What the picture is of. Null = not known yet. */
+    title: Any?,
+    /** Where the picture is, for one so many pixels tall; null when there is none */
+    url: suspend (Int) -> String?,
+    place: LightSize,
+    grow: Float,
+    intro: () -> Float = { 1f },
+) {
+    val context = LocalContext.current
     val density = LocalDensity.current
     val step = with(density) { (1.dp * grow).toPx() }
     var look by remember(step) { mutableStateOf(HomeLook(null, null, plainLines(step), null)) }
-    LaunchedEffect(title?.id, asked?.id, step) {
-        if (title == null && asked == null) return@LaunchedEffect
-        val url = if (asked != null) asked.backDropUrl else title?.let { titleArtUrl(images, it, (PICTURE_FULL * step).roundToInt()) }
+    var known by remember { mutableStateOf(false) }
+    LaunchedEffect(title, step) {
+        if (title == null) return@LaunchedEffect
+        val from = url(((place.tall + PICTURE_MORE) * step).roundToInt())
         // (another episode of the same show has the same picture, so it just stays)
-        if (url != null && url == look.url) return@LaunchedEffect
-        look = loadLook(context, url, step)
+        if (from == null || from != look.url) look = loadLook(context, from, step, place)
+        known = true
+        if (from != null && look.picture == null) {
+            // A server that was slow for a moment: one more try while you are still on this title
+            delay(TRY_AGAIN_MS)
+            look = loadLook(context, from, step, place)
+        }
     }
     val ground = look.colors?.ground.takeIf { !GlowfinTheme.glass }
-    SideEffect { HomeLight.ground = ground }
-    DisposableEffect(Unit) { onDispose { HomeLight.ground = null } }
+    val me = remember { Any() }
+    DisposableEffect(me) {
+        HomeLight.arrive(me)
+        onDispose { HomeLight.leave(me) }
+    }
+    LaunchedEffect(known, ground) { if (known) HomeLight.set(me, ground) }
 
     // Speed (Ben 2026-12-26): one picture fades into the next by drawing both with their own strength. A Crossfade
     // first drew each of them on a see-through layer of its own, extra work for a weak TV with every move.
@@ -121,33 +166,34 @@ internal fun BoxScope.HomePicture(
     Spacer(
         Modifier
             .align(Alignment.TopEnd)
-            .size(LINES_WIDTH.steps(grow), (PICTURE_TOP + PICTURE_HEIGHT + LINES_UNDER).steps(grow))
+            .size(LINES_WIDTH.steps(grow), (place.top + place.tall + LINES_UNDER).steps(grow))
             .drawBehind {
                 val much = intro()
                 val part = swap.value
-                gone?.let { drawLook(it, grow, much, 1f - part) }
-                drawLook(shown, grow, much, part)
+                gone?.let { drawLook(it, place, grow, much, 1f - part) }
+                drawLook(shown, place, grow, much, part)
             },
     )
 }
 
 private fun DrawScope.drawLook(
     look: HomeLook,
+    place: LightSize,
     grow: Float,
     intro: Float,
     strength: Float,
 ) {
     if (strength <= 0f) return
     if (look.picture != null && intro > 0f) {
-        val wide = HOME_PICTURE_WIDTH.steps(grow).roundToPx()
+        val wide = place.wide.steps(grow).roundToPx()
         drawImage(
             image = look.picture,
             dstOffset =
                 IntOffset(
                     size.width.roundToInt() - PICTURE_END.steps(grow).roundToPx() - wide,
-                    PICTURE_TOP.steps(grow).roundToPx(),
+                    place.top.steps(grow).roundToPx(),
                 ),
-            dstSize = IntSize(wide, PICTURE_HEIGHT.steps(grow).roundToPx()),
+            dstSize = IntSize(wide, place.tall.steps(grow).roundToPx()),
             alpha = strength * intro.coerceAtMost(1f),
         )
     }
@@ -171,16 +217,17 @@ private suspend fun loadLook(
     context: Context,
     url: String?,
     step: Float,
+    place: LightSize,
 ): HomeLook =
     withContext(WholphinDispatchers.IO) {
-        val wide = (HOME_PICTURE_WIDTH * step).roundToInt()
-        val tall = (PICTURE_HEIGHT * step).roundToInt()
+        val wide = (place.wide * step).roundToInt()
+        val tall = (place.tall * step).roundToInt()
         try {
             val request =
                 ImageRequest
                     .Builder(context)
                     .data(url)
-                    .size(wide, (PICTURE_FULL * step).roundToInt())
+                    .size(wide, ((place.tall + PICTURE_MORE) * step).roundToInt())
                     .allowHardware(false)
                     .bitmapConfig(Bitmap.Config.ARGB_8888)
                     // Only the cut picture is kept, not this one as well
@@ -313,11 +360,15 @@ private fun linePath(
 
 // Everything here is in steps: a page of 828 steps is as wide as the page (see PAGE_WIDTH)
 internal const val HOME_PICTURE_WIDTH = 400f
-private const val PICTURE_HEIGHT = 220f
-private const val PICTURE_FULL = 226f
 
-/** Clear of the clock, which ends just above it */
-private const val PICTURE_TOP = 56f
+/** Home's picture. It is clear of the clock, which ends just above it. */
+private val HOME_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 56f)
+
+/** A picture is asked for this much taller than its place, so none of it is stretched */
+private const val PICTURE_MORE = 6f
+
+/** How long after a picture that didn't come it is asked for once more */
+private const val TRY_AGAIN_MS = 3_000L
 internal const val PICTURE_END = 16f
 private const val CORNER = 7f
 

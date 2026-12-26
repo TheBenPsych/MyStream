@@ -5159,27 +5159,36 @@ html.calm:not(.kids):not(.th-glass) .ptabs a.on::after { display: none; }
 html.calm:not(.kids):not(.th-glass) .ptabs a.on:focus-visible { color: #000; }
 @media (hover: hover) { html.calm:not(.kids):not(.th-glass) .ptabs a.on:hover { color: #000; } }
 
-/* ---------- Light Trails, part 1: Home ----------
-   One step (--u) is one step of the TV's picture, so Home keeps the TV's proportions on any window. The whole
+/* ---------- Light Trails: Home, Movies, Shows, Anime and the title pages ----------
+   One step (--u) is one step of the TV's picture, so the page keeps the TV's proportions on any window. The whole
    picture has rounded corners like the covers and stands on the logo's five lines, which are its bottom edge: nothing
    is faded or blurred. The lines (--hl0 to --hl4) and the page (--tray) take the picture's own colours (light.js). */
 @media (min-width: 761px) {
-  html:not(.kids):not(.touch) .ghome { --u: min(calc((100vw - var(--nrail)) / 828), calc(100vh / 500)); --htop: max(64px, calc(var(--u) * 34)); }
+  html:not(.kids):not(.touch) :is(.ghome, .tp-hero:has(.tp-light)) { --u: min(calc((100vw - var(--nrail)) / 828), calc(100vh / 500)); --htop: max(64px, calc(var(--u) * 34)); }
   html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] { --opsay: calc(var(--u) * 390); position: relative; height: calc(var(--u) * 292 - 118px); min-height: 212px; margin-top: 0; padding-top: calc(var(--u) * 6); overflow: visible; }
-  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art, html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art.tall {
-    inset: var(--htop) calc(var(--u) * 16) auto auto; height: calc(var(--u) * 276 - var(--htop)); width: calc((var(--u) * 276 - var(--htop)) * 1.8); border-radius: var(--r-c); background-size: cover; background-position: center top; -webkit-mask-image: none; mask-image: none;
+  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art, html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art.tall, html:not(.kids):not(.touch) .tp-light .art {
+    --foot: calc(var(--u) * var(--steps, 276)); inset: var(--htop) calc(var(--u) * 16) auto auto; height: calc(var(--foot) - var(--htop)); width: calc((var(--foot) - var(--htop)) * 1.8); border-radius: var(--r-c); background-size: cover; background-position: center top; -webkit-mask-image: none; mask-image: none;
     clip-path: polygon(0 0, 100% 0, calc(100% - var(--u) * 0) calc(100% - var(--u) * 11.55), calc(100% - var(--u) * 24) calc(100% - var(--u) * 9.68), calc(100% - var(--u) * 54) calc(100% - var(--u) * 7.88), calc(100% - var(--u) * 84) calc(100% - var(--u) * 6.82), calc(100% - var(--u) * 114) calc(100% - var(--u) * 6.38), calc(100% - var(--u) * 144) calc(100% - var(--u) * 6.51), calc(100% - var(--u) * 174) calc(100% - var(--u) * 7.18), calc(100% - var(--u) * 204) calc(100% - var(--u) * 8.33), calc(100% - var(--u) * 234) calc(100% - var(--u) * 9.77), calc(100% - var(--u) * 264) calc(100% - var(--u) * 11.16), calc(100% - var(--u) * 294) calc(100% - var(--u) * 12.09), calc(100% - var(--u) * 324) calc(100% - var(--u) * 12.50), calc(100% - var(--u) * 354) calc(100% - var(--u) * 12.28), calc(100% - var(--u) * 384) calc(100% - var(--u) * 11.36), calc(100% - var(--u) * 414) calc(100% - var(--u) * 9.81), calc(100% - var(--u) * 444) calc(100% - var(--u) * 7.88), calc(100% - var(--u) * 484) calc(100% - var(--u) * 4.87));
   }
   html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art::after { content: none; }
   html:not(.touch) body.title-open #page .ghome #doorTop[data-open] .art { scale: 1; }
-  .ghome .hlines { position: fixed; z-index: 0; right: 0; top: calc(var(--u) * 258); width: calc(var(--u) * 660); height: calc(var(--u) * 32); fill: none; stroke-width: 1.05; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%); mask-image: linear-gradient(90deg, transparent, #000 20%); }
+  :is(.ghome, .tp-light) .hlines { position: fixed; z-index: 0; right: 0; top: calc(var(--u) * 258); width: calc(var(--u) * 660); height: calc(var(--u) * 32); fill: none; stroke-width: 1.05; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%); mask-image: linear-gradient(90deg, transparent, #000 20%); }
   .hlines path { transition: stroke var(--t-slow) linear; }
   .hlines path:nth-child(1) { stroke: var(--hl0, #4FE3E0); } .hlines path:nth-child(2) { stroke: var(--hl1, #3FC0EA); } .hlines path:nth-child(3) { stroke: var(--hl2, #4A96EE); } .hlines path:nth-child(4) { stroke: var(--hl3, #6F78EC); } .hlines path:nth-child(5) { stroke: var(--hl4, #9D5EE6); }
-  html:not(.kids):not(.touch):not(.th-glass):has(.ghome) { transition: background-color var(--t-slow) linear; }
+  /* A title's own page: the same picture a little lower down the steps, so the tabs and the first row fit under it */
+  html:not(.kids):not(.touch) .tp-hero:has(.tp-light) { --steps: 252; background-image: none !important; min-height: calc(var(--u) * 268 + 58px); }
+  html:not(.kids):not(.touch) .tp-hero:has(.tp-light)::before { content: none; }
+  html:not(.kids):not(.touch) .tp-light .art { position: absolute; opacity: 0; transition: opacity var(--t-slow) linear; }
+  html:not(.kids):not(.touch) .tp-light .art.on { opacity: 1; }
+  .tp-light .hlines { position: absolute; top: calc(var(--u) * 234); }
+  html:not(.kids):not(.touch) .tp-hero:has(.tp-light) .main { justify-content: flex-start; padding-top: calc(var(--htop) + 8px); }
+  html:not(.kids):not(.touch) .tp-hero:has(.tp-light) .tp-tabs { margin-top: auto; }
+  html:not(.kids):not(.touch) .tp-hero:has(.tp-light) .main > :not(.tp-tabs) { max-width: calc(100% - (var(--u) * 252 - var(--htop)) * 1.8 - var(--u) * 16 - 20px); }
+  html:not(.kids):not(.touch):not(.th-glass):has(.ghome, .tp-light) { transition: background-color var(--t-slow) linear; }
   /* Right after someone was picked: the lines are uncovered from left to right, and the picture comes with them */
   .ghome.grow .hlines { animation: lightwipe var(--t-light) cubic-bezier(.4, .1, .3, 1); }
   .ghome.grow #doorTop .art.on { transition-duration: var(--t-light); }
-  html.calm:not(.th-glass):not(.kids):not(.touch):not(.lite) body:has(.ghome) #glassWash { display: none; }
+  html.calm:not(.th-glass):not(.kids):not(.touch):not(.lite) body:has(.ghome, .tp-light) #glassWash { display: none; }
   html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .dt-name { width: var(--opsay); }
   html:not(.kids):not(.touch) .ghome .dt-name .t { font-size: max(28px, calc(var(--u) * 34)); font-weight: 400; line-height: 1.12; -webkit-line-clamp: 2; }
   html:not(.kids):not(.touch) .ghome .dt-name .t.long { font-size: max(24px, calc(var(--u) * 28)); -webkit-line-clamp: 2; }
@@ -5190,8 +5199,13 @@ html.calm:not(.kids):not(.th-glass) .ptabs a.on:focus-visible { color: #000; }
 .hfacts { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
 .hfacts .meta, .hfacts .dt-icons { flex: none; margin: 0; }
 .hnote { margin: 0; color: var(--aqua); font-size: var(--fs-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html.touch .hlines { display: none; }
-@media (max-width: 760px) { .hlines { display: none; } }
+/* A tall window has room for the story beside a title's picture (it is always under About too) */
+.tp-say { display: none; }
+@media (min-width: 761px) and (min-height: 860px) {
+  html:not(.touch) .tp-hero:has(.tp-light) .tp-say { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 2px 0 0; padding-right: 8%; color: var(--ink2); font-size: var(--fs-3); line-height: 1.45; }
+}
+html.touch :is(.hlines, .tp-light) { display: none; }
+@media (max-width: 760px) { .hlines, .tp-light { display: none; } }
 .ghome > #opdock .opin { top: 10px; }
 .hrow:empty { display: none; }
 /* Coming up: the day stands over each cover, on one line in the logo's colours */

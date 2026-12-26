@@ -67,7 +67,10 @@
     const coverUrl = opts.cover && opts.cover.url ? String(opts.cover.url).replace(/"/g, "%22") : "";
     const pic = opts.cover
       ? `${coverUrl ? `<div class="tp-blur" style="background-image:url(&quot;${esc(coverUrl)}&quot;)"></div><img class="tp-cover ${opts.cover.ratio >= 1 ? "sq" : ""}" src="${esc(coverUrl)}" alt="">` : ""}`
-      : "";
+      : calm && opts.picture && !kids
+        // Light Trails part 2 (Ben 2026-12-26): the picture stands on the logo's five lines, like Home's (wide screens)
+        ? `<div class="tp-light"><div class="art" style="background-image:url('${opts.picture}')"></div>${B.LIGHT_LINES}</div>`
+        : "";
     // The whole story on the left, Details (studio, released, the file for you) on the right; one under the other on phones
     const overview = `${rows ? `<h3 class="tp-h">${esc(about.name)}</h3>` : ""}<div class="tp-ov"><div class="tp-ovl">${rows ? (opts.aboutStory ? `<div class="ov tp-about">${esc(opts.aboutStory)}</div>` : "") : `<div class="ov">${esc(opts.story || "")}</div>`}
       <div class="scores tp-strip">${opts.strip || ""}</div>${opts.overviewExtra || ""}</div><div class="tp-ovr" id="tpOvDetails"></div></div>`;
@@ -82,6 +85,7 @@
           ${listed && !kids && (opts.rating || opts.scores) ? B.scoreIcons(opts.rating, opts.scores, "tp-icons") : ""}
           ${chips.length ? `<div class="tp-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
           ${rows && !opts.aboutFirst ? `<button type="button" class="tp-story tp-open" id="tpStory">${opts.story ? `<span class="tp-st">${esc(opts.story)}</span>` : ""}<b>Story and details ›</b></button>` : ""}
+          ${pic && !opts.cover && opts.story ? `<p class="tp-say">${esc(opts.story)}</p>` : ""}
           <div class="btns">${buttons.map(btn).join("")}</div>
           <div class="tp-why" id="tpWhy">${esc(opts.status || "")}</div>
           <div class="tp-tabs" role="tablist" ${rows ? "hidden" : ""}>${tabWords.map((t) => `<button role="tab" class="tp-tab" data-tab="${t.id}">${esc(t.name)}</button>`).join("")}</div>
@@ -92,6 +96,12 @@
     </div>`;
     B.wireTop();
     const root = $(".details.tp");
+    if (root.querySelector(".tp-light")) {
+      B.lightLeave();
+      const img = new Image();
+      img.onload = () => { if (root.isConnected) { root.querySelector(".tp-light .art").classList.add("on"); B.titleLight(img); } };
+      img.src = opts.picture;
+    }
     // A cover that won't load (a PDF has none) leaves no thin line and no hole where it would stand
     const cov = root.querySelector(".tp-cover");
     if (cov) {
