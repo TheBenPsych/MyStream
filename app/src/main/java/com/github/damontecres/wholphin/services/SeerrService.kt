@@ -19,6 +19,7 @@ import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.data.model.SeerrPermission
+import com.github.damontecres.wholphin.data.model.askAvailability
 import com.github.damontecres.wholphin.data.model.hasPermission
 import com.github.damontecres.wholphin.ui.detail.discover.SeerrProfile
 import com.github.damontecres.wholphin.ui.detail.discover.SeerrRequestData
@@ -646,9 +647,7 @@ class SeerrService
                 title = movie.title,
                 subtitle = null,
                 overview = movie.overview,
-                availability =
-                    SeerrAvailability.from(movie.mediaInfo?.status)
-                        ?: SeerrAvailability.UNKNOWN,
+                availability = movie.mediaInfo.askAvailability(),
                 releaseDate = toLocalDate(movie.releaseDate),
                 posterUrl = createImageUrl(ImageType.PRIMARY, movie.posterPath, movie.mediaInfo),
                 backDropUrl = createImageUrl(ImageType.BACKDROP, movie.backdropPath, movie.mediaInfo),
@@ -670,9 +669,7 @@ class SeerrService
                 title = movie.title,
                 subtitle = null,
                 overview = movie.overview,
-                availability =
-                    SeerrAvailability.from(movie.mediaInfo?.status)
-                        ?: SeerrAvailability.UNKNOWN,
+                availability = movie.mediaInfo.askAvailability(),
                 releaseDate = toLocalDate(movie.releaseDate),
                 posterUrl = createImageUrl(ImageType.PRIMARY, movie.posterPath, movie.mediaInfo),
                 backDropUrl = createImageUrl(ImageType.BACKDROP, movie.backdropPath, movie.mediaInfo),
@@ -687,9 +684,7 @@ class SeerrService
                 title = tv.name,
                 subtitle = null,
                 overview = tv.overview,
-                availability =
-                    SeerrAvailability.from(tv.mediaInfo?.status)
-                        ?: SeerrAvailability.UNKNOWN,
+                availability = tv.mediaInfo.askAvailability(),
                 releaseDate = toLocalDate(tv.firstAirDate),
                 posterUrl = createImageUrl(ImageType.PRIMARY, tv.posterPath, tv.mediaInfo),
                 backDropUrl = createImageUrl(ImageType.BACKDROP, tv.backdropPath, tv.mediaInfo),
@@ -711,9 +706,7 @@ class SeerrService
                 title = tv.name,
                 subtitle = null,
                 overview = tv.overview,
-                availability =
-                    SeerrAvailability.from(tv.mediaInfo?.status)
-                        ?: SeerrAvailability.UNKNOWN,
+                availability = tv.mediaInfo.askAvailability(),
                 releaseDate = toLocalDate(tv.firstAirDate),
                 posterUrl = createImageUrl(ImageType.PRIMARY, tv.posterPath, tv.mediaInfo),
                 backDropUrl = createImageUrl(ImageType.BACKDROP, tv.backdropPath, tv.mediaInfo),
@@ -728,9 +721,7 @@ class SeerrService
                 title = search.title ?: search.name,
                 subtitle = null,
                 overview = search.overview,
-                availability =
-                    SeerrAvailability.from(search.mediaInfo?.status)
-                        ?: SeerrAvailability.UNKNOWN,
+                availability = search.mediaInfo.askAvailability(),
                 releaseDate = toLocalDate(search.releaseDate ?: search.firstAirDate),
                 posterUrl = createImageUrl(ImageType.PRIMARY, search.posterPath, search.mediaInfo),
                 backDropUrl = createImageUrl(ImageType.BACKDROP, search.backdropPath, search.mediaInfo),
@@ -750,9 +741,7 @@ class SeerrService
                 title = credit.name ?: credit.title,
                 subtitle = credit.character,
                 overview = credit.overview,
-                availability =
-                    SeerrAvailability.from(credit.mediaInfo?.status)
-                        ?: SeerrAvailability.UNKNOWN,
+                availability = credit.mediaInfo.askAvailability(),
                 releaseDate = toLocalDate(credit.releaseDate ?: credit.firstAirDate),
                 posterUrl =
                     createImageUrl(
@@ -777,9 +766,7 @@ class SeerrService
                 title = credit.name ?: credit.title,
                 subtitle = credit.job,
                 overview = credit.overview,
-                availability =
-                    SeerrAvailability.from(credit.mediaInfo?.status)
-                        ?: SeerrAvailability.UNKNOWN,
+                availability = credit.mediaInfo.askAvailability(),
                 releaseDate = toLocalDate(credit.releaseDate ?: credit.firstAirDate),
                 posterUrl =
                     createImageUrl(

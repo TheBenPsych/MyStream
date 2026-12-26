@@ -168,8 +168,6 @@ private fun TvRound(ui: PartyUi) {
         TvHeading(if (answer) ui.reveal.substringBefore('\n') else asked, SIDE, 88.dp, WIDE)
         when {
             ui.kind == PartyKind.DRAW -> TvDrawing(ui, answer)
-            ui.plots.isNotEmpty() -> TvPlots(ui, answer)
-            ui.phase == PartyPhase.WRITE || ui.choices.isEmpty() -> TvWrite(ui)
             ui.kind == PartyKind.NAME_INTRO -> TvSong(ui, answer)
             else -> TvQuestion(ui, answer)
         }
@@ -243,96 +241,6 @@ private fun TvDrawing(
     val artist = ui.players.firstOrNull { it.id == ui.drawer }
     DrawingBoard(ui.lines, artist?.seat ?: 0, Modifier.offset(SIDE, 138.dp).width(420.dp))
     Choices(ui, answer, 486.dp, 138.dp, 426.dp, tall = 46.dp, gap = 7.8.dp)
-}
-
-/** Everyone is writing on their phones: the title or the scene, as big as it goes */
-@Composable
-private fun TvWrite(ui: PartyUi) {
-    val wide = if (ui.wide) 544.dp else 204.dp
-    ui.image?.let { PartyPicture(it, Modifier.offset(SIDE, TOP).size(wide, 306.dp)) }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        modifier = Modifier.offset(SIDE + wide + 28.dp, TOP).size(WIDE - wide - 28.dp, 306.dp),
-    ) {
-        if (ui.phase == PartyPhase.REVEAL) return@Column
-        Words("Write on your phone", 22.sp, weight = FontWeight.SemiBold)
-        Words(
-            if (ui.kind == PartyKind.CAPTION) {
-                "Then everyone votes for the funniest."
-            } else {
-                "Make it sound real. Then everyone votes for the one they believe."
-            },
-            18.sp,
-            color = BenflixColors.Soft,
-        )
-    }
-}
-
-/** The plots or captions to vote for. Phones show them in full, so a very long one may end early here. */
-@Composable
-private fun TvPlots(
-    ui: PartyUi,
-    answer: Boolean,
-) {
-    val captions = ui.kind == PartyKind.CAPTION
-    val many = ui.plots.size
-    val scene =
-        if (!captions) {
-            0.dp
-        } else if (many > 5) {
-            288.dp
-        } else {
-            476.dp
-        }
-    if (captions) ui.image?.let { PartyPicture(it, Modifier.offset(SIDE, TOP).size(scene, scene * 9 / 16)) }
-    val from = if (captions) scene + 18.dp else 0.dp
-    val columns =
-        when {
-            captions -> if (many > 5) 2 else 1
-            many > 6 -> 3
-            else -> 2
-        }
-    val rows = (many + columns - 1) / columns
-    val gap = 8.dp
-    val tall = ((PLOTS_TALL - gap * (rows - 1)) / rows).coerceAtMost(if (captions) 88.dp else 120.dp)
-    val wide = (WIDE - from - gap * (columns - 1)) / columns
-    ui.plots.forEachIndexed { i, plot ->
-        val right = answer && i == ui.right
-        val voters = if (answer) ui.players.filter { ui.picks[it.id] == i } else emptyList()
-        val writer = if (answer) ui.players.firstOrNull { it.id == plot.by }?.name else null
-        val size = if (plot.text.length > 90 || (columns > 1 && captions) || columns == 3) 14.sp else 16.sp
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .offset(SIDE + from + (wide + gap) * (i % columns), TOP + (tall + gap) * (i / columns))
-                    .size(wide, tall)
-                    .background(tileColor(answer, right), BenflixShapes.Card)
-                    .padding(end = 14.dp),
-        ) {
-            Words(
-                "${i + 1}",
-                22.sp,
-                weight = FontWeight.SemiBold,
-                align = TextAlign.Center,
-                color = tileWords(answer, right),
-                modifier = Modifier.width(48.dp),
-            )
-            Column(Modifier.weight(1f)) {
-                val room = tall.value - 10 - if (writer != null) 18 else 0
-                Words(
-                    plot.text,
-                    size,
-                    color = tileWords(answer, right),
-                    lines = (room / (size.value * LINE)).toInt().coerceAtLeast(1),
-                )
-                if (writer != null) {
-                    Words(writer, 14.sp, weight = FontWeight.SemiBold, color = tileWords(answer, right), lines = 1)
-                }
-            }
-            Voters(voters, 28.dp, 74.dp)
-        }
-    }
 }
 
 @Composable
@@ -571,9 +479,7 @@ internal fun playerNote(
         p.away -> "Left"
         answer -> if (got > 0) "+%,d".format(got) else "No points"
         p.id == ui.drawer && ui.phase == PartyPhase.DRAWING -> "Drawing"
-        p.id in ui.answered -> if (ui.phase == PartyPhase.VOTE) "Voted" else "Answered"
-        ui.phase == PartyPhase.WRITE -> "Writing"
-        ui.phase == PartyPhase.VOTE -> "Voting"
+        p.id in ui.answered -> "Answered"
         ui.phase == PartyPhase.DRAWING -> "Guessing"
         ui.kind == PartyKind.NAME_INTRO -> "Listening"
         else -> "Thinking"
@@ -786,7 +692,6 @@ private val WIDE = 864.dp
 /** Where the picture and the answers start, and how tall they are */
 private val TOP = 142.dp
 private val TALL = 288.dp
-private val PLOTS_TALL = 314.dp
 internal const val LINE = 1.32f
 internal const val MOST_PLAYERS = 8
 private const val RUN_MS = 700

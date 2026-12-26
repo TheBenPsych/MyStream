@@ -44,10 +44,14 @@ internal fun askFailedWords(
     otherwise: String,
 ): String =
     when {
-        (ex as? ClientException)?.statusCode != 409 -> otherwise
-        ex.message.orEmpty().contains(NOT_IN_SEERR) -> "That person isn't set up in Seerr yet. Pick Me instead."
-        else -> "That's asked for already, so there's nothing more to do."
+        askedAlready(ex) -> "That's asked for already. You can follow it in Requests."
+        (ex as? ClientException)?.statusCode == 409 -> "That person isn't set up in Seerr yet. Pick Me instead."
+        else -> otherwise
     }
+
+/** Seerr refused because it holds an ask for this title, so the page has to show it as asked for */
+internal fun askedAlready(ex: Exception): Boolean =
+    (ex as? ClientException)?.statusCode == 409 && !ex.message.orEmpty().contains(NOT_IN_SEERR)
 
 /** The answer's short text when the person picked in "For" has no Seerr account */
 internal const val NOT_IN_SEERR = "Not in Seerr"

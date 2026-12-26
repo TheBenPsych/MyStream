@@ -167,10 +167,6 @@ class GameInfoViewModel
                     val titles = pool.titles().shuffled()
                     _pictures.value =
                         when (info.movie) {
-                            MovieGame.ACTOR -> {
-                                titles.flatMap { t -> t.actors.mapNotNull { it.photo } }.distinct().take(6)
-                            }
-
                             MovieGame.TIMELINE, MovieGame.HIGHER_LOWER, MovieGame.CLOSEST -> {
                                 titles
                                     .mapNotNull { it.poster }

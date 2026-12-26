@@ -472,7 +472,7 @@
 
   B.bgTable = (ctx) => {
     style();
-    // Hearts, Spades, Crazy Eights, Rummy, Go Fish and Hold'em live in js/bcards.js
+    // Crazy Eights, Go Fish and Blackjack live in js/bcards.js
     if (B.cardTable && B.cardTable.games.includes(ctx.game.game)) return B.cardTable.play(ctx);
     // One more roll, Don't wake the bear, Back to the TV and Ten days on the island live in js/bremote.js
     if (B.oneRemote && B.oneRemote.games.includes(ctx.game.game)) return B.oneRemote.play(ctx);

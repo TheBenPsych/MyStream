@@ -218,7 +218,7 @@
     if (!B.alive(nav)) return;
     // Ben 2026-11-29: an anime movie that lives in its show's Specials is here, even when Seerr says it isn't
     const inLib = isMovie ? lib.get("movie:" + id) : null;
-    const status = inLib ? 5 : d.mediaInfo ? d.mediaInfo.status : 1;
+    const at0 = B.askAt(d.mediaInfo), status = inLib ? 5 : at0.status, stuck = !inLib && at0.stuck;
     const jfId = inLib || (d.mediaInfo && d.mediaInfo.jellyfinMediaId);
     const kids = !!(B.me && B.me.kids);
     const admin = !!(B.me && B.me.admin);
@@ -231,6 +231,8 @@
     if (here && jfId) first = { label: "Watch now", icon: "play", href: `#/${isMovie ? "movie" : "show"}/${jfId}` };
     else if (kids) first = { label: "Ask for it", icon: "plus", off: "Ask a grown-up to ask for this one" };
     else if (status === 2) first = { label: admin ? "Waiting for you" : "Asked · waiting for Ben", icon: "bell", note: admin ? "Say yes or no in Overview" : "Ben has to say yes first", onClick: () => {} };
+    else if (stuck && admin) first = { label: "Try again", icon: "restart", note: "It was asked for, but it may be stuck", onClick: (e, el) => B.busy(el, () => B.askRetry(type, id)) };
+    else if (stuck) first = { label: "Asked for already", icon: "check", note: "You can follow it in Your asks. Ben can have another go at it", onClick: () => {} };
     else if (status === 3) first = { label: "On its way", icon: "dl", note: "Glowfin is getting it now", onClick: () => {} };
     else first = { label: "Ask for it", icon: "plus", onClick: ask };
     // Ben 2026-11-28: a show that's here but missing a season (Edgerunners season 2) always gets a button to ask for it
@@ -262,8 +264,9 @@
       await B.call("POST", "api/asks/wish", { type, tmdb: +id, title: t, poster: d.posterPath || "", on: wished }).catch((err) => { wished = !wished; B.toast(B.say(err)); });
       if (el) el.innerHTML = `${I(wished ? "check" : "plus")} <span>${B.listWord(wished)}</span>`;
       if (wished) {
-        B.toast(status > 1 ? "On your list. It shows up in My List the moment it arrives." : "On your list. Asking for it now.");
-        if (status <= 1) ask();
+        const canAsk = status === 1 || status === 7;
+        B.toast(!canAsk ? "On your list. It shows up in My List the moment it arrives." : "On your list. Asking for it now.");
+        if (canAsk) ask();
       } else B.toast("Taken off your list.");
     };
     const buttons = [
@@ -298,7 +301,7 @@
       ["Glowfin fetches it", at === 2 ? "Getting it now. Most take an hour or two." : "It finds a good copy. Most take an hour or two."],
       ["Ready to watch", "It lands in Recently added on Home."],
     ];
-    const steps = here || kids || status > 3 ? "" : `<div class="ask-steps"><h4>What happens next</h4><ol>${stepList.map((s, i) => `<li class="${at === i + 1 ? "now" : at > i + 1 ? "done" : ""}"><i>${i + 1}</i><div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div></li>`).join("")}</ol><div class="bar"><u style="width:${at === 1 ? 17 : at === 2 ? 50 : 0}%"></u></div></div>`;
+    const steps = here || kids || stuck || (status > 3 && status !== 7) ? "" : `<div class="ask-steps"><h4>What happens next</h4><ol>${stepList.map((s, i) => `<li class="${at === i + 1 ? "now" : at > i + 1 ? "done" : ""}"><i>${i + 1}</i><div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div></li>`).join("")}</ol><div class="bar"><u style="width:${at === 1 ? 17 : at === 2 ? 50 : 0}%"></u></div></div>`;
     const genres = (d.genres || []).slice(0, 4).map((g) => `<span class="chip">${esc(g.name)}</span>`).join("");
     const cast = ((d.credits && d.credits.cast) || []).slice(0, 20);
     const tmdbAge = B.ageOf ? B.ageOf(d, isMovie) : "";

@@ -29,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,6 +119,27 @@ object BenflixNotices {
 
     /** True when OK should go to the corner card instead of the page */
     fun wantsOk(): Boolean = showing?.onOpen != null
+
+    /** How tall the phone's bottom bar is right now (0 = no bar), so the pill sits above it and never on it */
+    internal val bottomBarPx = mutableIntStateOf(0)
+    private var bottomBar: Any? = null
+
+    /** [bar] is drawn at [height]. Two pages (each with a bar) are on screen while one slides over the other. */
+    internal fun barDrawn(
+        bar: Any,
+        height: Int,
+    ) {
+        bottomBar = bar
+        bottomBarPx.intValue = height
+    }
+
+    /** [bar] left the screen. Only the newest one counts, so the page you left doesn't undo the one you're on. */
+    internal fun barGone(bar: Any) {
+        if (bottomBar === bar) {
+            bottomBar = null
+            bottomBarPx.intValue = 0
+        }
+    }
 
     private val pillState = MutableStateFlow<Pair<String, Long>?>(null)
     internal val pillText: StateFlow<Pair<String, Long>?> get() = pillState
@@ -271,6 +294,8 @@ private fun CornerCard(
 private fun Pill(modifier: Modifier = Modifier) {
     val pill by BenflixNotices.pillText.collectAsState()
     var visible by remember { mutableStateOf(false) }
+    val bar = BenflixNotices.bottomBarPx.intValue
+    val barDp = with(LocalDensity.current) { bar.toDp() }
     LaunchedEffect(pill) {
         if (pill == null) return@LaunchedEffect
         visible = true
@@ -281,7 +306,12 @@ private fun Pill(modifier: Modifier = Modifier) {
         visible = visible,
         enter = fadeIn(BenflixMotion.enter()),
         exit = fadeOut(BenflixMotion.exit()),
-        modifier = modifier.navigationBarsPadding().padding(bottom = 32.dp, start = 16.dp, end = 16.dp),
+        modifier =
+            modifier
+                // Ben 2026-12-26: on a phone it covered the bottom bar's buttons. The bar's height has the phone's own
+                // buttons in it already.
+                .then(if (bar > 0) Modifier.padding(bottom = barDp + 12.dp) else Modifier.navigationBarsPadding().padding(bottom = 32.dp))
+                .padding(horizontal = 16.dp),
     ) {
         // Calm look (Ben 2026-12-02, S2): a quiet dark grey pill with soft words instead of a bright white one
         val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm

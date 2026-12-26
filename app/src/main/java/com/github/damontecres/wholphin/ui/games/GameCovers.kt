@@ -26,18 +26,12 @@ import com.github.damontecres.wholphin.R
 @DrawableRes
 internal fun gameCover(key: String): Int? =
     when (key.uppercase()) {
-        "GRID" -> R.drawable.game_cover_grid
         "TIMELINE" -> R.drawable.game_cover_timeline
-        "ACTOR" -> R.drawable.game_cover_actor
-        "QUOTE" -> R.drawable.game_cover_quote
-        "ROLE" -> R.drawable.game_cover_role
         "BLITZ" -> R.drawable.game_cover_blitz
-        "CAPTION" -> R.drawable.game_cover_caption
         "NAME_INTRO" -> R.drawable.game_cover_name_intro
         "GUESS" -> R.drawable.game_cover_guess
         "HIGHER_LOWER" -> R.drawable.game_cover_higher_lower
         "QUIZ" -> R.drawable.game_cover_quiz
-        "FAKE_PLOT" -> R.drawable.game_cover_fake_plot
         "DRAW" -> R.drawable.game_cover_draw
         "CLOSEST" -> R.drawable.game_cover_closest
         "EMBER", "EMBER_ROAD" -> R.drawable.game_cover_ember
@@ -46,12 +40,8 @@ internal fun gameCover(key: String): Int? =
         "TABLE_CHESS" -> R.drawable.game_cover_table_chess
         "TABLE_FOUR_ROW" -> R.drawable.game_cover_table_four_row
         "TABLE_FIVE_DICE" -> R.drawable.game_cover_table_five_dice
-        "TABLE_HEARTS" -> R.drawable.game_cover_table_hearts
-        "TABLE_SPADES" -> R.drawable.game_cover_table_spades
         "TABLE_CRAZY_EIGHTS" -> R.drawable.game_cover_table_crazy_eights
-        "TABLE_RUMMY" -> R.drawable.game_cover_table_rummy
         "TABLE_GO_FISH" -> R.drawable.game_cover_table_go_fish
-        "TABLE_HOLDEM" -> R.drawable.game_cover_table_holdem
         "TABLE_BLACKJACK" -> R.drawable.game_cover_table_blackjack
         "TABLE_ONE_MORE_ROLL" -> R.drawable.game_cover_table_one_more_roll
         "TABLE_BEAR" -> R.drawable.game_cover_table_bear
