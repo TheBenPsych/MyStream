@@ -1,27 +1,18 @@
 package com.github.damontecres.wholphin.ui.music
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,23 +28,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
@@ -68,13 +53,12 @@ import com.github.damontecres.wholphin.ui.door.DoorMemory
 import com.github.damontecres.wholphin.ui.door.DoorSection
 import com.github.damontecres.wholphin.ui.door.HereBack
 import com.github.damontecres.wholphin.ui.door.HereCard
-import com.github.damontecres.wholphin.ui.door.HereDock
 import com.github.damontecres.wholphin.ui.door.HereOpen
 import com.github.damontecres.wholphin.ui.door.HerePanel
+import com.github.damontecres.wholphin.ui.door.PlayingLine
+import com.github.damontecres.wholphin.ui.door.coverLight
 import com.github.damontecres.wholphin.ui.door.coverTopHeight
 import com.github.damontecres.wholphin.ui.door.doorTag
-import com.github.damontecres.wholphin.ui.door.hereCard
-import com.github.damontecres.wholphin.ui.door.hereRows
 import com.github.damontecres.wholphin.ui.door.rememberDoorFrameState
 import com.github.damontecres.wholphin.ui.door.rememberHere
 import com.github.damontecres.wholphin.ui.main.DoorWipe
@@ -82,11 +66,9 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
-import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
-import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
-import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -288,8 +270,8 @@ fun MusicDoorPage(
         }
     }
 
-    // New UI 4 (Ben 2026-12-21): albums, mixes and playlists open right here (MusicHere.kt)
-    val here = rememberHere(isTv)
+    // New UI 4 (Ben 2026-12-21): on phones and tablets albums, mixes and playlists open right here (MusicHere.kt)
+    val here = rememberHere()
     // Back (approved dr-p-back): first up to the first mix, then out of Music
     val listState = rememberLazyListState()
     var topRequest by remember { mutableIntStateOf(0) }
@@ -364,7 +346,7 @@ fun MusicDoorPage(
     // The card the remote is on: only the top area reads it, so moving along a row doesn't rebuild the page
     val lit = remember { mutableStateOf<MusicTile?>(null) }
     val hereCardOf: (MusicRow, MusicTile) -> HereCard? = { row, tile ->
-        if (KidsLook.on || !tile.opensHere()) null else HereCard(row.key, tile.key, line = true)
+        if (isTv || KidsLook.on || !tile.opensHere()) null else HereCard(row.key, tile.key, line = true)
     }
     val hereOpen: @Composable (HereCard) -> HereOpen? = { card ->
         rows.firstOrNull { it.key == card.row }?.tiles?.firstOrNull { it.key == card.key }?.let { tile ->
@@ -372,8 +354,8 @@ fun MusicDoorPage(
         }
     }
     LaunchedEffect(here.isOpen, here.at) {
-        // Phones: the row goes to the top, so the panel under it has the screen
-        if (isTv || !here.isOpen) return@LaunchedEffect
+        // The row goes to the top, so the panel under it has the screen
+        if (!here.isOpen) return@LaunchedEffect
         val at = rows.indexOfFirst { it.key == here.at?.row }
         if (at >= 0) listState.animateScrollToItem(at)
     }
@@ -424,12 +406,11 @@ fun MusicDoorPage(
                     // Glowfin new look: cover art only in the rows (the top says what the card is)
                     LocalCardNamesOff provides true,
                 ) {
-                    if (isTv) HereDock(here, side(true), hereOpen)
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(top = listTop, bottom = 48.dp),
                         verticalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 20.dp),
-                        modifier = Modifier.fillMaxWidth().weight(1f).hereRows(here),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
                     ) {
                         rows.forEachIndexed { rowIndex, row ->
                             item(key = row.key) {
@@ -467,7 +448,7 @@ fun MusicDoorPage(
                                                     size = cardSize,
                                                     onClick = {
                                                         val card = hereCardOf(row, tile)
-                                                        if (card != null) here.pick(card, isTv) else onTile(tile)
+                                                        if (card != null) here.pick(card) else onTile(tile)
                                                     },
                                                     onFocus = {
                                                         viewModel.lastRow = rowIndex
@@ -475,12 +456,10 @@ fun MusicDoorPage(
                                                         viewModel.lastIndex = i
                                                         litRow = row.key
                                                         lit.value = tile
-                                                        here.onFocus(row.key, hereCardOf(row, tile))
                                                         frame.atTop = rowIndex == 0 && i == 0
                                                     },
                                                     modifier =
                                                         Modifier
-                                                            .hereCard(here, row.key, tile.key)
                                                             .then(
                                                                 if (isTarget(rowIndex, i, row.tiles.size)) {
                                                                     Modifier.focusRequester(firstFocus)
@@ -567,10 +546,10 @@ private fun MusicSectionPage(
 }
 
 /**
- * Glowfin new look (part 3, Ben approved 2026-11-22) on TV and wide screens: the cover of the card you're on stands
- * at the top right with its own colours glowing behind the page, and the words on the left say what it is (name,
- * artist, facts, a small tag), like Home and Movies. It waits half a second after you stop moving, so passing along
- * a row stays smooth on older TVs. Phones have no top: the rows start right under the tabs.
+ * TV: the words on the left say what the card you're on is (name, artist, facts), like Home and Movies. Light Trails
+ * part 3 (Ben 2026-12-26): the page takes the cover's colours, and while music plays its song runs along as a wave of
+ * light on the right. The top is short, so two rows of covers fit under it. It waits half a second after you stop
+ * moving, so passing along a row stays smooth on older TVs. Phones have no top: the rows start right under the tabs.
  */
 @Composable
 private fun MusicTopArea(
@@ -587,19 +566,22 @@ private fun MusicTopArea(
         }
     }
     val tile = shown ?: first ?: return
-    val glow = rememberCoverGlow(rememberTileGlowUrl(tile), BenflixColors.Music)
-    val height = coverTopHeight(LocalConfiguration.current.screenHeightDp.dp, overlap)
+    val cover = rememberTileGlowUrl(tile)
+    val calm = GlowfinTheme.calm
+    val glow = rememberCoverGlow(cover.takeIf { !calm }, BenflixColors.Music)
+    val light = coverLight(cover)
     val words = remember(tile) { musicTopWords(tile) }
     CoverDoorTop(
-        shown = tile,
         words = words,
         glow = glow,
-        height = height,
+        height = if (calm) overlap + CALM_MUSIC_TOP else coverTopHeight(LocalConfiguration.current.screenHeightDp.dp, overlap),
         overlap = overlap,
-        coverRatio = 1f,
         edge = side(true),
-    ) { t, m -> TileCover(t, height, m) }
+    ) { PlayingLine(light) }
 }
+
+/** The short top's words: the name, the artist, the facts and the small tag */
+private val CALM_MUSIC_TOP = 140.dp
 
 /** What the top says: a mix's name and who's in it, an album's name, artist, year, songs and length */
 internal fun musicTopWords(tile: MusicTile): CoverTopWords {

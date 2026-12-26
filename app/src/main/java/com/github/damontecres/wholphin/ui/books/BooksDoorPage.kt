@@ -3,7 +3,6 @@ package com.github.damontecres.wholphin.ui.books
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,15 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -42,13 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,16 +70,14 @@ import com.github.damontecres.wholphin.ui.door.DoorMemory
 import com.github.damontecres.wholphin.ui.door.DoorSection
 import com.github.damontecres.wholphin.ui.door.HereBack
 import com.github.damontecres.wholphin.ui.door.HereCard
-import com.github.damontecres.wholphin.ui.door.HereDock
 import com.github.damontecres.wholphin.ui.door.HereOpen
 import com.github.damontecres.wholphin.ui.door.HerePanel
+import com.github.damontecres.wholphin.ui.door.ReadingLine
+import com.github.damontecres.wholphin.ui.door.coverLight
 import com.github.damontecres.wholphin.ui.door.coverTopHeight
-import com.github.damontecres.wholphin.ui.door.hereCard
-import com.github.damontecres.wholphin.ui.door.hereRows
 import com.github.damontecres.wholphin.ui.door.rememberDoorFrameState
 import com.github.damontecres.wholphin.ui.door.rememberHere
 import com.github.damontecres.wholphin.ui.main.DoorWipe
-import com.github.damontecres.wholphin.ui.music.CoverGlow
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.music.MusicRowName
 import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
@@ -346,30 +338,20 @@ private fun BooksForYou(
     LaunchedEffect(Unit) {
         snapshotFlow { listState.firstVisibleItemIndex == 0 && focusedRow == 0 }.collect { frame.atTop = it }
     }
-    // New UI 4 (Ben 2026-12-21): a book opens right here (BookHere.kt)
-    val here = rememberHere(isTv)
+    // New UI 4 (Ben 2026-12-21): on phones and tablets a book opens right here (BookHere.kt)
+    val here = rememberHere()
     HereBack(here)
     val hereCardOf: (BookRow, BookTile) -> HereCard? = { row, tile ->
-        if (KidsLook.on || tile.notHere) null else HereCard(row.key, tile.id, line = tile.hasLine)
+        if (isTv || KidsLook.on || tile.notHere) null else HereCard(row.key, tile.id, line = tile.hasLine)
     }
     val hereOpen: @Composable (HereCard) -> HereOpen? = { card ->
         shownRows.firstOrNull { it.key == card.row }?.tiles?.firstOrNull { it.id == card.key }?.let { tile ->
-            bookHere(
-                tile,
-                onFullPage = {
-                    // Back from its page puts the remote on this book again
-                    if (isTv) {
-                        ReturnSpot.focusedKey = "book-" + tile.id
-                        ReturnSpot.focusedY = null
-                    }
-                    onTile(tile)
-                },
-            )
+            bookHere(tile, onFullPage = { onTile(tile) })
         }
     }
     LaunchedEffect(here.isOpen, here.at) {
-        // Phones: the row goes to the top, so the panel under it has the screen
-        if (isTv || !here.isOpen) return@LaunchedEffect
+        // The row goes to the top, so the panel under it has the screen
+        if (!here.isOpen) return@LaunchedEffect
         val at = shownRows.indexOfFirst { it.key == here.at?.row }
         if (at >= 0) listState.animateScrollToItem(at)
     }
@@ -395,7 +377,6 @@ private fun BooksForYou(
             // Glowfin new look: cover art only in the rows (the top says what the book is)
             LocalCardNamesOff provides true,
         ) {
-            if (isTv) HereDock(here, edge, hereOpen)
             LazyColumn(
                 state = listState,
                 verticalArrangement =
@@ -409,7 +390,7 @@ private fun BooksForYou(
                         },
                     ),
                 contentPadding = PaddingValues(top = if (wide) 4.dp else 10.dp, bottom = 48.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth().hereRows(here),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 itemsIndexed(shownRows, key = { _, row -> row.key }) { rowIndex, row ->
                     // Jellyfin feel J1: the highlight stays on the row's left line
@@ -432,16 +413,27 @@ private fun BooksForYou(
                                         w,
                                         onClick = {
                                             val card = hereCardOf(row, tile)
-                                            if (card != null) here.pick(card, isTv) else onTile(tile)
+                                            when {
+                                                card != null -> {
+                                                    here.pick(card)
+                                                }
+
+                                                else -> {
+                                                    // Back from its page puts the remote on this book again
+                                                    if (isTv && !tile.notHere) {
+                                                        ReturnSpot.focusedKey = "book-" + tile.id
+                                                        ReturnSpot.focusedY = null
+                                                    }
+                                                    onTile(tile)
+                                                }
+                                            }
                                         },
                                         onFocus = {
                                             lit.value = tile
                                             focusedRow = rowIndex
-                                            here.onFocus(row.key, hereCardOf(row, tile))
                                         },
                                         modifier =
                                             Modifier
-                                                .hereCard(here, row.key, tile.id)
                                                 .then(if (rowIndex == 0 && i == 0) Modifier.focusRequester(first) else Modifier),
                                     )
                                 }
@@ -473,10 +465,10 @@ private fun BooksForYou(
 }
 
 /**
- * Glowfin new look (part 3, Ben approved 2026-11-22) on TV and wide screens: the tall cover of the book you're on
- * stands at the top right with its own colours glowing behind the page, and the words on the left say what it is
- * (name, author, facts, how far you are in the tag), like Home and Movies. It waits half a second after you stop
- * moving, so passing along a row stays smooth on older TVs. Phones have no top: the rows start under the tabs.
+ * TV: the words on the left say what the book you're on is (name, author, facts, two lines about it), like Home and
+ * Movies. Light Trails part 3 (Ben 2026-12-26): the page takes the cover's colours, and a line on the right shows how far
+ * you are. It waits half a second after you stop moving, so passing along a row stays smooth on older TVs. Phones have
+ * no top: the rows start under the tabs.
  */
 @Composable
 private fun BooksTopArea(
@@ -493,28 +485,20 @@ private fun BooksTopArea(
         }
     }
     val tile = shown ?: first ?: return
-    val glow = rememberCoverGlow(tile.cover, BenflixColors.Books)
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val glow = rememberCoverGlow(tile.cover.takeIf { !GlowfinTheme.calm }, BenflixColors.Books)
+    val light = coverLight(tile.cover)
     val words = remember(tile) { bookTopWords(tile) }
+    val far = tile.progress.takeIf { tile.status == "reading" && it > 0.005f }
     CoverDoorTop(
-        shown = tile,
-        words = words,
+        // (the line on the right says how far you are, so the words don't say it again)
+        words = if (far == null) words else words.copy(tag = null, progress = null),
         glow = glow,
-        height = booksTopHeight(overlap, screenHeight),
+        height = booksTopHeight(overlap, LocalConfiguration.current.screenHeightDp.dp),
         overlap = overlap,
-        coverRatio = BOOK_RATIO,
         edge = side(true),
-        // Ben 2026-12-14: never a cover here (the same book is lit in the row); two lines about the book instead
-        showCover = false,
         storyLines = 2,
-    ) { t, m ->
-        Box(m) {
-            BookCoverImage(t.cover, t.name, Modifier.fillMaxSize(), audio = t.isAudio)
-            if (t.status == "reading" && t.progress > 0.005f) {
-                ProgressStrip(t.progress, Modifier.align(Alignment.BottomCenter))
-            }
-        }
-    }
+        side = if (far == null) null else ({ ReadingLine(words.tag.orEmpty(), far, light) }),
+    )
 }
 
 private const val TOP_AREA_WAIT_MS = 500L

@@ -168,7 +168,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   const FIND = [
     ["Subtitles", "subtitle captions words", "watching"], ["Subtitle language", "subtitle language english", "watching"], ["Audio language", "audio language dub", "watching"],
     ["Play the next episode by itself", "autoplay next episode", "watching"], ["Skip intros and credits by themselves", "skip intro credits", "watching"],
-    ["Quality", "quality picture slow", "picture"], ["Music bars", "music bars sound", "picture"], ["Fade between songs", "fade songs music gapless sound", "picture"],
+    ["Quality", "quality picture slow", "picture"], ["Song wave", "song wave music bars sound", "picture"], ["Fade between songs", "fade songs music gapless sound", "picture"],
     ["Theme", "theme colours colors look dark", "look"], ["Text size", "text size bigger zoom", "look"], ["Password", "password", "you"], ["Profile picture", "picture photo avatar", "you"],
     ["Sign in a TV or phone", "code quick connect sign in tv phone", "devices"], ["Install Glowfin", "install app", "install"], ["Help and updates", "help update how new", "help"],
     ["People and their limits", "people family kids limits", "family"], ["What Kids watched", "kids watched", "family"], ["Reset this browser", "reset behind", "behind"],
@@ -206,7 +206,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     autoplay: () => setRow("Play the next episode by itself", "When an episode ends, the next one starts.", valBtn("autoplay", ws.autoplay === false ? "Off" : "On")),
     autoskip: () => setRow("Skip intros and credits by themselves", "Otherwise a Skip button shows. You can also pick this for one show in the player.", valBtn("autoskip", ws.autoskip ? "On" : "Off")),
     quality: () => setRow("Quality", "Lower it if videos keep stopping to load.", valBtn("quality", label(qualities, ws.quality || "auto"))),
-    musicBars: () => setRow("Music bars", "The towers of coloured squares that move with the music on Now playing.", valBtn("musicBars", ws.musicBarsOff ? "Off" : "On")),
+    musicBars: () => setRow("Song wave", "Now playing shows the song as a wave of light. Off = a plain line.", valBtn("musicBars", ws.musicBarsOff ? "Off" : "On")),
     musicFade: () => setRow("Fade between songs", "Songs fade into each other. Songs of one album still play straight on.", valBtn("musicFade", ws.musicFadeOn ? "On" : "Off")),
     theme: () => setRow("Theme", "The colours of Glowfin.", valBtn("theme", (B.THEMES.find((t) => t.value === B.theme()) || B.THEMES[0]).label)),
     // Glass theme upgrade (Ben 2026-12-12, D5): what shows behind the glass (only on the Glass theme)

@@ -1158,8 +1158,8 @@
     <string name="benflix_episodes_watched">%1$d of %2$d watched</string>
     <string name="benflix_rewatch">Rewatch from the start</string>
     <string name="benflix_fix_match">Wrong match? Fix it</string>
-    <string name="benflix_music_bars">Music bars</string>
-    <string name="benflix_music_bars_on">Colourful towers bounce along with the music on Now playing</string>
+    <string name="benflix_music_bars">Song wave</string>
+    <string name="benflix_music_bars_on">Now playing shows the song as a wave of light</string>
     <string name="benflix_music_fade">Fade between songs</string>
     <string name="benflix_music_fade_on">Songs fade into each other (songs of one album still play straight on)</string>
     <string name="benflix_music_fade_off">Off: songs play straight on with no gap</string>

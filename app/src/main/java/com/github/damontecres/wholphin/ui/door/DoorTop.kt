@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -79,7 +77,6 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.rememberCalmWashOn
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
-import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -693,11 +690,10 @@ internal val LEFT_WORDS = Color(0xFFE3E5E8)
 private val LEFT_BAR = 120.dp
 
 /*
- * Glowfin new look, part 3 (Ben approved 2026-11-22): Music, Books and Games land straight on a row too. Their
- * covers are square or tall, so instead of art filling the screen the cover of the card you're on stands sharp at
- * the top right, with its own colours glowing softly behind the page. The words on the left are the same as Home and
- * Movies (part 2): a fixed title box, a "by" line, a short facts line, the aqua tag and a 2-line story.
- * Made for the TCL TVs: one small cover, two painted colour fades, no blur.
+ * The top of Music, Books, Games and the cover rows in Requests. Their covers are square or tall, and the same cover is
+ * lit in the row right below, so there is no second copy of it here (Ben 2026-12-14). The words on the left are the same
+ * as Home and Movies: the name, a "by" line, a short facts line, the aqua tag and a story. Light Trails part 3 (Ben
+ * 2026-12-26): the page takes the lit cover's colours, and on the right stands one line of light (LightLines.kt).
  */
 
 /** What the cover top says about the card you're on */
@@ -720,27 +716,20 @@ internal fun coverTopHeight(
     overlap: Dp,
 ): Dp = (screenHeight * TOP_SHARE).coerceIn(overlap + 180.dp, overlap + 230.dp)
 
-/**
- * The top of the Music, Books and Games For you tabs on TV and wide screens. [shown] is the card you're on (it should
- * already wait until you stop moving); [cover] draws its cover, [coverRatio] is the cover's width for its height.
- */
+/** The top of a page of covers on TV. [side] is the line of light on the right. */
 @Composable
-internal fun <T> CoverDoorTop(
-    shown: T,
+internal fun CoverDoorTop(
     words: CoverTopWords,
     glow: CoverGlowColors,
     height: Dp,
     overlap: Dp,
-    coverRatio: Float,
     modifier: Modifier = Modifier,
     edge: Dp = BenflixSpace.tvEdge,
-    /** Ben 2026-11-23: Books shows no cover at the top right (the same book is right there in the row) */
-    showCover: Boolean = true,
-    /** How many lines the story may take; by default calm strips with no cover keep it to one */
-    storyLines: Int? = null,
-    cover: @Composable (T, Modifier) -> Unit,
+    /** How many lines the story may take */
+    storyLines: Int = 1,
+    side: (@Composable () -> Unit)? = null,
 ) {
-    // Calm U1/U7 (Ben 2026-12-02): black page, no coloured glow behind the top, the cover sharp with no shadow
+    // Calm U1/U7 (Ben 2026-12-02): no coloured glow behind the top
     val calm = GlowfinTheme.calm
     BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
         // The glow reaches up under the header and tabs, and a little way down behind the first row
@@ -754,31 +743,20 @@ internal fun <T> CoverDoorTop(
                     .height(height * GLOW_REACH),
             )
         }
-        val coverHeight = (height - overlap - COVER_TOP - COVER_BOTTOM).coerceAtLeast(60.dp)
-        val coverWidth = if (showCover) coverHeight * coverRatio else 0.dp
-        // Seen on the robot's TV pictures (2026-12-15): on a TV the cover ran 32 dp past the clock, into the edge
-        // older TVs cut off. It ends on the same right line as the clock now.
-        val coverEnd = if (rememberIsTv()) BenflixSpace.tvOuterEdge else edge
-        // The cover on the right, whole and sharp, like an album standing on a shelf
-        if (showCover) {
+        val lineWidth = if (side != null) SIDE_LINE else 0.dp
+        if (side != null) {
+            // It ends on the same right line as the clock
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = overlap + COVER_TOP, end = coverEnd)
-                    .height(coverHeight)
-                    .aspectRatio(coverRatio)
-                    .then(if (calm) Modifier.clip(BenflixShapes.Card) else Modifier.shadow(18.dp, BenflixShapes.Card)),
-            ) {
-                Crossfade(targetState = shown, animationSpec = tween(COVER_FADE_MS), label = "coverTop") { t ->
-                    cover(t, Modifier.fillMaxSize())
-                }
-            }
+                    .padding(top = overlap + SIDE_LINE_TOP, end = BenflixSpace.tvOuterEdge)
+                    .width(lineWidth),
+            ) { side() }
         }
-        val room = (maxWidth - coverWidth - edge - coverEnd - 32.dp).coerceAtLeast(200.dp)
+        val room = (maxWidth - lineWidth - edge - BenflixSpace.tvOuterEdge - 32.dp).coerceAtLeast(200.dp)
         CoverWords(
             words,
-            // Calm W1/U7: the short strips with no corner cover keep the story to one line
-            storyLines = storyLines ?: if (calm && !showCover) 1 else 2,
+            storyLines = storyLines,
             modifier =
                 Modifier
                     .align(Alignment.TopStart)
@@ -792,7 +770,7 @@ internal fun <T> CoverDoorTop(
 private fun CoverWords(
     words: CoverTopWords,
     modifier: Modifier,
-    storyLines: Int = 2,
+    storyLines: Int,
 ) {
     // Calm: the Home top's words: white name, grey facts in normal weight, light story
     val calm = GlowfinTheme.calm
@@ -864,13 +842,13 @@ private fun CoverWords(
 private val NO_LOGO = TitleExtras()
 private const val TOP_SHARE = 0.52f
 private const val GLOW_REACH = 1.7f
-private val COVER_TOP = 4.dp
-private val COVER_BOTTOM = 16.dp
+
+/** The line of light on the right: how wide it is, and how far under the header it starts */
+private val SIDE_LINE = 300.dp
+private val SIDE_LINE_TOP = 10.dp
 
 /** Where the dark fade at the bottom of the art starts (share of the screen from the top) */
 internal const val BOTTOM_SHADE_FROM = .42f
-
-private const val COVER_FADE_MS = 250
 
 /**
  * Speed batch 1 (Ben 2026-12-06, A2): before an episode's own picture is used at the top, [DoorArt] checks how wide it

@@ -55,6 +55,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.AudioItem
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
+import com.github.damontecres.wholphin.ui.door.SongWave
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -88,19 +89,20 @@ enum class ShuffleMode { OFF, SHUFFLE, SMART }
 private const val SEEK_JUMP_MS = 10_000L
 
 /**
- * The progress line made of towers, with the time either side. TV: select it and Left/Right jump 10 seconds.
+ * The progress line, with the time either side: the song as a wave of light (Light Trails, Ben 2026-12-26; it was a row
+ * of dancing towers). TV: select it and Left/Right jump 10 seconds.
  * Touch: tap or drag along it.
  */
 @Composable
 fun PlayerProgress(
+    /** Which song it is: every song has its own wave */
+    song: String,
     position: Long,
     duration: Long,
-    playing: Boolean,
     barsOn: Boolean,
     isTv: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    towers: Int = 56,
     height: Dp = 40.dp,
 ) {
     var dragAt by remember { mutableStateOf<Float?>(null) }
@@ -167,9 +169,9 @@ fun PlayerProgress(
             contentAlignment = Alignment.Center,
         ) {
             if (barsOn) {
-                TowerLine(progress = f, playing = playing, towers = towers, modifier = Modifier.fillMaxSize())
+                SongWave(song = song, progress = { f }, modifier = Modifier.fillMaxSize())
             } else {
-                // Bars turned off in Settings: a plain line
+                // The wave turned off in Settings: a plain line
                 NowPlayingLine(progress = f, leftText = "", rightText = "", color = BenflixColors.Music)
             }
         }

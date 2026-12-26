@@ -144,7 +144,8 @@
     };
   };
   // img = a loaded picture, or null for the page's usual colours
-  let leaving = 0;
+  const GLOW = [[79, 227, 224], [63, 192, 234], [74, 150, 238], [111, 120, 236], [157, 94, 230]];
+  let leaving = 0, lines = GLOW;
   B.titleLight = (img) => {
     clearTimeout(leaving);
     let c = null;
@@ -164,6 +165,7 @@
     put("--tray", ground && `rgb(${ground})`);
     put("--trayrgb", ground && ground.join(","));
     for (let i = 0; i < 5; i++) put("--hl" + i, c && `rgb(${c.lines[i]})`);
+    lines = (c && c.lines) || GLOW;
   };
 
   // One low wave, each line the same way below the one before (the app draws the same ones: HomePicture.kt)
@@ -171,6 +173,56 @@
   B.LIGHT_LINES = LINES;
   // Leaving a page with a title's picture: its colours stay a moment, so the next page can go straight on to its own
   B.lightLeave = () => B.onLeave(() => { clearTimeout(leaving); leaving = setTimeout(() => B.titleLight(null), 300); });
+
+  // ---------- Music, Books and Games (part 3, Ben 2026-12-26) ----------
+  // The page takes the colours of the cover you're on, and one line of light at the top right tells you something: the
+  // song that plays, how far you are in the book, or the best three scores (the app: LightLines.kt)
+  let coverNow = "";
+  B.coverLight = (src) => {
+    coverNow = src || "";
+    if (!src) return B.titleLight(null);
+    const img = new Image();
+    img.onload = () => { if (coverNow === src) B.titleLight(img); };
+    img.onerror = () => { if (coverNow === src) B.titleLight(null); };
+    img.src = src;
+  };
+  // A song as five lines: bright up to where it is, dim after that, a white mark between them. Every song has its own wave.
+  B.songWave = (canvas, song, at) => {
+    if (!canvas || !canvas.clientWidth) return;
+    const px = devicePixelRatio || 1, w = Math.round(canvas.clientWidth * px), h = Math.round(canvas.clientHeight * px);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const g = canvas.getContext("2d"), middle = h / 2, x = clamp(at, 0, 1) * w;
+    let turn = 0;
+    for (const ch of String(song)) turn = (turn * 31 + ch.charCodeAt(0)) % 628;
+    turn /= 100;
+    g.clearRect(0, 0, w, h);
+    g.lineWidth = 1.6 * px; g.lineJoin = "round";
+    const draw = (from, to, strength) => {
+      g.save(); g.beginPath(); g.rect(from, 0, to - from, h); g.clip(); g.globalAlpha = strength;
+      lines.forEach((color, line) => {
+        g.beginPath();
+        for (let i = 0; i <= 160; i++) {
+          const t = i / 160, loud = (0.35 + 0.65 * Math.abs(Math.sin(t * 9.4 + turn))) * Math.pow(Math.max(0, Math.sin(t * Math.PI)), 0.45);
+          const swing = 0.72 * Math.sin(t * 21 + turn * 2 + line * 0.52) + 0.28 * Math.sin(t * 47 + turn + line * 0.8);
+          g.lineTo(t * w, middle + (swing * loud * 0.84 + (line - 2) * 0.05) * middle);
+        }
+        g.strokeStyle = `rgb(${color})`; g.stroke();
+      });
+      g.restore();
+    };
+    draw(x, w, 0.28); draw(0, x, 1);
+    g.fillStyle = "#fff"; g.fillRect(clamp(x - px, 0, w - 2 * px), 0, 2 * px, h);
+  };
+  B.readLine = (words, part) => `<div class="lline"><span>${esc(words)}</span><i class="lread" style="--at:${clamp(part, 0, 1)}"><b></b></i></div>`;
+  // The best is at the right end, the others as far along as their score is of it, but never on top of each other
+  B.scoreLine = (scores) => {
+    const best = scores.filter((s) => s.score > 0).sort((a, b) => a.score - b.score).slice(-3);
+    if (!best.length) return "";
+    const at = best.map((s) => s.score / best[best.length - 1].score);
+    for (let i = at.length - 2; i >= 0; i--) at[i] = Math.min(at[i], at[i + 1] - 0.32);
+    return `<div class="lline lbest"><span>Best scores</span><i class="lscore">${best.map((s, i) => `<b style="--at:${Math.max(0, at[i])}"><em>${s.score.toLocaleString()}</em><small>${esc(s.name)}</small></b>`).join("")}</i></div>`;
+  };
 
   // Home, Movies, Shows and Anime (part 2, Ben 2026-12-26): one page, each with its own rows. The words and the picture
   // on the lines stand at the top, and only the rows under them scroll. Kids keeps its own look.
