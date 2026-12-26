@@ -12,8 +12,10 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -24,9 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -37,6 +44,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -190,6 +198,61 @@ internal fun BoxScope.LightPicture(
     )
 }
 
+/** How much room a [CoverOnLines] needs under its cover and beside it */
+internal val COVER_LINES_UNDER = LINES_UNDER.dp
+internal val COVER_LINES_END = PICTURE_END.dp
+
+/**
+ * A cover the app draws by itself (a playlist's, a mix's) standing on the five lines, like the picture of any other
+ * title. Nothing fades over it; the lines are its bottom edge.
+ */
+@Composable
+internal fun CoverOnLines(
+    colors: TitleColors?,
+    /** How big the square cover is */
+    size: Dp,
+    modifier: Modifier = Modifier,
+    cover: @Composable (Modifier) -> Unit,
+) {
+    val step = with(LocalDensity.current) { 1.dp.toPx() }
+    val lines = remember(step, colors) { linesOrNone(step, colors) }
+    val shape = remember(step) { AboveLines(step) }
+    Box(modifier.size(LINES_WIDTH.dp, size + COVER_LINES_UNDER)) {
+        cover(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = COVER_LINES_END)
+                .size(size)
+                .clip(shape),
+        )
+        Spacer(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .size(LINES_WIDTH.dp, LINES_HEIGHT.dp)
+                .drawBehind { lines?.let { drawImage(it) } },
+        )
+    }
+}
+
+/** Everything of a cover that is above the first line */
+private class AboveLines(
+    private val step: Float,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline =
+        Outline.Generic(
+            linePath(line = 0, step = step, right = size.width + PICTURE_END * step, base = size.height - BELOW_BASE * step)
+                .apply {
+                    lineTo(size.width + PICTURE_END * step, -step)
+                    lineTo(size.width - LINES_WIDTH * step, -step)
+                    close()
+                }.asComposePath(),
+        )
+}
+
 private fun DrawScope.drawLook(
     look: HomeLook,
     place: LightSize,
@@ -323,11 +386,16 @@ private fun cutPicture(
 }
 
 /** The lines in the logo's own colours, or null when the TV has no memory left for them */
-private fun plainLines(step: Float): ImageBitmap? =
+private fun plainLines(step: Float): ImageBitmap? = linesOrNone(step, null)
+
+private fun linesOrNone(
+    step: Float,
+    colors: TitleColors?,
+): ImageBitmap? =
     try {
-        drawLines(step, null)
+        drawLines(step, colors)
     } catch (ex: OutOfMemoryError) {
-        Timber.w(ex, "No memory left for Home's lines")
+        Timber.w(ex, "No memory left for the lines")
         null
     }
 

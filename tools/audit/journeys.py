@@ -311,7 +311,10 @@ def covers_trip():
             step(f"{door}-right")
             d.key("DPAD_DOWN", wait=1.5)
             step(f"{door}-down")
-            d.key("DPAD_UP", wait=1.5)
+            # (with one row only, Down stays where it is and Up would go to the words at the top)
+            moved = J["steps"][-1].get("focused") != J["steps"][-2].get("focused")
+            if moved:
+                d.key("DPAD_UP", wait=1.5)
             d.key("DPAD_CENTER", wait=1)
         else:
             d.sh("input swipe 500 1600 500 1100 400")

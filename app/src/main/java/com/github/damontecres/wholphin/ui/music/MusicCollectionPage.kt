@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,12 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -51,13 +49,22 @@ import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
 import com.github.damontecres.wholphin.ui.detail.PlaylistDetails
 import com.github.damontecres.wholphin.ui.detail.title.rememberTitleWide
+import com.github.damontecres.wholphin.ui.door.coverLight
+import com.github.damontecres.wholphin.ui.main.COVER_LINES_END
+import com.github.damontecres.wholphin.ui.main.COVER_LINES_UNDER
+import com.github.damontecres.wholphin.ui.main.CoverOnLines
+import com.github.damontecres.wholphin.ui.main.PageLight
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
+import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.preferences.StringInput
 import com.github.damontecres.wholphin.ui.preferences.StringInputDialog
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.HomeLight
+import com.github.damontecres.wholphin.ui.theme.TitleColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.items
@@ -68,7 +75,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * Benflix music: an album, playlist, made-for-you mix or Liked songs (approved al-hero + pl-same + pl-own).
- * Like the movie page: the big cover on the right fading into the dark, the words and buttons on the left
+ * Like the movie page: the cover on the right standing on the lines, the words and buttons on the left
  * (Play, Shuffle, heart, More), and the songs start right under the buttons. Focus starts on Play.
  * Albums end with More by the artist and Similar albums. Easy read: big buttons and big rows (al-big).
  */
@@ -277,12 +284,28 @@ fun MusicCollectionPage(
             } else {
                 coverTint
             }
+        // Light Trails (Ben 2026-12-23): on a wide page the cover stands on the lines and the page takes its colours
+        val drawn =
+            if (GlowfinTheme.calm && kind != CollectionKind.SONGS && !state.title.isBlank()) {
+                playlistCoverColors(
+                    name = if (kind == CollectionKind.LIKED) "Liked songs" else state.title,
+                    liked = kind == CollectionKind.LIKED,
+                    mix = state.mix,
+                    playlistId = state.item?.takeIf { it.type == BaseItemKind.PLAYLIST }?.id,
+                )
+            } else {
+                emptyList()
+            }
+        val light = if (wide) coverLight(tintUrl, own = drawn) else null
+        val plain = GlowfinTheme.glass
+        if (wide) PageLight(known = light != null, ground = light?.ground.takeIf { !plain })
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            if (wide && !plain) Box(Modifier.fillMaxSize().underRail().drawBehind { drawRect(HomeLight.over(BenflixColors.Tray)) })
             val heroHeight = if (wide) ((maxHeight - overlap) * 0.46f).coerceIn(200.dp, 340.dp) + overlap else 0.dp
             // A little of the cover's colour at the top of the page only (it scrolls away with the top)
             val washShift by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-            if (washShift) {
-                CoverWash(tint, (if (wide) heroHeight else 420.dp) + 60.dp)
+            if (washShift && !wide) {
+                CoverWash(tint, 480.dp)
             }
             LazyColumn(
                 state = listState,
@@ -296,6 +319,7 @@ fun MusicCollectionPage(
                         height = heroHeight,
                         overlap = overlap,
                         side = side,
+                        light = light,
                         playFocus = playFocus,
                         // Ben: Play or Shuffle on any album, playlist or mix goes straight to Now playing. Discover weekly
                         // and Release radar (songs not on Benflix yet) play their previews one after another instead.
@@ -817,6 +841,9 @@ fun MusicCollectionPage(
     }
 }
 
+/** How far under the clock's row the cover starts on a wide page */
+private val COVER_TOP = 8.dp
+
 @Composable
 private fun CollectionHero(
     state: MusicCollectionState,
@@ -824,6 +851,8 @@ private fun CollectionHero(
     height: Dp,
     overlap: Dp,
     side: Dp,
+    /** The colours of the lines under the cover on a wide page */
+    light: TitleColors?,
     playFocus: FocusRequester,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -835,7 +864,8 @@ private fun CollectionHero(
 ) {
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
-    val coverPx = with(density) { (if (wide) height else 280.dp).roundToPx() }
+    val coverSize = if (wide) (height - overlap - COVER_TOP - COVER_LINES_UNDER).coerceAtLeast(120.dp) else 280.dp
+    val coverPx = with(density) { coverSize.roundToPx() }
     val item = state.item
     val kicker =
         when (state.kind) {
@@ -893,12 +923,12 @@ private fun CollectionHero(
     val cover: @Composable (Modifier) -> Unit = { m ->
         when {
             state.kind == CollectionKind.LIKED -> {
-                LikedCover(m, if (wide) height else 280.dp)
+                LikedCover(m, coverSize)
             }
 
             // Playlist covers (Ben 2026-12-14): a playlist's page shows its drawn cover, the same as its card
             com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm && item?.type == BaseItemKind.PLAYLIST -> {
-                PlaylistCover(name = state.title, playlistId = item.id, size = if (wide) height else 280.dp, modifier = m)
+                PlaylistCover(name = state.title, playlistId = item.id, size = coverSize, modifier = m)
             }
 
             state.kind == CollectionKind.ALBUM && item != null -> {
@@ -907,13 +937,12 @@ private fun CollectionHero(
                         imageUrlService.musicCover(item, coverPx)
                     },
                     m,
-                    shape = if (wide) RectangleShape else com.github.damontecres.wholphin.ui.theme.BenflixShapes.Card,
                 )
             }
 
             // DT18: no songs yet, so the calm playlist cover (like Liked songs), not an old picture
             item?.type == BaseItemKind.PLAYLIST && state.loaded && state.songs.isEmpty() -> {
-                PlaylistCover(name = state.title, playlistId = item.id, size = if (wide) height else 280.dp, modifier = m)
+                PlaylistCover(name = state.title, playlistId = item.id, size = coverSize, modifier = m)
             }
 
             item?.type == BaseItemKind.PLAYLIST && state.collage.size < 4 -> {
@@ -924,7 +953,7 @@ private fun CollectionHero(
                 MixCover(
                     name = state.title,
                     coverUrls = remember(state.collage) { state.collage.map { imageUrlService.albumCover(it, coverPx / 2) } },
-                    size = if (wide) height else 280.dp,
+                    size = coverSize,
                     modifier = m,
                     mix = state.mix,
                 )
@@ -966,31 +995,17 @@ private fun CollectionHero(
     if (wide) {
         // The words never go up under the top bar: the area grows taller when they need more room (Ben's photo)
         Box(Modifier.fillMaxWidth().heightIn(min = height)) {
-            Box(Modifier.align(Alignment.TopEnd).height(height).aspectRatio(1f)) {
-                if (nothingYet) {
-                    // DT18: the calm cover as a card under the clock, with no fade over it
-                    cover(Modifier.fillMaxSize().padding(top = overlap + 8.dp, end = side, bottom = 24.dp, start = 24.dp))
-                } else {
-                    cover(Modifier.fillMaxSize())
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    0f to BenflixColors.Tray,
-                                    0.5f to BenflixColors.Tray.copy(alpha = .35f),
-                                    1f to Color.Transparent,
-                                ),
-                            ),
-                    )
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to BenflixColors.Tray)))
-                }
-            }
+            CoverOnLines(
+                colors = light,
+                size = coverSize,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = overlap + COVER_TOP),
+                cover = cover,
+            )
             Column(
                 modifier =
                     Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = side, end = side, top = overlap + 20.dp, bottom = 12.dp)
+                        .padding(start = side, end = coverSize + COVER_LINES_END + 24.dp, top = overlap + 20.dp, bottom = 12.dp)
                         .widthIn(max = 640.dp),
             ) {
                 MusicKicker(
