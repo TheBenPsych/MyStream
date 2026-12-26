@@ -27,6 +27,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -217,7 +221,7 @@ private fun PhoneChoice(
                 .heightIn(min = if (number != null) 72.dp else 80.dp)
                 .clip(BenflixShapes.Card)
                 .background(if (picked) BenflixColors.Text else BenflixColors.Raised)
-                .onTap(onPick)
+                .press(onPick)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         val ink = if (picked) BenflixColors.PlainPage else if (over) BenflixColors.Muted else BenflixColors.Text
@@ -258,6 +262,16 @@ private fun People(
     }
 }
 
+/** A tap that also tells a screen reader this is a button */
+private fun Modifier.press(action: () -> Unit): Modifier =
+    onTap(action).semantics(mergeDescendants = true) {
+        role = Role.Button
+        onClick {
+            action()
+            true
+        }
+    }
+
 /** A full, finger-sized button. [bright] is the one thing to press on the page. */
 @Composable
 internal fun PhoneButton(
@@ -273,7 +287,7 @@ internal fun PhoneButton(
             .height(56.dp)
             .clip(BenflixShapes.Card)
             .background(if (bright) BenflixColors.Text else BenflixColors.Raised)
-            .onTap(onClick),
+            .press(onClick),
 ) {
     Words(
         label,

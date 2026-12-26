@@ -728,7 +728,9 @@ def phone_join_screens():
         if how is None:
             continue
         if how == "tap":
-            n = d.find(root, "^" + re.escape(view["actions"][0]["label"][:20]))
+            # A plot's number stands in its own place, so look for the words after it
+            words = re.sub(r"^\d+\. ", "", view["actions"][0]["label"])[:20]
+            n = d.find(root, "^" + re.escape(words))
             if n is None:
                 problem("PARTY_PHONE", "button missing", f"{name}: the first answer button isn't on the phone screen")
                 continue

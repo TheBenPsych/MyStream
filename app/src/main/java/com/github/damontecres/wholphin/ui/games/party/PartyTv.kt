@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.games.party
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,15 +48,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
 import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.FocusRingWidth
 import com.github.damontecres.wholphin.ui.theme.glowfinButtonBorder
+import com.github.damontecres.wholphin.ui.theme.glowfinButtonColors
 import com.github.damontecres.wholphin.ui.tryRequestFocus
-import kotlinx.coroutines.delay
 
 /** The page every party game is drawn on: 960 x 540, made as big as the TV is */
 @Composable
@@ -124,7 +131,7 @@ private fun TvLobby(
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.offset(SIDE, 396.dp).width(350.dp)) {
-        PartyButton(startWords(ui), Modifier.firstLit(focus)) { viewModel.startGame() }
+        PartyButton(startWords(ui), Modifier.focusRequester(focus)) { viewModel.startGame() }
         Words(
             ui.error ?: "${ui.kind.minPlayers} to $MOST_PLAYERS players",
             15.sp,
@@ -145,13 +152,9 @@ internal fun startWords(ui: PartyUi): String {
 private fun TvRound(ui: PartyUi) {
     val answer = ui.phase == PartyPhase.REVEAL
     Words(ui.kind.title, 18.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.offset(SIDE, 24.dp))
-    Words(
-        "Round ${ui.round} of ${ui.rounds}",
-        15.sp,
-        color = BenflixColors.Muted,
-        align = TextAlign.Center,
-        modifier = Modifier.offset(SIDE, 27.dp).width(WIDE),
-    )
+    Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.offset(SIDE, 27.dp).width(WIDE)) {
+        Words("Round ${ui.round} of ${ui.rounds}", 15.sp, color = BenflixColors.Muted, lines = 1)
+    }
     if (!answer) {
         val time = rememberTimeLeft(ui.endsAt, ui.lasts)
         TimeSeconds(time, Modifier.offset(SIDE, 17.dp).width(WIDE))
@@ -630,7 +633,7 @@ private fun TvOver(
             lines = 1,
             modifier = Modifier.padding(top = 8.dp, bottom = 26.dp),
         )
-        PartyButton("Play again", Modifier.firstLit(focus)) { viewModel.startGame() }
+        PartyButton("Play again", Modifier.focusRequester(focus)) { viewModel.startGame() }
         PartyButton("Change players", Modifier.padding(top = 12.dp)) { viewModel.backToLobby() }
     }
 }
@@ -713,52 +716,59 @@ internal fun Words(
     modifier = modifier,
 )
 
-/** The button a page opens on */
-private class FirstLit {
-    val focus = FocusRequester()
-    var lit = false
+/** Puts the remote on the page's main button when the page opens */
+@Composable
+private fun rememberFirstLit(): FocusRequester {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.tryRequestFocus() }
+    return focus
 }
 
 /**
- * Lights the page's main button for the remote. Asking once is not enough: when the button that was just pressed goes away
- * with the last page, its light can be cleared right after the new button got it, and then nothing on the TV is lit.
+ * A button for the remote. It watches by itself whether the remote is on it: when a page changes, the TV library's button can
+ * get the focus before it listens for it, and then it works but never lights up.
  */
-@Composable
-private fun rememberFirstLit(): FirstLit {
-    val first = remember { FirstLit() }
-    LaunchedEffect(first) {
-        var steady = 0
-        var tries = 0
-        while (steady < 2 && tries < 12) {
-            if (first.lit) steady++ else first.focus.tryRequestFocus()
-            tries++
-            delay(60)
-        }
-    }
-    return first
-}
-
-private fun Modifier.firstLit(first: FirstLit): Modifier = focusRequester(first.focus).onFocusChanged { first.lit = it.isFocused }
-
 @Composable
 internal fun PartyButton(
     label: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-) = Button(
-    onClick = onClick,
-    shape = ButtonDefaults.shape(BenflixShapes.Card),
-    border = glowfinButtonBorder(BenflixShapes.Card),
-    modifier = modifier,
 ) {
-    Words(
-        label,
-        18.sp,
-        weight = FontWeight.SemiBold,
-        color = androidx.tv.material3.LocalContentColor.current,
-        lines = 1,
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
-    )
+    var lit by remember { mutableStateOf(false) }
+    val ring = Border(BorderStroke(FocusRingWidth, BenflixColors.Focus), shape = BenflixShapes.Card)
+    Button(
+        onClick = onClick,
+        shape = ButtonDefaults.shape(BenflixShapes.Card),
+        colors =
+            if (lit) {
+                ButtonDefaults.colors(
+                    containerColor = BenflixColors.FocusFill,
+                    contentColor = BenflixColors.OnFocusFill,
+                    focusedContainerColor = BenflixColors.FocusFill,
+                    focusedContentColor = BenflixColors.OnFocusFill,
+                    pressedContainerColor = BenflixColors.FocusFill,
+                    pressedContentColor = BenflixColors.OnFocusFill,
+                )
+            } else {
+                glowfinButtonColors()
+            },
+        border =
+            if (lit) {
+                ButtonDefaults.border(border = ring, focusedBorder = ring, pressedBorder = ring)
+            } else {
+                glowfinButtonBorder(BenflixShapes.Card)
+            },
+        modifier = modifier.onFocusChanged { lit = it.isFocused },
+    ) {
+        Words(
+            label,
+            18.sp,
+            weight = FontWeight.SemiBold,
+            color = if (lit) BenflixColors.OnFocusFill else LocalContentColor.current,
+            lines = 1,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
+        )
+    }
 }
 
 private val PAGE_WIDE = 960.dp
