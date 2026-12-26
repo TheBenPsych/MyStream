@@ -231,7 +231,10 @@ def tap(n):
         touch_tap(n)
         return
     label = n.get("text") or n.get("content-desc") or ""
-    n = resolve(n)
+    words, n = n, resolve(n)
+    # A name under a picture belongs to the lit picture; words inside their own button (a list row) never do. Without
+    # this, asking for Spanish pressed OK on English, the row above it.
+    under = not contains(n, words) or n is words
     tx, ty = center(n)
     for _ in range(30):
         root = LAST_ROOT[0] if _ == 0 else dump(dismiss=False)
@@ -240,7 +243,7 @@ def tap(n):
             key("DPAD_DOWN", wait=0.4)
             continue
         # is the target inside the focused thing (or the focused thing inside the target)?
-        if contains(f, n) or contains(n, f) or label_under(f, n):
+        if contains(f, n) or contains(n, f) or (under and label_under(f, n)):
             key("DPAD_CENTER", wait=0.8)
             return
         fx, fy = center(f)
