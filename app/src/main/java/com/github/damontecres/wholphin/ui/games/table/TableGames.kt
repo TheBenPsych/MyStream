@@ -43,6 +43,8 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.ui.games.turns.TurnPlayer
+import com.github.damontecres.wholphin.ui.games.turns.WhoIsPlaying
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -216,6 +218,8 @@ data class TableSeats(
     val glowfin: Int = 0,
     /** 1 easy, 2 medium, 3 hard */
     val level: Int = 2,
+    /** The people by name and picture, when the game asked for them */
+    val names: List<TurnPlayer> = emptyList(),
 )
 
 @HiltViewModel
@@ -434,7 +438,11 @@ fun TablePlayPage(
     ) {
         val s = seats
         if (s == null) {
-            TableSetup(game, viewModel.me, onStart = { seats = it }, onLeave = viewModel::leave)
+            if (game == TableGame.FIVE_DICE) {
+                FiveDiceSetup(onStart = { seats = it }, onLeave = viewModel::leave)
+            } else {
+                TableSetup(game, viewModel.me, onStart = { seats = it }, onLeave = viewModel::leave)
+            }
         } else {
             val again: () -> Unit = { round += 1 }
             val leave = viewModel::leave
@@ -444,7 +452,7 @@ fun TablePlayPage(
                     TableGame.CHECKERS -> CheckersGame(s, viewModel.me, again, leave)
                     TableGame.CHESS -> ChessGame(s, viewModel.me, again, leave)
                     TableGame.FOUR_ROW -> FourRowGame(s, viewModel.me, again, leave)
-                    TableGame.FIVE_DICE -> FiveDiceGame(s, viewModel.me, again, leave)
+                    TableGame.FIVE_DICE -> FiveDiceGame(s, again, leave)
                     else -> CardTablePage(game, viewModel.me, leave)
                 }
             }
@@ -452,7 +460,30 @@ fun TablePlayPage(
     }
 }
 
-/** "Who's playing?" before a game starts */
+/** Five Dice: who's playing, and how many players Glowfin adds */
+@Composable
+private fun FiveDiceSetup(
+    onStart: (TableSeats) -> Unit,
+    onLeave: () -> Unit,
+) {
+    var wanted by remember { mutableIntStateOf(1) }
+    WhoIsPlaying(
+        title = TableGame.FIVE_DICE.title,
+        least = 1,
+        most = FIVE_DICE_SEATS,
+        onStart = { people ->
+            onStart(TableSeats(people = people.size, glowfin = wanted.coerceAtMost(FIVE_DICE_SEATS - people.size), names = people))
+        },
+        onLeave = onLeave,
+    ) { people ->
+        val room = 0..(FIVE_DICE_SEATS - people)
+        Stepper("Glowfin players", wanted.coerceIn(room), room) { wanted = it }
+    }
+}
+
+private const val FIVE_DICE_SEATS = 6
+
+/** Glowfin or a friend, before a game for two starts */
 @Composable
 private fun TableSetup(
     game: TableGame,
@@ -464,8 +495,6 @@ private fun TableSetup(
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.tryRequestFocus() }
     val isTv = rememberIsTv()
-    var people by remember { mutableIntStateOf(1) }
-    var bots by remember { mutableIntStateOf(1) }
     var level by remember { mutableIntStateOf(2) }
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -488,46 +517,22 @@ private fun TableSetup(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
         ) {
-            if (game == TableGame.FIVE_DICE) {
-                Stepper("People", people, 1..6, Modifier.focusRequester(first)) { v ->
-                    people = v
-                    if (people + bots > 6) bots = 6 - people
-                }
-                Stepper("Glowfin players", bots, 0..(6 - people)) { bots = it }
-                if (bots > 0) LevelRow(level) { level = it }
-                TableButton(
-                    "Start",
-                    { onStart(TableSeats(people = people, glowfin = bots, level = level)) },
-                    primary = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    wide = true,
-                )
-                TableLine(
-                    if (isTv) {
-                        "People take turns with the remote. Glowfin plays its own turns."
-                    } else {
-                        "People take turns on this screen. Glowfin plays its own turns."
-                    },
-                    BenflixColors.Muted,
-                )
-            } else {
-                TableButton(
-                    "Play Glowfin",
-                    { onStart(TableSeats(people = 1, glowfin = 1, level = level)) },
-                    primary = true,
-                    sub = "$me against Glowfin",
-                    modifier = Modifier.fillMaxWidth().focusRequester(first),
-                    wide = true,
-                )
-                LevelRow(level) { level = it }
-                TableButton(
-                    "Two people",
-                    { onStart(TableSeats(people = 2, glowfin = 0)) },
-                    sub = if (isTv) "Pass the remote after each move" else "Take turns on this screen",
-                    modifier = Modifier.fillMaxWidth(),
-                    wide = true,
-                )
-            }
+            TableButton(
+                "Play Glowfin",
+                { onStart(TableSeats(people = 1, glowfin = 1, level = level)) },
+                primary = true,
+                sub = "$me against Glowfin",
+                modifier = Modifier.fillMaxWidth().focusRequester(first),
+                wide = true,
+            )
+            LevelRow(level) { level = it }
+            TableButton(
+                "Two people",
+                { onStart(TableSeats(people = 2, glowfin = 0)) },
+                sub = if (isTv) "Pass the remote after each move" else "Take turns on this screen",
+                modifier = Modifier.fillMaxWidth(),
+                wide = true,
+            )
             TableButton("Back", onLeave, modifier = Modifier.fillMaxWidth(), wide = true)
         }
     }

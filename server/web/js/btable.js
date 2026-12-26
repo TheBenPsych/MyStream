@@ -57,7 +57,7 @@
   .tb-setup .lv{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.tb-setup h2,.tb-setup p{margin:0}.tb-setup .btn[data-a=go]{margin-top:8px}
   .tb-setup .lv .btn.on:not(:hover):not(:focus-visible){background:var(--raise);color:var(--aqua);box-shadow:inset 0 0 0 2px var(--aqua)}
   .tb-setup [data-a=go]{min-width:200px;justify-content:center}
-  .tb-step{display:flex;align-items:center;gap:12px}.tb-step b{min-width:28px;text-align:center;font-size:20px}
+  .tb-step{display:flex;align-items:center;justify-content:center;gap:12px}.tb-step b{min-width:28px;text-align:center;font-size:20px}
   /* A finger has no marker to move, so nothing looks picked before you touch it */
   html.touch .tb-sq.cur::after{content:none}html.touch .tb-card.cur:not(.pick),html.touch .tb-roll.cur{box-shadow:none}html.touch .tb-die.cur{outline:0}
   @media (max-width:700px){
@@ -505,23 +505,33 @@
     // ---------- who's playing ----------
     const setup = (start) => {
       if (!g.versus) return start({ people: 1, glowfin: 0, level: 2 });
-      const dice = g.game === "FIVE_DICE";
-      let people = 1, glowfin = 1, level = 2;
+      if (g.game === "FIVE_DICE") {
+        const most = 6;
+        let wanted = 1;
+        keyHandler = null;
+        return B.turns.who(stage, {
+          title: g.title, least: 1, most, leave: ctx.quit,
+          extra: (people) => {
+            const bots = Math.min(wanted, most - people);
+            return {
+              html: `<div class="tb-step"><span>Glowfin players</span><button class="btn small" data-a="g-" aria-label="Fewer">−</button><b>${bots}</b><button class="btn small" data-a="g+" aria-label="More">+</button></div>`,
+              wire: (box, draw) => {
+                box.querySelector('[data-a="g-"]').onclick = () => { wanted = Math.max(0, bots - 1); draw('[data-a="g-"]'); };
+                box.querySelector('[data-a="g+"]').onclick = () => { wanted = Math.min(most - people, bots + 1); draw('[data-a="g+"]'); };
+              },
+            };
+          },
+        }, (names) => start({ people: names.length, glowfin: Math.min(wanted, most - names.length), level: 2, names }));
+      }
+      let level = 2;
       const draw = () => {
-        stage.innerHTML = `<div class="tb-setup"><h2>${esc(g.title)}</h2><p class="dim">Who's playing?</p>${dice
-          ? `<div class="tb-step"><span>People</span><button class="btn small" data-a="p-">−</button><b>${people}</b><button class="btn small" data-a="p+">+</button></div>
-             <div class="tb-step"><span>Glowfin players</span><button class="btn small" data-a="g-">−</button><b>${glowfin}</b><button class="btn small" data-a="g+">+</button></div>`
-          : ""}<div class="lv">${["Easy", "Medium", "Hard"].map((l, i) => `<button class="btn${level === i + 1 ? " on" : ""}" data-a="l${i + 1}" aria-pressed="${level === i + 1}">${l}</button>`).join("")}</div>
-          <button class="btn white" data-a="go">${dice ? "Start" : "Play Glowfin"}</button>${dice ? "" : `<button class="btn" data-a="two">Two people</button>`}<button class="btn" data-a="back">Back</button></div>`;
+        stage.innerHTML = `<div class="tb-setup"><h2>${esc(g.title)}</h2><p class="dim">Who's playing?</p><div class="lv">${["Easy", "Medium", "Hard"].map((l, i) => `<button class="btn${level === i + 1 ? " on" : ""}" data-a="l${i + 1}" aria-pressed="${level === i + 1}">${l}</button>`).join("")}</div>
+          <button class="btn white" data-a="go">Play Glowfin</button><button class="btn" data-a="two">Two people</button><button class="btn" data-a="back">Back</button></div>`;
         stage.querySelectorAll("[data-a]").forEach((b) => {
           b.onclick = () => {
             const a = b.dataset.a;
-            if (a === "p-") people = Math.max(1, people - 1);
-            else if (a === "p+") people = Math.min(6 - glowfin, people + 1);
-            else if (a === "g-") glowfin = Math.max(people > 1 ? 0 : 0, glowfin - 1);
-            else if (a === "g+") glowfin = Math.min(6 - people, glowfin + 1);
-            else if (a[0] === "l") level = +a[1];
-            else if (a === "go") return start({ people, glowfin: dice ? glowfin : 1, level });
+            if (a[0] === "l") level = +a[1];
+            else if (a === "go") return start({ people: 1, glowfin: 1, level });
             else if (a === "two") return start({ people: 2, glowfin: 0, level });
             else if (a === "back") return ctx.quit();
             draw();
@@ -660,7 +670,7 @@
     // ---------- Five Dice ----------
     const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
     const fiveDice = (seats) => {
-      const players = [...Array.from({ length: Math.max(1, seats.people) }, (_, i) => ({ name: i ? `Player ${i + 1}` : me, glowfin: false })),
+      const players = [...seats.names.map((x) => ({ name: x.name, glowfin: false })),
         ...Array.from({ length: seats.glowfin }, (_, i) => ({ name: seats.glowfin === 1 ? "Glowfin" : `Glowfin ${i + 1}`, glowfin: true }))];
       const game = new FiveDice(players);
       let zone = "roll", spot = 0, busy = false, over = false;
@@ -685,7 +695,7 @@
       const draw = () => {
         const p = game.player, gt = glowfinTurn(), canRoll = game.canRoll() && !gt;
         stage.innerHTML = `<div class="tb-wrap"><div class="tb-side" style="align-items:center;text-align:center;max-width:420px">
-          <div class="tb-say">${game.over ? "Game over" : gt ? `${esc(p.name)} is playing…` : `${esc(p.name)}'s turn`}</div>
+          <div class="tb-say">${game.over ? "Game over" : gt ? `${esc(p.name)} is playing…` : B.turns.badge(seats.names[game.current], game.current)}</div>
           <div class="tb-dice">${game.dice.map((d, i) => `<div class="tb-die${game.held[i] && game.rolls ? " kept" : ""}${!game.rolls ? " blank" : ""}${zone === "dice" && spot === i ? " cur" : ""}" data-d="${i}">${game.rolls ? PIPS[d].map((k) => `<b style="left:${24 + (k % 3) * 26}%;top:${24 + Math.floor(k / 3) * 26}%"></b>`).join("") : ""}</div>`).join("")}</div>
           <button class="btn ${canRoll ? "white" : ""} tb-roll${zone === "roll" ? " cur" : ""}" id="tbRoll" ${canRoll ? "" : "disabled"}>${gt ? "Glowfin is rolling" : game.rolls === 0 ? "Roll" : game.canRoll() ? `Roll again (${3 - game.rolls} left)` : "Pick a box"}</button>
           <div class="dim">${gt ? "Watch Glowfin pick its dice." : game.rolls === 0 ? "Roll up to 3 times. Keep the dice you like." : `${B.touchScreen() ? "Tap" : "Click"} a die to keep it. Then pick a box on the sheet.`}</div>

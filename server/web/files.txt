@@ -195,6 +195,7 @@ fonts/glowfin_lexend_semibold.ttf
 fonts/glowfin_lexend_bold.ttf
 fonts/lexend.LICENSE.txt
 try-list.json
+js/bturns.js
 js/btable.js
 js/bcards.js
 img/games/table_solitaire.webp
