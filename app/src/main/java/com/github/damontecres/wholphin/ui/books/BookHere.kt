@@ -62,7 +62,11 @@ internal fun bookHere(
                     )
                 }
                 val want = (p?.tile ?: tile).want
-                add(TitleButton("My List", if (want) BenflixIcon.CHECK else BenflixIcon.PLUS, { p?.let(viewModel::toggleWant) }))
+                add(
+                    TitleButton(if (want) "On My List" else "My List", if (want) BenflixIcon.CHECK else BenflixIcon.PLUS, {
+                        p?.let(viewModel::toggleWant)
+                    }),
+                )
                 add(TitleButton("Full page", BenflixIcon.ARROW, onFullPage))
             },
         tiles = remember(p) { p?.let { chapterTiles(it, viewModel) }.orEmpty() },

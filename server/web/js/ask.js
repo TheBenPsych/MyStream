@@ -260,7 +260,7 @@
     const wish = async (e, el) => {
       wished = !wished;
       await B.call("POST", "api/asks/wish", { type, tmdb: +id, title: t, poster: d.posterPath || "", on: wished }).catch((err) => { wished = !wished; B.toast(B.say(err)); });
-      if (el) el.innerHTML = `${I(wished ? "check" : "plus")} <span>My List</span>`;
+      if (el) el.innerHTML = `${I(wished ? "check" : "plus")} <span>${B.listWord(wished)}</span>`;
       if (wished) {
         B.toast(status > 1 ? "On your list. It shows up in My List the moment it arrives." : "On your list. Asking for it now.");
         if (status <= 1) ask();
@@ -268,7 +268,7 @@
     };
     const buttons = [
       first,
-      !here && !kids ? { id: "bWish", label: "My List", icon: wished ? "check" : "plus", onClick: wish } : null,
+      !here && !kids ? { id: "bWish", label: B.listWord(wished), icon: wished ? "check" : "plus", onClick: wish } : null,
       gapButton,
       { label: "Trailer", icon: "trailer", off: trailer ? "" : "No trailer for this one yet", onClick: () => B.trailer({ RemoteTrailers: [{ Url: `https://www.youtube.com/watch?v=${trailer.key}` }] }) },
       { label: "More", icon: "more", onClick: () => B.tpMore(t, [

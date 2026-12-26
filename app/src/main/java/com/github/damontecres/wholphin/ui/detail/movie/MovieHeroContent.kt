@@ -188,10 +188,9 @@ fun MovieHeroContent(
             )
             add(
                 TitleButton(
-                    label = "My List",
+                    label = if (movie.favorite) "On My List" else "My List",
                     icon = if (movie.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
                     onClick = { actions.setMyList(!movie.favorite) },
-                    note = if (movie.favorite) "On your list" else null,
                 ),
             )
             if (!easy) {

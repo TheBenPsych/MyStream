@@ -1222,6 +1222,7 @@ B.top = (place, color, opts) => {
     <div class="hstart">${place ? `<span class="place" role="heading" aria-level="1" style="color:${color || "var(--ink)"}">${esc(place)}</span>` : ""}${B.me && B.me.kids ? '<span class="pbadge">Kids</span>' : ""}</div>
     <div class="right">
       ${B.me && !B.me.kids ? `<button type="button" class="rflag" id="rflag" title="Report this page (Shift+R)" aria-label="Report this page">${I("flag")}<span>Report</span></button>` : ""}
+      ${B.phoneLayout() && B.me && !B.me.kids && /^#\/(home|movies|shows|anime|music)?(\?|$)/.test(location.hash || "#/") ? `<a class="psearch" href="#/search" aria-label="Search">${I("search")}</a>` : ""}
       <span class="clock" id="clock">${esc(t[0])}<small>${esc(t[1] || "")}</small></span>
     </div>
   </header>${B.pageTabs ? B.pageTabs(location.hash) : ""}`;

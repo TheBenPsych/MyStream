@@ -284,7 +284,7 @@ fun GamesPage(
                 // Ben 2026-11-28: board, card and dice games for the living room
                 add(DoorSection(TAB_TABLE, "Table", BenflixIcon.DICE, inAll = true))
                 add(DoorSection(TAB_SCORES, "Scores", BenflixIcon.STATS, inAll = true))
-                add(DoorSection(TAB_MINE, "My List", BenflixIcon.HEART))
+                add(DoorSection(TAB_MINE, "My List", BenflixIcon.PLUS))
             }
         }
     // A game picked in Search opens its page as soon as the game list is here
@@ -443,7 +443,9 @@ fun GamesPage(
                 buttons =
                     listOf(
                         TitleButton(playLabel, BenflixIcon.PLAY, { viewModel.playHere(context, ref, resume) }),
-                        TitleButton("My List", if (liked) BenflixIcon.CHECK else BenflixIcon.PLUS, { viewModel.toggleFavourite(ref.id) }),
+                        TitleButton(if (liked) "On My List" else "My List", if (liked) BenflixIcon.CHECK else BenflixIcon.PLUS, {
+                            viewModel.toggleFavourite(ref.id)
+                        }),
                         TitleButton("Full page", BenflixIcon.ARROW, { viewModel.choose(ref) }),
                     ),
                 cover = ref.coverUrl,

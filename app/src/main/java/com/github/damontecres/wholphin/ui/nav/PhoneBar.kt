@@ -397,7 +397,7 @@ fun PhoneMorePage(
         } else {
             doors.forEach { door -> MoreLine(door.glowIcon(), door.title, null, { onDoor(door) }) }
         }
-        if (showMyList) MoreLine(null, "My List", null, onMyList, benflixIcon = BenflixIcon.HEART)
+        if (showMyList) MoreLine(null, "My List", null, onMyList, benflixIcon = BenflixIcon.PLUS)
         Spacer(Modifier.height(14.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -274,7 +274,7 @@ fun SignInScreens(
                         Question("Sign in with a code", "No password needed")
                         PhoneCode(code = phoneCode, problem = phoneProblem, onTryAgain = actions.startPhone)
                         Line(
-                            "On a TV or phone that's already signed in, open My Glowfin, then Quick Connect, and type this code.",
+                            "On a phone that's signed in: More, your name, Sign in a TV. On a TV: your picture in the menu, Sign in a phone or TV. Then type this code.",
                         )
                         SignInButton("Type it in instead") { goBack() }
                     } else {
@@ -340,7 +340,7 @@ private fun PhoneHalf(
         lineHeight = BenflixType.pageTitle * 1.15f,
         fontWeight = if (GlowfinTheme.calm) FontWeight.SemiBold else FontWeight.ExtraBold,
     )
-    Line("On your phone, open Glowfin, then My Glowfin › Quick Connect, and type this code:")
+    Line("In Glowfin on your phone, tap More, then your name, then Sign in a TV, and type this code:")
     PhoneCode(code = code, problem = problem, onTryAgain = onTryAgain)
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(

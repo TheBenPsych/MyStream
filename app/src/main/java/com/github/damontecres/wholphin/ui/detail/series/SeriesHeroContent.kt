@@ -197,10 +197,9 @@ fun SeriesHeroContent(
             )
             add(
                 TitleButton(
-                    label = "My List",
+                    label = if (series.favorite) "On My List" else "My List",
                     icon = if (series.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
                     onClick = { actions.setMyList(!series.favorite) },
-                    note = if (series.favorite) "On your list" else null,
                 ),
             )
             // Full check 2G (Ben 2026-12-21): Rate is a button here too, like on movies (it was tucked inside More)

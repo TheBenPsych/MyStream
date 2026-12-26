@@ -41,7 +41,7 @@ object WhereAmI {
             is Destination.Search -> "Search"
             is Destination.Requests -> "Requests"
             is Destination.AnimeGenres -> destination.picked.joinToString(" + ").ifEmpty { "Anime deep search" }
-            is Destination.MyBenflix -> "My Glowfin"
+            is Destination.MyBenflix -> "My watching"
             is Destination.Me -> "Me"
             is Destination.Favorites -> "My List"
             is Destination.Settings -> "Settings"

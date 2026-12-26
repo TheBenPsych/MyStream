@@ -210,7 +210,7 @@
         return [
           main,
           other ? { icon: other.kind === "audiobook" ? "ears" : "book", word: other.kind === "audiobook" ? "Listen" : "Read", run: () => swap(d) } : null,
-          { icon: t.want ? "check" : "plus", word: "My List", run: async () => { await api("POST", "want", { id: d.id, want: !d.want }); d.want = !d.want; B.cache = {}; } },
+          { icon: t.want ? "check" : "plus", word: B.listWord(t.want), run: async () => { await api("POST", "want", { id: d.id, want: !d.want }); d.want = !d.want; B.cache = {}; } },
         ].filter(Boolean);
       },
       line: audio || manga ? (d) => {

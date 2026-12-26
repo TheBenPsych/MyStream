@@ -374,7 +374,7 @@ const gameKind = (card) => {
       const kept = saves && (saves.srm || saves.state), on = favs().includes(g.id);
       return [
         { icon: "play", word: kept ? "Keep playing" : "Play", off: ok ? "" : "This console doesn't play in a browser. Play it on the TV or phone.", run: () => B.go(`#/playgame/${g.id}`) },
-        { icon: on ? "check" : "plus", word: "My List", run: () => {
+        { icon: on ? "check" : "plus", word: B.listWord(on), run: () => {
           const l = favs().filter((x) => x !== g.id);
           store(favKey(), JSON.stringify(on ? l : [g.id].concat(l)));
           saveFav(g.id, !on);

@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,38 +32,44 @@ private data class HowToTip(
     val body: String,
 )
 
-private val remoteTips =
+// Easier to use e8 (Ben 2026-12-26): the old lists told people about things that left Glowfin long ago (Trailer Shuffle,
+// Easy-read mode, an older bottom bar). When a menu changes, change its line here too.
+private val watchingTips =
     listOf(
-        HowToTip("OK (the middle button)", "Opens whatever is highlighted. In a movie it shows or hides the controls."),
-        HowToTip("Back", "Goes back one page. While watching, it stops the movie and saves your spot."),
-        HowToTip("Arrows", "Move around the menus. While watching, Left and Right skip back and forward."),
-        HowToTip("Up and Down while watching Channels", "Flips to the next or previous channel, like a normal TV."),
-        HowToTip("Play / Pause", "Pauses or plays, if your remote has that button."),
+        HowToTip("While you watch", "OK shows the controls, Left and Right skip back and forward, and Back stops and saves your spot."),
+        HowToTip("Live TV", "Up and Down change the channel, like a normal TV."),
         HowToTip("Missed a line?", "While watching, press Left twice quickly. It jumps back and shows subtitles for a few seconds."),
+        HowToTip("The menu", "Press Left at the start of a row. The names show when you go into it."),
+        HowToTip("Typing is slow?", "On Search, pick Type on your phone."),
     )
 
 private val phoneTips =
     listOf(
         HowToTip("Tap", "Opens a movie or show. Tap the video while watching to show the controls."),
-        HowToTip("Press and hold a poster", "Shows quick info without opening the page."),
-        HowToTip("Bottom bar", "Home, Search, Trailer Shuffle, Channels and My Glowfin are always at the bottom."),
+        HowToTip("Hold your finger on a cover", "Shows the story and a short menu: My List, Mark as watched and more."),
+        HowToTip(
+            "The bar at the bottom",
+            "Home, Movies, Shows, Anime and Music. More has everything else, and your own page behind your name.",
+        ),
+        HowToTip("Search", "The looking glass in the top corner, or More."),
+        HowToTip("No internet later?", "Open a movie or episode and press Download. It waits under More, your name, Downloads."),
+        HowToTip("Sign in a TV", "Tap More, your name, Sign in a TV, then type the code the TV shows."),
     )
 
 private val generalTips =
     listOf(
         HowToTip("Pick up where you left off", "Anything you stopped part way through is in Keep watching on Home."),
-        HowToTip("Skip intro", "A Skip intro button pops up at the start of most episodes. Credits can be skipped too."),
-        HowToTip("My List", "Open a movie or show and press + My List to save it for later."),
-        HowToTip("Can't find something?", "Search for it. If it isn't on Glowfin yet, you can ask Ben to add it."),
-        HowToTip("Download to your phone", "On a phone, open a movie and press Download (Wi-Fi only). Find it in My Glowfin, Downloads."),
+        HowToTip("My List", "Press My List on a movie or show to save it for later. Movies, Shows and Anime each have a My List page."),
+        HowToTip("Skip intros", "A Skip intro button pops up on most episodes. Settings, Watching can do it by itself."),
+        HowToTip("Can't find something?", "Search for it. If it isn't on Glowfin yet, you can ask for it right there."),
+        HowToTip("Short on time?", "What fits tonight, at the top of Home, shows what you can finish by the time you pick."),
         HowToTip("Kids", "Pick the Kids profile on the Who's watching screen. It only shows titles rated PG or lower."),
-        HowToTip("Switch profile", "Press your profile picture at the top (TV) or in My Glowfin (phone)."),
-        HowToTip("Something to watch, fast", "Try Channels, Trailer Shuffle or the Mood quiz under More."),
-        HowToTip("Bigger text", "Turn on Easy-read mode in Settings, Look, for bigger and brighter text."),
-        HowToTip("Play on TV", "On your phone, open a movie or episode and press Play on TV. Glowfin needs to be open on the TV."),
-        HowToTip("Kids bedtime", "Set a Parent PIN in My Glowfin. Kids then goes to bed at 9 PM, and your PIN gives 30 more minutes."),
-        HowToTip("Random episodes", "On a show's page, press Random episodes. It keeps playing random ones until you press Back."),
-        HowToTip("Getting a new version", "When there's an update, Settings shows Install update at the top."),
+        HowToTip(
+            "Kids bedtime",
+            "Set a Parent PIN in Settings, Family. Kids then goes to bed at 9 PM, and your PIN gives 30 more minutes.",
+        ),
+        HowToTip("Random episodes", "On a show's page, press More, then Shuffle episodes."),
+        HowToTip("Getting a new version", "Update shows in the side menu (TV) or under More (phone) when there is one."),
     )
 
 /**
@@ -87,9 +94,15 @@ fun HowToPage(modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(bottom = 4.dp),
             )
         }
+        if (isTv) {
+            item {
+                // The first thing the remote is on, so the page opens on the picture and Down goes to the tips
+                RemotePicture(Modifier.focusRequester(firstFocus).focusable())
+            }
+        }
         val sections =
             listOf(
-                (if (isTv) "The remote" else "Using your phone") to (if (isTv) remoteTips else phoneTips),
+                (if (isTv) "Watching on the TV" else "Using your phone") to (if (isTv) watchingTips else phoneTips),
                 "Handy tips" to generalTips,
             )
         sections.forEachIndexed { sectionIndex, (title, tips) ->
@@ -124,7 +137,7 @@ fun HowToPage(modifier: Modifier = Modifier) {
                         Modifier
                             .fillMaxWidth()
                             .then(
-                                if (sectionIndex == 0 && index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                                if (!isTv && sectionIndex == 0 && index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                             ),
                     scale = ListItemDefaults.scale(focusedScale = 1f),
                 )

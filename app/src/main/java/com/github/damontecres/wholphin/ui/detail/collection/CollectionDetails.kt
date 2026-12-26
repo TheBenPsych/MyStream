@@ -198,10 +198,9 @@ private fun CollectionPage(
             if (kids) return@buildList
             add(
                 TitleButton(
-                    label = "My List",
+                    label = if (collection.favorite) "On My List" else "My List",
                     icon = if (collection.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
                     onClick = onMyList,
-                    note = if (collection.favorite) "On your list" else null,
                 ),
             )
             if (items.size > 1) {

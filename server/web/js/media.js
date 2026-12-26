@@ -676,6 +676,8 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   if (B.q("q")) st.text = B.q("q");
   // Full check 2K (Ben 2026-12-21): the Anime grids belong to the Anime page, so that's the name at the top
   const place = st.anime === "only" && B.q("anime") ? "Anime" : door.name;
+  // On phones the picks slide sideways, so the count and Show everything get a line of their own
+  const tally = '<button class="greset hidden" id="gReset">Show everything</button><span class="gcount" id="gCount"></span>';
   B.page().innerHTML = B.top(place, door.color) + `<div class="wrap" style="padding-bottom:0"><div class="h1${tabH()}">${esc(title)}</div></div>
     <div class="gridbar" style="--accent:${door.color}">
       <button class="chip on" id="gSort"></button>
@@ -684,8 +686,9 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       ${doorKey === "shows" ? `<button class="chip" id="gWatched"></button>` : ""}`}
       ${voicesOn ? `<span class="gvoices" id="gVoices"><span class="dim">Voices</span>${[["all", "All"], ["dub", "Dubbed"], ["sub", "Sub only"]].map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join("")}</span>` : ""}
       <input class="search-in" id="gText" placeholder="Search ${place === "Anime" ? "anime" : esc(door.name.toLowerCase())}" value="${esc(st.text)}">
-      <span class="gcount" id="gCount"></span>
+      ${B.phoneLayout() ? "" : tally}
     </div>
+    ${B.phoneLayout() ? `<div class="gtally">${tally}</div>` : ""}
     <div class="slim" id="slim">&nbsp;</div>
     <div class="grid-wrap${st.anime === "only" ? " big-cards" : ""}"><div class="grid-body" id="gBody">${B.spinner("wall")}</div><div class="letters hidden" id="letters"></div></div>`;
   // Polish round 4 L5 (Ben 2026-12-15): when the lit tab already says this page's name ("All movies"), the big name
@@ -694,12 +697,13 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   const litTab = $("#page > .pfilters a.on") || $("#page > .ptabs a.on .lg"), bigName = $("#page > .wrap > .h1");
   if (bigName && ((litTab && litTab.textContent.trim().toLowerCase() === title.toLowerCase()) || place.toLowerCase() === title.toLowerCase())) bigName.classList.add("tabh");
   B.wireTop();
-  const labels = { all: "Anime: All", only: "Anime only", hide: "Hide anime" };
-  const wlabels = { all: "All shows", notstarted: "Not started", watching: "Watching", finished: "Finished" };
+  // Easier to use e4 (Ben 2026-12-26): every pick opens its choices and keeps its name
+  const labels = { all: "Shown", only: "Only anime", hide: "Hidden" };
+  const wlabels = { all: "Everything", notstarted: "Not started", watching: "Part way through", finished: "Finished" };
   const paintChips = () => {
     $("#gSort").textContent = "Sort: " + SORTS[doorKey].find((s) => s[0] === st.sort)[1];
-    if ($("#gAnime")) { $("#gAnime").textContent = labels[st.anime]; $("#gAnime").classList.toggle("on", st.anime !== "all"); }
-    if ($("#gWatched")) { $("#gWatched").textContent = wlabels[st.watched]; $("#gWatched").classList.toggle("on", st.watched !== "all"); }
+    if ($("#gAnime")) { $("#gAnime").textContent = "Anime: " + labels[st.anime]; $("#gAnime").classList.toggle("on", st.anime !== "all"); }
+    if ($("#gWatched")) { $("#gWatched").textContent = "Watching: " + wlabels[st.watched]; $("#gWatched").classList.toggle("on", st.watched !== "all"); }
     if ($("#gGenre")) { $("#gGenre").textContent = st.genre || "Genre"; $("#gGenre").classList.toggle("on", !!st.genre); }
     document.querySelectorAll("#gVoices [data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === st.voices));
   };
@@ -775,18 +779,23 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       })())
     ).sort(sorters[st.sort]);
     drawn = 0;
+    // How many the picks hide (typing in the search box is not a pick)
+    const filtered = !!st.genre || st.watched !== "all" || st.voices !== "all" || (st.anime !== "all" && !B.q("anime"));
+    const hidden = filtered && !text ? all.length - shown.length : 0;
     // Calm M7 (Ben 2026-12-02): an empty My List says how to add to it
     const emptyText = st.mine && !all.length
       ? `Nothing on your list yet. ${matchMedia("(hover: none)").matches ? "Open any title and tap My List." : "Open any title and press My List."}`
       // V16 (Ben 2026-12-14): an empty Collections tab (or a library with nothing yet) says so, not "try another genre"
       : !all.length && type === "BoxSet" ? "No collections yet. Movie series show up here once Tower groups them into a set."
       : !all.length ? `Nothing here yet. Once Tower has some, they show up here.`
+      : hidden ? `Your picks above hide all ${hidden}. Show everything brings them back.`
       : "Nothing matches. Try another genre, or clear the search box.";
     $("#gBody").innerHTML = shown.length ? "" : `<div class="empty">${emptyText}</div>`;
     // Calm M3: how many, quietly on the right ("120 movies · 48 watched")
     const noun = type === "BoxSet" ? "collections" : type === "Movie" ? "movies" : "shows";
     const seen = shown.filter((it) => (it.UserData || {}).Played).length;
-    if ($("#gCount")) $("#gCount").textContent = shown.length ? `${shown.length} ${shown.length === 1 ? noun.replace(/s$/, "") : noun}${seen ? ` · ${seen} watched` : ""}` : "";
+    if ($("#gCount")) $("#gCount").textContent = shown.length ? `${shown.length} ${shown.length === 1 ? noun.replace(/s$/, "") : noun}${hidden ? ` · ${hidden} hidden` : seen ? ` · ${seen} watched` : ""}` : "";
+    $("#gReset").classList.toggle("hidden", !filtered);
     more();
     const L = $("#letters");
     L.classList.toggle("hidden", st.sort !== "az");
@@ -835,24 +844,28 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   };
   $("#gSort").onclick = (e) => B.dropdown(e.currentTarget, SORTS[doorKey].map(([v, l]) => ({ value: v, label: l })), st.sort, (v) => { st.sort = v; remember(); paintChips(); draw(); });
   if ($("#gGenre")) $("#gGenre").onclick = (e) => B.dropdown(e.currentTarget, [{ value: "", label: "Every genre" }, ...genres.map((g) => ({ value: g, label: g }))], st.genre, (v) => { st.genre = v; paintChips(); draw(); });
-  if ($("#gAnime")) $("#gAnime").onclick = () => { st.anime = { all: "only", only: "hide", hide: "all" }[st.anime]; remember(); paintChips(); draw(); };
+  const choices = (o) => Object.entries(o).map(([value, label]) => ({ value, label }));
+  if ($("#gAnime")) $("#gAnime").onclick = (e) => B.dropdown(e.currentTarget, choices(labels), st.anime, (v) => { st.anime = v; remember(); paintChips(); draw(); });
   if ($("#gVoices")) {
     $("#gVoices").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; st.voices = b.dataset.v; remember(); paintChips(); draw(); };
     // The list may still be on its way: draw again once it is here, so Dubbed and Sub only fill in
     if (!Object.keys(B.sd).length) B.subDub().then(() => { if (B.alive(nav) && st.voices !== "all") draw(); }).catch(() => {});
   }
-  if ($("#gWatched")) $("#gWatched").onclick = () => { st.watched = { all: "notstarted", notstarted: "watching", watching: "finished", finished: "all" }[st.watched]; paintChips(); draw(); };
+  if ($("#gWatched")) $("#gWatched").onclick = (e) => B.dropdown(e.currentTarget, choices(wlabels), st.watched, (v) => { st.watched = v; paintChips(); draw(); });
+  $("#gReset").onclick = () => { st.genre = ""; st.watched = "all"; st.voices = "all"; if (!B.q("anime")) st.anime = "all"; remember(); paintChips(); draw(); };
   let tt;
   $("#gText").oninput = (e) => { clearTimeout(tt); tt = setTimeout(() => { st.text = e.target.value; draw(); }, 200); };
   draw();
 });
 
 // ---------- buttons shared by the movie and show pages ----------
+// Easier to use e2 (Ben 2026-12-26): the button says when a title is on the list
+B.listWord = (on) => (on ? "On My List" : "My List");
 B.toggleList = async (it, btn) => {
   const on = !(it.UserData && it.UserData.IsFavorite);
   await B.jf(on ? "POST" : "DELETE", `/UserFavoriteItems/${it.Id}?userId=${B.uid()}`).catch(() => B.jf(on ? "POST" : "DELETE", `/Users/${B.uid()}/FavoriteItems/${it.Id}`));
   it.UserData = Object.assign({}, it.UserData, { IsFavorite: on });
-  if (btn) btn.innerHTML = `${I(on ? "check" : "plus")} <span>My List</span>`;
+  if (btn) btn.innerHTML = `${I(on ? "check" : "plus")} <span>${B.listWord(on)}</span>`;
   B.toast(on ? "Added to My List." : "Taken off My List.");
 };
 // Ben 2026-11-22: the Rate button shows the choice you just made right away (Liked / Loved / Not for me), instead
@@ -986,7 +999,7 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
       sdMode ? B.voicesButton(it.Id, sdMode, sd) : null,
       cuts.length > 1 && !B.me.kids ? { label: B.cutName(cut), icon: "film", note: `${cuts.length} cuts of this movie`, onClick: () => B.pickCut(it, cuts, cut) } : null,
       { label: "Trailer", icon: "trailer", off: hasTrailer ? "" : "No trailer for this one yet", onClick: () => B.trailer(it) },
-      { id: "bList", label: "My List", icon: ud.IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
+      { id: "bList", label: B.listWord(ud.IsFavorite), icon: ud.IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
       B.me.kids ? null : B.rateButton(it),
       { label: "More", icon: "more", onClick: () => movieMore(it) },
     ].filter(Boolean),
@@ -1168,7 +1181,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
       target ? { label: resumeLabel + B.voicesPlayWords(sd, sdMode), icon: "play", href: `#/play/${target.Id}?resume=1`, note: timeLeft, left: timeLeft, pct: resuming ? target.UserData.PlayedPercentage || 0 : 0 } : { label: "Play", icon: "play", off: "No episodes on Glowfin yet" },
       sdMode && target ? B.voicesButton(it.Id, sdMode, sd) : null,
       { label: "Trailer", icon: "trailer", off: hasTrailer ? "" : "No trailer for this one yet", onClick: () => B.trailer(it) },
-      { id: "bList", label: "My List", icon: ud.IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
+      { id: "bList", label: B.listWord(ud.IsFavorite), icon: ud.IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
       // Full check 2G (Ben 2026-12-21): Rate stands on a show's page too, like a movie's (it was hidden in More)
       B.me.kids ? null : B.rateButton(it),
       { label: "More", icon: "more", id: "bMore" },
@@ -1337,7 +1350,7 @@ B.route(/^\/collection\/([\w-]+)/, async (m, nav) => {
     info: facts(),
     buttons: [
       play,
-      { id: "bList", label: "My List", icon: ud(it).IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
+      { id: "bList", label: B.listWord(ud(it).IsFavorite), icon: ud(it).IsFavorite ? "check" : "plus", onClick: (e, el) => B.toggleList(it, el) },
       { label: "More", icon: "more", onClick: () => {
         const ask = canAsk(), seen = kids.length > 0 && kids.every((k) => ud(k).Played);
         B.tpMore(it.Name, [
