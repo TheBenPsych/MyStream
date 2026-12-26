@@ -1,0 +1,85 @@
+name: Glowfin profiler (why is it slow)
+
+# Opens Glowfin on a pretend 2 GB TV and records which code runs while it starts and while someone walks around.
+# The answer is printed in the job log. Run it by hand when something feels slow.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'claude/project-thread-hyiyrv'
+    paths:
+      - '.github/workflows/profile.yml'
+      - 'tools/audit/profile.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: profile-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx12g -XX:MaxMetaspaceSize=1024m'"
+
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Build with readable names
+        env:
+          BENFLIX_BUILD: '99990'
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          EXTENSIONS_USERNAME: ${{ secrets.EXTENSIONS_USERNAME }}
+          EXTENSIONS_PASSWORD: ${{ secrets.EXTENSIONS_PASSWORD }}
+        run: |
+          if [ -n "$EXTENSIONS_USERNAME" ]; then
+            export ORG_GRADLE_PROJECT_WholphinExtensionsUsername="$EXTENSIONS_USERNAME"
+            export ORG_GRADLE_PROJECT_WholphinExtensionsPassword="$EXTENSIONS_PASSWORD"
+          fi
+          printf '\n-dontobfuscate\n' >> app/proguard-rules.pro
+          sed -i 's#android:largeHeap="true">#android:largeHeap="true">\n        <profileable android:shell="true" />#' app/src/main/AndroidManifest.xml
+          grep -q profileable app/src/main/AndroidManifest.xml
+          ./gradlew assembleDefaultRelease --no-daemon
+          cp "$(find app/build/outputs/apk -name '*x86_64*.apk' | head -1)" app.apk
+      - name: Free disk space and turn on KVM
+        run: |
+          rm -rf app/build
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Record
+        run: |
+          SDK=$ANDROID_HOME
+          export PATH=$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH
+          img="system-images;android-36;android-tv;x86_64"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "emulator" "platform-tools" "$img" >/dev/null
+          export ANDROID_AVD_HOME="$HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME" ~/.android results
+          echo no | avdmanager create avd -n tv -k "$img" -d tv_1080p -p "$ANDROID_AVD_HOME/tv.avd" --force
+          # 2 GB, like most TVs, so the app's own limits for small TVs are on
+          printf 'hw.ramSize=2048\ndisk.dataPartition.size=4G\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/tv.avd/config.ini"
+          adb kill-server || true
+          [ -f ~/.android/adbkey ] || adb keygen ~/.android/adbkey
+          export ADB_VENDOR_KEYS=~/.android/adbkey
+          adb start-server
+          nohup emulator -avd tv -no-window -no-audio -no-boot-anim -gpu swangle_indirect -no-snapshot -wipe-data -camera-back none > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device || true
+          for i in $(seq 1 100); do
+            [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          sleep 45
+          adb shell su 0 date -u "$(date -u +%m%d%H%M%Y.%S)" || true
+          timeout 300 adb install -r -g app.apk
+          PKG=$(adb shell pm list packages | grep -o 'com.thebenpsych.benflix[a-z.]*' | head -1)
+          timeout 3000 python3 tools/audit/profile.py "$PKG" results
