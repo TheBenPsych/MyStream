@@ -491,8 +491,12 @@ def table_act(p, v):
 def host_act(host, view_text):
     """The person whose cards show on this screen takes their turn, with the remote (TV) or a finger (phone)"""
     if MODE == "tv":
+        # some cards can't be played, so start again from the left now and then
+        if random.random() < 0.5:
+            for _ in range(13):
+                d.key("DPAD_LEFT", wait=0.03)
         for _ in range(3 if "Pass" in view_text else 1):
-            for _ in range(random.randrange(1, 4)):
+            for _ in range(random.choice([0, 0, 1, 2, 3])):
                 d.key("DPAD_RIGHT", wait=0.15)
             d.key("DPAD_CENTER", wait=0.4)
         d.key("DPAD_DOWN", wait=0.2)

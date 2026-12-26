@@ -565,7 +565,8 @@ internal fun FiveDiceGame(
         val wide = maxWidth > maxHeight
         val rows = boxes.size + 3
         val sheetH = if (wide) maxHeight - 32.dp else maxHeight * .58f
-        val rowH = (sheetH / rows).coerceAtMost(40.dp)
+        // 16: the space round the sheet, so the Total isn't cut off
+        val rowH = ((sheetH - 16.dp) / rows).coerceAtMost(40.dp)
         val dieSize = if (wide) minOf((maxWidth * .4f) / 6, 76.dp) else minOf((maxWidth - 32.dp) / 6, 64.dp)
         val roll = @Composable {
             redrawOn(version)

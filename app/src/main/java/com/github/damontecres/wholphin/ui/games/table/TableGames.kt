@@ -383,6 +383,8 @@ internal fun TableButton(
     modifier: Modifier = Modifier,
     primary: Boolean = false,
     sub: String? = null,
+    /** For a button that is wider than its words (a list of buttons under each other): keeps the words in the middle */
+    wide: Boolean = false,
 ) {
     Button(
         onClick = onClick,
@@ -404,8 +406,8 @@ internal fun TableButton(
             },
         modifier = modifier,
     ) {
-        // No fillMaxWidth here: a button in a row would take the whole row and push the others off the screen
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Only a wide button fills: in a row it would take the whole row and push the others off the screen
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (wide) Modifier.fillMaxWidth() else Modifier) {
             Text(label, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (sub != null) Text(sub, fontSize = BenflixType.small, textAlign = TextAlign.Center)
         }
@@ -469,6 +471,7 @@ internal fun TableMenu(
                     act,
                     primary = i == 0,
                     modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                    wide = true,
                 )
             }
         }
@@ -564,6 +567,7 @@ private fun TableSetup(
                     { onStart(TableSeats(people = people, glowfin = bots, level = level)) },
                     primary = true,
                     modifier = Modifier.fillMaxWidth(),
+                    wide = true,
                 )
                 TableLine(
                     if (isTv) {
@@ -580,6 +584,7 @@ private fun TableSetup(
                     primary = true,
                     sub = "$me against Glowfin",
                     modifier = Modifier.fillMaxWidth().focusRequester(first),
+                    wide = true,
                 )
                 LevelRow(level) { level = it }
                 TableButton(
@@ -587,9 +592,10 @@ private fun TableSetup(
                     { onStart(TableSeats(people = 2, glowfin = 0)) },
                     sub = if (isTv) "Pass the remote after each move" else "Take turns on this screen",
                     modifier = Modifier.fillMaxWidth(),
+                    wide = true,
                 )
             }
-            TableButton("Back", onLeave, modifier = Modifier.fillMaxWidth())
+            TableButton("Back", onLeave, modifier = Modifier.fillMaxWidth(), wide = true)
         }
     }
 }
@@ -606,6 +612,7 @@ private fun LevelRow(
                 (if (on) "● " else "") + label,
                 { onPick(i + 1) },
                 modifier = Modifier.weight(1f),
+                wide = true,
             )
         }
     }
