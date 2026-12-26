@@ -55,7 +55,15 @@ data class HoldUp(
     val copiesDetail: String? = null,
     /** Buttons already pressed, so they go away */
     val used: Set<String> = emptySet(),
-)
+    /** Nothing is getting it: Radarr / Sonarr never got it, lost it or had it switched off */
+    val lost: Boolean = false,
+) {
+    val lookingAgain: Boolean get() = SEARCH in used
+
+    companion object {
+        const val SEARCH = "search"
+    }
+}
 
 @HiltViewModel
 class HoldUpViewModel
@@ -92,6 +100,7 @@ class HoldUpViewModel
                         canSeeCopies = j.optBoolean("copies"),
                         replaceApp = replace?.optString("app")?.takeIf { it.isNotBlank() },
                         replaceId = replace?.optString("id")?.takeIf { it.isNotBlank() },
+                        lost = j.optString("state") in LOST_STATES,
                     )
             }
         }
@@ -111,9 +120,12 @@ class HoldUpViewModel
         }
 
         fun lookAgain() {
-            used("search")
+            used(HoldUp.SEARCH)
             viewModelScope.launch(WholphinDispatchers.IO) {
-                showToast(context, ask { tower.holdUpSearch(kind, tmdb) } ?: "Couldn't reach Tower. Try again in a minute.")
+                val answer = ask { tower.holdUpSearch(kind, tmdb) }
+                // It didn't go through, so the button comes back
+                if (answer == null) _holdUp.value = _holdUp.value?.let { it.copy(used = it.used - HoldUp.SEARCH) }
+                showToast(context, answer ?: "Couldn't start it again. Try again in a minute.")
             }
         }
 
@@ -139,6 +151,9 @@ class HoldUpViewModel
             }
         }
     }
+
+/** The helper's words for "nothing is getting it" (see holdup in server/benflix_server_tools.py) */
+private val LOST_STATES = setOf("notsent", "off")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -172,7 +187,7 @@ fun HoldUpBlock(
             modifier = Modifier.padding(top = 4.dp),
         ) {
             val scale = ButtonDefaults.scale(focusedScale = 1f)
-            if (h.canSearch && "search" !in h.used) {
+            if (h.canSearch && !h.lookingAgain) {
                 Button(onClick = viewModel::lookAgain, scale = scale) { Text("Look again now") }
             }
             if (h.replaceApp != null && h.replaceId != null && "replace" !in h.used) {

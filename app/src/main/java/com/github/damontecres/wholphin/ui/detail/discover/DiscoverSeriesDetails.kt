@@ -81,6 +81,7 @@ fun DiscoverSeriesDetails(
                 preferences = preferences,
                 series = item,
                 availability = state.availability,
+                maybeStuck = state.maybeStuck,
                 userConfig = userConfig,
                 rating = state.rating,
                 canCancel = state.canCancelRequest,
@@ -213,6 +214,7 @@ fun DiscoverSeriesDetailsContent(
     modifier: Modifier = Modifier,
     backdropUrl: String? = null,
     seasonsHere: Set<Int> = emptySet(),
+    maybeStuck: Boolean = false,
 ) {
     // Benflix: Ben couldn't find it, so the Ask button becomes a "Couldn't find it" label
     val cantFindKeys by CantFindBlocked.keys.collectAsState()
@@ -264,6 +266,7 @@ fun DiscoverSeriesDetailsContent(
         info = info,
         backdropUrl = backdropUrl,
         availability = availability,
+        maybeStuck = maybeStuck,
         isAdmin = isAdmin,
         canRequest = userConfig.canRequestTv,
         canCancel = canCancel,

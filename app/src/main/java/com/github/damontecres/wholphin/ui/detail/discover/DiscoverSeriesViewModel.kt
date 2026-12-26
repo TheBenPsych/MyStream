@@ -16,6 +16,8 @@ import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.data.model.Trailer
+import com.github.damontecres.wholphin.data.model.askAvailability
+import com.github.damontecres.wholphin.data.model.askMayBeStuck
 import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -291,8 +293,9 @@ class DiscoverSeriesViewModel
                                     SeerrAvailability.UNKNOWN
                                 }
 
+                                // Seerr still holds a failed ask and refuses a second one for the season
                                 RequestStatus.FAILURE -> {
-                                    SeerrAvailability.UNKNOWN
+                                    SeerrAvailability.PROCESSING
                                 }
 
                                 RequestStatus.UNKNOWN,
@@ -349,29 +352,19 @@ class DiscoverSeriesViewModel
                             ?.requests,
                     )
             val status =
-                state.value.tvSeries.successValue?.let { tv ->
-                    val overallStatus = SeerrAvailability.from(tv.mediaInfo?.status)
-                    if (overallStatus == SeerrAvailability.UNKNOWN) {
-                        val userRequests =
-                            tv.mediaInfo
-                                ?.requests
-                                ?.filter { it.requestedBy?.id == user?.id }
-                                .orEmpty()
-                        if (userRequests.any { RequestStatus.from(it.status) == RequestStatus.PENDING }) {
-                            SeerrAvailability.PENDING
-                        } else if (userRequests.any { RequestStatus.from(it.status) == RequestStatus.APPROVED }) {
-                            SeerrAvailability.PROCESSING
-                        } else {
-                            SeerrAvailability.UNKNOWN
-                        }
-                    } else {
-                        overallStatus
-                    }
-                }
+                state.value.tvSeries.successValue
+                    ?.mediaInfo
+                    .askAvailability()
+            val refused = state.value.askedAlready && (status == SeerrAvailability.UNKNOWN || status == SeerrAvailability.DELETED)
             _state.update {
                 it.copy(
                     canCancelRequest = canCancel,
-                    availability = status ?: SeerrAvailability.UNKNOWN,
+                    availability = if (refused) SeerrAvailability.PROCESSING else status,
+                    maybeStuck =
+                        refused ||
+                            it.tvSeries.successValue
+                                ?.mediaInfo
+                                .askMayBeStuck(),
                 )
             }
             if (status == SeerrAvailability.AVAILABLE || status == SeerrAvailability.PARTIALLY_AVAILABLE) {
@@ -521,6 +514,7 @@ class DiscoverSeriesViewModel
                     } catch (ex: Exception) {
                         Timber.e(ex, "Error requesting %s", request.tvId)
                         showToast(context, askFailedWords(ex, "That didn't go through. Try again in a minute."))
+                        if (askedAlready(ex)) _state.update { it.copy(askedAlready = true) }
                     }
 
                     fetchAndSetItem().await()?.let {
@@ -574,4 +568,8 @@ data class DiscoverSeriesState(
     val specials: SpecialsInfo? = null,
     /** Seasons that are all here under another season split (Ben 2026-11-29), so no Ask button for them */
     val seasonsHere: Set<Int> = emptySet(),
+    /** Seerr just refused an ask because it holds one already */
+    val askedAlready: Boolean = false,
+    /** It got a yes, but nothing seems to be getting it */
+    val maybeStuck: Boolean = false,
 )

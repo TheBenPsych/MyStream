@@ -3,10 +3,10 @@
 Glowfin games robot. Opens every game built into Glowfin on a pretend TV (remote only) or a pretend phone
 (finger only), plays it for a while like a person would, and takes pictures along the way:
 
-  - every movie puzzle (Scene by scene, Poster puzzle, Movie grid, ...): its page, then a run
+  - every movie puzzle (Scene by scene, Poster puzzle, Timeline, ...): its page, then a run
   - the 5 party games, with up to 4 pretend phones joined at once. One phone drops out part way and
     another joins late, to check nothing gets stuck waiting for someone who left
-  - the card tables (Hearts, Spades, ...) with pretend phones holding the hands; one leaves and comes back
+  - the card tables (Crazy Eights, Go Fish, Blackjack) with pretend phones holding the hands; one leaves and comes back
   - the board games and Solitaire against Glowfin
   - Ember Road (the adventure)
   - phone only: the party "join" screen a phone shows (question buttons, typing, the drawing pad, voting)
@@ -39,10 +39,10 @@ ACTIVITY = f"{PKG}/com.github.damontecres.wholphin.MainActivity"
 SIZE = [1920, 1080]
 random.seed(7)
 
-PUZZLES = ["GRID", "TIMELINE", "ACTOR", "QUOTE", "ROLE", "BLITZ", "GUESS", "HIGHER_LOWER"]
-PARTY = ["QUIZ", "CLOSEST", "FAKE_PLOT", "DRAW", "CAPTION"]
+PUZZLES = ["TIMELINE", "BLITZ", "GUESS", "HIGHER_LOWER"]
+PARTY = ["QUIZ", "CLOSEST", "DRAW"]
 # Card tables with pretend phones: how many phones sit down (the TV, and Glowfin, take the other seats)
-TABLES = {"HEARTS": 3, "SPADES": 2, "CRAZY_EIGHTS": 3, "RUMMY": 2, "GO_FISH": 3, "HOLDEM": 3, "BLACKJACK": 2}
+TABLES = {"CRAZY_EIGHTS": 3, "GO_FISH": 3, "BLACKJACK": 2}
 BOARDS = ["SOLITAIRE", "CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE"]
 ONLY = [g for g in os.environ.get("GAMES_ONLY", "").split(",") if g]
 
@@ -520,7 +520,7 @@ def host_act(host, view_text):
 
 
 # At these tables the phones play alone ("TV plays: Off"); at the others the person at this screen plays too
-PHONES_ONLY = {"SPADES", "CRAZY_EIGHTS", "HOLDEM"}
+PHONES_ONLY = {"CRAZY_EIGHTS"}
 
 
 def play_table(game, players, secs=75):
@@ -701,11 +701,6 @@ def phone_join_screens():
         ("question", {"title": "Question 3 of 10", "text": "Which movie is this poster from?", "status": st, "round": 3,
                       "actions": [{"id": f"c{i}", "label": n} for i, n in enumerate(["The Great St. Louis Bank Robbery", "Jungle Book", "King Lear", "Night of the Living Dead"])]}, "tap", r" DO c\d"),
         ("number", {"title": "Round 2 of 8", "text": "What year did Night of the Living Dead come out?", "status": "Closest wins · Robot · 500 points", "input": "number", "round": 2}, "number", r" TYPE "),
-        ("write", {"title": "Round 1 of 3", "text": "Write a made-up plot for King Lear (1953). Make it sound real!", "status": "Fake plot · Robot · 0 points", "input": "text", "round": 1}, "text", r" TYPE "),
-        ("vote", {"title": "Vote", "text": "Which is the REAL plot of King Lear (1953)? (yours isn't shown)", "status": "Fake plot · Robot · 0 points", "round": 101,
-                  "actions": [{"id": "p0", "label": "1. In this abridged television production, the old king vows revenge against his conniving daughters after they try to take swift control of his power."},
-                              {"id": "p2", "label": "2. A lost robot named Ana has to win a baking contest to save the city from a giant goose."},
-                              {"id": "p3", "label": "3. Short one."}]}, "tap", r" DO p\d"),
         ("draw", {"title": "You're drawing!", "text": "Draw this so the others can guess it. No letters or numbers!", "secret": "The Great St. Louis Bank Robbery", "input": "draw", "status": "Draw the movie · Robot · 300 points", "round": 2}, "draw", r" DRAW "),
         ("guess-drawing", {"title": "Round 3 of 4", "text": "What is Ana drawing? Watch the TV.", "status": "Draw the movie · Robot · 300 points", "round": 3,
                            "actions": [{"id": f"c{i}", "label": n} for i, n in enumerate(["Jungle Book", "King Lear", "Popeye the Sailor Meets Sindbad the Sailor", "Big Buck Bunny", "Sintel", "Cosmos Laundromat"])]}, "tap", r" DO c\d"),
@@ -876,8 +871,8 @@ def main():
         problem("START", "robot", "never got to Home")
         return
     jobs = [("games", games_page)] if want("GAMES_PAGE") else []
-    jobs += [(g, lambda g=g: play_party(g, *{"QUIZ": (4, 3, None), "CLOSEST": (2, None, 2), "FAKE_PLOT": (4, None, None),
-                                             "DRAW": (3, 1, None), "CAPTION": (3, None, None)}[g])) for g in PARTY if want(g)]
+    jobs += [(g, lambda g=g: play_party(g, *{"QUIZ": (4, 3, None), "CLOSEST": (2, None, 2),
+                                             "DRAW": (3, 1, None)}[g])) for g in PARTY if want(g)]
     jobs += [(g, lambda g=g, n=n: play_table(g, n)) for g, n in TABLES.items() if want(g)]
     jobs += [(g, lambda g=g: play_board(g)) for g in BOARDS if want(g)]
     if MODE != "tv" and want("PARTY_PHONE"):

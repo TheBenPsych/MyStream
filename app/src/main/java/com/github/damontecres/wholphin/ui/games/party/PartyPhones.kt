@@ -381,10 +381,9 @@ private fun RoundOnPhone(ui: PartyUi) {
             PartyPicture(it, Modifier.width(150.dp).aspectRatio(2f / 3f))
         }
     }
-    val words = if (ui.plots.isNotEmpty()) ui.plots.map { it.text } else ui.choices
-    words.forEachIndexed { i, text ->
+    ui.choices.forEachIndexed { i, text ->
         ChoiceTile(
-            letter = if (ui.plots.isNotEmpty()) '1' + i else 'A' + i,
+            letter = 'A' + i,
             words = text,
             answer = answer,
             right = answer && i == ui.right,
