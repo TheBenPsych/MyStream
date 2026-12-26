@@ -65,6 +65,33 @@ data class PhoneView(
     val playable: List<Int> = emptyList(),
     /** Table card games: the hand cards picked so far */
     val picked: List<Int> = emptyList(),
+    /** Party games: which colour of light is this phone's. -1 = not a party game */
+    val seat: Int = -1,
+    val name: String = "",
+    val picture: Int = 0,
+    val score: Int = 0,
+    /** Party games: the game's name */
+    val game: String = "",
+    /** Party games: how many are being asked, and how many of them have answered */
+    val asked: Int = 0,
+    val answered: Int = 0,
+    /** Party games, after a round: the points this phone got; -1 = no round has just ended */
+    val gained: Int = -1,
+    /** Party games, after a round: 1 for the most points; 0 = not now */
+    val place: Int = 0,
+    /** "170 points behind Theo" */
+    val behind: String = "",
+    /** Party games: everyone, while waiting and at the end */
+    val people: List<PhonePerson> = emptyList(),
+)
+
+/** Someone in a party game, as the phones show them */
+@Serializable
+data class PhonePerson(
+    val name: String,
+    val seat: Int = 0,
+    val picture: Int = 0,
+    val score: Int = 0,
 )
 
 @Serializable
