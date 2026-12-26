@@ -34,6 +34,7 @@ js/bgames.js
 js/bpuzzles.js
 js/livetv.js
 js/home.js
+js/kids.js
 js/light.js
 js/lobby.js
 js/boardwalk.js

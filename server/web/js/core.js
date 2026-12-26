@@ -1932,7 +1932,7 @@ B.row = (title, cards, opts) => {
   // Better rows (Ben 2026-12-26): See all stands beside the row's name too, not only after its last cover
   const more = opts.more || opts.seeAll;
   return `<section class="rowx at0" ${opts.id ? `id="${opts.id}"` : ""}>
-    <h3>${esc(title)}${opts.note ? `<small class="rnote">${esc(opts.note)}</small>` : ""}${more ? `<a class="more" href="${more}">See all</a>` : ""}</h3>
+    <h3>${esc(title)}${opts.note ? `<small class="rnote">${esc(opts.note)}</small>` : ""}${(opts.ratings || []).map((r) => `<small class="rage">${esc(r)}</small>`).join("")}${more ? `<a class="more" href="${more}">See all</a>` : ""}</h3>
     <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>
     <div class="strip${opts.days ? " days" : ""}">${cards.join("")}${opts.seeAll ? `<a class="poster see" href="${opts.seeAll}">See all</a>` : ""}</div>
     <button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button>
