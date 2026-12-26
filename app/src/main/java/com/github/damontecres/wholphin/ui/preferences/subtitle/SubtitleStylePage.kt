@@ -53,6 +53,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.util.Media3SubtitleOverride
 import timber.log.Timber
 
@@ -326,7 +327,7 @@ private fun SubtitlePillChip(
 ) {
     val shape =
         BenflixShapes.Pill
-    androidx.tv.material3.Surface(
+    Surface(
         onClick = onClick,
         shape =
             androidx.tv.material3.ClickableSurfaceDefaults

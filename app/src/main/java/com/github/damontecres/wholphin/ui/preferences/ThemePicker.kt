@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.preferences.GlowfinLook
 import com.github.damontecres.wholphin.ui.components.BasicDialog
@@ -48,6 +47,7 @@ import com.github.damontecres.wholphin.ui.theme.ThemeChoice
 import com.github.damontecres.wholphin.ui.theme.ThemeChoices
 import com.github.damontecres.wholphin.ui.theme.ThemeLook
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.Surface
 
 /**
  * Settings > Look > Theme (Ben 2026-11-27). Each theme shows a small picture of itself drawn in its own colours

@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
@@ -94,6 +95,8 @@ import org.jellyfin.sdk.model.extensions.ticks
  *
  * Made for browsing fast on an old TV. The words change at once and the picture only after you stop, nothing opens as
  * you pass, and only the rows are drawn again while they slide.
+ *
+ * Part 2 (Ben 2026-12-26): For you on Movies, Shows and Anime is this same page with its own rows.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -102,10 +105,10 @@ internal fun LightHome(
     viewModel: DoorViewModel,
     frame: DoorFrameState,
     onClick: (BaseItem) -> Unit,
-    onSeeAll: (DoorRowData) -> Unit,
     modifier: Modifier,
     /** Right after someone was picked: how much of the light is there, 0 to 1 (only read while drawing) */
-    intro: () -> Float,
+    intro: () -> Float = { 1f },
+    onSeeAll: (DoorRowData) -> Unit = {},
 ) {
     // The cover you're on. The words follow it at once; the picture waits until you stop.
     val focused = remember { mutableStateOf<BaseItem?>(null) }
@@ -221,7 +224,7 @@ internal fun LightHome(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize().onFirstUserMove { viewModel.userMoved = true }) {
         // Everything is drawn for a page 828 wide (a 960 TV next to the menu) and grows with a bigger one
-        val grow = (maxWidth / PAGE_WIDTH).coerceIn(LEAST_GROW, MOST_GROW)
+        val grow = homeGrow(maxWidth)
         val top = TOP_ROOM * grow
         // The words end before the picture begins
         val words = (maxWidth - (HOME_PICTURE_WIDTH + PICTURE_END).dp * grow - SIDE - WORDS_GAP).coerceAtMost(WORDS_WIDTH)
@@ -529,6 +532,9 @@ private val SIDE = BenflixSpace.tvEdge
 private val PAGE_WIDTH = 828.dp
 private const val LEAST_GROW = .8f
 private const val MOST_GROW = 1.5f
+
+/** How much bigger than on a 960 wide TV everything on Home is, on a page this wide */
+internal fun homeGrow(page: Dp): Float = (page / PAGE_WIDTH).coerceIn(LEAST_GROW, MOST_GROW)
 
 /** Where the first row starts */
 private val TOP_ROOM = 292.dp

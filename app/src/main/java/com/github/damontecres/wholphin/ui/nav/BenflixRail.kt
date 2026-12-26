@@ -77,7 +77,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.JellyfinUser
@@ -110,6 +109,7 @@ import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
+import com.github.damontecres.wholphin.ui.util.Surface
 import kotlinx.coroutines.delay
 
 /** The door each rail icon draws */

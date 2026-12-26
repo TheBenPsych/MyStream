@@ -79,6 +79,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
@@ -524,7 +525,7 @@ private fun ReaderBar(
         ) {
             items(state.pages, key = { it }) { n ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    androidx.tv.material3.Surface(
+                    Surface(
                         onClick = { onPage(n) },
                         shape =
                             androidx.tv.material3.ClickableSurfaceDefaults

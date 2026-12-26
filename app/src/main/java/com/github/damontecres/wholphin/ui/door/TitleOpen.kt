@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -50,7 +49,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.BaseItem
@@ -70,7 +68,6 @@ import com.github.damontecres.wholphin.ui.detail.title.CalmPhoneIconButton
 import com.github.damontecres.wholphin.ui.detail.title.CalmTitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
-import com.github.damontecres.wholphin.ui.nav.RowSpot
 import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
 import com.github.damontecres.wholphin.ui.nav.rowSpot
 import com.github.damontecres.wholphin.ui.showToast
@@ -81,6 +78,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixWeight
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.github.damontecres.wholphin.util.launch
@@ -258,50 +256,6 @@ private fun FollowPage(model: TitleOpenViewModel) {
     }
 }
 
-/**
- * TV: what appears under the story when a title opens. The buttons on one line, then one line of episodes. Nothing
- * here has a box behind it, so the picture stays clear.
- */
-@Composable
-internal fun OpenTitleDock(
-    card: BaseItem,
-    pinned: Boolean,
-    model: TitleOpenViewModel,
-    story: StoryViewModel,
-    playFocus: FocusRequester,
-    side: Dp,
-    modifier: Modifier = Modifier,
-) {
-    LaunchedEffect(card, pinned) { model.show(card, pinned) }
-    FollowPage(model)
-    val state by model.open.collectAsState()
-    // (the first moment, before the line above has run, already draws from the card itself)
-    val open = state?.takeIf { it.card.id == card.id } ?: remember(card, pinned) { OpenTitle.of(card, pinned) }
-    val actions = rememberOpenActions(open, model, story)
-    // Easier to use 19 (Ben 2026-12-26): Down from any button lands on the episode you are up to, not the nearest one
-    var episodes by remember { mutableStateOf<RowSpot?>(null) }
-    Column(modifier) {
-        OpenButtonRow(
-            buttons = actions.buttons,
-            playFocus = playFocus,
-            side = side,
-            modifier = Modifier.onArrow(Key.DirectionDown) { episodes?.land() == true },
-        )
-        if (open.isShow) {
-            Box(Modifier.padding(top = DOCK_GAP)) {
-                EpisodeLine(
-                    open = open,
-                    side = side,
-                    width = DOCK_EPISODE,
-                    onSeason = actions.pickSeason,
-                    onPlay = actions.playEpisode,
-                    onSpot = { episodes = it },
-                )
-            }
-        }
-    }
-}
-
 /** TV: the buttons of something opened in place: the first one with its word, the rest as icons with their word under them */
 @Composable
 internal fun OpenButtonRow(
@@ -377,8 +331,6 @@ private fun EpisodeLine(
     width: Dp,
     onSeason: () -> Unit,
     onPlay: (BaseItem) -> Unit,
-    /** TV: the line's place keeper, so the buttons above can hand the remote to the right episode */
-    onSpot: (RowSpot) -> Unit = {},
 ) {
     val tileHeight = width * 9f / 16f
     if (!open.episodesKnown) {
@@ -403,7 +355,6 @@ private fun EpisodeLine(
         // The card before it stays in sight on the left, so you can see there is more that way
         val list = rememberLazyListState(initialFirstVisibleItemIndex = (start - 1).coerceAtLeast(0))
         val spot = rememberRowSpot(start)
-        LaunchedEffect(spot) { onSpot(spot) }
         var litId by remember { mutableStateOf<UUID?>(null) }
         CoverRowMotion(side + width + EPISODE_GAP) {
             LazyRow(
@@ -695,12 +646,10 @@ internal fun CloseButton(
     }
 }
 
-/** TV: the button line with the small words under it, and the gap down to the episodes */
+/** TV: the button line with the small words under it */
 private val DOCK_BUTTONS = 60.dp
-private val DOCK_GAP = 6.dp
 
-/** An episode picture in an opened title: small on TV, so the row you came from still shows under it */
-private val DOCK_EPISODE = 120.dp
+/** An episode picture in an opened title */
 private val PANEL_EPISODE = 168.dp
 private val EPISODE_GAP = 12.dp
 private const val WAITING_EPISODES = 6

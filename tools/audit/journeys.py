@@ -281,6 +281,24 @@ def tabs_trip():
             step("collection-back")
 
 
+def rows_trip():
+    """TV: down the rows of Movies, Shows and Anime (the top half stays and describes the lit cover), then Back"""
+    if MODE != "tv":
+        return
+    for door in ("Movies", "Shows", "Anime"):
+        if d.out_of_time() or not open_door(door):
+            return
+        step(f"{door}-first-look")
+        for i in range(1, 4):
+            d.key("DPAD_DOWN", wait=1.5)
+            step(f"{door}-down-{i}")
+        d.key("DPAD_RIGHT", 2, wait=0.6)
+        time.sleep(1.5)
+        step(f"{door}-right-2")
+        d.key("BACK", wait=2)
+        step(f"{door}-back-from-row")
+
+
 def title_tabs_trip():
     """Every tab on a movie's and a show's page (More like this, About, Bonus...), and back up to the buttons"""
     for door in ("Movies", "Shows"):
@@ -555,6 +573,8 @@ def main():
     trips = (home_walk, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), tabs_trip, title_tabs_trip, other_doors, profile_and_settings, back_from_home, search_trip)
     if os.environ.get("TRIPS") == "home":
         trips = (home_walk, back_from_home)
+    elif os.environ.get("TRIPS") == "titles":
+        trips = (rows_trip, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), title_tabs_trip)
     for trip in trips:
         if d.out_of_time():
             break

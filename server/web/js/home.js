@@ -20,16 +20,10 @@
   B.openHome = (page, nav, grow) => {
     if (page === "fits") return fitsPage(nav);
     if (page === "rows") return rowsPage(nav);
-    B.page().innerHTML = B.top("") + `<div class="home ghome${grow ? " grow" : ""}">${B.doorTop(true)}<div class="rows" id="rows">${B.spinner("rows")}</div></div>`;
-    // The logo's five lines the picture stands on, in the picture's own colours
-    $("#doorTop").insertAdjacentHTML("beforeend", LINES);
-    B.onLeave(() => B.titleLight(null));
+    B.lightDoor("", "", grow);
     B.wireTop();
     return B.loadHomeRows(nav);
   };
-
-  // One low wave, each line the same way below the one before (the app draws the same ones: HomePicture.kt)
-  const LINES = '<svg class="hlines" viewBox="0 0 660 32" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20.4C62 20.4 135 15.2 187.5 11.0C254 6.4 300 3.3 394 7.4C445.5 10.0 549 16.7 660 4.8"/><path d="M0 20.8C62 21.6 135 17.8 187.5 13.6C254 9.0 300 5.9 394 10.0C445.5 12.6 549 19.3 660 7.4"/><path d="M0 21.2C62 22.7 135 20.4 187.5 16.2C254 11.6 300 8.5 394 12.6C445.5 15.2 549 21.9 660 10.0"/><path d="M0 21.6C62 23.9 135 23.0 187.5 18.8C254 14.2 300 11.1 394 15.2C445.5 17.8 549 24.5 660 12.6"/><path d="M0 22.0C62 25.1 135 25.6 187.5 21.4C254 16.8 300 13.7 394 17.8C445.5 20.4 549 27.1 660 15.2"/></svg>';
 
   // ---------- the rows and which are on ----------
   // The same keys as the TV and phone app (PageRows.kt), so one choice works everywhere
@@ -219,7 +213,7 @@
   // ---------- the words at the top ----------
   let notes = {};
   const airNotes = {};
-  const words = (it) => {
+  const words = (it, notes) => {
     const ud = it.UserData || {}, ep = it.Type === "Episode", bits = [];
     const year = ep ? (it.PremiereDate || "").slice(0, 4) : it.ProductionYear;
     if (year) bits.push(year);
@@ -238,6 +232,9 @@
       <div class="hfacts"><div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div>${B.scoreIcons(it.OfficialRating, ep ? "" : B.scores(it))}</div>
       ${note ? `<p class="hnote">${esc(note)}</p>` : ""}<div class="ov">${esc(it.Overview || "")}</div>`;
   };
+
+  // Movies, Shows and Anime say the same about their covers
+  B.lightWords = (it) => words(it, {});
 
   // ---------- Home ----------
   B.loadHomeRows = async (nav) => {
@@ -276,7 +273,7 @@
     const land = () => {
       const key = shown.find((k) => drawn[k] || !settled.has(k)), card = key && $(`.hrow[data-row="${key}"] .poster`, rowsEl);
       if (!card) return;
-      if (!first) { first = B.items[card.dataset.id]; if (first) B.wireDescribe(first, { words }); }
+      if (!first) { first = B.items[card.dataset.id]; if (first) B.wireDescribe(first, { words: (it) => words(it, notes) }); }
       // (never away from the menu or a word at the top)
       const on = document.activeElement;
       if (!on || on === document.body) card.focus({ preventScroll: true });

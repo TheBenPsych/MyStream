@@ -57,10 +57,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
+import com.github.damontecres.wholphin.ui.main.LightPicture
+import com.github.damontecres.wholphin.ui.main.LightSize
+import com.github.damontecres.wholphin.ui.main.PICTURE_END
+import com.github.damontecres.wholphin.ui.main.homePictureTall
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.nav.underRail
@@ -69,21 +73,27 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.HomeLight
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.FirstRowPinBringIntoViewSpec
+import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import kotlinx.coroutines.delay
+import org.jellyfin.sdk.model.api.ImageType
 
 /*
  * Calm title pages (calm redesign batch 5, Ben 2026-12-02): movies, shows and episodes.
  *
  * TV (and phones or tablets on their side), drawn at the TCL's 960 x 540 with everything in fixed places, so
  * nothing on the page ever moves or jumps (T1):
- *   - the still picture fills the screen and fades to black on the left and at the bottom, like Home
+ *   - the picture stands at the top right on the logo's five lines, whole and with rounded corners, and the page
+ *     takes its colours, like Home (Light Trails part 2, Ben 2026-12-26). Kids and pages with only a cover (music,
+ *     books, games) keep a picture that fills the screen and fades away on the left and at the bottom
  *   - the full logo (or the name) top left, under it the facts in soft grey, then the scores as icons with the
  *     quiet quality tags
  *   - the buttons (T2): the main one white with its words (A1: it goes dark grey once the remote is anywhere
@@ -117,8 +127,22 @@ private val CALM_LINE_TOP = 232.dp
 
 /** Jellyfin feel T1: where the quiet line sits when the small buttons carry a word under them */
 private val CALM_LINE_UNDER_TOP = 245.dp
-private val CALM_TABS_TOP = 262.dp
-private val CALM_BODY_TOP = 310.dp
+private val CALM_TABS_TOP = 266.dp
+private val CALM_BODY_TOP = 312.dp
+
+/**
+ * Light Trails: the picture's size and where it ends (the lines swing a little below that, and the tabs start under
+ * them), the least room the words and buttons beside it keep, and how small it may get on a narrow page
+ */
+private const val LIGHT_WIDE = 350f
+private const val LIGHT_TALL = 197f
+private const val LIGHT_BOTTOM = 254f
+private const val LIGHT_LEAST = .5f
+private val LIGHT_WORDS = 490.dp
+private val LIGHT_GAP = 16.dp
+
+/** Stands for the picture of a title that has none */
+private const val NO_PICTURE = "none"
 
 /**
  * Jellyfin feel E1: how far a tab that pins its first row may slide up into the gap under the tab line, where the
@@ -126,6 +150,9 @@ private val CALM_BODY_TOP = 310.dp
  * pictures can still be, and how far under the tab line the lit row then rests (room for its lift).
  */
 private val CALM_BODY_LIFT = 14.dp
+
+/** The room above any other tab's content, so the white frame and the lift of a lit cover are not cut off at the top */
+private val CALM_BODY_ROOM = 10.dp
 private val PIN_TOP_LINE = 40.dp
 private val PIN_FIRST_ROW = 120.dp
 private val PIN_SPACE = 10.dp
@@ -175,8 +202,13 @@ internal fun WideRowsTitlePage(
     // Glass theme (Ben 2026-12-12): no solid background, so the glass colour behind the page shows; the picture draws in
     // its own layer so its edges can be rubbed out into that colour
     val glassWash = rememberGlassWashOn()
+    val light = picture !is TitlePicture.Cover && !KidsLook.on
     BoxWithConstraints(modifier = modifier.fillMaxSize().then(if (glassWash) Modifier else Modifier.background(BenflixColors.Tray))) {
         val w = maxWidth
+        // The picture is as tall as the space above the tabs. On a page too narrow for it and the words it gets smaller.
+        val grow = ((w - side - LIGHT_WORDS - LIGHT_GAP) / (LIGHT_WIDE + PICTURE_END).dp).coerceIn(LIGHT_LEAST, 1f)
+        val place = remember(grow) { LightSize(wide = LIGHT_WIDE, tall = LIGHT_TALL, top = LIGHT_BOTTOM / grow - LIGHT_TALL) }
+        val words = if (light) w - side - LIGHT_GAP - (LIGHT_WIDE + PICTURE_END).dp * grow else w * .66f
         // (under the side menu too, Ben 2026-11-23: no hard line where the menu ends)
         Box(
             Modifier
@@ -186,11 +218,28 @@ internal fun WideRowsTitlePage(
                     if (glassWash) {
                         Modifier.graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
                     } else {
-                        Modifier.background(BenflixColors.Tray)
+                        Modifier.drawBehind { drawRect(HomeLight.over(BenflixColors.Tray)) }
                     },
                 ),
         ) {
-            TitlePictureView(picture, wide = true, soft = true, calm = true, onBright = { brightArt = it })
+            if (!light) TitlePictureView(picture, wide = true, soft = true, calm = true, onBright = { brightArt = it })
+        }
+        if (light) {
+            val images = LocalImageUrlService.current
+            val tall = with(LocalDensity.current) { homePictureTall(w) }
+            val address =
+                when (picture) {
+                    is TitlePicture.Backdrop -> images.getItemImageUrl(picture.item, ImageType.BACKDROP, fillHeight = tall)
+                    is TitlePicture.Wide -> picture.url
+                    is TitlePicture.Cover -> null
+                }
+            LightPicture(
+                // (by its address: the title itself changes when you like it or finish it, its picture doesn't)
+                title = address ?: NO_PICTURE,
+                url = { address },
+                place = place,
+                grow = grow,
+            )
         }
         CompositionLocalProvider(LocalTextStyle provides headText) {
             // The full logo (any shape) in a fixed box, or the name when there's no logo
@@ -208,7 +257,7 @@ internal fun WideRowsTitlePage(
                 modifier =
                     Modifier
                         .padding(start = side, end = side, top = CALM_INFO_TOP)
-                        .widthIn(max = w * .66f)
+                        .widthIn(max = words)
                         .height(22.dp),
             ) {
                 InfoLine(info, null)
@@ -284,7 +333,7 @@ internal fun WideRowsTitlePage(
         val focused = focusedButton?.let { buttons.getOrNull(it) }
         val main = buttons.firstOrNull()
         // (Finish F5: Resume carries its own time left and progress now, so the line only repeats neither)
-        val inside = main != null && main.progress != null && main.note != null && main.off == null
+        val inside = main != null && main.progress != null && main.off == null
         val line =
             when {
                 focused != null && focused !== main -> focused.off ?: focused.note
@@ -300,6 +349,7 @@ internal fun WideRowsTitlePage(
             modifier =
                 Modifier
                     .padding(start = side, end = side, top = if (wordsUnder) CALM_LINE_UNDER_TOP else CALM_LINE_TOP)
+                    .widthIn(max = words)
                     .height(if (wordsUnder) 18.dp else 20.dp),
         ) {
             val progress = main?.progress
@@ -330,7 +380,7 @@ internal fun WideRowsTitlePage(
             )
             // E1: a tab that pins its first row may slide it up into the gap under the tab line
             val pins = sections.getOrNull(tab)?.let { it.scrolls && it.pinFirstRow } == true
-            val lift = if (pins) CALM_BODY_LIFT else 0.dp
+            val lift = if (pins) CALM_BODY_LIFT else CALM_BODY_ROOM
             Box(
                 Modifier
                     .padding(top = CALM_BODY_TOP - lift)
@@ -375,7 +425,7 @@ internal fun WideRowsTitlePage(
                                 }
                             }
                         } else {
-                            Box(Modifier.fillMaxSize()) { section.content(scope) }
+                            Box(Modifier.fillMaxSize().padding(top = lift)) { section.content(scope) }
                         }
                     }
                 }

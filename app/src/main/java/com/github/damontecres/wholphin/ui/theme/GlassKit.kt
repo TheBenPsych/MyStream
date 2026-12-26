@@ -19,7 +19,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
@@ -35,7 +34,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -112,13 +110,10 @@ fun CalmWash(
     url: String?,
     bright: Boolean,
     modifier: Modifier = Modifier,
-    /** New UI 1: how far a title on this page is opened, 0 to 1. The colour is fuller behind an opened title. */
-    open: () -> Float = { 0f },
 ) {
     val context = LocalContext.current
     val ink = Glowfin.Ink
-    val rest = if (bright) CALM_WASH_BRIGHT_ALPHA else CALM_WASH_ALPHA
-    val full = if (bright) OPEN_WASH_BRIGHT_ALPHA else OPEN_WASH_ALPHA
+    val much = if (bright) CALM_WASH_BRIGHT_ALPHA else CALM_WASH_ALPHA
     Box(
         modifier.drawWithCache {
             val left = Brush.horizontalGradient(0f to ink, .14f to Color.Transparent)
@@ -134,12 +129,6 @@ fun CalmWash(
             targetState = url,
             animationSpec = tween(WASH_FADE_MS),
             label = "calmWash",
-            modifier =
-                Modifier.graphicsLayer {
-                    // (only how strongly the one tiny picture is painted changes, so it costs nothing extra)
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                    alpha = (rest + (full - rest) * open()) / full
-                },
         ) { picture ->
             if (picture != null) {
                 val request =
@@ -156,7 +145,7 @@ fun CalmWash(
                     model = request,
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds,
-                    alpha = full,
+                    alpha = much,
                     filterQuality = FilterQuality.Low,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -391,10 +380,6 @@ private const val WASH_ALPHA = .62f
 /** Finish W2: the default look's colour is about half as strong as the Glass theme's (quieter still under bright art) */
 private const val CALM_WASH_ALPHA = .34f
 private const val CALM_WASH_BRIGHT_ALPHA = .22f
-
-/** New UI 1: the same behind a title that is opened in place */
-private const val OPEN_WASH_ALPHA = .52f
-private const val OPEN_WASH_BRIGHT_ALPHA = .32f
 private const val WASH_BRIGHT_ALPHA = .4f
 private const val DEEP_SEA_ALPHA = .9f
 private const val BRIGHT_WASH = .55f

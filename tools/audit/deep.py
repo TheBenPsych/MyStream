@@ -471,6 +471,15 @@ def alive(where):
     return False
 
 
+def kept_place(where):
+    """Who's watching is for a fresh start or a long time away, never for these few seconds"""
+    if d.find(d.dump(), r"^Who's watching") is None:
+        return True
+    j.problem("asked Who's watching instead of staying on the page", where)
+    d.sign_in()
+    return False
+
+
 def thrown_out(where):
     """Android needs the memory for something else: Glowfin is ended while away, then opened again"""
     before = d.sh(f"pidof {PKG}").strip()
@@ -485,9 +494,7 @@ def thrown_out(where):
     open_again()
     time.sleep(4)
     ok = alive(f"{where}, thrown out of memory")
-    if d.find(d.dump(), r"^Who's watching") is not None:
-        d.sign_in()
-    return ended, ok
+    return ended, kept_place(f"{where}, thrown out of memory") and ok
 
 
 def remade(where):
@@ -495,7 +502,10 @@ def remade(where):
     for size in ("1.15", "1.0"):
         d.sh(f"settings put system font_scale {size}")
         time.sleep(3)
+    d.sh("cmd uimode night no; sleep 2; cmd uimode night yes")
+    time.sleep(3)
     ok = alive(f"{where}, screen made again")
+    ok = kept_place(f"{where}, screen made again") and ok
     if MODE != "tv":
         d.sh("settings put system accelerometer_rotation 0")
         for turn in (1, 0):

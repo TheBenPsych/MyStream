@@ -110,10 +110,32 @@ class TitleColors(
     }
 }
 
-/** The colour behind Home right now. The page, the side menu and Home's plain line all draw this one. */
+/** The colour behind a page with a title's picture right now. The page, the side menu and the dimmed rows draw this one. */
 object HomeLight {
-    /** Home sets this to its title's colour, and back to null when it goes away */
+    /** The colour of the title on screen, null for the usual ground */
     var ground by mutableStateOf<Color?>(null)
+        private set
+
+    /** The page the colour belongs to. For a moment two pages are there: the new one and the one fading away. */
+    private var page: Any? = null
+
+    /** A page with a title's picture arrives. The colour stays as it is until the page knows its own. */
+    fun arrive(who: Any) {
+        page = who
+    }
+
+    fun set(
+        who: Any,
+        color: Color?,
+    ) {
+        if (page === who) ground = color
+    }
+
+    fun leave(who: Any) {
+        if (page !== who) return
+        page = null
+        ground = null
+    }
 
     /** On its way to [ground]; only read while drawing */
     val shown = Animatable(Color.Transparent)

@@ -48,6 +48,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.util.Surface
 
 /**
  * New UI 5 (Ben 2026-12-21, "Yes to all"): one part of the Settings list. The first one has no [hint]: it is the
@@ -254,7 +255,7 @@ internal fun FindBox(
     hint: String? = null,
 ) {
     val shape = BenflixShapes.Pill
-    androidx.tv.material3.Surface(
+    Surface(
         onClick = onClick,
         shape =
             androidx.tv.material3.ClickableSurfaceDefaults

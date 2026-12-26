@@ -11,7 +11,7 @@ on:
         description: "Look at a change that isn't out yet: the number of its PR run (empty = the newest published build)"
         default: ""
       trips:
-        description: "all, or home (only the start up, the menu and Home)"
+        description: "all, home (only the start up, the menu and Home) or titles (Movies, Shows, Anime and the title pages)"
         default: "all"
   push:
     branches:
@@ -164,7 +164,7 @@ jobs:
           path: results
 
   web:
-    if: ${{ inputs.trips != 'home' }}
+    if: ${{ inputs.trips != 'home' && inputs.trips != 'titles' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

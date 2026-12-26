@@ -144,7 +144,9 @@
     };
   };
   // img = a loaded picture, or null for the page's usual colours
+  let leaving = 0;
   B.titleLight = (img) => {
+    clearTimeout(leaving);
     let c = null;
     if (img) {
       try {
@@ -162,5 +164,21 @@
     put("--tray", ground && `rgb(${ground})`);
     put("--trayrgb", ground && ground.join(","));
     for (let i = 0; i < 5; i++) put("--hl" + i, c && `rgb(${c.lines[i]})`);
+  };
+
+  // One low wave, each line the same way below the one before (the app draws the same ones: HomePicture.kt)
+  const LINES = '<svg class="hlines" viewBox="0 0 660 32" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20.4C62 20.4 135 15.2 187.5 11.0C254 6.4 300 3.3 394 7.4C445.5 10.0 549 16.7 660 4.8"/><path d="M0 20.8C62 21.6 135 17.8 187.5 13.6C254 9.0 300 5.9 394 10.0C445.5 12.6 549 19.3 660 7.4"/><path d="M0 21.2C62 22.7 135 20.4 187.5 16.2C254 11.6 300 8.5 394 12.6C445.5 15.2 549 21.9 660 10.0"/><path d="M0 21.6C62 23.9 135 23.0 187.5 18.8C254 14.2 300 11.1 394 15.2C445.5 17.8 549 24.5 660 12.6"/><path d="M0 22.0C62 25.1 135 25.6 187.5 21.4C254 16.8 300 13.7 394 17.8C445.5 20.4 549 27.1 660 15.2"/></svg>';
+  B.LIGHT_LINES = LINES;
+  // Leaving a page with a title's picture: its colours stay a moment, so the next page can go straight on to its own
+  B.lightLeave = () => B.onLeave(() => { clearTimeout(leaving); leaving = setTimeout(() => B.titleLight(null), 300); });
+
+  // Home, Movies, Shows and Anime (part 2, Ben 2026-12-26): one page, each with its own rows. The words and the picture
+  // on the lines stand at the top, and only the rows under them scroll. Kids keeps its own look.
+  B.lightDoor = (name, color, grow) => {
+    const kids = B.me && B.me.kids, rows = `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
+    B.page().innerHTML = B.top(name, color) + (kids ? B.doorTop(false) + rows : `<div class="home ghome${grow ? " grow" : ""}">${B.doorTop(true)}${rows}</div>`);
+    if (kids) return;
+    document.getElementById("doorTop").insertAdjacentHTML("beforeend", LINES);
+    B.lightLeave();
   };
 })();

@@ -76,7 +76,7 @@ fun GlowfinHome(
             }
 
             isTv -> {
-                LightHome(state, viewModel, frame, onClick, { viewModel.seeAll(null, it) }, inner, intro)
+                LightHome(state, viewModel, frame, onClick, inner, intro, onSeeAll = { viewModel.seeAll(null, it) })
             }
 
             else -> {
