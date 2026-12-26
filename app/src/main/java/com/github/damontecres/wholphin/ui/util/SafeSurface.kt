@@ -6,7 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceBorder
@@ -32,10 +36,27 @@ import androidx.tv.material3.Surface as TvSurface
 /** The thickest border in the app is 3, on both sides */
 private val THINNEST = 6.dp
 
+/**
+ * Two parts, and both are needed. The surface inside is never measured thinner than its border: Android draws a
+ * surface that can be pressed on a layer of its own, also while nothing asks for it, so hiding it is not enough.
+ * And one that has less room than that is not shown, so it can't lie over its neighbour.
+ */
 private fun Modifier.notTooThin(): Modifier =
     drawWithContent {
         val least = THINNEST.toPx()
         if (size.width >= least && size.height >= least) drawContent()
+    }.layout { measurable, room ->
+        val least = THINNEST.roundToPx()
+        val inside =
+            measurable.measure(
+                Constraints(
+                    minWidth = maxOf(room.minWidth, least),
+                    maxWidth = maxOf(room.maxWidth, least),
+                    minHeight = maxOf(room.minHeight, least),
+                    maxHeight = maxOf(room.maxHeight, least),
+                ),
+            )
+        layout(room.constrainWidth(inside.width), room.constrainHeight(inside.height)) { inside.place(0, 0) }
     }
 
 @Composable
