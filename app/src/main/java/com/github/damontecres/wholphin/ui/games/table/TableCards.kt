@@ -54,6 +54,10 @@ internal fun PlayingCard(
     modifier: Modifier = Modifier,
     picked: Boolean = false,
     cursor: Boolean = false,
+    /** Can't be played now. Darkened, not see-through, so fanned cards don't shine through each other */
+    dim: Boolean = false,
+    /** The suit goes under the number, so it still shows when the next card covers most of this one */
+    tight: Boolean = false,
 ) {
     val shape = RoundedCornerShape(width * .1f)
     val h = width * 1.4f
@@ -73,7 +77,7 @@ internal fun PlayingCard(
         if (card != null && faceUp) {
             val color = if (card.red) CardRed else TableColors.Ink
             Text(
-                card.rankName + card.suitMark + "︎",
+                card.rankName + (if (tight) "\n" else "") + card.suitMark + "︎",
                 fontSize = (width.value * .27f).sp,
                 lineHeight = (width.value * .3f).sp,
                 fontWeight = FontWeight.Bold,
@@ -86,6 +90,7 @@ internal fun PlayingCard(
                 color = color,
                 modifier = Modifier.align(Alignment.Center).offset(y = h * .1f),
             )
+            if (dim) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .5f), shape))
         }
     }
 }
@@ -244,7 +249,8 @@ internal fun SolitaireGame(
                 TableLine(
                     when {
                         finishing -> "Finishing by itself…"
-                        picked != null -> "Now pick where it goes. OK on it again sends it up."
+                        picked != null && isTv -> "Now pick where it goes. OK on it again sends it up."
+                        picked != null -> "Tap where it goes, or tap it again."
                         isTv -> "Play turns a card. Back opens the menu."
                         else -> "Tap a card, then where it goes."
                     },
