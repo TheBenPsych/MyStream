@@ -38,6 +38,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
@@ -304,13 +305,26 @@ class MainActivity : AppCompatActivity() {
         if (malSync.isSignInReturn(intent)) malSync.finishSignIn(intent)
         viewModel.appStart(intent, resume = if (checkResume) null else false)
         // Benflix: learn TV or phone before anything draws, so the shared text sizes are right
-        com.github.damontecres.wholphin.ui.touch
-            .isTvDevice(this)
+        val isTv =
+            com.github.damontecres.wholphin.ui.touch
+                .isTvDevice(this)
+        // Speed (Ben 2026-12-26): on a TV Glowfin paints the whole screen itself, so Android's own background under it
+        // was one more full-screen paint in every picture the TV drew, never seen
+        if (isTv) window.setBackgroundDrawable(null)
         setContent {
             PhoneFit {
                 MaterialTheme(colorScheme = MyStreamThemeColors.darkScheme) {
-                    Surface(Modifier.fillMaxSize().touchTaps()) {
-                        val userPreferences by userPreferencesService.flow.collectAsState(null)
+                    val userPreferences by userPreferencesService.flow.collectAsState(null)
+                    Surface(
+                        modifier = Modifier.fillMaxSize().touchTaps(),
+                        // Speed (Ben 2026-12-26): MainContent paints the whole screen, so this only does until it's there
+                        colors =
+                            SurfaceDefaults.colors(
+                                containerColor =
+                                    if (userPreferences == null) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                    ) {
                         // Benflix startup animation, every time the app is opened fresh
                         var showIntro by rememberSaveable { mutableStateOf(true) }
                         var finishing by rememberSaveable { mutableStateOf(finishingUpdate) }
