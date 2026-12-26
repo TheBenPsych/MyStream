@@ -63,6 +63,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
 import com.github.damontecres.wholphin.ui.door.DoorFrameState
 import com.github.damontecres.wholphin.ui.door.DoorMemory
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -199,7 +200,7 @@ internal fun LiveGuide(
     ) {
         // Watched a channel 3 times and it isn't a favourite yet: offer to add it
         offered?.let {
-            Box(Modifier.padding(bottom = 8.dp)) {
+            Box(Modifier.padding(bottom = 8.dp).tabLineDown(firstShow)) {
                 SuggestFavouriteTile(it.title, onAdd = suggestion.add, onNo = suggestion.decline)
             }
         }
@@ -580,7 +581,7 @@ private fun EmptyGuide(
             color = BenflixColors.Soft,
         )
         if (view == LIVE_FAVOURITES) {
-            LiveChip("Add channels", selected = false, onClick = onAdd, modifier = Modifier.focusRequester(first))
+            EditLine("Add a favourite channel", "By name or number", onAdd, Modifier.widthIn(max = 560.dp).focusRequester(first))
         }
     }
 }
