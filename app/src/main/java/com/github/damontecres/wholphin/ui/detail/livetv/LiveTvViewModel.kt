@@ -243,7 +243,7 @@ class LiveTvViewModel
                 api.liveTvApi
                     .getPrograms(request)
                     .content.items
-                    .filter { it.endDate?.isAfter(guideStart) == true }
+                    .filter { it.startDate != null && it.endDate?.isAfter(guideStart) == true }
             val programsByChannel = mutableMapOf<UUID, List<TvProgram>>()
             val fetchedGroupedBy = fetchedPrograms.groupBy { it.channelId }
             fetchedGroupedBy.forEach { (channelId, programs) ->
@@ -281,7 +281,7 @@ class LiveTvViewModel
                                         dto.startDate!!,
                                     ).coerceAtLeast(0f),
                                 endHours = hoursBetween(guideStart, dto.endDate!!),
-                                duration = dto.runTimeTicks!!.ticks,
+                                duration = (dto.runTimeTicks ?: 0L).ticks,
                                 name = name,
                                 subtitle = subtitle,
                                 overview = dto.overview,

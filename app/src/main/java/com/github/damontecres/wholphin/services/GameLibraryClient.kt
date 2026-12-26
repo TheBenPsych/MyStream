@@ -2,9 +2,9 @@ package com.github.damontecres.wholphin.services
 
 import android.content.Context
 import com.github.damontecres.wholphin.data.ServerRepository
+import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -61,7 +61,7 @@ class GameLibraryClient
         init {
             // Speed batch 6 (F6): timings go to Tower's Server > Health > Speed
             val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
-            SpeedReport.send = { kind, ms ->
+            SpeedReport.send = { kind, ms, what ->
                 scope.launch {
                     try {
                         postJson(
@@ -70,7 +70,7 @@ class GameLibraryClient
                                 .put("kind", kind)
                                 .put("ms", ms)
                                 .put("device", android.os.Build.MODEL ?: "A screen")
-                                .put("what", if (kind == SpeedReport.OPEN) SpeedReport.state(context) else ""),
+                                .put("what", if (kind == SpeedReport.OPEN) SpeedReport.state(context) else what),
                         )
                     } catch (ex: kotlinx.coroutines.CancellationException) {
                         throw ex

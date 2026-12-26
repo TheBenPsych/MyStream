@@ -7,9 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import com.github.damontecres.wholphin.MainActivity
-import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.util.WholphinDispatchers
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -17,9 +15,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -28,9 +28,10 @@ import kotlin.time.Duration.Companion.seconds
 @Singleton
 class RefreshRateService
     @Inject
-    constructor(
-        @param:ApplicationContext private val context: Context,
-    ) {
+    constructor() {
+        /** Screen speeds this TV was asked for and never moved to (since Glowfin opened) */
+        private val ignoredModes: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
         /**
          * Find the best display mode for the given stream and signal to change to it
          */
@@ -84,14 +85,20 @@ class RefreshRateService
                 )
                 try {
                     MainActivity.instance.changeDisplayMode(targetMode.modeId)
+                    // Slow starts (Ben 2026-12-26): some TVs list a screen speed but never move to it. Each video
+                    // then waited 5 seconds for nothing, plus 2 more for a switch that never came. A TV that didn't
+                    // move once is still asked, but only gets a moment to answer
+                    val ignoredBefore = targetMode.modeId in ignoredModes
                     val result =
-                        withTimeoutOrNull(5.seconds) {
+                        withTimeoutOrNull(if (ignoredBefore) IGNORED_WAIT else 5.seconds) {
                             listener.deferred.await()
                         }
-                    if (result == null) {
-                        Timber.w("Timed out waiting for display change")
-                        showToast(context, "Refresh rate switch is taking a long time")
+                    if (result == null && display.mode.modeId == currentDisplayMode.modeId) {
+                        Timber.w("The TV did not change its screen speed (asked before: %s)", ignoredBefore)
+                        ignoredModes += targetMode.modeId
+                        return@withContext
                     }
+                    ignoredModes -= targetMode.modeId
                 } catch (ex: Exception) {
                     Timber.w(ex, "Exception waiting for refresh rate switch")
                 } finally {
@@ -145,6 +152,8 @@ class RefreshRateService
         }
 
         companion object {
+            private val IGNORED_WAIT = 500.milliseconds
+
             /**
              * Find the best display mode for the given stream & preferences
              *

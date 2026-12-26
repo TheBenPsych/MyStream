@@ -15,8 +15,10 @@ Passes (each takes pictures and writes what it found to deep.json):
      switched off (docker stop) while browsing, then on again.
   6. Kids profile: Kids should only find the G-rated cartoon.
   7. Speed: seconds for each door, title page and the player to show.
+  8. Rough handling: on every page Android throws Glowfin out of memory and it is opened again, the screen
+     is remade (bigger words), a phone is turned, and a movie is left half way and come back to.
 
-Usage: deep.py <tv|phone> <package> <results dir>   (Jellyfin on 127.0.0.1:8096 for the server checks)
+Usage: deep.py <tv|phone> <package> <results dir> [only this pass, like "rough handling"]   (Jellyfin on 127.0.0.1:8096 for the server checks)
 """
 import json
 import os
@@ -37,6 +39,7 @@ J["deep"] = {"files": {}, "timings": {}, "notes": []}
 DEEP = J["deep"]
 d.DEADLINE = time.time() + 55 * 60
 JF = "http://127.0.0.1:8096"
+ONLY = sys.argv[4] if len(sys.argv) > 4 else ""
 AUTH = 'MediaBrowser Client="deep-robot", Device="runner", DeviceId="deep-robot", Version="1"'
 TOKEN = [None]
 TITLES = ["Test Pattern One", "Big Color Test", "Surround Test", "Kids Cartoon Test"]
@@ -448,6 +451,119 @@ def speed():
         j.step(f"speed-{door}")
 
 
+def open_again():
+    """Opens Glowfin the way the launcher does: back where it was, not a fresh start"""
+    category = "LEANBACK_LAUNCHER" if MODE == "tv" else "LAUNCHER"
+    d.sh(f"am start -W -a android.intent.action.MAIN -c android.intent.category.{category} "
+         f"-n {PKG}/com.github.damontecres.wholphin.MainActivity", timeout=90)
+
+
+def alive(where):
+    """The app is up, in front, and shows words within 30 seconds (an empty page or an endless circle is a problem too)"""
+    d.check_crash(where)
+    for _ in range(10):
+        words = [t for t in d.texts(d.dump()) if t.strip()]
+        if len(words) >= 3 and d.app_running():
+            return True
+        time.sleep(3)
+    j.step(f"rough-{where}")
+    j.problem("nothing on screen after rough handling", where)
+    return False
+
+
+def thrown_out(where):
+    """Android needs the memory for something else: Glowfin is ended while away, then opened again"""
+    before = d.sh(f"pidof {PKG}").strip()
+    d.key("HOME", wait=3)
+    d.sh(f"am kill {PKG}")
+    time.sleep(2)
+    if before and d.sh(f"pidof {PKG}").strip() == before:
+        # something still holds it (music, a download): end it the hard way, its saved place stays
+        d.sh(f"run-as {PKG} kill -9 {before} || su 0 kill -9 {before}")
+        time.sleep(2)
+    ended = d.sh(f"pidof {PKG}").strip() != before
+    open_again()
+    time.sleep(4)
+    ok = alive(f"{where}, thrown out of memory")
+    if d.find(d.dump(), r"^Who's watching") is not None:
+        d.sign_in()
+    return ended, ok
+
+
+def remade(where):
+    """The words are made bigger in Android's settings, so the whole screen is made again"""
+    for size in ("1.15", "1.0"):
+        d.sh(f"settings put system font_scale {size}")
+        time.sleep(3)
+    ok = alive(f"{where}, screen made again")
+    if MODE != "tv":
+        d.sh("settings put system accelerometer_rotation 0")
+        for turn in (1, 0):
+            d.sh(f"settings put system user_rotation {turn}")
+            time.sleep(3)
+            ok = alive(f"{where}, turned {'sideways' if turn else 'back'}") and ok
+    return ok
+
+
+def rough():
+    seen = DEEP["rough"] = {}
+    pages = ["Home", "Movies", "Shows", "Anime", "Live TV", "Music", "Games", "Books", "Requests", "Search", "Settings"]
+    for page in pages:
+        if d.out_of_time():
+            note(f"ran out of time before rough handling of {page}")
+            break
+        j.ensure_app()
+        if not d.open_place(page):
+            note(f"rough handling: {page} is not in the menu here")
+            continue
+        time.sleep(2)
+        d.sh(f"am send-trim-memory {PKG} RUNNING_CRITICAL")
+        seen[page] = {"screen made again": remade(page)}
+        ended, ok = thrown_out(page)
+        seen[page].update({"really ended": ended, "opened again": ok})
+        j.step(f"rough-{page}")
+    # A title page, and a movie half way
+    if open_title("Test Pattern One") is not None:
+        seen["title page"] = {"screen made again": remade("title page"), "opened again": thrown_out("title page")[1]}
+    if open_title("Test Pattern One") is not None and start_playing("rough", r"^Resume|^Play$") is not None:
+        time.sleep(5)
+        d.key("HOME", wait=5)
+        open_again()
+        time.sleep(5)
+        d.check_crash("came back to a movie")
+        j.step("rough-back-to-movie")
+        if d.on_player():
+            if d.find(d.dump(), r"^Paused|^Resume$|^Play$") is not None or not watch("rough", 4)[2]:
+                d.key("MEDIA_PLAY", wait=3)
+            seen["movie plays after coming back"] = watch("rough", 8)[2]
+        else:
+            seen["movie plays after coming back"] = "landed on a page, not the player"
+        d.sh("settings put system font_scale 1.15")
+        time.sleep(4)
+        d.sh("settings put system font_scale 1.0")
+        time.sleep(4)
+        d.check_crash("screen made again during a movie")
+        if d.on_player():
+            thrown_out("movie")
+        else:
+            j.step("rough-movie-remade")
+        leave_player()
+        for _ in range(3):
+            d.key("BACK", wait=0.3)
+        alive("fast Back out of a movie") if d.app_running() and PKG in d.sh(
+            "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'") else None
+    # In and out quickly: opened and left before a page has finished loading
+    for page in ("Movies", "Shows", "Live TV", "Music"):
+        j.ensure_app()
+        d.open_place(page)
+        d.key("HOME", wait=0.3)
+        open_again()
+        d.key("BACK", wait=0.2)
+    d.check_crash("in and out quickly")
+    j.ensure_app()
+    alive("in and out quickly")
+
+
 def main():
     dens = d.sh("wm density")
     try:
@@ -479,7 +595,10 @@ def main():
         ("next episode", next_episode),
         ("bad wifi", bad_wifi),
         ("kids", kids),
+        ("rough handling", rough),
     ):
+        if ONLY and name != ONLY:
+            continue
         if d.out_of_time():
             note(f"ran out of time before {name}")
             break

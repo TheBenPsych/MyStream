@@ -33,6 +33,54 @@ object PlayerTimer {
         loadAt = now()
         seekAt = 0L
         seekLoading = false
+        steps.clear()
+        handedAt = 0L
+    }
+
+    /** What each part of this start took, so a slow one says where the time went (Ben 2026-12-26) */
+    private val steps = java.util.concurrent.ConcurrentLinkedQueue<Pair<String, Long>>()
+
+    @Volatile private var handedAt = 0L
+
+    @Volatile private var handedAs = ""
+
+    /** Runs one part of starting a video and remembers how long it took */
+    internal suspend fun <T> step(
+        name: String,
+        block: suspend () -> T,
+    ): T {
+        val began = now()
+        return try {
+            block()
+        } finally {
+            stepTook(name, now() - began)
+        }
+    }
+
+    fun stepTook(
+        name: String,
+        ms: Long,
+    ) {
+        if (loadAt != 0L) steps.add(name to ms)
+    }
+
+    /** The player has the video's address and starts loading it ([how]: straight from the file, or converted) */
+    fun handedToPlayer(how: String) {
+        if (loadAt == 0L) return
+        if (handedAt != 0L) stepTook("an earlier try", now() - handedAt)
+        handedAt = now()
+        handedAs = how
+    }
+
+    /** Like "Took 11 s from Play to picture: screen speed 5.0 s, loading 5.6 s, direct play" */
+    internal fun startStory(
+        tookMs: Long,
+        steps: List<Pair<String, Long>>,
+        loadingMs: Long,
+        how: String,
+    ): String {
+        val parts = (steps + ("loading" to loadingMs)).filter { it.second >= WORTH_SAYING_MS }.map { (name, ms) -> "$name ${nice(ms)}" }
+        return "Took ${tookMs / 1000} s from Play to picture: " + (parts + how).filter { it.isNotBlank() }.joinToString(", ")
     }
 
     /** The first picture of that video is ready */
@@ -42,13 +90,19 @@ object PlayerTimer {
         if (start > 0L) {
             add(context, START, now() - start)
             val took = now() - start
+            val story = startStory(took, steps.toList(), if (handedAt > 0L) now() - handedAt else 0L, handedAs)
             com.github.damontecres.wholphin.services.SpeedReport
-                .note(com.github.damontecres.wholphin.services.SpeedReport.PLAY, took)
+                .note(
+                    com.github.damontecres.wholphin.services.SpeedReport.PLAY,
+                    took,
+                    // Server > Health > Speed shows where the time went for the slower starts
+                    if (took >= STORY_FROM_MS) story else "",
+                )
             // Glowfin (W2): a start this slow is listed on Server > Health > Glowfin problems
             if (took >= com.github.damontecres.wholphin.services.AutoProblems.SLOW_MS) {
                 com.github.damontecres.wholphin.services.AutoProblems.note(
                     com.github.damontecres.wholphin.services.AutoProblems.SLOW,
-                    "Took ${took / 1000} s from Play to picture",
+                    story,
                 )
             }
         }
@@ -148,6 +202,8 @@ object PlayerTimer {
     private const val BAR = "bar"
     private const val SKIP = "skip"
     private const val KEEP = 40
+    private const val WORTH_SAYING_MS = 200L
+    private const val STORY_FROM_MS = 3_000L
     private const val TOO_LONG_MS = 120_000L
 }
 

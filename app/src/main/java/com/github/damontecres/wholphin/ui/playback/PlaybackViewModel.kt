@@ -82,9 +82,11 @@ import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.LoadingState
 import com.github.damontecres.wholphin.util.PlaybackItemState
+import com.github.damontecres.wholphin.util.PlayerTimer
 import com.github.damontecres.wholphin.util.TrackActivityPlaybackListener
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.github.damontecres.wholphin.util.checkForSupport
+import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.mpv.mpvDeviceProfile
 import com.github.damontecres.wholphin.util.profile.Codec
 import com.github.damontecres.wholphin.util.subtitleMimeTypes
@@ -95,6 +97,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -107,7 +110,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -126,6 +128,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.PlayMethod
@@ -615,8 +618,7 @@ class PlaybackViewModel
                         is PlaylistItem.Media -> playlistItem.item
                     }
 
-                com.github.damontecres.wholphin.util.PlayerTimer
-                    .loadStarted()
+                PlayerTimer.loadStarted()
                 Timber.i("Playing ${item.id}")
 
                 // New item, so we can clear the media segment tracker & subtitle cues
@@ -644,6 +646,9 @@ class PlaybackViewModel
 
                 val isLiveTv = item.type == BaseItemKind.TV_CHANNEL
                 val base = item.data
+                // Ben 2026-12-20: which country the show was made in decides if it starts in English. Asked right away,
+                // next to the other questions, because a busy Tower can take 2 seconds to answer (Ben 2026-12-26)
+                val country = async { BenflixOriginAudio.remember(api, base) }
 
                 // Use the provided playback parameters or else check if the database has some
                 val itemPlayback =
@@ -697,10 +702,18 @@ class PlaybackViewModel
                             SimpleVideoStream(it.index, isHdr, is4k)
                         }
 
+                // Slow starts (Ben 2026-12-26): the TV changes its screen speed while Tower is asked how to play this,
+                // not after. The video still waits for the TV to be done
+                mediaSource
+                    ?.mediaStreams
+                    ?.firstOrNull { it.type == MediaStreamType.VIDEO }
+                    ?.let { stream ->
+                        screenSwitch = ScreenSwitch(item.id, viewModelScope.async(WholphinDispatchers.IO) { switchScreenFor(stream) })
+                    }
+
                 val subtitleStreams = mediaSource?.let { getSubtitleStreams(mediaSource) }.orEmpty()
                 val audioStreams = mediaSource?.let { getAudioStreams(mediaSource) }.orEmpty()
-                // Ben 2026-12-20: which country the show was made in decides if it starts in English
-                BenflixOriginAudio.remember(api, base)
+                PlayerTimer.step("the show's country") { country.await() }
                 val audioResult =
                     mediaSource?.let {
                         streamChoiceService
@@ -735,7 +748,9 @@ class PlaybackViewModel
                             ?.firstOrNull { it.type == MediaStreamType.SUBTITLE && it.index == subtitleIndex }
                             ?.codec
                             ?.lowercase() in setOf("ass", "ssa")
-                createPlayer(videoStream?.hdr == true, videoStream?.is4k == true, styledSubs)
+                PlayerTimer.step("making the player") {
+                    createPlayer(videoStream?.hdr == true, videoStream?.is4k == true, styledSubs)
+                }
 
                 Timber.d(
                     "Selected mediaSource=%s, audioIndex=%s, subtitleIndex=%s",
@@ -805,6 +820,23 @@ class PlaybackViewModel
                 BenflixKidsLog.record(context, base)
                 return@withContext true
             }
+
+        /** The TV changing its screen speed for a video, begun before the video was ready to load */
+        private class ScreenSwitch(
+            val itemId: UUID,
+            val done: Deferred<Unit>,
+        )
+
+        @Volatile private var screenSwitch: ScreenSwitch? = null
+
+        private suspend fun switchScreenFor(stream: MediaStream) {
+            val prefs = preferences.appPreferences.playbackPreferences
+            refreshRateService.changeRefreshRate(
+                stream = stream,
+                switchRefreshRate = prefs.refreshRateSwitching,
+                switchResolution = prefs.resolutionSwitching,
+            )
+        }
 
         /** The question asked of the server before a video plays (also asked ahead for the next episode, F1) */
         private suspend fun playbackInfoDto(
@@ -1027,7 +1059,9 @@ class PlaybackViewModel
                             ),
                     )
                 // Benflix (Batch list 2, F1): the next episode's answer was asked for during the credits
-                val response = takeReadyInfo(itemId, infoDto) ?: api.mediaInfoApi.getPostedPlaybackInfo(itemId, infoDto).content
+                val response =
+                    takeReadyInfo(itemId, infoDto)
+                        ?: PlayerTimer.step("Tower's answer") { api.mediaInfoApi.getPostedPlaybackInfo(itemId, infoDto).content }
                 if (response.errorCode != null) {
                     Timber.e("Error in PostedPlaybackInfo: %s", response.errorCode)
                     mutableState.update { it.copy(loading = LoadingState.Error(response.errorCode?.serialName)) }
@@ -1171,16 +1205,14 @@ class PlaybackViewModel
                             subtitleIndex = subtitleIndex ?: TrackIndex.DISABLED,
                         )
 
-                    preferences.appPreferences.playbackPreferences.let { prefs ->
-                        source.mediaStreams
-                            ?.firstOrNull { it.type == MediaStreamType.VIDEO }
-                            ?.let { stream ->
-                                refreshRateService.changeRefreshRate(
-                                    stream = stream,
-                                    switchRefreshRate = prefs.refreshRateSwitching,
-                                    switchResolution = prefs.resolutionSwitching,
-                                )
-                            }
+                    PlayerTimer.step("the screen's speed") {
+                        val begun = screenSwitch?.takeIf { it.itemId == itemId }
+                        screenSwitch = null
+                        if (begun != null) {
+                            begun.done.await()
+                        } else {
+                            source.mediaStreams?.firstOrNull { it.type == MediaStreamType.VIDEO }?.let { switchScreenFor(it) }
+                        }
                     }
                     withContext(WholphinDispatchers.Main) {
                         // TODO, don't need to release & recreate when switching streams
@@ -1232,6 +1264,9 @@ class PlaybackViewModel
                         player.setMediaItem(
                             mediaItem,
                             positionMs,
+                        )
+                        PlayerTimer.handedToPlayer(
+                            how = if (transcodeType == PlayMethod.DIRECT_PLAY) "straight from the file" else "converted by Tower",
                         )
                         val onFailure: () -> Unit = {
                             if (player is MpvPlayer && externalSubtitle != null) {
@@ -2727,6 +2762,7 @@ class PlaybackViewModel
         ) {
             Timber.v("onVideoDecoderInitialized: decoder=$decoderName")
             pictureWatchdog.decoderName = decoderName
+            PlayerTimer.stepTook("opening the video chip", initializationDurationMs)
             PicturePath.decoder(decoderName)
             updateDecoder(decoderName, MediaType.VIDEO)
             // Glowfin: the TV's video chip wouldn't open, so this is the slow backup decoder (StuckVideoChip)

@@ -1384,7 +1384,8 @@ def note_speed(body, who=""):
     if not 0 < ms < 300000:
         return {"ok": False}
     device = re.sub(r"[^\w .()'-]", "", str(body.get("device") or "A screen"))[:40] or "A screen"
-    what = re.sub(r"[^\w .()'-]", "", str(body.get("what") or ""))[:40]
+    # A slow video start says where the time went ("the screen's speed 3.1 s, loading 1.2 s"), so it gets more room
+    what = re.sub(r"[^\w .,:()'-]", "", str(body.get("what") or ""))[:220 if kind == "play" else 40]
     now = time.time()
     with _speed_lock:
         log_ = [x for x in _read("speed.json", []) if now - x.get("at", 0) < SPEED_KEEP_DAYS * 86400]
@@ -1429,6 +1430,10 @@ def _speed_card():
                 change += " · Android has not prepared this version yet, so it runs slower for now"
             if kind == "open" and "plain updates" in latest:
                 change += " · updates do not arrive prepared here"
+            if kind == "play" and light == "warn":
+                told = [x for x in mine if x.get("device") == d and x.get("what")]
+                if told:
+                    change += f" · the latest slow one: {max(told, key=lambda x: x['at'])['what']}"
             rows.append({"light": light, "t": f"{words[kind]} on {d}: {mid / 1000:.1f} s", "s": f"Middle of {len(week or these)} times this week, quickest {min(these) / 1000:.1f} s{change}", "acts": []})
     if not rows:
         return {"title": "Speed", "intro": "How fast Glowfin opens and starts videos on each screen.", "level": "off", "headline": "No timings yet", "reason": "Each TV and phone sends its timings after its next update.", "rows": []}
@@ -1452,6 +1457,7 @@ PROBLEM_KINDS = {
     "fallback": "Switched to Tower's converted copy",
     "fixer": "A player check stepped in",
     "slow": "Slow to start",
+    "hidden": "Something behind the scenes failed (Glowfin stayed open)",
 }
 _problem_lock = threading.Lock()
 

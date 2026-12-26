@@ -1,7 +1,6 @@
 package com.github.damontecres.wholphin.ui.door
 
 import com.github.damontecres.wholphin.data.model.BaseItem
-import org.jellyfin.sdk.model.api.BaseItemKind
 import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -9,14 +8,15 @@ import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 
 /**
- * Ben 2026-12-02: a holiday row on Home, Movies and Shows ("Christmas all of December"). Only a row of titles:
+ * Ben 2026-12-02: a holiday row on Home and Movies ("Christmas all of December"). Only a row of titles:
  * none of the old holiday looks, icons, greetings or countdowns (those were removed for good in Nov 2026).
  *
- * A title gets in only when it really fits the holiday:
- * - [titles]: hand-picked movies and shows, matched by their exact name
+ * Ben 2026-12-26: only movies, for every holiday. No shows, and no show's holiday special or episode.
+ *
+ * A movie gets in only when it really fits the holiday:
+ * - [titles]: hand-picked movies, matched by their exact name
  * - [tags]: TMDB keywords (Jellyfin keeps them as tags), such as "christmas"
  * - [nameWords]: whole words in the title's name, such as "Christmas" or "Santa"
- * - [episodeWords]: words in an episode's name, which brings in a show's Christmas episode
  * - [genres]: only for holidays that really are a genre (Halloween = horror, Valentine's = romance), added last
  */
 data class Holiday(
@@ -25,7 +25,6 @@ data class Holiday(
     val titles: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
     val nameWords: List<String> = emptyList(),
-    val episodeWords: List<String> = emptyList(),
     val genres: List<String> = emptyList(),
 ) {
     private val pickedKeys by lazy { titles.map { plainName(it) }.toSet() }
@@ -68,10 +67,9 @@ data class Holiday(
         val CHRISTMAS =
             Holiday(
                 key = "christmas",
-                rowName = "Christmas movies and specials",
+                rowName = "Christmas movies",
                 tags = listOf("christmas", "christmas eve", "santa claus", "christmas party", "christmas tree", "christmas carol"),
                 nameWords = listOf("Christmas", "Xmas", "Santa", "Grinch", "Scrooge", "Noelle", "Reindeer", "Christmastime"),
-                episodeWords = listOf("Christmas", "Xmas", "Santa", "Christmukkah", "Grinch", "Scrooge", "Reindeer", "Christmastime"),
                 titles =
                     listOf(
                         "Elf",
@@ -101,7 +99,6 @@ data class Holiday(
                         "Trading Places",
                         "Spirited",
                         "Single All the Way",
-                        "Dash & Lily",
                         "Happiest Season",
                         "The Family Stone",
                         "Better Watch Out",
@@ -127,7 +124,6 @@ data class Holiday(
                 rowName = "New Year's Eve",
                 tags = listOf("new year's eve", "new year's party", "new year", "new year's day"),
                 nameWords = listOf("New Year", "New Year's", "New Years"),
-                episodeWords = listOf("New Year", "New Year's", "New Years", "Auld Lang Syne"),
                 titles =
                     listOf(
                         "When Harry Met Sally...",
@@ -153,7 +149,6 @@ data class Holiday(
                 rowName = "Valentine's Day",
                 tags = listOf("valentine's day", "valentine"),
                 nameWords = listOf("Valentine", "Valentine's"),
-                episodeWords = listOf("Valentine", "Valentine's"),
                 genres = listOf("Romance"),
                 titles =
                     listOf(
@@ -181,7 +176,6 @@ data class Holiday(
                 rowName = "St. Patrick's Day",
                 tags = listOf("st. patrick's day", "saint patrick's day", "leprechaun", "ireland", "irish"),
                 nameWords = listOf("Leprechaun", "Irish", "Ireland", "St. Patrick's", "Patrick's Day"),
-                episodeWords = listOf("St. Patrick's", "Saint Patrick", "Patrick's Day", "Leprechaun"),
                 titles =
                     listOf(
                         "The Secret of Kells",
@@ -199,7 +193,6 @@ data class Holiday(
                         "Brooklyn",
                         "Once",
                         "Belfast",
-                        "Derry Girls",
                         "The Boondock Saints",
                         "Finian's Rainbow",
                         "The Wind That Shakes the Barley",
@@ -214,7 +207,6 @@ data class Holiday(
                 rowName = "Easter",
                 tags = listOf("easter", "easter bunny", "easter egg hunt"),
                 nameWords = listOf("Easter"),
-                episodeWords = listOf("Easter"),
                 titles =
                     listOf(
                         "Hop",
@@ -238,7 +230,6 @@ data class Holiday(
                 rowName = "Fourth of July",
                 tags = listOf("independence day", "fourth of july", "4th of july", "american revolution", "founding fathers"),
                 nameWords = listOf("Independence Day", "Fourth of July", "4th of July"),
-                episodeWords = listOf("Independence Day", "Fourth of July", "4th of July"),
                 titles =
                     listOf(
                         "Independence Day",
@@ -259,8 +250,6 @@ data class Holiday(
                         "Mr. Smith Goes to Washington",
                         "Apollo 13",
                         "Lincoln",
-                        "John Adams",
-                        "Liberty's Kids",
                         "Glory",
                     ),
             )
@@ -271,7 +260,6 @@ data class Holiday(
                 rowName = "Halloween",
                 tags = listOf("halloween", "trick or treating", "haunted house", "jack o'lantern"),
                 nameWords = listOf("Halloween", "Halloweentown"),
-                episodeWords = listOf("Halloween", "Treehouse of Horror", "Trick or Treat", "Spooky", "Haunted"),
                 genres = listOf("Horror"),
                 titles =
                     listOf(
@@ -297,7 +285,6 @@ data class Holiday(
                         "Frankenweenie",
                         "Coco",
                         "The Witches",
-                        "Wednesday",
                     ),
             )
 
@@ -307,7 +294,6 @@ data class Holiday(
                 rowName = "Thanksgiving",
                 tags = listOf("thanksgiving"),
                 nameWords = listOf("Thanksgiving", "Friendsgiving"),
-                episodeWords = listOf("Thanksgiving", "Friendsgiving", "Turkey"),
                 titles =
                     listOf(
                         "Planes, Trains and Automobiles",
@@ -366,25 +352,13 @@ data class Holiday(
             val day = ((h + l - 7 * m + 114) % 31) + 1
             return LocalDate.of(year, month, day)
         }
-
-        /** The small chip on an episode's cover in the holiday row: "S2 E10", or "Special" for season 0 */
-        fun episodeChip(item: BaseItem): String? {
-            if (item.type != BaseItemKind.EPISODE) return null
-            val s = item.data.parentIndexNumber
-            val e = item.data.indexNumber
-            return when {
-                s == 0 || s == null -> "Special"
-                e != null -> "S$s E$e"
-                else -> "S$s"
-            }
-        }
     }
 }
 
 /**
  * Ben 2026-12-02: "If you play something from the holiday row it will continue playing that row's content each time
- * one ends." The row remembers its titles when you pick one (or land on one with the remote). When that title (or
- * an episode of that show) finishes, the player offers the next title in the row, with the usual Up next countdown.
+ * one ends." The row remembers its titles when you pick one (or land on one with the remote). When that movie
+ * finishes, the player offers the next title in the row, with the usual Up next countdown.
  * Playing anything else ends the chain, so a Christmas movie found through Search doesn't start the row.
  */
 object HolidayQueue {
@@ -410,21 +384,16 @@ object HolidayQueue {
         current = null
     }
 
-    /** The row title [playing] belongs to (itself, or the show of an episode in the row), when the chain is on */
+    /** Where [playing] is in the row, when the chain is on */
     private fun spot(playing: BaseItem): Int {
         val now = current ?: return -1
         if (System.currentTimeMillis() - setAt > KEEP_MS) return -1
-        val ids = listOfNotNull(playing.id, playing.data.seriesId)
-        if (now !in ids) return -1
+        if (now != playing.id) return -1
         return items.indexOfFirst { it.id == now }
     }
 
-    /**
-     * True when [playing] is itself a title in the holiday row (a movie or a show's Christmas episode), so the show's
-     * next episode is not lined up after it. A whole show in the row plays its episodes as usual, and the row carries
-     * on after its last one.
-     */
-    fun isPlaying(playing: BaseItem): Boolean = spot(playing) >= 0 && current == playing.id
+    /** True when [playing] is a movie played from the holiday row, so nothing else is lined up after it */
+    fun isPlaying(playing: BaseItem): Boolean = spot(playing) >= 0
 
     /** What plays after [playing]: the next title in the holiday row (null at the end of the row or off the chain) */
     fun nextAfter(playing: BaseItem): BaseItem? {

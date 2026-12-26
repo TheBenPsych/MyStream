@@ -4,9 +4,9 @@ import android.view.KeyEvent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.util.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Benflix Idea Box 24, "Getting around": remote buttons that did nothing outside the player.

@@ -11,10 +11,10 @@ import com.github.damontecres.wholphin.ui.onMain
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.github.damontecres.wholphin.util.checkForSupport
+import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.profile.Codec
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.MediaStreamType
 import timber.log.Timber

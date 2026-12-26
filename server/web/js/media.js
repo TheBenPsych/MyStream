@@ -463,7 +463,7 @@ B.route(/^\/movies$/, async (m, nav) => {
   await rowsAsTheyCome(nav, [
     q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=20&Fields=${F}`).catch(() => [])
       .then((resume) => B.row("Keep watching", resume.filter(notAnime).map((it) => B.keepCard(it)))),
-    B.holidayRow("movies", notAnime).catch(() => ""),
+    B.holidayRow(notAnime).catch(() => ""),
     fewer ? "" : B.trending("Movie").catch(() => []).then((top) => B.row("Top 10 movies this week", B.top10(top))),
     fewer ? "" : B.justReleased({ movies: true, keep: (it) => !anime.has(it.Id) }).then((justOut) => B.row("Just released", justOut)),
     because.then((b) => (b ? B.row(`Because you watched ${b.name}`, b.items.map((it) => B.posterCard(it))) : "")),
@@ -514,7 +514,6 @@ B.route(/^\/shows$/, async (m, nav) => {
   const loved = fewer ? Promise.resolve(null) : lovedRow("Series", (id) => !anime.has(id)).catch(() => null);
   await rowsAsTheyCome(nav, [
     watching.then((w) => B.row("Keep watching", w.cont.map(w.epWide))),
-    B.holidayRow("shows", notAnime).catch(() => ""),
     fewer ? "" : B.trending("Series").catch(() => []).then((top) => B.row("Top 10 shows this week", B.top10(top))),
     fewer ? "" : B.justReleased({ shows: true, keep: (it) => !anime.has(it.Id) }).then((released) => B.row("Just released", released)),
     watching.then((w) => B.row("Up next", w.nextUp.map(w.epWide))),

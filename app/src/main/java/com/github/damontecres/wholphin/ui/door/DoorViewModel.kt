@@ -15,6 +15,7 @@ import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.main.settings.Library
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
+import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -24,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,7 +61,7 @@ data class DoorRowData(
     val askNote: Boolean = false,
     /** Just released: each title's release day ("2026-11-24"), keyed by its id, drawn as a date chip on its cover */
     val dates: Map<String, String> = emptyMap(),
-    /** Holiday row: a small chip on an episode's cover ("S2 E10", or "Special"), keyed by its id */
+    /** A small chip on a cover ("You asked"), keyed by its id */
     val chips: Map<String, String> = emptyMap(),
     /** Home's Coming up: the day each one comes, written over its cover, keyed by its id */
     val days: Map<String, String> = emptyMap(),
@@ -602,7 +602,7 @@ class DoorViewModel
                 }
                 launch {
                     val skip = animeIds.await()
-                    holidayRow(order, userId, holiday, disliked.await()) { it.type == BaseItemKind.MOVIE && it.id !in skip }
+                    holidayRow(order, userId, holiday, disliked.await()) { it.id !in skip }
                 }
                 launch {
                     val dislikes = disliked.await()
@@ -679,11 +679,7 @@ class DoorViewModel
             val anime = libs.ofKind(LibraryKind.ANIME_SHOWS)
             val easy = KidsMode.isActive
             warmAnimeScores(libs, userId)
-            val holiday = Holiday.forDate(java.time.LocalDate.now())
-            val order =
-                (
-                    if (easy) listOf(KEEP, NEXT_UP, HOLIDAY, NEW) else picked(userId, PageRows.Page.SHOWS, listOf(KEEP, NEXT_UP))
-                ).withHoliday(holiday)
+            val order = if (easy) listOf(KEEP, NEXT_UP, NEW) else picked(userId, PageRows.Page.SHOWS, listOf(KEEP, NEXT_UP))
             startRows(order)
             var newPick: BaseItem? = null
             var becausePick: BaseItem? = null
@@ -698,12 +694,6 @@ class DoorViewModel
                 launch {
                     val items = notAnime(data.continueEpisodes(userId))
                     putOrRemove(order, DoorRowData(KEEP, "Keep watching", items))
-                }
-                launch {
-                    val skip = animeIds.await()
-                    holidayRow(order, userId, holiday, disliked.await()) {
-                        (it.type == BaseItemKind.SERIES || it.type == BaseItemKind.EPISODE) && (it.data.seriesId ?: it.id) !in skip
-                    }
                 }
                 launch {
                     val next = notAnime(data.nextUp(userId))
@@ -1107,8 +1097,8 @@ class DoorViewModel
         private fun allIds(libs: List<Library>): List<UUID> = libs.map { it.itemId }
 
         /**
-         * Ben 2026-12-02: the holiday row under Up next. Home mixes movies, shows and holiday episodes; Movies keeps
-         * the movies and Shows the shows and episodes ([keep]). Hidden when fewer than 4 fit.
+         * Ben 2026-12-02: the holiday row under Up next, on Home and Movies. Only movies (Ben 2026-12-26); Movies
+         * leaves out anime ([keep]). Hidden when fewer than 4 fit.
          */
         private suspend fun holidayRow(
             order: List<String>,
@@ -1124,13 +1114,12 @@ class DoorViewModel
             val items =
                 data
                     .holiday(userId, holiday)
-                    .filter { it.id !in dislikes && (it.data.seriesId ?: it.id) !in dislikes && keep(it) }
+                    .filter { it.id !in dislikes && keep(it) }
                     .take(DoorDataService.rowLimit)
-            val chips = items.mapNotNull { item -> Holiday.episodeChip(item)?.let { item.id.toString() to it } }.toMap()
             if (items.size < DoorDataService.HOLIDAY_MIN) {
                 remove(HOLIDAY)
             } else {
-                putOrRemove(order, DoorRowData(HOLIDAY, holiday.rowName, items, chips = chips))
+                putOrRemove(order, DoorRowData(HOLIDAY, holiday.rowName, items))
             }
         }
 
@@ -1350,7 +1339,7 @@ class DoorViewModel
             /** Ben 2026-11-24: this year's releases, newest first, right under Top 10 on Home, Movies, Shows and Anime */
             const val JUST_RELEASED = "justreleased"
 
-            /** Ben 2026-12-02: the holiday row (Christmas movies and specials all December, and so on) */
+            /** Ben 2026-12-02: the holiday row (Christmas movies all December, and so on) */
             const val HOLIDAY = "holiday"
             const val TOP_RATED = "toprated"
             const val TRENDING_MISSING = "trendingmissing"
