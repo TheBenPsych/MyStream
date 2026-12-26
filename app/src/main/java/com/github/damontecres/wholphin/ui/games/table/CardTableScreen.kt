@@ -215,6 +215,9 @@ private fun CardTable(
     }
 }
 
+/** Suits as plain signs in the words' own colour: as emoji, black clubs and spades can't be seen on the green table */
+private fun plainSuits(text: String) = text.replace(Regex("[♠♥♦♣](?!\\uFE0E)")) { it.value + "\uFE0E" }
+
 @Composable
 private fun Felt(
     ui: CardTableUi,
@@ -237,6 +240,12 @@ private fun Felt(
         val cardW = minOf(56.dp, h / 6f)
         // The middle stays clear of the seats on the left and right
         val midW = minOf(w * .56f, w - tagW * 2 - 24.dp)
+        // With 4 or 8 at the table two seats are level with the middle, else the cards there may spread out
+        val rowW = if (n % 4 == 0) midW else w - 40.dp
+        val shown = center.shared.size + center.hidden + if (center.deck >= 0) 1 else 0
+        val midCardW = if (shown == 0) cardW else minOf(cardW, (rowW - 6.dp * (shown - 1)) / shown)
+        // While cards lie in front of the seats there is only room for one line of words between them
+        val textW = if (center.played.isEmpty()) midW else minOf(midW, w / 2 - tagW / 2 - 8.dp - cardW)
 
         // Seat 0 sits at the bottom, the rest go round clockwise
         fun spot(
@@ -252,11 +261,12 @@ private fun Felt(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.align(Alignment.Center).widthIn(max = midW),
+            modifier = Modifier.align(Alignment.Center).widthIn(max = rowW),
         ) {
             if (g.message.isNotBlank()) {
                 Text(
-                    g.message,
+                    plainSuits(g.message),
+                    modifier = Modifier.widthIn(max = textW),
                     color = Color.White,
                     fontSize = BenflixType.small,
                     fontWeight = FontWeight.SemiBold,
@@ -268,12 +278,12 @@ private fun Felt(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (center.deck >= 0) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            PlayingCard(if (center.deck > 0) Card(1, 0) else null, faceUp = false, width = cardW)
+                            PlayingCard(if (center.deck > 0) Card(1, 0) else null, faceUp = false, width = midCardW)
                             Text("${center.deck} left", color = BenflixColors.Soft, fontSize = BenflixType.small)
                         }
                     }
-                    center.shared.forEach { PlayingCard(it, faceUp = true, width = cardW) }
-                    repeat(center.hidden) { PlayingCard(Card(1, 0), faceUp = false, width = cardW) }
+                    center.shared.forEach { PlayingCard(it, faceUp = true, width = midCardW) }
+                    repeat(center.hidden) { PlayingCard(Card(1, 0), faceUp = false, width = midCardW) }
                 }
             }
             if (center.melds.isNotEmpty()) {
@@ -290,9 +300,10 @@ private fun Felt(
                     }
                 }
             }
-            if (center.label.isNotBlank()) {
+            if (center.label.isNotBlank() && center.played.isEmpty()) {
                 Text(
-                    center.label,
+                    plainSuits(center.label),
+                    modifier = Modifier.widthIn(max = midW),
                     color = TableColors.Gold,
                     fontSize = BenflixType.small,
                     textAlign = TextAlign.Center,
@@ -307,10 +318,20 @@ private fun Felt(
         ui.seats.forEachIndexed { i, s ->
             val (x, y) = spot(i, 1f)
             val turn = i == turnSeat
+            // The TV player's cards already show in the hand under the table
+            val open = center.reveal[i]?.takeIf { s.kind != SeatKind.TV }
+            val openCards = @Composable {
+                open?.let { cards ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { cards.forEach { PlayingCard(it, true, cardW * .6f) } }
+                }
+            }
+            // The seat at the bottom shows its cards above its name, or they'd fall off the table
+            val up = if (i == 0 && open != null) cardW * .84f else 0.dp
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.offset(x - tagW / 2, y - tagH / 2).width(tagW),
+                modifier = Modifier.offset(x - tagW / 2, y - tagH / 2 - up).width(tagW),
             ) {
+                if (i == 0) openCards()
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -334,9 +355,7 @@ private fun Felt(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                center.reveal[i]?.let { cards ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { cards.forEach { PlayingCard(it, true, cardW * .6f) } }
-                }
+                if (i != 0) openCards()
             }
         }
     }
@@ -404,7 +423,7 @@ private fun HandPanel(
                 onOk = ::ok,
             ).padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        val cardW = minOf(74.dp, (maxHeight - 64.dp) / 1.55f)
+        val cardW = minOf(74.dp, (maxHeight - if (isTv) 64.dp else 84.dp) / 1.55f)
         val step = if (hand.isEmpty()) cardW else minOf(cardW + 6.dp, (maxWidth - cardW) / maxOf(1, hand.size - 1))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TableLine(
