@@ -551,6 +551,8 @@ class MainActivity : AppCompatActivity() {
         Timber.d("onStop")
         com.github.damontecres.wholphin.util.SilentClose
             .forget(this)
+        com.github.damontecres.wholphin.util.FreezeWatch
+            .offScreen()
         if (!isChangingConfigurations) ResumeTimer.markLeft(this)
         screensaverService.stop(true)
         tvProviderSchedulerService.launchOneTimeRefresh()
@@ -565,6 +567,8 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         Timber.d("onStart")
         com.github.damontecres.wholphin.util.SilentClose
+            .onScreen(this)
+        com.github.damontecres.wholphin.util.FreezeWatch
             .onScreen(this)
 
         lifecycleScope.launchDefault {

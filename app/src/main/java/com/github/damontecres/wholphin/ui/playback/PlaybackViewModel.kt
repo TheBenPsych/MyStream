@@ -2683,7 +2683,7 @@ class PlaybackViewModel
             subscribeJob?.cancel()
             try {
                 subscribeJob =
-                    viewModelScope.launch {
+                    viewModelScope.launch(ExceptionHandler()) {
                         coroutineScope {
                             api.webSocket
                                 .subscribe<PlaystateMessage>()

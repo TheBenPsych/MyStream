@@ -67,7 +67,8 @@ import kotlin.math.roundToInt
 private class HomeLook(
     val url: String?,
     val picture: ImageBitmap?,
-    val lines: ImageBitmap,
+    /** Null only when the TV had no memory left to draw them */
+    val lines: ImageBitmap?,
     val colors: TitleColors?,
 )
 
@@ -94,7 +95,7 @@ internal fun BoxScope.HomePicture(
     val images = LocalImageUrlService.current
     val density = LocalDensity.current
     val step = with(density) { (1.dp * grow).toPx() }
-    var look by remember(step) { mutableStateOf(HomeLook(null, null, drawLines(step, null), null)) }
+    var look by remember(step) { mutableStateOf(HomeLook(null, null, plainLines(step), null)) }
     LaunchedEffect(title?.id, asked?.id, step) {
         if (title == null && asked == null) return@LaunchedEffect
         val url = if (asked != null) asked.backDropUrl else title?.let { titleArtUrl(images, it, (PICTURE_FULL * step).roundToInt()) }
@@ -127,23 +128,25 @@ internal fun BoxScope.HomePicture(
                 )
             }
             // Right after someone was picked the lines are uncovered from left to right
-            Image(
-                bitmap = shown.lines,
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(LINES_WIDTH.steps(grow), LINES_HEIGHT.steps(grow))
-                        .drawWithContent {
-                            val much = intro()
-                            if (much >= 1f) {
-                                drawContent()
-                            } else {
-                                clipRect(right = size.width * much) { this@drawWithContent.drawContent() }
-                            }
-                        },
-            )
+            if (shown.lines != null) {
+                Image(
+                    bitmap = shown.lines,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(LINES_WIDTH.steps(grow), LINES_HEIGHT.steps(grow))
+                            .drawWithContent {
+                                val much = intro()
+                                if (much >= 1f) {
+                                    drawContent()
+                                } else {
+                                    clipRect(right = size.width * much) { this@drawWithContent.drawContent() }
+                                }
+                            },
+                )
+            }
         }
     }
 }
@@ -178,13 +181,19 @@ private suspend fun loadLook(
                 val colors = TitleColors.of(pixels)
                 HomeLook(url, cutPicture(whole, wide, tall, step).asImageBitmap(), drawLines(step, colors), colors)
             } else {
-                HomeLook(url, null, drawLines(step, null), null)
+                // (the address is left out, so coming back to this title asks for its picture again)
+                HomeLook(null, null, plainLines(step), null)
             }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
             Timber.d(ex, "Home picture")
-            HomeLook(null, null, drawLines(step, null), null)
+            HomeLook(null, null, plainLines(step), null)
+        } catch (ex: OutOfMemoryError) {
+            // Stability (Ben 2026-12-26): a TV with no memory left shows Home without this picture instead of closing Glowfin
+            Timber.w(ex, "No memory left for the Home picture")
+            context.imageLoader.memoryCache?.clear()
+            HomeLook(null, null, plainLines(step), null)
         }
     }
 
@@ -226,6 +235,15 @@ private fun cutPicture(
     cut.prepareToDraw()
     return cut
 }
+
+/** The lines in the logo's own colours, or null when the TV has no memory left for them */
+private fun plainLines(step: Float): ImageBitmap? =
+    try {
+        drawLines(step, null)
+    } catch (ex: OutOfMemoryError) {
+        Timber.w(ex, "No memory left for Home's lines")
+        null
+    }
 
 /** The five lines as one small finished picture. They come out of nothing at the left. */
 private fun drawLines(
