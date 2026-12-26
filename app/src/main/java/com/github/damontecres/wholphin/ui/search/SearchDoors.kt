@@ -1167,7 +1167,7 @@ private fun ResultPosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
-    /** A cover in a wall is as wide as its column; a row's covers keep their own size */
+    /** A cover in the Popular wall is as wide as its column and has no name under it; a row's covers keep their own size */
     coverWidth: Dp? = null,
 ) {
     val (w, h) = if (coverWidth != null) coverWidth to coverWidth * 1.5f else cardSize(line, isTv)
@@ -1255,7 +1255,7 @@ private fun ResultPosterCard(
             )
         }
         // Glowfin new look (Ben: "just cover art"): on TV the top of the page names the card you're on
-        if (!isTv) {
+        if (!isTv && coverWidth == null) {
             Text(
                 text = look.name,
                 color = BenflixColors.Text,
