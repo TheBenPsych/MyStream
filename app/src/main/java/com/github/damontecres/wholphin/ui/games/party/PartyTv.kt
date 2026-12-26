@@ -455,7 +455,7 @@ private fun TvPlayers(
                 )
                 val got = ui.gained[p.id] ?: 0
                 val note = playerNote(ui, p, answer, got)
-                if (note.isNotEmpty() && (!crowded || got > 0 && answer)) {
+                if (note.isNotEmpty() && (!crowded || (got > 0 && answer))) {
                     Words(
                         note,
                         14.sp,

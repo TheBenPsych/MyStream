@@ -2,43 +2,33 @@ package com.github.damontecres.wholphin.ui.games
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.services.HighScore
 import com.github.damontecres.wholphin.services.KidsMode
-import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -162,7 +152,7 @@ internal fun GameRows(
                 title = g.title,
                 line = g.badge.takeIf { it.startsWith("Best") }?.replace("Best", "Your best"),
                 about = g.short,
-                top3 = topThree(board, g.boardId),
+                best = g.boardId?.let { board?.get(it) }.orEmpty(),
                 colors = g.colors,
                 icon = g.icon,
                 playWith = g.playWith,
@@ -312,60 +302,3 @@ private fun RowTile(
         }
     }
 }
-
-/**
- * The Ember Road tab (Ben 2026-11-22: Ember Road moves up as its own tab, right after For you): one row holding its
- * cover, so the remote lands on it and the top describes it. OK opens it.
- */
-@Composable
-internal fun EmberRow(
-    isTv: Boolean,
-    onClick: () -> Unit,
-    onFocus: (GamePreview) -> Unit = {},
-) {
-    val ember =
-        remember(onClick) {
-            RowGame(
-                key = "EMBER",
-                title = "Ember Road",
-                short = EMBER_ABOUT,
-                colors = EMBER_COLOURS,
-                icon = R.string.fa_dragon,
-                badge = "Adventure",
-                onClick = onClick,
-                kind = "Adventure · Pixel story game",
-                playWith = listOf(PlayWith.REMOTE, PlayWith.CONTROLLER, PlayWith.PHONE),
-            )
-        }
-    GameRow("Ember Road", listOf(ember), isTv) { g ->
-        onFocus(
-            GamePreview(
-                key = "EMBER",
-                kicker = g.kind,
-                title = g.title,
-                line = "Android phones can join in",
-                about = g.short,
-                colors = g.colors,
-                icon = g.icon,
-                playWith = g.playWith,
-            ),
-        )
-    }
-}
-
-/** The Ember Road preview the top shows before the remote lands on its cover */
-internal fun emberPreview(): GamePreview =
-    GamePreview(
-        key = "EMBER",
-        kicker = "Adventure · Pixel story game",
-        title = "Ember Road",
-        line = "Android phones can join in",
-        about = EMBER_ABOUT,
-        colors = EMBER_COLOURS,
-        icon = R.string.fa_dragon,
-        playWith = listOf(PlayWith.REMOTE, PlayWith.CONTROLLER, PlayWith.PHONE),
-    )
-
-private const val EMBER_ABOUT = "Pixel adventure: carry a dragon egg across a wild land, one chapter at a time."
-
-private val EMBER_COLOURS = listOf(Color(0xFFB8281E), Color(0xFF2B1B4D))

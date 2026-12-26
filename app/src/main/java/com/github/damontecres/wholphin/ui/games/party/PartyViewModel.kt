@@ -873,9 +873,23 @@ class PartyViewModel
                 sent: String,
             ): List<String> =
                 when {
-                    sent == "clear" -> emptyList()
-                    sent.startsWith("undo ") -> lines.dropLast(sent.removePrefix("undo ").trim().toIntOrNull()?.coerceAtLeast(0) ?: 0)
-                    else -> lines + sent
+                    sent == "clear" -> {
+                        emptyList()
+                    }
+
+                    sent.startsWith("undo ") -> {
+                        lines.dropLast(
+                            sent
+                                .removePrefix("undo ")
+                                .trim()
+                                .toIntOrNull()
+                                ?.coerceAtLeast(0) ?: 0,
+                        )
+                    }
+
+                    else -> {
+                        lines + sent
+                    }
                 }
 
             /** 1 for the most points; people with the same points share a place */

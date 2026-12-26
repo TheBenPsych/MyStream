@@ -31,6 +31,8 @@
     // Watch order, Bonus, More like this, About). A tab with `under` sits inside another tab's pane (Cast inside About).
     // Every tab still loads straight away (each once) and an empty one hides its word, so Watch order only shows up
     // once Tower has an order for this title.
+    // Light Trails part 3 (Ben 2026-12-26): on a computer, pages with a cover (albums, books, games, actors) have them too
+    if (opts.cover && !kids && innerWidth > 760 && !document.documentElement.classList.contains("touch")) opts.rows = opts.calmTabs = true;
     const calm = !!opts.rows && !!opts.calmTabs && !!(B.calmLayout && B.calmLayout());
     const rows = !!opts.rows && !calm;
     const listed = !!opts.rows;
@@ -66,7 +68,7 @@
     // the cover itself on the right at its own real shape (never cropped). Title and words stay on the left.
     const coverUrl = opts.cover && opts.cover.url ? String(opts.cover.url).replace(/"/g, "%22") : "";
     const pic = opts.cover
-      ? `${coverUrl ? `<div class="tp-blur" style="background-image:url(&quot;${esc(coverUrl)}&quot;)"></div><img class="tp-cover ${opts.cover.ratio >= 1 ? "sq" : ""}" src="${esc(coverUrl)}" alt="">` : ""}`
+      ? `${coverUrl ? `<div class="tp-blur" style="background-image:url(&quot;${esc(coverUrl)}&quot;)"></div><img class="tp-cover ${opts.cover.ratio >= 1 ? "sq" : ""}" src="${esc(coverUrl)}" alt="">` : ""}${coverUrl && calm && !kids ? `<div class="tp-light">${B.LIGHT_LINES}</div>` : ""}`
       : calm && opts.picture && !kids
         // Light Trails part 2 (Ben 2026-12-26): the picture stands on the logo's five lines, like Home's (wide screens)
         ? `<div class="tp-light"><div class="art" style="background-image:url('${opts.picture}')"></div>${B.LIGHT_LINES}</div>`
@@ -85,7 +87,7 @@
           ${listed && !kids && (opts.rating || opts.scores) ? B.scoreIcons(opts.rating, opts.scores, "tp-icons") : ""}
           ${chips.length ? `<div class="tp-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
           ${rows && !opts.aboutFirst ? `<button type="button" class="tp-story tp-open" id="tpStory">${opts.story ? `<span class="tp-st">${esc(opts.story)}</span>` : ""}<b>Story and details ›</b></button>` : ""}
-          ${pic && !opts.cover && opts.story ? `<p class="tp-say">${esc(opts.story)}</p>` : ""}
+          ${pic && calm && !kids && opts.story ? `<p class="tp-say">${esc(opts.story)}</p>` : ""}
           <div class="btns">${buttons.map(btn).join("")}</div>
           <div class="tp-why" id="tpWhy">${esc(opts.status || "")}</div>
           <div class="tp-tabs" role="tablist" ${rows ? "hidden" : ""}>${tabWords.map((t) => `<button role="tab" class="tp-tab" data-tab="${t.id}">${esc(t.name)}</button>`).join("")}</div>
@@ -98,14 +100,14 @@
     const root = $(".details.tp");
     if (root.querySelector(".tp-light")) {
       B.lightLeave();
-      const img = new Image();
-      img.onload = () => { if (root.isConnected) { root.querySelector(".tp-light .art").classList.add("on"); B.titleLight(img); } };
-      img.src = opts.picture;
+      const img = new Image(), art = root.querySelector(".tp-light .art");
+      img.onload = () => { if (root.isConnected) { if (art) art.classList.add("on"); B.titleLight(img); } };
+      img.src = art ? opts.picture : opts.cover.url;
     }
     // A cover that won't load (a PDF has none) leaves no thin line and no hole where it would stand
     const cov = root.querySelector(".tp-cover");
     if (cov) {
-      const gone = () => { cov.remove(); const bl = root.querySelector(".tp-blur"); if (bl) bl.remove(); };
+      const gone = () => { cov.remove(); root.querySelectorAll(".tp-blur, .tp-light").forEach((x) => x.remove()); };
       if (cov.complete && !cov.naturalWidth) gone(); else cov.addEventListener("error", gone);
     }
     // Logo art instead of the typed name, only when it loads and has a sensible shape (very long or very tall

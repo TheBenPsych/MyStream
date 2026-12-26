@@ -2,8 +2,6 @@ package com.github.damontecres.wholphin.ui.door
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,44 +19,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.detail.title.CalmPhoneIconButton
@@ -74,19 +59,15 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BenflixWeight
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.glowFocus
-import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
-import com.github.damontecres.wholphin.util.launch
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 
 /*
  * New UI 4 (Ben 2026-12-21): albums, mixes, books and games open right where they are, the same way movies and shows do
- * (TitleOpen.kt). TV: buttons and one line of songs or chapters appear under the words at the top, and the row slides
- * down but stays, so Left and Right there flip through. Phones and tablets: a tap opens a panel under the row.
+ * (TitleOpen.kt): on phones and tablets a tap opens a panel under the row. On a TV they open their own page, as movies do
+ * (Light Trails part 3, Ben 2026-12-26).
  */
 
 /** A card that can open: its [row], its own [key], and whether it has a [line] of songs or chapters under its buttons */
@@ -126,41 +107,17 @@ class HereTile(
     val onClick: () -> Unit,
 )
 
-/** Which card is open on this page. The page tells it what is pressed and where the remote moves. */
+/** Which card is open on this page */
 @Stable
 class HereState internal constructor() {
-    /** The open card, or the last one that was (its cover still gets the remote back after closing) */
+    /** The open card, or the last one that was (it keeps showing while the panel closes) */
     var at by mutableStateOf<HereCard?>(null)
         private set
     var isOpen by mutableStateOf(false)
         private set
-    internal val slide = Animatable(0f)
-    internal val playFocus = FocusRequester()
-    internal val cardFocus = FocusRequester()
-    internal var dockHasFocus by mutableStateOf(false)
-    internal var moved by mutableStateOf<HereMove?>(null)
 
-    /** (the buttons stay while they fade out, so the remote is never left on something that is gone) */
-    internal val shown by derivedStateOf { isOpen || slide.value > 0f }
-
-    fun isOn(
-        row: String,
-        key: String,
-    ): Boolean = at?.let { it.row == row && it.key == key } == true
-
-    /** OK on a card (TV): opens it, or goes to its buttons when it is open already */
-    private fun press(card: HereCard) {
-        moved = null
-        if (isOpen && at == card) {
-            playFocus.tryRequestFocus()
-        } else {
-            at = card
-            isOpen = true
-        }
-    }
-
-    /** A tap on a card (phones and tablets): opens it, a second tap shuts it */
-    private fun tap(card: HereCard) {
+    /** A tap on a card opens it, a second tap shuts it */
+    fun pick(card: HereCard) {
         if (isOpen && at == card) {
             isOpen = false
         } else {
@@ -169,35 +126,10 @@ class HereState internal constructor() {
         }
     }
 
-    /** A card that opens here was pressed or tapped */
-    fun pick(
-        card: HereCard,
-        isTv: Boolean,
-    ) = if (isTv) press(card) else tap(card)
-
-    /** The remote is on another card of [row]. Left and Right flip through; another row, or a card that can't open, closes */
-    fun onFocus(
-        row: String,
-        card: HereCard?,
-    ) {
-        if (!isOpen) return
-        if (row != at?.row) close() else moved = HereMove(card)
-    }
-
     fun close() {
-        moved = null
         isOpen = false
     }
-
-    internal fun follow(move: HereMove) {
-        if (!isOpen) return
-        if (move.card == null) close() else at = move.card
-    }
 }
-
-internal class HereMove(
-    val card: HereCard?,
-)
 
 /** Back closes what is open. Goes inside the page's frame: the frame's own Back (up to the top) would win over it. */
 @Composable
@@ -205,61 +137,9 @@ fun HereBack(here: HereState) {
     BackHandler(enabled = here.isOpen) { here.close() }
 }
 
-/** The page's [HereState], with the slide and the remote taken care of */
+/** The page's [HereState] */
 @Composable
-fun rememberHere(isTv: Boolean): HereState {
-    val here = remember { HereState() }
-    val lite = LocalContext.current.let { context -> remember { LiteMode.isOn(context) } }
-    LaunchedEffect(here) {
-        // The same short rest as the words at the top, so both change together
-        snapshotFlow { here.moved }.collectLatest { move ->
-            if (move == null) return@collectLatest
-            delay(HERE_REST_MS)
-            here.follow(move)
-        }
-    }
-    val isOpen = here.isOpen
-    LaunchedEffect(isOpen) {
-        if (!isTv) return@LaunchedEffect
-        if (isOpen) {
-            launch {
-                var tries = 0
-                while (tries++ < HERE_FOCUS_TRIES && !here.dockHasFocus) {
-                    here.playFocus.tryRequestFocus()
-                    delay(HERE_FOCUS_RETRY_MS)
-                }
-            }
-        } else if (here.dockHasFocus) {
-            here.cardFocus.tryRequestFocus()
-        }
-        val to = if (isOpen) 1f else 0f
-        if (lite) here.slide.snapTo(to) else here.slide.animateTo(to, BenflixMotion.slow())
-    }
-    return here
-}
-
-/** On a card: the remote comes back here after closing, and Up goes to the buttons while its row is open */
-fun Modifier.hereCard(
-    here: HereState,
-    row: String,
-    key: String,
-): Modifier =
-    this
-        .then(if (here.isOn(row, key)) Modifier.focusRequester(here.cardFocus) else Modifier)
-        .then(if (here.isOpen && here.at?.row == row) Modifier.onArrow(Key.DirectionUp) { here.playFocus.tryRequestFocus() } else Modifier)
-
-/** The remote's [arrow] goes where [go] says, not to whatever happens to be nearest */
-internal fun Modifier.onArrow(
-    arrow: Key,
-    go: () -> Boolean,
-): Modifier = this.onPreviewKeyEvent { it.type == KeyEventType.KeyDown && it.key == arrow && go() }
-
-/** On the page's rows (TV): they slide down for the buttons and the line. Only the finished layer moves. */
-@Composable
-fun Modifier.hereRows(here: HereState): Modifier {
-    val room by animateDpAsState(if (here.at?.line == false) HERE_BUTTONS_ROOM else HERE_LINE_ROOM, label = "here room")
-    return this.graphicsLayer { translationY = here.slide.value * room.toPx() }
-}
+fun rememberHere(): HereState = remember { HereState() }
 
 /** Pressing Play before the songs have come in starts it the moment they are here */
 @Composable
@@ -285,51 +165,6 @@ private fun rememberButtons(open: HereOpen): List<TitleButton> {
             note = b.note,
             progress = b.progress,
         )
-    }
-}
-
-/**
- * TV: the buttons and the line of the opened card, over the place the rows slid away from. It goes in the page's column
- * right above the rows and takes no room there.
- */
-@Composable
-fun HereDock(
-    here: HereState,
-    side: Dp,
-    content: @Composable (HereCard) -> HereOpen?,
-) {
-    if (!here.shown) return
-    val card = here.at ?: return
-    val open = content(card)
-    // (the card left its row while it was open: nothing to show, so it closes)
-    if (open == null) LaunchedEffect(card) { here.close() }
-    if (open == null) return
-    Column(
-        Modifier
-            .zIndex(1f)
-            .fillMaxWidth()
-            .height(0.dp)
-            .wrapContentHeight(Alignment.Top, unbounded = true)
-            .graphicsLayer { alpha = here.slide.value }
-            .onFocusChanged { here.dockHasFocus = it.hasFocus },
-    ) {
-        OpenButtonRow(
-            buttons = rememberButtons(open),
-            playFocus = here.playFocus,
-            side = side,
-            modifier =
-                if (card.line && open.tiles.isNotEmpty()) {
-                    Modifier
-                } else {
-                    Modifier.onArrow(Key.DirectionDown) { here.cardFocus.tryRequestFocus() }
-                },
-        )
-        if (card.line) {
-            // Down goes back to the open card, not to the cover that happens to be under the song you're on
-            Box(Modifier.padding(top = HERE_GAP).onArrow(Key.DirectionDown) { here.cardFocus.tryRequestFocus() }) {
-                HereLine(open = open, side = side, width = HERE_TILE)
-            }
-        }
     }
 }
 
@@ -584,19 +419,9 @@ private fun HereTileCard(
     }
 }
 
-/** How far the rows slide down: for the buttons alone (a book to read, a game), and with a line under them */
-private val HERE_BUTTONS_ROOM = 72.dp
-private val HERE_LINE_ROOM = 168.dp
-
-private val HERE_GAP = 6.dp
-private val HERE_TILE = 120.dp
 private val HERE_PANEL_TILE = 148.dp
 private val HERE_BETWEEN = 12.dp
 private val PANEL_BUTTONS = 360.dp
 private const val HERE_WAITING = 6
-
-private const val HERE_REST_MS = 500L
-private const val HERE_FOCUS_TRIES = 20
-private const val HERE_FOCUS_RETRY_MS = 60L
 
 private val TIME_SHADE = Brush.verticalGradient(.45f to Color.Transparent, 1f to Color.Black.copy(alpha = .7f))

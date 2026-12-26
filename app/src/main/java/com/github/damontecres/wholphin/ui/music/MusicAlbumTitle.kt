@@ -17,6 +17,7 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
+import com.github.damontecres.wholphin.ui.detail.title.rememberTitleWide
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 
@@ -189,6 +190,7 @@ fun AlbumTitlePage(
         buttons = buttons,
         tabs = tabs,
         openTab = "Songs",
+        rows = rememberTitleWide(),
         modifier = modifier,
     )
 }

@@ -224,7 +224,14 @@ private fun PhoneChoice(
                 .press(onPick)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        val ink = if (picked) BenflixColors.PlainPage else if (over) BenflixColors.Muted else BenflixColors.Text
+        val ink =
+            if (picked) {
+                BenflixColors.PlainPage
+            } else if (over) {
+                BenflixColors.Muted
+            } else {
+                BenflixColors.Text
+            }
         Words(
             number ?: "$letter",
             22.sp,

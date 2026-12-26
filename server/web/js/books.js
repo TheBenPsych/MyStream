@@ -157,9 +157,10 @@
       if (!t || t === shown) return;
       shown = t;
       // Glowfin new look (part 3): the name, the facts line, then the small aqua tag (how far you are), like Home
-      $(".info", top).innerHTML = `<h1>${esc(t.name)}</h1><p>${esc(topLine(t))}</p>${t.about ? `<p class="bk-about">${esc(t.about)}</p>` : ""}<span class="mtop-kick">${esc(kickOf(t))}</span>`;
+      $(".info", top).innerHTML = `<h1>${esc(t.name)}</h1><p>${esc(topLine(t))}</p>${t.about ? `<p class="bk-about">${esc(t.about)}</p>` : ""}<span class="mtop-kick">${esc(kickOf(t))}</span>${t.status === "reading" && t.progress > 0.005 ? B.readLine(`${Math.round(t.progress * 100)}% ${t.kind === "audiobook" ? "listened" : "read"}`, t.progress) : ""}`;
       top.dataset.href = t.notHere ? "#/requests?tab=books" : "#/book/" + enc(t.id);
       B.coverGlow(t.cover ? pic(t.cover) : null);
+      B.coverLight(t.cover ? pic(t.cover) : null);
       const art = $(".art", top);
       art.classList.remove("on");
       const pct = t.status === "reading" && t.progress > 0.005 ? Math.round(t.progress * 100) : 0;
@@ -180,6 +181,7 @@
     B.onLeave(() => { B.page().removeEventListener("mouseover", pointAt); B.page().removeEventListener("focusin", pointAt); });
     top.onclick = () => { if (B.phoneTop() && top.dataset.href) B.go(top.dataset.href); };
     B.wireCoverGlow();
+    B.lightLeave();
     show(first);
     const rows = $("#bkMain");
     if (!B.phoneTop()) B.lockTop(top, rows);

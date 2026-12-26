@@ -1,34 +1,24 @@
 package com.github.damontecres.wholphin.ui.games
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,16 +28,13 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
-import coil3.request.ImageRequest
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.services.HighScore
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.door.CoverDoorTop
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
-import com.github.damontecres.wholphin.ui.music.CoverGlow
+import com.github.damontecres.wholphin.ui.door.ScoreLine
+import com.github.damontecres.wholphin.ui.door.coverLight
 import com.github.damontecres.wholphin.ui.music.CoverGlowColors
 import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -55,7 +42,6 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
-import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.util.Surface
@@ -74,8 +60,8 @@ internal data class GamePreview(
     /** Grey line under the name: "Played yesterday", "Your best 3,880", "109 games" */
     val line: String? = null,
     val about: String? = null,
-    /** "1. BEN 3,880" for Benflix games */
-    val top3: List<String> = emptyList(),
+    /** The board of a Glowfin game */
+    val best: List<HighScore> = emptyList(),
     val picture: String? = null,
     /** Box art from Tower needs the games token */
     val pictureToken: String? = null,
@@ -86,25 +72,9 @@ internal data class GamePreview(
     val playWith: List<PlayWith> = emptyList(),
 )
 
-/** "1. BEN 3,880" lines for a game's board */
-internal fun topThree(
-    board: Map<String, List<HighScore>>?,
-    id: String?,
-): List<String> =
-    if (id == null) {
-        emptyList()
-    } else {
-        board
-            ?.get(id)
-            .orEmpty()
-            .take(3)
-            .mapIndexed { i, e -> "${i + 1}. ${e.name.uppercase()} ${"%,d".format(e.score)}" }
-    }
-
 /**
- * The top of the Games For you and Ember Road tabs on TVs and wide screens. Glowfin new look (part 3, Ben approved
- * 2026-11-22): the cover of the game you're on stands at the top right (box art keeps its own shape), its colours
- * glow behind the page, and the words on the left say what it is, like Home and Movies.
+ * The top of Games on TVs: the words on the left say what the game you're on is, like Home and Movies. Light Trails part 3
+ * (Ben 2026-12-26): the page takes the game's colours, and a line on the right shows the best three scores.
  */
 @Composable
 internal fun GamesTopArea(
@@ -114,8 +84,11 @@ internal fun GamesTopArea(
     modifier: Modifier = Modifier,
     edge: Dp = BenflixSpace.tvEdge,
 ) {
+    val calm = GlowfinTheme.calm
     // Glowfin games have their own two colours; box art gives its colours like the Music and Books tops
-    val fromArt = rememberCoverGlow(preview?.picture?.takeIf { preview.colors.isEmpty() }, BenflixColors.Games, preview?.pictureToken)
+    val art = preview?.picture?.takeIf { preview.colors.isEmpty() }
+    val fromArt = rememberCoverGlow(art.takeIf { !calm }, BenflixColors.Games, preview?.pictureToken)
+    val light = coverLight(art, preview?.pictureToken, preview?.colors.orEmpty())
     val p =
         preview ?: run {
             // Nothing to describe yet (no game played): the space stays, so the rows don't slide up under the tabs
@@ -127,23 +100,18 @@ internal fun GamesTopArea(
             .takeIf { it.isNotEmpty() }
             ?.let { CoverGlowColors(it.first().copy(alpha = .55f), it.last().copy(alpha = .40f)) }
             ?: fromArt
-    val words = remember(p) { gameTopWords(p) }
-    val ratio = p.picture?.let { BoxArt.measured[it] } ?: GAME_COVER_RATIO
     CoverDoorTop(
-        shown = p,
-        words = words,
+        words = remember(p) { gameTopWords(p) },
         glow = glow,
         height = height,
         overlap = overlap,
-        coverRatio = ratio.coerceIn(0.5f, 1.5f),
         modifier = modifier,
         edge = edge,
-        // Calm W1: no cover in the top corner
-        showCover = !GlowfinTheme.calm,
-    ) { t, m -> GameTopCover(t, m) }
+        side = if (p.best.isEmpty()) null else ({ ScoreLine(p.best, light) }),
+    )
 }
 
-/** "SNES · Plays with controller or phone", "Played yesterday" in the tag, the game's line, its top 3 */
+/** "SNES · Plays with controller or phone", "Played yesterday" in the tag, the game's line */
 private fun gameTopWords(p: GamePreview): CoverTopWords {
     val with =
         p.playWith
@@ -155,60 +123,7 @@ private fun gameTopWords(p: GamePreview): CoverTopWords {
         facts = listOfNotNull(p.kicker.takeIf { it.isNotBlank() }, with).joinToString(" · "),
         tag = p.line,
         story = p.about,
-        // Calm W1: the short strip keeps to the name, what it plays with and one line
-        extra = p.top3.takeIf { it.isNotEmpty() && !GlowfinTheme.calm }?.joinToString("   "),
     )
-}
-
-/** The big cover: Tower's box art, a Glowfin game's own drawn cover, or its colours and icon */
-@Composable
-private fun GameTopCover(
-    p: GamePreview,
-    modifier: Modifier,
-) {
-    val context = LocalContext.current
-    val shape = BenflixShapes.Card
-    val drawn = remember(p.key) { gameCover(p.key) }
-    Box(modifier.clip(shape).background(Glowfin.Raise)) {
-        when {
-            p.picture != null -> {
-                AsyncImage(
-                    model =
-                        remember(p.picture, p.pictureToken) {
-                            ImageRequest
-                                .Builder(context)
-                                .data(p.picture)
-                                .apply { p.pictureToken?.let { httpHeaders(NetworkHeaders.Builder().set("X-Benflix-Token", it).build()) } }
-                                .build()
-                        },
-                    contentDescription = p.title,
-                    contentScale = if (p.fitPicture) ContentScale.Fit else ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            drawn != null -> {
-                Image(
-                    painter = painterResource(drawn),
-                    contentDescription = p.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            else -> {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(Brush.linearGradient(p.colors.ifEmpty { listOf(BenflixColors.Raised, BenflixColors.Panel) })),
-                ) {
-                    GameIconSquare(p.colors, p.icon, size = 64.dp)
-                }
-            }
-        }
-    }
 }
 
 /** One game on the Leaderboards row */
@@ -265,7 +180,7 @@ internal fun LeaderboardRow(
                                             kicker = "Leaderboard · all time",
                                             title = g.title,
                                             line = if (g.mine > 0) "Your best ${"%,d".format(g.mine)}" else "You haven't played yet",
-                                            top3 = topThree(board, g.id),
+                                            best = top,
                                         ),
                                     )
                                 }
