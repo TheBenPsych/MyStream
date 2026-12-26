@@ -41,6 +41,7 @@ import com.github.damontecres.wholphin.data.model.AudioItem
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.util.OwnPart
 import kotlin.math.abs
 
 /**
@@ -54,7 +55,8 @@ internal fun PhoneNowPlaying(
     viewModel: MusicNowPlayingViewModel,
     audio: AudioItem?,
     from: String?,
-    position: Long,
+    /** Only read inside the progress line: it changes four times a second */
+    position: () -> Long,
     duration: Long,
     playing: Boolean,
     liked: Boolean,
@@ -109,16 +111,18 @@ internal fun PhoneNowPlaying(
                     MusicKicker("From $from", Modifier.padding(top = 4.dp))
                 }
                 Spacer(Modifier.height(6.dp))
-                PlayerProgress(
-                    position,
-                    duration,
-                    playing,
-                    barsOn,
-                    isTv = false,
-                    onSeek = viewModel::seekTo,
-                    towers = 30,
-                    height = 36.dp,
-                )
+                OwnPart {
+                    PlayerProgress(
+                        position(),
+                        duration,
+                        playing,
+                        barsOn,
+                        isTv = false,
+                        onSeek = viewModel::seekTo,
+                        towers = 30,
+                        height = 36.dp,
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 PlayerControls(viewModel, playing, shuffle, playFocus, onPlayFocus = {}, big = true)
                 Spacer(Modifier.height(10.dp))

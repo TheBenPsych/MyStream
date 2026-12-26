@@ -69,6 +69,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.OwnPart
 import com.github.damontecres.wholphin.ui.util.items
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -358,7 +359,7 @@ fun TitleGrid(
         }
         if (boxSetLine && isTv) {
             // Calm M5: the box set the remote is on, and how many of it you've watched, in one line above the grid
-            BoxSetLine(lit)
+            OwnPart { BoxSetLine(lit) }
         } else if (isTv && shown.isNotEmpty()) {
             // Jellyfin feel G1 (Ben 2026-12-16): one line above the grid names the cover the remote is on, like
             // Jellyfin's own TV app. Covers still have no names under them. The lit cover is only looked up inside

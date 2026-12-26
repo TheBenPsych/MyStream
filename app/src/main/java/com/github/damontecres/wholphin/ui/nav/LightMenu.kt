@@ -153,7 +153,9 @@ fun LightMenu(
     val open = opened && menuFocused
     val names = namesStay || open
     var handoffs by remember { mutableIntStateOf(0) }
-    var lit by remember { mutableStateOf<String?>(null) }
+    // Speed (Ben 2026-12-26): nothing on this level may read it while composing, or every step in the menu builds the
+    // whole menu again (only the two lines that change are redrawn)
+    val lit = remember { mutableStateOf<String?>(null) }
     val focus = remember { HashMap<String, FocusRequester>() }
 
     /** A place was picked: the menu goes quiet, and the new page takes the focus once it can */
@@ -251,7 +253,7 @@ fun LightMenu(
     Box(modifier.fillMaxSize()) {
         if (!model.alwaysOpen) {
             SectionDoor(
-                spot = spots.firstOrNull { it.key == lit }.takeIf { open },
+                spot = { if (open) spots.firstOrNull { it.key == lit.value } else null },
                 modifier = Modifier.fillMaxSize().padding(start = lightMenuWidth),
             )
         }
@@ -323,7 +325,7 @@ fun LightMenu(
 
                             event.key == Key.DirectionUp || event.key == Key.DirectionDown -> {
                                 if (down) {
-                                    val at = spots.indexOfFirst { it.key == lit }
+                                    val at = spots.indexOfFirst { it.key == lit.value }
                                     val to = at + if (event.key == Key.DirectionUp) -1 else 1
                                     // It goes round, but holding the button stops at the end instead of spinning
                                     val round = event.nativeKeyEvent.repeatCount == 0
@@ -355,7 +357,7 @@ fun LightMenu(
                         height = line,
                         names = names,
                         quiet = quiet,
-                        onLit = { lit = spot.key },
+                        onLit = { lit.value = spot.key },
                         modifier = Modifier.focusRequester(focus.getValue(spot.key)),
                     )
                 }
@@ -622,13 +624,14 @@ private fun MenuLine(
  */
 @Composable
 private fun SectionDoor(
-    spot: MenuSpot?,
+    /** A question, so the place is looked up here and not in the menu around it */
+    spot: () -> MenuSpot?,
     modifier: Modifier,
 ) {
     var words by remember { mutableStateOf<MenuSpot?>(null) }
     var picture by remember { mutableStateOf<SectionArt?>(null) }
     var up by remember { mutableStateOf(false) }
-    val next = spot?.takeIf { !it.on && it.art != null }
+    val next = spot()?.takeIf { !it.on && it.art != null }
     LaunchedEffect(next?.key) {
         if (next == null) {
             up = false

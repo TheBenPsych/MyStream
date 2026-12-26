@@ -2,16 +2,18 @@ package com.github.damontecres.wholphin.util
 
 import android.app.ActivityManager
 import android.content.Context
-import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import androidx.core.content.edit
 import com.github.damontecres.wholphin.BuildConfig
 import com.github.damontecres.wholphin.services.AutoProblems
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.io.File
 
 /**
  * Glowfin (Ben's old TCL dropped to Google's home screen while Glowfin was loading, 2026-12-24): when a TV runs out of
@@ -134,12 +136,22 @@ object SilentClose {
             val device = ActivityManager.MemoryInfo().also { activities.getMemoryInfo(it) }
             val runtime = Runtime.getRuntime()
             val java = (runtime.totalMemory() - runtime.freeMemory()) / MB
-            "Glowfin used ${Debug.getPss() / 1024} MB ($java MB of it Java), " +
+            "Glowfin used ${memoryHeld() / MB} MB ($java MB of it Java), " +
                 "${device.availMem / MB} MB of ${device.totalMem / MB} MB left on the TV"
         } catch (ex: Exception) {
             Timber.v(ex, "Couldn't read the memory")
             null
         }
+
+    /**
+     * The memory Glowfin holds, with what it shares with other apps. Speed (Ben 2026-12-26): Android's own count
+     * (getPss) goes through every bit of memory one by one and holds the app up meanwhile, and it ran five times in the
+     * first minute, just while everything loads. This number is always ready.
+     */
+    private fun memoryHeld(): Long {
+        val pages = File("/proc/self/statm").readText().split(' ')[1].toLong()
+        return pages * Os.sysconf(OsConstants._SC_PAGESIZE)
+    }
 
     private fun save(
         context: Context,

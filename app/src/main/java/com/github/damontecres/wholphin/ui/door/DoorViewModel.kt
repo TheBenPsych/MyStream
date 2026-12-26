@@ -521,7 +521,9 @@ class DoorViewModel
             val clean = row.copy(items = row.items.distinctBy { it.id })
             gotFresh = true
             _state.update { st ->
-                val rows = (st.rows.filter { it.key != row.key } + clean).sortedBy { order.indexOf(it.key) }
+                // Speed (Ben 2026-12-26): the same row again keeps the one on screen, so nothing is drawn anew for it
+                val same = st.rows.firstOrNull { it.key == row.key && it == clean }
+                val rows = (st.rows.filter { it.key != row.key } + (same ?: clean)).sortedBy { order.indexOf(it.key) }
                 st.copy(rows = rows, pending = st.pending - row.key)
             }
         }
