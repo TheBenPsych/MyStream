@@ -4,11 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.games.party.PartyKind
 import com.github.damontecres.wholphin.ui.games.puzzles.BlitzViewModel
-import com.github.damontecres.wholphin.ui.games.puzzles.MovieGridViewModel
-import com.github.damontecres.wholphin.ui.games.puzzles.QuoteItViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.TimelineViewModel
-import com.github.damontecres.wholphin.ui.games.puzzles.WhoPlayedViewModel
-import com.github.damontecres.wholphin.ui.games.puzzles.WhosThatActorViewModel
 
 enum class MovieGameGroup { PUZZLE, PARTY }
 
@@ -34,20 +30,6 @@ enum class MovieGame(
     val group: MovieGameGroup,
     val party: PartyKind? = null,
 ) {
-    GRID(
-        "Movie grid",
-        "Fill a 3 by 3 board with titles that fit both rules.",
-        "Every square needs a movie or show from Tower that fits its row rule and its column rule.",
-        listOf("Pick a square.", "Pick the title that fits both rules.", "3 lives. A full grid earns a bonus."),
-        "1 player",
-        "About 5 min",
-        MovieGridViewModel.BOARD_KEY,
-        "most points on a grid",
-        listOf(Color(0xFF4338CA), Color(0xFF1E1B4B)),
-        R.string.fa_list_ul,
-        false,
-        MovieGameGroup.PUZZLE,
-    ),
     TIMELINE(
         "Timeline",
         "Put each poster in the right spot by release year.",
@@ -60,48 +42,6 @@ enum class MovieGame(
         listOf(Color(0xFF0F766E), Color(0xFF042F2E)),
         R.string.fa_arrow_left_arrow_right,
         true,
-        MovieGameGroup.PUZZLE,
-    ),
-    ACTOR(
-        "Who's that actor?",
-        "A zoomed-in photo zooms out until you know them.",
-        "An actor's photo starts zoomed right in on their eyes and slowly zooms out.",
-        listOf("Watch the photo zoom out.", "Pick their name from 6.", "Misses add hints. Three misses ends the run."),
-        "1 player",
-        "About 3 min",
-        WhosThatActorViewModel.BOARD_KEY,
-        "most points in a run",
-        listOf(Color(0xFF9333EA), Color(0xFF3B0764)),
-        R.string.fa_user,
-        false,
-        MovieGameGroup.PUZZLE,
-    ),
-    QUOTE(
-        "Quote it",
-        "A famous line from a movie or show. Where's it from?",
-        "A famous line from a movie or show on Tower. Name where it's from. Who says it shows partway through.",
-        listOf("Read the famous line.", "Who says it shows as the clock runs.", "Pick the title. One wrong guess ends the run."),
-        "1 player",
-        "About 3 min",
-        QuoteItViewModel.BOARD_KEY,
-        "most points in a run",
-        listOf(Color(0xFF0891B2), Color(0xFF164E63)),
-        R.string.fa_closed_captioning,
-        false,
-        MovieGameGroup.PUZZLE,
-    ),
-    ROLE(
-        "Who played them?",
-        "A character's name. Pick who played them from 4 photos.",
-        "You get a character and the movie they're in. Pick the actor who played them from 4 photos.",
-        listOf("Read the character's name.", "Pick the actor from 4 photos.", "One wrong pick ends the run."),
-        "1 player",
-        "About 3 min",
-        WhoPlayedViewModel.BOARD_KEY,
-        "most points in a run",
-        listOf(Color(0xFF7C3AED), Color(0xFF2E1065)),
-        R.string.fa_face_smile,
-        false,
         MovieGameGroup.PUZZLE,
     ),
     BLITZ(
@@ -162,21 +102,6 @@ enum class MovieGame(
         MovieGameGroup.PARTY,
         PartyKind.QUIZ,
     ),
-    FAKE_PLOT(
-        "Fake plot",
-        "Write a fake plot, then spot the real one.",
-        PartyKind.FAKE_PLOT.about,
-        PartyKind.FAKE_PLOT.steps,
-        "3 to 8 players",
-        "About 10 min",
-        null,
-        "",
-        listOf(Color(0xFFEA580C), Color(0xFF431407)),
-        R.string.fa_wand_sparkles,
-        false,
-        MovieGameGroup.PARTY,
-        PartyKind.FAKE_PLOT,
-    ),
     DRAW(
         "Draw the movie",
         "Draw a secret movie on your Android phone. Others guess.",
@@ -206,21 +131,6 @@ enum class MovieGame(
         true,
         MovieGameGroup.PARTY,
         PartyKind.CLOSEST,
-    ),
-    CAPTION(
-        "Caption this",
-        "Write a funny caption for a real scene, then vote.",
-        PartyKind.CAPTION.about,
-        PartyKind.CAPTION.steps,
-        "3 to 8 players",
-        "About 8 min",
-        null,
-        "",
-        listOf(Color(0xFFF43F5E), Color(0xFF4C0519)),
-        R.string.fa_face_smile,
-        true,
-        MovieGameGroup.PARTY,
-        PartyKind.CAPTION,
     ),
     NAME_INTRO(
         "Name that intro",

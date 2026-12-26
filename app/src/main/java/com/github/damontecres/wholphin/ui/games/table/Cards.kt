@@ -3,7 +3,7 @@ package com.github.damontecres.wholphin.ui.games.table
 import kotlin.random.Random
 
 /*
- * The card games played at the Table (Hearts, Spades, Crazy Eights, Rummy, Go Fish, Hold'em, Blackjack) all speak this
+ * The card games played at the Table (Crazy Eights, Go Fish, Blackjack) all speak this
  * shape, so the TV table, the phones and Glowfin's players work the same way for every game.
  *
  * Each seat holds a hand. When it's a seat's turn the game says what it can do: which cards it may pick and which
@@ -110,23 +110,3 @@ fun MutableList<Card>.sortHand() {
 }
 
 val SUIT_NAMES = listOf("clubs", "diamonds", "hearts", "spades")
-
-/** Who won a trick: the highest card of the suit led, or the highest trump */
-fun trickWinner(
-    trick: List<Pair<Int, Card>>,
-    trump: Int = -1,
-): Int {
-    val led = trick.first().second.suit
-    return trick
-        .maxBy { (_, c) ->
-            when (c.suit) {
-                trump -> 200 + c.high
-                led -> 100 + c.high
-                else -> c.high
-            }
-        }.first
-}
-
-/** "Your lead: play a card", or which suit to follow */
-fun followPrompt(trick: List<Pair<Int, Card>>): String =
-    if (trick.isEmpty()) "Your lead: play a card" else "Your turn: follow ${SUIT_NAMES[trick.first().second.suit]} if you can"

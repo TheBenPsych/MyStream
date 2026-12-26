@@ -38,7 +38,7 @@ data class TableSeat(
 enum class TablePhase { LOBBY, PLAYING, OVER }
 
 data class CardTableUi(
-    val game: TableGame = TableGame.HEARTS,
+    val game: TableGame = TableGame.CRAZY_EIGHTS,
     val phase: TablePhase = TablePhase.LOBBY,
     val seatCount: Int = 4,
     /** Someone plays from the TV with the remote (their cards show on the TV) */
@@ -159,13 +159,9 @@ class CardTableViewModel
             val r = Random(System.nanoTime())
             game =
                 when (u.game) {
-                    TableGame.HEARTS -> Hearts(names, r)
-                    TableGame.SPADES -> Spades(names, r)
                     TableGame.CRAZY_EIGHTS -> CrazyEights(names, r)
-                    TableGame.RUMMY -> Rummy(names, r)
                     TableGame.GO_FISH -> GoFish(names, r)
-                    TableGame.BLACKJACK -> Blackjack(names, r)
-                    else -> Holdem(names, r)
+                    else -> Blackjack(names, r)
                 }
             picked.clear()
             _ui.update { it.copy(phase = TablePhase.PLAYING, seats = seats, version = it.version + 1) }
@@ -209,7 +205,7 @@ class CardTableViewModel
                 val seats = _ui.value.seats
                 val bot = seats.indices.firstOrNull { seats[it].glowfinPlays && g.turn(it) != null }
                 if (bot != null) {
-                    delay(if (g is Holdem) 900 else 750)
+                    delay(750)
                     val choice = withContext(Dispatchers.Default) { g.glowfin(bot) }
                     if (choice != null && game === g && synchronized(lock) { g.press(bot, choice.first, choice.second) }) {
                         picked.remove(bot)
@@ -306,9 +302,7 @@ class CardTableViewModel
                     if (center.shared.isNotEmpty()) {
                         add(
                             (
-                                if (g is Holdem) {
-                                    "Shared cards: "
-                                } else if (g is Blackjack) {
+                                if (g is Blackjack) {
                                     "Dealer: "
                                 } else {
                                     "Top card: "

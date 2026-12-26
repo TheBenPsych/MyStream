@@ -1,6 +1,5 @@
 package com.github.damontecres.wholphin.ui.games.table
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -34,26 +33,11 @@ class CardGamesFinishTest {
     }
 
     @Test
-    fun hearts() = finishes(4..4, 10, { n, r -> Hearts(n, r) })
-
-    @Test
-    fun spades() = finishes(4..4, 10, { n, r -> Spades(n, r) })
-
-    @Test
     fun crazyEights() = finishes(2..6, 20, { n, r -> CrazyEights(n, r) })
-
-    @Test
-    fun rummy() = finishes(2..4, 20, { n, r -> Rummy(n, r) })
 
     @Test
     fun goFish() = finishes(2..5, 20, { n, r -> GoFish(n, r) }) { assertTrue(it.message, "sixe " !in it.message + " ") }
 
     @Test
     fun blackjack() = finishes(1..6, 10, { n, r -> Blackjack(n, r) })
-
-    @Test
-    fun holdemKeepsEveryChip() =
-        finishes(2..3, 1, { n, r -> Holdem(n, r) }) { g ->
-            assertEquals(1000 * g.seats, (g as Holdem).chips.sum() + g.pot)
-        }
 }
