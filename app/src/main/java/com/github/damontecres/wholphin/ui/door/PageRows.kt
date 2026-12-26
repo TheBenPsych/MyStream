@@ -39,7 +39,7 @@ object PageRows {
                     DoorViewModel.KEEP to "Keep watching",
                     DoorViewModel.ARRIVED to "Arrived today",
                     DoorViewModel.COMING to "Coming up",
-                    DoorViewModel.HOLIDAY to "Holiday row (Christmas and more)",
+                    DoorViewModel.HOLIDAY to "Holiday movies (Christmas and more)",
                     DoorViewModel.MY_LIST to "My List",
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.BECAUSE to "Because you watched…",
@@ -53,7 +53,7 @@ object PageRows {
 
             Page.MOVIES -> {
                 listOf(
-                    DoorViewModel.HOLIDAY to "Holiday row (Christmas and more)",
+                    DoorViewModel.HOLIDAY to "Holiday movies (Christmas and more)",
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
                     DoorViewModel.BECAUSE to "Because you watched…",
@@ -67,7 +67,6 @@ object PageRows {
 
             Page.SHOWS -> {
                 listOf(
-                    DoorViewModel.HOLIDAY to "Holiday row (Christmas and more)",
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
                     DoorViewModel.NEW_EPISODES to "New episodes",

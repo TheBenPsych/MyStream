@@ -1116,9 +1116,9 @@ class DoorDataService
             )
 
         /**
-         * Ben 2026-12-02: everything on Tower that fits [holiday] (see [Holiday]): movies, shows and a show's holiday
-         * episodes. Fitting titles come first in a mix that stays the same all day (so posters don't swap under you),
-         * unwatched ones first, then genre picks for Halloween and Valentine's. Pages filter it to their own kind.
+         * Ben 2026-12-02: every movie on Tower that fits [holiday] (see [Holiday]). Only movies (Ben 2026-12-26), never
+         * a show or a show's holiday episode. Fitting titles come first in a mix that stays the same all day (so
+         * posters don't swap under you), unwatched ones first, then genre picks for Halloween and Valentine's.
          * Kept for a few hours per profile, since it's the same all day and asks Tower a handful of questions.
          */
         suspend fun holiday(
@@ -1130,8 +1130,8 @@ class DoorDataService
             holidayCache[cacheKey]?.takeIf { System.currentTimeMillis() - it.first < HOLIDAY_CACHE_MS }?.let { return it.second }
             val found =
                 coroutineScope {
-                    val kinds = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
-                    // Every movie and show name (no pictures or watched marks), to match the hand-picked list and the
+                    val kinds = listOf(BaseItemKind.MOVIE)
+                    // Every movie name (no pictures or watched marks), to match the hand-picked list and the
                     // holiday words in names in one go instead of one search per title
                     val names =
                         async {
@@ -1165,23 +1165,6 @@ class DoorDataService
                                 ).map { it.id }
                             }
                         }
-                    val episodes =
-                        holiday.episodeWords.map { word ->
-                            async {
-                                items(
-                                    GetItemsRequest(
-                                        userId = userId,
-                                        includeItemTypes = listOf(BaseItemKind.EPISODE),
-                                        recursive = true,
-                                        searchTerm = word,
-                                        enableImages = false,
-                                        enableUserData = false,
-                                        limit = HOLIDAY_EPISODE_SEARCH,
-                                    ),
-                                ).filter { holiday.hasWord(it.data.name, holiday.episodeWords) && it.data.seriesId != null }
-                                    .map { it.id to it.data.seriesId!! }
-                            }
-                        }
                     val byGenre =
                         async {
                             if (holiday.genres.isEmpty()) {
@@ -1204,18 +1187,7 @@ class DoorDataService
                     // The same mix all day for this profile
                     val mix = kotlin.random.Random((today.toEpochDay() * 31 + userId.hashCode()).toInt())
                     val titles = (names.await() + tagged.await()).distinct()
-                    // One holiday episode per show, and none for a show that's in the row as a whole
-                    val shows = titles.toSet()
-                    val eps =
-                        episodes
-                            .awaitAll()
-                            .flatten()
-                            .filter { (_, series) -> series !in shows }
-                            .shuffled(mix)
-                            .distinctBy { it.second }
-                            .take(HOLIDAY_EPISODES)
-                            .map { it.first }
-                    val fitting = (titles + eps).shuffled(mix).take(HOLIDAY_MAX)
+                    val fitting = titles.shuffled(mix).take(HOLIDAY_MAX)
                     val genre = byGenre.await().filter { it !in fitting }.take(HOLIDAY_GENRE_FILL)
                     val all = byIds(userId, fitting + genre)
                     val fits = fitting.toSet()
@@ -1306,10 +1278,8 @@ class DoorDataService
             private const val JUST_RELEASED_CACHE_MS = 10L * 60 * 1000
             private const val EVERYTHING_LIMIT = 5000
 
-            /** Holiday row: how many tagged or genre titles to ask for, holiday episodes per word, and the most kept */
+            /** Holiday row: how many tagged or genre titles to ask for, and the most kept */
             private const val HOLIDAY_FETCH = 100
-            private const val HOLIDAY_EPISODE_SEARCH = 60
-            private const val HOLIDAY_EPISODES = 10
             private const val HOLIDAY_GENRE_FILL = 30
             private const val HOLIDAY_MAX = 80
             private const val HOLIDAY_CACHE_MS = 3L * 60 * 60 * 1000

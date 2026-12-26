@@ -1677,31 +1677,31 @@ B.justReleased = async (o) => {
   return B.keep(all.map((x) => x.it)).slice(0, 20).map((it) => B.posterCard(it, { chip: B.releasedChip(all.find((x) => x.it === it).day) }));
 };
 // Ben 2026-12-02: the holiday row (same as the TV and phone, see HolidayRows.kt). Only a row of titles that really fit
-// the holiday: hand-picked names, TMDB tags, holiday words in names, and a show's holiday episodes (one per show).
+// the holiday: hand-picked names, TMDB tags, and holiday words in names.
+// Only movies (Ben 2026-12-26), never a show or a show's holiday episode.
 // Christmas all of December; the others around their day. No holiday near = no row.
 const HOL = {
-  christmas: { row: "Christmas movies and specials",
+  christmas: { row: "Christmas movies",
     tags: ["christmas", "christmas eve", "santa claus", "christmas party", "christmas tree", "christmas carol"],
     words: ["Christmas", "Xmas", "Santa", "Grinch", "Scrooge", "Noelle", "Reindeer", "Christmastime"],
-    eps: ["Christmas", "Xmas", "Santa", "Christmukkah", "Grinch", "Scrooge", "Reindeer", "Christmastime"],
-    titles: ["Elf", "Home Alone", "Home Alone 2: Lost in New York", "Die Hard", "The Polar Express", "Love Actually", "Klaus", "Arthur Christmas", "Jingle All the Way", "Gremlins", "It's a Wonderful Life", "Miracle on 34th Street", "The Holiday", "Scrooged", "Rise of the Guardians", "Frosty the Snowman", "Krampus", "Violent Night", "White Christmas", "Holiday Inn", "Fred Claus", "Deck the Halls", "Jack Frost", "The Nightmare Before Christmas", "Trading Places", "Spirited", "Single All the Way", "Dash & Lily", "Happiest Season", "The Family Stone", "Better Watch Out", "Batman Returns", "Red One", "Carol", "The Night Before", "Bad Santa", "The Santa Clause", "Joyeux Noel", "Tokyo Godfathers", "Get Santa", "Prancer", "Babes in Toyland", "Mixed Nuts", "Surviving Christmas"] },
+    titles: ["Elf", "Home Alone", "Home Alone 2: Lost in New York", "Die Hard", "The Polar Express", "Love Actually", "Klaus", "Arthur Christmas", "Jingle All the Way", "Gremlins", "It's a Wonderful Life", "Miracle on 34th Street", "The Holiday", "Scrooged", "Rise of the Guardians", "Frosty the Snowman", "Krampus", "Violent Night", "White Christmas", "Holiday Inn", "Fred Claus", "Deck the Halls", "Jack Frost", "The Nightmare Before Christmas", "Trading Places", "Spirited", "Single All the Way", "Happiest Season", "The Family Stone", "Better Watch Out", "Batman Returns", "Red One", "Carol", "The Night Before", "Bad Santa", "The Santa Clause", "Joyeux Noel", "Tokyo Godfathers", "Get Santa", "Prancer", "Babes in Toyland", "Mixed Nuts", "Surviving Christmas"] },
   newyear: { row: "New Year's Eve", tags: ["new year's eve", "new year's party", "new year", "new year's day"],
-    words: ["New Year", "New Year's", "New Years"], eps: ["New Year", "New Year's", "New Years", "Auld Lang Syne"],
+    words: ["New Year", "New Year's", "New Years"],
     titles: ["When Harry Met Sally...", "New Year's Eve", "Holiday Inn", "The Apartment", "Trading Places", "Strange Days", "200 Cigarettes", "The Poseidon Adventure", "Four Rooms", "Sunset Boulevard", "The Hudsucker Proxy", "About Time", "Bridget Jones's Diary", "Peter's Friends"] },
-  valentines: { row: "Valentine's Day", tags: ["valentine's day", "valentine"], words: ["Valentine", "Valentine's"], eps: ["Valentine", "Valentine's"], genres: ["Romance"],
+  valentines: { row: "Valentine's Day", tags: ["valentine's day", "valentine"], words: ["Valentine", "Valentine's"], genres: ["Romance"],
     titles: ["Valentine's Day", "When Harry Met Sally...", "The Notebook", "Pride & Prejudice", "Notting Hill", "Sleepless in Seattle", "You've Got Mail", "Crazy, Stupid, Love.", "10 Things I Hate About You", "La La Land", "Before Sunrise", "The Princess Bride", "Titanic", "Eternal Sunshine of the Spotless Mind", "Love Actually"] },
   stpatricks: { row: "St. Patrick's Day", tags: ["st. patrick's day", "saint patrick's day", "leprechaun", "ireland", "irish"],
-    words: ["Leprechaun", "Irish", "Ireland", "St. Patrick's", "Patrick's Day"], eps: ["St. Patrick's", "Saint Patrick", "Patrick's Day", "Leprechaun"],
-    titles: ["The Secret of Kells", "Song of the Sea", "Wolfwalkers", "Darby O'Gill and the Little People", "The Quiet Man", "The Commitments", "Sing Street", "The Banshees of Inisherin", "Waking Ned Devine", "Waking Ned", "P.S. I Love You", "Leap Year", "Brooklyn", "Once", "Belfast", "Derry Girls", "The Boondock Saints", "Finian's Rainbow", "The Wind That Shakes the Barley", "Michael Collins", "In Bruges"] },
-  easter: { row: "Easter", tags: ["easter", "easter bunny", "easter egg hunt"], words: ["Easter"], eps: ["Easter"],
+    words: ["Leprechaun", "Irish", "Ireland", "St. Patrick's", "Patrick's Day"],
+    titles: ["The Secret of Kells", "Song of the Sea", "Wolfwalkers", "Darby O'Gill and the Little People", "The Quiet Man", "The Commitments", "Sing Street", "The Banshees of Inisherin", "Waking Ned Devine", "Waking Ned", "P.S. I Love You", "Leap Year", "Brooklyn", "Once", "Belfast", "The Boondock Saints", "Finian's Rainbow", "The Wind That Shakes the Barley", "Michael Collins", "In Bruges"] },
+  easter: { row: "Easter", tags: ["easter", "easter bunny", "easter egg hunt"], words: ["Easter"],
     titles: ["Hop", "Peter Rabbit", "Peter Rabbit 2: The Runaway", "Rise of the Guardians", "Here Comes Peter Cottontail", "It's the Easter Beagle, Charlie Brown", "Easter Parade", "The Velveteen Rabbit", "Zootopia", "The Tale of Peter Rabbit", "Charlotte's Web", "Babe"] },
   july4: { row: "Fourth of July", tags: ["independence day", "fourth of july", "4th of july", "american revolution", "founding fathers"],
-    words: ["Independence Day", "Fourth of July", "4th of July"], eps: ["Independence Day", "Fourth of July", "4th of July"],
-    titles: ["Independence Day", "Independence Day: Resurgence", "Jaws", "Captain America: The First Avenger", "National Treasure", "National Treasure: Book of Secrets", "Hamilton", "Born on the Fourth of July", "The Patriot", "Top Gun", "Top Gun: Maverick", "The Sandlot", "Yankee Doodle Dandy", "1776", "Air Force One", "Mr. Smith Goes to Washington", "Apollo 13", "Lincoln", "John Adams", "Liberty's Kids", "Glory"] },
+    words: ["Independence Day", "Fourth of July", "4th of July"],
+    titles: ["Independence Day", "Independence Day: Resurgence", "Jaws", "Captain America: The First Avenger", "National Treasure", "National Treasure: Book of Secrets", "Hamilton", "Born on the Fourth of July", "The Patriot", "Top Gun", "Top Gun: Maverick", "The Sandlot", "Yankee Doodle Dandy", "1776", "Air Force One", "Mr. Smith Goes to Washington", "Apollo 13", "Lincoln", "Glory"] },
   halloween: { row: "Halloween", tags: ["halloween", "trick or treating", "haunted house", "jack o'lantern"], words: ["Halloween", "Halloweentown"],
-    eps: ["Halloween", "Treehouse of Horror", "Trick or Treat", "Spooky", "Haunted"], genres: ["Horror"],
-    titles: ["Hocus Pocus", "Hocus Pocus 2", "It's the Great Pumpkin, Charlie Brown", "Halloweentown", "Trick 'r Treat", "The Nightmare Before Christmas", "Casper", "Beetlejuice", "Beetlejuice Beetlejuice", "Ghostbusters", "The Addams Family", "Addams Family Values", "Hotel Transylvania", "Coraline", "ParaNorman", "Monster House", "Goosebumps", "Practical Magic", "Corpse Bride", "Frankenweenie", "Coco", "The Witches", "Wednesday"] },
-  thanksgiving: { row: "Thanksgiving", tags: ["thanksgiving"], words: ["Thanksgiving", "Friendsgiving"], eps: ["Thanksgiving", "Friendsgiving", "Turkey"],
+    genres: ["Horror"],
+    titles: ["Hocus Pocus", "Hocus Pocus 2", "It's the Great Pumpkin, Charlie Brown", "Halloweentown", "Trick 'r Treat", "The Nightmare Before Christmas", "Casper", "Beetlejuice", "Beetlejuice Beetlejuice", "Ghostbusters", "The Addams Family", "Addams Family Values", "Hotel Transylvania", "Coraline", "ParaNorman", "Monster House", "Goosebumps", "Practical Magic", "Corpse Bride", "Frankenweenie", "Coco", "The Witches"] },
+  thanksgiving: { row: "Thanksgiving", tags: ["thanksgiving"], words: ["Thanksgiving", "Friendsgiving"],
     titles: ["Planes, Trains and Automobiles", "A Charlie Brown Thanksgiving", "Free Birds", "Home for the Holidays", "Pieces of April", "Dutch", "Addams Family Values", "The Ice Storm", "Hannah and Her Sisters", "Scent of a Woman", "Friendsgiving", "Thanksgiving"] },
 };
 const holPlain = (t, keepThe) => {
@@ -1735,26 +1735,21 @@ B.holidayNow = (date) => {
 // Everything that fits today's holiday (kept 3 hours), in a mix that stays the same all day
 const holidayPool = (key) => {
   const u = B.uid(), F = B.FIELDS, h = HOL[key], today = new Date().toDateString();
-  return B.cached(`holiday:${u}:${key}:${today}`, 3 * 3600000, async () => {
+  return B.cached(`holiday:movies:${u}:${key}:${today}`, 3 * 3600000, async () => {
     const get = (path) => B.get(path).then((r) => r.Items || []).catch(() => []);
     const picked = new Set(h.titles.map((x) => holPlain(x)));
     const lite = "&Recursive=true&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false";
-    const [names, tagged, epLists, genre] = await Promise.all([
-      get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series${lite}&Limit=5000`),
-      get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series${lite}&Tags=${encodeURIComponent(h.tags.join("|"))}&Limit=100`),
-      Promise.all(h.eps.map((w) => get(`/Items?userId=${u}&IncludeItemTypes=Episode${lite}&SearchTerm=${encodeURIComponent(w)}&Limit=60&Fields=SeriesId`))),
-      h.genres ? get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series${lite}&Genres=${encodeURIComponent(h.genres.join("|"))}&SortBy=Random&Limit=100`) : [],
+    const [names, tagged, genre] = await Promise.all([
+      get(`/Items?userId=${u}&IncludeItemTypes=Movie${lite}&Limit=5000`),
+      get(`/Items?userId=${u}&IncludeItemTypes=Movie${lite}&Tags=${encodeURIComponent(h.tags.join("|"))}&Limit=100`),
+      h.genres ? get(`/Items?userId=${u}&IncludeItemTypes=Movie${lite}&Genres=${encodeURIComponent(h.genres.join("|"))}&SortBy=Random&Limit=100`) : [],
     ]);
     // The same mix all day for this profile
     let seed = 0; for (const ch of today + u) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const mix = (list) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const titles = [...new Set(names.filter((x) => picked.has(holPlain(x.Name)) || holWord(x.Name, h.words)).map((x) => x.Id).concat(tagged.map((x) => x.Id)))];
-    const shows = new Set(titles);
-    const perShow = new Set();
-    const eps = mix(epLists.flat().filter((e) => e.SeriesId && !shows.has(e.SeriesId) && holWord(e.Name, h.eps)))
-      .filter((e) => !perShow.has(e.SeriesId) && perShow.add(e.SeriesId)).slice(0, 10).map((e) => e.Id);
-    const fitting = mix(titles.concat(eps)).slice(0, 80);
+    const fitting = mix(titles).slice(0, 80);
     const fits = new Set(fitting);
     const extra = genre.map((x) => x.Id).filter((id) => !fits.has(id)).slice(0, 30);
     const ids = fitting.concat(extra);
@@ -1767,20 +1762,15 @@ const holidayPool = (key) => {
     return all.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((p) => p[0]);
   });
 };
-// The row for a page: kind "all" (Home), "movies" or "shows". keep(item) drops anime on Movies and Shows.
-B.holidayRow = async (kind, keep) => {
+// The row for Home and Movies. keep(item) drops anime on Movies.
+B.holidayRow = async (keep) => {
   const key = B.holidayNow();
   if (!key) return "";
   const list = (await holidayPool(key).catch(() => []))
-    .filter((it) => kind === "all" || (kind === "movies" ? it.Type === "Movie" : it.Type === "Series" || it.Type === "Episode"))
     .filter((it) => !keep || keep(it))
     .slice(0, 20);
   if (list.length < 4) return "";
-  const cards = B.keep(list).map((it) => {
-    if (it.Type !== "Episode") return B.posterCard(it);
-    const chip = !it.ParentIndexNumber ? "Special" : `S${it.ParentIndexNumber} E${it.IndexNumber}`;
-    return B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: `${B.hrefOf(it)}&pick=1`, chip, noTick: false });
-  });
+  const cards = B.keep(list).map((it) => B.posterCard(it));
   return B.row(HOL[key].row, cards, { id: "holidayRow" });
 };
 // Ben 2026-12-02: playing something picked in the holiday row carries on with the next title in that row when it
@@ -1795,8 +1785,7 @@ document.addEventListener("click", (e) => {
     sessionStorage.setItem("glowfin.holiday", JSON.stringify({ ids, pos: ids.indexOf(card.dataset.id), at: Date.now() }));
   } catch (err) { /* private window: no chain */ }
 }, true);
-// The next title in the holiday row after the one playing (null when not playing through the row). A whole show
-// picked in the row plays its episodes as usual (its episode isn't the title the row is waiting for).
+// The next title in the holiday row after the one playing (null when not playing through the row).
 const holQueue = () => { try { return JSON.parse(sessionStorage.getItem("glowfin.holiday") || "null"); } catch (err) { return null; } };
 B.holidayNext = async (playing) => {
   const q = holQueue();
@@ -1805,13 +1794,9 @@ B.holidayNext = async (playing) => {
   const nextId = q.ids[q.pos + 1];
   if (!nextId) return null;
   const u = B.uid();
-  const it = await B.get(`/Users/${u}/Items/${nextId}?Fields=Overview`).catch(() => null);
-  if (!it) return null;
-  if (it.Type !== "Series") return it;
-  const r = await B.get(`/Shows/NextUp?userId=${u}&seriesId=${it.Id}&Limit=1&enableResumable=true&Fields=Overview`).catch(() => null);
-  return ((r && r.Items) || [])[0] || null;
+  return await B.get(`/Users/${u}/Items/${nextId}?Fields=Overview`).catch(() => null);
 };
-// The player moved on to the next title in the row ([next] is what plays: the title, or a show's next episode)
+// The player moved on to the next title in the row ([next] is what plays)
 B.holidayMovedTo = (next) => {
   const q = holQueue();
   if (!q) return;
