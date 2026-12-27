@@ -571,7 +571,8 @@ const detailsAnime = (d) => ((d.genres || []).some((g) => g.id === 16) || (d.gen
 B.route(/^\/requests/, async (m, nav) => {
   if (B.me.kids) return B.go("#/home");
   // Words to look for: there is one search now
-  if (B.q("q")) return location.replace(`#/search?q=${enc(B.q("q"))}&rq=1`);
+  const typed = B.q("q");
+  if (typed) return location.replace(`#/search?q=${enc(typed)}&rq=1`);
   // It always opens on For you; Browse opens on the kind you looked at last. (tab = the place, or the kind in Browse)
   const isKind = (k) => B.RQ_KINDS.some(([x]) => x === k) && ((k !== "books" && k !== "manga") || !!B.booksTab);
   let tab = B.q("tab") || "foryou";
