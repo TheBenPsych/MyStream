@@ -13,11 +13,14 @@
     { key: "GUESS", title: "Guess the movie", short: "A different clue every round. Guess it fast!", about: "Ten rounds, each a different kind: a blurry picture that sharpens, clues that get easier, a poster under flipping tiles, and a real scene from the movie. Guess fast for more points.", steps: ["Watch the clue: a picture, a poster, a scene or words.", "Pick the movie from 4, or take two away.", "Three in a row counts double."], minutes: "About 3 min", board: "GUESS_THE_MOVIE", ranked: "most points", colors: C("#0E7490", "#1E3A8A"), icon: "info", kids: true },
     { key: "HIGHER_LOWER", title: "Higher or Lower", short: "Is the next one rated higher or lower on IMDb?", about: "Two posters. Is the second one rated higher or lower on IMDb? It starts easy, then gets closer.", steps: ["Look at the first rating.", "Higher or lower?", "Three lives alone, two each when you take turns."], minutes: "About 2 min", board: "HIGHER_LOWER_STREAK", ranked: "most right", colors: C("#15803D", "#7F1D1D"), icon: "chart", kids: false },
   ];
+  // Questions for everyone on one screen (js/bquiz.js)
+  const QUIZZES = [
+    { key: "QUIZ", title: "Quiz night", short: "Quick questions about your movies and shows. Take turns.", about: "Quick questions about the movies and shows on Tower. Everyone takes turns on this screen, and fast answers score more.", steps: ["The screen says whose turn it is.", "Pick the right answer out of four.", "Faster answers get more points."], minutes: "About 5 min", board: "QUIZ_NIGHT", ranked: "most points", colors: C("#E50914", "#450A0A") },
+    { key: "CLOSEST", title: "Closest wins", short: "Guess the year, length or score. Closest wins.", about: "How long is that movie? What year did it come out? Everyone sets their own number, and the closest one wins the round.", steps: ["The screen says whose turn it is.", "Change the number with − and +, or the left and right keys.", "The closest guess gets 100 points, and 50 more if it's exactly right."], minutes: "About 8 min", colors: C("#65A30D", "#1A2E05"), kids: true },
+    { key: "NAME_INTRO", title: "Name that intro", short: "Hear a show's opening song. Which show is it?", about: "You hear a few seconds of a show's opening song. Pick the show it's from. Everyone takes turns on this screen.", steps: ["Listen to the opening song.", "Pick the show out of four.", "Faster answers get more points."], minutes: "About 5 min", board: "NAME_THAT_INTRO", ranked: "most points", colors: C("#0D9488", "#042F2E"), kids: true },
+  ];
   const PARTY = [
-    { key: "QUIZ", min: 1, title: "Quiz night", short: "10 quick rounds. Everyone answers on their Android phone.", colors: C("#E50914", "#450A0A") },
     { key: "DRAW", title: "Draw the movie", short: "Draw a secret movie on your Android phone. Others guess.", colors: C("#0284C7", "#082F49") },
-    { key: "CLOSEST", min: 1, title: "Closest wins", short: "Guess the year, length or score. Closest wins.", colors: C("#65A30D", "#1A2E05"), kids: true },
-    { key: "NAME_INTRO", min: 1, title: "Name that intro", short: "Hear a show's opening song. Name the show first.", colors: C("#0D9488", "#042F2E"), kids: true },
   ];
   // Table games (2026-11-28): the same as the app's Table tab (ui/games/table/TableGames.kt), played in js/btable.js
   const TABLE = [
@@ -40,6 +43,8 @@
   const find = (key) => {
     const p = PUZZLES.find((g) => g.key === key);
     if (p) return Object.assign({ kind: "puzzle", board: p.board }, p);
+    const z = QUIZZES.find((g) => g.key === key);
+    if (z) return Object.assign({ kind: "puzzle", quiz: true }, z);
     const y = PARTY.find((g) => g.key === key);
     if (y) return Object.assign({ kind: "party", about: y.short, steps: [], icon: "phone" }, y);
     const t = TABLE.find((g) => g.key === key);
@@ -110,7 +115,7 @@
   const describe = (g) => {
     const t = g.board ? top3(g.board) : [];
     const best = g.board ? B.bgBest(g.board) : 0;
-    const kick = [g.kind === "party" ? `Party · ${g.min || 3} to 8 players` : g.kind === "table" ? `${g.group} · ${g.players}` : "Movie puzzle", best ? `Your best ${best.toLocaleString()}` : ""].filter(Boolean).join(" · ");
+    const kick = [g.kind === "party" ? `Party · ${g.min || 3} to 8 players` : g.kind === "table" ? `${g.group} · ${g.players}` : g.quiz ? "Party game · 1 to 8 players" : "Movie puzzle", best ? `Your best ${best.toLocaleString()}` : ""].filter(Boolean).join(" · ");
     const works = g.kind === "party" ? ["Phone"] : ["Remote", "Phone"];
     return `<div class="kick" data-shows="${g.key}">${esc(kick)}</div><div class="t">${esc(g.title)}</div><div class="ov">${esc(g.about || g.short)}</div><span class="gw-chips">${works.map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>${B.scoreLine(t)}`;
   };
@@ -123,7 +128,7 @@
     const party = PARTY.filter((g) => !kids() || g.kids);
     const parts = {
       puzzles: () => B.row("Movie puzzles", puzzles.map((g) => tile(g, badge(g.board)))),
-      party: () => B.row("Party · one remote", TABLE.filter((g) => g.group === "Party game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))) + B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
+      party: () => B.row("Party · one remote", QUIZZES.filter((g) => !kids() || g.kids).map((g) => tile(g, "1 to 8 players")).concat(TABLE.filter((g) => g.group === "Party game" && !(g.grownUps && kids())).map((g) => tile(g, g.players)))) + B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
       table: () => B.row("Board and dice games", TABLE.filter((g) => g.group !== "Card game" && g.group !== "Party game").map((g) => tile(g, g.players))) + B.row("Card games", TABLE.filter((g) => g.group === "Card game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))),
       ember: () => `<div class="wrap"><a class="bg-ember" href="#/bgame/EMBER"><small>Only on Glowfin</small><b>Ember Road</b><span>Carry a dragon egg across a wild land, one chapter at a time. It plays on the TV, with your phone.</span><img src="${art({ key: "ember" })}" alt=""></a></div>`,
     };
@@ -151,7 +156,7 @@
   /** The Scores tab: every game's board, all time: the top 5 and your best */
   B.bgScores = async () => {
     await loadServer();
-    const games = [...PUZZLES.filter((g) => !kids() || g.kids).map((g) => [g.board, g.title, g.key])];
+    const games = [...PUZZLES.concat(QUIZZES.filter((g) => g.board)).filter((g) => !kids() || g.kids).map((g) => [g.board, g.title, g.key])];
     const card = ([board, title, key]) => {
       const top = ((server && server.board[board]) || []).slice().sort((a, b) => b.score - a.score).slice(0, 5);
       const mine = B.bgBest(board);
@@ -184,7 +189,7 @@
     const table = g.kind === "table";
     // Glowfin game page (2026-11-18): the cover blurred behind the top, title on the left, the cover on the right,
     // then rows: How to play, Leaderboard, More Glowfin games, About this game
-    const kindName = table && g.group !== "Party game" ? "Glowfin table game" : table || party ? "Glowfin party game" : "Glowfin movie puzzle";
+    const kindName = table && g.group !== "Party game" ? "Glowfin table game" : table || party || g.quiz ? "Glowfin party game" : "Glowfin movie puzzle";
     const steps = (g.steps || []).filter(Boolean);
     const howHtml = steps.length || (g.kind === "puzzle" && !kids())
       ? `<h3 class="tp-h">How to play</h3><div class="bg-how">${steps.map((st, i) => `<div class="bg-step"><b>${i + 1}</b><span>${esc(st)}</span></div>`).join("")}${g.kind === "puzzle" && !kids() ? `<div class="bg-step bg-anime"><span class="dim">Anime in the questions</span><button class="chip" id="bgAnime"></button></div>` : ""}</div>`
@@ -192,9 +197,9 @@
     const boardHtml = g.board
       ? `<h3 class="tp-h">Leaderboard · all time</h3><div class="bg-board">${t.length ? t.map((sc, i) => `<div><span><b class="m${i + 1}">${i + 1}</b>${esc(sc.name)}</span><b>${sc.score.toLocaleString()}</b></div>`).join("") : `<div><span class="dim">No scores yet. Be the first!</span></div>`}<div class="you"><span>Your best</span><b>${best ? best.toLocaleString() : "None yet"}</b></div><small class="dim">Ranked by ${esc(g.ranked || "most points")}</small></div>`
       : "";
-    const sameKind = table ? TABLE.filter((x) => !(x.grownUps && kids()) && (x.group === "Party game") === (g.group === "Party game")).map((x) => find(x.key)) : party ? PARTY.map((x) => find(x.key)) : PUZZLES.map((x) => find(x.key));
+    const sameKind = g.quiz || (table && g.group === "Party game") ? QUIZZES.map((x) => find(x.key)).concat(TABLE.filter((x) => x.group === "Party game" && !(x.grownUps && kids())).map((x) => find(x.key))) : table ? TABLE.filter((x) => !(x.grownUps && kids()) && (x.group === "Party game") === (g.group === "Party game")).map((x) => find(x.key)) : party ? PARTY.map((x) => find(x.key)) : PUZZLES.map((x) => find(x.key));
     const more = sameKind.filter((x) => x && x.key !== g.key && (!kids() || x.kids));
-    const moreName = table && g.group !== "Party game" ? "More table games" : table || party ? "More party games" : "More movie puzzles";
+    const moreName = table && g.group !== "Party game" ? "More table games" : table || party || g.quiz ? "More party games" : "More movie puzzles";
     const tp = B.titlePage({
       open: "How to play",
       title: g.title,
@@ -202,9 +207,9 @@
       rows: true,
       kicker: kindName,
       cover: { url: art(g), ratio: 2 / 3 },
-      info: [table ? g.group : party ? "Party" : "Movie puzzle", party ? `Needs phones · ${g.min || 3} to 8 players` : table ? g.players : "1 to 8 players", g.minutes || "", best ? `Your best ${best.toLocaleString()}` : ""],
+      info: [table ? g.group : party || g.quiz ? "Party" : "Movie puzzle", party ? `Needs phones · ${g.min || 3} to 8 players` : table ? g.players : "1 to 8 players", g.minutes || "", best ? `Your best ${best.toLocaleString()}` : ""],
       story: g.about || g.short,
-      status: party ? "Plays on the TV · everyone answers on their Android phone" : (B.touchScreen() ? "" : "Works with: Mouse · Keyboard · Touch") + (table && (g.versus || g.remote) ? (B.touchScreen() ? "" : " · ") + (g.remote ? "Everyone takes turns on this screen" : "Play Glowfin or a friend") : ""),
+      status: party ? "Plays on the TV · everyone answers on their Android phone" : (B.touchScreen() ? "" : "Works with: Mouse · Keyboard · Touch") + (g.quiz || (table && (g.versus || g.remote)) ? (B.touchScreen() ? "" : " · ") + (g.quiz || g.remote ? "Everyone takes turns on this screen" : "Play Glowfin or a friend") : ""),
       buttons: [
         party
           ? { label: "Host on the TV", icon: "tv", off: "Party games run on the TV, and everyone answers on their own Android phone. Start it from Games on the TV." }

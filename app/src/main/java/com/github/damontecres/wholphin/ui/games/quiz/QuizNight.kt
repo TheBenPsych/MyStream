@@ -335,7 +335,13 @@ private fun QuizTurn(
             s.picked == QuizNightViewModel.NOTHING -> "Time's up. It was $right"
             else -> "It was $right"
         }
-    val note = if (s.table.alone && s.best > 0) "${pointWords(s.table.score)}, your best is ${s.best}" else pointWords(s.table.score)
+    val points = pointWords(s.table.score)
+    val note =
+        when {
+            s.picked != null -> "$points so far"
+            s.table.alone && s.best > 0 -> "$points, your best is ${s.best}"
+            else -> points
+        }
     YourTurn(s.table.player, s.table.at, note, modifier, words)
 }
 

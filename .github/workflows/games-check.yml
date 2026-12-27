@@ -40,7 +40,8 @@ jobs:
         uses: ./.github/actions/setup
       - name: Build the app (debug, for the robot)
         run: |
-          ./gradlew assembleDefaultDebug --no-daemon
+          set -o pipefail
+          ./gradlew assembleDefaultDebug --no-daemon 2>&1 | tee /tmp/build.log || { grep -E '^e: |What went wrong|error:' -A2 /tmp/build.log | head -40 | sed 's/^/::error::/'; exit 1; }
           cp "$(find app/build/outputs/apk -name '*x86_64*.apk' | head -1)" robot-app.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
