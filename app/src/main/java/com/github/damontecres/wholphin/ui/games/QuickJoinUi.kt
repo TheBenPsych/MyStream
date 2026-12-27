@@ -37,6 +37,9 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -204,16 +207,13 @@ fun QuickJoinCard(
 
 @Composable
 private fun JoinButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    val rest = mainAtRest(shape)
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = BenflixColors.FocusFill,
-                contentColor = BenflixColors.OnFocusFill,
-                focusedContainerColor = BenflixColors.FocusFill,
-                focusedContentColor = BenflixColors.OnFocusFill,
-            ),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = rest.surfaceColors(),
+        border = rest.surfaceBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(

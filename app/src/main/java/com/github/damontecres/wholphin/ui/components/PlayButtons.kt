@@ -64,6 +64,9 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.PreviewInteractionSource
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
@@ -443,26 +446,10 @@ private fun primaryColors() =
     )
 
 @Composable
-private fun whiteColors() =
-    androidx.tv.material3.ClickableSurfaceDefaults.colors(
-        containerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.Text,
-        contentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.Tray,
-        focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.Text,
-        focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.Tray,
-        pressedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
-        pressedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.Tray,
-    )
+private fun whiteColors() = mainAtRest(FlatButtonShape).surfaceColors()
 
 @Composable
-private fun whiteBorder() =
-    androidx.tv.material3.ClickableSurfaceDefaults.border(
-        focusedBorder =
-            androidx.tv.material3.Border(
-                border = androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),
-                inset = (-4).dp,
-                shape = FlatButtonShape,
-            ),
-    )
+private fun whiteBorder() = mainAtRest(FlatButtonShape).surfaceBorder(FlatButtonShape)
 
 @Composable
 private fun primaryBorder() =
@@ -627,7 +614,7 @@ fun ExpandableFaButton(
     enabled: Boolean = true,
     primary: Boolean = false,
     onLongClick: (() -> Unit)? = null,
-    // Benflix redesign: a solid white button (Requests "Ask for it"), with the white outline just outside it
+    // The main button (Requests "Ask for it"): see ButtonRest
     white: Boolean = false,
 ) {
     val isFocused = interactionSource.collectIsFocusedAsState().value

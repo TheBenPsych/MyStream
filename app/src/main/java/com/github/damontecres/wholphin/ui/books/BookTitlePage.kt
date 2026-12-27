@@ -72,6 +72,10 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
@@ -560,7 +564,7 @@ private fun ChapterChip(
 }
 
 /**
- * Calm U9 (Ben 2026-12-02): a chapter is a simple dark tile: a grey tick on read ones, the one you're on white, new
+ * Calm U9 (Ben 2026-12-02): a chapter is a simple dark tile: a grey tick on read ones, the one you're on aqua, new
  * ones a small aqua dot instead of a NEW tag. The remote turns any tile white.
  */
 @Composable
@@ -574,23 +578,18 @@ private fun CalmChapterTile(
 ) {
     val shape = BenflixShapes.Small
     var lit by remember { mutableStateOf(false) }
-    val white = current || lit
+    val rest = if (current) pickedAtRest(shape) else plainAtRest()
     val ink =
         when {
-            white -> BenflixColors.OnFocusFill
-            done -> BenflixColors.Muted
-            else -> BenflixColors.Text
+            lit -> BenflixColors.OnFocusFill
+            done && !current -> BenflixColors.Muted
+            else -> rest.words
         }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (current) BenflixColors.FocusFill else BenflixColors.Raised,
-                contentColor = ink,
-                focusedContainerColor = BenflixColors.FocusFill,
-                focusedContentColor = BenflixColors.OnFocusFill,
-            ),
+        colors = rest.surfaceColors(),
+        border = rest.surfaceBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = Modifier.onFocusChanged { lit = it.isFocused },
     ) {
@@ -606,7 +605,7 @@ private fun CalmChapterTile(
                 text = label,
                 color = ink,
                 fontSize = BenflixType.small,
-                fontWeight = if (white) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = if (current || lit) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),

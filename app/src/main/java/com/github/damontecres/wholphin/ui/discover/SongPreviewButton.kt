@@ -12,9 +12,12 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.SongPreviewState
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.util.Surface
 
 /** The words for a song's preview button: "Hear a preview", "Starting…", "Stop preview" or "No preview" */
@@ -43,17 +46,12 @@ fun SongPreviewButton(
 ) {
     val playing = state.songId == songId
     val missing = state.missingId == songId
+    val rest = if (playing) pickedAtRest(CircleShape) else plainAtRest()
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (playing) BenflixColors.Text else BenflixColors.Raised,
-                contentColor = if (playing) BenflixColors.Tray else BenflixColors.Text,
-                focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-            ),
-        border = doorFocusBorder(CircleShape),
+        colors = rest.surfaceColors(),
+        border = rest.surfaceBorder(CircleShape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier.size(size.dp),
     ) {

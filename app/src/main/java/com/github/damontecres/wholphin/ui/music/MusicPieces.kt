@@ -67,6 +67,11 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
@@ -739,7 +744,7 @@ fun SongRow(
 }
 
 /**
- * A pill button on music pages: Play is white with dark words (the main thing to press), the others dark.
+ * A pill button on music pages: white while the remote is on it, Play (the main thing to press) with a thin edge.
  * [label] null = just the icon (round).
  */
 @Composable
@@ -754,49 +759,47 @@ fun MusicButton(
     filledHeart: Boolean = false,
     /** DT11/DT18: nothing to do yet (an empty playlist's Play): black inside, grey edge and grey words */
     off: Boolean = false,
+    /** One of a few choices, and the one that is picked */
+    picked: Boolean = false,
 ) {
     val shape = BenflixShapes.Pill
     val isTv =
         com.github.damontecres.wholphin.ui.touch
             .rememberIsTv()
-    // Calm U3/U5 (Ben 2026-12-02): the main button white, the rest dark; the remote turns any button white with black
-    // words, with no ring and nothing growing
+    // White only while the remote is on it (see ButtonRest)
     val calm = GlowfinTheme.calm
     var hasFocus by remember { mutableStateOf(false) }
-    val bg =
-        if (off) {
-            if (calm) Color.Transparent else Color.Black
-        } else if (primary) {
-            BenflixColors.Text
-        } else {
-            BenflixColors.Raised
+    val rest =
+        when {
+            picked -> pickedAtRest(shape)
+            primary -> mainAtRest(shape)
+            else -> plainAtRest()
         }
     val fg =
         when {
-            calm && hasFocus -> BenflixColors.Tray
-            off -> OFF_WORDS
-            primary -> BenflixColors.Tray
-            else -> BenflixColors.Text
+            off -> if (calm && hasFocus) BenflixColors.OnFocusFill else OFF_WORDS
+            hasFocus -> BenflixColors.OnFocusFill
+            else -> rest.words
         }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = bg,
-                contentColor = fg,
-                focusedContainerColor = if (primary || calm) BenflixColors.Text else BenflixColors.FocusRow,
-                focusedContentColor = fg,
-            ),
+            if (off) {
+                ClickableSurfaceDefaults.colors(
+                    containerColor = if (calm) Color.Transparent else Color.Black,
+                    contentColor = fg,
+                    focusedContainerColor = if (calm) BenflixColors.FocusFill else BenflixColors.FocusRow,
+                    focusedContentColor = fg,
+                )
+            } else {
+                rest.surfaceColors()
+            },
         border =
             if (off) {
                 ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, OFF_EDGE), shape = shape))
-            } else if (calm) {
-                ClickableSurfaceDefaults.border()
             } else {
-                ClickableSurfaceDefaults.border(
-                    focusedBorder = Border(BorderStroke(3.dp, BenflixColors.Focus), inset = 3.dp, shape = shape),
-                )
+                rest.surfaceBorder(shape)
             },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier.onFocusChanged { hasFocus = it.isFocused },

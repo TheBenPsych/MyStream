@@ -63,7 +63,9 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
-import com.github.damontecres.wholphin.ui.theme.benflixOuterFocusRing
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.Clock
 import com.github.damontecres.wholphin.ui.util.LocalClock
@@ -192,25 +194,17 @@ fun NextUpEpisode(
                     animationSpec = tween(1000, easing = LinearEasing),
                     label = "next_up_fill",
                 )
+                val rest = mainAtRest(BenflixShapes.Small)
                 Button(
                     onClick = onClick,
                     shape = ButtonDefaults.shape(BenflixShapes.Small),
-                    border =
-                        com.github.damontecres.wholphin.ui.theme
-                            .glowfinButtonBorder(BenflixShapes.Small),
+                    border = rest.buttonBorder(BenflixShapes.Small),
                     contentPadding = PaddingValues(0.dp),
-                    colors =
-                        ButtonDefaults.colors(
-                            containerColor = Color.White.copy(alpha = .75f),
-                            contentColor = Color.Black,
-                            focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                            focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-                        ),
+                    colors = rest.buttonColors(),
                     // Takes whatever room is left after "Watch credits", so that button is never cut off
                     modifier =
                         Modifier
                             .weight(1f, fill = false)
-                            .benflixOuterFocusRing(BenflixShapes.Small)
                             .height(44.dp)
                             .focusRequester(focusRequester),
                     scale = ButtonDefaults.scale(focusedScale = 1f),

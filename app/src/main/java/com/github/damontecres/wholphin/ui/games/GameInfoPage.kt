@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +68,9 @@ import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.theme.KidsLook
-import com.github.damontecres.wholphin.ui.theme.benflixOuterFocusRing
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.launch
@@ -250,12 +253,14 @@ fun GameInfoPage(
     val cover =
         remember(info) { gameCover(info.movie?.name ?: info.table?.let { "table_" + it.name.lowercase() } ?: "") }
 
+    val playRest = mainAtRest(CircleShape)
     val buttons: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = { viewModel.play(info) },
-                colors = ButtonDefaults.colors(containerColor = Color.White, contentColor = Color.Black),
-                modifier = Modifier.benflixOuterFocusRing(androidx.compose.foundation.shape.CircleShape).focusRequester(playFocus),
+                colors = playRest.buttonColors(),
+                border = playRest.buttonBorder(CircleShape),
+                modifier = Modifier.focusRequester(playFocus),
                 scale = ButtonDefaults.scale(focusedScale = 1f),
             ) {
                 Text(

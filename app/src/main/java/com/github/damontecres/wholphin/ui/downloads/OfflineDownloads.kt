@@ -44,6 +44,10 @@ import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.items
@@ -465,21 +469,14 @@ private fun OfflineButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val rest = if (primary) mainAtRest(BenflixShapes.Small) else plainAtRest()
     com.github.damontecres.wholphin.ui.theme.Button(
         onClick = onClick,
         shape =
             androidx.tv.material3.ButtonDefaults
                 .shape(BenflixShapes.Small),
-        border =
-            com.github.damontecres.wholphin.ui.theme
-                .glowfinButtonBorder(BenflixShapes.Small),
-        colors =
-            androidx.tv.material3.ButtonDefaults.colors(
-                containerColor = if (primary) BENFLIX_RED else BenflixColors.Raised,
-                contentColor = if (primary) Color(0xFF0B0C10) else Color.White,
-                focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-            ),
+        border = rest.buttonBorder(BenflixShapes.Small),
+        colors = rest.buttonColors(),
         modifier = modifier.widthIn(min = 240.dp),
     ) {
         Row(
@@ -492,5 +489,3 @@ private fun OfflineButton(
     }
 }
 
-// Benflix redesign: main buttons are white with dark words
-private val BENFLIX_RED = Color(0xFFF2F2F4)

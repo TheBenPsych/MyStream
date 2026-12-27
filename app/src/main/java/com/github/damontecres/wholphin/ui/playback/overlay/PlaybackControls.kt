@@ -96,6 +96,10 @@ import com.github.damontecres.wholphin.ui.theme.GlassPieces
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.launch
@@ -724,26 +728,21 @@ fun PlayerPillButton(
     /** A colour of its own (the red LIVE pill) */
     tint: Color? = null,
 ) {
+    val shape = RoundedCornerShape(21.dp)
+    val dark = Color.White.copy(alpha = .12f)
+    val rest = if (highlighted && tint == null) mainAtRest(shape, dark) else plainAtRest(tint ?: dark, Color.White)
     var focused by remember { mutableStateOf(false) }
     TvButton(
         onClick = onClick,
-        shape = ButtonDefaults.shape(RoundedCornerShape(21.dp)),
-        border =
-            com.github.damontecres.wholphin.ui.theme
-                .glowfinButtonBorder(RoundedCornerShape(21.dp)),
+        shape = ButtonDefaults.shape(shape),
+        border = rest.buttonBorder(shape),
         contentPadding =
             if (text == null) {
                 PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             } else {
                 PaddingValues(start = 16.dp, end = 18.dp, top = 8.dp, bottom = 8.dp)
             },
-        colors =
-            ButtonDefaults.colors(
-                containerColor = tint ?: if (highlighted) Color.White.copy(alpha = .9f) else Color.White.copy(alpha = .12f),
-                contentColor = if (highlighted && tint == null) Glowfin.Ink else Color.White,
-                focusedContainerColor = Color.White,
-                focusedContentColor = Glowfin.Ink,
-            ),
+        colors = rest.buttonColors(),
         scale = ButtonDefaults.scale(focusedScale = 1f),
         modifier =
             modifier

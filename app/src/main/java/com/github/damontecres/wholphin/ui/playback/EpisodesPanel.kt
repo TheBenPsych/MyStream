@@ -52,6 +52,10 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
@@ -215,19 +219,13 @@ fun EpisodesPanel(
             ) {
                 itemsIndexed(state.seasons, key = { _, s -> s.id }) { _, season ->
                     val selected = season.id == state.seasonId
+                    val dark = Color.White.copy(alpha = .12f)
+                    val rest = if (selected) pickedAtRest(BenflixShapes.Small, dark) else plainAtRest(dark, Color.White)
                     Button(
                         onClick = { viewModel.pickSeason(seriesId, season.id) },
                         shape = ButtonDefaults.shape(BenflixShapes.Small),
-                        border =
-                            com.github.damontecres.wholphin.ui.theme
-                                .glowfinButtonBorder(BenflixShapes.Small),
-                        colors =
-                            ButtonDefaults.colors(
-                                containerColor = if (selected) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f),
-                                contentColor = if (selected) Color.Black else Color.White,
-                                focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                                focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-                            ),
+                        border = rest.buttonBorder(BenflixShapes.Small),
+                        colors = rest.buttonColors(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         modifier = Modifier.height(40.dp),
                         scale = ButtonDefaults.scale(focusedScale = 1f),

@@ -31,10 +31,13 @@ import com.github.damontecres.wholphin.services.TowerSetupNeed
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.components.ConfirmDialog
-import com.github.damontecres.wholphin.ui.nav.focusRing
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.util.Surface
 
 /**
@@ -157,24 +160,19 @@ internal fun ServerSetupCard(need: TowerSetupNeed) {
     }
 }
 
-/** A small white or dark pill button for cards */
+/** A small pill button for cards */
 @Composable
 internal fun SmallButton(
     label: String,
     primary: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val rest = if (primary) mainAtRest(BenflixShapes.Pill, BenflixColors.PanelHigh) else plainAtRest(BenflixColors.PanelHigh)
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (primary) BenflixColors.Text else BenflixColors.PanelHigh,
-                contentColor = if (primary) BenflixColors.Tray else BenflixColors.Text,
-                focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-            ),
-        border = focusRing(BenflixShapes.Pill),
+        colors = rest.surfaceColors(),
+        border = rest.surfaceBorder(BenflixShapes.Pill),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(
