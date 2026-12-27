@@ -327,6 +327,12 @@
     const b = e.target.closest("[data-tab]");
     if (!b) return;
     const k = b.dataset.tab;
+    // Easier to use 27 (Ben 2026-12-26): far down the page you're in, the first tap goes to its top. The next goes to For you
+    const here = /^#\/(movie|show|person|play)\//.test(location.hash) ? "" : spotOf(location.hash);
+    if (here === k && window.scrollY > 40) {
+      if (window.scrollY > innerHeight * 4) window.scrollTo({ top: innerHeight * 2, behavior: "instant" });
+      return window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     if (k === "home") return B.go("#/home");
     if (k === "more") return B.go("#/more");
     if (k === "anime") return B.go(ANIME);

@@ -57,6 +57,8 @@ import com.github.damontecres.wholphin.ui.door.DoorChip
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.focusRing
+import com.github.damontecres.wholphin.ui.nav.rememberTapAgainGrid
+import com.github.damontecres.wholphin.ui.nav.rememberTapAgainList
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -429,7 +431,11 @@ fun MusicLibraryPlace(
             }
 
             "found" -> {
-                LazyColumn(contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp), modifier = body) {
+                LazyColumn(
+                    state = rememberTapAgainList(),
+                    contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
+                    modifier = body,
+                ) {
                     itemsIndexed(state.beingFound, key = { _, p -> p.id }) { i, p ->
                         LibraryRow(
                             title = p.name,
@@ -463,7 +469,11 @@ fun MusicLibraryPlace(
                         Modifier.padding(horizontal = side),
                     )
                 } else {
-                    LazyColumn(contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp), modifier = body) {
+                    LazyColumn(
+                        state = rememberTapAgainList(),
+                        contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
+                        modifier = body,
+                    ) {
                         itemsIndexed(downloaded, key = { _, d -> d.itemId.toString() }) { i, d ->
                             LibraryRow(
                                 title = d.title,
@@ -511,6 +521,7 @@ fun MusicLibraryPlace(
                 if (grid) {
                     val size = if (wide) 132.dp else 104.dp
                     LazyVerticalGrid(
+                        state = rememberTapAgainGrid(),
                         columns = GridCells.Adaptive(size + 14.dp),
                         contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -528,6 +539,7 @@ fun MusicLibraryPlace(
                     }
                 } else {
                     LazyColumn(
+                        state = rememberTapAgainList(),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                         contentPadding = PaddingValues(start = side, end = 8.dp, top = 6.dp, bottom = 48.dp),
                         modifier = body,
@@ -627,6 +639,7 @@ private fun RecentlyPlayedList(
         }
     val firstKey = days.firstOrNull()?.let { (day, list) -> "$day-${list.firstOrNull()?.key}" }
     LazyColumn(
+        state = rememberTapAgainList(),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
         modifier = modifier,
@@ -742,6 +755,7 @@ private fun DislikedList(
             return@Column
         }
         LazyColumn(
+            state = rememberTapAgainList(),
             contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
