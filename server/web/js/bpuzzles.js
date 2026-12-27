@@ -384,7 +384,7 @@
           if (HL[stat].v(b) == null) stat = statFor(a, b);
           saw(dk, b.id);
           const s = HL[stat], best = hlBest(mode, ctx), size = (n) => (n.length > 4 ? 30 : 40);
-          const line = tb.score() === 0 ? "The first ones are far apart, then they get closer." : rightNote(tb.score()) + (best ? `, your best is ${best}` : "");
+          const line = tb.score() === 0 ? "Easy at first, then closer." : rightNote(tb.score()) + (best ? `, your best is ${best}` : "");
           const q = page(ctx.stage, ways + head("", livesHtml(tb.left(), livesFor(players.length)))
             + at(48, 88, 250, 0, poster(a), "pz-l") + at(662, 88, 250, 0, poster(b, "fadein"), "pz-r")
             + at(312, 92, 156, 0, words(a.name, 16, "soft two", 15), "pz-ln") + at(312, 196, 130, 0, words(s.show(a), size(s.show(a)), "b one", 28), "pz-lv")

@@ -585,7 +585,7 @@ private fun HigherLowerRound(
     val lives = livesFor(s.table.players.size)
     val line =
         when {
-            s.table.score == 0 -> "The first ones are far apart, then they get closer."
+            s.table.score == 0 -> "Easy at first, then closer."
             s.best > 0 -> "${rightNote(s.table.score)}, your best is ${s.best}"
             else -> rightNote(s.table.score)
         }
