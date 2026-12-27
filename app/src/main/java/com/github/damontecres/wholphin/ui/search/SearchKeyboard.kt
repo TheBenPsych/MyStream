@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,12 +27,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -50,7 +44,6 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glassSurface
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.Surface
-import com.github.damontecres.wholphin.ui.util.items
 
 /*
  * Glowfin new look, Search (Ben picked 2026-11-22): on a TV the letters sit on ONE line under the search box
@@ -109,8 +102,6 @@ internal fun LetterLine(
     state: LetterLineState,
     modifier: Modifier = Modifier,
     onKeyFocused: (Int) -> Unit = {},
-    /** Batch list 3 (L2): letters that can come next; the others are faded (still pressable). Null = all bright. */
-    liveLetters: Set<Char>? = null,
 ) {
     // Benflix "Type on your phone for the TV": phones with Glowfin open offer to type
     PhoneKeysForTv(query = query, onQueryChange = onQueryChange)
@@ -153,12 +144,6 @@ internal fun LetterLine(
             LetterKeyButton(
                 key = key,
                 calm = calm,
-                faded =
-                    liveLetters != null &&
-                        !key.wide &&
-                        key.icon == null &&
-                        key.text?.length == 1 &&
-                        key.text.lowercase()[0] !in liveLetters,
                 onClick = {
                     when (key.id) {
                         "mic" -> onMic?.invoke()
@@ -206,7 +191,6 @@ internal fun LetterLine(
 private fun RowScope.LetterKeyButton(
     key: LetterKey,
     calm: Boolean,
-    faded: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -217,7 +201,6 @@ private fun RowScope.LetterKeyButton(
     val shape = if (calm) CALM_KEY_SHAPE else KEY_SHAPE
     val idle =
         when {
-            faded -> Glowfin.Text.copy(alpha = .3f)
             calm && key.wide -> Glowfin.Dim
             else -> Glowfin.Text
         }
@@ -312,12 +295,7 @@ internal fun SearchPill(
             BenflixIconImage(BenflixIcon.SEARCH, if (calm && ink == Glowfin.Text) Glowfin.Dim else ink, 16.dp)
             if (query.isEmpty()) {
                 Text(
-                    text =
-                        if (LocalRequestsSearch.current.on) {
-                            "Search Requests: movies, shows, anime, music, books and manga"
-                        } else {
-                            "Movies, shows, music, books"
-                        },
+                    text = "Movies, shows, music, books",
                     color = if (calm) Glowfin.Dim else ink.copy(alpha = .62f),
                     fontSize = BenflixType.body,
                     fontWeight = FontWeight.Medium,
@@ -374,206 +352,6 @@ internal fun SearchPill(
     ) { inside(if (focused) Glowfin.Ink else Glowfin.Text) }
 }
 
-/**
- * The line under the letters before you type: "Recent", your recent searches as pills (each with its own ✕),
- * then the Browse genres and moods pill.
- */
-@Composable
-internal fun RecentLine(
-    recent: List<String>,
-    onPick: (String) -> Unit,
-    onRemove: (String) -> Unit,
-    onBrowse: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    edge: Dp = 0.dp,
-) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        contentPadding = PaddingValues(horizontal = edge),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        if (recent.isNotEmpty()) {
-            item(key = "label") {
-                Text(
-                    text = "Recent",
-                    color = if (GlowfinTheme.calm) Glowfin.Dim else Glowfin.Text.copy(alpha = .7f),
-                    fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(end = 2.dp),
-                )
-            }
-        }
-        items(recent, key = { "r-$it" }) { text ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                LinePill(text = AnnotatedString(text), onClick = { onPick(text) })
-                LinePill(text = AnnotatedString("✕"), onClick = { onRemove(text) }, round = true, contentDescription = "Remove $text")
-            }
-        }
-        if (onBrowse != null) {
-            // Calm Q1: a thin divider keeps Browse apart from your recent searches
-            if (GlowfinTheme.calm && recent.isNotEmpty()) {
-                item(key = "divider") {
-                    Box(Modifier.padding(horizontal = 4.dp).size(width = 1.dp, height = 18.dp).background(Glowfin.Line))
-                }
-            }
-            item(key = "browse") {
-                LinePill(text = AnnotatedString("Browse genres and moods"), onClick = onBrowse, ghost = true)
-            }
-        }
-    }
-}
-
-/** The line under the letters while you type: finished names, the typed letters in bold. OK searches it. */
-@Composable
-internal fun FinishedNamesLine(
-    query: String,
-    names: List<String>,
-    onPick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    onTry: (String) -> Unit = {},
-    edge: Dp = 0.dp,
-) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        contentPadding = PaddingValues(horizontal = edge),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        items(names, key = { it }) { name ->
-            LinePill(
-                text = withTypedBold(name, query),
-                // Calm Q2: the letters you typed in white, the rest of the name in grey (all black when you're on it)
-                calmText = { lit -> withTypedWhite(name, query, lit) },
-                onClick = { onPick(name) },
-                modifier = Modifier.onFocusChanged { if (it.isFocused) onTry(name) },
-            )
-        }
-    }
-}
-
-/** One see-through pill on the line under the letters (white with an aqua ring when you're on it) */
-@Composable
-internal fun LinePill(
-    text: AnnotatedString,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    round: Boolean = false,
-    ghost: Boolean = false,
-    contentDescription: String? = null,
-    calmText: ((Boolean) -> AnnotatedString)? = null,
-) {
-    val shape = BenflixShapes.Pill
-    // Calm Q1/Q2: dark grey pills with no outline; the one you're on is plain white with black words
-    val calm = GlowfinTheme.calm
-    var lit by remember { mutableStateOf(false) }
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor =
-                    when {
-                        calm -> Glowfin.Raise
-                        ghost -> Color.Transparent
-                        else -> Glowfin.Ink.copy(alpha = .4f)
-                    },
-                contentColor =
-                    when {
-                        round && calm -> Glowfin.Dim
-                        round -> Glowfin.Text.copy(alpha = .65f)
-                        else -> Glowfin.Text
-                    },
-                focusedContainerColor = Color.White,
-                focusedContentColor = Glowfin.Ink,
-                pressedContainerColor = Color.White,
-                pressedContentColor = Glowfin.Ink,
-            ),
-        border =
-            if (calm) {
-                ClickableSurfaceDefaults.border()
-            } else {
-                ClickableSurfaceDefaults.border(
-                    border = Border(BorderStroke(1.dp, Color.White.copy(alpha = if (ghost) .3f else .16f)), shape = shape),
-                    focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = shape),
-                )
-            },
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier =
-            modifier
-                .onFocusChanged { lit = it.isFocused }
-                .height(LINE_HEIGHT)
-                .then(if (round) Modifier.width(LINE_HEIGHT) else Modifier)
-                .then(contentDescription?.let { d -> Modifier.semantics { this.contentDescription = d } } ?: Modifier),
-    ) {
-        Box(
-            Modifier.fillMaxHeight().padding(horizontal = if (round) 0.dp else 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = if (calm && calmText != null) calmText(lit) else text,
-                fontSize = BenflixType.small,
-                fontWeight = if (calm) (if (lit) FontWeight.Medium else FontWeight.Normal) else FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** Phones: the round mic beside the search box */
-@Composable
-internal fun MicPill(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (GlowfinTheme.calm) Glowfin.Raise else Color.White.copy(alpha = .12f),
-                contentColor = Glowfin.Text,
-                focusedContainerColor = Color.White,
-                focusedContentColor = Glowfin.Ink,
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier.size(40.dp).onFocusChanged { focused = it.isFocused },
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            BenflixIconImage(BenflixIcon.MIC, if (focused) Glowfin.Ink else Glowfin.Text, 18.dp, contentDescription = "Talk")
-        }
-    }
-}
-
-/** TV, bottom right before you type: a phone with Glowfin open can type into the TV's Search */
-@Composable
-internal fun PhoneTypeHint(modifier: Modifier = Modifier) {
-    // Calm Q1: quiet grey words in the corner
-    val calm = GlowfinTheme.calm
-    val ink = if (calm) Glowfin.Dim else Glowfin.Text.copy(alpha = .62f)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier,
-    ) {
-        Box(
-            Modifier
-                .size(width = 11.dp, height = 18.dp)
-                .border(1.5.dp, ink, BenflixShapes.Small),
-        )
-        Text(
-            text = if (calm) "Type on your phone" else "Phone with Glowfin open? Type there",
-            color = ink,
-            fontSize = BenflixType.small,
-            fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
-        )
-    }
-}
-
-/** How tall the pills on the line under the letters are */
-internal val LINE_HEIGHT = 30.dp
 internal val PILL_HEIGHT = 36.dp
 internal val KEY_HEIGHT = 34.dp
 private val KEY_GAP = 3.dp

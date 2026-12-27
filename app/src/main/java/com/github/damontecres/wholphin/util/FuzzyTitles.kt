@@ -58,60 +58,46 @@ object FuzzyTitles {
     }
 
     /**
-     * Batch list 3 (L2): the letters that can come next after [query] in some movie or show name on Glowfin, for the
-     * TV keyboard to fade the rest. Null when it can't tell (nothing loaded, or no name has [query] in it), so every
-     * letter stays bright.
+     * One Search (Ben 2026-12-26): whole names for the letters typed so far, from the list already on the device. This
+     * is all a letter press asks for, so typing never waits for Tower. Names that start with the letters come first.
      */
-    suspend fun nextLetters(
+    fun names(
+        userId: UUID?,
+        query: String,
+        limit: Int,
+    ): List<String> {
+        val q = clean(query)
+        if (q.isEmpty() || loadedFor != userId) return emptyList()
+        return titles
+            .asSequence()
+            .mapNotNull { title ->
+                val place =
+                    when {
+                        title.clean.startsWith(q) || title.clean.startsWith("the $q") -> 0
+                        q.length > 1 && title.clean.contains(" $q") -> 1
+                        else -> return@mapNotNull null
+                    }
+                title to place
+            }.sortedWith(compareBy({ it.second }, { it.first.type == BaseItemKind.BOX_SET }, { it.first.clean.length }))
+            .mapNotNull { it.first.dto.name }
+            .distinct()
+            .take(limit)
+            .toList()
+    }
+
+    /** The title on Glowfin that looks most like [query] with a typing mistake in it, and how many letters it is off */
+    suspend fun closest(
         api: ApiClient,
         userId: UUID?,
         query: String,
-    ): Set<Char>? {
-        val all =
-            try {
-                load(api, userId)
-            } catch (ex: kotlinx.coroutines.CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                return null
-            }
-        val base = clean(query)
-        if (base.isEmpty()) return null
-        val q = if (query.endsWith(" ")) "$base " else base
-        val out = HashSet<Char>()
-        for (title in all) {
-            var at = title.clean.indexOf(q)
-            while (at >= 0) {
-                title.clean
-                    .getOrNull(at + q.length)
-                    ?.takeIf { it != ' ' }
-                    ?.let { out.add(it) }
-                at = title.clean.indexOf(q, at + 1)
-            }
-        }
-        return out.takeIf { it.isNotEmpty() }
-    }
-
-    /**
-     * Speed batch 7 (G3): movies and shows whose name has [query] in it, straight from the list already on the
-     * device (no asking Tower), so Search shows something the moment a word is typed. Empty if the list isn't in yet.
-     */
-    fun instant(
-        userId: UUID?,
-        query: String,
-        types: List<BaseItemKind>,
-        limit: Int = 30,
-    ): List<org.jellyfin.sdk.model.api.BaseItemDto> {
+    ): Pair<String, Int>? {
         val q = clean(query)
-        if (q.length < 2 || loadedFor != userId) return emptyList()
-        if (System.currentTimeMillis() - loadedAt > KEEP_MS) return emptyList()
-        return titles
-            .asSequence()
-            .filter { it.type in types && it.clean.contains(q) }
-            .sortedWith(compareBy({ !it.clean.startsWith(q) }, { it.clean.length }))
-            .take(limit)
-            .map { it.dto }
-            .toList()
+        if (q.length < 3) return null
+        val allowed = (q.length / 4).coerceIn(1, 3)
+        return load(api, userId)
+            .mapNotNull { title -> distance(q, title)?.takeIf { it <= allowed }?.let { title to it } }
+            .minWithOrNull(compareBy({ it.second }, { it.first.type == BaseItemKind.BOX_SET }, { it.first.clean.length }))
+            ?.let { (title, off) -> title.dto.name?.let { it to off } }
     }
 
     /** Ids of titles that look like a misspelling of [query], closest first */

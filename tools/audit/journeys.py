@@ -454,36 +454,56 @@ def title_tabs_trip():
         d.key("BACK", wait=2)
 
 
+def letter_timing():
+    """TV: types with the remote like a person in a hurry (OK, Right, OK, Right...) and has Android time every frame.
+    Also works on builds from before the new Search, so the two can be laid side by side."""
+    d.sh(f"dumpsys gfxinfo {PKG} reset")
+    d.sh("for i in 1 2 3 4 5; do input keyevent 23; input keyevent 22; done", timeout=60)
+    time.sleep(0.3)
+    text = d.sh(f"dumpsys gfxinfo {PKG}")
+    found = {}
+    for name, rx in {
+        "frames": r"Total frames rendered: (\d+)",
+        "late": r"Janky frames: (\d+)",
+        "half_ms": r"50th percentile: (\d+)ms",
+        "slow_ms": r"90th percentile: (\d+)ms",
+        "slowest_ms": r"99th percentile: (\d+)ms",
+    }.items():
+        m = re.search(rx, text)
+        found[name] = int(m.group(1)) if m else None
+    J["letters"] = J.get("letters", []) + [found]
+    d.log(f"letter presses: {found}")
+    time.sleep(3)
+    step("search-five-letters", letters=found)
+    # Holding Delete isn't something the robot can do everywhere, so Backspace takes them off again
+    d.sh("for i in 1 2 3 4 5; do input keyevent 67; done", timeout=60)
+    time.sleep(2)
+
+
 def search_trip():
     # Search lives in the menu since the redesign (TV: side menu, phone: bottom bar or More)
     if not d.open_place("Search"):
         problem("could not find Search", "menu")
         return
     time.sleep(3)
-    step("search-open")
-    root = d.dump()
-    edit = [n for n in d.nodes(root) if n.get("class", "").endswith("EditText")]
-    if MODE != "tv" and edit:
-        d.touch_tap(edit[0])
-        time.sleep(1)
-    tv_keys = False
+    root, _ = step("search-open")
     if MODE == "tv":
-        # The box says "OK to type": OK on the box opens Glowfin's own letter keys.
-        # OK on the microphone beside it starts listening instead, so get onto the box first.
-        def on_box():
-            f = d.focused_node(d.dump())
-            return f is not None and f.get("class", "").endswith("EditText")
-        if not on_box():
-            problem("Search doesn't open on the search box", "focus: " + str(label(d.focused_node(d.dump()))))
-            for _ in range(2):
-                d.key("DPAD_RIGHT", wait=0.6)
-                if on_box():
-                    break
-        if on_box():
-            d.key("DPAD_CENTER", wait=1.5)
-            step("search-keys-open")
-            tv_keys = all(d.press(f"^{c}$", timeout=3) for c in "the")
-    if not tv_keys:
+        on = label(d.focused_node(root))
+        if on != "A":
+            problem("Search doesn't open on the letters", f"focus: {on}")
+        letter_timing()
+        letter_timing()
+        step("search-empty-again")
+        # Back to the A, then t, h, e with the remote
+        d.key("DPAD_LEFT", 5, wait=0.2)
+        for c in "THE":
+            if not d.press(f"^{c}$", timeout=3):
+                problem("could not press a letter", c)
+    else:
+        edit = [n for n in d.nodes(root) if n.get("class", "").endswith("EditText")]
+        if edit:
+            d.touch_tap(edit[0])
+            time.sleep(1)
         d.sh("input text 'the'")
     time.sleep(4)
     root, _ = step("search-typed")
@@ -493,18 +513,31 @@ def search_trip():
             d.key("BACK", wait=1)
         return
     if MODE == "tv":
-        if tv_keys or keyboard_showing():
-            d.key("BACK", wait=1)  # hide the keyboard like a person would
-        step("search-keyboard-closed")
-        # on TV the letters are in one line under the box and the results are the rows below them, so a person goes Down
-        picked = None
+        # The letters stand at the left and the covers at the right, so a person goes Right
+        d.key("DPAD_RIGHT", 6, wait=0.4)
+        root, _ = step("search-covers")
+        if d.find(root, r"^Q$") is None:
+            problem("the letters went away", "they must always be there, also while you are on the covers")
+        d.key("DPAD_DOWN", wait=1)
+        step("search-second-row")
+        d.key("DPAD_UP", wait=1)
         for _ in range(8):
-            d.key("DPAD_DOWN", wait=0.7)
-            f = d.focused_node(d.dump())
-            picked = label(f)
-            if f is not None and not f.get("class", "").endswith("EditText") and picked and len(picked) > 3:
-                break
-        step("search-result-focused", picked=picked)
+            d.key("DPAD_RIGHT", wait=0.4)
+        root, _ = step("search-row-end")
+        if label(d.focused_node(root)) and d.find(root, r"^See all$") is not None:
+            d.key("DPAD_CENTER", wait=2)
+            step("search-see-all")
+            d.key("BACK", wait=2)
+            step("search-see-all-back")
+        d.key("BACK", wait=1.5)
+        root, _ = step("search-back-on-letters")
+        on = label(d.focused_node(root)) or ""
+        if len(on) != 1:
+            problem("Back from the covers doesn't go to the letters", f"focus: {on}")
+        d.key("DPAD_RIGHT", 6, wait=0.4)
+        d.key("DPAD_LEFT", 8, wait=0.3)
+        d.key("DPAD_RIGHT", 7, wait=0.4)
+        picked = label(d.focused_node(d.dump()))
         d.key("DPAD_CENTER", wait=1)
     else:
         if keyboard_showing():
@@ -514,12 +547,20 @@ def search_trip():
         picked = first_poster_phone()
     time.sleep(4)
     step("search-opened-result", picked=picked)
-    d.key("BACK", wait=2)
+    d.key("BACK", wait=3)
     root, s = step("search-back")
-    if MODE == "tv" and picked and s.get("focused") == "the":
-        problem("stuck on the search box", "Down from the box with letters in it never reached the results")
     if d.find(root, r"^the$") is None:
         problem("Back from a search result forgets what you typed", str(s.get("texts", [])[:8]))
+    elif MODE == "tv":
+        on = label(d.focused_node(root)) or ""
+        if len(on) <= 1:
+            problem("Back from a search result loses the cover", f"focus: {on}")
+        # A name spelled wrong
+        d.key("BACK", wait=1)
+        d.sh("for i in 1 2 3; do input keyevent 67; done")
+        d.sh("input text 'nosferatoo'")
+        time.sleep(5)
+        step("search-spelled-wrong")
 
 
 def other_doors():
@@ -699,6 +740,8 @@ def main():
         trips = (rows_trip, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), title_tabs_trip)
     elif os.environ.get("TRIPS") == "covers":
         trips = (covers_trip,)
+    elif os.environ.get("TRIPS") == "search":
+        trips = (search_trip,)
     elif os.environ.get("TRIPS") == "around":
         trips = (around_trip,)
     for trip in trips:
