@@ -1,24 +1,24 @@
-short easy: days 13 events 5.6 stops 3.0 score 1003 party 4.1 someone left 0% hatched 96% quiet 0% of road days
-   own_dragon 95%, peak 2%, crown 1%, cold_stone 0%
-short normal: days 13 events 5.6 stops 3.0 score 1976 party 4.1 someone left 0% hatched 96% quiet 0% of road days
-   own_dragon 93%, crown 3%, peak 1%, wings 1%, cold_stone 0%, rich 0%
-short hard: days 14 events 5.6 stops 3.0 score 3944 party 4.1 someone left 0% hatched 98% quiet 0% of road days
-   own_dragon 95%, crown 3%, wings 0%, rich 0%, empty_nest 0%, peak 0%
-short normal KIDS: days 12 events 5.5 stops 3.0 score 2008 party 4.1 someone left 0% hatched 99% quiet 0% of road days
-   own_dragon 99%, peak 0%
-medium easy: days 27 events 11.9 stops 5.0 score 1074 party 4.2 someone left 0% hatched 97% quiet 3% of road days
-   own_dragon 88%, crown 7%, rich 3%, wings 0%, hoard 0%, peak 0%, cold_stone 0%
-medium normal: days 28 events 12.2 stops 5.0 score 2114 party 4.2 someone left 0% hatched 94% quiet 4% of road days
-   own_dragon 82%, crown 11%, rich 2%, peak 1%, wings 0%, cold_stone 0%, dragon_wrath 0%, legend 0%, empty_nest 0%, turned_back 0%, hoard 0%
-medium hard: days 29 events 12.0 stops 4.9 score 4170 party 4.2 someone left 0% hatched 92% quiet 4% of road days
-   own_dragon 85%, crown 6%, rich 3%, peak 1%, cold_stone 1%, legend 0%, empty_nest 0%, wings 0%, dragon_wrath 0%, turned_back 0%
-medium normal KIDS: days 26 events 12.2 stops 5.0 score 2184 party 4.3 someone left 0% hatched 98% quiet 1% of road days
-   own_dragon 98%, peak 1%, cold_stone 0%
-long easy: days 52 events 22.1 stops 6.8 score 1145 party 4.3 someone left 0% hatched 91% quiet 8% of road days
-   own_dragon 78%, crown 9%, rich 7%, peak 2%, hoard 1%, cold_stone 0%, legend 0%, wings 0%, dragon_wrath 0%
-long normal: days 54 events 22.1 stops 6.8 score 2250 party 4.4 someone left 0% hatched 88% quiet 9% of road days
-   own_dragon 71%, crown 13%, rich 8%, peak 2%, legend 1%, hoard 1%, cold_stone 0%, dragon_wrath 0%, empty_nest 0%, turned_back 0%
-long hard: days 57 events 22.6 stops 6.9 score 4498 party 4.3 someone left 0% hatched 92% quiet 10% of road days
-   own_dragon 72%, crown 15%, rich 5%, peak 2%, hoard 1%, dragon_wrath 1%, empty_nest 0%, cold_stone 0%, wings 0%, turned_back 0%, legend 0%
-long normal KIDS: days 50 events 22.1 stops 7.0 score 2394 party 4.4 someone left 0% hatched 97% quiet 5% of road days
-   own_dragon 96%, wings 1%, hoard 1%, peak 0%, cold_stone 0%
+short easy: days 13 events 6.2 stops 3.0 score 963 party 4.1 someone left 0% hatched 78% quiet 0% of road days
+   first_flight 63%, peak 15%, own_dragon 12%, crown 3%, wings 2%, legend 1%, dragon_wrath 0%, rich 0%, cold_stone 0%
+short normal: days 14 events 6.4 stops 3.0 score 1885 party 4.1 someone left 0% hatched 67% quiet 0% of road days
+   first_flight 55%, peak 25%, own_dragon 11%, wings 3%, crown 2%, legend 0%, cold_stone 0%, dragon_wrath 0%, rich 0%
+short hard: days 15 events 6.5 stops 3.0 score 3677 party 4.1 someone left 0% hatched 50% quiet 1% of road days
+   first_flight 41%, peak 36%, own_dragon 8%, wings 7%, crown 3%, legend 1%, dragon_wrath 1%, cold_stone 0%, rich 0%, empty_nest 0%
+short normal KIDS: days 13 events 6.3 stops 3.0 score 1904 party 4.1 someone left 0% hatched 59% quiet 0% of road days
+   first_flight 50%, peak 28%, own_dragon 9%, wings 8%, legend 2%, dragon_wrath 0%
+medium easy: days 29 events 12.7 stops 5.0 score 1048 party 4.2 someone left 0% hatched 76% quiet 3% of road days
+   first_flight 45%, own_dragon 25%, peak 11%, crown 7%, wings 3%, legend 2%, rich 1%, cold_stone 1%, dragon_wrath 0%, hoard 0%
+medium normal: days 30 events 13.0 stops 5.0 score 2038 party 4.2 someone left 0% hatched 66% quiet 4% of road days
+   first_flight 38%, own_dragon 23%, peak 14%, crown 9%, wings 4%, dragon_wrath 3%, legend 3%, cold_stone 2%, rich 2%
+medium hard: days 33 events 13.1 stops 4.9 score 3976 party 4.3 someone left 0% hatched 56% quiet 6% of road days
+   first_flight 31%, own_dragon 19%, peak 19%, crown 8%, wings 7%, rich 4%, legend 3%, cold_stone 3%, dragon_wrath 3%, empty_nest 0%
+medium normal KIDS: days 28 events 13.0 stops 5.0 score 2084 party 4.2 someone left 0% hatched 69% quiet 2% of road days
+   first_flight 44%, own_dragon 24%, peak 17%, wings 8%, dragon_wrath 2%, legend 1%, cold_stone 0%
+long easy: days 56 events 23.5 stops 6.8 score 1118 party 4.4 someone left 0% hatched 58% quiet 10% of road days
+   first_flight 30%, own_dragon 22%, crown 10%, legend 10%, peak 9%, rich 7%, cold_stone 4%, wings 2%, dragon_wrath 2%, hoard 1%
+long normal: days 60 events 23.9 stops 6.8 score 2114 party 4.4 someone left 0% hatched 33% quiet 12% of road days
+   peak 21%, first_flight 15%, own_dragon 13%, crown 12%, legend 9%, rich 9%, cold_stone 7%, dragon_wrath 5%, wings 3%, hoard 2%, empty_nest 1%, turned_back 0%
+long hard: days 65 events 24.6 stops 6.8 score 4193 party 4.4 someone left 0% hatched 28% quiet 13% of road days
+   peak 19%, first_flight 14%, crown 12%, legend 11%, own_dragon 10%, cold_stone 7%, rich 7%, wings 6%, dragon_wrath 5%, hoard 2%, empty_nest 1%, turned_back 1%
+long normal KIDS: days 55 events 23.9 stops 7.0 score 2308 party 4.4 someone left 0% hatched 50% quiet 6% of road days
+   own_dragon 27%, first_flight 22%, peak 22%, wings 17%, legend 6%, hoard 2%, cold_stone 1%, dragon_wrath 1%, empty_nest 0%
