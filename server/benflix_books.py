@@ -67,6 +67,10 @@ try:  # Requests > Books rows (NYT, Hardcover, Open Library), in benflix_booklis
     import benflix_booklists as booklists
 except ImportError:
     booklists = None
+try:  # The Books page as an open book (2026-12-27), in benflix_openbook.py next to this file
+    import benflix_openbook as openbook
+except ImportError:
+    openbook = None
 
 MEDIA = "/media"
 SECTIONS = (
@@ -171,6 +175,10 @@ def start(jellyfin_call=None):
         import sys
 
         booklists.start(sys.modules[__name__], _dir)
+    if openbook is not None:
+        import sys
+
+        openbook.start(sys.modules[__name__], booklists)
 
 
 def _read(path, default):
@@ -1533,6 +1541,9 @@ def tile(t, u, now=None):
         "kids": kids_ok(t),
         # Ben 2026-12-14: the For you top shows two lines about the book in place of its cover
         "about": _short_about(m.get("desc") or ""),
+        # Find a book: the plain words this one is under (To listen to, Short, Funny ...)
+        "pages": m.get("pages") or 0,
+        "words": openbook.words_of(t, m) if openbook is not None else [],
     }
 
 
@@ -1564,6 +1575,7 @@ def library(user_id, is_kids):
     return {
         "titles": tiles,
         "asked": asked,
+        "words": openbook.words_here(tiles) if openbook is not None else [],
         "counts": kinds,
         "scanned": _lib["scanned"],
         "folders": {k: [os.path.relpath(p, MEDIA) for p in section_dirs(k)] for k, _ in SECTIONS},
@@ -1656,7 +1668,7 @@ def _home_extra_rows(tiles, user_id, is_kids):
     return [r for r in order if len(r["tiles"]) >= 4]
 
 
-def home(user_id, is_kids):
+def home(user_id, is_kids, open_book=False):
     """The rows on Books For you (Glowfin B1): Keep going (books and audiobooks), New for you, the top lists, then
     Recently added and a few more. Want to read has its own tab now."""
     lib = library(user_id, is_kids)
@@ -1672,6 +1684,10 @@ def home(user_id, is_kids):
         if t["id"] not in {d["id"] for d in deck}:
             deck.append(t)
     out = _one_per_book(deck)
+    # The redesigned page (2026-12-27) asks for its own five rows; Kids and older apps keep the ones below
+    if open_book and openbook is not None:
+        found = openbook.rows(lib["titles"], out, user_id, is_kids)
+        return {"rows": found, "counts": lib["counts"], "empty": not lib["titles"], "requests": lib["requests"], "folders": lib["folders"]}
     newf = _one_per_book(sorted([t for t in tiles.values() if t["new"] or t["newCount"]], key=lambda t: -t["added"]))[:30]
     recent = _one_per_book(sorted(tiles.values(), key=lambda t: -t["added"]))[:30]
     rows = [
@@ -1924,6 +1940,14 @@ def title_page(tid, user_id, is_kids, is_admin):
         same.append(out)
         same = series_order(same)
         out["seriesBooks"] = [{"id": x["id"], "name": x["name"], "seriesIndex": x["seriesIndex"]} for x in same]
+        if openbook is not None:
+            # (only what a cover needs: the page itself is in this list too)
+            this = tile(t, u)
+            this["series"] = out["series"]
+            here = [this if x["id"] == tid else x for x in same]
+            out["seriesOrder"] = openbook.in_order(out["series"], here, is_kids) if t["kind"] in ("book", "audiobook") else []
+    if openbook is not None and out["status"] == "reading":
+        out.update(openbook.with_spot({"id": tid}, u))
     return out
 
 
@@ -1958,6 +1982,12 @@ def series_list(user_id, is_kids):
     for g in groups.values():
         if g["kind"] == "series":
             g["titles"] = series_order(g["titles"])
+            # The whole set in order, with the books to ask for in their places (Your series, 2026-12-27)
+            order = openbook.in_order(g["name"], g["titles"], is_kids) if openbook is not None else g["titles"]
+            g["order"] = order
+            g["started"] = any(x["status"] != "not" for x in g["titles"])
+            g["lastAt"] = max(x["lastAt"] for x in g["titles"])
+            g["read"] = sum(1 for x in g["titles"] if x["status"] == "done")
             # A "series" with only one book here isn't worth a stack (it still shows on the book's page)
             if len(g["titles"]) < 2:
                 continue
@@ -4417,7 +4447,7 @@ def _kids_blocked(path):
     """Ben 2026-11-21: no manga on Kids profiles at all, so a Kids profile can't open manga by its link either"""
     # Security check 2026-11-24: a Kids profile also can't open a grown-up book by its link (the file, the
     # EPUB pages or the cover), only the kids' books it can see in its library
-    m = re.match(r"/api/books/(?:title|next|cover|vol|file|epub|x|place|opened|marks|send)/(\w+)", path)
+    m = re.match(r"/api/books/(?:title|leaf|next|cover|vol|file|epub|x|place|opened|marks|send)/(\w+)", path)
     if not m:
         return False
     key = m.group(1)
@@ -4453,7 +4483,7 @@ def route(method, path, query, token, user_id, is_admin, is_kids, read_json, use
             if answer is not None:
                 return 200, answer
         if method == "GET" and path == "/api/books/home":
-            return 200, home(user_id, is_kids)
+            return 200, home(user_id, is_kids, open_book=q("v") == "2")
         if method == "GET" and path == "/api/books/library":
             return 200, library(user_id, is_kids)
         if method == "GET" and path == "/api/books/series":
@@ -4470,6 +4500,9 @@ def route(method, path, query, token, user_id, is_admin, is_kids, read_json, use
         m = re.fullmatch(r"/api/books/title/(\w+)", path)
         if method == "GET" and m:
             return 200, title_page(m.group(1), user_id, is_kids, is_admin)
+        m = re.fullmatch(r"/api/books/leaf/(\w+)", path)
+        if method == "GET" and m and openbook is not None:
+            return 200, openbook.leaf(m.group(1), user_id)
         m = re.fullmatch(r"/api/books/next/(\w+)", path)
         if method == "GET" and m:
             return 200, what_next(m.group(1), user_id, is_kids)
