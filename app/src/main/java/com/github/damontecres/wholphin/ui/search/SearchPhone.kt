@@ -42,6 +42,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixTipId
 import com.github.damontecres.wholphin.ui.components.BenflixTipLine
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
@@ -166,7 +167,12 @@ private fun TypedWord(
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (typed.isEmpty()) {
-                        Text("What are you looking for?", color = BenflixColors.Muted, style = style.copy(fontSize = 25.sp), maxLines = 1)
+                        Text(
+                            "What are you looking for?",
+                            color = BenflixColors.Muted,
+                            style = style.copy(fontSize = BenflixType.pageTitle),
+                            maxLines = 1,
+                        )
                     }
                     inner()
                 }

@@ -349,7 +349,7 @@ internal fun SeeAllPage(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(start = side, end = side, bottom = 12.dp),
         ) {
-            Text(row.title, color = BenflixColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(row.title, color = BenflixColors.Text, fontSize = BenflixType.titleLong, fontWeight = FontWeight.Medium, maxLines = 1)
             if (words.isNotBlank()) {
                 Text(
                     text = words,

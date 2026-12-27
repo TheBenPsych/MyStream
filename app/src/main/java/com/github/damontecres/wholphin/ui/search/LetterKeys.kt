@@ -35,6 +35,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
@@ -110,7 +111,7 @@ internal fun LetterKeys(
                         state = state,
                         onClick = { onType(query.value + letter.lowercaseChar()) },
                     ) {
-                        Text(text = letter.toString(), fontSize = 18.sp, maxLines = 1)
+                        Text(text = letter.toString(), fontSize = BenflixType.rowName, maxLines = 1)
                     }
                 }
             }
@@ -247,5 +248,5 @@ internal val LETTERS_WIDE = 228.dp
 private val LETTER_KEY = 36.dp
 private val KEY_GAP = 3.dp
 internal val NAME_TALL = 35.dp
-private val KEY_RAISED = Color.White.copy(alpha = .09f)
+private val KEY_RAISED: Color get() = BenflixColors.Text.copy(alpha = .09f)
 private const val LONG_NAME = 24

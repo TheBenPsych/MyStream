@@ -51,6 +51,7 @@ import com.github.damontecres.wholphin.ui.door.coverLight
 import com.github.damontecres.wholphin.ui.door.doorFacts
 import com.github.damontecres.wholphin.ui.door.titleArtUrl
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import kotlinx.coroutines.delay
@@ -265,13 +266,19 @@ private fun BigWord(
     // (a long one gets smaller, so all of it shows)
     val size =
         when {
-            typed.length <= WORD_FITS -> 36.sp
-            typed.length <= WORD_FITS_SMALLER -> 26.sp
+            typed.length <= WORD_FITS -> BenflixType.title
+            typed.length <= WORD_FITS_SMALLER -> BenflixType.titleLong
             else -> 20.sp
         }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.height(WORD_TALL)) {
         if (typed.isEmpty()) {
-            Text("What are you looking for?", color = BenflixColors.Muted, fontSize = 36.sp, fontWeight = FontWeight.Light, maxLines = 1)
+            Text(
+                "What are you looking for?",
+                color = BenflixColors.Muted,
+                fontSize = BenflixType.title,
+                fontWeight = FontWeight.Light,
+                maxLines = 1,
+            )
         } else {
             Text(
                 text = typed,
@@ -408,7 +415,7 @@ private fun BoxScope.LitTitle(
             Text(
                 text = facts,
                 color = BenflixColors.Muted,
-                fontSize = 15.sp,
+                fontSize = BenflixType.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 5.dp),
@@ -419,7 +426,7 @@ private fun BoxScope.LitTitle(
             Text(
                 text = story,
                 color = BenflixColors.Text.copy(alpha = .86f),
-                fontSize = 15.sp,
+                fontSize = BenflixType.body,
                 lineHeight = 21.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -429,7 +436,7 @@ private fun BoxScope.LitTitle(
         Spacer(Modifier.height(8.dp))
         val cantFind by CantFindBlocked.keys.collectAsState()
         statusOf(now, cantFind, hidden)?.let { (words, color) ->
-            Text(words, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(words, color = color, fontSize = BenflixType.body, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
     if (a?.wide != null) {
@@ -509,7 +516,7 @@ internal fun NothingFound(
         Text(
             text = if (shown.failed) "Couldn’t reach Tower" else "Nothing called “${shown.typed}”",
             color = BenflixColors.Text,
-            fontSize = 19.sp,
+            fontSize = BenflixType.rowName,
             fontWeight = FontWeight.Medium,
         )
         Text(
@@ -527,7 +534,7 @@ internal fun AskFailedLine(modifier: Modifier = Modifier) {
         text = "Couldn’t reach Requests just now, so things to ask for aren’t showing.",
         color = BenflixColors.Muted,
         fontSize = BenflixType.small,
-        modifier = modifier.background(Glowfin.Deep, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier = modifier.background(Glowfin.Deep, BenflixShapes.Small).padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }
 
