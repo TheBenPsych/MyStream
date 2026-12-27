@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +35,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -160,18 +158,8 @@ private fun TvRound(ui: PartyUi) {
         TimeSeconds(time, Modifier.offset(SIDE, 17.dp).width(WIDE))
         TimeLine(time, Modifier.offset(SIDE, 54.dp).size(WIDE, 24.dp))
     }
-    if (ui.kind == PartyKind.CLOSEST) {
-        TvNumber(ui, answer)
-    } else {
-        // A quiz question can bring a plot along, on the lines under it
-        val asked = ui.prompt.substringBefore('\n')
-        TvHeading(if (answer) ui.reveal.substringBefore('\n') else asked, SIDE, 88.dp, WIDE)
-        when {
-            ui.kind == PartyKind.DRAW -> TvDrawing(ui, answer)
-            ui.kind == PartyKind.NAME_INTRO -> TvSong(ui, answer)
-            else -> TvQuestion(ui, answer)
-        }
-    }
+    TvHeading(if (answer) ui.reveal.substringBefore('\n') else ui.prompt, SIDE, 88.dp, WIDE)
+    TvDrawing(ui, answer)
     TvPlayers(ui, answer)
 }
 
@@ -196,44 +184,6 @@ private fun TvHeading(
 }
 
 @Composable
-private fun TvQuestion(
-    ui: PartyUi,
-    answer: Boolean,
-) {
-    val plot = ui.prompt.substringAfter('\n', "")
-    val left =
-        when {
-            ui.image != null && !ui.wide -> 192.dp
-            ui.image != null || plot.isNotBlank() -> 512.dp
-            else -> 0.dp
-        }
-    if (ui.image != null) {
-        PartyPicture(ui.image, Modifier.offset(SIDE, TOP).size(left, TALL))
-    } else if (plot.isNotBlank()) {
-        Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.offset(SIDE, TOP).size(left, TALL)) {
-            Words(
-                plot.trim('"'),
-                if (plot.length > 260) 18.sp else 22.sp,
-                color = BenflixColors.Soft,
-                lines = 9,
-                modifier = Modifier.padding(end = 20.dp),
-            )
-        }
-    }
-    val from = if (left > 0.dp) left + 20.dp else 0.dp
-    Choices(ui, answer, SIDE + from, TOP, WIDE - from, tall = 66.dp, gap = 8.dp)
-}
-
-@Composable
-private fun TvSong(
-    ui: PartyUi,
-    answer: Boolean,
-) {
-    SongLines(playing = ui.sound != null && !answer, modifier = Modifier.offset(SIDE, 150.dp).size(WIDE, 160.dp))
-    Choices(ui, answer, SIDE, 332.dp, WIDE, tall = 54.dp, gap = 8.dp, columns = 2)
-}
-
-@Composable
 private fun TvDrawing(
     ui: PartyUi,
     answer: Boolean,
@@ -241,92 +191,6 @@ private fun TvDrawing(
     val artist = ui.players.firstOrNull { it.id == ui.drawer }
     DrawingBoard(ui.lines, artist?.seat ?: 0, Modifier.offset(SIDE, 138.dp).width(420.dp))
     Choices(ui, answer, 486.dp, 138.dp, 426.dp, tall = 46.dp, gap = 7.8.dp)
-}
-
-@Composable
-private fun TvNumber(
-    ui: PartyUi,
-    answer: Boolean,
-) {
-    val from = 280.dp
-    ui.image?.let { PartyPicture(it, Modifier.offset(SIDE, 92.dp).size(208.dp, 312.dp)) }
-    TvHeading(if (answer) ui.reveal.substringBefore('\n') else ui.prompt, from, 88.dp, PAGE_WIDE - SIDE - from)
-    if (!answer) {
-        Words(
-            "Type your number on your phone. The closest one wins the round.",
-            18.sp,
-            color = BenflixColors.Soft,
-            modifier = Modifier.offset(from, 152.dp).width(460.dp),
-        )
-        return
-    }
-    val truth = ui.truth ?: return
-    val people = ui.players.filter { it.id in ui.guesses }
-    val line = remember(ui.guesses, truth) { NumberLine(people.map { ui.guesses.getValue(it.id) }, truth) }
-    val x0 = 312f
-    val wide = 580f
-    val y = 330f
-    val best = people.minOfOrNull { kotlin.math.abs(ui.guesses.getValue(it.id) - truth) }
-    val own = people.map { line.place(ui.guesses.getValue(it.id)) * wide }
-    val faces = NumberLine.spread(own, 48f, wide)
-    val grey = BenflixColors.Line
-    val white = BenflixColors.Text
-    val truthX = line.place(truth) * wide
-    Canvas(Modifier.fillMaxSize()) {
-        fun at(
-            x: Float,
-            down: Float,
-        ) = Offset((x0 + x).dp.toPx(), down.dp.toPx())
-        drawLine(grey, at(-18f, y), at(wide + 18f, y), 3.dp.toPx(), StrokeCap.Round)
-        line.marks.forEach { drawLine(grey, at(line.place(it) * wide, y - 5), at(line.place(it) * wide, y + 5), 2.dp.toPx()) }
-        people.forEachIndexed { i, p ->
-            val light = seatLight(p.seat)
-            if (kotlin.math.abs(ui.guesses.getValue(p.id) - truth) == best) {
-                drawLine(light, at(own[i], y), at(truthX, y), 6.dp.toPx())
-            }
-            drawLine(light, at(faces[i], y - 60), at(own[i], y), 3.dp.toPx())
-        }
-        drawLine(white, at(truthX, y - 8), at(truthX, y + 32), 4.dp.toPx(), StrokeCap.Round)
-    }
-    line.marks.forEach { mark ->
-        val x = line.place(mark) * wide
-        // Not under the answer itself, which is written there much bigger
-        if (kotlin.math.abs(x - truthX) > 56f) {
-            Words(
-                NumberLine.words(mark),
-                14.sp,
-                color = BenflixColors.Muted,
-                align = TextAlign.Center,
-                lines = 1,
-                modifier = Modifier.offset((x0 + x - 35).dp, (y + 12).dp).width(70.dp),
-            )
-        }
-    }
-    people.forEachIndexed { i, p ->
-        val guess = ui.guesses.getValue(p.id)
-        val won = kotlin.math.abs(guess - truth) == best
-        PartyFace(p.picture, p.seat, 42.dp, Modifier.offset((x0 + faces[i] - 21).dp, (y - 100).dp))
-        Words(
-            NumberLine.words(guess),
-            15.sp,
-            weight = if (won) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (won) BenflixColors.Text else BenflixColors.Muted,
-            align = TextAlign.Center,
-            lines = 1,
-            modifier = Modifier.offset((x0 + faces[i] - 24).dp, (y - 124).dp).width(48.dp),
-        )
-    }
-    // Right under its mark, but never over the poster or off the screen
-    val half = ui.truthWords.length * 8.2f
-    val middle = (x0 + truthX).coerceIn(266f + half, 940f - half)
-    Words(
-        ui.truthWords,
-        28.sp,
-        weight = FontWeight.SemiBold,
-        align = TextAlign.Center,
-        lines = 1,
-        modifier = Modifier.offset((middle - 120).dp, (y + 36).dp).width(240.dp),
-    )
 }
 
 // ---------- pieces of a round ----------
@@ -478,11 +342,9 @@ internal fun playerNote(
     when {
         p.away -> "Left"
         answer -> if (got > 0) "+%,d".format(got) else "No points"
-        p.id == ui.drawer && ui.phase == PartyPhase.DRAWING -> "Drawing"
+        p.id == ui.drawer -> "Drawing"
         p.id in ui.answered -> "Answered"
-        ui.phase == PartyPhase.DRAWING -> "Guessing"
-        ui.kind == PartyKind.NAME_INTRO -> "Listening"
-        else -> "Thinking"
+        else -> "Guessing"
     }
 
 @Composable
@@ -689,9 +551,6 @@ private val PAGE_TALL = 540.dp
 private val SIDE = 48.dp
 private val WIDE = 864.dp
 
-/** Where the picture and the answers start, and how tall they are */
-private val TOP = 142.dp
-private val TALL = 288.dp
 internal const val LINE = 1.32f
 internal const val MOST_PLAYERS = 8
 private const val RUN_MS = 700

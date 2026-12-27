@@ -842,13 +842,12 @@
   }));
   B.mangaTab = async (nav) => {
     if (B.me.kids) return B.go("#/home");
-    const rows = $("#rows"), input = $("#rq"), admin = B.me.admin;
-    input.placeholder = "Search any manga";
+    const rows = $("#rows"), admin = B.me.admin;
     // Glowfin new look (Ben approved 2026-11-22): Manga lands straight on a row, like Anime. Rows from Tower
     // (Trending on AniList, Trending on MyAnimeList, ...), Genres pills with the picked genre's row under them, and
     // Your manga asks. The top describes the manga you point at.
-    rows.innerHTML = `<div id="mfound"></div><div id="msplit">${B.spinner("rows")}</div>`;
-    let d = null, req = null, genre = null, genreItems = null, t, described = false;
+    rows.innerHTML = `<div id="msplit">${B.spinner("rows")}</div>`;
+    let d = null, req = null, genre = null, genreItems = null, described = false;
     const reqLine = (r, answer) => ({
       title: r.name, sub: [admin ? r.who : "", "manga"].filter(Boolean).join(" · "), cover: r.cover, pill: mangaPill(r), who: answer && admin ? r.who || "" : "",
       acts: answer ? `<button class="btn small white" data-myes="${esc(r.id)}">Yes</button><button class="btn small" data-mno="${esc(r.id)}">No</button>`
@@ -871,15 +870,20 @@
       const r = req && typeof req === "object" ? req : { mine: [], waiting: [], others: [] };
       const dRows = Array.isArray(d.rows) ? d.rows.filter((x) => x && Array.isArray(x.items)) : [], dGenres = Array.isArray(d.genres) ? d.genres : [];
       box.innerHTML = B.askWides(ownAsks(r, "Manga")) + (dRows.length ? "" : `<div class="wrap note">The manga lists aren't ready yet. Try again in a minute.</div>`)
-        + dRows.map((x) => B.row(x.name, x.items.map(card))).join("")
-        + `<section class="rowx"><h3>Genres</h3><div class="row" style="padding:0 var(--gutter);gap:8px;flex-wrap:wrap">${dGenres.map((x) => `<button class="chip ${x === genre ? "on" : ""}" data-mgenre="${esc(x)}">${esc(x)}</button>`).join("")}</div></section>`
-        + (genre ? (genreItems ? B.row(genre, genreItems.map(card)) || `<div class="wrap empty">Nothing in ${esc(genre)} right now.</div>` : B.spinner()) : "")
+        + (genre ? (genreItems ? wall(genre, genreItems) : B.spinner("rows")) : dRows.map((x) => B.row(x.name, x.items.map(card))).join(""))
         + `<section class="rowx"><h3>Your manga asks</h3><div class="row" style="padding:0 var(--gutter);gap:8px"><button class="chip" data-mlist="yours">Asked for (${mineOf(r).length})</button>${admin ? `<button class="chip" data-mlist="waiting">Waiting for you (${(r.waiting || []).length})</button>` : ""}</div></section>`;
+      B.browseWords([{ label: "Everything", on: !genre, pick: () => { genre = null; draw(); } }].concat(dGenres.map((x) => ({ label: x, on: x === genre, pick: () => pickGenre(x) }))));
       if (!described && dRows[0] && dRows[0].items[0]) {
         described = true;
         const own = ownAsks(r, "Manga")[0];
         B.wireDescribe((own && B.items[own.id]) || dRows[0].items[0], { describe: (c) => (c && c._ask ? B.askSay(c) : describe(c)), art: (c) => (c && (c.banner || c.cover)) || "" });
       }
+    };
+    const wall = (name, items) => `<section class="rowx"><h3>${esc(name)}</h3>${items.length ? `<div class="grid rqwall">${items.map(card).join("")}</div>` : `<div class="wrap empty">Nothing in ${esc(name)} right now.</div>`}</section>`;
+    const pickGenre = async (g) => {
+      genre = g; genreItems = null; draw();
+      const r = await api("GET", "manga/genre?g=" + enc(g)).catch(() => ({ items: [] }));
+      if (B.alive(nav) && genre === g) { genreItems = r.items || []; draw(); }
     };
     const openList = (which) => {
       const r = req && typeof req === "object" ? req : { mine: [], waiting: [], others: [] }, w = which === "waiting", items = w ? r.waiting || [] : mineOf(r);
@@ -889,28 +893,11 @@
     };
     const lists = async () => {
       try { req = await api("GET", "manga/requests"); } catch (e) { if (!req) B.toast(B.say(e)); }
-      if (B.alive(nav) && !input.value.trim()) draw();
+      if (B.alive(nav)) draw();
     };
-    const search = async (text) => {
-      const box = $("#mfound"), on = text.trim().length >= 2;
-      $("#msplit").style.display = on ? "none" : "";
-      if (!on) { box.innerHTML = ""; return draw(); }
-      box.innerHTML = B.spinner();
-      const res = await api("GET", "manga/search?q=" + enc(text.trim())).catch((e) => ({ items: [], error: B.say(e) }));
-      if (!B.alive(nav) || input.value.trim() !== text.trim()) return;
-      box.innerHTML = res.items.length ? B.row("Manga", res.items.map(mangaCard)) : `<div class="wrap empty">${esc(res.error || "Nothing found. Try the Japanese name, or fewer words.")}</div>`;
-    };
-    input.oninput = () => { clearTimeout(t); t = setTimeout(() => search(input.value), 450); };
     rows.onclick = async (e, panel, which) => {
       const l = e.target.closest("[data-mlist]");
       if (l) return openList(l.dataset.mlist);
-      const g = e.target.closest("[data-mgenre]");
-      if (g) {
-        genre = g.dataset.mgenre; genreItems = null; draw();
-        const r = await api("GET", "manga/genre?g=" + enc(g.dataset.mgenre)).catch(() => ({ items: [] }));
-        if (B.alive(nav) && genre === g.dataset.mgenre) { genreItems = r.items; draw(); }
-        return;
-      }
       const b = e.target.closest("button");
       if (!b || !(b.dataset.myes || b.dataset.mno || b.dataset.mretry || b.dataset.mforget)) return;
       await B.busy(b, async () => {
@@ -927,7 +914,6 @@
       const top = $("#doorTop"); if (top) top.hidden = true; // (its loading shapes used to stay for good)
       $("#msplit").innerHTML = B.loadFail(e, "The manga lists didn't load");
     });
-    if (input.value.trim()) search(input.value);
     await lists();
   };
   // A manga's page in Requests: cover, the story, scores, Ask for it (or where it's at), and More like this
@@ -963,11 +949,9 @@
 
   B.booksTab = async (nav) => {
     const rows = $("#rows");
-    const input = $("#rq");
     const admin = B.me.admin;
-    input.placeholder = "Search any book or author";
-    rows.innerHTML = `<div id="bfound"></div><div id="bsplit">${B.spinner("rows")}</div>`;
-    let d = null, req = null, picked = null, described = null, results = { books: [] }, t;
+    rows.innerHTML = `<div id="bsplit">${B.spinner("rows")}</div>`;
+    let d = null, req = null, picked = null, described = null;
     const bookLists = () => {
       if (!d) return [];
       const nyt = (d.rows || []).find((r) => (r.items || []).length && /Fiction/.test(r.title) && !/Nonfiction/.test(r.title));
@@ -978,8 +962,7 @@
       if (d.hero) out.push({ id: "botw", title: "Book of the week", items: nyt ? nyt.items : d.top10 || [], ranked: true });
       if ((d.top10 || []).length) out.push({ id: "top10", title: "Top 10", items: d.top10, ranked: true });
       (d.rows || []).forEach((r) => {
-        if ((r.genres || []).length) out.push({ id: "genres", title: "Genres", genres: r.genres });
-        else if ((r.items || []).length && r.key !== "series") out.push({ id: r.key, title: r.title, items: r.items, ranked: r.ranked });
+        if ((r.items || []).length && r.key !== "series") out.push({ id: r.key, title: r.title, items: r.items, ranked: r.ranked });
       });
       return out;
     };
@@ -1020,10 +1003,11 @@
       if (!ls.length) { box.innerHTML = `<div class="wrap">${notes}<p class="sub">Tower is gathering the book lists. Try again in a few minutes.</p></div>`; return; }
       const asks = [`<button class="chip" data-rqpick="yours">Asked for <b>${mine.length}</b></button>`].concat(admin ? [`<button class="chip" data-rqpick="waiting">Waiting for you <b>${(r.waiting || []).length}</b></button>`] : []);
       box.innerHTML = (notes ? `<div class="wrap">${notes}</div>` : "") + B.askWides(ownAsks(r)) + ls.map((l) => {
-        if (l.genres) return B.rqPillsRow("Genres", l.genres.map((g) => `<a class="chip" href="#/bookgenre/${enc(g.slug)}?name=${enc(g.name)}">${esc(g.name)}</a>`).concat([`<a class="chip" href="#/bookgenre/all">All genres</a>`]));
         const items = (l.items || []).filter((c) => !c.have);
         return B.row(l.title, items.map((c, i) => card(c, i, l.ranked)));
       }).join("") + B.rqPillsRow("Your book asks", asks);
+      const genres = (d.rows || []).flatMap((x) => x.genres || []);
+      if (genres.length) B.browseWords([{ label: "Everything", on: true }].concat(genres.map((g) => ({ label: g.name, href: `#/bookgenre/${enc(g.slug)}?name=${enc(g.name)}` })), [{ label: "More choices", href: "#/bookgenre/all" }]));
       if (!described) {
         described = B.wireRqCoverTop(describe, (c) => (c.cover ? outPic(c.cover) : ""));
         const first = $("#bsplit [data-id]");
@@ -1032,54 +1016,18 @@
     };
     const lists = async () => {
       try { req = await api("GET", "requests"); } catch (e) { if (!req) B.toast(B.say(e)); }
-      if (B.alive(nav) && !input.value.trim()) draw();
+      if (B.alive(nav)) draw();
     };
     const shelves = async () => {
       try { d = await api("GET", "discover"); } catch (e) { if (B.alive(nav)) $("#bsplit").innerHTML = B.loadFail(e, "The book lists didn't load"); return; }
       if (B.alive(nav)) draw();
     };
-    const found = (f) => `<div class="item"><span class="bk-mini" style="${f.cover ? `background-image:url('${esc(f.cover)}')` : ""}"></span><div class="grow"><div class="t">${esc(f.name)}</div><div class="s">${esc([f.author, f.year, f.score ? "Open Library " + (+f.score).toFixed(1) : ""].filter(Boolean).join(" · "))}</div></div>
-      <div class="acts">${f.have ? `<a class="btn small" href="#/book/${enc(f.have)}">Ready to read</a>` : f.asked ? B.rqPillHtml(B.bookPill({ state: "", words: f.asked })) : `<button class="btn small white" data-askfor="${esc(f.key)}">Ask for it</button>`}</div></div>`;
-    const search = async (text) => {
-      const box = $("#bfound");
-      const on = text.trim().length >= 2;
-      $("#bsplit").style.display = on ? "none" : "";
-      if (!on) { box.innerHTML = ""; return draw(); }
-      box.innerHTML = B.spinner();
-      results = await api("GET", "search?q=" + enc(text.trim())).catch((e) => ({ books: [], error: B.say(e) }));
-      if (!B.alive(nav) || input.value.trim() !== text.trim()) return;
-      box.innerHTML = (results.books.length ? `<section class="rowx"><h3>Books</h3><div class="wrap" style="padding-bottom:0"><div class="list">${results.books.map((f) => found(f)).join("")}</div></div></section>` : "") ||
-        `<div class="wrap empty">${esc(results.error || "Nothing found. Try the author's name, or fewer words.")}</div>`;
-    };
-    // The one Ask for it panel: Ebook and audiobook (first), Ebook, or Audiobook. Asking adds it to Want to read too.
-    const askPanel = (f) => {
-      const p = B.side(`<h3>${esc(f.name)}</h3><p class="dim">${esc(f.author || "")}</p><h4 style="margin:14px 0 8px">Ask for ${esc(f.name)}</h4>
-        <p class="dim">Also adds it to My List${admin ? "" : ". Ben says yes first"}.</p>
-        <button class="opt" data-types="ebook,audiobook">Ebook and audiobook</button><button class="opt" data-types="ebook">Ebook</button><button class="opt" data-types="audiobook">Audiobook</button>`);
-      p.addEventListener("click", (ev) => {
-        const o = ev.target.closest("[data-types]");
-        if (!o) return;
-        B.busy(o, async () => {
-          const r = await api("POST", "request", { key: f.key, name: f.name, author: f.author, year: f.year, cover: f.cover, types: o.dataset.types ? o.dataset.types.split(",") : [] });
-          B.closeAll();
-          search(input.value);
-          lists();
-          return r.words || "Asked for it.";
-        });
-      });
-    };
-    input.oninput = () => { clearTimeout(t); t = setTimeout(() => search(input.value), 450); };
     rows.onclick = async (e) => {
       const pick = e.target.closest("#bsplit [data-rqpick]");
       if (pick) { picked = pick.dataset.rqpick || null; return draw(); }
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.bq != null) return BQ.quick(b, () => shelves());
-      if (b.dataset.askfor != null) {
-        const f = results.books.find((x) => x.key === b.dataset.askfor);
-        if (f) askPanel(f);
-        return;
-      }
       await B.busy(b, async () => {
         if (b.dataset.yes) await api("POST", "answer", { id: b.dataset.yes, yes: true });
         if (b.dataset.no) await api("POST", "answer", { id: b.dataset.no, yes: false });
@@ -1089,9 +1037,8 @@
       });
     };
     shelves();
-    if (input.value.trim()) search(input.value);
     await lists();
-    B.every(10000, () => { if (!input.value.trim()) lists().catch(() => {}); });
+    B.every(10000, () => { lists().catch(() => {}); });
   };
 
   // ---------- Requests > Books: the rows, genre pages and a book's details page ----------
@@ -1106,6 +1053,8 @@
     return `<a class="poster bk" href="${aboutHref(c)}"><div class="im">${c.cover ? `<img class="art" src="${esc(outPic(c.cover))}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)"><span class="nt">${esc(c.name)}</span></div>`}${tag}${ears}</div>
       <div class="cap"><span class="nm">${esc(c.name)}</span><small${c.asked ? ` style="color:${LIME};font-weight:700"` : ""}>${esc(under)}</small></div></a>`;
   };
+  B.bookCard = (c) => { BQ.cards[c.key] = c; return BQ.card(c, false); };
+  B.bookPicture = outPic;
   const genreTile = (g) => `<a class="bq-genre" href="#/bookgenre/${enc(g.slug)}?name=${enc(g.name)}" style="background:${esc(g.color)}">${esc(g.name)}</a>`;
   BQ.page = (d, inGenre) => {
     const admin = B.me.admin;

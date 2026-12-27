@@ -104,6 +104,8 @@ data class MusicBecause(
     val songs: List<MusicSong>,
     /** The song in your music this list starts from (blank from an older Tower: then it's the artist) */
     val song: String = "",
+    /** This person plays or liked this artist (not just: it is in Music) */
+    val played: Boolean = false,
 )
 
 data class MusicTrending(
@@ -281,6 +283,7 @@ class BenflixMusic
                             artist = b.optString("artist"),
                             songs = b.optJSONArray("songs").objects().map(::song),
                             song = b.optString("song"),
+                            played = b.optBoolean("played"),
                         )
                     },
                 trending =

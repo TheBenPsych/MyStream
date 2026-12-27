@@ -1,0 +1,606 @@
+"""Glowfin Requests, the For you page (Ben 2026-12-26, "Build For you and Browse").
+
+How it works, in plain words:
+- Movies and shows for you: Tower looks at what this person watched lately (finished shows, films watched again,
+  hearts, directors and actors they keep coming back to) and asks Seerr what goes with it. Every pick carries the
+  sentence that says why, such as "Because you finished The Bear in three nights".
+- Finish what you started: film series with some here and some missing, new seasons of shows they watch, and the
+  Famous lists that are a good part done.
+- Nothing that is already on Glowfin or already asked for, nothing explicit, and nothing they said "Not for me" to.
+- Someone new (fewer than three things watched) gets popular titles, and the page says so.
+- Worked out once a day for each person and kept on disk, so the page opens at once. Not on Kids.
+
+GET  /api/requests/foryou     {"at", "new", "building", "picks": [...], "sets": [...]}
+POST /api/requests/foryou/no  {"key": "movie:603" or a set's key, "title": "..."}  ("undo": true brings it back;
+                              "asked": true instead says everything missing from that set was just asked for)
+
+Saved beside the skip times (/skips/foryou). Only uses the Python standard library.
+"""
+
+import json
+import os
+import random
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+
+DAY = 86400
+KEEP = 20 * 3600  # a person's page is worked out again after this long
+DETAILS_KEEP = 30 * DAY  # a film's people and series
+SEASONS_KEEP = 2 * DAY  # a show's seasons (new ones come out)
+PICKS = 24
+SETS = 16
+PER_SEED = 3
+FAMOUS_SHARE = 0.35  # a Famous list shows once this much of it is here
+ASKED = (2, 3, 4, 5)  # Seerr: waiting, coming, partly here, here
+NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+_jf = None  # helper's jellyfin_call(method, path, token=None, body=None, device_id=None) -> (status, bytes, type)
+_admin = None  # () -> (token, user id)
+_seerr_link = None  # (token) -> (urls, key) or None
+_seerr = None  # (link, method, path) -> json
+_have = None  # (token, user id) -> the helper's /api/have answer
+_famous = None  # benflix_famous, or None
+_people = None  # (token) -> [{"id", "name"}], grown-up profiles
+_dir = None
+_lock = threading.RLock()
+_pages = {}  # user id -> {"at", "new", "picks", "sets"}
+_nos = {}  # user id -> {key: {"title", "at"}}
+_details = {}  # "movie:603" / "tv:1396" / "collection:87359" / "person:525" -> {"at", "v"}
+_busy = set()  # user ids being worked out now
+
+
+def log(text):
+    print("foryou: " + text, flush=True)
+
+
+# ---------------------------------------------------------------- saving
+
+
+def _pick_dir():
+    for d in (os.environ.get("FORYOU_DIR"), "/skips/foryou", "/tracks/benflix-foryou", "/tmp/benflix-foryou"):
+        if not d:
+            continue
+        try:
+            os.makedirs(d, exist_ok=True)
+            test = os.path.join(d, ".write-test")
+            with open(test, "w") as f:
+                f.write("ok")
+            os.remove(test)
+            return d
+        except OSError:
+            continue
+    return None
+
+
+def _read(name):
+    try:
+        with open(os.path.join(_dir or "", name)) as f:
+            got = json.load(f)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(name, data):
+    if not _dir:
+        return
+    path = os.path.join(_dir, name)
+    try:
+        with _lock:
+            text = json.dumps(data)
+            with open(path + ".tmp", "w") as f:
+                f.write(text)
+            os.replace(path + ".tmp", path)
+    except OSError as e:
+        log(f"couldn't save {name}: {e}")
+
+
+# ---------------------------------------------------------------- asking Jellyfin and Seerr
+
+
+def _items(token, user, **ask):
+    q = dict({"Recursive": "true", "EnableImages": "false", "EnableTotalRecordCount": "false"}, **ask)
+    status, data, _ = _jf("GET", f"/Users/{user}/Items?" + urllib.parse.urlencode(q), token=token, device_id="benflix-helper")
+    if status != 200:
+        raise OSError(f"Jellyfin answered {status}")
+    return json.loads(data or b"{}").get("Items") or []
+
+
+def _kept(key, max_age, fetch):
+    """One saved answer from Seerr, or a fresh one. None when Seerr doesn't know it or can't be reached."""
+    with _lock:
+        hit = _details.get(key)
+    if hit and time.time() - hit["at"] < max_age:
+        return hit["v"]
+    try:
+        value = fetch()
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            return hit["v"] if hit else None
+        value = None
+    except (urllib.error.URLError, OSError, ValueError):
+        return hit["v"] if hit else None
+    with _lock:
+        _details[key] = {"at": time.time(), "v": value}
+    return value
+
+
+def _film(link, tmdb):
+    """Who made a film, who leads it and the series it belongs to"""
+
+    def fetch():
+        d = _seerr(link, "GET", f"/movie/{tmdb}") or {}
+        credits = d.get("credits") or {}
+        return {
+            "directors": [[p["id"], p.get("name")] for p in credits.get("crew") or [] if p.get("job") == "Director" and p.get("id")][:2],
+            "actors": [[p["id"], p.get("name")] for p in (credits.get("cast") or [])[:3] if p.get("id")],
+            "collection": (d.get("collection") or {}).get("id"),
+        }
+
+    return _kept(f"movie:{tmdb}", DETAILS_KEEP, fetch)
+
+
+def _show(link, tmdb):
+    """A show's seasons that are out, as Seerr knows them"""
+
+    def fetch():
+        d = _seerr(link, "GET", f"/tv/{tmdb}") or {}
+        asked = {}
+        for s in (d.get("mediaInfo") or {}).get("seasons") or []:
+            asked[s.get("seasonNumber")] = s.get("status")
+        for r in (d.get("mediaInfo") or {}).get("requests") or []:
+            if r.get("status") != 3:  # 3 = said no
+                for s in r.get("seasons") or []:
+                    asked.setdefault(s.get("seasonNumber"), 2)
+        return {
+            "title": d.get("name"),
+            "overview": d.get("overview"),
+            "posterPath": d.get("posterPath"),
+            "backdropPath": d.get("backdropPath"),
+            "seasons": [
+                {"n": s["seasonNumber"], "date": s.get("airDate") or "", "episodes": s.get("episodeCount") or 0, "posterPath": s.get("posterPath"), "asked": asked.get(s["seasonNumber"]) in ASKED}
+                for s in d.get("seasons") or []
+                if s.get("seasonNumber")
+            ],
+        }
+
+    return _kept(f"tv:{tmdb}", SEASONS_KEEP, fetch)
+
+
+def _collection(link, cid):
+    def fetch():
+        d = _seerr(link, "GET", f"/collection/{cid}") or {}
+        return {"name": d.get("name") or "", "parts": [_card(p, "movie") for p in d.get("parts") or [] if p.get("id") and not p.get("adult")]}
+
+    return _kept(f"collection:{cid}", SEASONS_KEEP, fetch)
+
+
+def _card(r, kind=None):
+    """One title in the shape Seerr's own lists use, so the app and the browser read it like any other"""
+    kind = kind or r.get("mediaType")
+    out = {
+        "id": r.get("id"),
+        "mediaType": kind,
+        "overview": (r.get("overview") or "")[:400],
+        "posterPath": r.get("posterPath"),
+        "backdropPath": r.get("backdropPath"),
+        "voteAverage": r.get("voteAverage"),
+        "genreIds": r.get("genreIds") or [],
+        "originalLanguage": r.get("originalLanguage"),
+        "mediaInfo": {"status": (r.get("mediaInfo") or {}).get("status") or 1},
+    }
+    if kind == "movie":
+        out.update(title=r.get("title") or r.get("name"), releaseDate=r.get("releaseDate") or "")
+    else:
+        out.update(name=r.get("name") or r.get("title"), firstAirDate=r.get("firstAirDate") or "")
+    return out
+
+
+def _date(card):
+    return card.get("releaseDate") or card.get("firstAirDate") or ""
+
+
+def _key(card):
+    return f"{card['mediaType']}:{card['id']}"
+
+
+def _tmdb(item):
+    ids = {str(k).lower(): str(v) for k, v in (item.get("ProviderIds") or {}).items()}
+    return int(ids["tmdb"]) if ids.get("tmdb", "").isdigit() else None
+
+
+def _today():
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+# ---------------------------------------------------------------- what this person watches
+
+
+def _night(stamp):
+    """The evening something was watched: up to 9 in the morning in Tower's (UTC) clock still counts as the night before"""
+    try:
+        return (datetime.strptime(str(stamp)[:19], "%Y-%m-%dT%H:%M:%S") - timedelta(hours=9)).strftime("%Y-%m-%d")
+    except ValueError:
+        return ""
+
+
+def _count(n):
+    return NUMBERS[n] if 0 <= n < len(NUMBERS) else str(n)
+
+
+def _taste(token, user):
+    """(films watched, shows watched), newest first, each with the words that say what they did with it"""
+    films, shows = [], []
+    for it in _items(token, user, IncludeItemTypes="Movie", Filters="IsPlayed", SortBy="DatePlayed", SortOrder="Descending", Limit=60, Fields="ProviderIds"):
+        tmdb, data = _tmdb(it), it.get("UserData") or {}
+        if not tmdb:
+            continue
+        name, times = it.get("Name"), int(data.get("PlayCount") or 0)
+        if times >= 3:
+            why = f"Because you've watched {name} {_count(times)} times"
+        elif data.get("IsFavorite"):
+            why = f"Because {name} is one of your favorites"
+        else:
+            why = f"Because you watched {name}"
+        films.append({"id": tmdb, "kind": "movie", "name": name, "at": data.get("LastPlayedDate") or "", "why": why, "strong": times >= 3 or bool(data.get("IsFavorite"))})
+
+    seen = {}
+    for e in _items(token, user, IncludeItemTypes="Episode", Filters="IsPlayed", SortBy="DatePlayed", SortOrder="Descending", Limit=800):
+        data = e.get("UserData") or {}
+        s = seen.setdefault(e.get("SeriesId"), {"nights": set(), "episodes": 0, "at": data.get("LastPlayedDate") or ""})
+        s["episodes"] += 1
+        s["nights"].add(_night(data.get("LastPlayedDate")))
+    for it in _items(token, user, IncludeItemTypes="Series", Fields="ProviderIds,RecursiveItemCount"):
+        s, tmdb, data = seen.get(it.get("Id")), _tmdb(it), it.get("UserData") or {}
+        if not s or not tmdb:
+            continue
+        name, nights = it.get("Name"), len(s["nights"] - {""})
+        done = bool(data.get("Played"))
+        if done and s["episodes"] >= 4 and 1 <= nights <= 7:
+            why = f"Because you finished {name} in {_count(nights)} night{'' if nights == 1 else 's'}"
+        elif done:
+            why = f"Because you finished {name}"
+        elif data.get("IsFavorite"):
+            why = f"Because {name} is one of your favorites"
+        elif s["episodes"] >= 4:
+            why = f"Because you're watching {name}"
+        else:
+            why = f"Because you started {name}"
+        shows.append({"id": tmdb, "kind": "tv", "name": name, "at": s["at"], "why": why, "strong": (done and nights <= 7) or bool(data.get("IsFavorite")),
+                      "jellyfin": it.get("Id"), "here": int(it.get("RecursiveItemCount") or 0), "started": s["episodes"] < 4 and not done})
+    shows.sort(key=lambda s: s["at"], reverse=True)
+    return films, shows
+
+
+# ---------------------------------------------------------------- Movies and shows for you
+
+
+def _good(card, have, nos, used):
+    if not card.get("id") or card.get("mediaType") not in ("movie", "tv") or not card.get("posterPath"):
+        return False
+    k = _key(card)
+    return k not in used and k not in have and k not in nos and card["mediaInfo"]["status"] not in ASKED and "" < _date(card) <= _today()
+
+
+def _picks(link, films, shows, have, nos, dice):
+    # What they did last counts most, but a favorite or a show finished in a few nights says more than one evening
+    recent = [x for x in films[:14] + shows[:14] if not x.get("started")]
+    recent.sort(key=lambda s: (s["strong"], s["at"]), reverse=True)
+    seeds = recent[:14]
+
+    def ask(seed):
+        try:
+            got = _seerr(link, "GET", f"/{seed['kind']}/{seed['id']}/recommendations?page=1") or {}
+        except (urllib.error.URLError, OSError, ValueError):
+            return []
+        return [r for r in got.get("results") or [] if not r.get("adult") and (r.get("voteCount") or 0) >= 100 and (r.get("voteAverage") or 0) >= 6.0]
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        answers = list(pool.map(ask, seeds))
+        details = list(pool.map(lambda f: _film(link, f["id"]), films[:40]))
+    groups = [(s["why"], [_card(r, r.get("mediaType") or s["kind"]) for r in a]) for s, a in zip(seeds, answers)]
+
+    # People they keep coming back to
+    for what, least, most, words in (("directors", 2, 3, "by"), ("actors", 4, 2, "with")):
+        counts = {}
+        for d in details:
+            for pid, name in (d or {}).get(what) or []:
+                counts.setdefault(pid, [0, name])[0] += 1
+        for pid, (n, name) in sorted(((p, c) for p, c in counts.items() if c[0] >= least), key=lambda x: -x[1][0])[:most]:
+            groups.append((f"You've watched {_count(n)} films {words} {name}", _by_person(link, pid, what)))
+
+    # A few from each, dealt round like cards, so one film never fills the row. The deal changes every day.
+    used, dealt = set(), []
+    for why, cards in groups:
+        good = [c for c in cards if _good(c, have, nos, set())][:10]
+        dice.shuffle(good)
+        dealt.append((why, good))
+    first, rest = dealt[:4], dealt[4:]
+    dice.shuffle(rest)
+    out = []
+    for _turn in range(PER_SEED):
+        for why, good in first + rest:
+            while good:
+                c = good.pop()
+                if _key(c) not in used:
+                    used.add(_key(c))
+                    out.append(dict(c, reason=why))
+                    break
+    return out[:PICKS]
+
+
+def _by_person(link, pid, what):
+    def fetch():
+        got = _seerr(link, "GET", f"/person/{pid}/combined_credits") or {}
+        rows = [r for r in got.get("crew") or [] if r.get("job") == "Director"] if what == "directors" else got.get("cast") or []
+        rows = [r for r in rows if r.get("mediaType") == "movie" and not r.get("adult") and (r.get("voteCount") or 0) >= 300 and (r.get("voteAverage") or 0) >= 6.0]
+        rows.sort(key=lambda r: r.get("voteCount") or 0, reverse=True)
+        return [_card(r) for r in rows[:20]]
+
+    return _kept(f"person:{what}:{pid}", 7 * DAY, fetch) or []
+
+
+def _popular(link, have, nos):
+    """For someone who has hardly watched anything yet"""
+    lists = []
+    for path, kind in (("/discover/movies?page=1", "movie"), ("/discover/tv?page=1", "tv")):
+        try:
+            got = _seerr(link, "GET", path) or {}
+        except (urllib.error.URLError, OSError, ValueError):
+            got = {}
+        cards = [_card(r, kind) for r in got.get("results") or [] if not r.get("adult")]
+        lists.append([dict(c, reason="A lot of people are watching this right now") for c in cards if _good(c, have, nos, set())][:10])
+    return [c for pair in zip(*lists) for c in pair] if all(lists) else lists[0] + lists[1]
+
+
+# ---------------------------------------------------------------- Finish what you started
+
+
+def _set_name(name):
+    return re.sub(r"\s*[-–:]?\s*(Film )?(Collection|Saga|Trilogy|Series|Anthology)$", "", name).strip() or name
+
+
+def _film_sets(link, films, have, nos):
+    out, seen = [], set()
+    for f in films[:40]:
+        cid = (_film(link, f["id"]) or {}).get("collection")
+        if not cid or cid in seen:
+            continue
+        seen.add(cid)
+        col = _collection(link, cid)
+        if not col or f"films:{cid}" in nos:
+            continue
+        parts = [_part(p, have) for p in sorted(col["parts"], key=lambda p: _date(p) or "9999") if "" < _date(p) <= _today()]
+        if len(parts) >= 2:
+            name = _set_name(col["name"])
+            out.append({"key": f"films:{cid}", "kind": "films", "title": f"{name} films", "name": re.sub(r"^The ", "", name), "at": f["at"], "parts": parts})
+    return out
+
+
+def _part(card, have):
+    p = {k: card.get(k) for k in ("id", "mediaType", "posterPath", "backdropPath", "overview")}
+    p.update(title=card.get("title") or card.get("name"), year=_date(card)[:4], jellyfinId=have.get(_key(card)))
+    p["have"] = bool(p["jellyfinId"]) or card["mediaInfo"]["status"] == 5
+    p["asked"] = not p["have"] and card["mediaInfo"]["status"] in (2, 3, 4)
+    return p
+
+
+def _season_sets(token, user, link, shows, nos):
+    out = []
+    for s in shows[:30]:
+        if s["started"] or f"seasons:{s['id']}" in nos:
+            continue
+        info = _show(link, s["id"])
+        aired = [x for x in (info or {}).get("seasons") or [] if "" < x["date"] <= _today() and x["episodes"]]
+        # As many episodes here as are out: nothing is missing, however the seasons are numbered (long anime)
+        if len(aired) < 2 or s["here"] >= sum(x["episodes"] for x in aired):
+            continue
+        here = {x.get("IndexNumber") for x in _items(token, user, ParentId=s["jellyfin"], IncludeItemTypes="Season", IsMissing="false")}
+        parts = [
+            {"id": s["id"], "mediaType": "tv", "season": x["n"], "title": f"Season {x['n']}", "year": x["date"][:4], "posterPath": x["posterPath"] or info["posterPath"],
+             "backdropPath": info["backdropPath"], "overview": (info["overview"] or "")[:400], "have": x["n"] in here, "asked": x["asked"] and x["n"] not in here,
+             "jellyfinId": s["jellyfin"] if x["n"] in here else None}
+            for x in aired
+        ]
+        if any(p["have"] for p in parts):
+            out.append({"key": f"seasons:{s['id']}", "kind": "seasons", "title": s["name"], "name": s["name"], "at": s["at"], "parts": parts})
+    return out
+
+
+def _famous_sets(nos):
+    out = []
+    if _famous is None:
+        return out
+    for which in ("movies", "shows"):
+        for row in _famous.page(which).get("rows") or []:
+            if f"famous:{row['key']}" in nos or not row["have"] < row["total"] or row["have"] / row["total"] < FAMOUS_SHARE:
+                continue
+            parts = [
+                {"id": i["id"], "mediaType": i["mediaType"], "title": i["title"], "year": i.get("year") or "", "posterPath": i.get("posterPath"), "backdropPath": None,
+                 "overview": "", "have": bool(i.get("jellyfinId")), "asked": False, "jellyfinId": i.get("jellyfinId")}
+                for i in row["items"]
+            ]
+            here, missing = [p for p in parts if p["have"]], [p for p in parts if not p["have"]]
+            out.append({"key": f"famous:{row['key']}", "kind": "famous", "title": row["title"], "name": row["title"], "at": "", "have": row["have"], "total": row["total"],
+                        "parts": missing[:40] + here[:20]})
+    return out
+
+
+def _finish(s):
+    """Counts and the sentence for one set, or None when nothing is left to ask for"""
+    parts = s["parts"]
+    missing = [p for p in parts if not p["have"] and not p["asked"]]
+    if not missing or not any(p["have"] for p in parts):
+        return None
+    if s["kind"] != "famous":
+        s["have"], s["total"] = sum(1 for p in parts if p["have"]), len(parts)
+    left, name = s["total"] - s["have"], s["name"]
+    if s["kind"] == "seasons":
+        if len(missing) == 1:
+            n = missing[0]["season"]
+            newest = n == max(p["season"] for p in parts)
+            s["reason"] = f"Season {n} of {name} is out" if newest else f"Season {n} of {name} is the one you're missing"
+        else:
+            s["reason"] = f"{_count(len(missing)).capitalize()} more seasons of {name} are out"
+    elif s["kind"] == "films":
+        s["reason"] = f"{_count(left).capitalize()} more and you have all the {name} films" if left <= 3 else f"You have {s['have']} of the {s['total']} {name} films"
+    else:
+        s["reason"] = f"You have {s['have']} of the {s['total']} on {name}" if "Top" in name else f"You have {s['have']} of the {s['total']} {name}"
+    return s
+
+
+def _sets(token, user, link, films, shows, have, nos):
+    mine = [s for s in map(_finish, _film_sets(link, films, have, nos) + _season_sets(token, user, link, shows, nos)) if s]
+    # Nearly done first, then what they watched last
+    mine.sort(key=lambda s: s["at"], reverse=True)
+    mine.sort(key=lambda s: s["total"] - s["have"] > 2)
+    famous = [s for s in map(_finish, _famous_sets(nos)) if s]
+    famous.sort(key=lambda s: s["have"] / s["total"], reverse=True)
+    return mine[: SETS - min(len(famous), 4)] + famous[:4]
+
+
+# ---------------------------------------------------------------- one person's page
+
+
+def build(user):
+    """Works out one person's page and saves it. Returns True when it worked."""
+    with _lock:
+        if user in _busy:
+            return False
+        _busy.add(user)
+    try:
+        token, _who = _admin()
+        link = _seerr_link(token) if token else None
+        if not link:
+            log("no admin sign-in or no Seerr yet, trying again later")
+            return False
+        have = (_have(token, user) or {}).get("tmdb") or {}
+        nos = _nos.get(user) or {}
+        films, shows = _taste(token, user)
+        new = len(films) + sum(1 for s in shows if not s["started"]) < 3
+        dice = random.Random(f"{user}{_today()}")
+        picks = _popular(link, have, nos) if new else _picks(link, films, shows, have, nos, dice)
+        page = {"at": int(time.time()), "new": new, "picks": picks, "sets": _sets(token, user, link, films, shows, have, nos)}
+        with _lock:
+            _pages[user] = page
+            _write(f"page-{user}.json", page)
+            _write("details.json", _details)
+        log(f"worked out a page: {len(page['picks'])} picks, {len(page['sets'])} sets{', new here' if new else ''}")
+        return True
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        log(f"couldn't work out a page: {e}")
+        return False
+    finally:
+        with _lock:
+            _busy.discard(user)
+
+
+def _page_for(user):
+    with _lock:
+        if user not in _pages:
+            kept = _read(f"page-{user}.json")
+            if kept.get("at"):
+                _pages[user] = kept
+        return _pages.get(user)
+
+
+def _answer(page, have, nos):
+    """The saved page with today's truth on it: what has arrived or been turned down since is gone"""
+    picks = [p for p in page["picks"] if _key(p) not in have and _key(p) not in nos]
+    sets = []
+    for s in page["sets"]:
+        if s["key"] in nos:
+            continue
+        arrived = 0
+        parts = []
+        for p in s["parts"]:
+            here = None if p.get("season") else have.get(_key(p))
+            if here and not p["have"]:
+                p = dict(p, have=True, asked=False, jellyfinId=here)
+                arrived += 1
+            parts.append(p)
+        s = _finish(dict(s, parts=parts, have=s["have"] + arrived))
+        if s:
+            sets.append(s)
+    return {"at": page["at"], "new": page["new"], "picks": picks, "sets": sets}
+
+
+def _asked_for(user, key):
+    """Everything still missing from a set was just asked for, so it leaves the page until something new comes out"""
+    page = _page_for(user)
+    if not page:
+        return
+    with _lock:
+        for s in page["sets"]:
+            if s["key"] == key:
+                for p in s["parts"]:
+                    p["asked"] = p["asked"] or not p["have"]
+        _details.pop(key.replace("seasons:", "tv:"), None)
+        _write(f"page-{user}.json", page)
+
+
+def route(method, path, token, user_id, is_kids, read_json):
+    if is_kids:
+        return 403, {"error": "Requests aren't on Kids."}
+    if path == "/api/requests/foryou" and method == "GET":
+        page = _page_for(user_id)
+        if not page or time.time() - page["at"] > KEEP:
+            threading.Thread(target=build, args=(user_id,), daemon=True, name="foryou").start()
+        if not page:
+            return 200, {"at": 0, "new": False, "building": True, "picks": [], "sets": []}
+        return 200, dict(_answer(page, (_have(token, user_id) or {}).get("tmdb") or {}, _nos.get(user_id) or {}), building=False)
+    if path == "/api/requests/foryou/no" and method == "POST":
+        body = read_json() or {}
+        key = str(body.get("key") or "")
+        if not re.fullmatch(r"(movie|tv|films|seasons|famous):[A-Za-z0-9]{1,24}", key):
+            return 400, {"error": "Which one?"}
+        if body.get("asked"):
+            _asked_for(user_id, key)
+            return 200, {"ok": True}
+        with _lock:
+            mine = _nos.setdefault(user_id, {})
+            if body.get("undo"):
+                mine.pop(key, None)
+            else:
+                mine[key] = {"title": str(body.get("title") or "")[:200], "at": int(time.time())}
+            _write("nos.json", _nos)
+        return 200, {"ok": True}
+    return 404, {"error": "No such page."}
+
+
+def refresh_all():
+    """Once a day: everyone's page, so nobody waits for theirs"""
+    token, _who = _admin()
+    if not token:
+        return
+    for p in _people(token):
+        page = _page_for(p["id"])
+        if not page or time.time() - page["at"] > KEEP:
+            build(p["id"])
+            time.sleep(5)
+
+
+def _loop():
+    time.sleep(240)
+    while True:
+        try:
+            refresh_all()
+        except Exception as e:  # noqa: BLE001 (never let the daily job die)
+            log(f"problem: {e}")
+        time.sleep(3600)
+
+
+def start(jellyfin_call, admin, seerr_link, seerr, have, people, famous=None):
+    """Called once by the helper when it starts"""
+    global _jf, _admin, _seerr_link, _seerr, _have, _people, _famous, _dir
+    _jf, _admin, _seerr_link, _seerr, _have, _people, _famous = jellyfin_call, admin, seerr_link, seerr, have, people, famous
+    _dir = _pick_dir()
+    _nos.update(_read("nos.json"))
+    old = time.time() - DETAILS_KEEP
+    _details.update({k: v for k, v in _read("details.json").items() if v.get("at", 0) > old})
+    threading.Thread(target=_loop, daemon=True, name="foryou").start()

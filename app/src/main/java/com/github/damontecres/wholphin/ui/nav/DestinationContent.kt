@@ -577,7 +577,7 @@ fun DestinationContent(
                 kind =
                     com.github.damontecres.wholphin.ui.games.party.PartyKind.entries
                         .firstOrNull { it.name == destination.kind }
-                        ?: com.github.damontecres.wholphin.ui.games.party.PartyKind.QUIZ,
+                        ?: com.github.damontecres.wholphin.ui.games.party.PartyKind.DRAW,
                 modifier = modifier,
             )
         }
@@ -638,7 +638,6 @@ fun DestinationContent(
             SearchPage(
                 initialQuery = destination.query,
                 userPreferences = preferences,
-                requests = destination.requests,
                 modifier = modifier,
             )
         }

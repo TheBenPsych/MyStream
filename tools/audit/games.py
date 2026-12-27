@@ -39,8 +39,8 @@ ACTIVITY = f"{PKG}/com.github.damontecres.wholphin.MainActivity"
 SIZE = [1920, 1080]
 random.seed(7)
 
-PUZZLES = ["TIMELINE", "BLITZ", "GUESS", "HIGHER_LOWER"]
-PARTY = ["QUIZ", "CLOSEST", "DRAW"]
+PUZZLES = ["TIMELINE", "BLITZ", "GUESS", "HIGHER_LOWER", "QUIZ", "CLOSEST", "NAME_INTRO"]
+PARTY = ["DRAW"]
 # Card tables: two people take turns on one screen, and Glowfin plays the other seats
 CARDS = ["CRAZY_EIGHTS", "GO_FISH", "BLACKJACK"]
 BOARDS = ["SOLITAIRE", "CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE", "ONE_MORE_ROLL", "BEAR", "BACK_TO_TV", "ISLAND", "GOING_DOWN"]
@@ -834,8 +834,7 @@ def main():
         problem("START", "robot", "never got to Home")
         return
     jobs = [("games", games_page)] if want("GAMES_PAGE") else []
-    jobs += [(g, lambda g=g: play_party(g, *{"QUIZ": (4, 3, None), "CLOSEST": (2, None, 2),
-                                             "DRAW": (3, 1, None)}[g])) for g in PARTY if want(g)]
+    jobs += [(g, lambda g=g: play_party(g, 3, 1, None)) for g in PARTY if want(g)]
     jobs += [(g, lambda g=g: play_cards(g)) for g in CARDS if want(g)]
     jobs += [(g, lambda g=g: play_board(g)) for g in BOARDS if want(g)]
     if MODE != "tv" and want("PARTY_PHONE"):
