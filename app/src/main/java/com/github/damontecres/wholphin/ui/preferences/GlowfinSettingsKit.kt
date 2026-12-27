@@ -48,6 +48,9 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
+import com.github.damontecres.wholphin.ui.components.BoardAct
+import com.github.damontecres.wholphin.ui.components.BoardRow
+import com.github.damontecres.wholphin.ui.components.LocalBoardFoot
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
@@ -430,7 +433,29 @@ fun GlowfinSettingRow(
     titleColor: Color = Glowfin.Text,
     enabled: Boolean = true,
     checked: Boolean? = null,
+    /** Its choices, for the TV's lists that show them at the bottom (null = one button that opens it) */
+    acts: List<BoardAct>? = null,
+    /** On those lists OK goes down to the choices instead of doing something itself */
+    choose: Boolean = false,
 ) {
+    // Light Trails: on the TV's lists a setting is one line, and the bottom of the page explains it
+    if (LocalBoardFoot.current != null) {
+        val hot = titleColor != Glowfin.Text || valueColor != ValueColor
+        BoardRow(
+            title = title,
+            value = value,
+            explain = explain,
+            onClick = onClick,
+            modifier = modifier,
+            onLongClick = onLongClick,
+            interactionSource = interactionSource,
+            acts = acts ?: listOf(BoardAct("Open", onClick = onClick)),
+            hot = hot,
+            hotColor = if (titleColor != Glowfin.Text) titleColor else valueColor,
+            choose = choose,
+        )
+        return
+    }
     val calm = calmKit
     val isTv = rememberIsTv()
     val focused by interactionSource.collectIsFocusedAsState()

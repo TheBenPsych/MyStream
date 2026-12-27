@@ -617,7 +617,14 @@ fun DestinationContent(
                 .ServerStatusPage(modifier)
         }
 
+        Destination.Help -> {
+            LaunchedEffect(Unit) { onClearBackdrop.invoke() }
+            com.github.damontecres.wholphin.ui.setup
+                .HelpBoardPage(modifier)
+        }
+
         Destination.UpdateApp -> {
+            LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             com.github.damontecres.wholphin.ui.setup
                 .HelpAndUpdatesPage(preferences, modifier)
         }

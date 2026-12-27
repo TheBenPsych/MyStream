@@ -46,6 +46,8 @@ object WhereAmI {
             is Destination.Favorites -> "My List"
             is Destination.Settings -> "Settings"
             is Destination.ServerStatus -> "Server"
+            is Destination.UpdateApp -> "Help and updates"
+            is Destination.Help -> "Help"
             is Destination.DoorRowGrid -> destination.title
             is Destination.DoorBrowse -> destination.what.replaceFirstChar { it.uppercase() }
             is Destination.MediaItem -> names[destination.itemId]

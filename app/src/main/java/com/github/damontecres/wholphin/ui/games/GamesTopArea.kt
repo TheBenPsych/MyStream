@@ -132,6 +132,8 @@ internal data class BoardGame(
     val title: String,
     val open: () -> Unit,
     val mine: Int,
+    /** Its name in the list of our games, for its cover */
+    val cover: String,
 )
 
 /**

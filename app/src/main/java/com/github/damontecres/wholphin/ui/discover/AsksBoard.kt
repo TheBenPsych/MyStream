@@ -36,11 +36,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +49,8 @@ import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.CantFindEntry
 import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
+import com.github.damontecres.wholphin.ui.components.GroupWord
+import com.github.damontecres.wholphin.ui.components.toTheRight
 import com.github.damontecres.wholphin.ui.main.LineSurface
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -604,10 +601,6 @@ private fun AsksBoard(
     }
 }
 
-/** Right goes where [go] sends the remote. False = nothing there, the remote moves as usual. */
-private fun Modifier.toTheRight(go: () -> Boolean): Modifier =
-    onPreviewKeyEvent { it.key == Key.DirectionRight && it.type == KeyEventType.KeyDown && go() }
-
 /** The names over the lines of light: Asked, Said yes, Found, Coming, Ready */
 @Composable
 private fun PlaceNames() {
@@ -622,51 +615,6 @@ private fun PlaceNames() {
                     softWrap = false,
                     // (a name a hair wider than its place stays whole, over the middle of its dot)
                     modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
-                )
-            }
-        }
-    }
-}
-
-/** A group's name at the left; the one the remote is in has the aqua mark */
-@Composable
-private fun GroupWord(
-    name: String,
-    count: Int?,
-    hot: Boolean,
-    here: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    LineSurface(
-        background = Color.Transparent,
-        words = if (here) BenflixColors.Text else BenflixColors.Muted,
-        onClick = onClick,
-        onLongClick = null,
-        modifier = modifier.fillMaxWidth().height(GROUP_TALL),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize().padding(end = 12.dp)) {
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .height(18.dp)
-                    .background(if (here) Glowfin.Aqua else Color.Transparent, BenflixShapes.Small),
-            )
-            Text(
-                text = name,
-                fontSize = BenflixType.body,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 9.dp).weight(1f),
-            )
-            if (count != null) {
-                // (on the lit white row the amber is too light to read)
-                val own = LocalContentColor.current
-                Text(
-                    text = count.toString(),
-                    fontSize = BenflixType.small,
-                    color = if (hot && own != BenflixColors.OnFocusFill) CALM_YELLOW else own.copy(alpha = .7f),
-                    maxLines = 1,
                 )
             }
         }
@@ -827,7 +775,6 @@ private const val SETTLE_MS = 90L
 private const val JUST_LEFT_MS = 1_000L
 
 private val GROUPS_WIDE = 176.dp
-private val GROUP_TALL = 36.dp
 private val STEPS_TALL = 28.dp
 private val LINE_TALL = 46.dp
 private val PICTURE_WIDE = 58.dp

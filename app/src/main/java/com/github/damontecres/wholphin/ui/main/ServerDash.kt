@@ -11,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import com.github.damontecres.wholphin.ui.components.BoardAct
+import com.github.damontecres.wholphin.ui.components.BoardHead
+import com.github.damontecres.wholphin.ui.components.LocalBoardFoot
 import com.github.damontecres.wholphin.ui.preferences.GlowfinListRow
 import com.github.damontecres.wholphin.ui.preferences.GlowfinSettingRow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -251,12 +254,13 @@ internal fun ServerMostRows(
     val now = remember { ServerPart.NOW.asLine() }
     val message = remember { ServerTool.MESSAGES.asLine() }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        ServerRowName("You do these most")
+        if (LocalBoardFoot.current != null) BoardHead("You do these most") else ServerRowName("You do these most")
         GlowfinSettingRow(
             title = "Scan the library",
             value = "Start",
             explain = "Looks for new files and tidies names",
             onClick = onScan,
+            acts = listOf(BoardAct("Start", onClick = onScan)),
             modifier = Modifier.focusRequester(firstFocus),
         )
         GlowfinSettingRow(
@@ -278,6 +282,7 @@ internal fun ServerMostRows(
             value = "Write",
             explain = "A short note on every screen",
             onClick = { onOpen(message) },
+            acts = listOf(BoardAct("Write") { onOpen(message) }),
             modifier = Modifier.focusRequester(focusOf(MOST + message.key)),
         )
         GlowfinSettingRow(
@@ -285,6 +290,7 @@ internal fun ServerMostRows(
             value = "Restart",
             explain = "Asks you once more first. Takes about a minute",
             onClick = onRestart,
+            acts = listOf(BoardAct("Restart", onClick = onRestart)),
         )
     }
 }

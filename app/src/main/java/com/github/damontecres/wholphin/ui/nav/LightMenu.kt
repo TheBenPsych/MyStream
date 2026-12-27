@@ -433,7 +433,6 @@ private fun placeSpots(
                     label = "Update",
                     icon = GlowfinIcon.UPDATE,
                     onPick = { go(model.onUpdate) },
-                    on = here is Destination.UpdateApp,
                     art = SectionArt.UPDATE,
                     fact = "A new version is ready",
                 ),
