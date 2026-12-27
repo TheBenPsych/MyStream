@@ -4142,6 +4142,7 @@ body:has(.player.ui) #toast { bottom: calc(var(--pctl, 110px) + 12px); }
 [hidden] { display: none !important; }
 /* 4F: no second copy of the cover on the right (Ben, 2026-12-14, about Books), so the rows start higher */
 .mtop.rqctop .art, .mtop.rqctop.tall .art { display: none !important; }
+.rqctop .hlines { display: none; }
 .mtop.rqctop, .mtop.rqctop.tall { min-height: 0 !important; height: 190px !important; }
 /* 4G: Manage wears the same charcoal as everything else, and the row you're on is a plain lighter one (it was navy) */
 /* 4M: a button that can't be used now (no trailer) stays quiet grey. On a phone it was black words in an empty ring */
@@ -5278,6 +5279,13 @@ html.touch :is(.fnd-lead, .fnd-art) { display: none; }
   html:not(.touch) .rqhead6 { position: absolute; z-index: 4; left: 0; right: 0; top: 0; transition: opacity var(--t-fast); }
   html:not(.touch) .rqstage .rqctop, html:not(.touch) .rqstage .rqctop.tall { height: max(230px, calc(18vh + 116px)) !important; margin-top: 0; }
   html:not(.touch) :not(.choosing) > .rqhead6 { opacity: 0; pointer-events: none; }
+  /* Music, books and manga: the cover you're on, big, standing on the lines like the wide pictures do */
+  html:not(.touch) #page .rqstage .rqctop .art { display: block !important; inset: 0 24px 14px auto; height: auto; aspect-ratio: 1; box-shadow: none; }
+  html:not(.touch) #page .rqstage .rqctop.tall .art { aspect-ratio: 2 / 3; }
+  html:not(.touch) #page .rqstage .rqctop .art .one { display: block; height: 100%; }
+  html:not(.touch) #page .rqstage .rqctop .info { max-width: calc(100% - 300px); }
+  html:not(.touch) .rqctop .hlines { display: block; position: absolute; z-index: 0; right: calc(var(--gutter) * -1); bottom: 0; width: 66%; height: 28px; fill: none; stroke-width: 1.05; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%); mask-image: linear-gradient(90deg, transparent, #000 20%); }
+  html:not(.touch) .choosing > .rqctop > .hlines { opacity: 0; }
   html:not(.touch) .choosing > :is(.door-top, .rqctop) > :is(.info, .art), html:not(.touch) .choosing > .door-top .hlines { opacity: 0 !important; }
   html:not(.touch) .choosing.alone > .rqhead6 { position: static; }
 }

@@ -94,7 +94,7 @@ const missingOf = (s) => s.parts.filter((p) => !p.have && !p.asked);
 // Long lists are picked from one by one: nobody wants 36 movies by one press
 const MOST_AT_ONCE = 3;
 // The music catalogue sends its covers small: this is the same one, big enough for the top
-const bigCover = (url) => (url || "").replace(/\/(56x56|120x120|250x250)-/, "/500x500-");
+B.bigCover = (url) => (url || "").replace(/\/(56x56|120x120|250x250)-/, "/500x500-");
 
 B.forYouTab = async (nav) => {
   const touch = B.touchScreen(), rows = $("#rows");
@@ -129,7 +129,7 @@ B.forYouTab = async (nav) => {
   };
   const songCard = ({ song, from }) => {
     const id = "song:" + song.id;
-    B.items[id] = { _you: { reason: from.played ? `Because you play ${from.artist}` : `Because you have music by ${from.artist}`, title: song.title, facts: ["Song", song.artist, song.album], story: "Click to hear 30 seconds and ask for it.", art: bigCover(song.cover) } };
+    B.items[id] = { _you: { reason: from.played ? `Because you play ${from.artist}` : `Because you have music by ${from.artist}`, title: song.title, facts: ["Song", song.artist, song.album], story: "Click to hear 30 seconds and ask for it.", art: B.bigCover(song.cover) } };
     return B.songCard(song).replace('<button class="poster"', `<button class="poster" data-id="${id}"`);
   };
   const bookCard = ({ book, reason }) => {

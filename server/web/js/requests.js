@@ -1054,14 +1054,13 @@ const songLine = (s, n) => `<div class="item">${n ? `<b class="dim" style="min-w
   <div class="acts">${B.previewBtn(s.id)}${s.asked || s.have ? B.rqPillHtml(s.have ? { k: "ready", w: "Ready to play" } : B.musicPill({ words: s.asked })) : `<button class="btn small white" data-msong="${s.id}" data-malbum="${s.album_id}" data-mname="${esc(s.title)}" data-maname="${esc(s.album)}">Ask for it</button>`}</div></div>`;
 const albumCard = (a) => `<button class="poster" data-mopen="album:${a.id}" title="${esc(a.title)}"><div class="im" style="aspect-ratio:1;${a.cover ? `background-image:url('${esc(a.cover)}')` : ""}"></div>
   <div class="cap">${esc(a.title)}<small>${esc(a.asked || [a.year, a.type === "single" ? "Single" : a.type === "ep" ? "EP" : ""].filter(Boolean).join(" · "))}</small></div></button>`;
-const genreCard = (g) => `<button class="poster" data-mgenre="${g.id}" title="${esc(g.name)}"><div class="im" style="aspect-ratio:1;${g.picture ? `background-image:url('${esc(g.picture)}')` : ""}"></div><div class="cap">${esc(g.name)}</div></button>`;
 const songCard = (s, n) => `<div class="pvcard">${B.previewBtn(s.id, "on-card")}<button class="poster" ${s.asked || s.have ? "" : `data-msong="${s.id}" data-malbum="${s.album_id}" data-mname="${esc(s.title)}" data-maname="${esc(s.album)}"`} title="${esc(s.title)}"><div class="im" style="aspect-ratio:1;${s.cover ? `background-image:url('${esc(s.cover)}')` : ""}"></div>
   <div class="cap">${n ? n + ". " : ""}${esc(s.title)}<small>${esc(s.asked ? B.musicPill({ words: s.asked }).w : s.have ? "Ready to play" : s.artist)}</small></div></button></div>`;
 const artistCard = (a) => `<button class="poster" data-mopen="artist:${a.id}" title="${esc(a.name)}"><div class="im" style="aspect-ratio:1;border-radius:50%;${a.picture ? `background-image:url('${esc(a.picture)}')` : ""}"></div><div class="cap">${esc(a.name)}</div></button>`;
 
 // Glowfin new look (Requests > Music and Books, Ben approved 2026-11-22): the cover you point at stands at the top
 // right with its own colours glowing behind the page, its name, facts and status on the left (like the Music tab)
-B.rqCoverTop = (tall) => (B.isCalm() ? "" : B.coverGlowHtml()) + `<section class="mtop rqctop${tall ? " tall" : ""}" id="rqTop"><div class="art"></div><div class="info"></div></section>`;
+B.rqCoverTop = (tall) => (B.isCalm() ? "" : B.coverGlowHtml()) + `<section class="mtop rqctop${tall ? " tall" : ""}" id="rqTop"><div class="art"></div>${B.LIGHT_LINES || ""}<div class="info"></div></section>`;
 B.wireRqCoverTop = (describe, coverOf) => {
   const top = $("#rqTop");
   if (!top) return () => {};
@@ -1146,8 +1145,8 @@ B.musicTab = async (nav) => {
     const tag = it._k === "artist" ? "Click to see their songs and albums" : it.have ? "In your music" : it.asked ? B.musicPill({ words: it.asked }).w : it._k === "song" ? "Click to hear 30 seconds and ask" : "Not in your music yet";
     return `<h1>${esc(it.title || it.name || "")}</h1><p>${esc(facts.filter(Boolean).join(" · "))}</p><span class="mtop-kick">${esc(tag)}</span>`;
   };
-  const coverOf = (it) => it.cover || it.picture || "";
-  const draw = () => {
+  const coverOf = (it) => B.bigCover(it.cover || it.picture);
+  const draw = (fresh) => {
     const box = $("#msplit");
     if (!box) return;
     const reqs = (st && st.requests) || [];
@@ -1171,14 +1170,16 @@ B.musicTab = async (nav) => {
     const ls = lists();
     const own = reqs.filter((r) => (!admin || !r.who || r.who === B.me.name)).map((r) => ({ r, pill: B.musicPill(r) })).filter((x) => x.pill.k !== "ready");
     const ownRow = B.askWides(own.map(({ r, pill }) => ({ id: "ask:m" + r.id, title: r.title, facts: [r.artist, r.kind], cover: r.cover || "", square: true, story: r.why || "", where: B.askWhereOf(pill, r.waiting) })));
-    box.innerHTML = notes + ownRow + ls.filter((l) => l.songs).map(songsRow).join("")
+    box.innerHTML = genre ? genreRows() : notes + ownRow + ls.filter((l) => l.songs).map(songsRow).join("")
       + B.row("New this week", (disc.new || []).map(mAlbum)) + B.row("Editors' picks", (disc.picks || []).map(mAlbum))
       + B.row("Artists", (disc.artists || []).map(mArtist))
       + (admin ? B.rqPillsRow("Bring in a playlist", [`<button class="chip on" data-rqpick="playlist">Bring in a playlist ›</button>`]) : "")
       + B.rqPillsRow("Your music asks", [`<button class="chip" data-rqpick="yours">Asked for <b>${mine.length}</b></button>`].concat(admin ? [`<button class="chip" data-rqpick="waiting">Waiting for you <b>${waiting.length}</b></button>`] : []));
-    B.browseWords([{ label: "Everything", on: true }].concat((disc.genres || []).map((g) => ({ label: g.name, pick: () => openGenre(g.id) }))));
-    if (!described) {
-      described = B.wireRqCoverTop(describe, coverOf);
+    B.browseWords([{ label: "Everything", on: !genre, pick: () => pickGenre(null) }].concat((disc.genres || []).map((g) => ({ label: g.name, on: !!genre && genre.id === g.id, pick: () => pickGenre(g) }))));
+    const isNew = !described || fresh === true || (genre && genre.d && !genre.shown);
+    if (genre && genre.d) genre.shown = true;
+    if (!described) described = B.wireRqCoverTop(describe, coverOf);
+    if (isNew) {
       const first = $("#msplit [data-id]");
       if (first) described(B.items[first.dataset.id]);
     }
@@ -1226,7 +1227,7 @@ B.musicTab = async (nav) => {
   const fromPage = (el) => { const sd = el.closest(".side"); return sd && page ? { ...page, scroll: sd.scrollTop } : null; };
   const reopen = async (bk) => {
     if (!bk || !B.alive(nav)) return;
-    const p = bk.kind === "genre" ? await openGenre(bk.id) : await openPage(bk.kind, bk.id, bk.back);
+    const p = await openPage(bk.kind, bk.id, bk.back);
     if (p && p.isConnected) p.scrollTop = bk.scroll || 0;
   };
   // Ben 2026-11-16: an album opened from an artist's panel has a Back button to that artist
@@ -1256,19 +1257,21 @@ B.musicTab = async (nav) => {
     }
     return p;
   };
-  const openGenre = async (id) => {
-    const p = B.side(B.spinner(), closed);
-    page = { kind: "genre", id };
-    try {
-      const d = await music("GET", "/genre?id=" + id);
-      p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button><h3>${esc(d.genre.name)}</h3>
-        ${d.songs.length ? `<h4 class="dim" style="margin:12px 0 8px">Top ${esc(d.genre.name)} songs</h4><div class="list">${d.songs.map((x, i) => songLine(x, i + 1)).join("")}</div>` : ""}
-        ${[["New releases", d.new], ["Top albums", d.albums]].filter(([, l]) => l && l.length).map(([t, l]) => `<h4 class="dim" style="margin:12px 0 8px">${t}</h4><div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px">${l.map(albumCard).join("")}</div>`).join("")}
-        ${d.artists.length ? `<h4 class="dim" style="margin:12px 0 8px">Artists</h4><div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px">${d.artists.map(artistCard).join("")}</div>` : ""}`;
-    } catch (e) {
-      p.innerHTML = `<button class="circle x" data-close>${I("x")}</button><h3>Couldn't open that</h3><p class="dim">${esc(B.say(e))}</p>`;
-    }
-    return p;
+  // A genre word fills the page with that genre, as the other kinds do; another word picked meanwhile wins
+  let genre = null;
+  const loadGenre = async () => {
+    const g = genre;
+    try { g.d = await music("GET", "/genre?id=" + g.id); g.err = ""; } catch (e) { if (!g.d) g.err = B.say(e); }
+    if (B.alive(nav) && genre === g) draw();
+  };
+  const pickGenre = (g) => { genre = g && { id: g.id, name: g.name }; draw(true); if (genre) loadGenre(); };
+  const genreRows = () => {
+    const d = genre.d, name = genre.name;
+    if (genre.err) return `<div class="wrap"><p class="dim">Couldn't load ${esc(name)}. ${esc(genre.err)}</p><button class="btn" data-mgenreagain>Try again</button></div>`;
+    if (!d) return B.spinner("rows");
+    const list = B.row(`Top ${name} songs`, (d.songs || []).filter((x) => !x.have).map(mSong)) + B.row(`New in ${name}`, (d.new || []).map(mAlbum))
+      + B.row(`Top ${name} albums`, (d.albums || []).map(mAlbum)) + B.row(`${name} artists`, (d.artists || []).map(mArtist));
+    return list || `<div class="wrap"><p class="dim">Nothing new in ${esc(name)} right now.</p></div>`;
   };
   const ask = async (kind, id, name, bk) => {
     await music("POST", "/request", { kind, id: +id });
@@ -1279,6 +1282,7 @@ B.musicTab = async (nav) => {
     reopen(bk);
     loadStatus();
     drawDiscover(true);
+    if (genre) loadGenre();
     return admin ? `Asked for ${name}. You can follow it in Manage.` : `Asked Ben for ${name}. He says yes before it downloads.`;
   };
   // One click handler for the whole page and its side panels
@@ -1286,7 +1290,7 @@ B.musicTab = async (nav) => {
     if (!B.alive(nav)) return document.removeEventListener("click", onClick);
     const pick = e.target.closest("#msplit [data-rqpick]");
     if (pick) { picked = pick.dataset.rqpick || null; return draw(); }
-    const b = e.target.closest("[data-msong],[data-malbumonly],[data-mopen],[data-mback],[data-mgenre],[data-mretry],[data-mremove],[data-myes],[data-mno],[data-mplremove],[data-mfolder],[data-mtidy],#mplaylist");
+    const b = e.target.closest("[data-msong],[data-malbumonly],[data-mopen],[data-mback],[data-mgenreagain],[data-mretry],[data-mremove],[data-myes],[data-mno],[data-mplremove],[data-mfolder],[data-mtidy],#mplaylist");
     if (!b) return;
     const d = b.dataset;
     if (d.msong) {
@@ -1297,7 +1301,7 @@ B.musicTab = async (nav) => {
     } else if (d.malbumonly) { const bk = fromPage(b); B.busy(b, () => ask("album", d.malbumonly, d.maname, bk)); }
     else if (d.mopen) { const [k, id] = d.mopen.split(":"); openPage(k, id, k === "album" && b.closest(".side") && shownArtist ? shownArtist : null); }
     else if (d.mback) openPage("artist", d.mback);
-    else if (d.mgenre) openGenre(d.mgenre);
+    else if ("mgenreagain" in d) pickGenre(genre);
     else if (d.mretry) B.busy(b, async () => { await music("POST", `/request/${d.mretry}/retry`); loadStatus(); return "Looking again."; });
     else if (d.mremove) B.busy(b, async () => { await music("POST", `/request/${d.mremove}/remove`); loadStatus(); });
     else if (d.myes || d.mno) B.busy(b, async () => { await music("POST", `/request/${d.myes || d.mno}/${d.myes ? "approve" : "decline"}`); loadStatus(); return d.myes ? "Said yes. Tower starts looking now." : "Said no."; });
