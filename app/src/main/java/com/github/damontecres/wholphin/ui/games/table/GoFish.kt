@@ -73,7 +73,8 @@ class GoFish(
         if (hands[seat].isEmpty() && deck.isNotEmpty()) hands[seat].add(deck.removeAt(deck.size - 1))
     }
 
-    override fun hand(seat: Int): List<Card> = hands[seat]
+    // A copy: the screen only draws a list again when it is another list
+    override fun hand(seat: Int): List<Card> = hands[seat].toList()
 
     private fun others(seat: Int) = (0 until seats).filter { it != seat && hands[it].isNotEmpty() }
 

@@ -480,6 +480,9 @@ def cards_act(root):
     nodes = [(n, d.bounds(n)) for n in d.nodes(root) if n.get("text") and n.get("bounds")]
     cards = [b for n, b in nodes if re.match(r"^(10|[2-9AJQK])[♠♥♦♣]", n.get("text"))]
     words = r"^(Draw a card|Next player|Take a card|Stay|Bet( all)? \d+|Clubs|Diamonds|Hearts|Spades|Glowfin( \d)?|Theo)$"
+    if d.find(root, r"^Stay$") is not None:
+        # Blackjack: only the buttons do something, not the cards, the names or the "Bet 50" next to them
+        words, cards = r"^(Take a card|Stay)$", []
     keys = [b for n, b in nodes if re.match(words, n.get("text"))]
     # A card first, then whatever can be pressed: that is how all three games go
     for some in (cards, keys):

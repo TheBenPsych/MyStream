@@ -63,7 +63,14 @@ class CardTurnsTest {
     fun blackjackOffersOnlyBetsYouCanPay() {
         val g = Blackjack(listOf("Ben"), Random(1), start = 20)
         assertEquals(listOf("bet10", "bet20"), g.turn(0)!!.buttons.map { it.id })
-        assertEquals("Bet all 20", g.turn(0)!!.buttons.last().label)
+        assertEquals(
+            "Bet all 20",
+            g
+                .turn(0)!!
+                .buttons
+                .last()
+                .label,
+        )
         assertFalse(g.press(0, "bet50", emptyList()))
         assertTrue(g.press(0, "bet20", emptyList()))
     }

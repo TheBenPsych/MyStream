@@ -609,7 +609,7 @@ private fun HigherLowerRound(
             PuzzlePoster(s.guess.poster, s.guess.name, Modifier.at(662, 88).width(250.dp).graphicsLayer { alpha = fade.value })
             Words(s.known.name, 16.sp, color = BenflixColors.Soft, lines = 2, modifier = Modifier.at(312, 92).width(156.dp))
             val number = s.known.number(s.stat)
-            Words(number, numberSize(number), weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.at(312, 196).width(130.dp))
+            Words(number, numberSize(number), weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.at(312, 148).width(130.dp))
             AnswerButton(s, true, Modifier.at(478, 116).size(166.dp, 68.dp).focusRequester(first), { onHigher = true }, onAnswer)
             AnswerButton(s, false, Modifier.at(478, 360).size(166.dp, 68.dp), { onHigher = false }, onAnswer)
             Box(contentAlignment = Alignment.Center, modifier = Modifier.at(478, 192).size(166.dp, 160.dp)) { middle() }
