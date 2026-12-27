@@ -319,6 +319,8 @@ internal fun WideRowsTitlePage(
             modifier =
                 Modifier
                     .padding(start = side, top = CALM_BUTTONS_TOP)
+                    // (never onto the big picture: the main button gives way when there are too many)
+                    .widthIn(max = words)
                     .then(if (wordsUnder) Modifier.padding(top = 1.dp) else Modifier.height(42.dp))
                     .focusRestorer(firstButton),
         ) {
@@ -326,7 +328,12 @@ internal fun WideRowsTitlePage(
                 val under = wordsUnder && index > 0
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = if (under) Modifier.widthIn(min = 48.dp) else Modifier,
+                    modifier =
+                        when {
+                            under -> Modifier.widthIn(min = 48.dp)
+                            index == 0 -> Modifier.weight(1f, fill = false)
+                            else -> Modifier
+                        },
                 ) {
                     CalmTitleButton(
                         button = b,
@@ -336,7 +343,7 @@ internal fun WideRowsTitlePage(
                         lit = index == 0 && (focusedButton == 0 || (!onTop && !bodyHasFocus)),
                         // Finish F5 (Ben 2026-12-15): Resume says the time left and shows how far you are inside the
                         // button, the same as on phones (it sat on a line of its own under the buttons)
-                        noteInside = index == 0,
+                        noteInside = index == 0 && !b.noteUnder,
                         showProgress = index == 0,
                         wordUnder = under,
                         onFocus = {
@@ -379,7 +386,7 @@ internal fun WideRowsTitlePage(
                 focused != null && focused !== main -> focused.off ?: focused.note
 
                 // Sub and dub D4: the voices line shows here when Resume carries its own time left
-                inside -> statusLine
+                inside -> listOfNotNull(main?.note?.takeIf { main.noteUnder }, statusLine).joinToString(" · ")
 
                 else -> main?.note ?: statusLine
             }
