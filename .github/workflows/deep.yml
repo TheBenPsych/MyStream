@@ -69,7 +69,7 @@ jobs:
           cd /tmp/srv
           JELLYFIN_URL=http://127.0.0.1:8096 PORT=8097 nohup python3 benflix-games-helper.py > /tmp/helper.log 2>&1 &
       - name: Put a pretend Requests in front of it
-        if: inputs.only == 'requests'
+        if: inputs.only == 'requests' || inputs.only == 'settings'
         run: |
           nohup python3 tools/audit/pretend_asks.py 8094 http://127.0.0.1:8096 > /tmp/asks.log 2>&1 &
           echo "SERVER_PORT=8094" >> $GITHUB_ENV

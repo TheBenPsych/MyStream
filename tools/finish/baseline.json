@@ -138,9 +138,6 @@
    "colour": 5,
    "see-through white": 1
   },
-  "door/TitleGrid.kt": {
-   "text size": 1
-  },
   "downloads/DownloadsPage.kt": {
    "colour": 1,
    "text size": 6
@@ -195,7 +192,7 @@
   },
   "main/FamilyHome.kt": {
    "colour": 2,
-   "text size": 3
+   "text size": 1
   },
   "main/GenreHubPage.kt": {
    "colour": 24
@@ -347,9 +344,9 @@
  },
  "browser": {
   "css/benflix.css": {
-   "corner": 32,
-   "speed": 16,
-   "text size": 106
+   "corner": 30,
+   "speed": 15,
+   "text size": 104
   }
  }
 }

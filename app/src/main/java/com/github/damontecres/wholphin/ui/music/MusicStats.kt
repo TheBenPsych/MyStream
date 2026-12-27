@@ -112,7 +112,7 @@ fun MusicStatsCard(
         Text("MUSIC", fontSize = BenflixType.tag, fontWeight = FontWeight.Medium, letterSpacing = 1.3.sp, color = BenflixColors.Music)
         if (s.empty) {
             Text(
-                "Nothing played yet. Your songs and playlists are behind the violet door.",
+                "Nothing played yet. Your songs and playlists are under Music.",
                 fontSize = BenflixType.body,
                 color = BenflixColors.Soft,
             )

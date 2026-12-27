@@ -58,7 +58,14 @@ class MeModel(
     val minutesWatched: Long?,
     val items: List<ProfileMenuItem>,
     val onSwitchProfile: () -> Unit,
-)
+    /** Light Trails, TV: the words along the top of these pages ([MeFrame]) */
+    val isAdmin: Boolean = false,
+    val serverNeedsYou: Boolean = false,
+    val updateReady: Boolean = false,
+    val go: (Destination) -> Unit = {},
+) {
+    fun item(title: String): ProfileMenuItem? = items.firstOrNull { it.title.startsWith(title) }
+}
 
 val LocalMeModel = compositionLocalOf<MeModel?> { null }
 

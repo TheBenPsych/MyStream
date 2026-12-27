@@ -372,7 +372,11 @@ sealed class Destination(
     data object ServerStatus : Destination(false)
 
     @Serializable
-    data object UpdateApp : Destination(true)
+    data object UpdateApp : Destination(false)
+
+    /** Light Trails, TV: Help is a page of its own beside Update (phones have both on [UpdateApp]) */
+    @Serializable
+    data object Help : Destination(false)
 
     @Serializable
     data object License : Destination(true)

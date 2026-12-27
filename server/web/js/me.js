@@ -156,11 +156,13 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   const groups = GROUPS.filter((g) => !g.adminOnly || B.me.admin);
   const landed = groups.find((x) => x.id === m[1]);
   if (landed) setOpen.add(landed.id);
-  B.page().innerHTML = B.top("Settings", null, { solid: true }) + `<div class="setone">
+  // Light Trails (Ben 2026-12-23): on a wide screen the groups are on the left and everything is open in one list
+  const board = !B.phoneLayout() && !B.touchScreen() && innerWidth > 900;
+  B.page().innerHTML = B.top("Settings", null, { solid: true }) + `<div class="setone${board ? " setboard" : ""}">${board ? `<nav class="ak-groups" aria-label="Groups"><button type="button" data-to="most">Most used</button>${groups.map((x) => `<button type="button" data-to="${x.id}">${esc(x.label)}<i>${x.n}</i></button>`).join("")}</nav><div class="setlist1">` : ""}
     <input class="field navsearch" id="setSearch" type="search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off"><div class="find-hits" id="findHits"></div>
-    <div id="setAll"><h3 class="sethead">You change these most</h3><div id="setMost"></div>
-      <h3 class="sethead">Everything else</h3>
-      ${groups.map((x) => `<section class="foldbox" data-g="${x.id}"><button type="button" class="foldhead" aria-expanded="false">${B.I(x.icon)}<span class="nm">${esc(x.label)}<small>${esc(x.hint)}</small></span><span class="n">${x.n}</span>${B.I("down")}</button><div class="foldin" hidden></div></section>`).join("")}</div></div>`;
+    <div id="setAll"><h3 class="sethead" data-g="most">You change these most</h3><div id="setMost"></div>
+      ${board ? "" : `<h3 class="sethead">Everything else</h3>`}
+      ${groups.map((x) => `<section class="foldbox" data-g="${x.id}">${board ? `<h3 class="sethead">${esc(x.label)}</h3>` : ""}<button type="button" class="foldhead" aria-expanded="false">${B.I(x.icon)}<span class="nm">${esc(x.label)}<small>${esc(x.hint)}</small></span><span class="n">${x.n}</span>${B.I("down")}</button><div class="foldin" hidden></div></section>`).join("")}</div>${board ? "</div>" : ""}</div>`;
   B.wireTop();
   // Approved ss-family + ss-q-find: "Find a setting" lists matches as you type. For Ben it also finds Server tools.
   // Full check 9C (Ben 2026-12-21): each match says which group it is in and lands on its own line, and Server tools
@@ -322,10 +324,18 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   const draw = () => {
     $("#setMost").innerHTML = ROW.subMode() + ROW.quality() + ROW.autoplay() + ROW.autoskip() + ROW.textSize();
     $$(".foldbox", page).forEach((box) => {
-      const g = groups.find((x) => x.id === box.dataset.g), body = $(".foldin", box), open = setOpen.has(g.id);
+      const g = groups.find((x) => x.id === box.dataset.g), body = $(".foldin", box), open = board || setOpen.has(g.id);
       box.classList.toggle("open", open); body.hidden = !open; $(".foldhead", box).setAttribute("aria-expanded", String(open));
       if (!open) { body.innerHTML = ""; return; }
       fill(g, body);
+      // (the 56 pictures would push every other setting off the page, so they open from their own line)
+      const pics = board && $("#picPick", body);
+      if (pics) {
+        pics.previousElementSibling.remove(); pics.previousElementSibling.remove();
+        pics.hidden = true;
+        pics.insertAdjacentHTML("beforebegin", setRow("Glowfin pictures", "Press one to save it. It shows on every TV and phone.", `<button type="button" class="valbtn" id="picShow">Show</button>`));
+        $("#picShow").onclick = (e) => { pics.hidden = !pics.hidden; e.currentTarget.textContent = pics.hidden ? "Show" : "Hide"; };
+      }
       if (g.line) body.insertAdjacentHTML("afterbegin", `<div class="group-line">${esc(g.line)}</div>`);
     });
   };
@@ -336,6 +346,20 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     draw();
   });
   draw();
+  if (board) {
+    const names = $$("[data-to]", page), spot = (id) => page.querySelector(`[data-g="${id}"]`);
+    page.querySelector(".ak-groups").onclick = (e) => { const b = e.target.closest("[data-to]"); if (b) spot(b.dataset.to).scrollIntoView({ block: "start" }); };
+    // The lit name is the last group whose top has passed the top of the window (the last one at the very bottom)
+    const light = () => {
+      if (!page.isConnected) return;
+      const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
+      const on = end && scrollY > 0 ? names[names.length - 1] : names.filter((b) => spot(b.dataset.to).getBoundingClientRect().top < 160).pop() || names[0];
+      names.forEach((b) => b.classList.toggle("on", b === on));
+    };
+    addEventListener("scroll", light, { passive: true });
+    B.onLeave(() => removeEventListener("scroll", light));
+    light();
+  }
   if (!cfg()) {
     const id = B.uid(), me = await B.get(`/Users/${id}`).catch(() => null);
     if (!B.alive(nav)) return;
@@ -421,18 +445,20 @@ const QA = [
 ];
 B.route(/^\/help(?:\/(\w+))?/, async (m, nav) => {
   const phone = B.phoneLayout(), touch = B.touchScreen();
-  const sec = HELP.find((h) => h.id === m[1]) || (phone ? null : HELP[0]);
+  const sec = HELP.find((h) => h.id === m[1]) || (phone ? null : HELP.find((h) => h.id === "how"));
+  // Light Trails (Ben 2026-12-23): on a wide screen Help and Update are two of the words along the top
+  const upd = /^(updates|new)$/.test(sec ? sec.id : ""), part = upd ? "Update" : "Help";
   if (!sec) { B.page().innerHTML = B.top("Help and updates", null, { solid: true }) + `<div class="setphone">${phoneList("help", HELP)}</div>`; return B.wireTop(); }
-  B.page().innerHTML = B.top(phone ? sec.label : "Help and updates", null, { solid: true }) + (phone ? `<div class="setphone"><h2>${esc(sec.label)}</h2><div id="hp">${B.spinner("list")}</div></div>` : `<div class="split">
-    <nav><div class="splith">Help</div>${HELP.map((h) => `<a href="#/help/${h.id}" class="${h === sec ? "on" : ""}">${esc(h.label)}</a>`).join("")}</nav>
-    <main><h2>${esc(sec.label)}</h2><div id="hp" style="margin-top:14px">${B.spinner("list")}</div></main></div>`);
+  B.page().innerHTML = B.top(phone ? sec.label : part, null, { solid: true }) + (phone ? `<div class="setphone"><h2>${esc(sec.label)}</h2><div id="hp">${B.spinner("list")}</div></div>` : `<div class="split helpboard">
+    <nav class="ak-groups">${HELP.filter((h) => /^(updates|new)$/.test(h.id) === upd).map((h) => `<a href="#/help/${h.id}" class="${h === sec ? "on" : ""}">${esc(h.label)}</a>`).join("")}</nav>
+    <main><h2>${esc(sec.label)}</h2><div id="hp" style="margin-top:14px">${B.spinner("list")}</div></main>${B.lightArt(upd ? "update" : "help", "sideart")}</div>`);
   B.wireTop();
   const hp = $("#hp");
   if (sec.id === "updates") {
     const s = await B.call("GET", "api/web/version").catch(() => ({}));
     hp.innerHTML = `<p class="dim">Glowfin in a browser updates itself: Tower checks for a new version when it starts and then every hour. Reload to use the newest one.</p>
       <div class="list"><div class="item"><div class="grow"><div class="t">Last checked</div><div class="s">${s.checked ? esc(B.when(new Date(s.checked * 1000).toISOString())) : "Not yet"}</div></div><div class="acts"><button class="btn small white" onclick="location.reload()">Reload now</button></div></div></div>
-      <p class="dim">The TV and phone app update from Settings > Help and updates on each device.</p>`;
+      <p class="dim">The TV app updates from your picture in its menu, then Update. The phone app: More, your name, Help and updates.</p>`;
   }
   if (sec.id === "new") {
     hp.innerHTML = B.spinner("list");

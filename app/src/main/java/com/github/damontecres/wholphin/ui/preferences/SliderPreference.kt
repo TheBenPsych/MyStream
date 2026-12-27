@@ -41,6 +41,8 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ProvideTextStyle
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.preferences.AppSliderPreference
+import com.github.damontecres.wholphin.ui.components.BoardAct
+import com.github.damontecres.wholphin.ui.components.LocalBoardFoot
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -60,6 +62,25 @@ fun SliderPreference(
     explain: String? = null,
     additionalSummary: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
+    if (LocalBoardFoot.current != null) {
+        // Light Trails: minus and plus stand at the bottom of the TV's lists
+        val step = preference.interval.coerceAtLeast(1)
+        GlowfinSettingRow(
+            title = title,
+            value = summary ?: value.toString(),
+            explain = explain,
+            onClick = {},
+            modifier = modifier,
+            interactionSource = interactionSource,
+            acts =
+                listOf(
+                    BoardAct("Less", stays = true) { onChange((value - step).coerceAtLeast(preference.min)) },
+                    BoardAct("More", stays = true) { onChange((value + step).coerceAtMost(preference.max)) },
+                ),
+            choose = true,
+        )
+        return
+    }
     if (calmKit && rememberIsTv()) {
         CalmStepRow(preference, title, summary, value, onChange, modifier, interactionSource, explain)
         return

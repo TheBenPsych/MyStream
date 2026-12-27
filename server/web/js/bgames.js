@@ -153,16 +153,17 @@
     if (!later) B.bgFirst(box, infoBox);
   };
   B.bgFirst = (box, infoBox) => { const f = box.querySelector("[data-bg]"), g = f && find(f.dataset.bg); if (g && infoBox) infoBox.innerHTML = describe(g); };
-  /** The Scores tab: every game's board, all time: the top 5 and your best */
+  /** The Scores tab, all time: one line for each game with its best three and yours (Light Trails, Ben 2026-12-23) */
   B.bgScores = async () => {
     await loadServer();
     const games = [...PUZZLES.concat(QUIZZES.filter((g) => g.board)).filter((g) => !kids() || g.kids).map((g) => [g.board, g.title, g.key])];
-    const card = ([board, title, key]) => {
-      const top = ((server && server.board[board]) || []).slice().sort((a, b) => b.score - a.score).slice(0, 5);
+    const line = ([board, title, key]) => {
+      const top = ((server && server.board[board]) || []).slice().sort((a, b) => b.score - a.score).slice(0, 3);
       const mine = B.bgBest(board);
-      return `<a class="gscore" href="#/bgame/${key}"><b>${esc(title)}</b>${top.length ? `<ol>${top.map((e) => `<li><span>${esc(e.name.toUpperCase())}</span><span>${e.score.toLocaleString()}</span></li>`).join("")}</ol>` : ""}<small${mine ? "" : ` class="none"`}>${mine ? `Your best ${mine.toLocaleString()}` : top.length ? "You haven't played yet" : "No scores yet. Be the first!"}</small></a>`;
+      const best = top.length ? top.map((e, i) => `${i ? "" : "<b>"}${esc(e.name)} ${e.score.toLocaleString()}${i ? "" : "</b>"}`).join(" · ") : "No scores yet. Be the first!";
+      return `<a class="gsline" href="#/bgame/${key}"><img src="${art({ key })}" alt="" loading="lazy"><span class="grow"><b>${esc(title)}</b><small>${best}</small></span><span class="you">${mine ? `You ${mine.toLocaleString()}` : top.length ? "Not played yet" : ""}</span></a>`;
     };
-    return `<section class="rowx"><h3>Leaderboards · all time</h3><div class="gscores">${games.map(card).join("")}</div></section>`;
+    return `<div class="gsboard"><div class="gslines">${games.map(line).join("")}</div>${B.lightArt("party", "sideart")}</div>`;
   };
 
   // ---------- a game's page ----------

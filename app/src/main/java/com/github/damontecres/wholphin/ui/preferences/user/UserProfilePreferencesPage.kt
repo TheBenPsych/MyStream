@@ -40,6 +40,8 @@ import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.SubtitleModePreference
 import com.github.damontecres.wholphin.preferences.UserProfileSettings
 import com.github.damontecres.wholphin.ui.components.BasicDialog
+import com.github.damontecres.wholphin.ui.components.BoardHead
+import com.github.damontecres.wholphin.ui.components.LocalBoardFoot
 import com.github.damontecres.wholphin.ui.ifElse
 import com.github.damontecres.wholphin.ui.preferences.BenflixProfileSettingsInfo
 import com.github.damontecres.wholphin.ui.preferences.BenflixSettingsFrame
@@ -104,17 +106,18 @@ fun UserProfilePreferencesContent(
             focusRequester.tryRequestFocus()
         }
         Column {
-            BenflixSettingsTitle(stringResource(R.string.profile_specific_settings))
+            val onBoard = LocalBoardFoot.current != null
+            if (!onBoard) BenflixSettingsTitle(stringResource(R.string.profile_specific_settings))
             LazyColumn(
                 state = state,
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(0.dp),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(if (onBoard) 0.dp else 16.dp),
                 modifier = Modifier,
             ) {
                 UserProfileSettings.Preferences.forEachIndexed { groupIndex, group ->
                     item {
-                        BenflixSettingsHeading(stringResource(group.title))
+                        if (onBoard) BoardHead(stringResource(group.title)) else BenflixSettingsHeading(stringResource(group.title))
                     }
                     val groupPreferences =
                         group.preferences +
