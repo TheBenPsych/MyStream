@@ -815,7 +815,17 @@ internal fun LazyListScope.librarySpotItems(
         }
     }
     library?.let {
-        item(key = "library-say") { SpotSay("%,d movies and %,d shows. %,d new this week.".format(it.movies, it.shows, it.addedThisWeek)) }
+        item(key = "library-say") {
+            SpotSay(
+                "%,d %s and %,d %s. %,d new this week.".format(
+                    it.movies,
+                    if (it.movies == 1) "movie" else "movies",
+                    it.shows,
+                    if (it.shows == 1) "show" else "shows",
+                    it.addedThisWeek,
+                ),
+            )
+        }
     }
     item(key = "library-scan") {
         SpotButtons(listOf("Look for new files" to onScan), Modifier.padding(start = SPOT_PAD, top = 6.dp, bottom = 12.dp))
