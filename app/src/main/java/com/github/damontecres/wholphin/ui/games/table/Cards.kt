@@ -3,14 +3,14 @@ package com.github.damontecres.wholphin.ui.games.table
 import kotlin.random.Random
 
 /*
- * The card games played at the Table (Crazy Eights, Go Fish, Blackjack) all speak this
- * shape, so the TV table, the phones and Glowfin's players work the same way for every game.
+ * The card games played at the Table (Crazy Eights, Go Fish, Blackjack) all speak this shape, so the table on the
+ * screen, the turns and Glowfin's players work the same way for every game.
  *
  * Each seat holds a hand. When it's a seat's turn the game says what it can do: which cards it may pick and which
- * buttons it may press (Play, Draw, Pass 3, Bid 4…). The seat picks cards (one or several), then presses a button.
+ * buttons it may press. The seat presses a button, with a card when the button needs one.
  */
 
-/** A button a seat can press now. [cards] is how many picked cards it needs: 0 none, a number, or -1 for 1 or more */
+/** A button a seat can press now. [cards] is how many picked cards it needs: 0 or 1 */
 data class SeatButton(
     val id: String,
     val label: String,
@@ -19,37 +19,20 @@ data class SeatButton(
 
 /** What a seat can do right now */
 data class SeatTurn(
-    /** Plain words for the seat: "Your turn: play a card" */
+    /** Plain words for the seat, like "Nothing fits. Draw a card." */
     val prompt: String,
     /** The hand cards (by index) that can be picked */
     val playable: Set<Int> = emptySet(),
     val buttons: List<SeatButton> = emptyList(),
-    /** Picking adds to a group (pass 3, lay down a set) instead of swapping the one picked card */
-    val pickMany: Boolean = false,
-)
-
-/** What lies in the middle of the table */
-data class TableCenter(
-    /** Cards played in front of each seat (a trick) */
-    val played: Map<Int, Card> = emptyMap(),
-    /** Shared cards face up: the discard pile's top, or the five community cards */
-    val shared: List<Card> = emptyList(),
-    /** Cards left to draw, or -1 when there's no deck on the table */
-    val deck: Int = -1,
-    /** Rummy: the sets and runs laid down */
-    val melds: List<List<Card>> = emptyList(),
-    /** A short line, like "Suit is now ♥" or "Pot 340" */
-    val label: String = "",
-    /** Face-down cards after [shared] (the dealer's hidden card in Blackjack) */
-    val hidden: Int = 0,
-    /** Cards turned face up in front of seats (Hold'em at the showdown) */
-    val reveal: Map<Int, List<Card>> = emptyMap(),
 )
 
 /** One card game being played at the table */
 interface CardGame {
     val seats: Int
     val names: List<String>
+
+    /** Nobody else may see a hand, so it stays hidden until its player is ready */
+    val secret: Boolean
 
     fun hand(seat: Int): List<Card>
 
@@ -66,25 +49,32 @@ interface CardGame {
     /** Glowfin playing [seat]: the button and cards it picks */
     fun glowfin(seat: Int): Pair<String, List<Int>>?
 
-    /** A trick or a hand result is showing; the table calls [advance] after a short pause */
+    /** The end of a hand is showing; the table calls [advance] after a pause */
     val waiting: Boolean
 
     fun advance()
 
     val over: Boolean
 
-    /** Under a seat's name: "8 cards · 12 points" */
+    /** Under a seat's name: "8 cards" */
     fun seatLine(seat: Int): String
-
-    fun center(): TableCenter
 
     /** What just happened, in plain words */
     val message: String
 
-    /** The end-of-game lines, best first */
-    fun results(): List<String>
+    /** How well a seat did, once it's over: the most wins */
+    fun score(seat: Int): Int
 
-    fun winners(): Set<Int>
+    /** The same in words: "12 cards left" */
+    fun endLine(seat: Int): String
+
+    fun winners(): Set<Int> {
+        val top = (0 until seats).maxOf { score(it) }
+        return (0 until seats).filter { score(it) == top }.toSet()
+    }
+
+    /** Whose move it is, or -1 while nobody can do anything */
+    val current: Int get() = (0 until seats).firstOrNull { turn(it) != null } ?: -1
 }
 
 /** Aces count high in trick games and poker */
@@ -92,6 +82,22 @@ val Card.high: Int get() = if (rank == 1) 14 else rank
 
 /** Short text for a card, like "Q♠" */
 val Card.label: String get() = rankName + suitMark
+
+/** A card in words, like "6 of diamonds" */
+val Card.spoken: String
+    get() {
+        val name =
+            when (rank) {
+                1 -> "ace"
+                11 -> "jack"
+                12 -> "queen"
+                13 -> "king"
+                else -> rank.toString()
+            }
+        return "$name of ${SUIT_NAMES[suit]}"
+    }
+
+fun cardsLine(n: Int): String = if (n == 1) "1 card" else "$n cards"
 
 /** How a card travels to a phone: "12-3" */
 val Card.code: String get() = "$rank-$suit"

@@ -182,6 +182,7 @@ fun SeriesHeroContent(
                     note = state.progress?.words(),
                     // Calm T2: the aqua line under the buttons for how much of the show you've watched
                     progress = state.progress?.takeIf { it.started }?.let { showSeen(series) },
+                    noteUnder = true,
                 ),
             )
             if (!easy && subDubInfo?.dub == true && subDubInfo.sub) {
@@ -249,6 +250,7 @@ fun SeriesHeroContent(
                             NextSeasonAsk(
                                 seriesId = series.id,
                                 modifier = Modifier.padding(start = scope.side, end = scope.side, top = 12.dp),
+                                sayWhen = false,
                             )
                         }
                         // Ben 2026-11-22: anime shows get Watch order and Missing pieces (movies and specials)
@@ -328,14 +330,17 @@ fun SeriesHeroContent(
                 )
             }
         }
+    // Ben 2026-12-26: "New episode Sunday" stood under the episodes, cut off by the bottom of the TV with nothing to
+    // press, so the remote couldn't get to it. It is part of the line of facts at the top now, like in the browser
+    val nextAir = if (easy) null else rememberNextAir(series.id)
     TitlePage(
         title = series.title.orEmpty(),
         originalTitle = series.data.originalTitle,
         accent = BenflixColors.Shows,
         picture = TitlePicture.Backdrop(series),
         info =
-            remember(series, state.seasons.size, state.subDub, subDubInfo) {
-                showMeta(series, state.copy(subDub = subDubInfo?.label ?: state.subDub))
+            remember(series, state.seasons.size, state.subDub, subDubInfo, nextAir) {
+                showMeta(series, state.copy(subDub = subDubInfo?.label ?: state.subDub), nextAir)
             },
         // D4: "English dub: Seasons 1 to 4, all 52 episodes · Japanese with subtitles" under the buttons
         statusLine = if (easy) null else subDubInfo?.lines(show = true)?.joinToString(" · ")?.takeIf { it.isNotBlank() },
@@ -545,6 +550,7 @@ private fun EpisodesSection(
                             onLongClick = onHold?.let { hold -> { hold(ep) } },
                             onFocus = { focused = ep },
                             lit = focused?.id == ep.id,
+                            nameBelow = inRow && focused?.id == ep.id,
                             onLitNameCut = { nameCut = it },
                         )
                     }
@@ -740,6 +746,8 @@ internal fun EpisodeCard(
     lit: Boolean = false,
     /** Says whether this card's name was cut off, while it's the lit one */
     onLitNameCut: ((Boolean) -> Unit)? = null,
+    /** The line under the row says a name that is too long for here, so this says only "E3" and it isn't there twice */
+    nameBelow: Boolean = false,
 ) {
     var cut by remember(episode.id) { mutableStateOf(false) }
     if (lit && onLitNameCut != null) {
@@ -766,12 +774,13 @@ internal fun EpisodeCard(
                     .onFocusChanged { if (it.isFocused) onFocus() },
         ) { EpisodePictureInside(episode, width) }
         Text(
-            text = listOfNotNull(number, episode.name).joinToString(" · "),
+            text = if (nameBelow && cut && number != null) number else listOfNotNull(number, episode.name).joinToString(" · "),
             color = if (lit) BenflixColors.Text else BenflixColors.Soft,
             fontSize = BenflixType.small,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            onTextLayout = { cut = it.hasVisualOverflow },
+            // (stays true once found: the short "E3" always fits)
+            onTextLayout = { if (it.hasVisualOverflow) cut = true },
             modifier = Modifier.padding(top = 7.dp),
         )
         if (upcoming) {
@@ -909,11 +918,16 @@ private fun EpisodePictureInside(
 private fun showMeta(
     series: BaseItem,
     state: SeriesState,
+    nextAir: java.time.LocalDate?,
 ): String {
     val d = series.data
     val seasons = state.seasons.size
     val status =
         when {
+            nextAir != null -> {
+                "New episode ${airDayWords(nextAir)}"
+            }
+
             d.status.equals("Ended", true) -> {
                 "Ended"
             }
