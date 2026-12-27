@@ -5,13 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -24,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -48,10 +45,8 @@ import com.github.damontecres.wholphin.services.BookRequests
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.books.BOOK_RATIO
 import com.github.damontecres.wholphin.ui.books.BookCoverImage
-import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
 import com.github.damontecres.wholphin.ui.launchIO
-import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -66,7 +61,6 @@ import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import timber.log.Timber
@@ -80,40 +74,11 @@ class BookRequestsViewModel
         private val serverRepository: ServerRepository,
         val navigationManager: NavigationManager,
     ) : ViewModel() {
-        val query = MutableStateFlow("")
-        val found = MutableStateFlow<List<BookFound>?>(null)
-        val searching = MutableStateFlow(false)
         val requests = MutableStateFlow<BookRequests?>(null)
         val note = MutableStateFlow<String?>(null)
         val problem = MutableStateFlow<String?>(null)
-        private var searchJob: Job? = null
 
         val isAdmin: Boolean get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
-
-        fun search(text: String) {
-            query.value = text
-            searchJob?.cancel()
-            if (text.trim().length < 2) {
-                found.value = null
-                return
-            }
-            searchJob =
-                viewModelScope.launchIO {
-                    delay(450)
-                    searching.value = true
-                    try {
-                        found.value = books.search(text.trim())
-                        problem.value = null
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (ex: Exception) {
-                        Timber.w(ex, "Book search")
-                        problem.value = ex.message ?: "Couldn't search right now"
-                    } finally {
-                        searching.value = false
-                    }
-                }
-        }
 
         suspend fun refresh() {
             try {
@@ -140,7 +105,6 @@ class BookRequestsViewModel
                         ex.message ?: "Couldn't ask for it."
                     }
                 refresh()
-                if (query.value.isNotBlank()) search(query.value)
             }
         }
 
@@ -197,9 +161,6 @@ fun BooksShelf(
         }
     }
     val isTv = rememberIsTv()
-    val query by viewModel.query.collectAsState()
-    val found by viewModel.found.collectAsState()
-    val searching by viewModel.searching.collectAsState()
     val requests by viewModel.requests.collectAsState()
     val note by viewModel.note.collectAsState()
     val problem by viewModel.problem.collectAsState()
@@ -222,60 +183,14 @@ fun BooksShelf(
         }
     }
     val admin = viewModel.isAdmin
-    var askFor by remember { mutableStateOf<BookFound?>(null) }
-    askFor?.let { f ->
-        BookAskPanel(
-            title = f.name,
-            author = f.author,
-            cover = f.cover,
-            admin = admin,
-            onDismiss = { askFor = null },
-            onAsk = { types ->
-                askFor = null
-                viewModel.ask(f, types)
-            },
-        )
-    }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
-    val searchList: @Composable (Modifier) -> Unit = { m ->
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 48.dp),
-            modifier = m,
-        ) {
-            if (isTv) {
-                item(key = "search") {
-                    RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any book or author")
-                }
-            }
-            val f = found
-            when {
-                query.trim().length < 2 -> {
-                    item(key = "type") { Muted("Type a book or an author.") }
-                }
-
-                f == null && searching -> {
-                    item(key = "searching") { Muted("Looking…") }
-                }
-
-                f == null -> {}
-
-                f.isEmpty() -> {
-                    item(key = "nothing") { Muted("Nothing found. Try the author's name, or fewer words.") }
-                }
-
-                else -> {
-                    item(key = "books-title") { Heading("Books") }
-                    items(f, key = { "b" + it.key }) { FoundRow(it, viewModel, onAsk = { askFor = it }) }
-                }
-            }
-        }
-    }
-    if (isTv && searchOpen) {
-        BackHandler { searchOpen = false }
-        searchList(Modifier.fillMaxSize().padding(top = top))
-        return
-    }
+    BrowseWords(
+        listOf(BrowseWord(EVERYTHING, on = true) {}) +
+            shelves
+                ?.rows
+                .orEmpty()
+                .flatMap { it.genres }
+                .map { g -> BrowseWord(g.name, on = false) { shelvesViewModel.openGenre(g) } },
+    )
     val d = shelves
     val r = requests ?: BookRequests(emptyList(), emptyList(), emptyList(), true, emptyList())
     var mode by rememberSaveable { mutableStateOf<String?>(null) }
@@ -331,6 +246,7 @@ fun BooksShelf(
         }
     }
     if (mode != null) {
+        CoverBrowseHead()
         BackHandler { mode = null }
         Column(Modifier.fillMaxSize().padding(top = top)) {
             notes()
@@ -348,13 +264,6 @@ fun BooksShelf(
                         },
                 )
             }
-        }
-        return
-    }
-    if (!isTv && query.trim().length >= 2) {
-        Column(Modifier.fillMaxSize().padding(top = top)) {
-            RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any book or author")
-            searchList(Modifier.fillMaxWidth().weight(1f))
         }
         return
     }
@@ -431,7 +340,12 @@ fun BooksShelf(
                     val botw = listOf(d.hero) + (nytFiction?.items ?: d.top10).filter { it.key != d.hero.key }
                     add(RqCoverRow.Covers("botw", "Book of the week", botw.filter { it.have == null }.map(bookCard)))
                 }
-                if (d.top10.isNotEmpty()) add(RqCoverRow.Covers("top10", "Top 10", d.top10.map(bookCard), ranked = true))
+                if (d.top10.any {
+                        it.have == null
+                    }
+                ) {
+                    add(RqCoverRow.Covers("top10", "Top 10", d.top10.filter { it.have == null }.map(bookCard), ranked = true))
+                }
                 d.rows.forEach { row ->
                     when {
                         row.genres.isNotEmpty() -> {
@@ -485,10 +399,7 @@ fun BooksShelf(
 
                 else -> null
             },
-        above = {
-            if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any book or author")
-            notes()
-        },
+        above = { notes() },
     )
 }
 
@@ -599,71 +510,5 @@ private fun BookWallTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun Heading(text: String) {
-    Text(
-        text,
-        color = BenflixColors.Text,
-        fontSize = BenflixType.rowName,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-}
-
-@Composable
-private fun Muted(text: String) {
-    Text(text, color = BenflixColors.Muted, fontSize = BenflixType.body)
-}
-
-/** One search result: Ask for it opens the Ask for it panel (Ebook and audiobook, Ebook, or Audiobook) */
-@Composable
-private fun FoundRow(
-    f: BookFound,
-    viewModel: BookRequestsViewModel,
-    onAsk: () -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
-        BookCoverImage(f.cover, f.name, Modifier.width(64.dp).aspectRatio(BOOK_RATIO))
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-            Text(
-                f.name,
-                color = BenflixColors.Text,
-                fontSize = BenflixType.lead,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val bits =
-                listOfNotNull(
-                    f.author.takeIf { it.isNotBlank() },
-                    f.year?.toString(),
-                    f.score?.let { "Open Library " + "%.1f".format(it) },
-                )
-            if (bits.isNotEmpty()) {
-                Text(
-                    bits.joinToString(" · "),
-                    color = BenflixColors.Muted,
-                    fontSize = BenflixType.small,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            when {
-                f.have != null -> {
-                    MusicButton("Ready to read", BenflixIcon.CHECK, onClick = { viewModel.open(f.have) })
-                }
-
-                f.asked != null -> {
-                    AskPillChip(bookPill("", f.asked), big = true)
-                }
-
-                else -> {
-                    MusicButton("Ask for it", BenflixIcon.PLUS, primary = true, onClick = onAsk)
-                }
-            }
-        }
     }
 }

@@ -177,7 +177,6 @@ B.rqStatus = (r) => {
   const st = B.askAt(r.mediaInfo).status;
   const wait = outWait(r);
   if (r._missing) return { k: "bad", w: "Missing episodes", dot: true };
-  if (r._newSeason && st !== 2 && st !== 3) return { k: "nyet", w: r._newSeason, dot: false };
   if (st === 5 || (st !== 2 && st !== 3 && libTmdb.has(r.mediaType + ":" + r.id))) return { k: "here", w: "On Glowfin", dot: true };
   if (st === 4) return { k: "bad", w: r.mediaType === "tv" ? "Missing episodes" : "Partly on Glowfin", dot: true };
   if (st === 2) return { k: "wait", w: B.me && B.me.admin ? "Waiting for you" : "Waiting for Ben", dot: true };
@@ -207,6 +206,10 @@ B.rqLabel = (k, w) => {
 // adults-only film or show rating (NC-17, X, 18...). R and TV-MA titles show their rating on the title page only.
 const ADULT_AGES = new Set(["R+", "RX", "NC-17", "X", "XXX", "X18+", "18", "18+", "R18", "R18+", "R-18", "TV-X"]);
 B.ageAdult = (age) => !!age && ADULT_AGES.has(String(age).trim().toUpperCase());
+// Porn and hentai never stand in a row (Ben 2026-12-26: every other adult title does, with its label); searching their
+// name still finds them. AniList and the movie database mark them, and only they get these ratings.
+const EXPLICIT_AGES = new Set(["RX", "X", "XXX", "X18+", "R-18", "TV-X"]);
+B.isExplicit = (x) => !!x && (x.adult === true || x.isAdult === true || EXPLICIT_AGES.has(String(x.age || (B.ageKept(x.mediaType + ":" + x.id) || {}).a || "").trim().toUpperCase()));
 B.adultLabel = (under) => `<span class="rqlabel l-adult${under ? " under" : ""}" title="For adults only">Adult</span>`;
 // Seerr's age rating for a movie or show: the US one first, then any
 B.ageOf = (d, isMovie) => {
@@ -249,6 +252,7 @@ B.ageOf = (d, isMovie) => {
         const age = B.ageOf(d, type === "movie");
         const v = { a: age, x: d && d.adult || B.ageAdult(age) ? 1 : 0 };
         B.ageKeep(type + ":" + id, v.a, v.x);
+        if (el.closest(".rqhome") && B.isExplicit({ adult: d && d.adult, age })) { (el.closest(".top10") || el).remove(); return; }
         mark(el, v);
       }).catch(() => {}).finally(() => { running--; pump(); });
     }
@@ -282,70 +286,8 @@ B.askCard = (r) => {
   const canAsk = !s.dot && (s.k === "nyet" || s.k === "out") && (r.mediaType === "movie" || r.mediaType === "tv");
   return `<button class="poster askcard" data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}" title="${esc(t)}">
     <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${B.rqLabel(s.k, s.w)}${r.adult ? B.adultLabel(!!B.rqLabel(s.k, s.w)) : ""}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
-    <div class="cap">${esc(t)}<small${r._part ? ' class="rqpart"' : ""}>${esc(r._part || year)}</small></div></button>`;
+    <div class="cap">${esc(t)}<small>${esc(year)}</small></div></button>`;
 };
-// Glowfin (Ben, 2026-11-21) "Finish your sets": movies missing from film series you already own part of.
-// Each one says which part it is and which parts are here ("Part 3 · you have 1 and 2").
-const haveWords = (nums) => {
-  const runs = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
-  if (nums.length === 1) return String(nums[0]);
-  if (runs && nums.length > 2) return `${nums[0]} to ${nums[nums.length - 1]}`;
-  return nums.slice(0, -1).join(", ") + " and " + nums[nums.length - 1];
-};
-// Glowfin new look (Ben approved 2026-11-22): the Shows tab's first row. Shows you've been watching with a newer
-// season out than Glowfin has, that nobody asked for yet ("Season 4 is out").
-B.newSeasons = () => B.cached("new-seasons", 1800000, async () => {
-  const eps = await B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Episode&IsPlayed=true&Recursive=true&SortBy=DatePlayed&SortOrder=Descending&Limit=300&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false`).catch(() => ({}));
-  const ids = [...new Set((eps.Items || []).map((x) => x.SeriesId).filter(Boolean))].slice(0, 20);
-  if (!ids.length) return [];
-  const shows = ((await B.get(`/Items?userId=${B.uid()}&Ids=${ids.join(",")}&Fields=ProviderIds&EnableImages=false`).catch(() => ({}))).Items) || [];
-  const today = new Date().toISOString().slice(0, 10), out = [];
-  let i = 0;
-  const next = async () => {
-    while (i < shows.length) {
-      const sh = shows[i++], tmdb = sh.ProviderIds && sh.ProviderIds.Tmdb;
-      if (!tmdb) continue;
-      const [d, here] = await Promise.all([
-        seerr(`/tv/${tmdb}`).catch(() => null),
-        B.get(`/Shows/${sh.Id}/Seasons?userId=${B.uid()}&EnableImages=false`).catch(() => null),
-      ]);
-      if (!d || !here) continue;
-      const last = Math.max(0, ...((here.Items || []).map((x) => x.IndexNumber || 0)));
-      if (!last) continue;
-      const st = new Map(((d.mediaInfo && d.mediaInfo.seasons) || []).map((x) => [x.seasonNumber, x.status]));
-      const newer = (d.seasons || []).filter((x) => x.seasonNumber > last && x.airDate && x.airDate.slice(0, 10) <= today && (st.get(x.seasonNumber) || 1) <= 1).map((x) => x.seasonNumber).sort((a, b) => a - b);
-      if (!newer.length) continue;
-      out.push(Object.assign(d, { mediaType: "tv", _newSeason: newer.length === 1 ? `Season ${newer[0]} is out` : `Seasons ${newer[0]} to ${newer[newer.length - 1]} are out` }));
-    }
-  };
-  await Promise.all([next(), next(), next(), next()]);
-  return out;
-});
-B.finishSets = () => B.cached("finish-sets", 1800000, async () => {
-  const [sets, lib] = await Promise.all([
-    B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=BoxSet&Recursive=true&Fields=ProviderIds&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false&Limit=200`).catch(() => ({})),
-    B.libTmdb().catch(() => new Map()),
-  ]);
-  const ids = [...new Set((sets.Items || []).map((x) => (x.ProviderIds || {}).Tmdb || (x.ProviderIds || {}).TmdbCollection).filter(Boolean))].slice(0, 40);
-  const today = new Date().toISOString().slice(0, 10), out = [];
-  let i = 0;
-  const next = async () => {
-    while (i < ids.length) {
-      const set = await seerr("/collection/" + ids[i++]).catch(() => null);
-      const parts = ((set && set.parts) || []).filter((p) => p && p.id && p.releaseDate && p.releaseDate.slice(0, 10) <= today).sort((a, b) => (a.releaseDate < b.releaseDate ? -1 : 1));
-      const here = (p) => (p.mediaInfo && p.mediaInfo.status >= 4) || lib.has("movie:" + p.id);
-      const have = parts.map((p, n) => (here(p) ? n + 1 : 0)).filter(Boolean);
-      if (!have.length) continue;
-      parts.forEach((p, n) => {
-        if (here(p) || (p.mediaInfo && p.mediaInfo.status >= 2)) return;
-        out.push(Object.assign({}, p, { mediaType: "movie", _part: `Part ${n + 1} · you have ${haveWords(have)}` }));
-      });
-    }
-  };
-  await Promise.all([next(), next(), next(), next()]);
-  return out.slice(0, 40);
-});
-
 // Ben only: sends an ask that got stuck over again (Tower finds out what went wrong and puts it right)
 B.askRetry = async (type, id) => {
   const a = await B.call("POST", `api/admin/holdup/search?kind=${type}&tmdb=${+id}`);
@@ -412,7 +354,9 @@ B.askPanel = async (type, id, opts) => {
         : `<h4 style="margin:16px 0 8px">Ask for ${esc(t)}</h4>${seasons.length > 1 ? `<div class="acts" style="justify-content:flex-start;margin-bottom:8px"><button class="chip on" data-sall>All seasons</button><button class="chip" data-severy title="All of them now, and each new season when it comes out">Every new season from now on</button><button class="chip" data-slast>${esc((seasons.filter((s) => !have.has(s.seasonNumber)).slice(-1)[0] || {}).name || "Newest season")} only</button></div>` : ""}${seasons.length ? `<h4 class="dim" style="margin:8px 0 8px">Or pick seasons</h4>${seasons.map((s) => `<button class="opt ${have.has(s.seasonNumber) ? "" : "on"}" data-season="${s.seasonNumber}" ${have.has(s.seasonNumber) ? "disabled" : ""}>${esc(s.name || "Season " + s.seasonNumber)}<small>${have.has(s.seasonNumber) ? "Asked or on Glowfin" : (s.episodeCount || "") + " episodes"}</small></button>`).join("")}${spHtml}` : ""}
         ${status === 2 || status === 3 ? `<p>${B.rqPillHtml(status === 3 ? { k: "looking", w: "Still looking" } : { k: "asked", w: "Asked · waiting for Ben" })}</p>` : ""}
         <div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for it</button>${B.reqForHtml()}</div>`}
-      ${opts.info ? `<div class="acts" style="margin-top:12px;justify-content:flex-start"><a class="btn" data-moreinfo href="#/ask/${esc(type)}/${esc(id)}">More info</a></div>` : ""}`;
+      ${opts.info ? `<div class="acts" style="margin-top:12px;justify-content:flex-start"><a class="btn" data-moreinfo href="#/ask/${esc(type)}/${esc(id)}">More info</a>${opts.no ? '<button class="btn ghost" data-notme>Not for me</button>' : ""}</div>` : ""}`;
+    const notMe = $("[data-notme]", p);
+    if (notMe) notMe.onclick = () => { B.closeAll(); opts.no(); };
     B.reqForFill(p);
     // Tower's labels when the show is already on Tower: "7 part of the story · 21 more"
     if (spOpen) B.call("GET", `api/extras/show?tmdb=${+id}`).then((x) => { const el = $("[data-spinfo]", p); if (x && x.known && el) el.textContent = `${x.story} part of the story · ${x.nice + x.skip} more`; }).catch(() => {});
@@ -480,7 +424,8 @@ document.addEventListener("click", (e) => {
   const known = B.items["s" + type + id];
   const here = known && known.mediaType ? B.rqStatus(known).k === "here" : !c.classList.contains("poster");
   if (here && /^\d+$/.test(id || "")) return B.go(`#/ask/${type}/${id}`);
-  B.askPanel(type, id, { info: true });
+  // (on For you, a cover you don't want can go for good)
+  B.askPanel(type, id, { info: true, no: c.dataset.pickid && B.forYouNo ? () => B.forYouNo(c.dataset.pickid) : null });
 });
 
 // ---------- Redesign 2 (Ben 2026-11-10): one status helper, five pills, on every tab ----------
@@ -605,7 +550,10 @@ B.rqWaitingCount = async () => {
   ]);
   return ((sw && sw.results) || []).length + ((mus && mus.requests) || []).filter((r) => r.waiting).length + ((bks && bks.waiting) || []).length;
 };
-const RQ_TABS = [["movies", "Movies"], ["shows", "Shows"], ["anime", "Anime"], ["music", "Music"], ["books", "Books"], ["manga", "Manga"], ["yours", "Your asks"], ["manage", "Manage"]];
+// Requests as its own place (Ben 2026-12-26): For you, Browse (the six kinds), Your asks and Manage. A kind's old
+// address (?tab=music) opens Browse on that kind.
+const RQ_PLACES = [["foryou", "For you"], ["browse", "Browse"], ["yours", "Your asks"], ["manage", "Manage"]];
+B.RQ_KINDS = [["movies", "Movies"], ["shows", "Shows"], ["anime", "Anime"], ["music", "Music"], ["books", "Books"], ["manga", "Manga"]];
 // Glowfin new look: the top describes the request cover you point at (name, facts, coloured status tag, story)
 B.rqDescribe = (r) => {
   if (!r) return "";
@@ -622,39 +570,33 @@ const rqArt = (r) => (r && r._ask ? r.art : tmdbImg(r && r.backdropPath, "w1280"
 const detailsAnime = (d) => ((d.genres || []).some((g) => g.id === 16) || (d.genreIds || []).includes(16)) && d.originalLanguage === "ja";
 B.route(/^\/requests/, async (m, nav) => {
   if (B.me.kids) return B.go("#/home");
-  // Requests opens on the tab you used last (the tab order stays Movies, Shows, Anime, Music, Books)
-  let tab = B.q("tab");
-  // Ben 2026-12-09 ("Requests always opens on manage for me"): Manage / Your asks is never the tab it remembers,
-  // so Requests always opens on a browsing tab. A link straight to that tab (the waiting pill) still works.
-  if (!tab) { try { tab = localStorage.getItem("bf-rq-tab"); } catch (e) { tab = null; } if (tab === "yours" || tab === "manage") tab = "movies"; }
+  // Words to look for: there is one search now
+  const typed = B.q("q");
+  if (typed) return location.replace(`#/search?q=${enc(typed)}`);
+  // It always opens on For you; Browse opens on the kind you looked at last. (tab = the place, or the kind in Browse)
+  const isKind = (k) => B.RQ_KINDS.some(([x]) => x === k) && ((k !== "books" && k !== "manga") || !!B.booksTab);
+  let tab = B.q("tab") || "foryou";
+  if (tab === "browse") { try { tab = localStorage.getItem("bf-rq-tab"); } catch (e) { tab = null; } if (!isKind(tab)) tab = "movies"; }
   if (tab === "manage" && !B.me.admin) tab = "yours";
-  if (!RQ_TABS.some(([k]) => k === tab) || ((tab === "books" || tab === "manga") && !B.booksTab)) tab = "movies";
-  const lists = tab === "yours" || tab === "manage";
-  if (!lists) { try { localStorage.setItem("bf-rq-tab", tab); } catch (e) { /* private window */ } }
-  // Glowfin new look (Ben approved 2026-11-22): the tabs are see-through pills, then the search box, a round Filters
-  // button (Movies and Shows) and Ben's yellow Waiting pill. Movies and Shows land straight on a row; the top
-  // describes the cover you point at, with its art behind the page. For: Me lives on the Ask for it panel now.
-  // Light Trails (Ben 2026-12-26): one line of words, Manage with how many wait for Ben, then the search box and Filters.
+  const lists = tab === "yours" || tab === "manage", browse = isKind(tab);
+  if (!lists && !browse) tab = "foryou";
+  if (browse) { try { localStorage.setItem("bf-rq-tab", tab); } catch (e) { /* private window */ } }
+  // Light Trails (Ben 2026-12-26): one line of words, Manage with how many wait for Ben.
   // The top half is Home's: the picture stands on the lines and only the rows scroll.
-  const canFilter = tab === "movies" || tab === "shows", door = canFilter || tab === "anime" || tab === "manga";
-  const words = RQ_TABS.filter(([k]) => ((k !== "books" && k !== "manga") || B.booksTab) && (k !== "manage" || B.me.admin));
-  const rowsBox = `<div class="rows" id="rows">${B.spinner(lists ? "list" : "rows")}</div>`;
-  B.page().innerHTML = B.top("Requests", null, { solid: false }) + `<nav class="ptabs rqtabs" aria-label="Requests places"><span class="rqline">${words.map(([k, l]) => `<a class="${k === tab ? "on" : ""}" href="#/requests?tab=${k}">${l}${k === "manage" ? '<b class="rqwaitn" id="rqwaitn" hidden></b>' : ""}</a>`).join("")}</span>
-      <span class="rqbreak" aria-hidden="true"></span><span class="rqsearch"${lists ? " hidden" : ""}>${I("search")}<input id="rq" placeholder="${tab === "anime" ? "Search anime to ask for" : "Search to ask for anything"}" value="${esc(B.q("q") || "")}"></span>
-      ${canFilter ? `<button class="rqround" id="rqfilt" title="Filters" aria-label="Filters">${I("filter")}<span class="cw">Filters</span></button>` : ""}
-    </nav>${door ? `<div class="home ghome rqhome">${B.doorTop(true)}${rowsBox}</div>` : (tab === "music" || tab === "books" ? B.rqCoverTop(tab !== "music") : "") + rowsBox}`;
-  if (door) $("#doorTop").insertAdjacentHTML("beforeend", B.LIGHT_LINES);
+  const canFilter = tab === "movies" || tab === "shows", door = canFilter || tab === "anime" || tab === "manga" || tab === "foryou";
+  const place = browse ? "browse" : tab, words = RQ_PLACES.filter(([k]) => k !== "manage" || B.me.admin);
+  // (a phone or tablet has no pointing, so nothing at the top describes a cover and the page scrolls as one)
+  const touch = B.touchScreen();
+  const rowsBox = `<div class="rows" id="rows">${B.spinner(lists ? "list" : "rows")}</div>`, head = browse ? B.browseHead(tab) : "";
+  B.page().innerHTML = B.top("Requests", null, { solid: false }) + `<nav class="ptabs rqtabs" aria-label="Requests places"><span class="rqline">${words.map(([k, l]) => `<a class="${k === place ? "on" : ""}" href="#/requests?tab=${k}">${l}${k === "manage" ? '<b class="rqwaitn" id="rqwaitn" hidden></b>' : ""}</a>`).join("")}</span>
+    </nav>${door ? `<div class="home ghome rqhome${browse ? " choosing" : " rqyou"}">${head}${touch ? "" : B.doorTop(true)}${rowsBox}</div>` : browse ? `<div class="rqstage choosing">${head}${B.rqCoverTop(tab !== "music")}</div>${rowsBox}` : rowsBox}`;
+  if (door && !touch) $("#doorTop").insertAdjacentHTML("beforeend", B.LIGHT_LINES);
   if (!lists) B.lightLeave();
   B.wireTop();
-  // The tab you're on is always in view (on a phone Manage, or Your asks, sat off the side of the screen)
+  if (browse) { B.wireBrowseHead(); B.wireSeeAll(nav); }
+  // The word you're on is always in view (on a phone Manage, or Your asks, sat off the side of the screen)
   const line = $(".rqline"), onTab = $(".rqline .on");
   if (line && onTab && line.scrollWidth > line.clientWidth) line.scrollLeft = onTab.offsetLeft - line.offsetLeft - (line.clientWidth - onTab.offsetWidth) / 2;
-  // Find it or ask for it: typing in the box on any tab opens the one Requests search (movies, shows, anime, music,
-  // books and manga together), instead of a different search on each tab
-  $("#rq").addEventListener("input", (e) => {
-    e.stopImmediatePropagation();
-    if (e.target.value.trim()) B.go(`#/search?q=${enc(e.target.value)}&rq=1`);
-  });
   if (B.me.admin) B.rqWaitingCount().then((n) => { const el = $("#rqwaitn"); if (el && B.alive(nav)) { el.textContent = n; el.hidden = !(n > 0); el.title = `${n} waiting for you`; } });
   // One tab that can't load keeps the Requests tabs on screen (so another tab is one click away), says so in
   // plain words with its own Try again, and Requests opens on Movies next time instead of the same broken tab.
@@ -665,10 +607,12 @@ B.route(/^\/requests/, async (m, nav) => {
     if (!B.alive(nav) || !box) return;
     // Polish round 4 L2: Live TV's shape; the describing top (and its loading bars) hides, the tabs stay
     $$("#doorTop, .rqctop").forEach((x) => { x.hidden = true; });
-    box.innerHTML = B.emptyPage("plus", "This part of Requests didn't load", "Try again in a minute, or pick another tab above.",
+    $$(".choosing").forEach((x) => x.classList.add("alone"));
+    box.innerHTML = B.emptyPage("plus", "This part of Requests didn't load", "Try again in a minute, or pick another word above.",
       '<button class="btn white" id="rqretry">Try again</button><a class="btn" href="#/home">Go to Home</a>', B.say(e));
-    $("#rqretry").onclick = () => { B.cache = {}; try { localStorage.setItem("bf-rq-tab", tab); } catch (er) { /* private window */ } B.render(); };
+    $("#rqretry").onclick = () => { B.cache = {}; B.render(); };
   };
+  if (tab === "foryou") return B.forYouTab(nav).catch(tabFail);
   if (tab === "music") return B.musicTab(nav).catch(tabFail);
   if (tab === "books") return B.booksTab(nav).catch(tabFail);
   if (tab === "manga") return B.mangaTab(nav).catch(tabFail);
@@ -680,26 +624,12 @@ B.route(/^\/requests/, async (m, nav) => {
   if (!me || !me.active || !me.userFound) {
     // Polish round 4 L2: Live TV's shape, and the describing top's loading bars no longer stay on screen for good
     $$("#doorTop, .rqctop").forEach((x) => { x.hidden = true; });
-    $("#rows").innerHTML = B.emptyPage("plus", `Asking for movies and shows isn't turned on for ${B.me.name} yet`, B.me.admin ? "Music, books and manga have their own tabs above." : "Ask Ben to turn it on for you.",
+    $$(".choosing").forEach((x) => x.classList.add("alone"));
+    $("#rows").innerHTML = B.emptyPage("plus", `Asking for movies and shows isn't turned on for ${B.me.name} yet`, B.me.admin ? "Music, books and manga are in the pictures above." : "Ask Ben to turn it on for you.",
       '<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>',
       "Check the Jellyfin Enhanced plugin's Seerr settings in Jellyfin's Dashboard.");
     return;
   }
-  // Steady Search (Ben 2026-12-09): titles already on Glowfin show too, with their "On Glowfin" label (before, a
-  // title you own just said "Nothing found. Check the spelling"). Only the newest words' answer is ever drawn.
-  let searchSeq = 0;
-  const search = async (text) => {
-    const my = ++searchSeq;
-    if (!text.trim()) return drawRows();
-    $("#rows").innerHTML = B.spinner("rows");
-    const [r] = await Promise.all([B.seerrSearch(text).catch(() => ({ results: [] })), B.libTmdb().catch(() => null)]);
-    if (!B.alive(nav) || my !== searchSeq) return;
-    const res = (r.results || []).filter((x) => x.mediaType === "movie" || x.mediaType === "tv");
-    const mv = res.filter((x) => x.mediaType === "movie" && !isAnime(x)), tv = res.filter((x) => x.mediaType === "tv" && !isAnime(x)), an = res.filter(isAnime);
-    const people = (r.results || []).filter((x) => x.mediaType === "person");
-    $("#rows").innerHTML = [B.row("Movies", mv.map(B.askCard)), B.row("Shows", tv.map(B.askCard)), B.row("Anime", an.map(B.askCard)),
-      people.length ? `<section class="rowx"><h3>People</h3><div class="wrap dim" style="padding-top:0">${people.slice(0, 8).map((p) => esc(p.name)).join(", ")}</div></section>` : ""].join("") || `<div class="wrap empty">Nothing found for “${esc(text)}”. Check the spelling, or try the original name.</div>`;
-  };
   // Your requests / Waiting for you: only this tab's kind (anime requests sit on Anime, not Shows), with real names
   let asks = { mine: [], waiting: [] };
   const loadLists = async () => {
@@ -769,7 +699,7 @@ B.route(/^\/requests/, async (m, nav) => {
   let described = false;
   // The Filters panel (right-hand side): the two switches flip straight away, a genre fills every row with it
   const openFilters = () => {
-    const draw = () => `<h3>Filters</h3><p class="dim">${tab === "movies" ? "Movies" : "Shows"} tab. Changes show straight away.</p>
+    const draw = () => `<h3>More choices</h3><p class="dim">For ${tab === "movies" ? "movies" : "shows"}. Changes show straight away.</p>
       <button class="opt rqsw ${filt.owned ? "on" : ""}" data-f="owned">Hide what's already on Glowfin<small>Shows with missing episodes always stay</small></button>
       <button class="opt rqsw ${filt.asked ? "on" : ""}" data-f="asked">Hide what's already asked for<small>${filt.asked ? "On" : "Off"}</small></button>
       <h4 class="dim" style="margin:16px 0 8px">Genre</h4>
@@ -782,14 +712,19 @@ B.route(/^\/requests/, async (m, nav) => {
         saveFilt();
         drawWall();
       } else if (g) {
-        const id = +g.dataset.rqgenre;
-        genre = id ? GENRES.find((x) => x[1] === id) : null;
-        loadWalls().catch(tabFail);
+        pickGenre(+g.dataset.rqgenre);
       } else return;
       p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button>` + draw();
     });
   };
-  if (canFilter) $("#rqfilt").onclick = openFilters;
+  // The plain words over the rows: the ones most people want, then every genre and the hide switches in More choices
+  const WORDS = tab === "movies" ? [["Funny", 35], ["Scary", 27], ["Exciting", 28], ["Romantic", 10749], ["Mystery", 9648], ["Family", 10751]]
+    : [["Funny", 35], ["Exciting", 10759], ["Mystery", 9648], ["Family", 10751], ["Crime", 80], ["Drama", 18]];
+  const pickGenre = (id) => { genre = id ? GENRES.find((x) => x[1] === id) : null; drawWords(); loadWalls().catch(tabFail); };
+  const drawWords = () => B.browseWords([{ label: "Everything", on: !genre, pick: () => pickGenre(0) }]
+    .concat(WORDS.map(([label, id]) => ({ label, on: !!genre && genre[1] === id, pick: () => pickGenre(id) })))
+    .concat([{ label: "More choices", on: !!genre && !WORDS.some((w) => w[1] === genre[1]), pick: openFilters }]));
+  if (canFilter) drawWords();
   const drawRows = async () => {
     if (tab === "anime") { animeUi = B.animeRequests(nav, () => asks, openList, askCards, asksIn); return; }
     $("#rows").innerHTML = `<div id="rqasks"></div><div id="rqrows">${B.spinner("rows")}</div>`;
@@ -816,7 +751,7 @@ B.route(/^\/requests/, async (m, nav) => {
     if (!B.alive(nav)) return;
     if (groups.every((g, i) => got[i].every((x) => !x))) throw new Error("Requests didn't answer.");
     const mt = tab === "movies" ? "movie" : "tv";
-    const kindOk = (x) => (tab === "anime" ? x.originalLanguage === "ja" : !isAnime(x));
+    const kindOk = (x) => !B.isExplicit(x) && (tab === "anime" ? x.originalLanguage === "ja" : !isAnime(x));
     const seen = new Set();
     const uniq = (l) => l.filter((x) => !seen.has(x.mediaType + x.id) && seen.add(x.mediaType + x.id));
     const all = (i, m) => uniq((got[i] || []).flatMap((l) => ((l && l.results) || []).map((x) => Object.assign(x, { mediaType: x.mediaType || m || mt }))).filter(kindOk));
@@ -844,22 +779,7 @@ B.route(/^\/requests/, async (m, nav) => {
     drawWall();
     checkMissing(nav);
     if (tab === "movies") labelLater(nav);
-    // Shows: "New seasons for shows you watch" goes under the two Top 10s once it's worked out (not inside one genre)
-    if (tab === "shows" && !genre) {
-      B.newSeasons().then((items) => {
-        if (!items.length || !B.alive(nav) || genre || walls.some((w) => w.id === "newseasons")) return;
-        walls.splice(walls.filter((w) => w.ranked).length, 0, { id: "newseasons", title: "New seasons for shows you watch", ranked: false, items, owned: [] });
-        drawWall();
-      }).catch(() => {});
-    }
-    // "Finish your sets" joins after Trending once it's worked out (Movies only, not inside one genre)
-    if (tab === "movies" && !genre) {
-      B.finishSets().then((items) => {
-        if (!items.length || !B.alive(nav) || genre || walls.some((w) => w.id === "sets")) return;
-        walls.push({ id: "sets", title: "Finish your sets", ranked: false, items, owned: [] });
-        drawWall();
-      }).catch(() => {});
-    }
+    // (New seasons and film sets to finish are on For you now)
   };
   // The two Top 10s, best known first. Movies need their digital or disc day looked up: a handful at a time, only as many
   // as it takes to fill both (at most 10 seconds the first time, after that they're kept)
@@ -912,10 +832,8 @@ B.route(/^\/requests/, async (m, nav) => {
     };
     await Promise.all([next(), next(), next(), next()]);
   };
-  let t;
-  $("#rq").oninput = (e) => { clearTimeout(t); t = setTimeout(() => search(e.target.value), 350); };
   const asksIn = loadLists().catch(() => {});
-  if (B.q("q")) search(B.q("q")).catch(tabFail); else drawRows().catch(tabFail);
+  drawRows().catch(tabFail);
   asksIn.then(() => { if (B.alive(nav) && tab === "anime" && animeUi) animeUi.drawSide(); });
 });
 // The line above the wall: name · year · Coming date · score
@@ -1434,15 +1352,27 @@ B.wireRqCoverTop = (describe, coverOf) => {
   if (!B.isCalm()) B.wireCoverGlow();
   return show;
 };
+// The one Ask for it panel for a song: hear 30 seconds, then ask for the song or its whole album
+B.songPanel = (d, ask, onClose) => {
+  const admin = B.me.admin;
+  const s = B.side(`<h3>${esc(d.mname)}</h3><p class="dim">${esc(d.maname)}</p><h4 style="margin:14px 0 8px">Ask for ${esc(d.mname)}</h4>
+    ${admin ? "" : `<p class="dim">Ben says yes before it downloads.</p>`}
+    <div class="acts" style="justify-content:flex-start;margin:4px 0 12px">${B.previewBtn(d.msong)}<span class="dim">Hear 30 seconds</span></div>
+    <button class="opt" data-pick="song">${admin ? "Ask for this song" : "Ask Ben for this song"}</button><button class="opt" data-pick="album">${admin ? "Ask for the whole album" : "Ask Ben for the whole album"}</button>`, onClose);
+  s.addEventListener("click", (e) => {
+    const one = e.target.closest("[data-pick]");
+    if (one) B.busy(one, () => ask(one.dataset.pick));
+  });
+};
+B.songCard = (s) => songCard(s);
 B.rqPillsRow = (title, pills) => `<section class="rowx"><h3>${esc(title)}</h3><div class="row rqpillrow">${pills.join("")}</div></section>`;
 // Redesign 2: Music sits on the same side list and wall as the other tabs. Grown-up family profiles can ask
 // too; their song and album asks wait for Ben's Approve before anything downloads.
 B.musicTab = async (nav) => {
   const admin = B.me.admin;
-  $("#rq").placeholder = "Songs, albums, artists";
   const rows = $("#rows");
-  rows.innerHTML = `<div id="mfound"></div><div id="msplit">${B.spinner("rows")}</div>`;
-  let searching = false, tidyFolder = null, disc = null, st = null, picked = B.q("mlist") || null, described = null;
+  rows.innerHTML = `<div id="msplit">${B.spinner("rows")}</div>`;
+  let tidyFolder = null, disc = null, st = null, picked = B.q("mlist") || null, described = null;
   // Ben 2026-11-15: Top 100, then Trending (one list per genre), then a few "Because you have <song>" lists that
   // Tower picks again every time the page opens, then More.
   const lists = () => {
@@ -1508,9 +1438,9 @@ B.musicTab = async (nav) => {
     box.innerHTML = notes + ownRow + ls.filter((l) => l.songs).map(songsRow).join("")
       + B.row("New this week", (disc.new || []).map(mAlbum)) + B.row("Editors' picks", (disc.picks || []).map(mAlbum))
       + B.row("Artists", (disc.artists || []).map(mArtist))
-      + ((disc.genres || []).length ? B.rqPillsRow("Genres", disc.genres.map((g) => `<button class="chip" data-mgenre="${g.id}">${esc(g.name)}</button>`)) : "")
       + (admin ? B.rqPillsRow("Bring in a playlist", [`<button class="chip on" data-rqpick="playlist">Bring in a playlist ›</button>`]) : "")
       + B.rqPillsRow("Your music asks", [`<button class="chip" data-rqpick="yours">Asked for <b>${mine.length}</b></button>`].concat(admin ? [`<button class="chip" data-rqpick="waiting">Waiting for you <b>${waiting.length}</b></button>`] : []));
+    B.browseWords([{ label: "Everything", on: true }].concat((disc.genres || []).map((g) => ({ label: g.name, pick: () => openGenre(g.id) }))));
     if (!described) {
       described = B.wireRqCoverTop(describe, coverOf);
       const first = $("#msplit [data-id]");
@@ -1525,11 +1455,11 @@ B.musicTab = async (nav) => {
       // (the list you were in used to change under you), with the song just asked for marked
       if (again && old && old.because) disc.because = old.because;
     }
-    if (B.alive(nav) && !searching) draw();
+    if (B.alive(nav)) draw();
   };
   const loadStatus = async () => {
     try { st = await music("GET", "/status"); } catch (e) { if (B.alive(nav) && !st) B.toast(B.say(e)); return; }
-    if (B.alive(nav) && !searching && picked !== "playlist") draw();
+    if (B.alive(nav) && picked !== "playlist") draw();
     if (picked === "playlist") drawTools();
   };
   // Ben's music tools: playlists, the Music Drop folder and the tidy-up
@@ -1552,20 +1482,6 @@ B.musicTab = async (nav) => {
       ${t.running ? `<p class="dim">${t.mode === "preview" ? "Checking…" : "Tidying…"}</p>` : tidyFolder ? `<div class="acts" style="justify-content:flex-start;margin-bottom:10px"><button class="btn" data-mtidy="preview">Check first</button><button class="btn white" data-mtidy="apply">Tidy it</button>${t.undo_files.length ? `<button class="btn" data-mtidy="undo">Undo last tidy-up</button>` : ""}</div>` : ""}
       ${t.result ? `<p>${esc(t.result)}</p>` : ""}${t.lines.length ? `<pre class="log">${esc(t.lines.slice(-200).join("\n"))}</pre>` : ""}`;
     rows.dataset.undo = t.undo_files[t.undo_files.length - 1] || "";
-  };
-  const search = async (text) => {
-    const box = $("#mfound");
-    searching = text.trim().length >= 2;
-    $("#msplit").style.display = searching ? "none" : "";
-    if (!searching) { box.innerHTML = ""; draw(); return; }
-    box.innerHTML = `<div class="wrap">${B.spinner("list")}</div>`;
-    let r;
-    try { r = await music("GET", "/search?q=" + enc(text.trim())); } catch (e) { box.innerHTML = B.loadFail(e, "Music search didn't load"); return; }
-    if (!B.alive(nav) || $("#rq").value.trim() !== text.trim()) return;
-    const none = !r.songs.length && !r.albums.length && !r.artists.length;
-    box.innerHTML = (r.songs.length ? `<div class="wrap"><h3 class="section-title">Songs</h3><div class="list">${r.songs.slice(0, 12).map((x) => songLine(x)).join("")}</div></div>` : "")
-      + B.row("Albums", r.albums.map(albumCard)) + B.row("Artists", r.artists.map(artistCard))
-      + (none ? `<div class="wrap empty">Nothing found. Try fewer words, or the artist's name.</div>` : "");
   };
   // Ben 2026-11-16: asking for a song from a Genres, album or artist panel used to close it, so he had to open it
   // again for every song. Now the panel he came from opens again, scrolled back to the same spot.
@@ -1625,8 +1541,6 @@ B.musicTab = async (nav) => {
     B.closeAll();
     page = null;
     reopen(bk);
-    const q = $("#rq").value;
-    if (q.trim().length >= 2) search(q);
     loadStatus();
     drawDiscover(true);
     return admin ? `Asked for ${name}. You can follow it in Manage.` : `Asked Ben for ${name}. He says yes before it downloads.`;
@@ -1643,14 +1557,7 @@ B.musicTab = async (nav) => {
       // The one Ask for it panel: hear 30 seconds, then ask for the song or the whole album.
       // Closing it, or asking, goes back to the Genres/album/artist panel it was opened from.
       const bk = fromPage(b);
-      const s = B.side(`<h3>${esc(d.mname)}</h3><p class="dim">${esc(d.maname)}</p><h4 style="margin:14px 0 8px">Ask for ${esc(d.mname)}</h4>
-        ${admin ? "" : `<p class="dim">Ben says yes before it downloads.</p>`}
-        <div class="acts" style="justify-content:flex-start;margin:4px 0 12px">${B.previewBtn(d.msong)}<span class="dim">Hear 30 seconds</span></div>
-        <button class="opt" data-pick="song">${admin ? "Ask for this song" : "Ask Ben for this song"}</button><button class="opt" data-pick="album">${admin ? "Ask for the whole album" : "Ask Ben for the whole album"}</button>`, () => reopen(bk));
-      s.addEventListener("click", (ev) => {
-        const one = ev.target.closest("[data-pick]");
-        if (one) B.busy(one, () => (one.dataset.pick === "song" ? ask("song", d.msong, d.mname, bk) : ask("album", d.malbum, d.maname, bk)));
-      });
+      B.songPanel(d, (kind) => (kind === "song" ? ask("song", d.msong, d.mname, bk) : ask("album", d.malbum, d.maname, bk)), () => reopen(bk));
     } else if (d.malbumonly) { const bk = fromPage(b); B.busy(b, () => ask("album", d.malbumonly, d.maname, bk)); }
     else if (d.mopen) { const [k, id] = d.mopen.split(":"); openPage(k, id, k === "album" && b.closest(".side") && shownArtist ? shownArtist : null); }
     else if (d.mback) openPage("artist", d.mback);
@@ -1680,12 +1587,9 @@ B.musicTab = async (nav) => {
   };
   document.addEventListener("click", onClick);
   B.onLeave(() => document.removeEventListener("click", onClick));
-  let t;
-  $("#rq").oninput = (e) => { clearTimeout(t); t = setTimeout(() => search(e.target.value), 400); };
-  B.every(10000, () => { if (!searching) loadStatus(); });
+  B.every(10000, loadStatus);
   drawDiscover();
   loadStatus();
-  if (B.q("q")) search(B.q("q"));
   // Music redesign 3: an album or artist that isn't on Benflix, opened from an artist page (?mopen=album:123)
   const mo = /^(album|artist):(\d+)$/.exec(B.q("mopen") || "");
   if (mo) openPage(mo[1], mo[2]);
@@ -1750,6 +1654,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
     trending: () => ({ key: "trending-anilist", tower: "trending-anilist", sort: ["TRENDING_DESC"], formats: SHOWS, pages: 2 }),
     kitsu: () => ({ key: "trending-kitsu", tower: "trending-kitsu", src: "Kitsu", towerOnly: true }),
     mal: () => ({ key: "trending-mal", tower: "trending-mal", src: "MyAnimeList", mal: true }),
+    trend: () => ({ key: "trend-all", src: "MyAnimeList", all: [asks.mal(), asks.trending(), asks.kitsu()] }),
     gems: () => ({ key: "gems", tower: "gems", sort: ["SCORE_DESC"], formats: SHOWS.concat("MOVIE"), scoreOver: 79, popUnder: 50000, popOver: 2000 }),
     dubbed: () => ({ key: "finished", tower: "finished", status: "FINISHED", formats: SHOWS, pages: 4 }),
     movies: () => ({ key: "movies", tower: "movies", src: "MyAnimeList", formats: ["MOVIE"] }),
@@ -1803,7 +1708,18 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
   const towerCard = (c) => ({ id: c.id, idMal: c.idMal, titles: c.titles || [], format: c.format, year: c.year, score: c.score, malScore: c.malScore,
     episodes: c.episodes, next: c.nextEpisode, status: c.status, cover: c.cover, later: !!c.later, banner: c.banner || null, story: c.story || "", age: c.age || "", outOn: c.outOn, cinema: !!c.cinema });
   const loadOwn = (a) => (a.mal ? malTrending() : a.malFirst ? malTrending().then((l) => (l.length ? l : loadAl(a)), () => loadAl(a)) : loadAl(a));
-  const load = (a) => (a.tower
+  const load = async (a) => {
+    if (!a.all) return loadOne(a);
+    // Several lists as one: each one's turn, in their order; it only fails when none of them came
+    const got = await Promise.allSettled(a.all.map(loadOne)), seen = new Set();
+    if (got.every((x) => x.status === "rejected")) throw got[0].reason;
+    return got.flatMap((x) => x.value || []).filter((c) => {
+      const keys = [c.id, c.idMal && "m" + c.idMal, cleanName(c.titles[0])].filter(Boolean), twice = keys.some((k) => seen.has(k));
+      keys.forEach((k) => seen.add(k));
+      return !twice;
+    });
+  };
+  const loadOne = (a) => (a.tower
     ? fromTower(a.tower).then((r) => {
       if (!r || (r.old && !a.towerOnly)) { if (a.towerOnly) throw notReady("Glowfin can't reach Tower right now."); return loadOwn(a); }
       if (!r.items.length) throw notReady(r.note);
@@ -2003,14 +1919,15 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
     if (opts.keep) items = items.filter(opts.keep);
     await mapSoon(items);
     if (!B.alive(nav) || !box.isConnected) return;
+    items = items.filter((c) => !B.isExplicit(c));
     const shown = items.filter((c) => !has(own, c)), here = items.length - shown.length;
     const list = opts.ranked ? shown.slice(0, 10) : shown;
     if (opts.onShown) opts.onShown(list);
     const name = title + (note || here ? ` <span class="dim" style="font-size:.7em;font-weight:500">${esc([note, here ? `${here} already on Glowfin` : ""].filter(Boolean).join(" · "))}</span>` : "");
     box.innerHTML = list.length
-      ? B.row(title, list.map((c, i) => card(c, opts.ranked ? i + 1 : 0))).replace(`<h3>${esc(title)}`, `<h3>${name}`)
+      ? opts.wall ? `<section class="rowx"><h3>${name}</h3><div class="grid rqwall">${list.map((c) => card(c, 0)).join("")}</div></section>` : B.row(title, list.map((c, i) => card(c, opts.ranked ? i + 1 : 0))).replace(`<h3>${esc(title)}`, `<h3>${name}`)
       : `<section class="rowx"><h3>${name}</h3><div class="wrap empty">${here ? "You already have all of these on Glowfin." : "Nothing here right now."}</div></section>`;
-    if (!described && list[0] && key === "top") {
+    if (!described && list[0] && (key === "top" || key === "mood")) {
       described = true;
       await Promise.race([asksIn, new Promise((ok) => setTimeout(ok, 1500))]);
       if (!B.alive(nav)) return;
@@ -2036,7 +1953,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
     if (!B.alive(nav) || !box.isConnected) return;
     const now = Date.now() / 1000, today = new Date(); today.setHours(0, 0, 0, 0);
     const seen = new Set();
-    const list = all.filter((a) => !has(own, a.card) && a.at >= now - 6 * 3600).sort((x, y) => x.at - y.at).filter((a) => !seen.has(a.card.id) && seen.add(a.card.id));
+    const list = all.filter((a) => !has(own, a.card) && !B.isExplicit(a.card) && a.at >= now - 6 * 3600).sort((x, y) => x.at - y.at).filter((a) => !seen.has(a.card.id) && seen.add(a.card.id));
     const when = (a) => {
       const d = new Date(a.at * 1000), dd = new Date(d); dd.setHours(0, 0, 0, 0);
       const n = Math.round((dd - today) / 86400000);
@@ -2048,18 +1965,18 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
   };
   const recipe = (f) => { const m = (f[3].genres || []).concat(f[3].tags || []).join(" + "), n = (f[3].noGenres || []).concat(f[3].noTags || []); return n.length ? m + " · " + n.map((x) => "no " + x).join(", ") : m; };
   const feelsOk = () => FEELS.filter((f) => !tags || (f[3].tags || []).every((t) => tags.some((x) => x.name === t)));
-  const drawMoods = () => {
-    const box = $("#anr-moods");
-    if (!box) return;
-    const fs = feelsOk();
-    if (!feel || !fs.includes(feel)) feel = fs[0] || null;
-    box.innerHTML = `<section class="rowx"><h3>Moods</h3><div class="row an-moods" style="padding:0 var(--gutter);gap:8px;flex-wrap:wrap">${fs.map((f) => `<button class="chip ${f === feel ? "on" : ""}" data-an-feel="${esc(f[0])}" style="--c:${f[2]}">${esc(f[0])}</button>`).join("")}</div></section>`;
-    if (feel) fillRow("mood", asks.feel(feel), "Mood: " + feel[0], recipe(feel));
+  // The words over the rows: Everything, the moods, then every genre and tag in More choices
+  const drawWords = () => B.browseWords([{ label: "Everything", on: !feel, pick: () => { feel = null; drawWords(); draw(); } }]
+    .concat(feelsOk().map((f) => ({ label: f[0], on: f === feel, pick: () => { feel = f; drawWords(); drawMood(); } })))
+    .concat([{ label: "More choices", pick: openTags }]));
+  const drawMood = () => {
+    $("#rows").innerHTML = rowBox("mood");
+    fillRow("mood", asks.feel(feel), feel[0], recipe(feel) === feel[0] ? "" : recipe(feel), { wall: true });
   };
   let topIds = new Set();
   // Mix and match tags: a side panel. Click a tag to need it, again to leave it out, a third time to clear it.
   const openTags = async () => {
-    const p = B.side(`<h3>Mix and match tags</h3>${B.spinner()}`);
+    const p = B.side(`<h3>More choices</h3>${B.spinner()}`);
     if (!tags) { try { tags = await tagList(); } catch (e) { tags = []; } }
     let at = 0;
     const paint = async () => {
@@ -2069,7 +1986,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
       const groups = {};
       tags.forEach((t) => { const g = (t.category || "Other").split("-")[0]; (groups[g] = groups[g] || []).push(t.name); });
       const picked = must.length || leave.length;
-      p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button><h3>Mix and match tags</h3><p class="dim">Click a tag to need it. Click again to leave it out. A third click clears it.</p>`
+      p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button><h3>More choices</h3><p class="dim">Click a tag to need it. Click again to leave it out. A third click clears it.</p>`
         + (picked ? `<div class="row" style="margin-bottom:10px;flex-wrap:wrap;gap:6px">${must.concat(leave).map(chip).join("")}<button class="chip" data-an-clear>Clear all</button></div><div id="anmix"></div>` : "")
         + `<details class="antags" ${picked ? "" : "open"}><summary>Genres and tags</summary><h4>Genres</h4><div class="row" style="flex-wrap:wrap;gap:6px">${GENRES.map(chip).join("")}</div>`
         + Object.keys(groups).sort().map((g) => `<h4>${esc(g)}</h4><div class="row" style="flex-wrap:wrap;gap:6px">${groups[g].sort().map(chip).join("")}</div>`).join("") + `</details>`;
@@ -2100,9 +2017,8 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
   };
   let described = false;
   const draw = () => {
-    const ROWS = ["top", "upcoming", "season", "week", "tr-al", "tr-mal", "tr-kitsu", "moods", "mood", "tags", "dubbed", "gems", "movies", "next", "last"];
+    const ROWS = ["top", "upcoming", "season", "trend", "week", "dubbed", "gems", "movies", "next", "last"];
     $("#rows").innerHTML = `<div id="rqasks">${B.askWides(myAsks())}</div>` + ROWS.map(rowBox).join("");
-    $("#anr-tags").innerHTML = `<section class="rowx"><h3>Mix and match tags</h3><div class="row" style="padding:0 var(--gutter);gap:8px"><button class="chip on" data-an-tags>Every genre and tag ›</button></div></section>`;
     topIds = new Set();
     const inTop = (l) => l.forEach((c) => { topIds.add(c.id); if (c.idMal) topIds.add(-c.idMal); });
     Promise.all([
@@ -2113,14 +2029,10 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
         // The rows under them leave out what the two Top 10s show
         const skipTop = (c) => !topIds.has(c.id) && !(c.idMal && topIds.has(-c.idMal));
         fillRow("season", asks.season(0), "This season", sLabel(SEASONS[0]) + " · airing now", { keep: skipTop });
-        fillRow("tr-al", asks.trending(), "Trending on AniList", "Right after the Top 10", { keep: skipTop });
-        // Ben 2026-12-07: "we should have that and one for MAL"
-        fillRow("tr-mal", asks.mal(), "Trending on MyAnimeList", "Right after the Top 10", { keep: skipTop });
-        // Ben 2026-12-07: "also give a top 10 to Kitsu as well"
-        fillRow("tr-kitsu", asks.kitsu(), "Trending on Kitsu", "Right after the Top 10", { keep: skipTop });
+        // Ben 2026-12-26: the three Trending rows are one, MyAnimeList's first, then what only AniList or Kitsu has
+        fillRow("trend", asks.trend(), "Trending", "Right after the Top 10", { keep: skipTop });
       });
     fillWeek();
-    drawMoods();
     if (dub && dub.size) fillRow("dubbed", asks.dubbed(), "Finished and dubbed", "Every episode out, with English voices", { keep: (c) => c.idMal && dub.has(c.idMal) });
     fillRow("gems", asks.gems(), "Hidden gems", "Scores of 8 and up that few people have found");
     fillRow("movies", asks.movies(), "Anime movies", "");
@@ -2174,9 +2086,6 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
     const t = e.target;
     const a = t.closest("[data-an]");
     if (a) { const c = B.animeCards[a.dataset.an]; if (c) open(c, a); return; }
-    const f = t.closest("[data-an-feel]");
-    if (f) { feel = FEELS.find((x) => x[0] === f.dataset.anFeel) || null; return drawMoods(); }
-    if (t.closest("[data-an-tags]")) return openTags();
     if (t.closest("[data-an-retry]")) {
       Object.keys(B.cache).filter((k) => k.startsWith("anime-")).forEach((k) => { delete B.cache[k]; });
       const top = $("#doorTop"); if (top) top.hidden = false;
@@ -2186,7 +2095,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
   // Dubs, tags and what's on Glowfin first (so owned shows stay out of every row), then the rows
   Promise.all([owned().catch(() => null), dubs().catch(() => null), tagList().catch(() => null)]).then(([o, d, t]) => {
     own = o; dub = d; tags = t;
-    if (B.alive(nav)) draw();
+    if (B.alive(nav)) { drawWords(); if (feel) drawMood(); else draw(); }
   });
   $("#rows").innerHTML = B.spinner("rows");
   return { drawSide: () => {} };

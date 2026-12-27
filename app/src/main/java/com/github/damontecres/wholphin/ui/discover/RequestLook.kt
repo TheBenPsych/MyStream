@@ -63,8 +63,6 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -506,36 +504,14 @@ fun requestScoreParts(scores: String?): List<StripPart> =
         }.orEmpty()
 
 /*
- * The pills along the top: the tabs, a little gap, then the round Search and Filters pills and Ben's yellow
- * Waiting pill. On TV they sit in the header's own row; phones get them as one sideways row under the header.
+ * The words along the top. On TV they sit in the header's own row; phones get them as one sideways row under the header.
  */
-
-/** The top pills press these, and the tab that's showing answers (like [RequestsSearch]) */
-internal object RequestsFilters {
-    private val _presses = MutableStateFlow(0)
-    val presses: StateFlow<Int> = _presses
-
-    fun ask() {
-        _presses.value += 1
-    }
-}
-
-/** Runs [open] when Filters on the top pills is pressed while this tab is showing */
-@Composable
-internal fun OnRequestsFilters(open: () -> Unit) {
-    val presses by RequestsFilters.presses.collectAsState()
-    val seen = remember { RequestsFilters.presses.value }
-    LaunchedEffect(presses) {
-        if (presses != seen) open()
-    }
-}
 
 @Composable
 internal fun RequestsPillBar(
     tabs: List<String>,
     selected: Int,
     onTab: (Int) -> Unit,
-    showFilters: Boolean,
     waitingCount: Int?,
     onWaiting: () -> Unit,
     wide: Boolean,
@@ -546,7 +522,7 @@ internal fun RequestsPillBar(
     val picked = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
     val waiting = waitingCount?.takeIf { it > 0 }
     if (GlowfinTheme.calm && !wide) {
-        CalmPhoneBar(tabs, selected, onTab, showFilters, waiting, onWaiting, picked, modifier, down)
+        CalmPhoneBar(tabs, selected, onTab, waiting, onWaiting, picked, modifier, down)
         return
     }
     // Light Trails (Ben 2026-12-26): on a TV everything is a word on one line, and how many asks wait for Ben stands on
@@ -587,11 +563,6 @@ internal fun RequestsPillBar(
                 if (label == MANAGE_TAB && waiting != null) WaitingCount(waiting)
             }
         }
-        if (showFilters) {
-            item(key = "filters") {
-                DoorTab(label = "Filters", selected = false, wide = wide, onClick = RequestsFilters::ask)
-            }
-        }
     }
 }
 
@@ -619,15 +590,13 @@ private fun WaitingCount(count: Int) {
 }
 
 /**
- * Phones, Calm R1 (Ben 2026-12-02): plain word tabs, then Filters and "2 waiting for you" as a quiet line of words under
- * them
+ * Phones, Calm R1 (Ben 2026-12-02): plain word tabs, then Search and "2 to answer" as a quiet line of words under them
  */
 @Composable
 private fun CalmPhoneBar(
     tabs: List<String>,
     selected: Int,
     onTab: (Int) -> Unit,
-    showFilters: Boolean,
     waiting: Int?,
     onWaiting: () -> Unit,
     picked: List<FocusRequester>,
@@ -635,7 +604,6 @@ private fun CalmPhoneBar(
     down: FocusRequester?,
 ) {
     val edge = BenflixSpace.phoneEdge
-    val hasTools = showFilters || waiting != null
     val tools = remember { FocusRequester() }
     // (one focus group for both lines, so the buttons never pick up the page's own way of putting the remote back)
     Column(modifier.fillMaxWidth().focusGroup()) {
@@ -646,7 +614,7 @@ private fun CalmPhoneBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .tabLineDown(if (hasTools) tools else down)
+                    .tabLineDown(tools)
                     .then(picked.getOrNull(selected)?.let { Modifier.focusRestorer(it) } ?: Modifier),
         ) {
             itemsIndexed(tabs, key = { i, _ -> "tab-$i" }) { i, label ->
@@ -659,19 +627,17 @@ private fun CalmPhoneBar(
                 )
             }
         }
-        if (hasTools) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier =
-                    Modifier
-                        .padding(start = (edge - 10.dp).coerceAtLeast(0.dp), top = 2.dp)
-                        .tabLineDown(down)
-                        .focusRequester(tools),
-            ) {
-                if (showFilters) QuietWord("Filters", null, false, RequestsFilters::ask)
-                if (waiting != null) QuietWord("$waiting waiting for you", CALM_YELLOW, false, onWaiting)
-            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier =
+                Modifier
+                    .padding(start = (edge - 10.dp).coerceAtLeast(0.dp), top = 2.dp)
+                    .tabLineDown(down)
+                    .focusRequester(tools),
+        ) {
+            QuietWord("Search", null, false, RequestsSearch::ask)
+            if (waiting != null) QuietWord("$waiting to answer", CALM_YELLOW, false, onWaiting)
         }
     }
 }
@@ -729,14 +695,12 @@ data class RequestFilterState(
     val filters: FindFilters,
     val hideOwned: Boolean,
     val hideAsked: Boolean,
-    val familyOnly: Boolean,
 )
 
 @Composable
 fun RequestFiltersPanel(
     section: FindSection,
     state: RequestFilterState,
-    isAdmin: Boolean,
     showLanguage: Boolean,
     onChange: (RequestFilterState) -> Unit,
     onDismiss: () -> Unit,
@@ -763,7 +727,7 @@ fun RequestFiltersPanel(
                 val f = state.filters
                 val title =
                     when (picking) {
-                        null -> "Filters"
+                        null -> MORE_CHOICES
                         else -> picking.orEmpty()
                     }
                 Text(
@@ -779,9 +743,9 @@ fun RequestFiltersPanel(
                         if (picking ==
                             null
                         ) {
-                            "${if (section == FindSection.MOVIES) "Movies" else "Shows"} tab. Changes show straight away."
+                            "For ${if (section == FindSection.MOVIES) "movies" else "shows"}. Changes show straight away."
                         } else {
-                            "Back goes to Filters"
+                            "Back goes to $MORE_CHOICES"
                         },
                     color = Glowfin.Dim,
                     fontSize = BenflixType.small,
@@ -808,14 +772,6 @@ fun RequestFiltersPanel(
                                     value = onOff(state.hideAsked),
                                     explain = null,
                                     onClick = { onChange(state.copy(hideAsked = !state.hideAsked)) },
-                                )
-                            }
-                            item(key = "family") {
-                                GlowfinSettingRow(
-                                    title = "Family-friendly only",
-                                    value = onOff(state.familyOnly),
-                                    explain = if (isAdmin) "On by default for everyone but you" else "Up to PG-13 and TV-PG",
-                                    onClick = { onChange(state.copy(familyOnly = !state.familyOnly)) },
                                 )
                             }
                             item(key = "genre") {

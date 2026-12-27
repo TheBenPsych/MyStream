@@ -491,6 +491,40 @@ fun isAdultContent(
     }
 }
 
+/** Porn and hentai themselves, by age rating: MyAnimeList's Rx and the X ratings (R+, NC-17 and 18 are only "Adult") */
+private val EXPLICIT_RATINGS = setOf("X", "XXX", "X18+", "RX", "R-18", "TV-X")
+
+private val EXPLICIT_WORDS =
+    listOf("hentai", "porn film", "porno film", "pornographic film", "pornographic animation", "hardcore porn")
+
+/** True for an age rating only porn and hentai get */
+fun isExplicitAge(age: String?): Boolean = age != null && age.trim().uppercase() in EXPLICIT_RATINGS
+
+/**
+ * True for porn and hentai (Ben 2026-12-26: adult titles stay in Requests with their "Adult" label, "keeping out pornos
+ * and hentai unless searched for"). Everything explicit is adult content too, but most adult content isn't explicit.
+ */
+fun isExplicitContent(
+    details: JsonObject,
+    ageRating: String?,
+): Boolean =
+    details["adult"].str() == "true" ||
+        isExplicitAge(ageRating) ||
+        tags(details).any { tag ->
+            val lower = tag.lowercase()
+            EXPLICIT_WORDS.any { lower.contains(it) }
+        }
+
+/** Titles found to be porn or hentai this app run ("MOVIE-123"): no Requests row shows them */
+object ExplicitFlags {
+    private val _flagged = MutableStateFlow<Set<String>>(emptySet())
+    val flagged: StateFlow<Set<String>> = _flagged
+
+    fun mark(key: String) {
+        if (key !in _flagged.value) _flagged.update { it + key }
+    }
+}
+
 /**
  * Benflix: titles found to be adult content this app run ("MOVIE-123"), so every Seerr card can show
  * the "Adult content" banner once its details have been looked up.

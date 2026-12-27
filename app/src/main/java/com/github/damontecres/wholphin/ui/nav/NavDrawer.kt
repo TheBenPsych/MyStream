@@ -534,7 +534,7 @@ fun NavDrawer(
     LaunchedEffect(destination) { downloadsOpen = false }
 
     val onClickSearch = {
-        viewModel.navigationManager.navigateTo(destination.search())
+        viewModel.navigationManager.navigateTo(Destination.Search())
     }
     val onClickProfile = {
         if (easy) {
@@ -1087,7 +1087,7 @@ fun NavDrawer(
             profileItems = profileItems,
             minutesWatched = minutes,
             onHome = { nav.goToHome() },
-            onSearch = { fromMenu(destination.search()) },
+            onSearch = { fromMenu(Destination.Search()) },
             onRequests = { fromMenu(Destination.Requests) },
             onPlace = goPlace,
             onItem = { nav.navigateTo(it.destination()) },
@@ -1258,9 +1258,6 @@ internal val APP_PROBLEMS =
         "Something else",
     )
 
-/** Search from the side menu: on Requests it looks for things to ask for (its own Search word is gone from the top) */
-private fun Destination.search() = Destination.Search(requests = this is Destination.Requests)
-
 /**
  * Report this page (R2): where the report was sent from, in words, with the title lit on screen.
  * "Movies (lit: Dune)", "Show page (lit: Overlord S4 E10 ...)", "Settings: Look".
@@ -1305,7 +1302,7 @@ internal fun reportWhere(destination: Destination): String {
             }
 
             is Destination.Search -> {
-                if (destination.requests) "Requests search" else "Search"
+                "Search"
             }
 
             is Destination.SeriesOverview -> {

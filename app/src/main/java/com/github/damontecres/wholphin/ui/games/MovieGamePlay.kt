@@ -9,6 +9,9 @@ import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.games.party.PartyJoinScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.BlitzScreen
 import com.github.damontecres.wholphin.ui.games.puzzles.TimelineScreen
+import com.github.damontecres.wholphin.ui.games.quiz.ClosestWinsScreen
+import com.github.damontecres.wholphin.ui.games.quiz.QuizGame
+import com.github.damontecres.wholphin.ui.games.quiz.QuizNightScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -25,6 +28,18 @@ fun MovieGamePlayPage(
 
         MovieGame.BLITZ -> {
             BlitzScreen(modifier)
+        }
+
+        MovieGame.QUIZ -> {
+            QuizNightScreen(QuizGame.QUIZ, modifier)
+        }
+
+        MovieGame.NAME_INTRO -> {
+            QuizNightScreen(QuizGame.INTRO, modifier)
+        }
+
+        MovieGame.CLOSEST -> {
+            ClosestWinsScreen(modifier)
         }
 
         else -> {}

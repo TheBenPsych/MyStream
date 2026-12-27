@@ -141,7 +141,11 @@ data class GamePageInfo(
                 pills =
                     listOf(
                         g.players,
-                        if (g.group == MovieGameGroup.PARTY) "Android phones join" else "Remote or Android phone",
+                        when {
+                            g.party != null -> "Android phones join"
+                            g.group == MovieGameGroup.PARTY -> "One remote for everyone"
+                            else -> "Remote or Android phone"
+                        },
                         g.minutes,
                     ),
                 boardKey = g.boardKey,
@@ -285,6 +289,10 @@ fun GameInfoPage(
                     if (info.table.oneRemote || info.table.atTable) {
                         InfoLine("No phones and no accounts needed. Anyone can just type a name.", dim = true)
                     }
+                } else if (info.boardKey == null && info.movie?.party == null) {
+                    InfoLine("Everybody plays on this screen. It says whose turn it is, so one remote is enough.")
+                    InfoLine("Alone, you play against Glowfin.")
+                    InfoLine("No phones and no accounts needed. Anyone can just type a name.", dim = true)
                 } else if (info.boardKey == null) {
                     InfoLine("Everyone joins with their own Android phone: Glowfin › Games › Join party.")
                     InfoLine("iPhones can't join, because Glowfin is only on Android.", dim = true)

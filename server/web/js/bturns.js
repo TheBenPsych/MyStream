@@ -7,7 +7,7 @@
   .tn-who{margin:auto;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;width:min(100%,900px);padding:16px;box-sizing:border-box;max-height:100%;overflow-y:auto}
   .tn-who h2,.tn-who p{margin:0}.tn-who h2{font-size:30px}
   .tn-faces{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-  .tn-face{width:104px;padding:10px 4px;border:0;border-radius:14px;background:transparent;color:var(--ink2);font:inherit;font-size:15px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .tn-face{width:112px;padding:10px 4px;border:0;border-radius:14px;background:transparent;color:var(--ink2);font:inherit;font-size:15px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px}
   .tn-face span.nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tn-face.on{color:var(--ink);font-weight:600}
   html:not(.touch) .tn-face:hover,.tn-face:focus-visible{background:#fff;color:#0b0d12;outline:0}

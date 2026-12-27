@@ -631,8 +631,8 @@ fun GamesPage(
                                 EmberCard(journey, isTv, onClick = { viewModel.navigationManager.navigateTo(Destination.EmberRoad) })
                                 GameRows(viewModel = viewModel, isTv = isTv, only = setOf("party"), board = board, onFocus = onFocus)
                                 InfoText(
-                                    "Party games run on the TV. Everyone opens Glowfin on their Android phone, goes to Games and " +
-                                        "presses Join a party, then answers on the phone. 3 to 8 players.",
+                                    "Most party games need one remote and nothing else. Only Draw the movie and Ember Road use phones: " +
+                                        "open Glowfin on an Android phone, go to Games and press Join a party.",
                                 )
                             }
 
