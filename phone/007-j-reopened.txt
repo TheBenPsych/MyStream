@@ -1,0 +1,10 @@
+  [391,170][689,249] Glowfin
+  [490,176][689,244] Glowfin
+  [233,383][847,475] Who's watching?
+  [221,583][491,853] demo
+  [231,904][481,950] demo
+  [589,583][859,853] Kids
+  [599,904][849,950] Kids
+  [231,1340][481,1432] Add someone
+  [239,1501][841,1541] Press and hold a picture to change it
+  [402,1644][678,1690] Change server

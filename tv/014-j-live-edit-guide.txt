@@ -1,0 +1,24 @@
+  [180,186][574,226] Add a favourite channel
+  [958,189][1244,224] By name or number
+  [176,284][1272,359] Switch off the types you never watch. They leave the guide, and you skip them when you change channels.
+  [180,493][295,533] Movies
+  [1203,496][1244,531] On
+  [180,585][315,625] Comedy
+  [1203,588][1244,623] On
+  [180,677][406,717] Kids & Family
+  [1203,680][1244,715] On
+  [180,769][421,809] Sci-Fi & Anime
+  [1203,772][1244,807] On
+  [180,861][587,901] Documentaries & Nature
+  [1203,864][1244,899] On
+* [152,373][1272,469] 
+  [180,401][269,441] News
+  [1203,404][1244,439] On
+  [120,60][226,100] Comedy
+  [286,60][512,100] Kids & Family
+  [572,60][813,100] Sci-Fi & Anime
+  [873,60][1280,100] Documentaries & Nature
+  [1340,60][1515,100] Edit guide
+  [1644,49][1774,112] 11:58
+  [1782,73][1824,106] PM
+  [36,1001][84,1049] demo

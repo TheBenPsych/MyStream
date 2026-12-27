@@ -1,0 +1,20 @@
+{
+ "mode": "phone",
+ "steps": [
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | http://10.0.2.2:8096 | Next",
+  "screen login-4: Sign in to Glowfin | Signing in to a938b9dbcc45 | Name | Password | Sign in | Already signed in on a TV? Sign in here with a code instead: | Sign in with a code",
+  "screen typed-user: Sign in to Glowfin | Signing in to a938b9dbcc45 | Name | demo | Password | Sign in | Already signed in on a TV? Sign in here with a code instead: | Sign in with a code",
+  "sign-in screen: Home | What fits tonight | Choose your rows | Arrived today | Test Show | Kids Cartoon Test | Surround Test | Big Color Test | Top 10 this week | Surround Test | Test Pattern One | Search | Home | Movies | Shows | Anime | Music | More",
+  "signed in",
+  "welcome setup: didn't open (this account already did it)",
+  "screen j-home: Home | What fits tonight | Choose your rows | Arrived today | Test Show | Kids Cartoon Test | Surround Test | Big Color Test | Top 10 this week | Surround Test | Test Pattern One | Search | Home | Movies | Shows | Anime | Music | More",
+  "=== live tv ===",
+  "screen j-live-first-look: Live TV | Guide | Favourites | \u25cf LIVE | 101  \u00b7  Robot News | Morning Report | 11:41 PM \u2013 12:11 AM  \u00b7  Next: The Long Interview | A pretend show for the robots, long enough to fill two lines on a TV so the page can be checked. | Guide | News | Movies | Comedy | Kids & Family | Channel | Now | Next | ",
+  "screen j-reopened: Glowfin | Glowfin | Who's watching? | demo | demo | Kids | Kids | Add someone | Press and hold a picture to change it | Change server"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": [],
+ "welcome": "not shown"
+}

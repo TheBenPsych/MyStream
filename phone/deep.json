@@ -1,0 +1,115 @@
+{
+ "mode": "phone",
+ "steps": [
+  {
+   "step": "home",
+   "shot": 5,
+   "focused": null,
+   "focus_box": null,
+   "covered": [],
+   "small": [],
+   "texts": [
+    "Home",
+    "What fits tonight",
+    "Choose your rows",
+    "Arrived today",
+    "Test Show",
+    "Kids Cartoon Test",
+    "Surround Test",
+    "Big Color Test",
+    "Top 10 this week",
+    "Surround Test",
+    "Test Pattern One",
+    "Search",
+    "Home",
+    "Movies",
+    "Shows",
+    "Anime",
+    "Music",
+    "More"
+   ]
+  },
+  {
+   "step": "live-first-look",
+   "shot": 6,
+   "focused": null,
+   "focus_box": null,
+   "covered": [],
+   "small": [
+    "1101 (381x35 dp)"
+   ],
+   "texts": [
+    "Live TV",
+    "Guide",
+    "Favourites",
+    "\u25cf LIVE",
+    "101  \u00b7  Robot News",
+    "Morning Report",
+    "11:41 PM \u2013 12:11 AM  \u00b7  Next: The Long Interview",
+    "A pretend show for the robots, long enough to fill two lines on a TV so the page can be checked.",
+    "Guide",
+    "News",
+    "Movies",
+    "Comedy",
+    "Kids & Family",
+    "Channel",
+    "Now",
+    "Next",
+    "News",
+    "101",
+    "Morning Report",
+    "The Long Interview",
+    "Movies",
+    "201",
+    "A Quiet Winter",
+    "The Last Ferry Home",
+    "Comedy",
+    "301",
+    "Two Left Feet",
+    "The Night Desk",
+    "Kids & Family",
+    "601",
+    "Story Time",
+    "Bear Next Door",
+    "Sci-Fi & Anime",
+    "801",
+    "Station Nine: The Long Way Round to the Other Side",
+    "Signal",
+    "Documentaries & Nature",
+    "1101",
+    "Rivers of Ice",
+    "Night Garden"
+   ]
+  },
+  {
+   "step": "reopened",
+   "shot": 7,
+   "focused": null,
+   "focus_box": null,
+   "covered": [],
+   "small": [],
+   "texts": [
+    "Glowfin",
+    "Glowfin",
+    "Who's watching?",
+    "demo",
+    "demo",
+    "Kids",
+    "Kids",
+    "Add someone",
+    "Press and hold a picture to change it",
+    "Change server"
+   ]
+  }
+ ],
+ "problems": [],
+ "deep": {
+  "files": {},
+  "timings": {
+   "first start to Home (with sign-in)": 111.7,
+   "open the app again to Home": 6.2
+  },
+  "notes": []
+ },
+ "crashes": []
+}

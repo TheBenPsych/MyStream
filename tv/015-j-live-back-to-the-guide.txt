@@ -1,0 +1,45 @@
+  [532,136][656,171] 11:30 PM
+  [1210,136][1337,171] 12:30 AM
+  [1549,136][1662,171] 1:00 AM
+  [815,139][881,174] Now
+  [164,205][240,240] 301
+  [240,205][454,240] Robot Comedy
+  [466,210][490,234] Favourite
+  [552,205][748,240] Two Left Feet
+  [1569,205][1790,240] The Night Desk
+  [164,281][240,316] 101
+  [240,281][413,316] Robot News
+  [665,281][891,316] Morning Report
+  [1004,281][1287,316] The Long Interview
+  [1682,281][1860,316] Weather and Roads
+  [164,357][240,392] 201
+  [240,357][436,392] Robot Movies
+  [609,357][824,392] A Quiet Winter
+  [1287,357][1589,392] The Last Ferry Home
+  [164,433][240,468] 601
+  [240,433][400,468] Robot Kids
+  [835,433][991,468] Story Time
+  [1513,433][1738,468] Bear Next Door
+  [164,509][240,544] 801
+  [240,509][425,544] Robot Space
+  [552,509][1069,544] Station Nine: The Long Way Round to the Other Side
+  [1117,509][1208,544] Signal
+  [164,585][240,620] 1101
+  [240,585][436,620] Robot Nature
+  [552,585][736,620] Rivers of Ice
+  [1400,585][1597,620] Night Garden
+  [1739,585][1861,620] Rivers of Ice
+  [468,911][747,961] Two Left Feet
+  [771,919][1268,954] 11:30 PM to 1:00 AM · 1 h 1 min left
+  [468,967][1490,1042] Robot Comedy. A pretend show for the robots, long enough to fill two lines on a TV so the page can be checked.
+  [1731,937][1888,972] OK  Watch
+  [1522,980][1888,1015] Hold OK  Not a favourite
+  [120,60][226,100] Comedy
+  [286,60][512,100] Kids & Family
+  [572,60][813,100] Sci-Fi & Anime
+  [873,60][1280,100] Documentaries & Nature
+* [1312,32][1536,128] 
+  [1340,60][1508,100] Edit guide
+  [1644,49][1774,112] 11:58
+  [1782,73][1824,106] PM
+  [36,1001][84,1049] demo

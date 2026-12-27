@@ -1,0 +1,46 @@
+  [39,153][247,220] Live TV
+  [73,272][171,312] Guide
+  [244,272][418,312] Favourites
+  [79,398][190,437] ● LIVE
+  [230,400][516,436] 101  ·  Robot News
+  [59,449][384,498] Morning Report
+  [59,508][680,548] 11:41 PM – 12:11 AM  ·  Next: The Long Interview
+  [59,558][680,598] A pretend show for the robots, long enough to fill two lines on a TV so the page can be checked.
+  [59,707][195,762] Guide
+  [269,712][358,752] News
+  [446,712][560,752] Movies
+  [648,712][782,752] Comedy
+  [870,712][1060,752] Kids & Family
+  [59,807][343,843] Channel
+  [343,807][748,843] Now
+  [748,807][1060,843] Next
+  [59,893][148,933] News
+  [206,999][259,1035] 101
+  [343,989][600,1029] Morning Report
+  [748,997][1045,1037] The Long Interview
+  [59,1121][173,1161] Movies
+  [206,1227][260,1263] 201
+  [343,1217][586,1257] A Quiet Winter
+  [748,1225][1045,1265] The Last Ferry Home
+  [59,1349][193,1389] Comedy
+  [206,1455][259,1491] 301
+  [343,1445][565,1485] Two Left Feet
+  [748,1453][1045,1493] The Night Desk
+  [59,1577][286,1617] Kids & Family
+  [206,1683][260,1719] 601
+  [343,1673][521,1713] Story Time
+  [748,1681][1045,1721] Bear Next Door
+  [59,1805][299,1845] Sci-Fi & Anime
+  [206,1911][261,1947] 801
+  [343,1901][733,1941] Station Nine: The Long Way Round to the Other Side
+  [748,1909][1045,1949] Signal
+  [59,2033][464,2073] Documentaries & Nature
+  [206,2139][275,2175] 1101
+  [343,2129][554,2169] Rivers of Ice
+  [748,2137][1045,2175] Night Garden
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [950,2278][1030,2314] More

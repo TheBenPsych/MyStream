@@ -1,0 +1,30 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen login-1: Looking for your server\u2026 | Checking your home Wi-Fi",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | http://10.0.2.2:8096 | 192.168.1. | :8096 | .duckdns.org | http:// | https:// | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Delete | 1 | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w |",
+  "screen login-4: Glowfin | Glowfin | Sign in with your phone | In Glowfin on your phone, tap More, then your name, then Sign in a TV, and type this code: | 9 | 7 | 6 | 6 | 4 | 6 | Waiting for your phone\u2026 | No Glowfin on your phone? Scan this with its camera, sign in, and type the code there. | Or type it in | Name |",
+  "screen typed-user: Glowfin | Glowfin | Sign in with your phone | In Glowfin on your phone, tap More, then your name, then Sign in a TV, and type this code: | 9 | 7 | 6 | 6 | 4 | 6 | Waiting for your phone\u2026 | No Glowfin on your phone? Scan this with its camera, sign in, and type the code there. | Or type it in | Name |",
+  "sign-in screen: Test Show | 1m | TV-PG | New episode \u00b7 S1 E1 | Test episode 1. | Arrived today | Test Show | Kids Cartoon Test | Surround Test | Big Color Test | Test Pattern One | Top 10 this week | Home | What fits tonight | Choose your rows | 11:56 | PM | demo",
+  "signed in",
+  "welcome setup: didn't open (this account already did it)",
+  "screen j-home: Test Show | 1m | TV-PG | New episode \u00b7 S1 E1 | Test episode 1. | Arrived today | Test Show | Kids Cartoon Test | Surround Test | Big Color Test | Test Pattern One | Top 10 this week | Home | What fits tonight | Choose your rows | 11:57 | PM | demo",
+  "=== live tv ===",
+  "screen j-live-first-look: 11:30 PM | 12:30 AM | 1:00 AM | Now | 101 | Robot News | The Long Interview | Weather and Roads | Morning Report | 201 | Robot Movies | A Quiet Winter | The Last Ferry Home | 301 | Robot Comedy | Two Left Feet | The Night Desk | 601 | Robot Kids | Story Time | Bear Next Door | 801 | Robot Space | St",
+  "screen j-live-later-show: 11:30 PM | 12:30 AM | 1:00 AM | Now | 101 | Robot News | Morning Report | The Long Interview | Weather and Roads | 201 | Robot Movies | A Quiet Winter | The Last Ferry Home | 301 | Robot Comedy | Two Left Feet | The Night Desk | 601 | Robot Kids | Story Time | Bear Next Door | 801 | Robot Space | St",
+  "screen j-live-later-show-opened: The Night Desk | 301  Robot Comedy  \u00b7  1:00 AM \u2013 1:30 AM | A pretend show for the robots, long enough to fill two lines on a TV so the page can be checked. | Remind me every time | Watch this channel now | Add to favourites | Remind me",
+  "screen j-live-made-a-favourite: 11:30 PM | 12:30 AM | 1:00 AM | Now | 101 | Robot News | Morning Report | The Long Interview | Weather and Roads | 201 | Robot Movies | A Quiet Winter | The Last Ferry Home | 301 | Robot Comedy | Favourite | The Night Desk | Two Left Feet | 601 | Robot Kids | Story Time | Bear Next Door | 801 | Robo",
+  "screen j-live-last-channel: 11:30 PM | 12:30 AM | 1:00 AM | Now | 101 | Robot News | Morning Report | The Long Interview | Weather and Roads | 201 | Robot Movies | A Quiet Winter | The Last Ferry Home | 301 | Robot Comedy | Favourite | Two Left Feet | The Night Desk | 601 | Robot Kids | Story Time | Bear Next Door | 801 | Robo",
+  "screen j-live-back-to-the-first: 11:30 PM | 12:30 AM | 1:00 AM | Now | 101 | Robot News | The Long Interview | Weather and Roads | Morning Report | 201 | Robot Movies | A Quiet Winter | The Last Ferry Home | 301 | Robot Comedy | Favourite | Two Left Feet | The Night Desk | 601 | Robot Kids | Story Time | Bear Next Door | 801 | Robo",
+  "screen j-live-one-type: 11:30 PM | 12:30 AM | 1:00 AM | Now | 201 | Robot Movies | A Quiet Winter | The Last Ferry Home | A Quiet Winter | 11:35 PM to 12:35 AM \u00b7 36 min left | Robot Movies. A pretend show for the robots, long enough to fill two lines on a TV so the page can be checked. | OK  Watch | Hold OK  Favourite | Gu",
+  "screen j-live-one-type-down: 11:30 PM | 12:30 AM | 1:00 AM | Now | 201 | Robot Movies | The Last Ferry Home | A Quiet Winter | A Quiet Winter | 11:35 PM to 12:35 AM \u00b7 36 min left | Robot Movies. A pretend show for the robots, long enough to fill two lines on a TV so the page can be checked. | OK  Watch | Hold OK  Favourite | Gu",
+  "screen j-live-edit-guide: Add a favourite channel | By name or number | Switch off the types you never watch. They leave the guide, and you skip them when you change channels. | Movies | On | Comedy | On | Kids & Family | On | Sci-Fi & Anime | On | Documentaries & Nature | On | News | On | Comedy | Kids & Family | Sci-Fi & A",
+  "screen j-live-back-to-the-guide: 11:30 PM | 12:30 AM | 1:00 AM | Now | 301 | Robot Comedy | Favourite | Two Left Feet | The Night Desk | 101 | Robot News | Morning Report | The Long Interview | Weather and Roads | 201 | Robot Movies | A Quiet Winter | The Last Ferry Home | 601 | Robot Kids | Story Time | Bear Next Door | 801 | Robo",
+  "screen j-live-watching: ",
+  "screen j-reopened: Glowfin | Glowfin | Who's watching? | demo | demo | Kids | Kids | Hold OK on a picture to change it | Add someone | Change server"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": [],
+ "welcome": "not shown"
+}

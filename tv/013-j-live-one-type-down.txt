@@ -1,0 +1,25 @@
+  [532,136][656,171] 11:30 PM
+  [1210,136][1337,171] 12:30 AM
+  [1549,136][1662,171] 1:00 AM
+  [815,139][881,174] Now
+  [164,205][240,240] 201
+  [240,205][436,240] Robot Movies
+  [1287,205][1589,240] The Last Ferry Home
+* [589,174][1259,270] 
+  [609,205][824,240] A Quiet Winter
+  [468,911][774,961] A Quiet Winter
+  [798,919][1274,954] 11:35 PM to 12:35 AM · 36 min left
+  [468,967][1574,1042] Robot Movies. A pretend show for the robots, long enough to fill two lines on a TV so the page can be checked.
+  [1731,937][1888,972] OK  Watch
+  [1606,980][1888,1015] Hold OK  Favourite
+  [120,60][137,100] Guide
+  [197,60][370,100] Favourites
+  [430,60][519,100] News
+  [579,60][697,100] Movies
+  [757,60][892,100] Comedy
+  [952,60][1178,100] Kids & Family
+  [1238,60][1479,100] Sci-Fi & Anime
+  [1539,60][1568,100] Documentaries & Nature
+  [1644,49][1774,112] 11:58
+  [1782,73][1824,106] PM
+  [36,1001][84,1049] demo

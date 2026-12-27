@@ -1,0 +1,8 @@
+  [248,168][832,247] Sign in to Glowfin
+  [262,295][819,344] Signing in to a938b9dbcc45
+  [79,444][186,456] Name
+* [79,456][1001,582] demo
+  [79,619][249,631] Password
+  [464,812][617,865] Sign in
+  [42,936][1038,1039] Already signed in on a TV? Sign in here with a code instead:
+  [387,1107][777,1156] Sign in with a code
