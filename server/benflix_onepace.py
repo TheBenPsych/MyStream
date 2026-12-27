@@ -1279,7 +1279,7 @@ def bad_copy(arc, num):
     key = _key(arc, num)
     path = _have().get(key)
     if not path:
-        return "This One Pace episode isn't on Tower any more. Get it from the One Pace card (Server > Library)."
+        return "This One Pace episode isn't on Tower any more. Get it from the One Pace card (Server > Tower > What Tower does by itself)."
     data = _load_data()
     a = data["arcs"].get(arc) or {}
     ep = next((e for e in a.get("episodes") or [] if str(e.get("episode")) == str(num)), None) or {}
@@ -1319,7 +1319,7 @@ def bad_copy(arc, num):
         return f"Moved the bad copy of {label} to Replaced, but couldn't start the new download: {e}"
     log(f"bad copy: {label} ({crc or 'unread'}) moved to Replaced, fresh copy asked for")
     return (f"Tower moved the bad copy of {label} aside and is downloading a fresh one. {started} "
-            "(Server > Library > One Pace).")
+            "(Server > Tower > What Tower does by itself > One Pace).")
 
 
 def card_do(do):

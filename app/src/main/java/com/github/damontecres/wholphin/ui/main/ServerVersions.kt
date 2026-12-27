@@ -94,7 +94,7 @@ internal fun appVersionRows(
 }
 
 /** Benflix: "today", "yesterday", "3 days ago" or a date */
-private fun seenText(at: Long?): String {
+internal fun seenText(at: Long?): String {
     if (at == null || at <= 0) return "Last on: not known"
     val minutes = ((System.currentTimeMillis() - at) / 60_000).toInt()
     return "Last on " +

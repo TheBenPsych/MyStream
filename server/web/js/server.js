@@ -1,5 +1,6 @@
-/* Benflix web: the Server page (main profile only). Laid out like Jellyfin's dashboard (Ben 2026-12-16): one list
-   down the left with every page in it, and the Dashboard first. Everything the old Tools website did lives here. */
+/* Benflix web: the Server page's tools (main profile only), one function per page in PAGES. Everything the old Tools
+   website did lives here. Where each page sits, and the four pages in front of them (Today, People, Library, Tower),
+   is js/portal.js (Ben 2026-12-27). */
 "use strict";
 
 const call = (m, p, b) => B.call(m, p, b);
@@ -127,7 +128,8 @@ PAGES.jellyfin = (el) => cardPage("jellyfin", el);
 PAGES.gamestream = (el) => cardPage("gamestream", el);
 // Server > Health (Ben's picks, 2026-11-22, benflix_health.py): Tower's parts, the black box, the crash notebook and
 // the changes diary, all as Tower cards on one page
-const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"], ["healthfix", "Warn me and fix it"], ["crashes", "Crash notebook"], ["diary", "Changes diary"], ["smallproblems", "Small problems this week"], ["speed", "Speed"], ["apphealth", "Glowfin problems"], ["devicechecks", "Device checks"], ["gamechecks", "Game checks"], ["sources", "Outside sites"]];
+const HEALTH_CARDS = [["health", ""], ["healthparts", "Parts"], ["health24", "Last 24 hours"]];
+["healthfix", "crashes", "diary", "smallproblems", "speed", "apphealth", "devicechecks", "gamechecks", "sources", "try", "fixlist"].forEach((n) => { PAGES[n] = (el) => cardPage(n, el); });
 // Full check batch 10 (Ben 2026-12-21): how Tower is doing now stays open; every other part is one line with its dot and
 // headline, and opens when you press it. The ones you open stay open while you move around the Server page.
 const healthOpen = new Set();
@@ -144,63 +146,6 @@ PAGES.health = (el) => {
     } : null);
   });
 };
-// Redesign 2 (Server and Settings, approved sv2-glance): the five sections sit on the doors' side menu
-// (js/doors.js draws it). Overview puts the answer first; Tools are grouped by job in five tiles.
-const TOOL_GROUPS = [
-  { id: "tlib", label: "Library", icon: "film", line: "The library checkup, posters and better copies", subs: [["missing", "Missing episodes"], ["tidy", "Checkup"], ["animemovies", "Anime movies"], ["onepace", "One Pace"], ["specialsbonus", "Specials & bonus"], ["groups", "Skipped groups"], ["posters", "Fix posters"], ["find", "Find copies"], ["playtest", "Play test"]] },
-  { id: "tdl", label: "Downloads", icon: "dl", line: "What's downloading, and stuck ones", subs: [["downloads", "Downloads"]] },
-  { id: "tppl", label: "People", icon: "user", line: "Messages, Glowfin versions and Kids ratings", subs: [["messages", "Messages"], ["versions", "Versions"], ["kidsratings", "Kids ratings"]] },
-  { id: "tfix", label: "Playback fixes", icon: "play", line: "Tidy track names, games that didn't start, game streaming, converting", subs: [["devicecheck", "Check this browser"], ["tracks", "Track names"], ["gameproblems", "Games that didn't start"], ["gamestream", "Game streaming"], ["convert", "Converting"], ["tvready", "TV sound and subtitles"]] },
-  { id: "ttower", label: "Tower", icon: "server", line: "Setup command, apps, drive health, jobs, safety copy, away check", subs: [["setup", "Setup command"], ["apps", "Apps"], ["drives", "Drive health"], ["drivemap", "What's on each drive"], ["updates", "Night updates"], ["unstick", "Stuck apps"], ["dockerspace", "App space"], ["chores", "Jobs and restart"], ["backup", "Safety copy"], ["away", "Away check"], ["addons", "Jellyfin add-ons"], ["livetv", "Live TV lists"], ["booklists", "Lists and keys"], ["webversion", "Web version"], ["jellyfin", "Rarely needed"]] },
-];
-const SECTIONS = [
-  // Polish round 4 L3: the first small choice is "At a glance", so the page never says "Overview" twice
-  { id: "overview", label: "Overview", subs: [["overview", "At a glance"], ["week", "This week"], ["problems", "Problems"]] },
-  { id: "watching", label: "Watching", subs: [["now", "Right now"], ["activity", "Activity"]] },
-  { id: "library", label: "Library", subs: [["library", "Library"]] },
-  { id: "people", label: "People", subs: [["people", "People"]] },
-  { id: "health", label: "Health", subs: [["health", "Health"]] },
-  { id: "tools", label: "Tools", subs: TOOL_GROUPS.flatMap((t) => t.subs) },
-];
-// Server redesign (Ben 2026-11-28): every tool is a tile on Tools with a short line, and opens on its own page
-const TOOL_LINES = {
-  missing: "Real episodes you still need, specials kept apart",
-  tidy: "Missing episodes, weak copies and other gaps", animemovies: "Anime movies into their shows", onepace: "Sort One Pace into its seasons",
-  specialsbonus: "Specials and bonus videos for shows", posters: "Missing, blurry or wrong-shaped posters", find: "Look for better copies", playtest: "Night-time play test", groups: "Uploaders skipped after two bad copies",
-  drivemap: "If a drive dies, what was on it", updates: "Tower's apps update one at a time", unstick: "An app that stops answering gets a restart", dockerspace: "Old app versions and big logs, cleared at night",
-  downloads: "What's downloading, and stuck ones",
-  messages: "Send a note to someone's screen", versions: "Who needs to update", kidsratings: "Kids titles with no rating",
-  devicecheck: "Find problems here, then a report for Claude", tracks: "Sound and subtitle names that read well", gameproblems: "Games that failed to open", gamestream: "Games Tower plays and sends to your TV", convert: "How Tower converts for your TVs", tvready: "Files every TV plays, fixed at night",
-  setup: "Tower's setup and updates", apps: "Sonarr, Radarr and the rest", drives: "Warning signs on Tower's drives", chores: "Jellyfin's chores, and restarting it",
-  backup: "A copy of Glowfin's settings", away: "Can people reach Tower from outside", addons: "Add-ons and their updates", livetv: "The free Live TV lists",
-  booklists: "Lists and keys for Books", webversion: "This browser Glowfin", jellyfin: "These stay in Jellyfin",
-};
-// Server like Jellyfin's dashboard (Ben 2026-12-16, D1): one list down the left, under six small headings, with
-// every page in it by name. Each line is [section, page, name]; the addresses (#/server/section/page) did not change.
-const toolLine = (id) => ["tools", id, (TOOL_GROUPS.flatMap((t) => t.subs).find(([x]) => x === id) || [id, id])[1]];
-const NAV = [
-  { label: "Server", items: [["overview", "overview", "Dashboard"], ["overview", "week", "This week"], ["overview", "problems", "Problems"], ["health", "health", "Health"]] },
-  { label: "Watching", items: [["watching", "now", "Right now"], ["watching", "activity", "Activity"]] },
-  { label: "People", items: [["people", "people", "People"]].concat(["messages", "versions", "kidsratings"].map(toolLine)) },
-  { label: "Library", items: [["library", "library", "Library"]].concat(["downloads", "missing", "tidy", "posters", "find", "specialsbonus", "animemovies", "onepace", "groups", "playtest"].map(toolLine)) },
-  { label: "Playback", items: ["devicecheck", "tracks", "convert", "tvready", "gameproblems", "gamestream"].map(toolLine) },
-  { label: "Tower", items: TOOL_GROUPS.find((g) => g.id === "ttower").subs.map(([id]) => toolLine(id)) },
-];
-// D4 "Find a tool": extra words a page answers to, besides its name and its short line
-const FIND_WORDS = {
-  overview: "dashboard home front status scan restart", week: "week report summary", problems: "problems reports errors log", health: "health crash heat parts memory power black box",
-  now: "watching now streams playing pause", activity: "activity hours who watched", people: "people users accounts passwords limits screens", library: "library scan folders space movies shows",
-  downloads: "downloads stuck sonarr radarr", gamestream: "game streaming stream games cloud moonlight wolf ps2 playstation gamecube wii", apps: "apps docker restart", unstick: "stuck apps restart", chores: "jobs chores restart jellyfin tasks", backup: "backup safety copy",
-  away: "away outside internet remote", versions: "versions update out of date", setup: "setup command terminal helper", drives: "drives disks smart", posters: "posters pictures art",
-};
-const NAV_GROUP = {};
-NAV.forEach((g) => g.items.forEach(([, id]) => { NAV_GROUP[id] = g.label; }));
-const SUB_HOME = {};
-SECTIONS.forEach((s) => s.subs.forEach(([id]) => { SUB_HOME[id] = s.id; }));
-// Settings' "Find a setting" finds these pages too (full check 9C, Ben 2026-12-21)
-B.serverPages = () => NAV.flatMap((g) => g.items.map(([s, id, name]) => ({ label: name, words: `${TOOL_LINES[id] || ""} ${FIND_WORDS[id] || ""}`.toLowerCase(), place: "Server page", hash: `#/server/${s}/${id}` })));
-const go = (sub) => B.go(`#/server/${SUB_HOME[sub] || "overview"}/${sub}`);
-
 // Approved ss-p-setup: Tower's helper says which setup it came from (/health "setup"; older ones don't say = 0).
 // Bump this with SETUP_VERSION in benflix-games-helper.py and SETUP_NEEDED in the app's TowerSetupCheck.kt.
 const SETUP_NEEDED = 24;
@@ -221,13 +166,13 @@ const SETUP_WAITING = {
   15: ["When Radarr or Sonarr swap in a better copy, the movie or episode keeps its first date and doesn't show as new again"],
   16: ["What's the hold-up? on request pages: why something you said yes to hasn't arrived yet"],
   17: ["Anime movies go into their show's Specials, in story order, and anime shows get Missing pieces"],
-  18: ["Server > Health: Tower's black box, crash check, freeze timer and changes diary"],
+  18: ["Server > Tower > What happened lately: Tower's black box, crash check, freeze timer and changes diary"],
   19: ["Specials & bonus: looking for missing story specials inside complete-series packs (connects Prowlarr)"],
   20: ["Angler: books, audiobook checks, just this song, playlists, follows and Drop folders"],
   21: ["TV sound and word subtitles: Tower fixes DTS-only sound and picture subtitles at night"],
   22: ["Night jobs run on your own clock, not 5 hours early", "Stuck apps: an app that stops answering gets one restart by itself"],
   23: ["App space: old app versions cleared at night, app logs kept under 50 MB, a warning at 80% full", "Report a problem keeps a picture of the screen and the last minute of the log"],
-  24: ["Small problems on Tower are noted, and the repeating ones show on Server > Health"],
+  24: ["Small problems on Tower are noted, and the repeating ones show on Server > Something's wrong > Tower is slow or off"],
 };
 const SETUP_COMMAND = "true; curl -fsSL https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/benflix-games-helper-setup.sh | bash ; true";
 const setupNeed = async () => {
@@ -255,115 +200,9 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-// The list keeps its place while you move between pages (the whole page is drawn again on every move)
-let navScroll = 0;
-// Each heading in the list folds and says how many pages it holds; the ones you opened stay open while you move around
-// (phones: full check batch 10; every size: New UI 5, Ben 2026-12-21). Dashboard is always the first line.
-const navOpen = new Set();
-B.route(/^\/server(?:\/(\w+))?(?:\/(\w+))?/, async (m) => {
-  if (!B.me.admin) return B.go("#/home");
-  let sec = SECTIONS.find((s) => s.id === m[1]) || SECTIONS[0];
-  // An old link to the Tools tab or its tile page lands on the Dashboard
-  if (sec.id === "tools" && !sec.subs.find(([id]) => id === m[2])) sec = SECTIONS[0];
-  const sub = sec.subs.find(([id]) => id === m[2]) ? m[2] : sec.subs[0][0];
-  const home = sub === "overview";
-  const label = (NAV.flatMap((g) => g.items).find(([, id]) => id === sub) || [0, 0, sub])[2];
-  const words = (id, name) => `${name} ${TOOL_LINES[id] || ""} ${FIND_WORDS[id] || ""}`.toLowerCase();
-  // D1: the list on the left never moves, and every page is one click away. The page on the right is the same as before.
-  // The heading of the page you are on is open
-  if (!home && NAV_GROUP[sub]) navOpen.add(NAV_GROUP[sub]);
-  B.page().innerHTML = B.top("Server", null, { solid: true }) + `<div class="srv-page srv-dash ${home ? "home" : ""}">
-    <nav class="srv-nav" aria-label="Server pages"><input class="field srv-find" type="search" placeholder="Find a tool" aria-label="Find a tool" autocomplete="off">
-      <a href="#/server" data-nav="overview" data-find="${esc(words("overview", "Dashboard"))}" class="dash${home ? " on" : ""}"><span class="nm">Dashboard</span></a>
-      ${NAV.map((g) => [g, g.items.filter(([, id]) => id !== "overview")]).map(([g, items]) => `<div class="navg${navOpen.has(g.label) ? " open" : ""}" data-navg="${esc(g.label)}"><div class="navh" role="button" tabindex="0"><span class="nm">${esc(g.label)}</span><span class="n">${items.length}</span>${B.I("down")}</div>${items.map(([s, id, name]) => `<a href="#/server/${s}/${id}" data-nav="${id}" data-find="${esc(words(id, name))}" class="${id === sub ? "on" : ""}"><span class="nm">${esc(name)}</span></a>`).join("")}</div>`).join("")}
-      <div class="navnone" hidden>No tool by that name</div></nav>
-    <main class="srv">
-      ${home ? "" : `<a class="srv-back" href="#/server">${B.I("left")}Server</a><div class="srv-toolhead"><div class="grow"><div class="crumb">${esc(NAV_GROUP[sub] || "")}</div><h2>${esc(label)}</h2>${TOOL_LINES[sub] ? `<div class="s">${esc(TOOL_LINES[sub])}</div>` : ""}</div></div>`}
-      <div id="main" class="subpage"></div></main>
-  </div>`;
-  B.wireTop();
-  current = sub;
-  B.onLeave(() => { current = null; });
-  const nav = $(".srv-nav"), find = $(".srv-find");
-  nav.scrollTop = navScroll;
-  const on = nav.querySelector("a.on");
-  if (on && (on.offsetTop < nav.scrollTop + 60 || on.offsetTop > nav.scrollTop + nav.clientHeight - 60)) nav.scrollTop = Math.max(0, on.offsetTop - nav.clientHeight / 2);
-  nav.querySelectorAll(".navh").forEach((h) => {
-    const g = h.parentElement, say = () => h.setAttribute("aria-expanded", g.classList.contains("open"));
-    const flip = () => {
-      if (g.classList.toggle("open")) navOpen.add(g.dataset.navg); else navOpen.delete(g.dataset.navg);
-      say();
-    };
-    say();
-    h.addEventListener("click", flip);
-    h.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
-  });
-  nav.addEventListener("scroll", () => { navScroll = nav.scrollTop; }, { passive: true });
-  // D4: typing narrows the list; Enter opens the first one left
-  find.addEventListener("input", () => {
-    const q = find.value.trim().toLowerCase();
-    let any = false;
-    nav.classList.toggle("finding", !!q);
-    nav.querySelectorAll(".navg").forEach((g) => {
-      let shown = 0;
-      g.querySelectorAll("a").forEach((a) => { const hit = !q || a.dataset.find.includes(q); a.hidden = !hit; if (hit) shown++; });
-      g.hidden = !shown; any = any || shown > 0;
-    });
-    const dash = nav.querySelector("a.dash");
-    dash.hidden = !!q && !dash.dataset.find.includes(q);
-    nav.querySelector(".navnone").hidden = any || !dash.hidden;
-  });
-  find.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    const first = $$("a[data-nav]", nav).find((a) => !a.hidden);
-    if (first && find.value.trim()) location.hash = first.getAttribute("href");
-  });
-  PAGES[sub]($("#main"));
-  navBadges(false);
-  every(30000, () => navBadges(true));
-});
-
-// ---------- D2: a dot or a number beside any page in the list that needs you ----------
-let navSeen = null, navSeenAt = 0;
-async function navBadges(fresh) {
-  if (fresh || !navSeen || Date.now() - navSeenAt > 30000) {
-    const [t, waiting, miss, sessions, old] = await Promise.all([
-      tower(false).catch(() => null), setupNeed(), call("GET", "api/admin/card/missing").catch(() => null),
-      jf("GET", "/Sessions?activeWithinSeconds=960").catch(() => null), oldVersions().catch(() => null),
-    ]);
-    const st = {};
-    if (t) {
-      const stuck = (t.downloads || []).filter((d) => d.stuck).length, going = (t.downloads || []).length;
-      if (stuck) st.downloads = ["warn", `${stuck} stuck`]; else if (going) st.downloads = ["", String(going)];
-      const down = (t.apps || []).filter((a) => (a.problem ?? !a.ok) && a.status !== "Never started");
-      if (down.length) st.apps = ["bad", `${down.length} not running`];
-      if ((t.drives_bad || []).length) st.drives = ["warn", t.drives_bad.length === 1 ? "1 warning" : `${t.drives_bad.length} warnings`];
-      const l = t.health && t.health.level;
-      if (l === "warn" || l === "bad") st.health = [l, "Needs a look"];
-    }
-    if (waiting) st.setup = ["warn", "Needs running"];
-    if (miss && miss.count) st.missing = ["", String(miss.count)];
-    const watching = (Array.isArray(sessions) ? sessions : []).filter((s) => s.NowPlayingItem).length;
-    if (watching) st.now = ["", String(watching)];
-    if (old) st.versions = ["warn", old === 1 ? "1 needs an update" : `${old} need an update`];
-    navSeen = st; navSeenAt = Date.now();
-  }
-  document.querySelectorAll(".srv-nav a[data-nav]").forEach((a) => {
-    const b = navSeen[a.dataset.nav], had = a.querySelector(".nb");
-    if (had) had.remove();
-    if (b) a.insertAdjacentHTML("beforeend", `<span class="nb">${b[0] ? `<span class="dot ${b[0]}"></span>` : ""}${esc(b[1])}</span>`);
-  });
-  // A folded heading says how many of its pages need you
-  document.querySelectorAll(".srv-nav .navg").forEach((g) => {
-    const lit = [...g.querySelectorAll("a[data-nav]")].map((a) => navSeen[a.dataset.nav]).filter((b) => b && b[0]), h = g.querySelector(".navh");
-    h.querySelectorAll(".nb").forEach((x) => x.remove());
-    if (lit.length) h.querySelector(".nm").insertAdjacentHTML("afterend", `<span class="nb"><span class="dot ${lit.some((b) => b[0] === "bad") ? "bad" : "warn"}"></span>${lit.length === 1 ? esc(lit[0][1]) : `${lit.length} need a look`}</span>`);
-  });
-}
-
-// ---------- Tools > Tower > Setup command ----------
+// ---------- Tower > Setup and add-ons > Setup command ----------
 PAGES.setup = (el) => {
-  el.innerHTML = `<p class="sub">Tower keeps itself up to date every hour. When an update needs the setup command, a yellow card shows here and on the Dashboard.</p><div id="su">${loading()}</div>`;
+  el.innerHTML = `<p class="sub">Tower keeps itself up to date every hour. When an update needs the setup command, Today says so.</p><div id="su">${loading()}</div>`;
   const sinceWords = (iso) => {
     const d = new Date(iso);
     return isNaN(d) ? "" : ` since ${d.toLocaleDateString([], { month: "short", day: "numeric" })} at ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
@@ -373,188 +212,8 @@ PAGES.setup = (el) => {
     const row = (light, t, s) => `<div class="item"><span class="dot ${light}"></span><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div></div>`;
     // Harbor (Ben 2026-11-21): Tower's hourly update now also puts in a newer Harbor by itself
     const harbor = hb && hb.installed ? row(hb.running ? "" : "warn", "Angler", hb.running ? `Updates itself every hour. On this build${sinceWords(hb.since)}. No command needed.` : "Angler is installed but not running. Start it in Unraid's Docker tab.") : "";
-    $("#su").innerHTML = (waiting ? setupCard(waiting) : "") + `<div class="list">${waiting ? "" : row("", "Glowfin on Tower", "Up to date. You only need the setup command again when a yellow card asks.")}${harbor}</div>`;
+    $("#su").innerHTML = (waiting ? setupCard(waiting) : "") + `<div class="list">${waiting ? "" : row("", "Glowfin on Tower", "Up to date. You only need the setup command again when Today asks for it.")}${harbor}</div>`;
   });
-};
-
-// ---------- Dashboard (approved sv2-glance, then D3 of Ben 2026-12-16): the big line, the three things pressed
-// most, the glance tiles, Needs you, then Watching now and Latest side by side ----------
-PAGES.overview = (el) => {
-  el.innerHTML = `<div id="ov">${loading()}</div>`;
-  let setupWaiting = null;
-  setupNeed().then((w) => { setupWaiting = w; });
-  const draw = async (fresh) => {
-    try {
-      const [t, sessions, info, reqs, signs, tryCard, harborNow, fixCard, log] = await Promise.all([
-        tower(fresh).catch((e) => ({ problems: [B.say(e)] })),
-        jf("GET", "/Sessions?activeWithinSeconds=960").catch(() => null),
-        jf("GET", "/System/Info").catch(() => null),
-        jf("GET", "/JellyfinEnhanced/jellyseerr/request?take=50&filter=pending").catch(() => null),
-        call("GET", "api/admin/care/signins").catch(() => null),
-        call("GET", "api/admin/card/try").catch(() => null),
-        // Harbor on the TV (part 6): when Harbor is on Tower, its Tower line, tiles, requests and Coming in
-        call("GET", "api/admin/harbor/glance" + (fresh ? "?fresh=1" : "")).catch(() => null),
-        // Batch list 1 (E2): Not right + Report a problem, ready to send to Claude
-        call("GET", "api/admin/card/fixlist").catch(() => null),
-        // D3 "Latest": the newest few lines of Jellyfin's own activity list
-        jf("GET", "/System/ActivityLog/Entries?startIndex=0&limit=4").catch(() => null),
-      ]);
-      const hb = harborNow && harborNow.linked ? harborNow : null;
-      if (current !== "overview") return;
-      const watching = (Array.isArray(sessions) ? sessions : []).filter((s) => s.NowPlayingItem);
-      const apps = t.apps || [];
-      const down = apps.filter((a) => (a.problem ?? !a.ok) && a.status !== "Never started");
-      const stuck = (t.downloads || []).filter((d) => d.stuck);
-      const disksFull = (t.disks || []).filter((d) => d.used / (d.used + d.free) > 0.9);
-      const pending = ((reqs && reqs.results) || []).filter((r) => r.status === 1);
-      const need = (light, title, sub, acts) => `<div class="srv-need"><span class="dot ${light}"></span><div class="grow"><div class="t">${esc(title)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ""}</div><div class="acts">${acts || ""}</div></div>`;
-      // Health first (these colour the big line), then requests
-      const health = [];
-      if (!info) health.push(["bad", "Glowfin can't reach Jellyfin. Is Tower on?", "", ""]);
-      down.forEach((a) => health.push(["bad", `${a.nice} isn't running properly`, a.status, `<a class="btn small white" href="#/server/tools/apps">Go</a>`]));
-      stuck.forEach((d) => health.push(["warn", `Stuck download: ${d.title}`, d.why || "It stopped moving", `<button class="btn small white" data-replace="${esc(d.app)}/${esc(String(d.id))}" data-title="${esc(d.title)}" data-episodes="${d.episodes || 1}">Find another</button>`]));
-      if (setupWaiting) health.push(["warn", "Tower needs the setup command", "The yellow card above has it, with Copy", ""]);
-      (t.drives_bad || []).forEach((d) => health.push([d.words.startsWith("Failing") ? "bad" : "warn", `Drive ${d.name}: ${d.words}`, d.where, `<a class="btn small white" href="#/server/tools/drives">Go</a>`]));
-      disksFull.forEach((d) => health.push(["warn", `The disk with ${d.name} is nearly full`, `${bytes(d.free)} free`, `<a class="btn small" href="#/server/library/library">Go</a>`]));
-      const asks = hb ? (hb.needs || []).map((a) => ["warn", a.name || "A request", [`${a.who || "Someone"} asked`, a.kind, a.what, a.year].filter(Boolean).join(" · "), `<button class="btn small white" data-hb="${a.id}" data-yes="1">Approve</button><button class="btn small" data-hb="${a.id}">Turn down</button>`]) : pending.map((r) => ["warn", (r.media && (r.media.title || r.media.name)) || "A request", `Asked by ${(r.requestedBy && (r.requestedBy.displayName || r.requestedBy.username)) || "someone"}`, `<button class="btn small white" data-rq="${r.id}" data-yes="1">Yes</button><button class="btn small" data-rq="${r.id}">No</button>`]);
-      // Idea Box 25 "New sign-in alert": a family account signed in on a device Tower hasn't seen before
-      const ago = (secs) => {
-        if (!secs) return "";
-        const m = Math.max(0, Math.floor((Date.now() / 1000 - secs) / 60));
-        const say = (n, w) => `${n} ${w}${n === 1 ? "" : "s"} ago`;
-        return m < 1 ? "just now" : m < 60 ? say(m, "minute") : m < 1440 ? say(Math.floor(m / 60), "hour") : say(Math.floor(m / 1440), "day");
-      };
-      const newSigns = ((signs && signs.items) || []).map((n) => ["warn", `New sign-in on ${n.user}'s account`, [n.device, n.away === true ? "away from home" : n.away === false ? "at home" : "", ago(n.at)].filter(Boolean).join(" · "), `<button class="btn small white" data-sign="${esc(n.id)}">That's fine</button><button class="btn small" data-sign="${esc(n.id)}" data-out="1" data-dev="${esc(n.device)}">Sign it out</button>`]);
-      // Safety copy and away check only speak up here when one has a problem
-      (t.notes || []).forEach((n) => health.push([n.light === "bad" ? "bad" : "warn", n.t, n.s, `<a class="btn small white" href="#/server/tools/${esc(n.go)}">Go</a>`]));
-      if (t.health && (t.health.level === "warn" || t.health.level === "bad")) health.push([t.health.level, t.health.headline, "Server > Health has the details", `<a class="btn small white" href="#/server/health/health">Go</a>`]);
-      const hbAlerts = (hb && hb.alerts) || [];
-      const bad = health.some((h) => h[0] === "bad") || hbAlerts.some((a) => a.level === "red");
-      const level = !info && !sessions ? "bad" : bad ? "bad" : health.length || hbAlerts.length ? "warn" : "ok";
-      const reason = health.length ? health[0][1] + (health.length > 1 ? ` (and ${health.length - 1} more below)` : "") : hbAlerts.length ? hbAlerts[0].title : "";
-      // Server redesign (Ben 2026-11-28): one big line, five glance tiles, then Needs you
-      const used = (t.disks || []).reduce((n, d) => n + (d.used || 0), 0), free = (t.disks || []).reduce((n, d) => n + (d.free || 0), 0);
-      const going = (t.downloads || []).length;
-      const healthWord = !info ? ["bad", "Off?"] : down.length || (t.health && t.health.level === "bad") ? ["bad", "Problem"] : t.health && t.health.level === "warn" ? ["warn", "Check"] : t.apps ? ["ok", "OK"] : ["", "…"];
-      const glance = (href, icon, label, value, light, line, lineLight) => `<a class="srv-glance" href="${href}"><span class="l">${B.I(icon)}${esc(label)}</span><b class="${light || ""}">${esc(value)}</b><span class="s ${lineLight || ""}">${esc(line)}</span></a>`;
-      const who = [...new Set(watching.map((s) => s.UserName || "Someone"))].join(", ");
-      const needs = health.concat(newSigns, asks), things = needs.length === 1 ? "One thing needs you." : needs.length ? `${needs.length} things need you.` : "Nothing needs you.";
-      const headline = level === "ok" ? `Tower is fine. ${things}` : level === "bad" ? "Something isn't working." : needs.length ? things : "Something needs a look.";
-      let html = problemsNote(t.problems);
-      html += `<div class="srv-status ${level}"><span class="big-dot"></span><div class="grow"><div class="h">${esc(headline)}</div><div class="r">${esc([reason, info ? `${info.ServerName} · Jellyfin ${info.Version}` : ""].filter(Boolean).join(" · "))}</div></div></div>`;
-      // New UI 5 (Ben 2026-12-21): what needs you, then the things you do most, one line each, then the numbers
-      if (setupWaiting) html += setupCard(setupWaiting);
-      if (needs.length) html += `<h3 class="srv-rowname">Needs you</h3><div class="srv-needs">${needs.map((n) => need(...n)).join("")}</div>`;
-      const most = (act, title, sub, val) => {
-        const link = act.startsWith("#"), tag = link ? "a" : "button";
-        return `<${tag} ${link ? `href="${act}"` : `type="button" ${act}`} class="srv-most"><span class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="v">${esc(val)}</span></${tag}>`;
-      };
-      html += `<h3 class="srv-rowname">You do these most</h3><div class="srv-mosts">
-        ${most('data-quick="scan"', "Scan the library", "Looks for new files and tidies names", "Start")}
-        ${most("#/server/watching/now", "Right now", who || "Nobody is watching", watching.length ? `${watching.length} watching` : "Open")}
-        ${most("#/server/tools/messages", "Message everyone", "A short note on every screen", "Write")}
-        ${most('data-quick="restart"', "Restart Jellyfin", "Asks you once more first. Takes about a minute", "Restart")}
-        ${most('data-setup="copy"', "Copy the setup command", "For Unraid's Terminal, when a yellow card asks for it", "Copy")}
-      </div>`;
-      if (hb) {
-        const a = hbAlerts[0];
-        if (a) html += `<div class="srv-hb-alert ${a.level === "red" ? "bad" : "warn"}">${B.I("server")}<div class="grow"><b>${esc(a.title)}</b> ${esc(a.text || "")}</div>${hbAlerts.length > 1 ? `<span class="dim">+${hbAlerts.length - 1} more</span>` : ""}</div>`;
-        const tl = hb.tiles || {}, deg = (v) => (v == null ? "–" : `${v}°C`), hot = (v, w, r) => (v == null ? "" : v >= r ? "bad" : v >= w ? "warn" : "");
-        html += `<div class="srv-glances six">
-          ${glance("#/server/health", "server", "Processor", deg(tl.cpu_temp), hot(tl.cpu_temp, 80, 90), "Heat")}
-          ${glance("#/server/health", "star", "Arc", deg(tl.arc_temp), hot(tl.arc_temp, 85, 95), !tl.arc_jobs ? "Resting" : tl.arc_jobs === 1 ? "1 job" : `${tl.arc_jobs} jobs`)}
-          ${glance("#/server/health", "chart", "Memory", tl.mem_used_gb == null ? "–" : `${tl.mem_used_gb} GB`, "", tl.mem_all_gb ? `of ${tl.mem_all_gb} GB` : "In use")}
-          ${glance("#/server/watching", "play", "Watching", String(watching.length), "", who || "Nobody right now")}
-          ${glance("#/server/library", "list", "Space", used + free ? bytes(free) : "–", disksFull.length ? "warn" : "", "Free")}
-          ${glance("#/server/health", "heart", "Power", tl.power === "mains" ? "Mains" : tl.power === "battery" ? "Battery" : "–", tl.power === "battery" ? "bad" : "", tl.power === "battery" ? "Power is out" : "Power")}
-        </div>`;
-      } else html += `<div class="srv-glances">
-        ${glance("#/server/health", "server", "Tower", healthWord[1], healthWord[0], down.length ? `${down.length} app${down.length === 1 ? "" : "s"} down` : "Health and parts", down.length ? "bad" : "")}
-        ${glance("#/server/library", "chart", "Space", used + free ? Math.round(100 * used / (used + free)) + "%" : "…", disksFull.length ? "warn" : "", used + free ? `${bytes(free)} free` : "Disk space")}
-        ${glance("#/server/watching", "play", "Watching", String(watching.length), "", who || "Nobody right now")}
-        ${glance("#/server/tools/downloads", "dl", "Downloads", String(going), "", stuck.length ? `${stuck.length} stuck` : going ? "None stuck" : "Nothing going", stuck.length ? "warn" : "")}
-        ${glance("#/requests", "bell", "Requests", reqs ? String(pending.length) : "–", "", !reqs ? "Seerr isn't connected" : pending.length ? "Waiting for you" : "None waiting", pending.length ? "warn" : "")}
-      </div>`;
-      const coming = (hb && hb.coming) || [];
-      const eta = (s) => { const m = Math.ceil(s / 60); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.floor(m / 1440)} day${m >= 2880 ? "s" : ""}`; };
-      if (coming.length) html += `<h3 class="srv-rowname">Coming in <small>${coming.length === 1 ? "1 thing" : coming.length + " things"}</small></h3><div class="srv-coming">${coming.map((c) => `<div class="srv-come"><div class="t">${esc(c.name)}</div><div class="bar"><i class="${c.stuck ? "warn" : ""}" style="width:${Math.max(2, Math.round(c.progress * 100))}%"></i></div><div class="s ${c.stuck ? "warn" : ""}">${c.stuck ? `Stuck at ${Math.round(c.progress * 100)}%` : c.eta ? `${eta(c.eta)} left` : `${Math.round(c.progress * 100)}%`}</div></div>`).join("")}</div>`;
-      // D3: who is watching and what just happened, side by side
-      const leftWords = (s) => {
-        const pos = s.PlayState && s.PlayState.PositionTicks, len = s.NowPlayingItem.RunTimeTicks;
-        const left = pos != null && len > pos ? Math.round((len - pos) / TICKS_PER_MIN) : null;
-        return left == null ? "" : left < 1 ? "almost done" : left < 60 ? `${left} min left` : `${Math.floor(left / 60)} h ${left % 60} min left`;
-      };
-      const nowRows = watching.slice(0, 4).map((s) => {
-        const it = s.NowPlayingItem, title = it.Type === "Episode" ? [it.SeriesName, it.Name].filter(Boolean).join(" · ") : it.Name;
-        return `<a class="item" href="#/server/watching/now"><div class="grow"><div class="t">${esc(s.UserName || "Someone")} · ${esc(title)}</div><div class="s">${esc([s.DeviceName, s.PlayState && s.PlayState.IsPaused ? "paused" : "", leftWords(s)].filter(Boolean).join(" · "))}</div></div></a>`;
-      }).join("");
-      const logRows = ((log && log.Items) || []).slice(0, 4).map((e) => `<div class="item"><div class="grow"><div class="t">${esc(e.Name)}</div><div class="s">${esc(when(e.Date))}</div></div></div>`).join("");
-      html += `<div class="srv-two"><div><h3 class="srv-rowname">Watching now</h3><div class="list">${nowRows || `<div class="empty">Nobody is watching right now.</div>`}</div></div>
-        <div><h3 class="srv-rowname">Latest</h3><div class="list">${logRows || `<div class="empty">Nothing yet.</div>`}</div></div></div>`;
-      // Test drive (Batch list 1, E1; replaced the "Try these" list): one new thing at a time, Works / Not right / Skip
-      if (tryCard && (tryCard.rows || []).length) html += `<section class="srv-card" id="tryCard" style="margin:16px 0"><h3>Test drive${tryCard.count ? ` <span class="cnt">${tryCard.count}</span>` : ""}</h3><div class="s dim" style="margin:-4px 0 4px">${esc(tryCard.intro || "")}</div>${cardHtml("try", tryCard)}</section>`;
-      // Fix list for Claude (E2): Send to Claude opens a ready-made GitHub note
-      if (fixCard && (fixCard.rows || []).length) html += `<section class="srv-card" id="fixCard" style="margin:16px 0"><h3>Fix list for Claude <span class="cnt">${fixCard.rows.length}</span></h3><div class="s dim" style="margin:-4px 0 4px">${esc(fixCard.intro || "")}</div>${cardHtml("fixlist", fixCard, { max: 6 })}</section>`;
-      $("#ov").innerHTML = html;
-    } catch (err) {
-      if (current === "overview") $("#ov").innerHTML = `<div class="note">${esc(B.say(err))}</div>`;
-    }
-  };
-  el.onclick = async (e) => {
-    const r = e.target.closest("[data-rq]"), d = e.target.closest("[data-replace]"), sg = e.target.closest("[data-sign]"), hbq = e.target.closest("[data-hb]");
-    const qk = e.target.closest("[data-quick]");
-    if (qk && qk.dataset.quick === "scan") { busy(qk, async () => { await jf("POST", "/Library/Refresh"); return "Scanning every library. New things show up as they're found."; }); return; }
-    if (qk) {
-      if (!await B.ask("Restart Jellyfin now? Everyone watching is cut off for about a minute.")) return;
-      busy(qk, async () => { await jf("POST", "/System/Restart"); return "Jellyfin is restarting. Give it a minute."; });
-      return;
-    }
-    if (hbq) {
-      const yes = !!hbq.dataset.yes;
-      B.busy(hbq, async () => {
-        await call("POST", "api/admin/harbor/answer", { id: Number(hbq.dataset.hb), yes });
-        draw(false);
-        return yes ? "Approved. Angler is on it." : "Turned down.";
-      });
-      return;
-    }
-    const tc = e.target.closest("[data-card]"), cp = e.target.closest("[data-copy]");
-    if (cp) { B.copy(cp.dataset.copy); return; }
-    const fl = e.target.closest("[data-file]");
-    if (fl) { saveCardFile(fl); return; }
-    if (tc) { if (!await cardSure(tc)) return; B.busy(tc, async () => { const a = await call("POST", `api/admin/card/${tc.dataset.card}/do`, { do: tc.dataset.do }); draw(false); return (a && a.message) || "Done."; }); return; }
-    if (sg) {
-      const out = !!sg.dataset.out;
-      if (out && !await B.ask(`Sign out ${sg.dataset.dev || "this device"}? It will need the password to come back.`)) return;
-      B.busy(sg, async () => {
-        await call("POST", `api/admin/care/signins/${out ? "out" : "ok"}`, { id: sg.dataset.sign });
-        draw(false);
-        return out ? "Signed it out." : "Okay, it won't show again.";
-      });
-    }
-    if (r) {
-      const yes = !!r.dataset.yes;
-      B.busy(r, async () => {
-        await (yes ? jf("POST", `/JellyfinEnhanced/arr/requests/${r.dataset.rq}/approve`) : B.sayNo(r.dataset.rq));
-        if (!yes) await B.whyNo("seerr:" + r.dataset.rq);
-        draw(false);
-        return yes ? "Said yes. It's on its way." : "Said no.";
-      });
-    }
-    if (d) {
-      const episodes = Number(d.dataset.episodes || 1);
-      const ask = episodes > 1
-        ? `${d.dataset.title} is one download with all ${episodes} episodes in it. Remove the whole pack and look for another copy of each episode?`
-        : `Remove this download of ${d.dataset.title} and look for a different copy?`;
-      if (!await B.ask(ask)) return;
-      d.disabled = true;
-      const was = d.textContent;
-      d.textContent = "Removing…";
-      try { B.toast((await call("POST", `api/admin/downloads/${d.dataset.replace}/replace`)).message, 6000); } catch (err) { B.toast(B.say(err), 8000); d.textContent = was; d.disabled = false; }
-      draw(true);
-    }
-  };
-  draw(true); every(15000, () => draw(false));
 };
 
 // ---------- Live TV lists (the M3U and guide Jellyfin reads from this helper) ----------
@@ -693,7 +352,7 @@ PAGES.drives = (el) => {
     let r;
     try { r = await call("GET", "api/admin/drives" + (fresh ? "?fresh=1" : "")); } catch (err) { if (current === "drives") $("#dh").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; return; }
     if (current !== "drives") return;
-    if (!r.set_up) { $("#dh").innerHTML = `<div class="note">Scrutiny isn't connected yet. Install Scrutiny from Apps on Tower (search "scrutiny"), then run the setup command again (Tools, Tower, Setup command).</div>`; return; }
+    if (!r.set_up) { $("#dh").innerHTML = `<div class="note">Scrutiny isn't connected yet. Install Scrutiny from Apps on Tower (search "scrutiny"), then run the setup command again (Tower, Setup and add-ons).</div>`; return; }
     const list = r.drives || [];
     $("#dh").innerHTML = `<div class="list">${list.map((d) => `<div class="item"><span class="dot ${d.ok ? "ok" : d.words.startsWith("Failing") ? "bad" : "warn"}"></span><div class="grow"><div class="t">${esc(d.name)}</div><div class="s">${esc([d.words, d.size ? bytes(d.size) : "", d.temp != null ? `${d.temp}°C` : "", hoursText(d.hours), d.where].filter(Boolean).join(" · "))}</div></div></div>`).join("") || `<div class="empty">Scrutiny hasn't checked any drives yet. It checks once a day.</div>`}</div>
       <div class="acts" style="margin-top:14px"><button class="btn small" id="dhFresh">${B.I("restart")} Check again now</button></div>`;
@@ -1151,8 +810,8 @@ PAGES.posters = (el) => {
   start();
 };
 
-PAGES.library = (el) => {
-  el.innerHTML = `<h2>Library</h2><p class="sub">How much is on Glowfin, and scanning for new files.</p><div id="lb">${loading()}</div>`;
+PAGES.scanone = (el) => {
+  el.innerHTML = `<p class="sub">How much is on Glowfin, and looking for new files in one place only.</p><div id="lb">${loading()}</div>`;
   const draw = async () => {
     try {
       const weekAgo = new Date(Date.now() - 7 * 86400000);
@@ -1161,14 +820,14 @@ PAGES.library = (el) => {
         jf("GET", "/Library/MediaFolders?isHidden=false"),
         jf("GET", `/Items?userId=${encodeURIComponent(B.me.id)}&IncludeItemTypes=Movie,Episode&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Fields=DateCreated&Limit=500&EnableImages=false&EnableUserData=false`),
       ]);
-      if (current !== "library") return;
+      if (current !== "scanone") return;
       const added = ((recent && recent.Items) || []).filter((i) => new Date(i.DateCreated) > weekAgo).length;
       const list = ((libs && libs.Items) || []).sort((a, b) => a.Name.localeCompare(b.Name));
       $("#lb").innerHTML = `<div class="tiles">${tile("Movies", (c.MovieCount || 0).toLocaleString())}${tile("Shows", (c.SeriesCount || 0).toLocaleString())}${tile("Episodes", (c.EpisodeCount || 0).toLocaleString())}${tile("Added this week", added >= 500 ? "500+" : added)}</div>
-        <h3 class="section-title">Scan for new files</h3>
-        <div class="list"><div class="item"><div class="grow"><div class="t">Every library</div><div class="s">Finds new and changed files everywhere. Can take a while.</div></div><div class="acts"><button class="btn small red" data-scan="">Scan all</button></div></div>
-        ${list.map((l) => `<div class="item"><div class="grow"><div class="t">${esc(l.Name)}</div></div><div class="acts"><button class="btn small" data-scan="${esc(l.Id)}" data-name="${esc(l.Name)}">Scan</button></div></div>`).join("")}</div>`;
-    } catch (err) { if (current === "library") $("#lb").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; }
+        <h3 class="section-title">Look for new files</h3>
+        <div class="list"><div class="item"><div class="grow"><div class="t">Every library</div><div class="s">Finds new and changed files everywhere. Can take a while.</div></div><div class="acts"><button class="btn small red" data-scan="">Look</button></div></div>
+        ${list.map((l) => `<div class="item"><div class="grow"><div class="t">${esc(l.Name)}</div></div><div class="acts"><button class="btn small" data-scan="${esc(l.Id)}" data-name="${esc(l.Name)}">Look</button></div></div>`).join("")}</div>`;
+    } catch (err) { if (current === "scanone") $("#lb").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; }
   };
   el.onclick = async (e) => {
     const b = e.target.closest("[data-scan]"); if (!b) return;
@@ -1176,7 +835,7 @@ PAGES.library = (el) => {
     busy(b, async () => {
       if (id) await jf("POST", `/Items/${encodeURIComponent(id)}/Refresh?metadataRefreshMode=Default&imageRefreshMode=Default&recursive=true`);
       else await jf("POST", "/Library/Refresh");
-      return id ? `Scanning ${b.dataset.name}.` : "Scanning every library. New things show up as they're found.";
+      return id ? `Looking in ${b.dataset.name}.` : "Looking for new files. New things show up as they're found.";
     });
   };
   draw();
@@ -1190,130 +849,6 @@ const ALLOWED = [
   { key: "EnableLiveTvAccess", t: "Live TV", s: "Watch the Live TV channels" },
   { key: "IsDisabled", flip: true, t: "Account switched on", s: "Off keeps {name}'s history and lists, but they can't sign in" },
 ];
-PAGES.people = (el) => {
-  el.innerHTML = `<h2>People</h2><p class="sub">Accounts for family and friends.</p>
-    <div class="row" style="margin-bottom:16px"><button class="btn red" id="addPerson">Add a person</button></div><div id="pp">${loading()}</div>`;
-  let list = [], libs = [];
-  const draw = async () => {
-    try {
-      [list, libs] = await Promise.all([users(), jf("GET", "/Library/MediaFolders?isHidden=false").then((r) => (r && r.Items) || [])]);
-      if (current !== "people") return;
-      $("#pp").innerHTML = `<div class="list">` + list.map((u, i) => {
-        const p = u.Policy || {};
-        const seen = u.LastActivityDate ? "Last seen " + when(u.LastActivityDate) : "Never signed in";
-        const bits = [p.IsAdministrator ? "Admin" : null, p.IsDisabled ? "Turned off" : null, p.EnableRemoteAccess === false ? "Home Wi-Fi only" : null, p.EnableContentDeletion ? "Can delete" : null, p.MaxParentalRating != null ? "Kids limits" : null,
-          p.MaxActiveSessions ? `${p.MaxActiveSessions} screen${p.MaxActiveSessions === 1 ? "" : "s"} at once` : "Any number of screens",
-          p.EnableAllFolders ? "All libraries" : `${(p.EnabledFolders || []).length} of ${libs.length} libraries`].filter(Boolean);
-        return `<div class="item">
-          <img src="api/web/jf/Users/${encodeURIComponent(u.Id)}/Images/Primary?maxHeight=96&api_key=${encodeURIComponent(B.me.token)}" alt="" style="width:40px;height:40px;border-radius:6px;object-fit:cover;background:#333;flex:none" onerror="this.style.visibility='hidden'">
-          <div class="grow"><div class="t">${esc(u.Name)}</div><div class="s">${esc(seen)} · ${esc(bits.join(" · "))}</div></div>
-          <div class="acts">
-            <button class="btn small" data-a="allowed" data-i="${i}">Allowed</button>
-            <button class="btn small" data-a="screens" data-i="${i}">Screens</button>
-            <button class="btn small" data-a="libs" data-i="${i}">Libraries</button>
-            <button class="btn small" data-a="password" data-i="${i}">New password</button>
-            <button class="btn small" data-a="signout" data-i="${i}">Sign out everywhere</button>
-            ${u.Id === B.me.id ? "" : `<button class="btn small" data-a="remove" data-i="${i}">Remove</button>`}
-          </div></div>`;
-      }).join("") + `</div><div id="libPick"></div>`;
-    } catch (err) { if (current === "people") $("#pp").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; }
-  };
-  const newPassword = () => {
-    const letters = "abcdefghjkmnpqrstuvwxyz23456789", a = new Uint32Array(8);
-    crypto.getRandomValues(a); return Array.from(a, (n) => letters[n % letters.length]).join("");
-  };
-  const setPolicy = async (u, change) => {
-    const full = await jf("GET", `/Users/${encodeURIComponent(u.Id)}`);
-    const p = Object.assign({}, full.Policy); change(p);
-    await jf("POST", `/Users/${encodeURIComponent(u.Id)}/Policy`, p);
-  };
-  $("#addPerson").onclick = async (e) => {
-    const name = await B.askText("Their name (this is what they type to sign in):");
-    if (!name || !name.trim()) return;
-    busy(e.target, async () => {
-      const pw = newPassword();
-      await jf("POST", "/Users/New", { Name: name.trim(), Password: pw });
-      B.notice(`${name.trim()} is ready.\n\nUser name: ${name.trim()}\nPassword: ${pw}\n\nWrite it down: it won't show again.`);
-      draw();
-    });
-  };
-  el.onclick = async (e) => {
-    const b = e.target.closest("[data-a]"); if (!b) return;
-    const u = list[+b.dataset.i];
-    if (b.dataset.a === "screens") {
-      const cur = (u.Policy && u.Policy.MaxActiveSessions) || 0;
-      const v = await B.askText(`How many screens can ${u.Name} watch on at once?`, "0 means no limit.", String(cur));
-      if (v == null || !/^\d+$/.test(v.trim())) return;
-      busy(b, async () => { await setPolicy(u, (p) => { p.MaxActiveSessions = +v.trim(); }); draw(); return "Saved."; });
-    } else if (b.dataset.a === "allowed") {
-      // Ben's pick, 2026-11-22: Jellyfin's per-person switches that matter, in plain words
-      const p = u.Policy || {};
-      const rows = ALLOWED.filter((r) => r.key !== "IsDisabled" || u.Id !== B.me.id);
-      $("#libPick").innerHTML = `<h3 class="section-title" style="margin-top:8px">What ${esc(u.Name)} may do</h3><div class="list">
-        ${rows.map((r) => `<label class="item" style="cursor:pointer"><input type="checkbox" value="${r.key}" ${(r.flip ? !p[r.key] : p[r.key] !== false && p[r.key] != null) ? "checked" : ""}> <div class="grow"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s.replace("{name}", u.Name))}</div></div></label>`).join("")}
-        <div class="item"><div class="grow"></div><div class="acts"><button class="btn small" id="libCancel">Cancel</button><button class="btn small red" id="libSave">Save</button></div></div></div>`;
-      $("#libPick").scrollIntoView({ behavior: "smooth" });
-      $("#libCancel").onclick = () => { $("#libPick").innerHTML = ""; };
-      $("#libSave").onclick = (ev) => {
-        const on = new Set([...document.querySelectorAll("#libPick input:checked")].map((c) => c.value));
-        busy(ev.target, async () => {
-          await setPolicy(u, (pol) => {
-            rows.forEach((r) => { pol[r.key] = r.flip ? !on.has(r.key) : on.has(r.key); });
-            if (!pol.EnableContentDeletion) pol.EnableContentDeletionFromFolders = [];
-            if ("EnableLiveTvManagement" in pol && !pol.EnableLiveTvAccess) pol.EnableLiveTvManagement = false;
-          });
-          $("#libPick").innerHTML = ""; draw(); return "Saved.";
-        });
-      };
-    } else if (b.dataset.a === "libs") {
-      const p = u.Policy || {};
-      $("#libPick").innerHTML = `<h3 class="section-title" style="margin-top:8px">Libraries ${esc(u.Name)} can see</h3><div class="list">
-        ${libs.map((l) => `<label class="item" style="cursor:pointer"><input type="checkbox" value="${esc(l.Id)}" ${p.EnableAllFolders || (p.EnabledFolders || []).includes(l.Id) ? "checked" : ""}> <div class="grow">${esc(l.Name)}</div></label>`).join("")}
-        <div class="item"><div class="grow"></div><div class="acts"><button class="btn small" id="libCancel">Cancel</button><button class="btn small red" id="libSave">Save</button></div></div></div>`;
-      $("#libPick").scrollIntoView({ behavior: "smooth" });
-      $("#libCancel").onclick = () => { $("#libPick").innerHTML = ""; };
-      $("#libSave").onclick = (ev) => {
-        const ids = [...document.querySelectorAll("#libPick input:checked")].map((c) => c.value);
-        busy(ev.target, async () => {
-          await setPolicy(u, (pol) => { if (ids.length === libs.length) { pol.EnableAllFolders = true; } else { pol.EnableAllFolders = false; pol.EnabledFolders = ids; } });
-          $("#libPick").innerHTML = ""; draw(); return "Saved.";
-        });
-      };
-    } else if (b.dataset.a === "password") {
-      if (!await B.ask(`Give ${u.Name} a new password? Their old one stops working.`)) return;
-      busy(b, async () => {
-        const pw = newPassword();
-        const body = { NewPw: pw, ResetPassword: false };
-        try { await jf("POST", `/Users/Password?userId=${encodeURIComponent(u.Id)}`, body); }
-        catch (err) { await jf("POST", `/Users/${encodeURIComponent(u.Id)}/Password`, body); } // older Jellyfin
-        B.notice(`${u.Name}'s new password: ${pw}`);
-      });
-    } else if (b.dataset.a === "signout") {
-      if (!await B.ask(`Sign ${u.Name} out on every TV, phone and browser?${u.Id === B.me.id ? " (Not this page.)" : ""}`)) return;
-      busy(b, async () => {
-        // Jellyfin lists every device the person may use (one row per signed-in account), and deleting a
-        // device id signs out everyone on it. Profiles on one Benflix TV share an id, so only devices this
-        // person is signed in on are used, and ones someone else is also signed in on are left alone.
-        const d = await jf("GET", `/Devices`);
-        const rows = (d && d.Items) || [];
-        const mine = "benflix-web-" + B.me.device;
-        const shared = new Set(rows.filter((x) => x.LastUserId && x.LastUserId !== u.Id).map((x) => x.Id));
-        const ids = [...new Set(rows.filter((x) => x.Id && x.Id !== mine && x.LastUserId === u.Id).map((x) => x.Id))];
-        const devs = ids.filter((x) => !shared.has(x));
-        const skipped = ids.length - devs.length;
-        let n = 0;
-        for (const x of devs) { try { await jf("DELETE", `/Devices?id=${encodeURIComponent(x)}`); n++; } catch (err) {} }
-        return `Signed out on ${n} device${n === 1 ? "" : "s"}.` +
-          (skipped ? ` ${skipped} left alone because other people are signed in on ${skipped === 1 ? "it" : "them"} too.` : "");
-      });
-    } else if (b.dataset.a === "remove") {
-      if (!await B.ask(`Remove ${u.Name}'s account? Their watch history goes too. This can't be undone.`)) return;
-      busy(b, async () => { await jf("DELETE", `/Users/${encodeURIComponent(u.Id)}`); draw(); return `${u.Name} was removed.`; });
-    }
-  };
-  draw();
-};
-
 PAGES.problems = (el) => {
   el.innerHTML = `<h2>Problems</h2><p class="sub">Problems people reported from Glowfin, and problems from the server in the last day.</p>
     <h3 class="section-title">Reported by people</h3><div id="rep">${loading()}</div>
@@ -1447,10 +982,6 @@ function versionRows(devs, rel) {
     })
     .sort((a, b) => (b.behind || 0) - (a.behind || 0) || new Date(b.seen || 0) - new Date(a.seen || 0));
 }
-const oldVersions = async () => {
-  const [devs, rel] = await Promise.all([jf("GET", "/Devices"), B.release().catch(() => null)]);
-  return versionRows(devs, rel).filter((r) => r.behind > 0).length;
-};
 PAGES.versions = (el) => {
   el.innerHTML = `<h2>Glowfin versions</h2><p class="sub">The Glowfin version on each TV and phone the last time it connected. Message anyone who's out of date, or everyone after a big change.</p><div id="vr">${loading()}</div>`;
   let rows = [];

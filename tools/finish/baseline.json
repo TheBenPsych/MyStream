@@ -111,11 +111,7 @@
    "colour": 1
   },
   "discover/CantFind.kt": {
-   "colour": 5
-  },
-  "discover/ManageBoard.kt": {
-   "colour": 7,
-   "text size": 4
+   "colour": 3
   },
   "discover/RequestLook.kt": {
    "colour": 9
@@ -240,7 +236,7 @@
    "speed": 1
   },
   "main/ServerTools.kt": {
-   "colour": 2
+   "colour": 1
   },
   "main/WatchOrderPage.kt": {
    "colour": 7,
@@ -319,9 +315,9 @@
  },
  "browser": {
   "css/benflix.css": {
-   "corner": 29,
+   "corner": 27,
    "speed": 13,
-   "text size": 94
+   "text size": 96
   }
  }
 }

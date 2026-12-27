@@ -77,6 +77,13 @@ object BenflixColors {
     val CheckOnLight = Color(0xFF8A6A00)
     val ProblemOnLight = Color(0xFFC62828)
 
+    /** The Server page (Ben 2026-12-27): calm blue when all is fine, warm brown when something needs you; its switches */
+    val ServerCalm = Color(0xFF0D2733)
+    val ServerWarm = Color(0xFF33230D)
+    val ServerSwitch = Color(0xFF17A5B7)
+    val ServerCard = Color(0x14FFFFFF)
+    val ServerButton = Color(0x24FFFFFF)
+
     /** "Couldn't find it" on Requests */
     val CantFind = Color(0xFFFF8A8A)
 

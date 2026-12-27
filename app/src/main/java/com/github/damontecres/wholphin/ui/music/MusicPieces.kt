@@ -761,6 +761,8 @@ fun MusicButton(
     off: Boolean = false,
     /** One of a few choices, and the one that is picked */
     picked: Boolean = false,
+    /** How a button that isn't the main one looks, on a page with a colour of its own (Server) */
+    plain: Color = BenflixColors.Raised,
 ) {
     val shape = BenflixShapes.Pill
     val isTv =
@@ -771,9 +773,9 @@ fun MusicButton(
     var hasFocus by remember { mutableStateOf(false) }
     val rest =
         when {
-            picked -> pickedAtRest(shape)
-            primary -> mainAtRest(shape)
-            else -> plainAtRest()
+            picked -> pickedAtRest(shape, plain)
+            primary -> mainAtRest(shape, plain)
+            else -> plainAtRest(plain)
         }
     val fg =
         when {
