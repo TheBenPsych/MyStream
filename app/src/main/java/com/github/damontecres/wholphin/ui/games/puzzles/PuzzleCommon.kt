@@ -168,7 +168,7 @@ fun PuzzleScreen(
 
 /**
  * The scoreboard bar along the top: the game's colour square and name, then the round, points and
- * best as chips ([line] split on " · "), and dots for guesses left when the game has them.
+ * best as chips ([line] split on " · "), and dots for lives left when the game has them.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -176,8 +176,8 @@ fun PuzzleHeader(
     title: String,
     line: String,
     isTv: Boolean,
-    guessesLeft: Int? = null,
-    guessesOf: Int = 3,
+    livesLeft: Int? = null,
+    livesOf: Int = PUZZLE_LIVES,
 ) {
     val accent = LocalPuzzleAccent.current
     Row(
@@ -214,7 +214,7 @@ fun PuzzleHeader(
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .forEach { BarChip(it, isTv) }
-            if (guessesLeft != null) {
+            if (livesLeft != null) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -224,13 +224,13 @@ fun PuzzleHeader(
                             .background(Color.White.copy(alpha = .07f))
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    Text("Guesses", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFCFD3F0))
-                    repeat(guessesOf) { i ->
+                    Text("Lives", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFCFD3F0))
+                    repeat(livesOf) { i ->
                         Box(
                             Modifier
                                 .size(10.dp)
                                 .clip(CircleShape)
-                                .background(if (i < guessesLeft) Color(0xFFFF7A7A) else Color(0xFF3A3E5C)),
+                                .background(if (i < livesLeft) Color(0xFFFF7A7A) else Color(0xFF3A3E5C)),
                         )
                     }
                 }

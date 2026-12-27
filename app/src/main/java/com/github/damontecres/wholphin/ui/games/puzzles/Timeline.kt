@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.math.abs
 
 sealed interface TimelineState {
     data object Loading : TimelineState
@@ -64,9 +65,12 @@ sealed interface TimelineState {
         val best: Int,
         /** true right after a right placement (shown for a moment) */
         val justRight: Boolean = false,
-    ) : TimelineState {
-        val score: Int get() = line.size - 1
-    }
+        /** Right placements so far */
+        val score: Int = 0,
+        val lives: Int = PUZZLE_LIVES,
+        /** Where the card really goes, right after a miss (it is already on the line there) */
+        val missedAt: Int? = null,
+    ) : TimelineState
 
     data class Over(
         val score: Int,
@@ -81,7 +85,8 @@ sealed interface TimelineState {
 
 /**
  * "Timeline": posters arrive one at a time, slot each one into the right place on a growing line of
- * release years. Endless: one wrong spot ends the run. Board = the longest line.
+ * release years. A miss shows where it goes, leaves it there and costs one of three lives. The first ones are
+ * years apart, then they get closer. Board = the most placed right in one run.
  */
 @HiltViewModel
 class TimelineViewModel
@@ -109,9 +114,9 @@ class TimelineViewModel
                             TimelineState.NotEnough(notEnough("Not enough movies with release years to play.", pool.mode()))
                         return@launch
                     }
-                    deck = ArrayDeque(pool.freshFirst(BOARD_KEY, titles) { it.id })
+                    deck = ArrayDeque(pool.freshFirst(BOARD_KEY, titles, { it.watched }) { it.id })
                     val first = deck.removeFirst()
-                    _state.value = TimelineState.Playing(listOf(first), deal(), pool.best(BOARD_KEY))
+                    _state.value = TimelineState.Playing(listOf(first), deal(listOf(first), 0), pool.best(BOARD_KEY))
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -121,12 +126,22 @@ class TimelineViewModel
             }
         }
 
-        private fun deal(): PuzzleTitle = deck.removeFirst().also { pool.saw(BOARD_KEY, it.id) }
+        /** The next card: far from every year on the line at first, closer the more are placed */
+        private fun deal(
+            line: List<PuzzleTitle>,
+            score: Int,
+        ): PuzzleTitle {
+            val at =
+                pickFar(deck, easing(FAR_YEARS, 1, score)) { t ->
+                    line.minOf { abs((it.year ?: 0) - (t.year ?: 0)) }
+                }
+            return deck.removeAt(at).also { pool.saw(BOARD_KEY, it.id) }
+        }
 
         /** Put the card in slot [slot] (0 = before everything, line.size = after everything) */
         fun place(slot: Int) {
             val p = _state.value as? TimelineState.Playing ?: return
-            if (p.justRight) return
+            if (p.justRight || p.missedAt != null) return
             val year = p.card.year ?: return
             val before = p.line.getOrNull(slot - 1)?.year ?: Int.MIN_VALUE
             val after = p.line.getOrNull(slot)?.year ?: Int.MAX_VALUE
@@ -135,14 +150,12 @@ class TimelineViewModel
                 val line = p.line.toMutableList().apply { add(slot, p.card) }
                 if (deck.isEmpty()) {
                     // Everything placed: a perfect run
-                    finish(p.copy(line = line), "You placed every title!")
+                    finish(p.copy(line = line, score = p.score + 1), "You placed every title!")
                     return
                 }
-                _state.value = p.copy(line = line, justRight = true)
-                viewModelScope.launch {
-                    delay(900)
-                    _state.value = TimelineState.Playing(line, deal(), p.best)
-                }
+                val now = p.copy(line = line, justRight = true, score = p.score + 1)
+                _state.value = now
+                goOn(now, RIGHT_MS)
             } else {
                 val right = p.line.indexOfFirst { (it.year ?: 0) > year }.let { if (it < 0) p.line.size else it }
                 val a = p.line.getOrNull(right - 1)
@@ -153,7 +166,30 @@ class TimelineViewModel
                         b == null -> "after ${a.label}"
                         else -> "between ${a.label} and ${b.label}"
                     }
-                finish(p, "It goes $between.")
+                val line = p.line.toMutableList().apply { add(right, p.card) }
+                val now = p.copy(line = line, missedAt = right, lives = p.lives - 1)
+                if (now.lives <= 0) {
+                    finish(now, "It goes $between.")
+                } else {
+                    _state.value = now
+                    goOn(now, MISS_MS)
+                }
+            }
+        }
+
+        /** The next card, once the answer has been up for [wait] */
+        private fun goOn(
+            p: TimelineState.Playing,
+            wait: Long,
+        ) {
+            viewModelScope.launch {
+                delay(wait)
+                if (deck.isEmpty()) {
+                    finish(p, "That was the last title.")
+                } else {
+                    _state.value =
+                        TimelineState.Playing(p.line, deal(p.line, p.score), p.best, score = p.score, lives = p.lives)
+                }
             }
         }
 
@@ -161,13 +197,16 @@ class TimelineViewModel
             p: TimelineState.Playing,
             between: String,
         ) {
-            val score = p.line.size - 1
+            val score = p.score
             val newBest = pool.submit(BOARD_KEY, score)
             _state.value = TimelineState.Over(score, maxOf(p.best, score), newBest, p.card, between, p.line)
         }
 
         companion object {
             const val BOARD_KEY = "TIMELINE"
+            private const val FAR_YEARS = 10
+            private const val RIGHT_MS = 900L
+            private const val MISS_MS = 2_800L
         }
     }
 
@@ -190,8 +229,8 @@ fun TimelineScreen(
 
             is TimelineState.Over -> {
                 PuzzleOver(
-                    title = if (s.newBest) "New best: ${s.score} in a row!" else "Timeline over: ${s.score}",
-                    body = "${s.card.label}. ${s.between}\nYour best line: ${s.best}",
+                    title = if (s.newBest) "New best: ${s.score} placed right!" else "Timeline over: ${s.score}",
+                    body = "${s.card.label}. ${s.between}\nYour best: ${s.best}",
                     answer = s.card,
                     actions = viewModel.actions,
                     isTv = isTv,
@@ -220,7 +259,7 @@ private fun TimelinePlay(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        PuzzleHeader("Timeline", "${s.score} placed  ·  Best ${s.best}", isTv)
+        PuzzleHeader("Timeline", "${s.score} right  ·  Best ${s.best}", isTv, livesLeft = s.lives)
         val cardWidth = if (isTv) tvPictureHeight(0.24f) * (2f / 3f) else 110.dp
         PuzzlePoster(s.card.poster, s.card.name, Modifier.width(cardWidth))
         Text(
@@ -232,7 +271,12 @@ private fun TimelinePlay(
             overflow = TextOverflow.Ellipsis,
         )
         AnswerLine(
-            text = if (s.justRight) "Right! ${s.card.label}" else "Where does it go? Older on the left, newer on the right.",
+            text =
+                when {
+                    s.justRight -> "Right! ${s.card.label}"
+                    s.missedAt != null -> "Just missed! It goes here: ${s.card.label}. Keep going!"
+                    else -> "Where does it go? Older on the left, newer on the right."
+                },
             good = if (s.justRight) true else null,
         )
         // The line (Ben's pick: the new Timeline look): a real line with a tick and year for each placed
@@ -246,6 +290,10 @@ private fun TimelinePlay(
         LaunchedEffect(s.card.id) {
             listState.scrollToItem((middle * 2 - 2).coerceAtLeast(0))
             focus.tryRequestFocus()
+        }
+        // A miss slides the line to where the poster really goes
+        LaunchedEffect(s.missedAt) {
+            s.missedAt?.let { listState.animateScrollToItem((it * 2 - 2).coerceAtLeast(0)) }
         }
         val lineColor = Color.White.copy(alpha = .28f)
         LazyRow(
@@ -295,6 +343,7 @@ private fun TimelinePlay(
                         val idx = i / 2
                         val t = s.line[idx]
                         val up = idx % 2 == 0
+                        val yearColor = if (idx == s.missedAt) PuzzleAqua else PuzzleGold
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.width(small + 8.dp),
@@ -304,14 +353,14 @@ private fun TimelinePlay(
                                 if (up) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         PuzzlePoster(t.poster, t.name, Modifier.width(small))
-                                        Text("${t.year}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PuzzleGold)
+                                        Text("${t.year}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = yearColor)
                                     }
                                 }
                             }
                             Box(Modifier.height(half), contentAlignment = Alignment.TopCenter) {
                                 if (!up) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("${t.year}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PuzzleGold)
+                                        Text("${t.year}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = yearColor)
                                         PuzzlePoster(t.poster, t.name, Modifier.width(small))
                                     }
                                 }

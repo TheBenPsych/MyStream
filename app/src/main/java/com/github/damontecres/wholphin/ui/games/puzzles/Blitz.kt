@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.math.abs
 
 /** One true-or-false line about a title */
 data class BlitzFact(
@@ -79,7 +80,7 @@ sealed interface BlitzState {
 
 /**
  * "60-second blitz" (Ben's pick 2026-11-22): true or false lines about what's on Tower, as many as you
- * can in 60 seconds. A wrong answer costs 3 seconds. Board = most right in one blitz.
+ * can in 60 seconds. A wrong answer costs nothing, and the lines stay clear of close calls. Board = most right in one blitz.
  */
 @HiltViewModel
 class BlitzViewModel
@@ -111,7 +112,7 @@ class BlitzViewModel
                         _state.value = BlitzState.NotEnough(notEnough("Not enough movies to play.", pool.mode()))
                         return@launch
                     }
-                    deck = ArrayDeque(pool.freshFirst(BOARD_KEY, titles) { it.id })
+                    deck = ArrayDeque(pool.freshFirst(BOARD_KEY, titles, { it.watched }) { it.id })
                     endsAt = System.currentTimeMillis() + TOTAL_MS
                     _state.value = BlitzState.Playing(fact(), 0, 0, TOTAL_MS, pool.best(BOARD_KEY))
                     clock =
@@ -137,24 +138,28 @@ class BlitzViewModel
         }
 
         private fun nextTitle(): PuzzleTitle {
-            if (deck.isEmpty()) deck = ArrayDeque(pool.freshFirst(BOARD_KEY, titles) { it.id })
+            if (deck.isEmpty()) deck = ArrayDeque(pool.freshFirst(BOARD_KEY, titles, { it.watched }) { it.id })
             return deck.removeFirst().also { pool.saw(BOARD_KEY, it.id) }
         }
 
-        /** A line that's true half the time; the false ones are close enough to make you think */
+        /** A line that's true half the time; never about a close call (a year or two, a tenth of a point) */
         private fun fact(): BlitzFact {
             repeat(6) {
                 val t = nextTitle()
                 val yes = Math.random() < .5
-                val kinds = mutableListOf("year")
+                val mins = t.runtimeMin ?: 0
+                val lines = listOf(60, 70, 80).filter { abs(t.rating - it) >= CLEAR_RATING }
+                val other = titles.filter { abs((it.year ?: 0) - (t.year ?: 0)) >= CLEAR_YEARS && it.name != t.name }.randomOrNull()
+                val kinds = mutableListOf("decade")
+                if (other != null) kinds += "before"
                 if (t.actors.isNotEmpty()) kinds += "actor"
-                if (t.rating > 0) kinds += "rating"
-                if (!t.isSeries && (t.runtimeMin ?: 0) > 0) kinds += "length"
+                if (t.rating > 0 && lines.isNotEmpty()) kinds += "rating"
+                if (!t.isSeries && mins > 0 && abs(mins - 120) >= CLEAR_MINUTES) kinds += "length"
                 if (t.genres.isNotEmpty()) kinds += "genre"
                 val made =
                     when (kinds.random()) {
                         "actor" -> {
-                            val other =
+                            val stranger =
                                 titles
                                     .filter { it.id != t.id && it.genres.any { g -> g in t.genres } }
                                     .flatMap { it.actors.take(5) }
@@ -162,24 +167,23 @@ class BlitzViewModel
                                     .filter { n -> t.actors.none { it.name == n } }
                                     .randomOrNull()
                             val name =
-                                if (yes || other == null) {
+                                if (yes || stranger == null) {
                                     t.actors
-                                        .take(5)
+                                        .take(3)
                                         .random()
                                         .name
                                 } else {
-                                    other
+                                    stranger
                                 }
-                            BlitzFact(t, "$name is in ${t.name}", yes || other == null)
+                            BlitzFact(t, "$name is in ${t.name}", yes || stranger == null)
                         }
 
                         "rating" -> {
-                            val line = listOf(60, 65, 70, 75, 80).random()
+                            val line = lines.random()
                             BlitzFact(t, "${t.name} is rated ${line / 10}.${line % 10} or more on IMDb", t.rating >= line)
                         }
 
                         "length" -> {
-                            val mins = t.runtimeMin ?: 0
                             BlitzFact(t, "${t.name} is longer than 2 hours", mins > 120)
                         }
 
@@ -201,10 +205,17 @@ class BlitzViewModel
                             )
                         }
 
+                        "before" -> {
+                            val o = other ?: t
+                            BlitzFact(t, "${t.name} came out before ${o.name}", (t.year ?: 0) < (o.year ?: 0))
+                        }
+
                         else -> {
-                            val y = t.year ?: 2000
-                            val shown = if (yes) y else y + listOf(-3, -2, -1, 1, 2, 3).random()
-                            BlitzFact(t, "${t.name} came out in $shown", shown == y)
+                            val real = (t.year ?: 2000) / 10 * 10
+                            val now = (titles.maxOfOrNull { it.year ?: 0 } ?: real) / 10 * 10
+                            // At least two decades off, and never one that hasn't come yet
+                            val shown = if (yes) real else (1950..now step 10).filter { abs(it - real) >= 20 }.randomOrNull() ?: real
+                            BlitzFact(t, "${t.name} came out in the ${shown}s", shown == real)
                         }
                     }
                 return made
@@ -219,7 +230,6 @@ class BlitzViewModel
             val p = _state.value as? BlitzState.Playing ?: return
             if (p.was != null) return
             val right = saysTrue == p.fact.isTrue
-            if (!right) endsAt -= WRONG_COST_MS
             if (right) picks += RunPick(p.fact.title, "✓")
             val now = p.copy(right = p.right + if (right) 1 else 0, wrong = p.wrong + if (right) 0 else 1, was = right)
             _state.value = now
@@ -244,7 +254,9 @@ class BlitzViewModel
         companion object {
             const val BOARD_KEY = "BLITZ"
             private const val TOTAL_MS = 60_000L
-            private const val WRONG_COST_MS = 3_000L
+            private const val CLEAR_YEARS = 8
+            private const val CLEAR_MINUTES = 15
+            private const val CLEAR_RATING = 5
         }
     }
 
@@ -327,7 +339,7 @@ private fun BlitzPlay(
             text =
                 when (s.was) {
                     true -> "Right!"
-                    false -> if (s.fact.isTrue) "It was true. −3 seconds" else "It was false. −3 seconds"
+                    false -> if (s.fact.isTrue) "It was true. Keep going!" else "It was false. Keep going!"
                     null -> "True or false?"
                 },
             good = s.was,

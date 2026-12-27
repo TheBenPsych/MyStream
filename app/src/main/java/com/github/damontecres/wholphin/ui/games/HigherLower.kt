@@ -53,8 +53,11 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.games.puzzles.LocalPuzzleAccent
+import com.github.damontecres.wholphin.ui.games.puzzles.PUZZLE_LIVES
 import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleHeader
 import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleScreen
+import com.github.damontecres.wholphin.ui.games.puzzles.easing
+import com.github.damontecres.wholphin.ui.games.puzzles.pickFar
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixRed
@@ -81,9 +84,10 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.math.abs
 
 /**
- * What a round compares (Ben's pick: Higher or Lower modes). Each mode keeps its own best streak.
+ * What a round compares (Ben's pick: Higher or Lower modes). Each mode keeps its own best.
  * IMDb was the only one before, so it keeps the old best and is the one on the "Highest scores" board.
  */
 enum class HigherLowerMode(
@@ -97,6 +101,22 @@ enum class HigherLowerMode(
     CRITICS("Rotten Tomatoes", "Did critics score the second one higher or lower?", "Critics"),
     MIX("Mix", "A different question every round.", "Mix"),
     ;
+
+    /** How far apart the first two are, in this mode's own numbers (tenths of a point, years, minutes, percent) */
+    val farApart: Int get() =
+        when (this) {
+            YEAR -> 15
+            LENGTH -> 40
+            CRITICS -> 35
+            else -> 15
+        }
+
+    /** How close they can get later on */
+    val close: Int get() =
+        when (this) {
+            LENGTH, CRITICS -> 5
+            else -> 2
+        }
 
     /** The words on the two buttons */
     val up: String get() =
@@ -125,6 +145,7 @@ data class ScoredMovie(
     val minutes: Int? = null,
     val critics: Int? = null,
     val backdrop: String? = null,
+    val watched: Boolean = false,
 ) {
     /** The rating as IMDb shows it, like "7.4" */
     val rating: String get() = score?.let { "${it / 10}.${it % 10}" } ?: "?"
@@ -164,7 +185,7 @@ sealed interface HigherLowerState {
         val message: String,
     ) : HigherLowerState
 
-    /** Picking a mode; [bests] is each mode's best streak, [counts] how many movies can play it */
+    /** Picking a mode; [bests] is each mode's best, [counts] how many movies can play it */
     data class Choosing(
         val bests: Map<HigherLowerMode, Int>,
         val counts: Map<HigherLowerMode, Int>,
@@ -173,19 +194,20 @@ sealed interface HigherLowerState {
     data class Playing(
         val known: ScoredMovie,
         val guess: ScoredMovie,
-        /** Right answers in a row so far */
-        val streak: Int,
-        /** This profile's best streak in this mode before this game */
+        /** Right answers so far */
+        val score: Int,
+        /** This profile's best in this mode before this game */
         val best: Int,
         /** null until they answer; then whether they were right */
         val right: Boolean? = null,
         val mode: HigherLowerMode = HigherLowerMode.IMDB,
         /** What this round compares (in Mix it changes every round) */
         val stat: HigherLowerMode = HigherLowerMode.IMDB,
+        val lives: Int = PUZZLE_LIVES,
     ) : HigherLowerState
 
     data class Over(
-        val streak: Int,
+        val score: Int,
         val best: Int,
         val newBest: Boolean,
         val last: Pair<ScoredMovie, ScoredMovie>,
@@ -197,7 +219,8 @@ sealed interface HigherLowerState {
 /**
  * Benflix "Higher or Lower": two movies face off. You see the first one's number (IMDb rating,
  * release year, running time or Rotten Tomatoes score); guess whether the second one's is higher or
- * lower. It keeps going until the first wrong guess, and each mode keeps its own best streak.
+ * lower. The first pairs are far apart, then they get closer. A miss costs one of three lives, and each mode
+ * keeps its own best.
  */
 @HiltViewModel
 class HigherLowerViewModel
@@ -256,10 +279,10 @@ class HigherLowerViewModel
             mode = m
             val movies = playable(m)
             if (movies.size < MIN_MOVIES) return
-            deck = ArrayDeque(puzzlePool.freshFirst(deckKey(), movies) { it.name })
-            val known = deal()
-            val guess = deal()
-            _state.value = HigherLowerState.Playing(known, guess, 0, best(m), mode = m, stat = statFor(known, guess))
+            deck = ArrayDeque(puzzlePool.freshFirst(deckKey(), movies, { it.watched }) { it.name })
+            val known = deck.removeFirst().also { puzzlePool.saw(deckKey(), it.name) }
+            val (guess, stat) = nextFor(known, 0)
+            _state.value = HigherLowerState.Playing(known, guess, 0, best(m), mode = m, stat = stat)
         }
 
         /** Same mode again */
@@ -276,42 +299,63 @@ class HigherLowerViewModel
                 MIXED.filter { a.value(it) != null && b.value(it) != null }.randomOrNull() ?: HigherLowerMode.YEAR
             }
 
+        /** The next movie and what to compare: far apart at first, closer with every right answer */
+        private fun nextFor(
+            known: ScoredMovie,
+            score: Int,
+        ): Pair<ScoredMovie, HigherLowerMode> {
+            val stat =
+                if (mode != HigherLowerMode.MIX) {
+                    mode
+                } else {
+                    MIXED.filter { known.value(it) != null }.randomOrNull() ?: HigherLowerMode.YEAR
+                }
+            val here = known.value(stat) ?: 0
+            val at =
+                pickFar(deck, easing(stat.farApart, stat.close, score)) { m ->
+                    m.value(stat)?.let { abs(it - here) } ?: -1
+                }
+            val next = deck.removeAt(at).also { puzzlePool.saw(deckKey(), it.name) }
+            // Nobody left has this number (only in Mix): compare something they share
+            return next to if (next.value(stat) == null) statFor(known, next) else stat
+        }
+
         fun answer(higher: Boolean) {
             val playing = _state.value as? HigherLowerState.Playing ?: return
             if (playing.right != null) return
             val diff = (playing.guess.value(playing.stat) ?: 0) - (playing.known.value(playing.stat) ?: 0)
             // A tie counts as right either way
             val right = diff == 0 || (diff > 0) == higher
-            val streak = if (right) playing.streak + 1 else playing.streak
-            _state.value = playing.copy(right = right, streak = streak)
+            val score = if (right) playing.score + 1 else playing.score
+            val lives = if (right) playing.lives else playing.lives - 1
+            _state.value = playing.copy(right = right, score = score, lives = lives)
             viewModelScope.launch {
                 delay(REVEAL_MS)
-                if (right) {
+                if (lives > 0) {
                     // Endless: when every movie has been shown, shuffle them all back in
                     if (deck.isEmpty()) {
-                        deck = ArrayDeque(puzzlePool.freshFirst(deckKey(), playable(mode).filter { it != playing.guess }) { it.name })
+                        val back = playable(mode).filter { it != playing.guess }
+                        deck = ArrayDeque(puzzlePool.freshFirst(deckKey(), back, { it.watched }) { it.name })
                     }
-                    var next = deal()
-                    // In a single mode both need the number; Mix only needs one they share
-                    val stat = statFor(playing.guess, next)
-                    if (playing.guess.value(stat) == null && deck.isNotEmpty()) next = deal()
+                    val (next, stat) = nextFor(playing.guess, score)
                     _state.value =
                         HigherLowerState.Playing(
                             playing.guess,
                             next,
-                            streak,
+                            score,
                             playing.best,
                             mode = mode,
-                            stat = statFor(playing.guess, next),
+                            stat = stat,
+                            lives = lives,
                         )
                 } else {
                     val best = best(mode)
-                    val newBest = streak > best
-                    if (newBest) prefs.edit { putInt(bestKey(mode), streak) }
+                    val newBest = score > best
+                    if (newBest) prefs.edit { putInt(bestKey(mode), score) }
                     _state.value =
                         HigherLowerState.Over(
-                            streak,
-                            maxOf(best, streak),
+                            score,
+                            maxOf(best, score),
                             newBest,
                             playing.known to playing.guess,
                             mode,
@@ -320,8 +364,6 @@ class HigherLowerViewModel
                 }
             }
         }
-
-        private fun deal(): ScoredMovie = deck.removeFirst().also { puzzlePool.saw(deckKey(), it.name) }
 
         private fun deckKey() = if (mode == HigherLowerMode.IMDB) BOARD_KEY else "${BOARD_KEY}_${mode.name}"
 
@@ -333,20 +375,23 @@ class HigherLowerViewModel
                     KidsMode.isActive -> "kids"
                     else -> serverRepository.currentUser?.id?.toString() ?: "guest"
                 }
-            // Best streak (right answers in a row). IMDb keeps the key it always had, so old bests stay.
+            // Most right answers in one game (a streak before 2026-12-26). IMDb keeps the key it always had, so old bests stay.
             return if (m == HigherLowerMode.IMDB) "${profile}_$BOARD_KEY" else "${profile}_${BOARD_KEY}_${m.name}"
         }
 
         private suspend fun loadMovies(): List<ScoredMovie> =
             // "Anime only" loads straight from the anime libraries, so there's always enough to play
+            // Watched ones first, then anything
             (puzzlePool.animeParents() ?: listOf(null))
-                .flatMap { parent ->
+                .flatMap { parent -> listOf(parent to true, parent to null) }
+                .flatMap { (parent, watched) ->
                     api.itemsApi
                         .getItems(
                             GetItemsRequest(
                                 enableTotalRecordCount = false,
                                 userId = serverRepository.currentUser?.id,
                                 parentId = parent,
+                                isPlayed = watched,
                                 includeItemTypes = puzzlePool.animeTypes(),
                                 recursive = true,
                                 imageTypes = listOf(ImageType.PRIMARY),
@@ -369,6 +414,7 @@ class HigherLowerViewModel
                         score = score,
                         minutes = minutes,
                         critics = critics,
+                        watched = dto.userData?.played == true,
                         poster =
                             imageUrlService.getItemImageUrl(
                                 itemId = dto.id,
@@ -392,7 +438,7 @@ class HigherLowerViewModel
             private const val POOL_SIZE = 200
             private const val MIN_MOVIES = 6
 
-            /** The "Highest scores" board's key: best IMDb streak */
+            /** The "Highest scores" board's key: most right in the IMDb mode */
             const val BOARD_KEY = "HIGHER_LOWER_STREAK"
             private const val REVEAL_MS = 1_600L
             private const val POSTER_WIDTH = 420
@@ -439,7 +485,7 @@ private fun HigherLowerContent(
         is HigherLowerState.Over -> {
             val (a, b) = s.last
             HigherLowerEnd(
-                title = if (s.newBest) "New best streak: ${s.streak}!" else "Streak over: ${s.streak} in a row",
+                title = if (s.newBest) "New best: ${s.score} right!" else "Good game! ${s.score} right",
                 body =
                     "${b.name}: ${b.show(s.stat)}. ${a.name}: ${a.show(s.stat)}.\n" +
                         "Your best in ${s.mode.title}: ${s.best}",
@@ -515,8 +561,9 @@ private fun HigherLowerRound(
     ) {
         PuzzleHeader(
             "Higher or Lower",
-            "${state.mode.short}  ·  Streak ${state.streak}  ·  Best ${maxOf(state.best, state.streak)}",
+            "${state.mode.short}  ·  ${state.score} right  ·  Best ${maxOf(state.best, state.score)}",
             isTv,
+            livesLeft = state.lives,
         )
         Text(
             text = state.stat.question,
