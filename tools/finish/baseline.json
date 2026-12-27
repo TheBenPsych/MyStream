@@ -191,7 +191,7 @@
    "see-through white": 2
   },
   "main/ChannelsPage.kt": {
-   "see-through white": 3
+   "see-through white": 2
   },
   "main/DeviceCheckPanel.kt": {
    "colour": 13,
@@ -217,7 +217,7 @@
    "see-through white": 1
   },
   "main/LiveTvNow.kt": {
-   "colour": 2
+   "colour": 1
   },
   "main/MessageNotice.kt": {
    "colour": 1
@@ -352,7 +352,7 @@
  "browser": {
   "css/benflix.css": {
    "corner": 32,
-   "speed": 17,
+   "speed": 16,
    "text size": 106
   }
  }

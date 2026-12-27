@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -52,14 +53,20 @@ import com.github.damontecres.wholphin.services.BenflixHighScores
 import com.github.damontecres.wholphin.services.HighScore
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.ui.door.coverLight
 import com.github.damontecres.wholphin.ui.games.puzzles.AnimeMode
 import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleBg
 import com.github.damontecres.wholphin.ui.games.puzzles.PuzzlePool
+import com.github.damontecres.wholphin.ui.main.CoverOnLines
+import com.github.damontecres.wholphin.ui.main.PageLight
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.HomeLight
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.benflixOuterFocusRing
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -214,6 +221,10 @@ class GameInfoViewModel
         fun join() = navigationManager.navigateTo(Destination.PartyJoin)
     }
 
+/** TV: the cover at the top right. Its lines end where the words start. */
+private val COVER_TALL = 250.dp
+private const val COVER_LINES = .64f
+
 /** A game's own page: a moving preview, what it is, how to play, the leaderboard and settings */
 @Composable
 fun GameInfoPage(
@@ -293,25 +304,19 @@ fun GameInfoPage(
         // behind everything, the words and Play sit on the left, and the leaderboard and settings below.
         // The words are never squeezed into a fixed box, so Play can't be cut off; if it's all too tall
         // for the TV, FitScreen shrinks it.
-        Box(modifier.fillMaxSize().background(PuzzleBg)) {
+        // Light Trails (Ben 2026-12-26): the cover stands on the lines and the page takes the game's colours
+        val light = coverLight(null, own = info.colors)
+        val plain = GlowfinTheme.glass || KidsLook.on
+        PageLight(known = light != null, ground = light?.ground.takeIf { !plain })
+        Box(modifier.fillMaxSize().drawBehind { drawRect(if (plain) PuzzleBg else HomeLight.over(PuzzleBg)) }) {
             if (cover != null) {
-                // Glowfin (2026-11-18): the game's own cover blurred behind the whole page, darker on the left for
-                // the words and fading into the page at the bottom; the cover itself on the right
-                GameCoverBackdrop(cover)
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.horizontalGradient(0f to PuzzleBg, 0.32f to PuzzleBg.copy(alpha = .88f), 0.78f to PuzzleBg.copy(alpha = .3f)),
-                    ),
-                )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 0.85f to PuzzleBg)))
-                GameCoverImage(
-                    cover,
-                    info.title,
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 48.dp, end = 64.dp)
-                        .fillMaxHeight(.46f),
-                )
+                CoverOnLines(
+                    colors = light,
+                    size = COVER_TALL,
+                    wide = COVER_TALL * GAME_COVER_RATIO,
+                    grow = COVER_LINES,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 48.dp),
+                ) { GameCoverImage(cover, info.title, it) }
             }
             if (cover == null) {
                 Box(

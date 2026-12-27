@@ -451,6 +451,48 @@ def speed():
         j.step(f"speed-{door}")
 
 
+def live_tv():
+    """Live TV's guide: moving about, favourites, a channel type's own page, Edit guide and Back (phones: a look)"""
+    if not d.open_place("Live TV"):
+        j.problem("could not open a page from the menu", "Live TV")
+        return
+    time.sleep(6)
+    j.step("live-first-look")
+    if MODE != "tv":
+        return
+    d.key("DPAD_DOWN", 2, wait=0.6)
+    d.key("DPAD_RIGHT", wait=1.5)
+    j.step("live-later-show")
+    d.key("DPAD_CENTER", wait=2)
+    j.step("live-later-show-opened")
+    d.key("BACK", wait=1.5)
+    d.key("DPAD_LEFT", wait=0.6)
+    d.sh("input keyevent --longpress DPAD_CENTER")
+    time.sleep(1.5)
+    j.step("live-made-a-favourite")
+    d.key("DPAD_DOWN", 8, wait=0.4)
+    j.step("live-last-channel")
+    d.key("BACK", wait=2)
+    j.step("live-back-to-the-first")
+    d.key("DPAD_UP", 1, wait=1)
+    d.key("DPAD_RIGHT", 3, wait=0.5)
+    d.key("DPAD_CENTER", wait=2)
+    j.step("live-one-type")
+    d.key("DPAD_DOWN", wait=1.5)
+    j.step("live-one-type-down")
+    d.key("DPAD_UP", wait=1)
+    d.key("DPAD_RIGHT", 9, wait=0.4)
+    d.key("DPAD_CENTER", wait=2)
+    d.key("DPAD_DOWN", 2, wait=0.6)
+    j.step("live-edit-guide")
+    d.key("BACK", wait=2)
+    j.step("live-back-to-the-guide")
+    d.key("DPAD_DOWN", wait=1)
+    d.key("DPAD_CENTER", wait=8)
+    j.step("live-watching")
+    d.key("BACK", 2, wait=2)
+
+
 def open_again():
     """Opens Glowfin the way the launcher does: back where it was, not a fresh start"""
     category = "LEANBACK_LAUNCHER" if MODE == "tv" else "LAUNCHER"
@@ -605,6 +647,7 @@ def main():
         ("next episode", next_episode),
         ("bad wifi", bad_wifi),
         ("kids", kids),
+        ("live tv", live_tv),
         ("rough handling", rough),
     ):
         if ONLY and name != ONLY:
