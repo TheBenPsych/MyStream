@@ -266,8 +266,9 @@ B.route(/^\/signin/, async () => {
 
 // ---------- Home ----------
 // Grown-ups get the Light Trails Home (js/home.js).
-// Kids (Ben's pick K1, ui-17): "Hi there! What do you want to watch?" (no names: Kids is shared), three big round
-// buttons (Movies lilac, Shows sky blue, Games mint), then Picked for you and Keep watching. Easy mode is gone.
+// Kids: the same page with its own rows. The top tells about the cover you're on; phones and tablets have no such top, so
+// they say hello instead. No big buttons, Keep watching or Games there (Ben 2026-12-26): Kids is one profile every kid
+// shares, so Keep watching showed each screen what the others had started.
 B.route(/^\/home(?:\?v=(\w+))?$/, async (m, nav) => {
   // Someone has the Lobby open: a tap on the shoulder to join (lobby.js)
   if (B.lobby) B.lobby.homeNudge(nav);
@@ -277,51 +278,16 @@ B.route(/^\/home(?:\?v=(\w+))?$/, async (m, nav) => {
     B.openHome(m[1] || "", nav, grow);
     return;
   }
-  const btn = (k) => { const d = DOORS[k]; return d ? `<a class="kbtn" data-door="${k}" href="#/${k}">${B.glowIcon ? B.glowIcon(k) : I(d.icon)}<span>${esc(d.name)}</span></a>` : ""; };
-  B.page().innerHTML = B.top("") + `<div class="home fam kidsh">
-    <div class="greet">Hi there!<small class="kq">What do you want to watch?</small></div>
-    <div class="kbtns">${["movies", "shows", "games"].map(btn).join("")}</div>
-    <div id="famrow">${B.spinner()}</div>
-  </div>`;
+  B.lightDoor("", "");
   B.wireTop();
+  const hello = '<div class="kidhi">Hi there!<small>What do you want to watch?</small></div>';
   // When Glowfin opens, the rail's icons light up one after another
   if (grow && B.railLightUp) setTimeout(() => B.railLightUp(), 60);
-  const f = $(".kbtns .kbtn"); if (f) f.focus({ preventScroll: true });
-  B.loadFamilyRow(nav, true);
+  // Picked for you (the titles Ben put there), then the Kids rows (js/kids.js)
+  const picks = B.get(`/Items?userId=${B.uid()}&Tags=benflix-kids-pick&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&Limit=30&Fields=${B.ROW_FIELDS}&EnableTotalRecordCount=false`)
+    .then((r) => B.row("Picked for you", B.keep(r.Items || []).map((it) => B.posterCard(it)))).catch(() => "").then((html) => hello + html);
+  await B.rowsAsTheyCome(nav, [picks, B.kidsRows("home")]);
 });
-
-// Kids: Picked for you (Ben's picks), Keep watching, then the Kids rows
-B.loadFamilyRow = async (nav, kids) => {
-  const u = B.uid(), F = B.ROW_FIELDS;
-  const get = (path) => B.get(path + (path.includes("?") ? "&" : "?") + "EnableTotalRecordCount=false").then((r) => B.keep(r.Items || [])).catch(() => []);
-  const [movies, eps, next] = await Promise.all([
-    get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=12&Fields=${F}`),
-    get(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=12&Fields=${F}`).then(B.keepResume),
-    get(`/Shows/NextUp?userId=${u}&Limit=12&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep),
-  ]);
-  if (!B.alive(nav)) return;
-  const seen = new Set();
-  const list = movies.concat(eps, next)
-    .sort((a, b) => String((b.UserData || {}).LastPlayedDate || "").localeCompare(String((a.UserData || {}).LastPlayedDate || "")))
-    .filter((it) => { const k = it.SeriesId || it.Id; if (seen.has(k)) return false; seen.add(k); return true; })
-    .slice(0, 12);
-  const card = (it) => (it.Type === "Episode"
-    ? B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), sub: `S${it.ParentIndexNumber} E${it.IndexNumber}`, noTick: true })
-    : B.posterCard(it, { progress: true }));
-  // Idea Box 25: titles Ben put on the Kids home come first ("Picked for you")
-  const picks = kids ? await get(`/Items?userId=${u}&Tags=benflix-kids-pick&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&Limit=30&Fields=${F}`) : [];
-  if (!B.alive(nav)) return;
-  const box = $("#famrow");
-  if (box) {
-    box.innerHTML = (picks.length ? B.row("Picked for you", picks.map((it) => B.posterCard(it))) : "") + (list.length
-      ? B.row("Keep watching", list.map(card))
-      : `<section class="rowx"><h3>Keep watching</h3><p class="sub">Nothing started yet. Pick Movies or Shows to find something fun!</p></section>`)
-      + '<div id="kidsRows"></div>';
-  }
-  // Watch it again, Top cartoons, Top for kids, Movie sets, Learn something and one row for each age (js/kids.js)
-  const more = kids ? await B.kidsRows("home").catch(() => "") : "";
-  if (B.alive(nav) && $("#kidsRows")) $("#kidsRows").innerHTML = more;
-};
 
 // Home has no news list any more (Ben 2026-11-18). It still gives a corner card for each request of yours
 // that's newly ready (once per browser), and shows messages from Ben (the Needs-you card waits for Got it).

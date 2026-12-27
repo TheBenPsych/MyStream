@@ -41,8 +41,8 @@ object KidsMode {
     }
 
     /**
-     * Benflix games: Kids get games rated for everyone (or whatever the main profile switched on in
-     * Server > Tools > Kids games)
+     * Kids has no games at all since 2026-12-26 (nothing there leads to one). This stays as a second lock: only games
+     * rated for everyone could ever start there
      */
     fun allowsGame(kids: Boolean): Boolean = !isActive || kids
 

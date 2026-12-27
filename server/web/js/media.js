@@ -438,7 +438,8 @@ const rowsAsTheyCome = (nav, list) => {
   // then pushed that row down the page. Now it waits for the rows above to answer (or 2.5 seconds, so one slow row
   // can't hold the page), and a row arriving above where you are no longer moves what you're looking at.
   let started = false, wired = false, giveUp = false;
-  const done = list.map(() => false), has = list.map(() => false);
+  // (the first thing each part of the list drew: Kids has all its rows in one part)
+  const done = list.map(() => false), has = list.map(() => false), firsts = [];
   const here = () => B.alive(nav) && $("#rows") === box;
   const begin = () => { if (started) return; started = true; box.innerHTML = ""; marks.forEach((c) => box.appendChild(c)); };
   const wire = () => {
@@ -449,12 +450,12 @@ const rowsAsTheyCome = (nav, list) => {
       if (!done[i] && !giveUp) return;
     }
     if (top < 0) return;
-    const rowEl = marks[top].previousElementSibling;
+    const rowEl = firsts[top];
     const card = (rowEl && rowEl.querySelector("[data-id]")) || box.querySelector("[data-id]");
     if (!card || !B.items[card.dataset.id]) return;
     wired = true;
     B.wireDescribe(B.items[card.dataset.id], B.me.kids ? null : { words: B.lightWords });
-    if (!box.contains(document.activeElement)) { const f = (rowEl && rowEl.querySelector(".poster")) || box.querySelector(".poster"); if (f) f.focus({ preventScroll: true }); }
+    if (!box.contains(document.activeElement)) B.startOn((rowEl && rowEl.querySelector(".poster")) || box.querySelector(".poster"));
   };
   setTimeout(() => { if (here()) { giveUp = true; wire(); } }, 2500);
   return Promise.all(list.map((row, i) => Promise.resolve(row).catch(() => "").then((html) => {
@@ -465,13 +466,16 @@ const rowsAsTheyCome = (nav, list) => {
       // Hold the cover you're on where it is when this row lands above it
       const held = box.contains(document.activeElement) ? document.activeElement : null;
       const before = held ? held.getBoundingClientRect().top : 0;
-      marks[i].before(document.createRange().createContextualFragment(html));
+      const part = document.createRange().createContextualFragment(html);
+      firsts[i] = part.firstElementChild;
+      marks[i].before(part);
       has[i] = true;
       if (held) { const moved = held.getBoundingClientRect().top - before; if (Math.abs(moved) > 1) window.scrollBy(0, moved); }
     }
     wire();
   }))).then(() => { if (here()) { begin(); giveUp = true; wire(); } });
 };
+B.rowsAsTheyCome = rowsAsTheyCome;
 
 B.route(/^\/movies$/, async (m, nav) => {
   B.lightDoor("Movies", DOORS.movies.color);
@@ -485,7 +489,7 @@ B.route(/^\/movies$/, async (m, nav) => {
   const fewer = B.me.kids;
   const because = once(() => (fewer ? null : becauseRow("Movie", (id) => !anime.has(id)).catch(() => null)));
   const loved = once(() => (fewer ? null : lovedRow("Movie", (id) => !anime.has(id)).catch(() => null)));
-  await rowsAsTheyCome(nav, await B.chosenRows("MOVIES", [
+  await rowsAsTheyCome(nav, await B.chosenRows("MOVIES", fewer ? [] : [
     q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Movie&Limit=20&Fields=${F}`).catch(() => [])
       .then((resume) => B.row("Keep watching", resume.filter(notAnime).map((it) => B.keepCard(it)))),
   ], {
@@ -515,7 +519,7 @@ B.route(/^\/shows$/, async (m, nav) => {
   const notAnime = (ep) => !anime.has(ep.SeriesId || ep.Id);
   const fewer = B.me.kids;
   // Keep watching and Up next share one look-up of their shows (for the pictures)
-  const watching = Promise.all([
+  const watching = fewer ? null : Promise.all([
     q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume).catch(() => []),
     q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
     B.lastWatched(),
@@ -536,7 +540,7 @@ B.route(/^\/shows$/, async (m, nav) => {
   });
   const because = once(() => (fewer ? null : becauseRow("Series", (id) => !anime.has(id)).catch(() => null)));
   const loved = once(() => (fewer ? null : lovedRow("Series", (id) => !anime.has(id)).catch(() => null)));
-  await rowsAsTheyCome(nav, await B.chosenRows("SHOWS", [
+  await rowsAsTheyCome(nav, await B.chosenRows("SHOWS", fewer ? [] : [
     watching.then((w) => B.row("Keep watching", w.cont.map(w.epWide))),
     watching.then((w) => B.row("Up next", w.nextUp.map(w.epWide))),
   ], {
