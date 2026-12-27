@@ -1,0 +1,7 @@
+  [268,216][812,290] New best: 6 right!
+  [39,329][1041,436] King Lear: 1h 22m. Jungle Book: 1h 44m.
+Your best in Running time: 6
+  [569,504][785,544] Change mode
+* [257,465][501,583] 
+  [296,504][462,544] Play again
+  [399,612][682,648] Press Back to leave

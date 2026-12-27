@@ -1,0 +1,7 @@
+  [682,88][1240,163] New best: 4 right!
+  [394,195][1527,285] The Great Train Robbery: IMDb 7.0. King Lear: IMDb 8.0.
+Your best in IMDb rating: 4
+  [984,340][1177,375] Change mode
+* [713,309][928,405] 
+  [745,340][896,375] Play again
+  [825,429][1096,464] Press Back to leave

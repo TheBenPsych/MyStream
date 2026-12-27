@@ -1,0 +1,18 @@
+  [336,219][745,832] Timeline
+  [39,898][517,934] GLOWFIN MOVIE PUZZLE
+  [39,968][299,1042] Timeline
+  [68,1086][218,1132] 1 player
+  [296,1086][773,1132] Remote or Android phone
+  [68,1172][292,1218] About 3 min
+  [39,1262][1041,1363] Posters arrive one at a time. Slot each one into the right place on a growing line of years.
+* [39,1390][255,1507] 
+  [78,1422][216,1475] ▶ Play
+  [88,1573][323,1613] HOW TO PLAY
+  [88,1638][614,1687] 1.  Look at the new poster.
+  [88,1712][866,1761] 2.  Move along the line and press Here.
+  [88,1786][992,1894] 3.  A miss shows where it goes. You have three lives.
+  [88,2006][339,2046] LEADERBOARD
+  [88,2071][620,2120] No scores yet. Be the first!
+  [88,2145][804,2194] Your best
+  [804,2145][992,2194] None yet
+  [88,2219][559,2259] Ranked by most placed right

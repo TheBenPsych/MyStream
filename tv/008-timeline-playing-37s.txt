@@ -1,0 +1,15 @@
+  [259,63][449,115] Timeline
+  [1249,70][1355,106] 0 right
+  [1412,70][1505,106] Best 1
+  [1562,70][1636,103] Lives
+  [879,159][1042,406] The Great St. Louis Bank Robbery
+  [657,428][1264,471] The Great St. Louis Bank Robbery
+  [414,494][1506,541] Where does it go? Older on the left, newer on the right.
+  [210,779][234,826] +
+  [278,596][394,769] The Boy in the Plastic Bubble
+  [305,769][368,802] 1976
+* [405,757][496,848] 
+  [439,779][463,826] +
+  [532,802][598,835] 2016
+  [507,835][623,1009] Caminandes: Llamigos
+  [668,779][692,826] +

@@ -1,0 +1,20 @@
+  [336,219][745,832] 60-second blitz
+  [39,898][517,934] GLOWFIN MOVIE PUZZLE
+  [39,968][504,1042] 60-second blitz
+  [68,1086][218,1132] 1 player
+  [296,1086][773,1132] Remote or Android phone
+  [851,1086][950,1132] 1 min
+  [39,1176][1041,1277] True or false lines about what's on Tower. Answer as many as you can in 60 seconds.
+* [39,1304][255,1421] 
+  [78,1336][216,1389] ▶ Play
+  [88,1487][323,1527] HOW TO PLAY
+  [88,1552][421,1601] 1.  Read the line.
+  [88,1626][419,1675] 2.  True or false?
+  [88,1700][759,1749] 3.  A wrong answer costs nothing.
+  [88,1861][339,1901] LEADERBOARD
+  [88,1926][620,1975] No scores yet. Be the first!
+  [88,2000][804,2049] Your best
+  [804,2000][992,2049] None yet
+  [88,2074][591,2114] Ranked by most right in a blitz
+  [88,2226][260,2266] SETTINGS
+  [127,2317][418,2337] Anime: mixed in

@@ -1,0 +1,18 @@
+  [336,219][745,832] Guess the movie
+  [39,898][517,934] GLOWFIN MOVIE PUZZLE
+  [39,968][538,1042] Guess the movie
+  [68,1086][218,1132] 1 player
+  [296,1086][773,1132] Remote or Android phone
+  [68,1172][292,1218] About 3 min
+  [39,1262][1041,1467] Ten rounds, each a different kind: a blurry picture that sharpens, clues that get easier, a poster under flipping tiles, and a real scene from the movie. Guess fast for more points.
+* [39,1494][255,1611] 
+  [78,1526][216,1579] ▶ Play
+  [88,1677][323,1717] HOW TO PLAY
+  [88,1742][992,1850] 1.  Watch the clue: a picture, a poster, a scene or words.
+  [88,1875][966,1924] 2.  Pick the movie from 4, or take two away.
+  [88,1949][738,1998] 3.  Three in a row counts double.
+  [88,2110][339,2150] LEADERBOARD
+  [88,2175][620,2224] No scores yet. Be the first!
+  [88,2249][804,2298] Your best
+  [804,2249][992,2298] None yet
+  [88,2323][462,2337] Ranked by most points

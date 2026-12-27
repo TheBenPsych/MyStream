@@ -1,0 +1,22 @@
+  [96,72][292,110] NEW BEST!
+  [96,134][160,274] 1
+  [96,298][848,437] The Great Train Robbery (1903). It goes before Dracula (1931).
+Your best: 1
+  [120,594][260,804] The Great Train Robbery
+  [284,589][564,622] The one that got you
+  [284,634][824,717] The Great Train Robbery (1903)
+  [316,752][483,787] Open movie
+  [563,752][690,787] + My List
+* [96,453][311,549] 
+  [128,484][279,519] Play again
+  [904,72][1041,110] Your run
+  [904,126][1119,449] The Great Train Robbery
+  [1034,140][1095,170] 1903
+  [1139,126][1354,449] Dracula
+  [1272,140][1330,170] 1931
+  [1374,126][1589,449] Jungle Book
+  [1505,140][1565,170] 1942
+  [1609,126][1824,449] The Boy in the Plastic Bubble
+  [1742,140][1800,170] 1976
+  [904,465][1119,788] Caminandes: Llama Drama
+  [1035,479][1095,509] 2013

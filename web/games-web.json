@@ -1,0 +1,1745 @@
+{
+ "started": "2026-12-26T23:43:35.827Z",
+ "games": [
+  {
+   "size": "tv",
+   "game": "GAMES_PAGE",
+   "kind": "Games page",
+   "shots": [
+    {
+     "name": "games",
+     "file": "001-tv-GAMES-PAGE-games.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-1",
+     "file": "002-tv-GAMES-PAGE-games-scroll-1.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-2",
+     "file": "003-tv-GAMES-PAGE-games-scroll-2.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-3",
+     "file": "004-tv-GAMES-PAGE-games-scroll-3.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    }
+   ],
+   "notes": []
+  },
+  {
+   "size": "tv",
+   "game": "TIMELINE",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "005-tv-TIMELINE-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "playing-4s",
+     "file": "006-tv-TIMELINE-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq",
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Live TV under div.bgq",
+      "Music under div.bgq",
+      "Games under div.bgq",
+      "Books under div.bgq",
+      "Requests under div.bgq",
+      "demo under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-15s",
+     "file": "007-tv-TIMELINE-playing-15s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bg-tl-new",
+      "Movies under div.bg-tl-new",
+      "Shows under div.bg-tl-new",
+      "Anime under div.bg-tl-new",
+      "Live TV under div.bg-tl-new",
+      "Music under div.bg-tl-new",
+      "Games under div.bg-line",
+      "Books under div.bg-line",
+      "Requests under div.bg-line",
+      "demo under div.bg-line"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "008-tv-TIMELINE-run-over.jpg",
+     "cut": [
+      "The Great St. Louis Bank Robbery"
+     ],
+     "covered": [
+      "Here under div.bg-card",
+      "Here under div.bg-gotyou",
+      "Here under div.bg-end-r",
+      "Home under button.btn",
+      "Search under div.bg-card",
+      "Home under div.bg-card",
+      "Movies under div.bg-card",
+      "Shows under div.bg-card",
+      "Anime under div.bg-card",
+      "Live TV under div.bg-card",
+      "Music under div.bg-card",
+      "Games under div.bg-card",
+      "Books under div.bg-card",
+      "Requests under div.bg-card",
+      "demo under div.bg-card"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "009-tv-TIMELINE-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bg-tl-new",
+      "Movies under div.bg-tl-new",
+      "Shows under div.bg-tl-new",
+      "Anime under div.bg-tl-new",
+      "Live TV under div.bg-tl-new",
+      "Music under div.bg-tl-new",
+      "Games under div.bg-line",
+      "Books under div.bg-line",
+      "Requests under div.bg-line",
+      "demo under div.bg-line"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-33s",
+     "file": "010-tv-TIMELINE-playing-33s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bg-tl-new",
+      "Movies under div.bg-tl-new",
+      "Shows under div.bg-tl-new",
+      "Anime under div.bg-tl-new",
+      "Live TV under div.bg-tl-new",
+      "Music under div.bg-tl-new",
+      "Games under div.bg-line",
+      "Books under div.bg-line",
+      "Requests under div.bg-line",
+      "demo under div.bg-line"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 18 s"
+   ]
+  },
+  {
+   "size": "tv",
+   "game": "BLITZ",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "011-tv-BLITZ-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "playing-4s",
+     "file": "012-tv-BLITZ-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq",
+      "Movies under div.bg-blitz",
+      "Shows under div.bg-blitz",
+      "Anime under div.bg-blitz",
+      "Live TV under div.bg-blitz",
+      "Music under div.bg-blitz",
+      "Games under div.bgq",
+      "Books under div.bgq",
+      "Requests under button.btn",
+      "demo under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-14s",
+     "file": "013-tv-BLITZ-playing-14s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq",
+      "Movies under div.bg-blitz",
+      "Shows under div.bg-blitz",
+      "Anime under div.bg-blitz",
+      "Live TV under div.bg-blitz",
+      "Music under div.bg-blitz",
+      "Games under div.bgq",
+      "Books under div.bgq",
+      "Requests under button.btn",
+      "demo under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "looks-stuck",
+     "file": "014-tv-BLITZ-looks-stuck.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq",
+      "Movies under div.bg-blitz",
+      "Shows under div.bg-blitz",
+      "Anime under div.bg-blitz",
+      "Live TV under div.bg-blitz",
+      "Music under div.bg-blitz",
+      "Games under div.bgq",
+      "Books under div.bgq",
+      "Requests under button.btn",
+      "demo under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "after-50s",
+     "file": "015-tv-BLITZ-after-50s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq",
+      "Movies under div.bg-blitz",
+      "Shows under div.bg-blitz",
+      "Anime under div.bg-blitz",
+      "Live TV under div.bg-blitz",
+      "Music under div.bg-blitz",
+      "Games under div.bgq",
+      "Books under div.bgq",
+      "Requests under button.btn",
+      "demo under div.bgq"
+     ],
+     "small": []
+    }
+   ],
+   "notes": []
+  },
+  {
+   "size": "tv",
+   "game": "GUESS",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "016-tv-GUESS-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "playing-4s",
+     "file": "017-tv-GUESS-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq-clue",
+      "Movies under div.bgq-clue",
+      "Shows under div.bgq-clue",
+      "Anime under div.bgq-clue",
+      "Live TV under div.bgq-clue",
+      "Music under div.bgq-clue",
+      "Games under div.bgq-clue",
+      "Books under div.bgq-say",
+      "Requests under button.btn",
+      "demo under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-15s",
+     "file": "018-tv-GUESS-playing-15s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq-pic",
+      "Movies under div.bgq-pic",
+      "Shows under div.bgq-pic",
+      "Anime under div.bgq-pic",
+      "Live TV under div.bgq-pic",
+      "Music under div.bgq-say",
+      "Games under div.bgq-choices",
+      "Books under div.bgq-choices",
+      "Requests under div.bgq-choices",
+      "demo under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "019-tv-GUESS-run-over.jpg",
+     "cut": [],
+     "covered": [
+      "1 The Great Train Robbery under div.bg-over",
+      "2 Caminandes: Llamigos under div.bg-over",
+      "3 Caminandes: Llama Drama under div.bg-over",
+      "4 Jungle Book under div.bg-over",
+      "Take two away (half the points) under div.bg-over",
+      "Home under button.btn",
+      "Search under div.bg-over",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Live TV under div.bg-over",
+      "Music under div.bg-over",
+      "Games under div.bg-over",
+      "Books under div.bg-over",
+      "Requests under div.bg-over",
+      "demo under div.bg-over"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "020-tv-GUESS-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq-pic",
+      "Movies under div.bgq-pic",
+      "Shows under div.bgq-pic",
+      "Anime under div.bgq-pic",
+      "Live TV under div.bgq-pic",
+      "Music under div.bgq-say",
+      "Games under button.btn",
+      "Books under button.btn",
+      "Requests under button.btn",
+      "demo under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-35s",
+     "file": "021-tv-GUESS-playing-35s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq-pic",
+      "Movies under div.bgq-pic",
+      "Shows under div.bgq-pic",
+      "Anime under div.bgq-pic",
+      "Live TV under div.bgq-pic",
+      "Music under div.bgq-say",
+      "Games under button.btn",
+      "Books under button.btn",
+      "Requests under button.btn",
+      "demo under div.bgq"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 32 s"
+   ]
+  },
+  {
+   "size": "tv",
+   "game": "HIGHER_LOWER",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "022-tv-HIGHER-LOWER-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "playing-4s",
+     "file": "023-tv-HIGHER-LOWER-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq-say",
+      "Movies under img.bk",
+      "Shows under img.bk",
+      "Anime under img.bk",
+      "Live TV under img.bk",
+      "Music under img.bk",
+      "Games under img.bk",
+      "Books under img.bk",
+      "Requests under div.w",
+      "demo under div.bgq-say"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-15s",
+     "file": "024-tv-HIGHER-LOWER-playing-15s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq-say",
+      "Movies under img.bk",
+      "Shows under img.bk",
+      "Anime under img.bk",
+      "Live TV under img.bk",
+      "Music under img.bk",
+      "Games under img.bk",
+      "Books under img.bk",
+      "Requests under div.w",
+      "demo under div.bgq-say"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "025-tv-HIGHER-LOWER-run-over.jpg",
+     "cut": [],
+     "covered": [
+      "1 ▲ Later under div.bg-over",
+      "2 ▼ Earlier under div.bg-over",
+      "Home under button.btn",
+      "Search under div.bg-over",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Live TV under div.bg-over",
+      "Music under div.bg-over",
+      "Games under div.bg-over",
+      "Books under div.bg-over",
+      "Requests under div.bg-over",
+      "demo under div.bg-over"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "026-tv-HIGHER-LOWER-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgq-head",
+      "Home under div.bgq-say",
+      "Movies under img.bk",
+      "Shows under img.bk",
+      "Anime under img.bk",
+      "Live TV under img.bk",
+      "Music under img.bk",
+      "Games under img.bk",
+      "Books under img.bk",
+      "Requests under div.w",
+      "demo under img.bk"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-33s",
+     "file": "027-tv-HIGHER-LOWER-playing-33s.jpg",
+     "cut": [],
+     "covered": [
+      "1 ▲ Longer under div.bg-over",
+      "2 ▼ Shorter under div.bg-over",
+      "Home under button.btn",
+      "Search under div.bg-over",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Live TV under div.bg-over",
+      "Music under div.bg-over",
+      "Games under div.bg-over",
+      "Books under div.bg-over",
+      "Requests under div.bg-over",
+      "demo under div.bg-over"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 21 s"
+   ]
+  },
+  {
+   "size": "computer",
+   "game": "GAMES_PAGE",
+   "kind": "Games page",
+   "shots": [
+    {
+     "name": "games",
+     "file": "028-computer-GAMES-PAGE-games.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-1",
+     "file": "029-computer-GAMES-PAGE-games-scroll-1.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-2",
+     "file": "030-computer-GAMES-PAGE-games-scroll-2.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-3",
+     "file": "031-computer-GAMES-PAGE-games-scroll-3.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    }
+   ],
+   "notes": []
+  },
+  {
+   "size": "computer",
+   "game": "TIMELINE",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "032-computer-TIMELINE-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "playing-4s",
+     "file": "033-computer-TIMELINE-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "034-computer-TIMELINE-run-over.jpg",
+     "cut": [],
+     "covered": [
+      "Here under div.bg-card",
+      "Here under div.bg-end-l",
+      "Here under div.bg-runs",
+      "Home under button.btn",
+      "Search under div.bg-over",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Live TV under div.bg-over",
+      "Music under div.bg-over",
+      "Games under div.bg-over",
+      "Books under div.bg-over",
+      "Requests under div.bg-over",
+      "demo under div.bg-over"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "035-computer-TIMELINE-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-17s",
+     "file": "036-computer-TIMELINE-playing-17s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 13 s"
+   ]
+  },
+  {
+   "size": "computer",
+   "game": "BLITZ",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "037-computer-BLITZ-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "playing-4s",
+     "file": "038-computer-BLITZ-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-14s",
+     "file": "039-computer-BLITZ-playing-14s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "looks-stuck",
+     "file": "040-computer-BLITZ-looks-stuck.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "after-50s",
+     "file": "041-computer-BLITZ-after-50s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    }
+   ],
+   "notes": []
+  },
+  {
+   "size": "computer",
+   "game": "GUESS",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "042-computer-GUESS-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "playing-4s",
+     "file": "043-computer-GUESS-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-15s",
+     "file": "044-computer-GUESS-playing-15s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "045-computer-GUESS-run-over.jpg",
+     "cut": [],
+     "covered": [
+      "2 Dracula under div.bg-over",
+      "4 The Great Train Robbery under div.bg-over",
+      "Two are gone under button.btn",
+      "Home under button.btn",
+      "Search under div.bg-over",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Live TV under div.bg-over",
+      "Music under div.bg-over",
+      "Games under div.bg-over",
+      "Books under div.bg-over",
+      "Requests under div.bg-over",
+      "demo under div.bg-over"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "046-computer-GUESS-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-35s",
+     "file": "047-computer-GUESS-playing-35s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 32 s"
+   ]
+  },
+  {
+   "size": "computer",
+   "game": "HIGHER_LOWER",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "048-computer-HIGHER-LOWER-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "playing-4s",
+     "file": "049-computer-HIGHER-LOWER-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-15s",
+     "file": "050-computer-HIGHER-LOWER-playing-15s.jpg",
+     "cut": [],
+     "covered": [
+      "1 ▲ Later under div.bg-over",
+      "2 ▼ Earlier under div.bg-over",
+      "Home under button.btn",
+      "Search under div.bg-over",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Live TV under div.bg-over",
+      "Music under div.bg-over",
+      "Games under div.bg-over",
+      "Books under div.bg-over",
+      "Requests under div.bg-over",
+      "demo under div.bg-over"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "051-computer-HIGHER-LOWER-run-over.jpg",
+     "cut": [],
+     "covered": [
+      "1 ▲ Later under div.bg-over",
+      "2 ▼ Earlier under div.bg-over",
+      "Home under button.btn",
+      "Search under div.bg-over",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Live TV under div.bg-over",
+      "Music under div.bg-over",
+      "Games under div.bg-over",
+      "Books under div.bg-over",
+      "Requests under div.bg-over",
+      "demo under div.bg-over"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "052-computer-HIGHER-LOWER-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under button.btn",
+      "Search under div.bgstage",
+      "Home under div.bgstage",
+      "Movies under div.bgstage",
+      "Shows under div.bgstage",
+      "Anime under div.bgstage",
+      "Live TV under div.bgstage",
+      "Music under div.bgstage",
+      "Games under div.bgstage",
+      "Books under div.bgstage",
+      "Requests under div.bgstage",
+      "demo under div.bgstage"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 15 s"
+   ]
+  },
+  {
+   "size": "phone",
+   "game": "GAMES_PAGE",
+   "kind": "Games page",
+   "shots": [
+    {
+     "name": "games",
+     "file": "053-phone-GAMES-PAGE-games.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "games-scroll-1",
+     "file": "054-phone-GAMES-PAGE-games-scroll-1.jpg",
+     "cut": [],
+     "covered": [
+      "For you under span.place",
+      "All under div.hstart",
+      "Consoles under div.hstart",
+      "My List under div.hstart"
+     ],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "games-scroll-2",
+     "file": "055-phone-GAMES-PAGE-games-scroll-2.jpg",
+     "cut": [],
+     "covered": [
+      "For you under span.place",
+      "All under div.hstart",
+      "Consoles under div.hstart",
+      "My List under div.hstart"
+     ],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "games-scroll-3",
+     "file": "056-phone-GAMES-PAGE-games-scroll-3.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    }
+   ],
+   "notes": []
+  },
+  {
+   "size": "phone",
+   "game": "TIMELINE",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "057-phone-TIMELINE-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "game-page-scrolled",
+     "file": "058-phone-TIMELINE-game-page-scrolled.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "playing-4s",
+     "file": "059-phone-TIMELINE-playing-4s.jpg",
+     "cut": [
+      "Caminandes: Llama Drama"
+     ],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "060-phone-TIMELINE-run-over.jpg",
+     "cut": [],
+     "covered": [
+      "Here under div.bg-gotyou",
+      "Home under div.bg-card",
+      "Movies under div.bg-runs",
+      "Shows under div.bg-runs",
+      "Anime under div.bg-runs",
+      "Music under div.bg-runs",
+      "More under div.bg-card"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "061-phone-TIMELINE-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-15s",
+     "file": "062-phone-TIMELINE-playing-15s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 12 s"
+   ]
+  },
+  {
+   "size": "phone",
+   "game": "BLITZ",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "063-phone-BLITZ-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "game-page-scrolled",
+     "file": "064-phone-BLITZ-game-page-scrolled.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "playing-4s",
+     "file": "065-phone-BLITZ-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-14s",
+     "file": "066-phone-BLITZ-playing-14s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "looks-stuck",
+     "file": "067-phone-BLITZ-looks-stuck.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "after-50s",
+     "file": "068-phone-BLITZ-after-50s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    }
+   ],
+   "notes": []
+  },
+  {
+   "size": "phone",
+   "game": "GUESS",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "069-phone-GUESS-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "game-page-scrolled",
+     "file": "070-phone-GUESS-game-page-scrolled.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "playing-4s",
+     "file": "071-phone-GUESS-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-15s",
+     "file": "072-phone-GUESS-playing-15s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "073-phone-GUESS-run-over.jpg",
+     "cut": [],
+     "covered": [
+      "Dracula under div.bg-end-l",
+      "The Great Train Robbery under div.bg-end-l",
+      "Caminandes: Gran Dillama under svg.[object",
+      "The Great St. Louis Bank Robbery under button.btn",
+      "Take two away (half the points) under div.bg-over",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Music under div.bg-over",
+      "More under div.bg-over"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "074-phone-GUESS-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-35s",
+     "file": "075-phone-GUESS-playing-35s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 32 s"
+   ]
+  },
+  {
+   "size": "phone",
+   "game": "HIGHER_LOWER",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "name": "game-page",
+     "file": "076-phone-HIGHER-LOWER-game-page.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "game-page-scrolled",
+     "file": "077-phone-HIGHER-LOWER-game-page-scrolled.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "playing-4s",
+     "file": "078-phone-HIGHER-LOWER-playing-4s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "playing-15s",
+     "file": "079-phone-HIGHER-LOWER-playing-15s.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    },
+    {
+     "name": "run-over",
+     "file": "080-phone-HIGHER-LOWER-run-over.jpg",
+     "cut": [],
+     "covered": [
+      "▲ Later under div.bg-gotyou",
+      "▼ Earlier under div.bg-gotyou",
+      "Home under div.bg-over",
+      "Movies under div.bg-over",
+      "Shows under div.bg-over",
+      "Anime under div.bg-over",
+      "Music under div.bg-over",
+      "More under div.bg-over"
+     ],
+     "small": []
+    },
+    {
+     "name": "play-again",
+     "file": "081-phone-HIGHER-LOWER-play-again.jpg",
+     "cut": [],
+     "covered": [
+      "Home under div.bgq",
+      "Movies under div.bgq",
+      "Shows under div.bgq",
+      "Anime under div.bgq",
+      "Music under div.bgq",
+      "More under div.bgq"
+     ],
+     "small": []
+    }
+   ],
+   "notes": [
+    "a run ended after 16 s"
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "size": "tv",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "playing-4s: Home under button.btn | Search under div.bgq | Home under div.bgq | Movies under div.bgq"
+  },
+  {
+   "size": "tv",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "playing-15s: Home under button.btn | Search under div.bgq-head | Home under div.bg-tl-new | Movies under div.bg-tl-new"
+  },
+  {
+   "size": "tv",
+   "game": "TIMELINE",
+   "type": "words cut off",
+   "text": "run-over: The Great St. Louis Bank Robbery"
+  },
+  {
+   "size": "tv",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "run-over: Here under div.bg-card | Here under div.bg-gotyou | Here under div.bg-end-r | Home under button.btn"
+  },
+  {
+   "size": "tv",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "play-again: Home under button.btn | Search under div.bgq-head | Home under div.bg-tl-new | Movies under div.bg-tl-new"
+  },
+  {
+   "size": "tv",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "playing-33s: Home under button.btn | Search under div.bgq-head | Home under div.bg-tl-new | Movies under div.bg-tl-new"
+  },
+  {
+   "size": "tv",
+   "game": "BLITZ",
+   "type": "javascript error",
+   "text": "TypeError: Assignment to constant variable."
+  },
+  {
+   "size": "tv",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "playing-4s: Home under button.btn | Search under div.bgq-head | Home under div.bgq | Movies under div.bg-blitz"
+  },
+  {
+   "size": "tv",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "playing-14s: Home under button.btn | Search under div.bgq-head | Home under div.bgq | Movies under div.bg-blitz"
+  },
+  {
+   "size": "tv",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "looks-stuck: Home under button.btn | Search under div.bgq-head | Home under div.bgq | Movies under div.bg-blitz"
+  },
+  {
+   "size": "tv",
+   "game": "BLITZ",
+   "type": "looks stuck",
+   "text": "nothing on the game screen changed for 25 s while clicking answers"
+  },
+  {
+   "size": "tv",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "after-50s: Home under button.btn | Search under div.bgq-head | Home under div.bgq | Movies under div.bg-blitz"
+  },
+  {
+   "size": "tv",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-4s: Home under button.btn | Search under div.bgq-head | Home under div.bgq-clue | Movies under div.bgq-clue"
+  },
+  {
+   "size": "tv",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-15s: Home under button.btn | Search under div.bgq-head | Home under div.bgq-pic | Movies under div.bgq-pic"
+  },
+  {
+   "size": "tv",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "run-over: 1 The Great Train Robbery under div.bg-over | 2 Caminandes: Llamigos under div.bg-over | 3 Caminandes: Llama Drama under div.bg-over | 4 Jungle Book under div.bg-over"
+  },
+  {
+   "size": "tv",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "play-again: Home under button.btn | Search under div.bgq-head | Home under div.bgq-pic | Movies under div.bgq-pic"
+  },
+  {
+   "size": "tv",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-35s: Home under button.btn | Search under div.bgq-head | Home under div.bgq-pic | Movies under div.bgq-pic"
+  },
+  {
+   "size": "tv",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "playing-4s: Home under button.btn | Search under div.bgq-head | Home under div.bgq-say | Movies under img.bk"
+  },
+  {
+   "size": "tv",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "playing-15s: Home under button.btn | Search under div.bgq-head | Home under div.bgq-say | Movies under img.bk"
+  },
+  {
+   "size": "tv",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "run-over: 1 ▲ Later under div.bg-over | 2 ▼ Earlier under div.bg-over | Home under button.btn | Search under div.bg-over"
+  },
+  {
+   "size": "tv",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "play-again: Home under button.btn | Search under div.bgq-head | Home under div.bgq-say | Movies under img.bk"
+  },
+  {
+   "size": "tv",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "playing-33s: 1 ▲ Longer under div.bg-over | 2 ▼ Shorter under div.bg-over | Home under button.btn | Search under div.bg-over"
+  },
+  {
+   "size": "computer",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "playing-4s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "run-over: Here under div.bg-card | Here under div.bg-end-l | Here under div.bg-runs | Home under button.btn"
+  },
+  {
+   "size": "computer",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "play-again: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "playing-17s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "BLITZ",
+   "type": "javascript error",
+   "text": "TypeError: Assignment to constant variable."
+  },
+  {
+   "size": "computer",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "playing-4s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "playing-14s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "looks-stuck: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "BLITZ",
+   "type": "looks stuck",
+   "text": "nothing on the game screen changed for 25 s while clicking answers"
+  },
+  {
+   "size": "computer",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "after-50s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-4s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-15s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "run-over: 2 Dracula under div.bg-over | 4 The Great Train Robbery under div.bg-over | Two are gone under button.btn | Home under button.btn"
+  },
+  {
+   "size": "computer",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "play-again: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-35s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "playing-4s: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "computer",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "playing-15s: 1 ▲ Later under div.bg-over | 2 ▼ Earlier under div.bg-over | Home under button.btn | Search under div.bg-over"
+  },
+  {
+   "size": "computer",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "run-over: 1 ▲ Later under div.bg-over | 2 ▼ Earlier under div.bg-over | Home under button.btn | Search under div.bg-over"
+  },
+  {
+   "size": "computer",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "play-again: Home under button.btn | Search under div.bgstage | Home under div.bgstage | Movies under div.bgstage"
+  },
+  {
+   "size": "phone",
+   "game": "GAMES_PAGE",
+   "type": "button covered",
+   "text": "games-scroll-1: For you under span.place | All under div.hstart | Consoles under div.hstart | My List under div.hstart"
+  },
+  {
+   "size": "phone",
+   "game": "GAMES_PAGE",
+   "type": "button covered",
+   "text": "games-scroll-2: For you under span.place | All under div.hstart | Consoles under div.hstart | My List under div.hstart"
+  },
+  {
+   "size": "phone",
+   "game": "TIMELINE",
+   "type": "words cut off",
+   "text": "playing-4s: Caminandes: Llama Drama"
+  },
+  {
+   "size": "phone",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "playing-4s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "run-over: Here under div.bg-gotyou | Home under div.bg-card | Movies under div.bg-runs | Shows under div.bg-runs"
+  },
+  {
+   "size": "phone",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "play-again: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "TIMELINE",
+   "type": "button covered",
+   "text": "playing-15s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "BLITZ",
+   "type": "javascript error",
+   "text": "TypeError: Assignment to constant variable."
+  },
+  {
+   "size": "phone",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "playing-4s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "playing-14s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "looks-stuck: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "BLITZ",
+   "type": "looks stuck",
+   "text": "nothing on the game screen changed for 25 s while clicking answers"
+  },
+  {
+   "size": "phone",
+   "game": "BLITZ",
+   "type": "button covered",
+   "text": "after-50s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-4s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-15s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "run-over: Dracula under div.bg-end-l | The Great Train Robbery under div.bg-end-l | Caminandes: Gran Dillama under svg.[object | The Great St. Louis Bank Robbery under button.btn"
+  },
+  {
+   "size": "phone",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "play-again: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "GUESS",
+   "type": "button covered",
+   "text": "playing-35s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "playing-4s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "playing-15s: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  },
+  {
+   "size": "phone",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "run-over: ▲ Later under div.bg-gotyou | ▼ Earlier under div.bg-gotyou | Home under div.bg-over | Movies under div.bg-over"
+  },
+  {
+   "size": "phone",
+   "game": "HIGHER_LOWER",
+   "type": "button covered",
+   "text": "play-again: Home under div.bgq | Movies under div.bgq | Shows under div.bgq | Anime under div.bgq"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+  [270,62][623,114] Higher or Lower
+  [1105,70][1189,105] IMDb
+  [1245,70][1348,105] 3 right
+  [1404,70][1497,105] Best 3
+  [1553,70][1625,102] Lives
+  [491,157][1430,204] Is the second one rated higher or lower on IMDb?
+  [439,256][667,599] The Great St. Louis Bank Robbery
+  [301,618][805,687] The Great St. Louis Bank Robbery
+  [524,698][583,731] 1959
+  [439,749][668,810] IMDb 6.1
+  [1254,256][1482,599] Night of the Living Dead
+  [1183,618][1553,687] Night of the Living Dead
+  [1337,698][1398,731] 1968
+  [1275,749][1461,810] IMDb ?
+  [932,512][989,563] VS
+  [953,869][967,921]  
+  [1001,963][1527,998] ▼ Lower
+* [364,943][949,1040] 
+  [393,963][919,998] ▲ Higher

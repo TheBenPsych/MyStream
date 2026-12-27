@@ -1,0 +1,9 @@
+  [99,48][1492,123] Guess the movie
+  [1492,61][1821,110] Round 1/10  ·  ★ 0
+  [954,617][967,667]  
+  [1004,722][1462,757] Dracula
+* [427,699][948,809] 
+  [459,719][916,789] The Great St. Louis Bank Robbery
+  [459,864][916,898] The Boy in the Plastic Bubble
+  [1004,864][1462,898] Caminandes: Llamigos
+  [741,975][1179,1010] Take two away (half the points)

@@ -1,0 +1,19 @@
+  [270,62][623,114] Higher or Lower
+  [1102,70][1186,105] IMDb
+  [1241,70][1346,105] 0 right
+  [1402,70][1497,105] Best 0
+  [1553,70][1625,102] Lives
+  [491,157][1430,204] Is the second one rated higher or lower on IMDb?
+  [439,256][667,599] Caminandes: Llama Drama
+  [350,618][756,687] Caminandes: Llama Drama
+  [523,698][583,731] 2013
+  [438,749][668,810] IMDb 6.9
+  [1254,256][1482,599] The Boy in the Plastic Bubble
+  [1148,618][1586,687] The Boy in the Plastic Bubble
+  [1337,698][1397,731] 1976
+  [1274,749][1460,810] IMDb ?
+  [932,512][989,563] VS
+  [953,869][967,921]  
+  [1001,963][1527,998] ▼ Lower
+* [364,943][949,1040] 
+  [393,963][919,998] ▲ Higher

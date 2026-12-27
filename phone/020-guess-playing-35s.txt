@@ -1,0 +1,11 @@
+  [39,157][549,231] Guess the movie
+  [549,164][1041,224] Round 6/10  ·  ★ 2,421
+  [88,401][992,558] A 1959 crime and thriller movie:
+“Never before in Police annals! Never before in film history!”
+  [95,727][986,788] 2 in a row! This one counts double.
+* [39,807][1041,925] 
+  [78,846][1002,886] The Great St. Louis Bank Robbery
+  [78,973][1002,1013] Night of the Living Dead
+  [78,1100][1002,1140] Jungle Book
+  [78,1227][1002,1267] Dracula
+  [296,1354][785,1394] Take two away (half the points)

@@ -1,0 +1,9 @@
+  [99,48][1452,123] Guess the movie
+  [1452,61][1821,110] Round 5/10  ·  ★ 859
+  [954,617][967,667]  
+  [1004,719][1462,789] The Great St. Louis Bank Robbery
+* [427,691][948,787] 
+  [459,722][916,757] Night of the Living Dead
+  [459,864][916,898] Sahara
+  [1004,864][1462,898] Dracula
+  [741,975][1179,1010] Take two away (half the points)

@@ -1,0 +1,18 @@
+  [1490,96][1792,549] Timeline
+  [245,76][659,106] GLOWFIN MOVIE PUZZLE
+  [245,130][545,216] Timeline
+  [265,247][378,281] 1 player
+  [433,247][797,281] Remote or Android phone
+  [265,309][434,343] About 3 min
+  [245,374][960,503] Posters arrive one at a time. Slot each one into the right place on a growing line of years.
+  [245,527][960,637] Look at the new poster.  ·  Move along the line and press Here.  ·  A miss shows where it goes. You have three lives.
+* [245,656][398,738] 
+  [272,678][370,715] ▶ Play
+  [279,801][474,831] LEADERBOARD
+  [279,849][652,883] No scores yet. Be the first!
+  [279,900][776,935] Your best
+  [776,900][908,935] None yet
+  [279,952][639,982] Ranked by most placed right
+  [1012,801][1145,831] SETTINGS
+  [1039,866][1258,900] Anime: mixed in
+  [1012,935][1641,997] Uses everything on Tower. Press to change the anime mix.

@@ -1,0 +1,12 @@
+  [259,63][449,115] Timeline
+  [1249,70][1355,106] 0 right
+  [1412,70][1505,106] Best 1
+  [1562,70][1636,103] Lives
+  [879,159][1042,406] The Boy in the Plastic Bubble
+  [698,428][1222,471] The Boy in the Plastic Bubble
+  [414,494][1506,541] Where does it go? Older on the left, newer on the right.
+* [176,757][267,848] 
+  [210,779][234,826] +
+  [278,596][394,769] Caminandes: Llamigos
+  [303,769][369,802] 2016
+  [439,779][463,826] +

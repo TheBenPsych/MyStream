@@ -1,0 +1,222 @@
+{
+ "mode": "phone",
+ "games": [
+  {
+   "game": "TIMELINE",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "n": 3,
+     "name": "game-page",
+     "file": [
+      "003-timeline-game-page.png"
+     ]
+    },
+    {
+     "n": 4,
+     "name": "game-page-scrolled",
+     "file": [
+      "004-timeline-game-page-scrolled.png"
+     ]
+    },
+    {
+     "n": 5,
+     "name": "playing-5s",
+     "file": [
+      "005-timeline-playing-5s.png"
+     ]
+    },
+    {
+     "n": 6,
+     "name": "playing-17s",
+     "file": [
+      "006-timeline-playing-17s.png"
+     ]
+    },
+    {
+     "n": 7,
+     "name": "run-over",
+     "file": [
+      "007-timeline-run-over.png"
+     ]
+    },
+    {
+     "n": 8,
+     "name": "play-again",
+     "file": [
+      "008-timeline-play-again.png"
+     ]
+    },
+    {
+     "n": 9,
+     "name": "playing-36s",
+     "file": [
+      "009-timeline-playing-36s.png"
+     ]
+    }
+   ],
+   "notes": [
+    "a run ended after 22 s"
+   ]
+  },
+  {
+   "game": "BLITZ",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "n": 10,
+     "name": "game-page",
+     "file": [
+      "010-blitz-game-page.png"
+     ]
+    },
+    {
+     "n": 11,
+     "name": "game-page-scrolled",
+     "file": [
+      "011-blitz-game-page-scrolled.png"
+     ]
+    },
+    {
+     "n": 12,
+     "name": "playing-6s",
+     "file": [
+      "012-blitz-playing-6s.png"
+     ]
+    },
+    {
+     "n": 13,
+     "name": "playing-16s",
+     "file": [
+      "013-blitz-playing-16s.png"
+     ]
+    },
+    {
+     "n": 14,
+     "name": "playing-36s",
+     "file": [
+      "014-blitz-playing-36s.png"
+     ]
+    },
+    {
+     "n": 15,
+     "name": "after-55s",
+     "file": [
+      "015-blitz-after-55s.png"
+     ]
+    }
+   ],
+   "notes": []
+  },
+  {
+   "game": "GUESS",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "n": 16,
+     "name": "game-page",
+     "file": [
+      "016-guess-game-page.png"
+     ]
+    },
+    {
+     "n": 17,
+     "name": "game-page-scrolled",
+     "file": [
+      "017-guess-game-page-scrolled.png"
+     ]
+    },
+    {
+     "n": 18,
+     "name": "playing-5s",
+     "file": [
+      "018-guess-playing-5s.png"
+     ]
+    },
+    {
+     "n": 19,
+     "name": "playing-16s",
+     "file": [
+      "019-guess-playing-16s.png"
+     ]
+    },
+    {
+     "n": 20,
+     "name": "playing-35s",
+     "file": [
+      "020-guess-playing-35s.png"
+     ]
+    },
+    {
+     "n": 21,
+     "name": "after-55s",
+     "file": [
+      "021-guess-after-55s.png"
+     ]
+    }
+   ],
+   "notes": []
+  },
+  {
+   "game": "HIGHER_LOWER",
+   "kind": "puzzle",
+   "shots": [
+    {
+     "n": 22,
+     "name": "game-page",
+     "file": [
+      "022-higher-lower-game-page.png"
+     ]
+    },
+    {
+     "n": 23,
+     "name": "game-page-scrolled",
+     "file": [
+      "023-higher-lower-game-page-scrolled.png"
+     ]
+    },
+    {
+     "n": 24,
+     "name": "playing-5s",
+     "file": [
+      "024-higher-lower-playing-5s.png"
+     ]
+    },
+    {
+     "n": 25,
+     "name": "playing-16s",
+     "file": [
+      "025-higher-lower-playing-16s.png"
+     ]
+    },
+    {
+     "n": 26,
+     "name": "playing-35s",
+     "file": [
+      "026-higher-lower-playing-35s.png"
+     ]
+    },
+    {
+     "n": 27,
+     "name": "run-over",
+     "file": [
+      "027-higher-lower-run-over.png"
+     ]
+    },
+    {
+     "n": 28,
+     "name": "play-again",
+     "file": [
+      "028-higher-lower-play-again.png"
+     ]
+    }
+   ],
+   "notes": [
+    "a run ended after 45 s"
+   ]
+  }
+ ],
+ "problems": [],
+ "crashes": [],
+ "remote": []
+}

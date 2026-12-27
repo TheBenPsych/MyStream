@@ -1,0 +1,17 @@
+  [39,186][279,232] NEW BEST!
+  [39,261][106,396] 5
+  [39,425][754,536] 5 right and 6 wrong in 60 seconds.
+Your best: 5
+* [39,555][283,673] 
+  [78,594][244,634] Play again
+  [39,707][205,753] Your run
+  [39,773][357,1250] Caminandes: Llama Drama
+  [301,790][328,829] ✓
+  [382,773][699,1249] Caminandes: Llamigos
+  [643,790][670,829] ✓
+  [724,773][1041,1249] Jungle Book
+  [985,790][1012,829] ✓
+  [39,1270][357,1747] The Boy in the Plastic Bubble
+  [301,1287][328,1326] ✓
+  [382,1270][699,1746] The Great St. Louis Bank Robbery
+  [643,1287][670,1326] ✓

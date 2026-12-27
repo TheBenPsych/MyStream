@@ -1,0 +1,10 @@
+  [220,64][579,119] 60-second blitz
+  [1315,72][1433,110] 16s left
+  [1493,72][1602,110] 6 right
+  [1662,72][1764,110] Best 0
+  [107,214][366,603] Night of the Living Dead
+  [406,374][1814,444] Night of the Living Dead came out in the 2000s
+  [817,631][1103,681] True or false?
+  [1006,729][1568,778] ✗ False
+* [320,709][946,821] 
+  [352,729][914,778] ✓ True

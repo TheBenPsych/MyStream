@@ -1,0 +1,18 @@
+  [1490,96][1792,549] Higher or Lower
+  [219,78][648,110] GLOWFIN MOVIE PUZZLE
+  [219,135][811,224] Higher or Lower
+  [240,256][357,291] 1 player
+  [414,256][791,291] Remote or Android phone
+  [240,320][416,356] About 2 min
+  [219,388][960,521] Two posters. Is the second one rated higher or lower on IMDb? It starts easy, then gets closer.
+  [219,546][960,621] Look at the first rating.  ·  Higher or lower?  ·  You have three lives.
+* [219,640][377,726] 
+  [247,664][349,702] ▶ Play
+  [254,791][457,822] LEADERBOARD
+  [254,840][641,876] No scores yet. Be the first!
+  [254,894][769,929] Your best
+  [769,894][907,929] None yet
+  [254,947][533,978] Ranked by most right
+  [1013,791][1152,822] SETTINGS
+  [1042,858][1268,894] Anime: mixed in
+  [1013,929][1666,994] Uses everything on Tower. Press to change the anime mix.

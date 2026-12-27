@@ -1,0 +1,18 @@
+  [1490,96][1792,549] Guess the movie
+  [297,70][681,98] GLOWFIN MOVIE PUZZLE
+  [297,120][836,200] Guess the movie
+  [316,229][421,260] 1 player
+  [472,229][809,260] Remote or Android phone
+  [316,286][473,318] About 3 min
+  [297,346][960,546] Ten rounds, each a different kind: a blurry picture that sharpens, clues that get easier, a poster under flipping tiles, and a real scene from the movie. Guess fast for more points.
+  [297,568][960,670] Watch the clue: a picture, a poster, a scene or words.  ·  Pick the movie from 4, or take two away.  ·  Three in a row counts double.
+* [297,687][439,763] 
+  [323,708][414,742] ▶ Play
+  [329,822][510,850] LEADERBOARD
+  [329,866][675,898] No scores yet. Be the first!
+  [329,914][790,945] Your best
+  [790,914][912,945] None yet
+  [329,961][594,989] Ranked by most points
+  [1008,822][1131,850] SETTINGS
+  [1033,882][1236,914] Anime: mixed in
+  [1008,945][1591,1004] Uses everything on Tower. Press to change the anime mix.

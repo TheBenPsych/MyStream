@@ -1,0 +1,6 @@
+  [713,96][1208,171] New best score!
+  [504,203][1416,309] You got 2 of 10 right and scored 1,802 points.
+Your best: 1,802
+* [853,333][1068,429] 
+  [885,364][1036,399] Play again
+  [825,453][1096,488] Press Back to leave

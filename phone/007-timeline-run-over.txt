@@ -1,0 +1,24 @@
+  [39,186][279,232] NEW BEST!
+  [39,261][101,396] 2
+  [39,425][1041,595] Caminandes: Llama Drama (2013). It goes after Night of the Living Dead (1968).
+Your best: 2
+  [68,787][205,993] Caminandes: Llama Drama
+  [234,780][573,820] The one that got you
+  [234,835][980,887] Caminandes: Llama Drama (2013)
+  [273,931][460,971] Open movie
+  [558,931][698,971] + My List
+* [39,614][283,732] 
+  [78,653][244,693] Play again
+  [39,1073][205,1119] Your run
+  [39,1139][357,1616] The Great Train Robbery
+  [252,1156][328,1192] 1903
+  [382,1139][699,1615] Dracula
+  [598,1156][670,1192] 1931
+  [724,1139][1041,1615] Jungle Book
+  [938,1156][1012,1192] 1942
+  [39,1636][357,2113] The Great St. Louis Bank Robbery
+  [255,1653][328,1689] 1959
+  [382,1636][699,2112] Night of the Living Dead
+  [597,1653][670,1689] 1968
+  [724,1636][1041,2112] Caminandes: Llama Drama
+  [937,1653][1012,1689] 2013
