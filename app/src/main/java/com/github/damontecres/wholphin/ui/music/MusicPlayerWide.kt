@@ -296,7 +296,7 @@ internal fun PlayerSongs(
         }
         item(key = "change") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
-                if (at == now.queue.lastIndex) QuietLine("After this song, a mix like it starts by itself.")
+                if (at == now.queue.lastIndex) QuietLine("Then a mix like it starts by itself.")
                 MusicButton("Move or take out songs", BenflixIcon.LIST, onClick = viewModel::openUpNext)
             }
         }
