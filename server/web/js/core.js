@@ -2034,7 +2034,8 @@ const lastFilter = {}; // the filter you last had open on each page: All opens o
 const ME_WORDS = [["You", "#/me", /^#\/me$/], ["My watching", "#/mine", /^#\/(mine|history)/], ["Settings", "#/settings", /^#\/settings/], ["Server", "#/server", /^#\/server/],
   ["Help", "#/help", /^#\/help(?!\/(updates|new)\b)/], ["Update", "#/help/updates", /^#\/help\/(updates|new)\b/], ["Switch profile", "#/who", null]];
 const meWords = (hash) => {
-  if (!B.me || B.me.kids || B.phoneLayout() || !ME_WORDS.some((w) => w[2] && w[2].test(hash))) return "";
+  if (!B.me || B.me.kids || B.phoneLayout() || /^#\/server/.test(hash) || // (Server has four words of its own, js/portal.js)
+     !ME_WORDS.some((w) => w[2] && w[2].test(hash))) return "";
   return `<nav class="ptabs mewords" aria-label="Your pages">${ME_WORDS.filter(([l]) => l !== "Server" || B.me.admin).map(([l, to, is]) => { const on = is && is.test(hash); return `<a class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} href="${to}">${l}</a>`; }).join("")}</nav>`;
 };
 B.pageTabs = (hash) => {

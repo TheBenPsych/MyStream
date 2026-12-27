@@ -504,10 +504,10 @@ def card():
     if not rows:
         return {
             "title": "Device checks",
-            "intro": "Each TV, phone and browser can check itself: Server > Playback > Check this device.",
+            "intro": "Each TV, phone and browser can check itself: Server > Something's wrong > A video won't play > Check this device.",
             "level": "off",
             "headline": "No device checks yet",
-            "reason": "Run Check this TV (or phone, or browser) from Server > Playback. The report lands here to copy for Claude.",
+            "reason": "Run Check this TV (or phone, or browser) from Server > Something's wrong > A video won't play. The report lands here to copy for Claude.",
             "rows": [],
         }
     bad = sum(1 for r in rows if r["light"] == "bad")

@@ -419,7 +419,7 @@ private fun ResultPart(
     }
     val saved =
         when {
-            state.savedOnTower -> "Saved on Tower: Server > Health > Device checks."
+            state.savedOnTower -> "Saved on Tower: Server > Something's wrong > A video won't play > Device checks."
             state.towerProblem != null -> "Couldn't save it on Tower (${state.towerProblem})."
             else -> "Saving it on Tower…"
         }

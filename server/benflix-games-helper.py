@@ -166,6 +166,11 @@ try:  # Tower looking after itself (Idea Box 30): let go when paused, watched do
 except ImportError:
     nightwatch = None
 
+try:  # Ben 2026-12-27: the Server page's "Something's wrong" and "What Tower does by itself"
+    import benflix_wrong as wrong
+except ImportError:
+    wrong = None
+
 try:  # Batch list 1 (A3 + A4): a sound track every TV plays, and word subtitles made from picture ones, at night
     import benflix_tvready as tvready
 except ImportError:
@@ -5516,6 +5521,8 @@ if __name__ == "__main__":
             tools,
             keeper,
         )
+    if wrong is not None and keeper is not None:
+        wrong.start(keeper, tools, care)
     threading.Thread(
         target=request_doctor,
         args=(lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),),
