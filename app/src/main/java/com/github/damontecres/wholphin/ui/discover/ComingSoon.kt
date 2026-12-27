@@ -250,11 +250,11 @@ internal fun ComingSoon(
     val cover: @Composable (ComingTitle, Boolean, Modifier) -> Unit = { one, atHome, modifier ->
         RequestPoster(
             item = one.item,
-            width = LIGHT_COVER,
+            width = if (isTv && atHome) DAY_COVER else LIGHT_COVER,
             showName = !isTv,
             subtitle = if (atHome) one.home?.let(::dayName) else one.homeWords(),
             // (the days stand over the first row; a phone says it under the name)
-            cornerNote = one.season?.let { "Season $it" } ?: if (isTv && !atHome) one.homeWords() else null,
+            cornerNote = one.season?.let { "Season $it" } ?: if (isTv && !atHome) one.shortWords() else null,
             onClick = { menuItem = one.item },
             onLongClick = { if (one.item.canAskFor()) viewModel.ask(one.item) else menuItem = one.item },
             onFocus = { focused.value = describe(one) },
@@ -348,6 +348,7 @@ private fun ComingRow(
     onAll: (() -> Unit)?,
     cover: @Composable (ComingTitle, Modifier) -> Unit,
 ) {
+    val wide = if (isTv && days) DAY_COVER else LIGHT_COVER
     Column(Modifier.fillMaxWidth().scrollAsOneBlock()) {
         val words: @Composable (Modifier) -> Unit = { modifier ->
             Text(text = say, color = BenflixColors.Muted, fontSize = BenflixType.small, maxLines = 1, modifier = modifier)
@@ -374,14 +375,14 @@ private fun ComingRow(
                             DayOver(
                                 day = one.home?.takeIf { newDay },
                                 // (the line goes on over the gap to the next cover of the same day)
-                                wide = if (lastOfDay) LIGHT_COVER else LIGHT_COVER + COVER_GAP,
+                                wide = if (lastOfDay) wide else wide + COVER_GAP,
                             )
                         }
                         Box(Modifier.padding(end = if (days && lastOfDay) DAY_GAP else COVER_GAP)) { cover(one, Modifier) }
                     }
                 }
                 if (onAll != null) {
-                    item(key = "all") { SeeAllCover(LIGHT_COVER, LIGHT_COVER * 1.5f, onAll) }
+                    item(key = "all") { SeeAllCover(wide, wide * 1.5f, onAll) }
                 }
             }
         }
@@ -432,15 +433,21 @@ internal fun ComingTitle.bigWords(today: LocalDate = LocalDate.now()): String {
     return if (season != null) "Season $season starts $say" else "Ready at home $say"
 }
 
-/** The short words on a cover: "Home Jan 20" or "No date yet" */
+/** The short words under a phone cover: "Home Jan 20" or "No date yet" */
 internal fun ComingTitle.homeWords(): String {
     val day = home ?: return "No date yet"
     return "Home ${day.month.getDisplayName(TextStyle.SHORT, Locale.US)} ${day.dayOfMonth}"
 }
 
+/** On a TV cover, where there's room for one short word: "Jan 20" or "No date" */
+internal fun ComingTitle.shortWords(): String = if (home == null) "No date" else homeWords().removePrefix("Home ")
+
 private const val HOME = "home"
 private const val THEATERS = "theaters"
 private const val HOME_NAME = "Ready at home this week"
 private const val THEATERS_NAME = "In theaters"
+
+/** TV: a little smaller, so the covers and the days over them fit under the top */
+private val DAY_COVER = 94.dp
 private val COVER_GAP = 12.dp
 private val DAY_GAP = 26.dp
