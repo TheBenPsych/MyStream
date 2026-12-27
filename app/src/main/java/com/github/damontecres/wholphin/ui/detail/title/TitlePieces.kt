@@ -23,6 +23,8 @@ import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.MalFacts
 import com.github.damontecres.wholphin.services.MalScores
 import com.github.damontecres.wholphin.ui.cards.PersonCard
+import com.github.damontecres.wholphin.ui.door.DoorViewModel
+import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import dagger.hilt.EntryPoint
@@ -32,6 +34,7 @@ import dagger.hilt.components.SingletonComponent
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.PersonKind
 
 /** The Cast tab: one sideways row of faces, on TVs and phones */
 @Composable
@@ -202,6 +205,61 @@ fun titleDetails(
                 }
         }
     }
+}
+
+/** A word in Details that opens something (a genre, a studio, the director) */
+class TitleLink(
+    val words: String,
+    val onClick: () -> Unit,
+)
+
+/**
+ * Easier to use 24 (Ben 2026-12-26): the genres, studio (or network) and director (or creator) of a title can be
+ * pressed. Each opens everything on Glowfin with it. The key is the line's name in Details.
+ */
+fun titleLinks(
+    item: BaseItem,
+    show: Boolean,
+    open: (com.github.damontecres.wholphin.ui.nav.Destination) -> Unit,
+): Map<String, List<TitleLink>> {
+    val d = item.data
+    val door = if (show) BenflixDoor.SHOWS else BenflixDoor.MOVIES
+    val kind = if (show) "shows" else "movies"
+
+    fun list(
+        key: String,
+        about: String,
+        title: String,
+    ) = TitleLink(about) {
+        open(
+            com.github.damontecres.wholphin.ui.nav.Destination
+                .DoorRowGrid(door.name, "$key:$about", title),
+        )
+    }
+    val makers =
+        d.people
+            .orEmpty()
+            .filter { it.type == (if (show) PersonKind.CREATOR else PersonKind.DIRECTOR) && !it.name.isNullOrBlank() }
+            .take(2)
+            .map { p ->
+                TitleLink(p.name.orEmpty()) {
+                    open(
+                        com.github.damontecres.wholphin.ui.nav.Destination
+                            .MediaItem(p.id, BaseItemKind.PERSON),
+                    )
+                }
+            }
+    val studios =
+        d.studios
+            .orEmpty()
+            .mapNotNull { it.name?.takeIf(String::isNotBlank) }
+            .take(2)
+    val genres = d.genres.orEmpty().filter { it.isNotBlank() }
+    return linkedMapOf(
+        (if (show) "Created by" else "Director") to makers,
+        (if (show) "Network" else "Studio") to studios.map { list(DoorViewModel.STUDIO_OF, it, it) },
+        "Genres" to genres.map { list(DoorViewModel.GENRE_OF, it, "$it $kind") },
+    ).filterValues { it.isNotEmpty() }
 }
 
 /**
