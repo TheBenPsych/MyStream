@@ -892,7 +892,8 @@ fun NavDrawer(
                             null
                         }
                     Column(Modifier.fillMaxSize()) {
-                        if (!calmTitle) {
+                        // (Server draws its own name, on its own colour)
+                        if (!calmTitle && destination !is Destination.ServerStatus) {
                             BenflixPhonePageHeader(
                                 onSearch = openSearch,
                                 destination = destination,

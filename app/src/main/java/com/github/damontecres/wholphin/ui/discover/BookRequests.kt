@@ -322,7 +322,7 @@ fun BooksShelf(
             if (d != null && d.missing.isNotEmpty()) {
                 Text(
                     "Some lists are hidden until you type the " + d.missing.joinToString(" and the ") +
-                        " key on the Server page (Tools > Book lists).",
+                        " key on the Server page (Tower > Setup and add-ons).",
                     color = BenflixColors.Warning,
                     fontSize = BenflixType.small,
                     modifier = Modifier.padding(horizontal = 16.dp),

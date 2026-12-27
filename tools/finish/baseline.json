@@ -243,7 +243,7 @@
    "speed": 1
   },
   "main/ServerTools.kt": {
-   "colour": 2
+   "colour": 1
   },
   "main/WatchOrderPage.kt": {
    "colour": 7,
@@ -307,18 +307,8 @@
   "search/PhoneKeys.kt": {
    "colour": 1
   },
-  "search/SearchDoors.kt": {
-   "colour": 2
-  },
   "search/SearchKeyboard.kt": {
-   "see-through white": 7
-  },
-  "search/SearchStart.kt": {
-   "colour": 4,
-   "see-through white": 2
-  },
-  "search/SearchViewOptionsDialog.kt": {
-   "corner": 1
+   "see-through white": 5
   },
   "setup/CalmSetup.kt": {
    "colour": 6,
@@ -344,9 +334,9 @@
  },
  "browser": {
   "css/benflix.css": {
-   "corner": 30,
-   "speed": 15,
-   "text size": 104
+   "corner": 27,
+   "speed": 13,
+   "text size": 95
   }
  }
 }
