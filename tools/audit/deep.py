@@ -24,8 +24,10 @@ Usage: deep.py <tv|phone> <package> <results dir> [only this pass, like "rough h
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -493,6 +495,27 @@ def animations(on):
         d.sh(f"settings put global {scale} {on}")
 
 
+def set_pin(name, pin):
+    """The app's own list of people is changed on this computer (a TV has no sqlite3) and put back"""
+    base = f"/data/data/{PKG}/databases/wholphin"
+    owner = d.sh(f"stat -c %u:%g {base}").strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        for end in ("", "-wal", "-shm"):
+            d.adb("pull", base + end, f"{tmp}/w{end}")
+        try:
+            db = sqlite3.connect(f"{tmp}/w")
+            changed = db.execute("update users set pin=? where name=?", (pin, name)).rowcount
+            db.commit()
+            db.execute("pragma wal_checkpoint(truncate)")
+            db.close()
+        except sqlite3.Error as e:
+            j.problem("no PIN could be set", repr(e))
+            return
+        d.adb("push", f"{tmp}/w", base)
+    d.sh(f"rm -f {base}-wal {base}-shm; chown {owner} {base}; restorecon {base}")
+    d.log(f"PIN set for {changed} person")
+
+
 def switch_about(mine):
     for name in PEOPLE:
         if not who():
@@ -506,8 +529,7 @@ def switch_about(mine):
     d.USER = mine
     # The PIN goes straight into the app's own list of people
     d.sh(f"am force-stop {PKG}")
-    base = f"/data/data/{PKG}/databases/wholphin"
-    d.log("PIN: " + d.sh(f"sqlite3 {base} \"update users set pin='1234' where name='{PIN_FOR}'; select name, pin from users\""))
+    set_pin(PIN_FOR, "1234")
     d.sh(f"am start -W -n {PKG}/com.github.damontecres.wholphin.MainActivity", timeout=90)
     if d.wait_for(r"Who's watching", 30) is not None:
         j.step("who-everyone")
