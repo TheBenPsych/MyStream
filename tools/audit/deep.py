@@ -835,6 +835,13 @@ def server_words():
             j.step(f"sv-{word.lower()}-opened")
             d.key("BACK", wait=2)
             j.step(f"sv-{word.lower()}-back")
+        if word == "Library" and d.press(r"^Music files$", timeout=5):
+            time.sleep(4)
+            j.step("sv-music-files")
+            if MODE == "tv":
+                d.key("DPAD_DOWN", 2, wait=0.8)
+                j.step("sv-music-files-down")
+            d.key("BACK", wait=2)
         d.check_crash(f"Server, {word}")
         alive(f"Server, {word}")
     if d.press(r"^Restart$", timeout=5):

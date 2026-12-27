@@ -184,7 +184,9 @@ def lists(path, query):
             dict(song, id="m1", kind="album", title="Low Season", cover=cover(4), words="Looking for a good copy", pill="looking", who="demo", days=2, ready=False, waiting=False),
             dict(song, id="m2", kind="song", title="Night Drive", cover=cover(7), words="Ready to play", pill="ready", state="ready", who="demo", days=1, ready=True, waiting=False),
             dict(song, id="m3", kind="song", title="Static", cover=cover(2), words="Asked", pill="asked", who="Ann", days=0, ready=False, waiting=True)],
-            "playlists": [], "problems": []}
+            "playlists": [], "problems": [], "drop_folder": "Media/Music Drop", "drop_lines": [],
+            "tidy": {"folders": ["SoulSync", "Old Music"], "running": False, "mode": None, "result": "12 songs would move.",
+                     "lines": ["Queen/x.mp3 > Queen/A Night at the Opera/01 - Song.mp3"], "undo_files": ["last.json"]}}
     if path == "/api/books/discover":
         return {"hero": book(0), "top10": [dict(book(i), rank=i + 1) for i in range(10)], "rows": [
             {"key": "series", "title": "Series to finish", "items": [book(i) for i in range(10, 18)]}, {"key": "authors", "title": "By authors you read", "items": [book(i) for i in range(20, 28)]},
