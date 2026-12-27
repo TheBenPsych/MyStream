@@ -249,6 +249,8 @@ class EmberEngine(
         /** The egg only gets closer to hatching on days it is at least this warm */
         const val WARM_ENOUGH = 5
         private const val HATCH_PART = 0.6
+        private val FINDS =
+            listOf("a bush full of berries", "a stream full of fish", "wild apples", "mushrooms, the good kind", "a forgotten potato field")
 
         /** Picking a choice plus this lets Ember help with it */
         const val WITH_EMBER = 100
@@ -904,11 +906,17 @@ class EmberEngine(
         var days = 0
         val from = state.miles
         while (true) {
+            val egg = !hatched
             val news = passDay()
             days++
             lines += news
             state.miles = min(state.legMiles, state.miles + milesPerDay())
             checkFailure()?.let { return it }
+            // The best moment of the trip gets a page of its own
+            if (egg && hatched) {
+                state.next = "travel"
+                return finishResult(Shown(lines.joinToString("\n"), listOf("Ember comes along")))
+            }
             // What happens today?
             val ev =
                 when {
@@ -931,6 +939,22 @@ class EmberEngine(
         lines += quietDay(state.miles - from)
         nextTurn()
         return Shown(lines.joinToString("\n").trim())
+    }
+
+    /** Food is running low, so it's time to look for some */
+    val foodLow get() = state.food < eatPerDay() * 3
+
+    /** "Look for food": it takes a day, and there is always something to find */
+    fun forage(): Shown {
+        if (state.phase != Phase.TRAVEL) return Shown("")
+        val who = decider
+        val lines = passDay().toMutableList()
+        val found = active.size * 5 + rand(8) + (if (hasRole("ranger")) 8 else 0)
+        state.food += found
+        state.starving = 0
+        lines += "${who.name} finds ${pick(FINDS)}."
+        nextTurn()
+        return Shown(lines.joinToString("\n"), listOf("+$found food"))
     }
 
     private fun quietDay(miles: Int): String {
@@ -1012,10 +1036,7 @@ class EmberEngine(
             .filter { check(it.value.cond) }
             .map { it.index to it.value }
 
-    fun choiceLabel(c: Choice): String {
-        val base = fill(if (kids && c.kidsLabel != null) c.kidsLabel else c.label)
-        return if (c.spell != null) "$base ✦" else base
-    }
+    fun choiceLabel(c: Choice): String = fill(if (kids && c.kidsLabel != null) c.kidsLabel else c.label)
 
     /** A few words beside a choice: what it takes, or how likely it is to work */
     fun choiceHint(c: Choice): String {

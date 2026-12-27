@@ -194,7 +194,7 @@ private fun TitleScreen(
     isTv: Boolean,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.tryRequestFocus() }
+    LaunchedEffect(Unit) { if (isTv) first.tryRequestFocus() }
     val s = vm.story ?: return
     val saved = vm.saved
     val land = s.lands.firstOrNull { it.id == saved?.route?.lastOrNull() }?.name
@@ -282,7 +282,9 @@ private fun SetupScreen(
     val go = remember { FocusRequester() }
     val change = remember { FocusRequester() }
     val who = vm.draft.getOrNull(changing)
-    LaunchedEffect(changing) { if (changing >= 0) change.tryRequestFocus() else go.tryRequestFocus() }
+    LaunchedEffect(changing) {
+        if (isTv) (if (changing >= 0) change else go).tryRequestFocus()
+    }
     BackHandler(enabled = who != null) { changing = -1 }
     val acts =
         if (who == null) {

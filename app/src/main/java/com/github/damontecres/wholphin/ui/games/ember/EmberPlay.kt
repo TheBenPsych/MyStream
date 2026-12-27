@@ -283,6 +283,9 @@ private fun TripPage(
 // -----------------------------------------------------------------------------------------------
 // The picture and the road
 
+/** Places with a road through them, so the cart is there too when something happens */
+private val RoadScenes = setOf("fields", "castle", "elfwood", "darkwood", "snow", "hills", "mountain", "mushroom", "ashen", "turtle")
+
 private fun sceneFor(e: EmberEngine): Pair<String, SceneOpts> {
     val st = e.state
     val base =
@@ -299,9 +302,10 @@ private fun sceneFor(e: EmberEngine): Pair<String, SceneOpts> {
     return when (st.phase) {
         Phase.EVENT, Phase.RESULT -> {
             if (ev != null) {
-                (ev.scene ?: e.land.scene) to base.copy(creature = ev.creature?.let { e.story.creature(it)?.art }, cart = ev.scene == null)
+                val scene = ev.scene ?: e.land.scene
+                scene to base.copy(creature = ev.creature?.let { e.story.creature(it)?.art }, cart = scene in RoadScenes)
             } else {
-                (e.currentStop?.scene ?: e.land.scene) to base
+                (e.currentStop?.scene ?: e.land.scene) to base.copy(cart = e.currentStop == null)
             }
         }
 
@@ -478,7 +482,7 @@ internal fun RoundFace(
         size = size,
         modifier =
             Modifier
-                .border(if (ring) 3.dp else 2.dp, if (ring) BenflixColors.Focus else BenflixColors.Line, CircleShape)
+                .border(if (ring) 3.dp else 2.dp, if (ring) FiveLines.first() else BenflixColors.Line, CircleShape)
                 .clip(CircleShape),
     )
 }
@@ -524,7 +528,8 @@ private fun Picks(
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(page, active) {
-        if (active) {
+        // A phone has no remote, so nothing is lit there
+        if (active && isTv) {
             delay(60)
             first.tryRequestFocus()
         }
@@ -593,7 +598,7 @@ private fun Changes(
                 c.replaceFirstChar { it.uppercase() },
                 17.sp,
                 weight = if (bad) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (bad) BenflixColors.Soft else BenflixColors.Focus,
+                color = if (bad) BenflixColors.Soft else FiveLines.first(),
                 lines = 1,
             )
         }
@@ -627,7 +632,8 @@ private fun Below(
 
         Phase.EVENT -> {
             val ev = e.currentEvent ?: return
-            Say(who, "${who.name}, you decide", e.eventText(ev), isTv)
+            val news = vm.log?.text.orEmpty()
+            Say(who, "${who.name}, you decide", "$news\n${e.eventText(ev)}".trim(), isTv)
             Spacer(Modifier.height(gap))
             Picks(vm.actions(), isTv, active, page = "${st.event}/${st.day}/${st.turn}", onPick = pick)
         }
@@ -638,6 +644,7 @@ private fun Below(
                 when {
                     camp -> "By the fire"
                     vm.picked.isNotBlank() -> "${who.name} picked: ${vm.picked}"
+                    st.event == null && st.stop == null -> "Look, the egg!"
                     else -> "${who.name} finds out"
                 }
             Say(if (camp) null else who, head, st.shown?.text.orEmpty(), isTv)
@@ -726,7 +733,8 @@ private fun StopPicks(
                 listOf(Act("with:", "Just try it")) +
                     e.state.items
                         .distinct()
-                        .map { Act("with:$it", e.story.item(it)?.name ?: it) } + Act("back", "Never mind")
+                        .map { Act("with:$it", (e.story.item(it)?.name ?: it).replaceFirstChar { c -> c.uppercase() }) } +
+                        Act("back", "Never mind")
             }
 
             Step.CAST -> {
@@ -753,7 +761,10 @@ private fun StopPicks(
             }
 
             act.id == "back" -> {
-                if (now == Step.THING) open = null
+                if (now == Step.THING) {
+                    open = null
+                    vm.lookAround()
+                }
                 step = if (now == Step.THING) Step.THINGS else Step.THING
             }
 
@@ -795,7 +806,7 @@ private fun MarketPicks(
         e.state.items
             .distinct()
             .filter { e.sellValue(it) > 0 }
-            .map { Act("sell:$it", "Sell ${e.story.item(it)?.name ?: it}", "+${e.sellValue(it)} gold") }
+            .map { Act("sell:$it", "Sell the ${e.story.item(it)?.name ?: it}", "+${e.sellValue(it)} gold") }
     val text = about.ifBlank { vm.log?.text ?: "Pick what to buy. The gold is everyone's." }
     Say(who, "${who.name}, you have ${e.state.gold} gold", text, isTv)
     Spacer(Modifier.height(gap))
@@ -828,7 +839,8 @@ private fun ForkPage(
     val first = remember { FocusRequester() }
     var lit by remember { mutableIntStateOf(0) }
     LaunchedEffect(active, st.route.size) {
-        if (active) {
+        // A phone has no remote, so nothing is lit there
+        if (active && isTv) {
             delay(60)
             first.tryRequestFocus()
         }
@@ -845,7 +857,13 @@ private fun ForkPage(
             Column(Modifier.fillMaxSize()) {
                 WideScene(land.scene, SceneOpts(season = e.season), Modifier.fillMaxWidth().weight(1f), animate = false)
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
-                    Words(land.name, if (isTv) 21.sp else 18.sp, weight = FontWeight.SemiBold, color = color, lines = 1)
+                    Words(
+                        land.name,
+                        if (isTv && land.name.length < 18) 21.sp else 18.sp,
+                        weight = FontWeight.SemiBold,
+                        color = color,
+                        lines = 1,
+                    )
                     Words("${e.forkLabel(land.id)}, $miles miles", 15.sp, color = color.copy(alpha = .72f), lines = 1)
                 }
             }
@@ -1019,7 +1037,7 @@ private fun PartyPage(
         val e = vm.trip() ?: return@OverPage
         val st = e.state
         val first = remember { FocusRequester() }
-        LaunchedEffect(Unit) { first.tryRequestFocus() }
+        LaunchedEffect(Unit) { if (isTv) first.tryRequestFocus() }
         val acts =
             listOfNotNull(
                 Act("close", "Back to the road"),
@@ -1165,7 +1183,7 @@ private fun JournalPage(
     OverPage("The journal", isTv) {
         val e = vm.trip() ?: return@OverPage
         val first = remember { FocusRequester() }
-        LaunchedEffect(Unit) { first.tryRequestFocus() }
+        LaunchedEffect(Unit) { if (isTv) first.tryRequestFocus() }
         val lines = e.state.journal.takeLast(if (isTv) 24 else 200)
         if (isTv) {
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.fillMaxWidth().height(370.dp)) {

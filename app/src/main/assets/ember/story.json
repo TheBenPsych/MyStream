@@ -2465,8 +2465,7 @@
    "title": "A Dragon of Your Own",
    "bonus": 200,
    "if": {
-    "hatched": true,
-    "dragon>=": 0
+    "hatched": true
    },
    "text": "Little Ember hatched on the road and has followed you every step. At the peak, Cinderwing nuzzles her baby... then nudges her back toward you. \"She chose you,\" the great dragon says. You go home with a dragon of your own.",
    "scene": "baby"

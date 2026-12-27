@@ -70,6 +70,30 @@ class EmberRoadTest {
         roles.mapIndexed { i, role -> Member("P$i", "human", emptyList(), leader = i == 0, role = role) }
 
     @Test
+    fun lookingForFoodAlwaysHelps() {
+        val e = EmberEngine.newRun(story, RunSetup(four("healer", "bard"), "healer", null, seed = 5))
+        e.state.food = 3
+        assertTrue(e.foodLow)
+        val first = e.decider.name
+        e.forage()
+        assertTrue("Only ${e.state.food} food", e.state.food >= 10)
+        assertTrue("The next player decides", e.decider.name != first)
+    }
+
+    @Test
+    fun aWarmEggHatchesOnTheRoadAndGetsItsOwnPage() {
+        val e = EmberEngine.newRun(story, RunSetup(four("healer"), "healer", null, seed = 5))
+        e.state.hatchIn = 1
+        e.state.warmth = 10
+        e.travel()
+        assertTrue(e.hatched)
+        assertEquals(Phase.RESULT, e.state.phase)
+        assertTrue("CRACK" in e.state.shown!!.text)
+        e.continueOn()
+        assertEquals(Phase.TRAVEL, e.state.phase)
+    }
+
+    @Test
     fun everyoneDecidesInTurnAndNobodyDropsOut() {
         val e = EmberEngine.newRun(story, RunSetup(four("healer", "bard", "ranger"), "healer", null, seed = 11))
         val order = mutableListOf<String>()

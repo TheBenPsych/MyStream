@@ -553,7 +553,31 @@ class EmberViewModel
             val before = if (e.state.legMiles == 0) 0 else e.state.miles * 100 / e.state.legMiles
             val shown = e.travel()
             val marks = passedMarkers(e, before, land)
-            log = if (marks.isEmpty()) shown else shown.copy(text = (shown.text + "\n" + marks.joinToString("\n")).trim())
+            log =
+                when {
+                    // The place tells about itself
+                    e.state.phase == Phase.STOP -> null
+                    marks.isEmpty() -> shown
+                    else -> shown.copy(text = (shown.text + "\n" + marks.joinToString("\n")).trim())
+                }
+            changed()
+        }
+
+        private fun forage() {
+            val e = engine ?: return
+            log = e.forage()
+            changed()
+        }
+
+        private fun setPace(pace: String) {
+            val e = engine ?: return
+            e.setPace(pace)
+            changed()
+        }
+
+        /** Done with one thing at a stop: the page tells about the place again */
+        fun lookAround() {
+            log = null
             changed()
         }
 
@@ -601,8 +625,7 @@ class EmberViewModel
         fun continueOn() {
             val e = engine ?: return
             picked = ""
-            val shown = e.continueOn()
-            log = shown
+            log = e.continueOn()
             changed()
         }
 
@@ -759,6 +782,12 @@ class EmberViewModel
                     listOfNotNull(
                         Act("go", "Keep going", "Until something happens"),
                         Act("camp", "Make camp", if (e.eggHere && !e.hatched) "Rest, and warm the egg" else "Everyone rests"),
+                        when {
+                            e.foodLow -> Act("forage", "Look for food", "Takes a day")
+                            e.state.pace == "steady" -> Act("slower", "Slow down", "Everyone stays healthier")
+                            e.state.pace == "hard" -> Act("steady", "Normal speed", "You're rushing now")
+                            else -> Act("steady", "Normal speed", "You're going slowly now")
+                        },
                         if (e.state.herbs > 0 && e.active.any { it.sick || it.health < 3 }) {
                             val who = e.active.filter { it.sick || it.health < 3 }.minBy { it.health }
                             Act("herbs", "Use herbs", if (who.sick) "${who.name} has a fever" else "${who.name} is hurt")
@@ -797,7 +826,9 @@ class EmberViewModel
                 }
 
                 Phase.MARKET -> {
-                    e.shopItems().map { Act("buy:${it.id}", it.name, "${e.price(it)} gold") } + Act("close", "Done shopping")
+                    e.shopItems().map {
+                        Act("buy:${it.id}", it.name.replaceFirstChar { c -> c.uppercase() }, "${e.price(it)} gold")
+                    } + Act("close", "Done shopping")
                 }
 
                 Phase.FORK -> {
@@ -818,6 +849,9 @@ class EmberViewModel
             when {
                 id == "go" -> travel()
                 id == "camp" -> camp()
+                id == "forage" -> forage()
+                id == "slower" -> setPace("easy")
+                id == "steady" -> setPace("steady")
                 id == "pace" -> cyclePace()
                 id == "rations" -> cycleRations()
                 id == "herbs" -> useHerbs()

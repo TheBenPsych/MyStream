@@ -63,7 +63,7 @@ val EmberPanel get() = BenflixColors.Raised
 val EmberGold get() = BenflixColors.Text
 val EmberText get() = BenflixColors.Text
 val EmberDim get() = BenflixColors.Muted
-val EmberGood get() = BenflixColors.Focus
+val EmberGood = Color(0xFF4FE3D3)
 val EmberBad = Color(0xFFFFB4A8)
 
 /** Draws pixel art into a small picture that's blown up with sharp pixels */
@@ -163,8 +163,8 @@ internal fun WideScene(
         val across = size.width / dot
         val left =
             when {
-                opts.cart -> 0f
                 opts.creature != null -> (CREATURE_AT - across / 2).coerceIn(0f, EmberArt.W - across)
+                opts.cart -> 0f
                 else -> (EmberArt.W - across) / 2
             }
         drawImage(

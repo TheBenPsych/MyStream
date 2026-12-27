@@ -81,8 +81,10 @@ object EmberSimulator {
                     // A sensible-ish player: camp when hurt or the egg is cold, eat less when food is low
                     e.setRations(if (e.state.food < 30) "little" else "normal")
                     e.setPace(if (e.state.hatchIn < 6) "hard" else "steady")
-                    if ((e.active.any { it.sick || it.health <= 1 } || e.state.warmth <= 3) && r.nextInt(3) == 0) {
+                    if ((e.active.any { it.sick || it.health <= 1 } || (e.state.warmth <= 5 && !e.hatched)) && r.nextInt(3) == 0) {
                         e.camp()
+                    } else if (e.foodLow && r.nextInt(3) > 0) {
+                        e.forage()
                     } else {
                         e.travel()
                         roadDays++
@@ -172,7 +174,19 @@ object EmberSimulator {
                 Phase.OVER -> {}
             }
         }
-        return Result(e.state.ending!!, e.state.day, e.state.score, actions, events, stops, e.active.size, e.state.secrets, roadDays, quietDays, e.hatched)
+        return Result(
+            e.state.ending!!,
+            e.state.day,
+            e.state.score,
+            actions,
+            events,
+            stops,
+            e.active.size,
+            e.state.secrets,
+            roadDays,
+            quietDays,
+            e.hatched,
+        )
     }
 
     fun report(
