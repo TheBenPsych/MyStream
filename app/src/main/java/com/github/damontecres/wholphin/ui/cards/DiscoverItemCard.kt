@@ -38,7 +38,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.DiscoverItem
-import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.services.CantFindBlocked
 import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.AspectRatios
@@ -47,6 +46,8 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.discover.CantFindStrip
+import com.github.damontecres.wholphin.ui.discover.RqCoverLabel
+import com.github.damontecres.wholphin.ui.discover.shortLabel
 import com.github.damontecres.wholphin.ui.enableMarquee
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -148,37 +149,10 @@ fun DiscoverItemCard(
                         Modifier
                             .fillMaxSize(),
                 )
-                // Benflix: the request status as one small word badge in the top-left corner,
-                // the same style as every other card (Ben's pick, 2026-11-02)
-                val status =
-                    when (item?.availability) {
-                        SeerrAvailability.PENDING,
-                        SeerrAvailability.PROCESSING,
-                        -> {
-                            stringResource(R.string.badge_requested) to Color(0xFFA16207)
-                        }
-
-                        SeerrAvailability.PARTIALLY_AVAILABLE -> {
-                            stringResource(R.string.badge_some_on_benflix) to AppColors.Discover.Green
-                        }
-
-                        SeerrAvailability.AVAILABLE -> {
-                            stringResource(R.string.badge_on_benflix) to AppColors.Discover.Green
-                        }
-
-                        else -> {
-                            null
-                        }
-                    }
-                if (status != null) {
-                    CardBadge(
-                        text = status.first,
-                        background = status.second,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(6.dp),
-                    )
+                // The same short word and look as the covers in Requests and Search (Ben 2026-12-27: "REQUESTED" in big
+                // letters didn't fit on a cover)
+                item?.shortLabel()?.let {
+                    RqCoverLabel(it, Modifier.align(Alignment.TopStart).padding(6.dp))
                 }
                 // Benflix: red "ADULT CONTENT" strip across the bottom for porn, hentai, softcore or erotica,
                 // once the title's details have been looked up. Requests page only (Ben asked, 2026-11-02)

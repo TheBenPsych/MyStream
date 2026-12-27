@@ -60,6 +60,8 @@ import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.discover.ActiveFilterChip
 import com.github.damontecres.wholphin.ui.discover.RequestsChip
 import com.github.damontecres.wholphin.ui.discover.RequestsSearchBox
+import com.github.damontecres.wholphin.ui.discover.RqCoverLabel
+import com.github.damontecres.wholphin.ui.discover.RqLabels
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -944,23 +946,7 @@ private fun AnimePoster(
                     modifier = Modifier.fillMaxSize().clip(BenflixShapes.Card),
                 )
                 if (missingEpisodes) {
-                    Text(
-                        text =
-                            androidx.compose.ui.res
-                                .stringResource(com.github.damontecres.wholphin.R.string.badge_some_on_benflix),
-                        color = Color.White,
-                        fontSize = BenflixType.tag,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(6.dp)
-                                .background(
-                                    com.github.damontecres.wholphin.ui.AppColors.Discover.Green,
-                                    BenflixShapes.Small,
-                                ).padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
+                    RqCoverLabel(RqLabels.someHere, Modifier.align(Alignment.TopStart).padding(6.dp))
                 } else if (anime.isMovie) {
                     Text(
                         text = "MOVIE",
