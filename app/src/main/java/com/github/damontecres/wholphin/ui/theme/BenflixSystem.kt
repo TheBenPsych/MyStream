@@ -122,7 +122,9 @@ object BenflixMotion {
 
     /** Light Trails, the start-up: the lines being uncovered on Home, and on Who's watching */
     const val LIGHT_UP_MS = 700
-    const val LIGHT_UP_WHO_MS = 1100
+
+    /** The five lines sweeping in once on Who's watching */
+    const val SWEEP_MS = 1500
     val Ease = CubicBezierEasing(.2f, 0f, 0f, 1f)
 
     /** How everything arrives: 0.18 seconds, smooth ease */

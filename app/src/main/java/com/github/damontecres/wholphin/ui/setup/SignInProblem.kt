@@ -4,8 +4,8 @@ import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import java.io.IOException
 
 /**
- * Benflix redesign 2 (su-p-refused): when signing in doesn't work, say why in plain words, with one
- * button for what to do next. Jellyfin's own messages ("Error 401") looked like a Benflix bug.
+ * Benflix redesign 2 (su-p-refused): when signing in doesn't work, say why in plain words, on
+ * the page itself. Jellyfin's own messages ("Error 401") looked like a Benflix bug.
  */
 enum class SignInProblemKind { WRONG_PASSWORD, CANT_REACH, TOO_MANY, OTHER }
 
@@ -13,8 +13,6 @@ data class SignInProblem(
     val kind: SignInProblemKind,
     val title: String,
     val line: String,
-    /** The one button */
-    val button: String,
 )
 
 /**
@@ -36,9 +34,8 @@ fun signInProblemFor(
         status == 401 -> {
             SignInProblem(
                 kind = SignInProblemKind.WRONG_PASSWORD,
-                title = "Wrong password",
-                line = "Check the name and password and try again. Capital letters count.",
-                button = "Type it again",
+                title = "That's not the password",
+                line = (if (who.isEmpty()) "" else "Signing in as $who. ") + "Capital letters count, and Show lets you check.",
             )
         }
 
@@ -47,16 +44,14 @@ fun signInProblemFor(
                 kind = SignInProblemKind.TOO_MANY,
                 title = "On too many TVs",
                 line = tooManyLine(who),
-                button = "OK",
             )
         }
 
         (status != null && status >= 500) || (status == null && offline) -> {
             SignInProblem(
                 kind = SignInProblemKind.CANT_REACH,
-                title = "Tower is restarting or offline",
+                title = "Tower isn't answering",
                 line = "If it's restarting, it's back in a few minutes. Try again then.",
-                button = "Try again",
             )
         }
 
@@ -65,7 +60,6 @@ fun signInProblemFor(
                 kind = SignInProblemKind.OTHER,
                 title = "That didn't work",
                 line = "Something went wrong signing in. Try again in a minute.",
-                button = "Try again",
             )
         }
     }

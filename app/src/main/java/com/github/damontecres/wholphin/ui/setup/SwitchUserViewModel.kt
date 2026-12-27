@@ -1,12 +1,16 @@
 package com.github.damontecres.wholphin.ui.setup
 
 import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.WholphinApplication
 import com.github.damontecres.wholphin.data.CurrentUser
 import com.github.damontecres.wholphin.data.JellyfinServerDao
+import com.github.damontecres.wholphin.data.ServerAddressBook
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.data.model.JellyfinUser
@@ -119,6 +123,12 @@ class SwitchUserViewModel
                         )
                     }
                 }
+            }
+
+            // Signing in with a phone's camera: Glowfin's own page where Yes is enough, when Tower has it
+            viewModelScope.launchIO {
+                val page = ServerAddressBook.letInPage(server.url)
+                _state.update { it.copy(letInPage = page) }
             }
 
             viewModelScope.launchIO {
@@ -342,7 +352,7 @@ class SwitchUserViewModel
 
                         var networkFailures = 0
                         while (!quickConnectStatus.authenticated) {
-                            delay(5_000L)
+                            delay(QUICK_CONNECT_CHECK_MS)
                             quickConnectStatus =
                                 try {
                                     api.quickConnectApi
@@ -401,6 +411,13 @@ class SwitchUserViewModel
                     quickConnectStatus = null,
                 )
             }
+        }
+
+        /** What the phone's camera opens: Tower's page with a Yes on it, or Jellyfin's own page to type the code in */
+        fun phoneSquare(code: String): String {
+            val page = state.value.letInPage ?: return server.url.trimEnd('/') + "/web/#/quickconnect"
+            val tv = Settings.Global.getString(context.contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL
+            return page + "#/letin?code=" + Uri.encode(code) + "&tv=" + Uri.encode(tv)
         }
 
         /**
@@ -535,6 +552,8 @@ data class SwitchUserState(
     val quickConnectStatus: QuickConnectResult? = null,
     // Benflix: why the Quick Connect code couldn't be made (shown beside the typing side)
     val quickConnectError: SignInProblem? = null,
+    /** Glowfin in a browser for this server, when it can let this TV in with one tap */
+    val letInPage: String? = null,
     val users: List<JellyfinUserAndImage> = emptyList(),
     // LoadingState for while adding/switching users
     val switchUserState: LoadingState = LoadingState.Pending,
@@ -561,5 +580,8 @@ sealed interface SwitchUserResult {
     ) : SwitchUserResult
 }
 
-/** About 5 minutes of failed checks (one every 5 seconds) before Quick Connect gives up */
-private const val MAX_QUICK_CONNECT_NETWORK_FAILURES = 60
+/** How often a TV asks whether the phone said yes */
+private const val QUICK_CONNECT_CHECK_MS = 2_500L
+
+/** About 5 minutes of failed checks before Quick Connect gives up */
+private const val MAX_QUICK_CONNECT_NETWORK_FAILURES = 120

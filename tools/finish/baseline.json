@@ -234,9 +234,6 @@
   "main/PosterPicker.kt": {
    "colour": 9
   },
-  "main/ServerNapLayer.kt": {
-   "colour": 2
-  },
   "main/ServerStatusPage.kt": {
    "colour": 2,
    "see-through white": 2,
@@ -307,46 +304,24 @@
   "search/PhoneKeys.kt": {
    "colour": 1
   },
-  "search/SearchDoors.kt": {
-   "colour": 2
-  },
   "search/SearchKeyboard.kt": {
-   "see-through white": 7
-  },
-  "search/SearchStart.kt": {
-   "colour": 4,
-   "see-through white": 2
-  },
-  "search/SearchViewOptionsDialog.kt": {
-   "corner": 1
+   "see-through white": 5
   },
   "setup/CalmSetup.kt": {
-   "colour": 6,
-   "see-through white": 1,
-   "text size": 1
-  },
-  "setup/FirstServerScreen.kt": {
-   "text size": 1
+   "colour": 3
   },
   "setup/PinEntry.kt": {
    "see-through white": 1
   },
-  "setup/ProfileBackdrop.kt": {
-   "colour": 4,
-   "see-through white": 3
-  },
-  "setup/SignInSteps.kt": {
-   "colour": 4
-  },
   "setup/SwitchServerContent.kt": {
-   "colour": 2
+   "colour": 1
   }
  },
  "browser": {
   "css/benflix.css": {
-   "corner": 30,
-   "speed": 15,
-   "text size": 104
+   "corner": 29,
+   "speed": 13,
+   "text size": 93
   }
  }
 }

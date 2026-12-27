@@ -88,6 +88,16 @@ class FitsViewModel
                 }
         }
 
+        private var sat: Set<UUID>? = null
+
+        /** Watching together: these people are here. Only once for each time Home opens; after that you say who is. */
+        fun sitDown(people: Set<UUID>): Boolean {
+            if (sat == people) return false
+            sat = people
+            _state.update { it.copy(here = people - setOfNotNull(serverRepository.currentUser?.id)) }
+            return true
+        }
+
         fun toggle(person: UUID) = _state.update { it.copy(here = if (person in it.here) it.here - person else it.here + person) }
 
         fun picture(person: UUID): String = api.imageApi.getUserImageUrl(person)
