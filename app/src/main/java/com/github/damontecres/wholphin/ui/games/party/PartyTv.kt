@@ -562,7 +562,7 @@ internal fun winnerWords(ui: PartyUi): String {
 }
 
 /** Where a line of light ends. All in dp of the page; [seat] null = an open spot, a thin grey line */
-private data class FanEnd(
+internal data class FanEnd(
     val at: Offset,
     val width: Float,
     val seat: Int?,
@@ -570,7 +570,7 @@ private data class FanEnd(
 
 /** Everyone's line of light, from one point. With [moves] the lines run out once, from the start to the pictures. */
 @Composable
-private fun Fan(
+internal fun Fan(
     from: Offset,
     ends: List<FanEnd>,
     moves: Boolean,
