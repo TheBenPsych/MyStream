@@ -55,7 +55,6 @@ import com.github.damontecres.wholphin.ui.theme.glowFocus
 import com.github.damontecres.wholphin.ui.util.Surface
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
-import java.time.LocalDateTime
 
 /** Posters are 2:3 */
 const val POSTER_RATIO = 2f / 3f
@@ -84,36 +83,6 @@ fun BaseItem.progress(): Float? {
     val pct = data.userData?.playedPercentage ?: return null
     return (pct / 100.0).toFloat().takeIf { it > 0.01f && it < 0.99f }
 }
-
-/**
- * The white NEW pill: added in the last week and not watched yet. Shows with several new episodes
- * say how many ("3 NEW", "9+ NEW").
- */
-fun BaseItem.newLabel(): String? {
-    if (played) return null
-    val weekAgo = LocalDateTime.now().minusDays(NEW_DAYS)
-    return when (type) {
-        BaseItemKind.SERIES -> {
-            val added = data.dateLastMediaAdded ?: data.dateCreated ?: return null
-            if (!added.isAfter(weekAgo)) return null
-            val created = data.dateCreated
-            if (created != null && created.isAfter(weekAgo)) return "NEW"
-            val unplayed = data.userData?.unplayedItemCount ?: 0
-            when {
-                unplayed <= 0 -> null
-                unplayed == 1 -> "NEW"
-                unplayed > 9 -> "9+ NEW"
-                else -> "$unplayed NEW"
-            }
-        }
-
-        else -> {
-            data.dateCreated?.takeIf { it.isAfter(weekAgo) }?.let { "NEW" }
-        }
-    }
-}
-
-private const val NEW_DAYS = 7L
 
 const val RELEASED_TODAY = "Today"
 
@@ -173,7 +142,6 @@ fun DoorPoster(
             )
         }
     val progress = remember(item) { item.progress() }
-    val newLabel = remember(item) { item.newLabel() }
     var ready by remember(url) { mutableStateOf(false) }
     // Benflix: holding a poster (finger on phones, OK on TV) opens its menu, unless the page has its own
     var timesHeld by remember(item.id) { mutableIntStateOf(0) }
@@ -247,36 +215,8 @@ fun DoorPoster(
                         },
                     )
                 }
-                // DT4: the dot, ticks, chips and progress line arrive together with the poster, never on an empty tile
+                // DT4: the ticks, chips and progress line arrive together with the poster, never on an empty tile
                 if (ready) {
-                    // Calm A2 (Ben 2026-12-03): one dot at most in the corner; a watched tick wins over the NEW dot
-                    if (newLabel != null && GlowfinTheme.calm && !(item.played && progress == null)) {
-                        // Calm H11 (Ben 2026-12-02): a small dot in the corner instead of the NEW pill
-                        Box(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(7.dp)
-                                .size(12.dp)
-                                .background(Color.Black, CircleShape)
-                                .padding(2.dp)
-                                .background(Glowfin.Mark, CircleShape),
-                        )
-                    } else if (newLabel != null) {
-                        Text(
-                            text = newLabel,
-                            color = BenflixColors.Tray,
-                            fontSize = BenflixType.tag,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(6.dp)
-                                    .background(BenflixColors.Text, BenflixShapes.Small)
-                                    .padding(horizontal = 5.dp, vertical = 1.dp),
-                        )
-                    }
                     if (item.played && progress == null) {
                         Box(
                             contentAlignment = Alignment.Center,

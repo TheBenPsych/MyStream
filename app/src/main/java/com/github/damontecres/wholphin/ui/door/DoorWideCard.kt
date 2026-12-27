@@ -100,7 +100,7 @@ fun DoorWideCard(
     /** The card's size: the TV's own unless the page gives one (phones show one card and a bit of the next) */
     width: Dp = WIDE_CARD_WIDTH,
     height: Dp = WIDE_CARD_HEIGHT,
-    /** Said under the name instead of the usual "S2 · E5 · 14 min left" ("New episode · S1 · E20", "Tomorrow · S2 · E2") */
+    /** Said under the name instead of the usual "S2 · E5 · 14 min left" ("S1 · E7 · Today" in New episodes for you) */
     note: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -119,7 +119,7 @@ fun DoorWideCard(
         }
     val name = item.title.orEmpty()
     val line = note ?: remember(item) { wideCardLine(item) }
-    // Better rows (Ben 2026-12-26): a brand new episode says so here (Shows had a second row for them)
+    // Better rows (Ben 2026-12-26): a brand new episode says so here, where it has no row of its own (Anime)
     val fresh = remember(item, note) { note == null && WatchingOrder.isNew(item, java.time.LocalDate.now()) }
     val progress = remember(item, note) { if (note == null) item.progress() else null }
     val shape = BenflixShapes.Card

@@ -292,8 +292,9 @@ class DoorViewModel
                             val skip = data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_SHOWS), BaseItemKind.SERIES)
 
                             fun notAnime(list: List<BaseItem>) = list.filter { (it.data.seriesId ?: it.id) !in skip }
-                            putOrRemove(order, DoorRowData(KEEP, "Keep watching", notAnime(data.continueEpisodes(userId))))
-                            putOrRemove(order, DoorRowData(NEXT_UP, "Up next", notAnime(data.nextUpInOrder(userId))))
+                            val keep = notAnime(data.continueEpisodes(userId))
+                            putOrRemove(order, DoorRowData(KEEP, "Keep watching", keep))
+                            nextRows(order, keep, notAnime(data.nextUpInOrder(userId)))
                         }
 
                         BenflixDoor.ANIME -> {
@@ -682,7 +683,7 @@ class DoorViewModel
         }
 
         /**
-         * Glowfin Shows, For you (ui-7): Keep watching, Up next (a brand new episode says so on its card),
+         * Glowfin Shows, For you (ui-7): Keep watching, New episodes for you, Up next,
          * Because you watched, Recently added, Top rated you haven't seen, Trending not on Glowfin. No anime.
          */
         private suspend fun loadShows(userId: UUID) {
@@ -695,7 +696,7 @@ class DoorViewModel
                 if (easy) {
                     listOf(WATCH_AGAIN) + (KidsRows.NAMES.keys - KidsRows.SETS) + NEW
                 } else {
-                    picked(userId, PageRows.Page.SHOWS, listOf(KEEP, NEXT_UP))
+                    picked(userId, PageRows.Page.SHOWS, listOf(KEEP, NEW_EPISODES, NEXT_UP))
                 }
             startRows(order)
             var newPick: BaseItem? = null
@@ -710,13 +711,11 @@ class DoorViewModel
                 }
                 if (easy) launch { kidsRows(order, userId, BaseItemKind.SERIES, animeIds.await(), disliked.await()) }
                 if (!easy) {
-                    launch {
-                        val items = notAnime(data.continueEpisodes(userId))
-                        putOrRemove(order, DoorRowData(KEEP, "Keep watching", items))
-                    }
+                    val keep = async { notAnime(data.continueEpisodes(userId)) }
+                    launch { putOrRemove(order, DoorRowData(KEEP, "Keep watching", keep.await())) }
                     launch {
                         val next = notAnime(data.nextUpInOrder(userId))
-                        putOrRemove(order, DoorRowData(NEXT_UP, "Up next", next))
+                        nextRows(order, keep.await(), next)
                     }
                     launch {
                         val dislikes = disliked.await()
@@ -779,6 +778,19 @@ class DoorViewModel
             }
             nextPick = becausePick ?: newPick
             _state.update { st -> st.copy(pick = st.pick ?: nextPick) }
+        }
+
+        /** Shows: New episodes for you ([Tonight.newEpisodes]) and Up next with the rest, so no episode stands in both */
+        private fun nextRows(
+            order: List<String>,
+            keep: List<BaseItem>,
+            next: List<BaseItem>,
+        ) {
+            val watching = keep.mapTo(HashSet()) { it.titleId }
+            val fresh = Tonight.newEpisodes(next.filter { it.titleId !in watching }, java.time.LocalDate.now())
+            val freshIds = fresh.items.mapTo(HashSet()) { it.id }
+            putOrRemove(order, fresh)
+            putOrRemove(order, DoorRowData(NEXT_UP, "Up next", next.filter { it.id !in freshIds }))
         }
 
         /** Kids (Ben 2026-12-26): Watch it again, the Top rows and one row for each age ([KidsRows]). [type] null = Home */
@@ -971,7 +983,7 @@ class DoorViewModel
         }
 
         /**
-         * Glowfin Home: tonight's three rows first ([Tonight]), then the holiday row and the rows this person switched on
+         * Glowfin Home: tonight's rows first ([Tonight]), then the holiday row and the rows this person switched on
          * at Home > Choose your rows, in their order.
          */
         private suspend fun loadHome(userId: UUID) {
@@ -986,7 +998,7 @@ class DoorViewModel
             startRows(order)
             coroutineScope {
                 val disliked = async { data.disliked(userId) }
-                // Keep watching, Arrived today and Coming up are sorted together, so no title shows twice
+                // Keep watching, New episodes, Arrived today and Coming up are sorted together, so no title shows twice
                 if (order.any { it in TONIGHT }) launch { tonightRows(order, userId, allIds(libs), disliked.await()) }
                 // Last time's rows are on screen already: let the page draw and the remote land on it before the rest
                 // of the rows are asked for again, instead of doing it all in the same busy seconds
@@ -1150,7 +1162,7 @@ class DoorViewModel
         @Volatile
         private var lastSoon: List<SoonShow> = emptyList()
 
-        /** Home's first three rows: what you're watching, what arrived and what's coming up ([Tonight]) */
+        /** Home's first rows: what you're watching, new episodes of it, what arrived and what's coming up ([Tonight]) */
         private suspend fun tonightRows(
             order: List<String>,
             userId: UUID,
@@ -1170,8 +1182,16 @@ class DoorViewModel
 
             suspend fun show(coming: List<SoonShow>) =
                 Tonight
-                    .rows(partWay, next.await(), newest, asked, coming, java.time.LocalDate.now(), last.await())
-                    .forEach { putOrRemove(order, it) }
+                    .rows(
+                        partWay = partWay,
+                        nextUp = next.await(),
+                        newest = newest,
+                        asked = asked,
+                        soon = coming,
+                        today = java.time.LocalDate.now(),
+                        lastWatched = last.await(),
+                        withNewEpisodes = NEW_EPISODES in order,
+                    ).forEach { putOrRemove(order, it) }
             // Tower may have to look for a while the first time: the row shows without waiting, and what's coming up
             // joins it once it's known
             val quick = withTimeoutOrNull(SOON_WAIT_MS) { soon.await() }
@@ -1521,10 +1541,13 @@ class DoorViewModel
             const val DUBBED = "dubbed"
             const val NEXT_UP = "nextup"
 
+            /** Ben 2026-12-27: the next episodes that arrived this week, on Home and Shows */
+            const val NEW_EPISODES = "newepisodes"
+
             /** Home: what came in today (or this week), and the next episodes on their way */
             const val ARRIVED = "arrived"
             const val COMING = "coming"
-            private val TONIGHT = setOf(KEEP, ARRIVED, COMING)
+            private val TONIGHT = setOf(KEEP, NEW_EPISODES, ARRIVED, COMING)
 
             /** Ben 2026-11-24: this year's releases, newest first, right under Top 10 on Home, Movies, Shows and Anime */
             const val JUST_RELEASED = "justreleased"

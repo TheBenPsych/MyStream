@@ -35,9 +35,9 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 
 /**
  * Glowfin Home. Light Trails (Ben approved 2026-12-23): three words along the top (Home, What fits tonight, Choose
- * your rows), then Keep watching, Arrived today, Coming up and the rows this person switched on. On a TV the words and
- * the picture of the cover you're on stand above them ([LightHome]). Phones and tablets land straight on the rows (a
- * tap opens the title), as Ben asked on 2026-11-22.
+ * your rows), then Keep watching, New episodes for you, Arrived today, Coming up and the rows this person switched on.
+ * On a TV the words and the picture of the cover you're on stand above them ([LightHome]). Phones and tablets land
+ * straight on the rows (a tap opens the title), as Ben asked on 2026-11-22.
  */
 @Composable
 fun GlowfinHome(

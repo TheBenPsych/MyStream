@@ -44,6 +44,7 @@ object PageRows {
             Page.HOME -> {
                 listOf(
                     DoorViewModel.KEEP to "Keep watching",
+                    DoorViewModel.NEW_EPISODES to "New episodes for you",
                     DoorViewModel.ARRIVED to "Arrived today",
                     DoorViewModel.COMING to "Coming up",
                     DoorViewModel.HOLIDAY to "Holiday movies (Christmas and more)",

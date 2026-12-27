@@ -1,6 +1,7 @@
 /* Glowfin web: Home, Light Trails part 1 (Ben approved 2026-12-23), the same as the TV and phone app. Three words along
    the top:
-   - Home: Keep watching, Arrived today and Coming up (with the day over each cover), then the rows you switched on.
+   - Home: Keep watching, New episodes for you, Arrived today and Coming up (with the day over each cover), then the
+     rows you switched on.
      The top says what the cover you're on is and where you are in it; its picture stands on the logo's five lines.
    - What fits tonight: when do you want to be done, and who's here? It shows what still fits, the longest first.
    - Choose your rows: every row Home, Movies, Shows and Anime can have, on or off, in your order. The choice follows
@@ -29,7 +30,7 @@
   // The same keys as the TV and phone app (PageRows.kt), so one choice works everywhere
   const PAGES = {
     HOME: { name: "Home", rows: [
-      ["keep", "Keep watching"], ["arrived", "Arrived today"], ["coming", "Coming up"], ["holiday", "Holiday movies (Christmas and more)"],
+      ["keep", "Keep watching"], ["newepisodes", "New episodes for you"], ["arrived", "Arrived today"], ["coming", "Coming up"], ["holiday", "Holiday movies (Christmas and more)"],
       ["mylist", "My List"], ["top10", "Top 10 this week"], ["because", "Because you watched\u2026"], ["new", "Recently added"], ["justreleased", "Just released"],
       ["trendingmissing", "Trending, not on Glowfin"], ["airing", "Anime airing this season"], ["watchagain", "Watch it again"],
     ] },
@@ -155,30 +156,43 @@
     return B.rowOf(title, list, (x) => (days ? B.dayCard(x.item, x.at ? dayWords(x.at) : "") : B.posterCard(x.item)), [place, "airing"], { days });
   };
 
-  // ---------- what the first three rows hold (ui/door/Tonight.kt) ----------
-  B.tonight = ({ partWay, nextUp, newest, asked, soon, last }) => {
+  // ---------- what the first rows hold (ui/door/Tonight.kt) ----------
+  // New episodes for you (Ben 2026-12-27), on Home and Shows: the next episode of each show that arrived this week, the
+  // newest first, with the day it came. Once it's started, or after a week, it stands with the others again.
+  B.newEpisodes = (nextUp) => {
+    const items = nextUp.filter(B.isNewEp).sort((a, b) => String(b.DateCreated).localeCompare(String(a.DateCreated))), lines = {};
+    items.forEach((it) => {
+      const n = daysTo(it.DateCreated), day = n >= 0 ? "Today" : n === -1 ? "Yesterday" : new Date(it.DateCreated).toLocaleDateString("en-US", { weekday: "long" });
+      const where = `S${it.ParentIndexNumber || 1} \u00B7 E${it.IndexNumber || 1} \u00B7 `;
+      lines[it.Id] = where + day;
+      airNotes[it.Id] = `${where}arrived ${n >= -1 ? day.toLowerCase() : day}`;
+    });
+    return { items, lines };
+  };
+  // showNew: someone who switched New episodes for you off finds those episodes in Keep watching
+  B.tonight = ({ partWay, nextUp, newest, asked, soon, last }, showNew = true) => {
     const added = (it) => (it.DateCreated ? daysTo(it.DateCreated) : -999);
     const once = (list) => { const seen = new Set(); return list.filter((it) => !seen.has(showOf(it)) && seen.add(showOf(it))); };
     const resuming = once(partWay), on = new Set(resuming.map(showOf));
     const next = once(nextUp).filter((it) => !on.has(showOf(it)));
-    const fresh = next.filter((it) => added(it) === 0);
+    const fresh = B.newEpisodes(showNew ? next : []);
     next.forEach((it) => on.add(showOf(it)));
     const titles = newest.filter((it) => !on.has(showOf(it)) && !(it.UserData || {}).Played);
     const todays = titles.filter((it) => added(it) === 0), isAsked = (it) => asked.includes(it.Id);
-    const today = todays.filter(isAsked).concat(fresh, todays.filter((it) => !isAsked(it))).slice(0, 10);
+    const today = todays.filter(isAsked).concat(todays.filter((it) => !isAsked(it))).slice(0, 10);
     const arrived = today.length ? today : titles.filter((it) => added(it) > -7).slice(0, 10);
     const here = new Set(arrived.map(showOf));
-    const keep = B.watchingOrder(resuming, next, last).filter((it) => !here.has(showOf(it)));
+    const keep = B.watchingOrder(resuming, next.filter((it) => !fresh.items.includes(it)), last);
     const coming = soon.filter((x) => !on.has(x.item.Id) && !here.has(x.item.Id));
     const notes = {}, days = {};
     arrived.forEach((it) => {
-      notes[it.Id] = isAsked(it) ? "You asked for this" : it.Type === "Episode" ? `New episode \u00B7 S${it.ParentIndexNumber || 1} E${it.IndexNumber || 1}` : it.Type === "Series" ? "New show" : "New movie";
+      notes[it.Id] = isAsked(it) ? "You asked for this" : it.Type === "Series" ? "New show" : "New movie";
     });
     coming.forEach((x) => {
       days[x.item.Id] = dayWords(x.at);
       notes[x.item.Id] = soonNote(x);
     });
-    return { keep, arrived, arrivedName: today.length ? "Arrived today" : "Arrived this week", coming: coming.map((x) => x.item), asked: arrived.filter(isAsked).map((it) => it.Id), notes, days };
+    return { keep, fresh, arrived, arrivedName: today.length ? "Arrived today" : "Arrived this week", coming: coming.map((x) => x.item), asked: arrived.filter(isAsked).map((it) => it.Id), notes, days };
   };
   // The next episode on its way of each show you've started or hearted. Tower asks Sonarr (or Harbor); a Tower that
   // hasn't updated itself yet, or that can't be reached, just means there is no Coming up this time.
@@ -222,11 +236,9 @@
     if (!ep && it.Genres && it.Genres.length) bits.push(it.Genres[0]);
     const where = ep ? `S${it.ParentIndexNumber || 0} E${it.IndexNumber || 0}` : "";
     const left = ud.PlaybackPositionTicks && it.RunTimeTicks && ud.PlayedPercentage > 1 && ud.PlayedPercentage < 99 ? B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks) : 0;
-    const added = Date.parse(it.DateLastMediaAdded || it.DateCreated || "");
     const note = left > 0 ? [where, `${B.len(left)} left`, `ends at ${B.clock(new Date(Date.now() + left * 60000))}`].filter(Boolean).join(" \u00B7 ")
       : notes[it.Id] || airNotes[it.Id] ? notes[it.Id] || airNotes[it.Id]
-        : ep ? [where, it.EpisodeName || it.Name].filter(Boolean).join(" \u00B7 ")
-          : !ud.Played && added && Date.now() - added < 7 * 864e5 ? (it.Type === "Series" ? "New episodes on Glowfin" : "New on Glowfin") : "";
+        : ep ? [where, it.EpisodeName || it.Name].filter(Boolean).join(" \u00B7 ") : "";
     const title = (ep ? it.SeriesName : it.Name) || "";
     return `<div class="dt-name"><div class="t${title.length > 22 ? " long" : ""}">${esc(title)}</div></div>
       <div class="hfacts"><div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div>${B.scoreIcons(it.OfficialRating, ep ? "" : B.scores(it))}</div>
@@ -280,22 +292,23 @@
     };
 
     // Glowfin Finish (B4): wide cards with the show's picture for what you're in the middle of
-    const wide = (it) => (it.Type === "Episode" ? B.keepCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it) }) : B.keepCard(it));
+    const wide = (it, note) => (it.Type === "Episode" ? B.keepCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), note }) : B.keepCard(it));
     const cover = (it, opts) => (it.Type === "Episode" ? B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), Object.assign({ href: B.hrefOf(it), noTick: true }, opts)) : B.posterCard(it, opts));
     const tonight = (d, last) => {
-      const t = B.tonight(d);
+      const t = B.tonight(d, has("newepisodes"));
       notes = t.notes;
-      put("keep", B.row("Keep watching", t.keep.map(wide)));
+      put("keep", B.row("Keep watching", t.keep.map((it) => wide(it))));
+      put("newepisodes", B.row("New episodes for you", t.fresh.items.map((it) => wide(it, t.fresh.lines[it.Id]))));
       put("arrived", B.row(t.arrivedName, t.arrived.map((it) => cover(it, t.asked.includes(it.Id) ? { chip: "You asked" } : {}))));
       // The day stands over each cover, on a line in the logo's colours
-      ["keep", "arrived", "coming"].forEach((k) => { if (last) settled.add(k); });
+      ["keep", "newepisodes", "arrived", "coming"].forEach((k) => { if (last) settled.add(k); });
       put("coming", B.row("Coming up", t.coming.map((it) => B.dayCard(it, t.days[it.Id])), { days: true }));
       land();
     };
 
     // Last time's first rows (kept in this browser for each profile) show at once while the fresh ones load
     const savedKey = "gf-tonight-" + u;
-    if (has("keep", "arrived", "coming")) {
+    if (has("keep", "newepisodes", "arrived", "coming")) {
       try {
         const saved = JSON.parse(localStorage.getItem(savedKey) || "null");
         if (saved && Date.now() - saved.t < 86400000) {
@@ -329,13 +342,13 @@
         const l = b ? null : (await B.lovedRow("Movie", () => true)) || (await B.lovedRow("Series", () => true));
         return b || l ? B.rowOf(b ? `Because you watched ${b.name}` : `Because you loved ${l.name}`, (b || l).items, (it) => B.posterCard(it), ["home", "because", (b || l).id]) : "";
       }),
-      later("new", async () => B.rowOf("Recently added", await newest, (it) => B.posterCard(it, { markNew: true }), ["home", "new"])),
+      later("new", async () => B.rowOf("Recently added", await newest, (it) => B.posterCard(it), ["home", "new"])),
       later("justreleased", async () => B.rowOf("Just released", B.justReleased ? await B.justReleased({ movies: true, shows: true }) : [], (card) => card, ["home", "released"])),
       later("trendingmissing", async () => B.row("Trending, not on Glowfin", (B.trendingMissing ? await B.trendingMissing() : []).map(({ r, kind }) => (B.askCard ? B.askCard(Object.assign({ mediaType: kind === "movies" ? "movie" : "tv" }, r)) : "")), B.me.kids ? {} : { seeAll: "#/requests" })),
       later("airing", () => B.airingRow("Anime airing this season", "home")),
       later("watchagain", async () => B.rowOf("Watch it again", await get(`/Items?userId=${u}&IncludeItemTypes=Movie,Series&Recursive=true&Filters=IsPlayed&MinCommunityRating=7&SortBy=Random&Limit=30&ImageTypes=Primary&Fields=${F}`), (it) => B.posterCard(it), ["home", "again"])),
     ];
-    if (has("keep", "arrived", "coming")) {
+    if (has("keep", "newepisodes", "arrived", "coming")) {
       const [mine, fresh] = await Promise.all([watching(F), newest]);
       const [soon0, asked0] = await Promise.all([quick(soonP, 1200), quick(askedP, 1200)]);
       if (!alive()) return;

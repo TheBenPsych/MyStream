@@ -85,7 +85,6 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.extensions.ticks
-import java.time.LocalDateTime
 
 /*
  * Glowfin new look, part 2 (Ben approved 2026-11-22): Home, Movies, Shows and Anime land straight on a row.
@@ -396,7 +395,7 @@ internal fun DoorName(
 
 /**
  * Calm H4 + D2 (Ben 2026-12-02): how far you are as a thin aqua bar and plain words ("S11 · E4 "Name" · 14 min
- * left"), or a small aqua dot and "New on Glowfin" for something added this week. Nothing else gets a line here.
+ * left"), or the episode you'd land on. Nothing else gets a line here: rows say what is new, titles don't (Ben 2026-12-27).
  */
 @Composable
 internal fun DoorLeft(
@@ -423,8 +422,6 @@ internal fun DoorLeft(
                         .background(Glowfin.Aqua, BenflixShapes.Round),
                 )
             }
-        } else {
-            Box(Modifier.size(8.dp).background(Glowfin.Mark, CircleShape))
         }
         Text(
             text = words,
@@ -437,7 +434,7 @@ internal fun DoorLeft(
     }
 }
 
-/** The words beside the bar: where you are and how long is left, or that it's new this week */
+/** The words beside the bar: where you are and how long is left */
 internal fun doorLeftWords(
     item: BaseItem,
     progress: Float?,
@@ -456,10 +453,10 @@ internal fun doorLeftWords(
         return listOfNotNull(where?.takeIf { it.isNotEmpty() }, left).joinToString(" · ").takeIf { it.isNotEmpty() }
     }
     if (item.type == BaseItemKind.EPISODE && !where.isNullOrEmpty()) {
-        // Up next: the episode you'd land on, with a dot instead of a bar until you start it
+        // Up next: the episode you'd land on, without a bar until you start it
         return if (item.played) null else where
     }
-    return doorTag(item)
+    return null
 }
 
 /** The same scores as bare icons in a row, for under the facts line (episodes use their show's scores) */
@@ -549,17 +546,8 @@ internal fun doorFacts(item: BaseItem): String {
     return parts.filter { it.isNotBlank() }.joinToString(" · ")
 }
 
-/** The tag: how long is left on something you started, else "New on Glowfin" for things added this week */
-internal fun doorTag(item: BaseItem): String? {
-    if (item.progress() != null) {
-        doorTimeLeft(item)?.let { return it }
-    }
-    val added = item.data.dateLastMediaAdded ?: item.data.dateCreated
-    if (!item.played && added != null && added.isAfter(LocalDateTime.now().minusDays(NEW_DAYS))) {
-        return if (item.type == BaseItemKind.SERIES) "New episodes on Glowfin" else "New on Glowfin"
-    }
-    return null
-}
+/** The tag: how long is left on something you started */
+internal fun doorTag(item: BaseItem): String? = if (item.progress() != null) doorTimeLeft(item) else null
 
 /** "1 h 12 min left" or "40 min left" */
 internal fun doorTimeLeft(item: BaseItem): String? {
@@ -667,7 +655,6 @@ private val WORD_EDGE = Shadow(color = Color.Black.copy(alpha = .7f), offset = O
 private val TAG_TEXT = Color(0xFFC9FBFF)
 private val TAG_YELLOW = Color(0xFFF2B33D)
 private val TAG_YELLOW_TEXT = Color(0xFFFFE7B5)
-private const val NEW_DAYS = 7L
 private const val ART_FADE_MS = 400
 private const val ART_GAP_MS = 150L
 private const val CALM_FADE_MS = BenflixMotion.SLOW_MS
