@@ -28,6 +28,7 @@ import com.github.damontecres.wholphin.ui.main.homeGrow
 import com.github.damontecres.wholphin.ui.main.homeTopTall
 import com.github.damontecres.wholphin.ui.main.recordsSize
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
+import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.util.OwnPart
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.extensions.ticks
@@ -133,7 +134,14 @@ private fun BoxScope.ArtOnLines(
             size = tall,
             grow = grow,
             modifier = Modifier.align(Alignment.TopEnd).padding(top = HOME_COVER_SIZE.top.dp * grow),
-        ) { TileCover(tile, tall, it) }
+        ) { place ->
+            // (TileCover would ask Jellyfin for the playlist's picture, and most have none: an empty square)
+            if (item != null && GlowfinTheme.calm) {
+                PlaylistCover(name = tileName(tile), playlistId = item.id, size = tall, modifier = place)
+            } else {
+                TileCover(tile, tall, place)
+            }
+        }
         return
     }
     LightPicture(

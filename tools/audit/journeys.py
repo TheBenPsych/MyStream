@@ -315,11 +315,17 @@ def covers_trip():
             moved = J["steps"][-1].get("focused") != J["steps"][-2].get("focused")
             if moved:
                 d.key("DPAD_UP", wait=1.5)
+            if door == "Music":
+                # (the second cover is an empty playlist on the pretend server; Liked songs, the first, plays)
+                d.key("DPAD_LEFT", wait=1)
             d.key("DPAD_CENTER", wait=1)
         else:
             d.sh("input swipe 500 1600 500 1100 400")
             time.sleep(1.5)
-            first_poster_phone()
+            if door != "Music":
+                first_poster_phone()
+            else:
+                d.press(r"^Liked songs$", timeout=8)
         time.sleep(5)
         step(f"{door}-opened")
         if door == "Music":
