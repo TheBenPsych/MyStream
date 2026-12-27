@@ -27,6 +27,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixNotices
 import com.github.damontecres.wholphin.ui.components.VoiceInputManager
 import com.github.damontecres.wholphin.ui.components.rememberVoiceSearch
 import com.github.damontecres.wholphin.ui.detail.livetv.ProgramDialog
+import com.github.damontecres.wholphin.ui.discover.AskInPlace
 import com.github.damontecres.wholphin.ui.games.PendingGameOpen
 import com.github.damontecres.wholphin.ui.music.SongMenu
 import com.github.damontecres.wholphin.ui.nav.Destination
