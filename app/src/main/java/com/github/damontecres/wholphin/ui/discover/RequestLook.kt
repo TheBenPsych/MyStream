@@ -46,6 +46,8 @@ import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.ui.detail.title.ScoreIcons
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
 import com.github.damontecres.wholphin.ui.door.DoorTab
+import com.github.damontecres.wholphin.ui.door.TAB_PAD
+import com.github.damontecres.wholphin.ui.main.TopWords
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.preferences.GlowfinSettingRow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors

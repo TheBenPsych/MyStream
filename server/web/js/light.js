@@ -182,6 +182,8 @@
     coverNow = src || "";
     if (!src) return B.titleLight(null);
     const img = new Image();
+    // (a picture from another site, like a cover in Requests, may only be read when that site says so)
+    if (/^https?:/.test(src) && !src.startsWith(location.origin)) img.crossOrigin = "anonymous";
     img.onload = () => { if (coverNow === src) B.titleLight(img); };
     img.onerror = () => { if (coverNow === src) B.titleLight(null); };
     img.src = src;

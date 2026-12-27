@@ -273,15 +273,15 @@ internal fun LightHome(
                     val row = (entry as? DoorEntry.Real)?.row
                     item(key = entry.key) {
                         if (row == null) {
-                            WaitingRow(posterWidth = COVER, showName = false)
+                            WaitingRow(posterWidth = LIGHT_COVER, showName = false)
                             return@item
                         }
                         // A Top 10 cover has its number to its left, so it rests further in
-                        val lead = if (row.style == DoorRowStyle.TOP10) rankedLead(SIDE, COVER / POSTER_RATIO) else SIDE
+                        val lead = if (row.style == DoorRowStyle.TOP10) rankedLead(SIDE, LIGHT_COVER / POSTER_RATIO) else SIDE
                         CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, lead)) {
                             DoorRow(
                                 row = row,
-                                posterWidth = COVER,
+                                posterWidth = LIGHT_COVER,
                                 wideWidth = WIDE_COVER,
                                 showName = false,
                                 onOpen = { viewModel.navigationManager.navigateTo(it) },
@@ -553,7 +553,7 @@ private val CLOCK_ROOM = 176.dp
 /** The words stand level with the clock, which sits a little under the middle of the header */
 private val CLOCK_LINE = 12.dp
 
-internal val COVER = 104.dp
+internal val LIGHT_COVER = 104.dp
 internal val WIDE_COVER = 212.dp
 private val ROW_GAP = 14.dp
 private val BOTTOM_ROOM = 40.dp

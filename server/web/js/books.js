@@ -836,6 +836,10 @@
     <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.name)}</span></div>`}${c.here ? '<span class="newp">On Glowfin</span>' : c.asked ? '<span class="newp">Asked</span>' : ""}</div>
     <div class="cap">${esc(c.name)}<small>${esc([c.year, ...mangaScores(c).map((x) => x[1] + " " + x[0])].filter(Boolean).join(" · "))}</small></div></a>`;
   const mangaPill = (r) => ({ k: r.state === "ready" ? "ready" : r.state === "cant" || r.state === "no" ? "cant" : r.state === "waiting" ? "waiting" : "downloading", w: r.words });
+  // Your own book or manga asks that aren't here yet, for the Your asks row
+  const ownAsks = (r, manga) => (r.mine || []).map((x) => ({ x, pill: B.bookPill(x) })).filter(({ x, pill }) => pill.k !== "ready" && x.state !== "no").map(({ x, pill }) => ({
+    id: "ask:b" + x.id, title: x.name || "", facts: [manga || "Book", x.author], cover: x.cover || "", story: "", where: B.askWhereOf(pill, x.state === "waiting"),
+  }));
   B.mangaTab = async (nav) => {
     if (B.me.kids) return B.go("#/home");
     const rows = $("#rows"), input = $("#rq"), admin = B.me.admin;
@@ -856,7 +860,7 @@
       const tag = c.here ? ["here", "On Glowfin"] : c.asked ? ["wait", c.asked] : ["nyet", "Not on Glowfin yet"];
       const bits = ["Manga", c.year, c.status, c.chapters ? c.chapters + " chapters" : "", ...mangaScores(c).map((x) => x[0] + " " + x[1])].filter(Boolean);
       return `<div class="dt-name"><div class="t">${esc(c.name)}</div></div><div class="meta">${bits.map((x) => `<span>${esc(String(x))}</span>`).join("")}</div>
-        <div class="dt-tag rqtag t-${tag[0]}">${esc(tag[1])}</div><div class="ov">${esc(c.desc || "")}</div><div class="rqhint">${c.here || c.asked ? "Click it to open it" : "Click it to open it and ask for it"}</div>`;
+        <div class="dt-tag rqtag t-${tag[0]}">${esc(tag[1])}</div><div class="ov">${esc(c.desc || "")}</div>`;
     };
     const mineOf = (r) => (admin ? [].concat(r.mine || [], r.others || []) : r.mine || []).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
     const draw = () => {
@@ -866,12 +870,16 @@
       // An answer without the lists (Tower busy or mid-update) draws what is there instead of breaking the page
       const r = req && typeof req === "object" ? req : { mine: [], waiting: [], others: [] };
       const dRows = Array.isArray(d.rows) ? d.rows.filter((x) => x && Array.isArray(x.items)) : [], dGenres = Array.isArray(d.genres) ? d.genres : [];
-      box.innerHTML = (dRows.length ? "" : `<div class="wrap note">The manga lists aren't ready yet. Try again in a minute.</div>`)
+      box.innerHTML = B.askWides(ownAsks(r, "Manga")) + (dRows.length ? "" : `<div class="wrap note">The manga lists aren't ready yet. Try again in a minute.</div>`)
         + dRows.map((x) => B.row(x.name, x.items.map(card))).join("")
         + `<section class="rowx"><h3>Genres</h3><div class="row" style="padding:0 var(--gutter);gap:8px;flex-wrap:wrap">${dGenres.map((x) => `<button class="chip ${x === genre ? "on" : ""}" data-mgenre="${esc(x)}">${esc(x)}</button>`).join("")}</div></section>`
         + (genre ? (genreItems ? B.row(genre, genreItems.map(card)) || `<div class="wrap empty">Nothing in ${esc(genre)} right now.</div>` : B.spinner()) : "")
         + `<section class="rowx"><h3>Your manga asks</h3><div class="row" style="padding:0 var(--gutter);gap:8px"><button class="chip" data-mlist="yours">Asked for (${mineOf(r).length})</button>${admin ? `<button class="chip" data-mlist="waiting">Waiting for you (${(r.waiting || []).length})</button>` : ""}</div></section>`;
-      if (!described && dRows[0] && dRows[0].items[0]) { described = true; B.wireDescribe(dRows[0].items[0], { describe, art: (c) => (c && (c.banner || c.cover)) || "" }); }
+      if (!described && dRows[0] && dRows[0].items[0]) {
+        described = true;
+        const own = ownAsks(r, "Manga")[0];
+        B.wireDescribe((own && B.items[own.id]) || dRows[0].items[0], { describe: (c) => (c && c._ask ? B.askSay(c) : describe(c)), art: (c) => (c && (c.banner || c.cover)) || "" });
+      }
     };
     const openList = (which) => {
       const r = req && typeof req === "object" ? req : { mine: [], waiting: [], others: [] }, w = which === "waiting", items = w ? r.waiting || [] : mineOf(r);
@@ -1011,7 +1019,7 @@
       if (!d) { box.innerHTML = notes + B.spinner("rows"); return; }
       if (!ls.length) { box.innerHTML = `<div class="wrap">${notes}<p class="sub">Tower is gathering the book lists. Try again in a few minutes.</p></div>`; return; }
       const asks = [`<button class="chip" data-rqpick="yours">Asked for <b>${mine.length}</b></button>`].concat(admin ? [`<button class="chip" data-rqpick="waiting">Waiting for you <b>${(r.waiting || []).length}</b></button>`] : []);
-      box.innerHTML = (notes ? `<div class="wrap">${notes}</div>` : "") + ls.map((l) => {
+      box.innerHTML = (notes ? `<div class="wrap">${notes}</div>` : "") + B.askWides(ownAsks(r)) + ls.map((l) => {
         if (l.genres) return B.rqPillsRow("Genres", l.genres.map((g) => `<a class="chip" href="#/bookgenre/${enc(g.slug)}?name=${enc(g.name)}">${esc(g.name)}</a>`).concat([`<a class="chip" href="#/bookgenre/all">All genres</a>`]));
         const items = (l.items || []).filter((c) => !c.have);
         return B.row(l.title, items.map((c, i) => card(c, i, l.ranked)));

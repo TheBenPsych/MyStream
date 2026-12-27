@@ -40,7 +40,7 @@ import com.github.damontecres.wholphin.services.CantFindBlocked
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.door.POSTER_RATIO
-import com.github.damontecres.wholphin.ui.main.COVER
+import com.github.damontecres.wholphin.ui.main.LIGHT_COVER
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -79,7 +79,7 @@ fun RequestDoorRow(
     val first = remember { FocusRequester() }
     Column(modifier = modifier.fillMaxWidth().scrollAsOneBlock()) {
         RequestRowName(title, isTv)
-        CoverRowMotion(if (ranked) rankedLead(SIDE_ROW, COVER / POSTER_RATIO) else SIDE_ROW) {
+        CoverRowMotion(if (ranked) rankedLead(SIDE_ROW, LIGHT_COVER / POSTER_RATIO) else SIDE_ROW) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = SIDE_ROW),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -91,7 +91,7 @@ fun RequestDoorRow(
                     val poster: @Composable (Modifier) -> Unit = { m ->
                         RequestPoster(
                             item = item,
-                            width = COVER,
+                            width = LIGHT_COVER,
                             showName = !isTv || namesOnTv,
                             subtitle = subtitleFor(item),
                             cornerNote = cornerNoteFor(item),
@@ -102,7 +102,7 @@ fun RequestDoorRow(
                         )
                     }
                     if (ranked) {
-                        RankedPoster(index + 1, COVER, poster)
+                        RankedPoster(index + 1, LIGHT_COVER, poster)
                     } else {
                         poster(Modifier)
                     }

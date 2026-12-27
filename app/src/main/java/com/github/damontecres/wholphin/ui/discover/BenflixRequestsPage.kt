@@ -3473,7 +3473,7 @@ private fun RequestRow(
                 }
                 if (cantFind != null) CantFindNoteLine(cantFind)
                 if (cantFind == null) {
-                    AskTrack(entry.askWhere(null, toBen = manage), Modifier.padding(top = 4.dp).widthIn(max = 320.dp).fillMaxWidth())
+                    AskTrack(entry.askWhere(null, toBen = canAnswer), Modifier.padding(top = 4.dp).widthIn(max = 320.dp).fillMaxWidth())
                 }
             }
             if (isTv) {
