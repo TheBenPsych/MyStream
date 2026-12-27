@@ -757,7 +757,7 @@ def ember():
         "camp": r"^By the fire$",
         "end": r"^Go again$",
     }
-    while time.time() - start < 420 and not d.out_of_time():
+    while time.time() - start < 600 and not d.out_of_time():
         root = d.dump()
         kind = next((k for k, rx in kinds.items() if d.find(root, rx) is not None), "other")
         # A picture of every kind of page, twice
@@ -768,8 +768,8 @@ def ember():
             break
         i += 1
         n = None
-        # Mostly on down the road, and now and then a night in camp
-        wanted = [r"^Go on$", r"^Pack up and go on$", r"^Keep going$", r"^Move on$", r"^Done shopping$", r"^Look at something else$"]
+        # Mostly on down the road, with a night in camp now and then, and food when it runs low
+        wanted = [r"^Look for food$", r"^Go on$", r"^Pack up and go on$", r"^Keep going$", r"^Move on$", r"^Done shopping$", r"^Look at something else$"]
         if kind == "road" and i % 5 == 0:
             wanted.insert(0, r"^Make camp$")
         if kind == "stop" and ("market", 0) not in seen:
