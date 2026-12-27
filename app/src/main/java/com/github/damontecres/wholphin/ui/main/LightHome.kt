@@ -226,9 +226,9 @@ internal fun LightHome(
     BoxWithConstraints(modifier = modifier.fillMaxSize().onFirstUserMove { viewModel.userMoved = true }) {
         // Everything is drawn for a page 828 wide (a 960 TV next to the menu) and grows with a bigger one
         val grow = homeGrow(maxWidth)
-        val top = TOP_ROOM * grow
+        val top = homeTopTall(maxWidth)
         // The words end before the picture begins
-        val words = (maxWidth - (HOME_PICTURE_WIDTH + PICTURE_END).dp * grow - SIDE - WORDS_GAP).coerceAtMost(WORDS_WIDTH)
+        val words = homeWordsWide(maxWidth)
         val bar = LocalTopBarOverlap.current.coerceAtLeast(BAR_LEAST)
         val density = LocalDensity.current
 
@@ -274,15 +274,15 @@ internal fun LightHome(
                     val row = (entry as? DoorEntry.Real)?.row
                     item(key = entry.key) {
                         if (row == null) {
-                            WaitingRow(posterWidth = COVER, showName = false)
+                            WaitingRow(posterWidth = LIGHT_COVER, showName = false)
                             return@item
                         }
                         // A Top 10 cover has its number to its left, so it rests further in
-                        val lead = if (row.style == DoorRowStyle.TOP10) rankedLead(SIDE, COVER / POSTER_RATIO) else SIDE
+                        val lead = if (row.style == DoorRowStyle.TOP10) rankedLead(SIDE, LIGHT_COVER / POSTER_RATIO) else SIDE
                         CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, lead)) {
                             DoorRow(
                                 row = row,
-                                posterWidth = COVER,
+                                posterWidth = LIGHT_COVER,
                                 wideWidth = WIDE_COVER,
                                 showName = false,
                                 onOpen = { viewModel.navigationManager.navigateTo(it) },
@@ -371,13 +371,15 @@ private fun HomeWords(
     )
 }
 
+/** The words at the top left of Home, Movies, Shows, Anime and Requests */
 @Composable
-private fun TopWords(
+internal fun TopWords(
     name: String,
     facts: String,
     story: String?,
     modifier: Modifier,
     note: @Composable () -> Unit,
+    storyLines: Int = STORY_LINES,
     scores: @Composable () -> Unit = {},
 ) {
     Column(modifier) {
@@ -415,7 +417,7 @@ private fun TopWords(
                 color = LEFT_WORDS,
                 fontSize = BenflixType.body,
                 lineHeight = BenflixType.body * STORY_LINE,
-                maxLines = STORY_LINES,
+                maxLines = storyLines,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 8.dp).widthIn(max = STORY_WIDTH),
             )
@@ -539,17 +541,24 @@ internal fun homeGrow(page: Dp): Float = (page / PAGE_WIDTH).coerceIn(LEAST_GROW
 
 /** Where the first row starts */
 private val TOP_ROOM = 292.dp
+
+/** How tall the top half is on a page this wide, and how wide its words may be next to the picture */
+internal fun homeTopTall(page: Dp): Dp = TOP_ROOM * homeGrow(page)
+
+internal fun homeWordsWide(page: Dp): Dp =
+    (page - (HOME_PICTURE_WIDTH + PICTURE_END).dp * homeGrow(page) - SIDE - WORDS_GAP).coerceAtMost(WORDS_WIDTH)
+
 private val BAR_LEAST = 48.dp
 private val CLOCK_ROOM = 176.dp
 
 /** The words stand level with the clock, which sits a little under the middle of the header */
 private val CLOCK_LINE = 12.dp
 
-private val COVER = 104.dp
-private val WIDE_COVER = 212.dp
+internal val LIGHT_COVER = 104.dp
+internal val WIDE_COVER = 212.dp
 private val ROW_GAP = 14.dp
 private val BOTTOM_ROOM = 40.dp
-private const val DIM = .28f
+internal const val DIM = .28f
 
 /** Under the lit cover: its frame */
 private val UNDER_ROW = 6.dp

@@ -391,7 +391,7 @@ fun BooksShelf(
         )
     }
     val rows =
-        remember(d, yours.size, r.waiting.size) {
+        remember(d, r) {
             buildList<RqCoverRow> {
                 if (d == null) {
                     if (shelvesProblem != null) {
@@ -405,6 +405,9 @@ fun BooksShelf(
                     }
                     return@buildList
                 }
+                val mineIds = r.mine.mapTo(HashSet()) { it.id }
+                val mine = yourLines.filterIndexed { i, _ -> yours[i].id in mineIds }.askCards()
+                if (mine.isNotEmpty()) add(RqCoverRow.Asks(mine))
                 val nytFiction =
                     d.rows.firstOrNull {
                         it.items.isNotEmpty() && it.title.contains("Fiction") &&
@@ -451,23 +454,24 @@ fun BooksShelf(
                         }
                     }
                 }
-                add(
-                    RqCoverRow.Pills(
-                        "asks",
-                        "Your book asks",
-                        listOfNotNull(
-                            RqPill("Asked for", { mode = PICK_YOURS }, count = yours.size),
-                            if (admin) RqPill("Waiting for you", { mode = PICK_WAITING }, count = r.waiting.size) else null,
+                if (!isTv) {
+                    add(
+                        RqCoverRow.Pills(
+                            "asks",
+                            "Your book asks",
+                            listOfNotNull(
+                                RqPill("Asked for", { mode = PICK_YOURS }, count = yours.size),
+                                if (admin) RqPill("Waiting for you", { mode = PICK_WAITING }, count = r.waiting.size) else null,
+                            ),
                         ),
-                    ),
-                )
+                    )
+                }
             }
         }
     RequestCoverRows(
         rows = rows,
         isTv = isTv,
         ratio = BOOK_RATIO,
-        glowFallback = BenflixColors.Books,
         top = top,
         loading =
             when {

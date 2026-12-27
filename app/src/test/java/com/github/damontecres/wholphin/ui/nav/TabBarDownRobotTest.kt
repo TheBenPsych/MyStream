@@ -228,13 +228,11 @@ class TabBarDownRobotTest {
             var selected by remember { mutableIntStateOf(2) }
             val page = remember { FocusRequester() }
             RequestsTvLayout(
-                tabs = listOf("Movies", "Shows", "Anime", "Music", "Books", "Manga", "Manage"),
+                tabs = listOf("Movies", "Shows", "Anime", "Music", "Books", "Manga", "Your asks", "Manage"),
                 selected = selected,
                 onTab = { selected = it },
-                showSearch = true,
                 showFilters = true,
                 waitingCount = 2,
-                onWaiting = {},
                 page = page,
             ) { top -> FakeRowsPage(Modifier, top = top, wholePageOneBox = wholePageOneBox) }
         }

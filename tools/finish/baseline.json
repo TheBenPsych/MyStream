@@ -107,9 +107,6 @@
   "detail/title/TitleRowsPage.kt": {
    "see-through white": 2
   },
-  "discover/BenflixRequestsPage.kt": {
-   "colour": 1
-  },
   "discover/BookDiscover.kt": {
    "colour": 1
   },
@@ -121,8 +118,7 @@
    "text size": 4
   },
   "discover/RequestLook.kt": {
-   "colour": 11,
-   "see-through white": 1
+   "colour": 9
   },
   "discover/RequestPill.kt": {
    "colour": 5

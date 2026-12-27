@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -20,6 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.discover.AskMood
+import com.github.damontecres.wholphin.ui.discover.AskPlaces
+import com.github.damontecres.wholphin.ui.discover.AskWhere
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -37,6 +38,17 @@ fun AskStepsBlock(
     isAdmin: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    if (at > 0) {
+        // Asked for: the same line of light as on Requests (Ben 2026-12-26)
+        val where =
+            if (at == 1) {
+                AskWhere(0, if (isAdmin) "Waiting for you" else "Waiting for Ben, usually within a day", AskMood.WAITING)
+            } else {
+                AskWhere(1, "It got a yes. Most take an hour or two.")
+            }
+        AskPlaces(where, modifier)
+        return
+    }
     val isTv = rememberIsTv()
     val yesLine =
         when {
@@ -76,17 +88,6 @@ fun AskStepsBlock(
         } else {
             steps.forEachIndexed { index, (name, line) ->
                 AskStep(index + 1, name, line, now = at == index + 1, done = at > index + 1, modifier = Modifier.fillMaxWidth())
-            }
-        }
-        // How far along the ask is
-        Box(Modifier.fillMaxWidth().height(5.dp).background(BenflixColors.Line, CircleShape)) {
-            if (at > 0) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(if (at == 1) 0.17f else 0.5f)
-                        .fillMaxHeight()
-                        .background(Glowfin.GlowAcross, CircleShape),
-                )
             }
         }
     }

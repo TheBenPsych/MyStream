@@ -161,7 +161,7 @@ B.wireDescribe = (first, opts) => {
         // (calm: the page already waited until you stopped, so the new picture simply fades in)
         // Manga covers (Ben 2026-12-14): a tall cover gets a cover-shaped box (.tall) so it shows whole, not cut off
         const wait = hadPicture && !B.isCalm() ? Math.max(0, 500 - (Date.now() - startedAt)) : 0;
-        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.toggle("tall", img.naturalHeight > img.naturalWidth * 1.1); art.classList.add("on"); if (B.glassWash) B.glassWash(url); if (top.closest(".ghome")) B.titleLight(img); } }, wait);
+        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.toggle("tall", img.naturalHeight > img.naturalWidth * 1.1); art.classList.add("on"); if (B.glassWash) B.glassWash(url); if (top.closest(".ghome")) { if (opts.art) B.coverLight(src.replace("/w1280/", "/w300/")); else B.titleLight(img); } } }, wait);
       };
       img.src = src;
     } else { // no picture: no colour left over from the title before

@@ -459,7 +459,10 @@ private fun linePath(
 internal const val HOME_PICTURE_WIDTH = 400f
 
 /** Home's picture. It is clear of the clock, which ends just above it. */
-private val HOME_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 56f)
+internal val HOME_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 56f)
+
+/** The same place for a cover (a manga, an anime with no wide picture): whole, in its own shape */
+internal val HOME_COVER_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 56f, ownShape = true)
 
 /** A picture is asked for this much taller than its place, so none of it is stretched */
 private const val PICTURE_MORE = 6f
