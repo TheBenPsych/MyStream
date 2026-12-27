@@ -5050,13 +5050,13 @@ html:not(.touch) button.cd:not(:disabled):is(:hover, :focus) { box-shadow: 0 0 0
 .tb-roll .gl-b { background: var(--fill); color: var(--onfill); } .tb-roll .gl-b.none { background: var(--pg3); color: var(--ink); } html:not(.touch) .tb-roll .gl-b.cur:not(.none) { box-shadow: 0 0 0 2px var(--night), 0 0 0 5px var(--aqua); }
 .tb-left:has(.gl-w:empty), .tb-hint:has(.gl-w:empty) { visibility: hidden; } .tb-left, .tb-hint { min-height: 21px; }
 .tb-sheets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; } .tb-sheet { display: grid; gap: 6px; } .tb-mini { display: none; }
-.tb-box { box-sizing: border-box; display: flex; align-items: center; width: 100%; height: 44px; padding: 0 0 0 12px; border: 0; border-radius: 9px; background: var(--pg3); color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; } .tb-box:disabled, div.tb-box { cursor: default; }
+.tb-box { box-sizing: border-box; display: flex; align-items: center; width: 100%; height: 44px; padding: 0 0 0 12px; border: 0; border-radius: var(--r-c); background: var(--pg3); color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; } .tb-box:disabled, div.tb-box { cursor: default; }
 .tb-box span { flex: 1; min-width: 0; white-space: nowrap; } .tb-box b { width: 40px; flex: none; text-align: center; font-size: 17px; font-weight: 600; } .tb-box b.off { font-weight: 400; color: var(--ink3); } .tb-box b.worth { color: var(--c); } .tb-box b.none { color: var(--ink3); }
 .tb-box.full { background: color-mix(in srgb, var(--pg3) 35%, transparent); } .tb-box.full span { color: var(--ink3); }
 html:not(.touch) .tb-box:is(.cur, :not(:disabled):hover) { background: var(--fill); } html:not(.touch) .tb-box:is(.cur, :not(:disabled):hover) :is(span, b) { color: var(--onfill); }
 .tb-all { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tb-sol { container-type: inline-size; } .tb-table { --cu: calc(100cqw / var(--wide)); position: relative; height: calc(var(--tall) * var(--cu)); user-select: none; }
-.tb-c, .tb-round { position: absolute; left: calc(var(--l) * var(--cu)); top: calc(var(--t) * var(--cu)); width: calc(84 * var(--cu)); height: calc(var(--ch) * var(--cu)); cursor: pointer; } .tb-none { display: block; box-sizing: border-box; width: 100%; height: calc(118 * var(--cu)); border: 2px solid var(--rest); border-radius: 9px; }
+.tb-c, .tb-round { position: absolute; left: calc(var(--l) * var(--cu)); top: calc(var(--t) * var(--cu)); width: calc(84 * var(--cu)); height: calc(var(--ch) * var(--cu)); cursor: pointer; } .tb-none { display: block; box-sizing: border-box; width: 100%; height: calc(118 * var(--cu)); border: 2px solid var(--rest); border-radius: var(--r-c); }
 .tb-round { width: calc(94 * var(--cu)); box-sizing: border-box; border: 3px solid var(--fill); border-radius: var(--r); pointer-events: none; } .tb-round.here { border-color: var(--aqua); } html.touch .tb-round.here { display: none; }
 @media (orientation: landscape) and (min-height: 520px) {
   .tb-say { min-height: 0; } .glk .tb-who .tn-pic { --s: calc(60 * var(--u)) !important; } .tb-who { gap: calc(14 * var(--u)); } .tb-bd > svg { height: 100%; }
@@ -5250,7 +5250,7 @@ html .split.helpboard nav a.on:is(:hover, :focus-visible) { background: #fff; co
   #page .fnd-c:hover { z-index: 3; }
   #page .fnd-c:hover .im { transform: scale(1.13); box-shadow: 0 14px 28px rgba(0, 0, 0, .5); }
 }
-.fnd-say { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 6px; background: rgba(8, 9, 13, .88); color: #fff; font-size: var(--fs-2); font-weight: 500; line-height: 1.45; white-space: nowrap; overflow: hidden; }
+.fnd-say { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: var(--r-s); background: rgba(8, 9, 13, .88); color: #fff; font-size: var(--fs-2); font-weight: 500; line-height: 1.45; white-space: nowrap; overflow: hidden; }
 .fnd-say.ask { background: #F2B33D; color: #17120a; }
 .fnd-say small { margin-left: 6px; font-size: var(--fs-1); font-weight: 400; }
 .fnd-hid { color: var(--ink3); }
