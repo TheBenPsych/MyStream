@@ -2030,7 +2030,16 @@ B.tabsFor = (hash) => {
   return find((link, page) => link !== "#/" + page && hash.split("&")[0] === link) || (own ? { page: own[1], on: 0 } : null);
 };
 const lastFilter = {}; // the filter you last had open on each page: All opens on it again
+// Light Trails (Ben 2026-12-23): the pages behind your picture have their words along the top too (phones keep their list)
+const ME_WORDS = [["You", "#/me", /^#\/me$/], ["My watching", "#/mine", /^#\/(mine|history)/], ["Settings", "#/settings", /^#\/settings/], ["Server", "#/server", /^#\/server/],
+  ["Help", "#/help", /^#\/help(?!\/(updates|new)\b)/], ["Update", "#/help/updates", /^#\/help\/(updates|new)\b/], ["Switch profile", "#/who", null]];
+const meWords = (hash) => {
+  if (!B.me || B.me.kids || B.phoneLayout() || !ME_WORDS.some((w) => w[2] && w[2].test(hash))) return "";
+  return `<nav class="ptabs mewords" aria-label="Your pages">${ME_WORDS.filter(([l]) => l !== "Server" || B.me.admin).map(([l, to, is]) => { const on = is && is.test(hash); return `<a class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} href="${to}">${l}</a>`; }).join("")}</nav>`;
+};
 B.pageTabs = (hash) => {
+  const mine = meWords(hash || location.hash);
+  if (mine) return mine;
   const t = B.tabsFor(hash);
   if (!t || (t.page === "home" && B.me && B.me.kids)) return "";
   const kids = B.me && B.me.kids, now = B.PAGE_TABS[t.page][t.on];

@@ -655,6 +655,77 @@ def requests():
             j.step("rq-manage-back")
 
 
+def settings():
+    """The pages behind your picture (own run, only = settings): every word along the top, a few lines down each"""
+    if not ONLY:
+        return
+    d.back_to_home()
+    if MODE == "tv":
+        if not d.tv_open_profile():
+            j.problem("could not find the profile picture", "side menu")
+            return
+        j.step("me-first")
+        for word in ("Settings", "Server", "Help", "Update"):
+            n = d.find(d.dump(), rf"^{word}$")
+            if n is None:
+                note(f"no word {word} along the top")
+                continue
+            d.tap(n)
+            time.sleep(8)
+            j.step(f"me-{word.lower()}")
+            d.key("DPAD_DOWN", 3, wait=0.6)
+            j.step(f"me-{word.lower()}-down-3")
+            d.key("DPAD_RIGHT", wait=1)
+            j.step(f"me-{word.lower()}-choices")
+            d.key("DPAD_LEFT", wait=0.8)
+            j.step(f"me-{word.lower()}-row-again")
+            if word in ("Settings", "Server"):
+                d.key("DPAD_LEFT", wait=1)
+                d.key("DPAD_DOWN", 3, wait=0.8)
+                j.step(f"me-{word.lower()}-group")
+                d.key("DPAD_RIGHT", wait=1)
+                j.step(f"me-{word.lower()}-group-row")
+                d.key("DPAD_CENTER", wait=4)
+                j.step(f"me-{word.lower()}-opened")
+                d.key("BACK", wait=2)
+                j.step(f"me-{word.lower()}-back")
+            if word == "Help":
+                d.key("DPAD_UP", 3, wait=0.5)
+                d.key("DPAD_DOWN", 2, wait=0.5)
+                d.key("DPAD_CENTER", wait=3)
+                j.step("me-help-opened")
+                d.key("BACK", wait=2)
+                j.step("me-help-back")
+            d.check_crash(word)
+            alive(word)
+    else:
+        for word in ("Settings", "Server", "Help and updates"):
+            d.back_to_home()
+            d.press(r"^More$", timeout=6)
+            d.press(rf"^{re.escape(d.USER)}$", timeout=6)
+            if not d.press(rf"^{word}$", timeout=8):
+                note(f"no {word} on the page")
+                continue
+            time.sleep(6)
+            j.step(f"me-{word.split()[0].lower()}")
+            d.sh("input swipe 500 1700 500 700 400")
+            time.sleep(1.5)
+            j.step(f"me-{word.split()[0].lower()}-lower")
+            d.check_crash(word)
+    if d.open_place("Games"):
+        time.sleep(4)
+        for word in ("All", "Scores"):
+            n = d.find(d.dump(), rf"^{word}$")
+            if n is not None:
+                d.tap(n)
+                time.sleep(4)
+        j.step("me-scores")
+        if MODE == "tv":
+            d.key("DPAD_DOWN", 3, wait=0.6)
+            j.step("me-scores-down")
+        d.check_crash("Scores")
+
+
 def main():
     dens = d.sh("wm density")
     try:
@@ -689,6 +760,7 @@ def main():
         ("live tv", live_tv),
         ("rough handling", rough),
         ("requests", requests),
+        ("settings", settings),
     ):
         if ONLY and name != ONLY:
             continue
