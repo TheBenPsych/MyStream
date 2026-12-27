@@ -174,7 +174,8 @@ internal fun bookFacts(t: BookTile): String =
     listOfNotNull(
         t.author.takeIf { it.isNotBlank() },
         t.series.takeIf { it.isNotBlank() }?.let { s -> t.seriesIndex?.let { "Book ${bookNumber(it)} of $s" } ?: s },
-        t.year?.toString(),
+        // (a book of a series has no room left for its year)
+        t.year?.toString()?.takeIf { t.series.isBlank() },
         when {
             t.isManga -> "Manga"
             t.isAudio -> "Audiobook"

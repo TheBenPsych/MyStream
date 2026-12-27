@@ -264,4 +264,4 @@ private val PHONE_CARD_COVER = 108.dp
 private val PAD = 11.dp
 private val COVER_GAP = 7.dp
 private val SERIES_WORDS = 52.dp
-private val LEAST_SERIES = 210.dp
+private val LEAST_SERIES = 232.dp

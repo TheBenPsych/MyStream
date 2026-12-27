@@ -110,6 +110,9 @@ class BooksViewModel
         /** The series that was open a moment ago: the remote goes back to it */
         var leftSeries: String? = null
 
+        /** A series was opened just now with the remote, so its page lands on the book you are at */
+        var enteredSeries = false
+
         /** Find a book: the word it is on (null = everything) */
         val word = MutableStateFlow<String?>(null)
 

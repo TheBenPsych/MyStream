@@ -178,7 +178,7 @@ def looked_up():
         row = known.get(t["name"])
         meta[books.meta_key(t)] = {
             "genres": row[6] if row else ["Science fiction"], "subjects": row[6] if row else ["Science fiction"], "pages": row[5] if row else None, "score": row[7] if row else 4.1,
-            "votes": 80, "year": row[4] if row else 2020, "desc": row[10] if row else "Somebody answers a radio that was switched off years ago.", "author": t["author"],
+            "votes": 80, "year": row[4] if row else 2020, "desc": row[10] if row else "Two salvage kids and a dead star that keeps answering the radio." if t["kind"] == "manga" else "Somebody answers a radio that was switched off years ago.", "author": t["author"],
         }
     write("meta.json", meta)
     lists = {

@@ -983,10 +983,17 @@ def books():
             d.key("DPAD_DOWN", wait=3)
             j.step(name + "-down")
         if word == "Find a book":
-            for pick in ("Short", "By writer"):
-                if d.press(rf"^{pick}$", timeout=5):
-                    time.sleep(3)
-                    j.step(name + "-" + pick.lower().replace(" ", "-"))
+            if d.press(r"^Short$", timeout=5):
+                time.sleep(3)
+                j.step(name + "-short")
+            if tv:  # (By writer is past the edge: the last but one)
+                d.key("DPAD_RIGHT", 14, wait=0.25)
+                d.key("DPAD_LEFT", wait=0.5)
+                d.key("DPAD_CENTER", wait=3)
+            else:
+                d.press(r"^By writer$", timeout=5)
+                time.sleep(3)
+            j.step(name + "-by-writer")
         if word == "Series" and d.press(r"^The Long Shore$", timeout=5):
             time.sleep(5)
             j.step("bk-series-opened")

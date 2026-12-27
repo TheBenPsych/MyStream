@@ -189,7 +189,7 @@ fun BookCard(
 internal fun bookWord(tile: BookTile): RqLabel? =
     when {
         tile.ask -> if (tile.asked.isBlank()) ASK_LABEL else RqLabel("Asked", Color.White)
-        tile.status == "done" -> RqLabel("Finished", Color.White)
+        tile.status == "done" -> RqLabel("Done", Color.White)
         else -> null
     }
 

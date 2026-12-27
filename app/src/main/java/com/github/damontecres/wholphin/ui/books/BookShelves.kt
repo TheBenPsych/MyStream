@@ -222,12 +222,15 @@ internal fun BookShelvesPage(
             list.scrollToItem(0)
         } else {
             // Back from a book: the remote goes to that book, and back from a series to that series
-            if (ReturnSpot.settle()) return@LaunchedEffect
+            // (a series opens and closes on this same page, where the spot kept from an earlier Back means nothing)
             if (leftSeries != null) {
                 viewModel.leftSeries = null
                 back.focusSoon()
                 return@LaunchedEffect
             }
+            val entered = group != null && viewModel.enteredSeries
+            viewModel.enteredSeries = false
+            if (!entered && ReturnSpot.settle()) return@LaunchedEffect
             // (a word picked at the top keeps the remote until you press Down)
             if (group == null && frame.picks > 0) return@LaunchedEffect
         }
@@ -278,7 +281,7 @@ internal fun BookShelvesPage(
         val size = ShelfSize(tall = tall, across = across, wall = (page - edge * 2 - GAP * (across - 1)) / across, isTv = isTv)
         Column(Modifier.fillMaxSize()) {
             if (isTv) {
-                val start = remember(shelves) { shelves?.firstOrNull()?.firstTop() }
+                val start = remember(shelves) { group?.nextBook()?.let { bookTop(it) } ?: shelves?.firstOrNull()?.firstTop() }
                 OpenBookTop(page, overlap, rememberStoppedOn(lit, REST_MS), start, viewModel.opener::leaf)
             } else if (wide) {
                 Spacer(Modifier.height(overlap))
@@ -468,6 +471,7 @@ private fun LazyListScope.bookShelves(
                                             size = size,
                                             onClick = {
                                                 viewModel.leftSeries = g.name
+                                                viewModel.enteredSeries = true
                                                 viewModel.group.value = g
                                             },
                                             modifier =

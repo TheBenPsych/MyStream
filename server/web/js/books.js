@@ -207,7 +207,7 @@
   };
 
   // What stands beside the page
-  const factsOf = (t) => dots([t.author, t.series ? (t.seriesIndex ? `Book ${bookNo(t)} of ` : "") + t.series : "", t.year,
+  const factsOf = (t) => dots([t.author, t.series ? (t.seriesIndex ? `Book ${bookNo(t)} of ` : "") + t.series : t.year,
     isManga(t) ? "Manga" : t.kind === "audiobook" ? "Audiobook" : t.pages ? t.pages + " pages" : "", t.linked && t.status === "not" ? "to read or listen to" : ""]);
   const whereOf = (t) => {
     const place = dots([t.where, t.left]);
@@ -281,7 +281,7 @@
   // ---------- the cards ----------
   const coverHtml = (t) => (t.kind === "audiobook" && t.cover ? `<span class="bk-sq" style="background-image:url('${esc(coverPic(t))}')"></span>` : "") +
     (t.cover ? `<img class="art" src="${esc(coverPic(t))}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)"><span class="nt">${esc(t.name)}</span></div>`);
-  const wordOn = (t) => (t.notHere ? (t.ask && !t.asked ? '<span class="bkw ask">Ask</span>' : '<span class="bkw">Asked</span>') : t.newCount > 0 ? `<span class="bkw">${t.newCount} new</span>` : t.status === "done" ? '<span class="bkw">Finished</span>' : "");
+  const wordOn = (t) => (t.notHere ? (t.ask && !t.asked ? '<span class="bkw ask">Ask</span>' : '<span class="bkw">Asked</span>') : t.newCount > 0 ? `<span class="bkw">${t.newCount} new</span>` : t.status === "done" ? '<span class="bkw">Done</span>' : "");
   const bookCard = (t) => `<a class="poster bk${t.kind === "audiobook" ? " aud" : ""}${t.notHere ? " away" : ""}" data-bk="${esc(t.id)}" aria-label="${esc(t.name)}" href="${esc(hrefOf(t))}"><div class="im">${coverHtml(t)}${wordOn(t)}${t.kind === "audiobook" ? `<span class="bk-ears">${I("ears")}</span>` : ""}${t.status === "reading" && t.progress > 0.005 ? `<span class="bk-bar"><i style="width:${Math.max(3, t.progress * 100)}%"></i></span>` : ""}</div></a>`;
   const readCard = (t) => {
     const audio = t.kind === "audiobook";
@@ -290,7 +290,7 @@
   };
   const setCard = (g) => {
     const all = g.order && g.order.length ? g.order : g.titles || [];
-    return `<a class="bkset" data-bk="set:${esc(g.name)}" href="#/books?p=series&g=${enc(g.name)}"><span class="cv">${all.slice(0, 5).map((t) => `<span class="im${t.notHere ? " away" : ""}">${coverHtml(t)}${t.status === "done" ? '<span class="bkw">Read</span>' : wordOn(t)}</span>`).join("")}</span><span class="tx"><b>${esc(g.name)}</b><small>${g.started ? `${g.read} of ${all.length} read` : all.length + " books"}</small></span></a>`;
+    return `<a class="bkset" data-bk="set:${esc(g.name)}" href="#/books?p=series&g=${enc(g.name)}"><span class="cv">${all.slice(0, 5).map((t) => `<span class="im${t.notHere ? " away" : ""}">${coverHtml(t)}${wordOn(t)}</span>`).join("")}</span><span class="tx"><b>${esc(g.name)}</b><small>${g.started ? `${g.read} of ${all.length} read` : all.length + " books"}</small></span></a>`;
   };
   const wall = (title, tiles) => (tiles.length ? `<section class="rowx">${title ? `<h3>${esc(title)}</h3>` : ""}<div class="bkwall">${tiles.map(bookCard).join("")}</div></section>` : "");
 
