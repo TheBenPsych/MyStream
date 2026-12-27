@@ -2,23 +2,18 @@ package com.github.damontecres.wholphin.ui.discover
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,7 +47,7 @@ import com.github.damontecres.wholphin.ui.books.BOOK_RATIO
 import com.github.damontecres.wholphin.ui.books.BookCoverImage
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.detail.title.ScoreBox
-import com.github.damontecres.wholphin.ui.detail.title.StripPart
+import com.github.damontecres.wholphin.ui.door.CoverTopWords
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.music.MusicButton
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -61,12 +56,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
-import com.github.damontecres.wholphin.ui.util.OwnPart
-import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.items
-import com.github.damontecres.wholphin.ui.util.itemsIndexed
-import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
-import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -240,7 +230,6 @@ fun MangaShelf(
     val r = r0 ?: BookRequests(emptyList(), emptyList(), emptyList(), true, emptyList())
     var picked by rememberSaveable { mutableStateOf("r0") }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     val waitingIds = r.waiting.map { it.id }.toSet()
     val yours = (if (admin) r.mine + r.others else r.mine).distinctBy { it.id }.filter { it.id !in waitingIds }
     val line: (BookRequest, Boolean) -> AskLine = { b, answer ->
@@ -259,7 +248,6 @@ fun MangaShelf(
     }
     val searchList: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            if (isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any manga")
             val f = found
             when {
                 query.trim().length < 2 -> MangaMuted("Type a manga's name, in English or Japanese.")
@@ -268,11 +256,6 @@ fun MangaShelf(
                 else -> BookWall(BookList("found", "Found", f), f, viewModel::open, viewModel::quickAsk, {}, 0, false, {})
             }
         }
-    }
-    if (isTv && searchOpen) {
-        BackHandler { searchOpen = false }
-        searchList(Modifier.fillMaxSize().padding(top = top))
-        return
     }
     val rows = d?.rows.orEmpty()
     // Your asks and Waiting open over the rows, like a page of their own (Back comes home to the rows)
@@ -296,55 +279,91 @@ fun MangaShelf(
         }
         return
     }
-    // Glowfin new look (Ben approved 2026-11-22): Manga lands straight on a row, like Anime. Rows from Tower
-    // (Trending on AniList, Trending on MyAnimeList, ...), then Genres pills with the picked genre's row under them.
-    // On TV the cover you're on fills the page behind and the top describes it.
-    val focused = remember { mutableStateOf<BookCard?>(null) }
-    val shown = rememberStoppedOn(focused, MANGA_SHOW_DELAY_MS)
-    val firstCard = rows.firstOrNull()?.second?.firstOrNull()
-    val described = { shown.value ?: firstCard }
-    val edge = 16.dp
-    val onFocus: ((BookCard) -> Unit)? = if (isTv) ({ focused.value = it }) else null
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val topHeight =
-            (maxHeight * 0.52f).coerceIn(top + 116.dp, (maxHeight - 250.dp).coerceAtLeast(top + 116.dp))
-        if (isTv) OwnPart { RequestArtUrl(described()?.cover, tall = true) }
-        Column(Modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
-            if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any manga")
-            if (!isTv && query.trim().length >= 2) {
-                searchList(Modifier.fillMaxWidth().weight(1f))
-                return@Column
+    val coverCard: (BookCard) -> RqCoverCard = { c ->
+        RqCoverCard(
+            key = c.key,
+            cover = c.cover,
+            name = c.name,
+            line = c.asked ?: c.line ?: c.author,
+            words =
+                CoverTopWords(
+                    title = c.name,
+                    facts =
+                        listOfNotNull(
+                            "Manga",
+                            c.year?.toString(),
+                            c.score?.let { (if (MAL_WORD in c.author) "MyAnimeList " else "AniList ") + "%.1f".format(it) },
+                            c.scoreAl?.let { "AniList %.1f".format(it) },
+                        ).joinToString(" · "),
+                    tag = if (c.have != null) "On Glowfin" else c.asked ?: "Not on Glowfin yet",
+                    story = c.desc,
+                ),
+            onClick = { viewModel.open(c) },
+            onLongClick = { viewModel.quickAsk(c) },
+            label = askLabel(c.asked, c.have != null, AskKind.READ),
+        )
+    }
+    if (!isTv && query.trim().length >= 2) {
+        Column(Modifier.fillMaxSize().padding(top = top)) {
+            RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any manga")
+            searchList(Modifier.fillMaxWidth().weight(1f))
+        }
+        return
+    }
+    // Manga lands straight on a row, like Music and Books. Rows from Tower (Trending on AniList, Trending on MyAnimeList,
+    // ...), then the genres with the picked one's row under them.
+    val page =
+        buildList<RqCoverRow> {
+            val mine = r.mine.map { line(it, false) }.askCards()
+            if (mine.isNotEmpty()) add(RqCoverRow.Asks(mine))
+            rows.forEachIndexed { i, row -> add(RqCoverRow.Covers("m-$i-${row.first}", row.first, row.second.map(coverCard))) }
+            val genres = d?.genres.orEmpty()
+            if (genres.isNotEmpty()) {
+                add(
+                    RqCoverRow.Pills(
+                        "genres",
+                        "Genres",
+                        genres.map { g ->
+                            RqPill(g, {
+                                genre = g
+                                viewModel.loadGenre(g)
+                            }, on = g == genre)
+                        },
+                    ),
+                )
+            }
+            genre?.let { g ->
+                val items = genreItems
+                add(RqCoverRow.Covers("genre-row", g, items.orEmpty().map(coverCard), note = if (items == null) "Loading…" else null))
             }
             if (isTv) {
-                Box(Modifier.fillMaxWidth().height(topHeight)) {
-                    OwnPart {
-                        described()?.let { c ->
-                            RequestTopText(
-                                title = c.name,
-                                facts = listOfNotNull("Manga", c.year?.toString()).joinToString(" · "),
-                                tags =
-                                    listOf(
-                                        when {
-                                            c.have != null -> RqTag(RqTagKind.HERE, "On Glowfin")
-                                            c.asked != null -> RqTag(RqTagKind.WAITING, c.asked)
-                                            else -> RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet")
-                                        },
-                                    ),
-                                story = c.desc,
-                                hint = if (c.have == null && c.asked == null) ASK_HINT else "OK opens it",
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
-                                scores =
-                                    listOfNotNull(
-                                        c.score?.let {
-                                            StripPart(if (MAL_WORD in c.author) "mal" else "anilist", "%.1f".format(it))
-                                        },
-                                        c.scoreAl?.let { StripPart("anilist", "%.1f".format(it)) },
-                                    ),
-                            )
-                        }
-                    }
-                }
+                add(RqCoverRow.Pills("search", "Looking for one?", listOf(RqPill("Search any manga", RequestsSearch::ask))))
+            } else {
+                add(
+                    RqCoverRow.Pills(
+                        "asks",
+                        "Your manga asks",
+                        listOfNotNull(
+                            RqPill("Asked for", { picked = PICK_YOURS }, count = yours.size),
+                            if (admin) RqPill("Waiting for you", { picked = PICK_WAITING }, count = r.waiting.size) else null,
+                        ),
+                    ),
+                )
             }
+        }
+    RequestCoverRows(
+        rows = page,
+        isTv = isTv,
+        ratio = BOOK_RATIO,
+        top = top,
+        loading =
+            when {
+                d != null -> null
+                problem != null -> "Couldn't load the manga lists."
+                else -> "Loading the manga lists…"
+            },
+        above = {
+            if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any manga")
             (note ?: problem)?.let {
                 Text(
                     it,
@@ -354,89 +373,9 @@ fun MangaShelf(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
-            val defaultSpec = LocalBringIntoViewSpec.current
-            val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
-            CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec) {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                ) {
-                    if (d == null) {
-                        item(key = "m-loading") {
-                            MangaMuted(if (problem != null) "Couldn't load the manga lists." else "Loading the manga lists…")
-                        }
-                    }
-                    itemsIndexed(rows, key = { i, row -> "mrow-$i-${row.first}" }) { _, row ->
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                            CoverRow(
-                                row.first,
-                                row.second,
-                                isTv,
-                                onOpen = viewModel::open,
-                                onAsk = viewModel::quickAsk,
-                                edge = edge,
-                                onFocus = onFocus,
-                                modifier = Modifier.scrollAsOneBlock(),
-                            )
-                        }
-                    }
-                    val genres = d?.genres.orEmpty()
-                    if (genres.isNotEmpty()) {
-                        item(key = "m-genres") {
-                            CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                RequestChipRow("Genres") {
-                                    items(genres, key = { "mg-$it" }) { g ->
-                                        RequestsChip(g, g == genre, {
-                                            genre = g
-                                            viewModel.loadGenre(g)
-                                        })
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    genre?.let { g ->
-                        item(key = "m-genre-row") {
-                            CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                val items = genreItems
-                                if (items == null) {
-                                    MangaMuted("Loading $g…")
-                                } else {
-                                    CoverRow(
-                                        g,
-                                        items,
-                                        isTv,
-                                        onOpen = viewModel::open,
-                                        onAsk = viewModel::quickAsk,
-                                        edge = edge,
-                                        onFocus = onFocus,
-                                        modifier = Modifier.scrollAsOneBlock(),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    item(key = "m-asks") {
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                            RequestChipRow("Your manga asks") {
-                                item(key = "m-yours") { RequestsChip("Asked for", false, { picked = PICK_YOURS }, count = yours.size) }
-                                if (admin) {
-                                    item(key = "m-waiting") {
-                                        RequestsChip("Waiting for you", false, { picked = PICK_WAITING }, count = r.waiting.size)
-                                    }
-                                }
-                                if (isTv) item(key = "m-search") { RequestsChip("Search any manga", false, RequestsSearch::ask) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+        },
+    )
 }
-
-private const val MANGA_SHOW_DELAY_MS = 450L
 
 // ---------- One manga's page ----------
 

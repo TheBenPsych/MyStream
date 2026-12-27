@@ -534,7 +534,7 @@ fun NavDrawer(
     LaunchedEffect(destination) { downloadsOpen = false }
 
     val onClickSearch = {
-        viewModel.navigationManager.navigateTo(Destination.Search())
+        viewModel.navigationManager.navigateTo(destination.search())
     }
     val onClickProfile = {
         if (easy) {
@@ -1070,7 +1070,7 @@ fun NavDrawer(
             profileItems = profileItems,
             minutesWatched = minutes,
             onHome = { nav.goToHome() },
-            onSearch = { fromMenu(Destination.Search()) },
+            onSearch = { fromMenu(destination.search()) },
             onRequests = { fromMenu(Destination.Requests) },
             onPlace = goPlace,
             onItem = { nav.navigateTo(it.destination()) },
@@ -1239,6 +1239,9 @@ internal val APP_PROBLEMS =
         "The app closed by itself",
         "Something else",
     )
+
+/** Search from the side menu: on Requests it looks for things to ask for (its own Search word is gone from the top) */
+private fun Destination.search() = Destination.Search(requests = this is Destination.Requests)
 
 /**
  * Report this page (R2): where the report was sent from, in words, with the title lit on screen.

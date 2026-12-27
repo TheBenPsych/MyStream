@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.main
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -73,6 +75,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
@@ -147,6 +150,8 @@ internal fun LiveGuide(
     // The show the remote is on. Read only in the strip, so moving about redraws just that
     val lit = remember { mutableStateOf<LivePick?>(null) }
     var litRow by remember { mutableIntStateOf(0) }
+    // Up and Down stay at this time (null = now): the start of the show you last went to with Left or Right
+    val litTime = remember { arrayOfNulls<Long>(1) }
     // The line the remote lands on when it hasn't been in the guide yet (later it goes back to the one it left)
     var landing by remember { mutableIntStateOf(0) }
 
@@ -234,7 +239,9 @@ internal fun LiveGuide(
                             starred = schedule.key in favourites,
                             reminded = { program -> reminders.any { it.key == schedule.key && it.startMs == program.startMs } },
                             landing = if (index == landing) firstShow else null,
+                            at = { litTime[0] ?: now },
                             onLit = { program ->
+                                if (!LastRemoteKey.upDownJustNow()) litTime[0] = program.startMs.takeIf { it > now }
                                 litRow = index
                                 lit.value = schedule to program
                             },
@@ -321,6 +328,8 @@ private fun GuideLine(
     starred: Boolean,
     reminded: (ChannelProgram) -> Boolean,
     landing: FocusRequester?,
+    /** The time Up and Down stay at */
+    at: () -> Long,
     onLit: (ChannelProgram) -> Unit,
     onChannel: () -> Unit,
     onShow: (ChannelProgram) -> Unit,
@@ -366,9 +375,23 @@ private fun GuideLine(
                 }
             }
         }
-        Box(Modifier.padding(start = 6.dp).weight(1f).fillMaxHeight()) {
-            val shows = remember(schedule, windowStart, windowEnd) { schedule.between(windowStart, windowEnd) }
-            shows.forEach { program ->
+        val shows = remember(schedule, windowStart, windowEnd) { schedule.between(windowStart, windowEnd) }
+        val places = remember(shows) { shows.map { FocusRequester() } }
+        Box(
+            Modifier
+                .padding(start = 6.dp)
+                .weight(1f)
+                .fillMaxHeight()
+                .focusProperties {
+                    // Under a long show the remote used to drift to later and later shows with every Down
+                    onEnter = {
+                        val time = at()
+                        val there = shows.indexOfLast { it.startMs <= time }.coerceAtLeast(0)
+                        if (LastRemoteKey.upDownJustNow()) places.getOrNull(there)?.tryRequestFocus()
+                    }
+                }.focusGroup(),
+        ) {
+            shows.forEachIndexed { index, program ->
                 val from = maxOf(program.startMs, windowStart)
                 val to = minOf(program.endMs, windowEnd)
                 val on = now >= program.startMs && now < program.endMs
@@ -383,6 +406,7 @@ private fun GuideLine(
                             .offset(x = minutes(from - windowStart) * minute)
                             .width(wide)
                             .fillMaxHeight()
+                            .focusRequester(places[index])
                             .then(if (on && landing != null) Modifier.focusRequester(landing) else Modifier)
                             .onFocusChanged { if (it.isFocused) onLit(program) },
                 ) {
@@ -416,7 +440,7 @@ private fun GuideLine(
 
 /** A part of the guide the remote can be on: white with dark words, no ring and nothing grows */
 @Composable
-private fun LineSurface(
+internal fun LineSurface(
     background: Color,
     words: Color,
     onClick: () -> Unit,

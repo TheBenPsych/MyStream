@@ -22,9 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,11 +37,11 @@ import com.github.damontecres.wholphin.ui.components.GlowRanked
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.door.CoverDoorTop
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
-import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
+import com.github.damontecres.wholphin.ui.door.coverLight
+import com.github.damontecres.wholphin.ui.music.CoverGlowColors
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
 import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
@@ -76,9 +74,23 @@ internal class RqCoverCard(
     val round: Boolean = false,
     /** Ben 2026-12-08: the word at the top left (Asked, Coming, Can't find), none when nothing's happening */
     val label: RqLabel? = null,
+    /** One of your own asks: where it is */
+    val where: AskWhere? = null,
 )
 
-/** One row on the page: covers, or a row of pills (Genres, Bring in a playlist, Your asks) */
+/** One of your own asks, as something the top can describe */
+private fun AskCard.asCover() =
+    RqCoverCard(
+        key = key,
+        cover = cover,
+        name = title,
+        line = null,
+        words = CoverTopWords(title = title, facts = facts, story = story),
+        onClick = onOpen,
+        where = where,
+    )
+
+/** One row on the page: your own asks, covers, or a row of pills (Genres, Bring in a playlist, Your asks) */
 internal sealed class RqCoverRow(
     val key: String,
     val title: String,
@@ -90,6 +102,10 @@ internal sealed class RqCoverRow(
         val ranked: Boolean = false,
         val note: String? = null,
     ) : RqCoverRow(key, title)
+
+    class Asks(
+        val cards: List<AskCard>,
+    ) : RqCoverRow("your-asks", YOUR_ASKS)
 
     class Pills(
         key: String,
@@ -115,7 +131,6 @@ internal fun RequestCoverRows(
     rows: List<RqCoverRow>,
     isTv: Boolean,
     ratio: Float,
-    glowFallback: Color,
     top: Dp,
     modifier: Modifier = Modifier,
     loading: String? = null,
@@ -123,23 +138,25 @@ internal fun RequestCoverRows(
 ) {
     val focused = remember { mutableStateOf<RqCoverCard?>(null) }
     val shown = rememberStoppedOn(focused, COVER_WAIT_MS)
+    val litRow = remember { LitRow() }
     val firstCard =
-        rows
-            .firstNotNullOfOrNull { (it as? RqCoverRow.Covers)?.cards?.firstOrNull() }
+        rows.firstNotNullOfOrNull {
+            (it as? RqCoverRow.Covers)?.cards?.firstOrNull() ?: (it as? RqCoverRow.Asks)?.cards?.firstOrNull()?.asCover()
+        }
     Column(modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
         if (isTv && firstCard != null) {
             OwnPart {
                 val described = shown.value ?: firstCard
-                val glow = rememberCoverGlow(described.cover, glowFallback)
+                // The page takes the colours of the cover, and there is no second copy of it
+                coverLight(described.cover)
                 CoverDoorTop(
                     words = described.words,
-                    glow = glow,
-                    // Full check 4F: no second copy of the cover (Ben 2026-12-14, about Books), so the top is only as tall as
-                    // its words and the rows start higher
+                    glow = CoverGlowColors(BenflixColors.Tray, BenflixColors.Tray),
                     height = top + CALM_TOP_WORDS,
                     overlap = top,
                     edge = 16.dp,
                     storyLines = 2,
+                    side = described.where?.let { { AskNow(it) } },
                 )
             }
         } else if (isTv) {
@@ -152,7 +169,7 @@ internal fun RequestCoverRows(
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
             ) {
                 if (loading != null) {
                     item(key = "rq-loading") {
@@ -167,8 +184,14 @@ internal fun RequestCoverRows(
                 items(rows, key = { "rqrow-${it.key}" }) { row ->
                     CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
                         when (row) {
+                            is RqCoverRow.Asks -> {
+                                DimmedRow(row.key, litRow) {
+                                    AskCardsRow(row.cards, isTv, onFocus = { focused.value = it.asCover() })
+                                }
+                            }
+
                             is RqCoverRow.Covers -> {
-                                CoverRowView(row, isTv, ratio, onFocus = { focused.value = it })
+                                DimmedRow(row.key, litRow) { CoverRowView(row, isTv, ratio, onFocus = { focused.value = it }) }
                             }
 
                             is RqCoverRow.Pills -> {
@@ -201,9 +224,8 @@ private fun CoverRowView(
         ) {
             Text(
                 row.title,
-                fontFamily = GlowfinDisplayFont,
-                fontSize = BenflixType.lead,
-                fontWeight = FontWeight.Bold,
+                fontSize = if (isTv) BenflixType.rowName else BenflixType.lead,
+                fontWeight = FontWeight.Medium,
                 color = BenflixColors.Text,
                 maxLines = 1,
             )
@@ -222,9 +244,9 @@ private fun CoverRowView(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
                 itemsIndexed(row.cards, key = { i, c -> "${row.key}-$i-${c.key}" }) { i, c ->
                     if (row.ranked && i < 10) {
-                        GlowRanked(rank = i + 1, posterHeight = width / ratio) { RqCover(c, width, ratio, onFocus) }
+                        GlowRanked(rank = i + 1, posterHeight = width / ratio) { RqCover(c, width, ratio, !isTv, onFocus) }
                     } else {
-                        RqCover(c, width, ratio, onFocus)
+                        RqCover(c, width, ratio, !isTv, onFocus)
                     }
                 }
             }
@@ -237,6 +259,8 @@ private fun RqCover(
     c: RqCoverCard,
     width: Dp,
     ratio: Float,
+    /** Phones: the name under it (on a TV the top says it) */
+    named: Boolean,
     onFocus: (RqCoverCard) -> Unit,
 ) {
     val shape = if (c.round) CircleShape else BenflixShapes.Card
@@ -284,6 +308,7 @@ private fun RqCover(
             }
             c.label?.let { RqCoverLabel(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
         }
+        if (!named) return@Column
         Text(
             c.name,
             color = BenflixColors.Text,

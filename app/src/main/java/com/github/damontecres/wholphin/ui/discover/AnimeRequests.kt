@@ -73,8 +73,11 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
+import com.github.damontecres.wholphin.ui.theme.coverBorder
+import com.github.damontecres.wholphin.ui.theme.coverLift
+import com.github.damontecres.wholphin.ui.theme.coverScale
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
-import com.github.damontecres.wholphin.ui.util.OwnPart
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
@@ -597,6 +600,7 @@ internal fun AnimeShelf(
     onMenu: (DiscoverItem) -> Unit,
     modifier: Modifier = Modifier,
     top: Dp = 0.dp,
+    yourAsks: List<AskCard> = emptyList(),
     viewModel: AnimeRequestsViewModel = hiltViewModel(),
 ) {
     val nowSeason = remember { AnimeSeasonPick.now() }
@@ -680,13 +684,15 @@ internal fun AnimeShelf(
     }
 
     // The anime the top describes: follows focus once you've stopped on a cover for a moment
-    val focused = remember { mutableStateOf<AnimeCard?>(null) }
+    val focused = remember { mutableStateOf<OnAnime?>(null) }
+    val litRow = remember { LitRow() }
     val shown = rememberStoppedOn(focused, SHOW_DELAY_MS)
     val firstCard =
         (firstRows + seasonRows).firstNotNullOfOrNull { spec ->
             lists[spec.ask.key]?.items?.firstOrNull { spec.keep?.invoke(it) != false && !owned.has(it) }
         }
-    val described = { shown.value ?: firstCard }
+    val first = yourAsks.firstOrNull()?.let { OnAnime(ask = it) } ?: firstCard?.let { OnAnime(it) }
+    val described = { shown.value ?: first }
     // The rows further down leave out what the two Top 10s already show
     val topIds =
         remember(lists, owned) {
@@ -703,65 +709,56 @@ internal fun AnimeShelf(
                 }.flatMap { listOfNotNull(it.id, it.malId?.let { m -> -m }) }
                 .toSet()
         }
-    val onFocus: (AnimeCard) -> Unit = { focused.value = it }
+    val onFocus: (AnimeCard) -> Unit = { focused.value = OnAnime(it) }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val topHeight =
-            (maxHeight * ANIME_TOP_SHARE).coerceIn(
-                top + ANIME_TOP_MIN,
-                (maxHeight - ANIME_ROW_ROOM).coerceAtLeast(top + ANIME_TOP_MIN),
-            )
-        if (isTv) {
-            OwnPart {
-                val card = described()
-                RequestArtUrl(card?.let { it.banner ?: it.cover }, tall = card?.let { it.banner == null } == true)
-            }
-        }
+        val page = maxWidth
         Column(Modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
             if (isTv) {
-                Box(Modifier.fillMaxWidth().height(topHeight)) {
-                    OwnPart {
-                        described()?.let { card ->
-                            RequestTopText(
-                                title = card.title,
-                                facts =
-                                    listOfNotNull(
-                                        if (card.isMovie) "Anime movie" else "Anime",
-                                        card.year?.toString(),
-                                        card.episodes?.takeIf { it > 0 && !card.isMovie }?.let { "$it episodes" },
-                                        card.age,
-                                        dubWord(card, dubs),
-                                    ).joinToString(" · "),
-                                tags =
-                                    listOfNotNull(
-                                        if (
-                                            com.github.damontecres.wholphin.ui.detail.discover
-                                                .isAdultAge(card.age)
-                                        ) {
-                                            RqTag(RqTagKind.PROBLEM, "Adult")
-                                        } else {
-                                            null
-                                        },
-                                        card.waitLabel()?.let { RqTag(RqTagKind.OUT_LATER, it.words) }
-                                            ?: RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet"),
-                                        card.airingLine?.let { RqTag(RqTagKind.ON_WAY, "Airing now · $it") },
-                                    ),
-                                story = card.story,
-                                hint = ASK_HINT,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = top + 2.dp),
-                                // Calm R6: a MyAnimeList score shows as the MAL mark and its number.
-                                // Ben 2026-12-05: MyAnimeList first, then AniList (both when known)
-                                scores =
-                                    if (card.id < 0) {
-                                        listOfNotNull(card.scoreText?.let { StripPart("mal", it) })
+                RequestTop(page = page, top = top, picture = { described()?.picture }) { place ->
+                    val on = described()
+                    val card = on?.card
+                    if (on?.ask != null) {
+                        AskTopWords(on.ask, place)
+                    } else if (card != null) {
+                        RequestTopText(
+                            title = card.title,
+                            facts =
+                                listOfNotNull(
+                                    if (card.isMovie) "Anime movie" else "Anime",
+                                    card.year?.toString(),
+                                    card.episodes?.takeIf { it > 0 && !card.isMovie }?.let { "$it episodes" },
+                                    card.age,
+                                    dubWord(card, dubs),
+                                ).joinToString(" · "),
+                            tags =
+                                listOfNotNull(
+                                    if (
+                                        com.github.damontecres.wholphin.ui.detail.discover
+                                            .isAdultAge(card.age)
+                                    ) {
+                                        RqTag(RqTagKind.PROBLEM, "Adult")
                                     } else {
-                                        listOfNotNull(
-                                            card.malScore?.let { StripPart("mal", MalFacts.text(it)) },
-                                            card.scoreText?.let { StripPart("anilist", it) },
-                                        )
+                                        null
                                     },
-                            )
-                        }
+                                    card.waitLabel()?.let { RqTag(RqTagKind.OUT_LATER, it.words) }
+                                        ?: RqTag(RqTagKind.NOT_YET, "Not on Glowfin yet"),
+                                    card.airingLine?.let { RqTag(RqTagKind.ON_WAY, "Airing now · $it") },
+                                ),
+                            story = card.story,
+                            modifier = place,
+                            // Calm R6: a MyAnimeList score shows as the MAL mark and its number.
+                            // Ben 2026-12-05: MyAnimeList first, then AniList (both when known)
+                            scores =
+                                if (card.id < 0) {
+                                    listOfNotNull(card.scoreText?.let { StripPart("mal", it) })
+                                } else {
+                                    listOfNotNull(
+                                        card.malScore?.let { StripPart("mal", MalFacts.text(it)) },
+                                        card.scoreText?.let { StripPart("anilist", it) },
+                                    )
+                                },
+                        )
                     }
                 }
             }
@@ -771,12 +768,12 @@ internal fun AnimeShelf(
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
                     contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
                 ) {
                     fun rows(list: List<AnimeRowSpec>) {
                         items(list, key = { "anrow-${it.key}" }) { spec ->
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                AnimeRow(spec, isTv, viewModel, onMenu, onFocus)
+                                DimmedRow(spec.key, litRow) { AnimeRow(spec, isTv, viewModel, onMenu, onFocus) }
                             }
                         }
                     }
@@ -784,11 +781,20 @@ internal fun AnimeShelf(
                         val mal = c.malId
                         c.id !in topIds && (mal == null || -mal !in topIds)
                     }
+                    if (yourAsks.isNotEmpty()) {
+                        item(key = "anrow-asks") {
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
+                                DimmedRow(YOUR_ASKS, litRow) {
+                                    AskCardsRow(yourAsks, isTv, onFocus = { if (isTv) focused.value = OnAnime(ask = it) })
+                                }
+                            }
+                        }
+                    }
                     rows(firstRows)
                     rows(seasonRows.map { it.copyKeep(skipTop) })
                     item(key = "anrow-week") {
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                            AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus, onMenu)
+                            DimmedRow("week", litRow) { AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus, onMenu) }
                         }
                     }
                     // Trending on AniList and on MyAnimeList leave out the Top 10 (crash fix 2026-12-07: rows by key, no fixed places)
@@ -851,7 +857,7 @@ private fun AnimeRow(
     val shown = remember(all, owned) { all?.filterNot { owned.has(it) } }
     val here = (all?.size ?: 0) - (shown?.size ?: 0)
     val line = listOfNotNull(spec.note, if (here > 0) "$here already on Glowfin" else null).joinToString(" · ")
-    val width = if (isTv) 120.dp else 104.dp
+    val width = 104.dp
     Column(Modifier.fillMaxWidth().scrollAsOneBlock()) {
         AnimeRowName(spec.title, line)
         when {
@@ -978,7 +984,7 @@ private fun AnimeWeekRow(
             }
         return "$day ${at.format(TIME).lowercase()} · Ep ${a.episode}"
     }
-    val width = if (isTv) 120.dp else 104.dp
+    val width = 104.dp
     Column(Modifier.fillMaxWidth().scrollAsOneBlock()) {
         AnimeRowName("This week in anime", "New episodes, for shows you don't have yet")
         when {
@@ -1037,10 +1043,19 @@ private fun AnimeWeekRow(
     }
 }
 
-/** The TV top area's share of the screen, like Movies and Shows */
-private const val ANIME_TOP_SHARE = 0.52f
-private val ANIME_TOP_MIN = 116.dp
-private val ANIME_ROW_ROOM = 236.dp
+/** What the top describes: an anime you could ask for, or one of your own asks */
+private class OnAnime(
+    val card: AnimeCard? = null,
+    val ask: AskCard? = null,
+) {
+    val picture: RequestPicture get() =
+        if (ask != null) {
+            RequestPicture(ask.wide ?: ask.cover, cover = ask.wide == null)
+        } else {
+            RequestPicture(card?.banner ?: card?.cover, cover = card?.banner == null)
+        }
+}
+
 private const val SHOW_DELAY_MS = 450L
 
 /** "Sub" or "Sub+Dub" (English dub), once the dub list is in */
@@ -1079,11 +1094,9 @@ private fun AnimeCardPoster(
                     focusedContainerColor = BenflixColors.Raised,
                     pressedContainerColor = BenflixColors.Raised,
                 ),
-            border =
-                com.github.damontecres.wholphin.ui.door
-                    .doorFocusBorder(shape),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-            modifier = Modifier.size(width, width * 1.5f),
+            border = coverBorder(shape),
+            scale = coverScale(),
+            modifier = Modifier.coverLift(shape).size(width, width * 1.5f),
         ) {
             Box(Modifier.fillMaxSize()) {
                 if (card.cover != null) {
@@ -1143,6 +1156,20 @@ private fun AnimeCardPoster(
                     )
                 }
             }
+        }
+        if (rememberIsTv()) {
+            // (no names under covers on a TV, the top says it; only when a new episode is on)
+            caption?.let {
+                Text(
+                    it,
+                    color = BenflixColors.Muted,
+                    fontSize = BenflixType.tag,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 9.dp),
+                )
+            }
+            return@Column
         }
         Column(
             modifier =
