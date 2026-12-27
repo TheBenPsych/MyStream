@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
@@ -49,7 +48,7 @@ sealed interface TowerAsk {
         override val title get() = "Restart ${app.nice}?"
         override val body get() =
             if (app.name.contains("jellyfin", ignoreCase = true)) {
-                "Anyone watching gets stopped for about a minute. (Tools > Restart Jellyfin can warn everyone first.)"
+                "Anyone watching gets stopped for about a minute. (Tower > Restart can warn everyone first.)"
             } else {
                 "It stops for about a minute and then starts again. Anything it was in the middle of carries on after."
             }
@@ -291,50 +290,6 @@ internal fun appLight(app: TowerApp): Light =
 
 /** Apps that need a look (shown on "Needs you"). Apps stopped on purpose aren't on it. */
 internal fun brokenApps(status: TowerStatus?): List<TowerApp> = status?.apps.orEmpty().filter { it.problem && it.status != "Never started" }
-
-/** Overview: "Tower has been on for 3 days" and whether the apps are fine */
-internal fun LazyListScope.towerOverviewItems(
-    status: TowerStatus?,
-    problem: String?,
-    onOpen: () -> Unit,
-) {
-    item { SectionTitle("Tower") }
-    item {
-        when {
-            status != null -> {
-                val broken = brokenApps(status)
-                ServerActionRow(
-                    headline = status.upSeconds?.let { "On for ${upText(it)}" } ?: "Tower is on",
-                    supporting =
-                        listOfNotNull(
-                            status.cpu?.let { "Processor $it% busy" },
-                            status.apps?.let {
-                                val running = it.count { a -> a.running }
-                                when {
-                                    broken.isNotEmpty() -> "${broken.size} app(s) need a look"
-                                    running == it.size -> "all ${it.size} apps running"
-                                    else -> "$running of ${it.size} apps running"
-                                }
-                            },
-                            status.downloads.size
-                                .takeIf { it > 0 }
-                                ?.let { "$it downloading" },
-                        ).joinToString(" · "),
-                    leading = { Dot(if (broken.isEmpty()) Light.GOOD else Light.BAD) },
-                    onClick = onOpen,
-                )
-            }
-
-            problem != null -> {
-                ServerActionRow(headline = "Tower tools aren't set up yet", supporting = problem, leading = { Dot(Light.UNKNOWN) })
-            }
-
-            else -> {
-                LoadingBox("Asking Tower…")
-            }
-        }
-    }
-}
 
 /** Right now: how hard Tower is working */
 internal fun LazyListScope.towerBusyItems(status: TowerStatus?) {

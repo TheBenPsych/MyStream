@@ -37,44 +37,12 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.util.Surface
 
-/**
- * Redesign 2 (Server and Settings, approved sv2-glance + ss-p-tools): the Server page's tools, grouped by job.
- * Since the 2026-11-28 redesign each group is one row of tool tiles on Tools (see ServerTool).
- */
-enum class ServerToolGroup(
-    val title: String,
-    val line: String,
-    val icon: BenflixIcon,
-) {
-    LIBRARY("Library", "Scan for new stuff, the library checkup and posters", BenflixIcon.FILM),
-    DOWNLOADS("Downloads", "What's downloading, and stuck ones", BenflixIcon.DOWNLOAD),
-    PEOPLE("People", "Messages, Glowfin versions and Kids ratings", BenflixIcon.PERSON),
-    FIXES("Playback fixes", "Tidy track names, converting and playback speed", BenflixIcon.PLAY),
-    TOWER("Tower", "Setup command, apps, drive health, restart, chores, Jellyfin add-ons", BenflixIcon.SERVER),
-}
-
-/**
- * Opens the Server page on one of its pages ([ServerLine.key]): set just before going there, read once by it.
- * Settings' "Find a setting" uses it to land right on a Server tool.
- */
-object ServerPageJump {
-    @Volatile
-    var key: String? = null
-
-    fun take(): String? {
-        val out = key
-        key = null
-        return out
-    }
-}
-
-/** One line on the "Needs you" card, with its buttons right there (Yes/No, Find another, Go) */
+/** One thing that needs you on Today, with its buttons right there */
 internal data class NeedLine(
     val key: String,
     val text: String,
     val light: Light,
     val supporting: String? = null,
-    val poster: String? = null,
     val actions: List<Pair<String, () -> Unit>> = emptyList(),
 )
 
@@ -154,6 +122,27 @@ internal fun ServerSetupCard(need: TowerSetupNeed) {
             onCancel = { where = false },
             onConfirm = { where = false },
         )
+    }
+}
+
+/** What an older page is for, how fresh it is, and Refresh */
+@Composable
+internal fun ServerTabLine(
+    text: String,
+    status: String?,
+    onRefresh: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = listOfNotNull(text, status).joinToString(" · "),
+            fontSize = BenflixType.small,
+            color = BenflixColors.Muted,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = SPOT_PAD),
+        )
+        Spacer(Modifier.width(12.dp))
+        SmallButton("Refresh", onClick = onRefresh)
     }
 }
 

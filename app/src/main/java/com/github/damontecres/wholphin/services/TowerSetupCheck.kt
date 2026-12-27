@@ -143,7 +143,7 @@ class TowerSetupCheck
                         ),
                     18 to
                         listOf(
-                            "Server > Health: Tower's black box, crash check, freeze timer and changes diary",
+                            "Server > Tower > What happened lately: Tower's black box, crash check, freeze timer and changes diary",
                         ),
                     19 to
                         listOf(
@@ -169,7 +169,7 @@ class TowerSetupCheck
                         ),
                     24 to
                         listOf(
-                            "Small problems on Tower are noted, and the repeating ones show on Server > Health",
+                            "Small problems on Tower are noted, and the repeating ones show on Server > Something's wrong > Tower is slow or off",
                         ),
                 )
 

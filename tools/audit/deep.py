@@ -771,6 +771,60 @@ def requests():
         d.check_crash(f"Requests, {name}, inside")
 
 
+def server_words():
+    """Server's own four words, a page behind each, and Back landing where it came from"""
+    j.step("sv-today")
+    if MODE == "tv":
+        d.key("DPAD_DOWN", 2, wait=0.6)
+        j.step("sv-today-down")
+    if d.press(r"^Something(.s| else is) wrong$", timeout=6):
+        time.sleep(3)
+        j.step("sv-wrong")
+        if d.press(r"^A video won.t play$", timeout=6):
+            time.sleep(6)
+            j.step("sv-wrong-found")
+            d.key("BACK", wait=2)
+            j.step("sv-wrong-back")
+        d.key("BACK", wait=2)
+        j.step("sv-today-back")
+    # A line on each word's page, the picture of what opens, and Back
+    for word, line in (("People", r"^Glowfin versions$"), ("Library", r"^Coming in$"), ("Tower", r"^What Tower does by itself$")):
+        if MODE == "tv":
+            d.key("DPAD_UP", 25, wait=0.12)
+        found = d.find_all(d.dump(), rf"^{word}$")
+        if not found:
+            note(f"Server: no word {word} along the top")
+            continue
+        d.tap(min(found, key=lambda x: d.center(x)[1]))
+        time.sleep(6)
+        j.step(f"sv-{word.lower()}")
+        if MODE == "tv":
+            d.key("DPAD_DOWN", wait=1)
+            j.step(f"sv-{word.lower()}-first")
+            d.key("DPAD_DOWN", 4, wait=0.6)
+            j.step(f"sv-{word.lower()}-down")
+        if word == "People" and d.press(rf"^(Open )?{re.escape(d.USER)}$", timeout=5):
+            time.sleep(3)
+            j.step("sv-person")
+            if d.press(rf"^What {re.escape(d.USER)} can do$", timeout=5):
+                time.sleep(2)
+                j.step("sv-person-can")
+                d.key("BACK", wait=2)
+            j.step("sv-person-back")
+            d.key("BACK", wait=2)
+        if d.press(line, timeout=5):
+            time.sleep(4)
+            j.step(f"sv-{word.lower()}-opened")
+            d.key("BACK", wait=2)
+            j.step(f"sv-{word.lower()}-back")
+        d.check_crash(f"Server, {word}")
+        alive(f"Server, {word}")
+    if d.press(r"^Restart$", timeout=5):
+        time.sleep(2)
+        j.step("sv-restart")
+        d.key("BACK", wait=2)
+
+
 def settings():
     """The pages behind your picture (own run, only = settings): every word along the top, a few lines down each"""
     if not ONLY:
@@ -781,7 +835,8 @@ def settings():
             j.problem("could not find the profile picture", "side menu")
             return
         j.step("me-first")
-        for word in ("Settings", "Server", "Help", "Update"):
+        # (Server comes last: it has its own four words along the top)
+        for word in ("Settings", "Help", "Update", "Server"):
             # Back up to the top first; Help is also a group at the left of Settings, so the highest one is the word
             d.key("DPAD_UP", 45, wait=0.15)
             found = d.find_all(d.dump(), rf"^{word}$")
@@ -791,6 +846,9 @@ def settings():
             n = min(found, key=lambda x: d.center(x)[1])
             d.tap(n)
             time.sleep(8)
+            if word == "Server":
+                server_words()
+                continue
             j.step(f"me-{word.lower()}")
             d.key("DPAD_DOWN", 3, wait=0.6)
             j.step(f"me-{word.lower()}-down-3")
@@ -798,7 +856,7 @@ def settings():
             j.step(f"me-{word.lower()}-choices")
             d.key("DPAD_LEFT", wait=0.8)
             j.step(f"me-{word.lower()}-row-again")
-            if word in ("Settings", "Server"):
+            if word == "Settings":
                 d.key("DPAD_LEFT", wait=1)
                 d.key("DPAD_DOWN", 3, wait=0.8)
                 j.step(f"me-{word.lower()}-group")
@@ -827,6 +885,9 @@ def settings():
                 note(f"no {word} on the page")
                 continue
             time.sleep(6)
+            if word == "Server":
+                server_words()
+                continue
             j.step(f"me-{word.split()[0].lower()}")
             d.sh("input swipe 500 1700 500 700 400")
             time.sleep(1.5)

@@ -82,7 +82,7 @@ boot_check() {
       touch "$TMPD/crashed"
       note "the last stop wasn't clean (board's crash record: $bert)"
       if [ "$(setting crashnote on)" = on ]; then
-        tell alert "Tower restarted after a crash" "Tower stopped without shutting down and has started again. Glowfin's Server page > Health shows the last minute before it."
+        tell alert "Tower restarted after a crash" "Tower stopped without shutting down and has started again. Glowfin's Server page > Tower > What happened lately shows the last minute before it."
       fi
     fi
   fi

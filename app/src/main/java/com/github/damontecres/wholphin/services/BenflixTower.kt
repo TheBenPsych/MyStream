@@ -165,6 +165,16 @@ data class TowerStatus(
     /** Server > Health's answer: ok, warn or bad (null when Tower doesn't have Health yet) */
     val healthLevel: String? = null,
     val healthHeadline: String? = null,
+    /** The nightly safety copy or the away check found a problem */
+    val notes: List<TowerNote> = emptyList(),
+)
+
+/** One of Tower's own lines for Today, and the page that explains it */
+data class TowerNote(
+    val bad: Boolean,
+    val title: String,
+    val line: String,
+    val go: String,
 )
 
 /** The track tidy tool's state */
@@ -291,6 +301,10 @@ class BenflixTower
                         .map { driveOf(it) },
                 healthLevel = j.optJSONObject("health")?.optString("level")?.takeIf { it.isNotBlank() },
                 healthHeadline = j.optJSONObject("health")?.optString("headline")?.takeIf { it.isNotBlank() },
+                notes =
+                    j.optJSONArray("notes")?.objects().orEmpty().map {
+                        TowerNote(it.optString("light") == "bad", it.optString("t"), it.optString("s"), it.optString("go"))
+                    },
             )
         }
 
@@ -309,15 +323,6 @@ class BenflixTower
         /** Harbor on the TV (part 6): Tower's problem lines, tiles, requests and Coming in, from Harbor */
         suspend fun harborGlance(fresh: Boolean = false): HarborGlance =
             atHome { harborGlanceOf(helper.getJson("/api/admin/harbor/glance" + if (fresh) "?fresh=1" else "")) }
-
-        /** Approve ([yes]) or turn down a request in Harbor; answers Harbor's view afterwards */
-        suspend fun harborAnswer(
-            id: Int,
-            yes: Boolean,
-        ): HarborGlance =
-            atHome {
-                harborGlanceOf(helper.postJson("/api/admin/harbor/answer", JSONObject().put("id", id).put("yes", yes)))
-            }
 
         /** Each of these returns the helper's message in plain words, like "Sonarr restarted." */
         suspend fun restartApp(name: String): String = message(helper.postJson("/api/admin/apps/$name/restart"))
