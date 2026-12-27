@@ -110,7 +110,7 @@ fun Destination.lightsMenu(): Boolean =
         this is Destination.Home ||
         this is Destination.Search ||
         this is Destination.Requests ||
-        this is Destination.Me
+        isMePage()
 
 /**
  * Ben 2026-12-18 ("why when looking at an anime show does it move the left menu from Anime to Shows?"): a page
@@ -122,8 +122,9 @@ fun litMenuFor(
     destination: Destination,
     stack: List<Destination>,
 ): Destination {
+    if (destination.isMePage()) return Destination.Me
     if (destination.lightsMenu()) return destination
-    return stack.dropLast(1).lastOrNull { it.lightsMenu() } ?: destination
+    return stack.dropLast(1).lastOrNull { it.lightsMenu() }?.let { if (it.isMePage()) Destination.Me else it } ?: destination
 }
 
 /**

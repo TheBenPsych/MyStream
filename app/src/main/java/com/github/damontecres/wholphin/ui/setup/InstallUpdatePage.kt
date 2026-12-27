@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -37,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,14 +74,20 @@ import com.github.damontecres.wholphin.services.isUpdateFor
 import com.github.damontecres.wholphin.ui.OneTimeLaunchedEffect
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.components.BasicDialog
+import com.github.damontecres.wholphin.ui.components.BoardAct
+import com.github.damontecres.wholphin.ui.components.BoardFoot
+import com.github.damontecres.wholphin.ui.components.BoardRow
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
+import com.github.damontecres.wholphin.ui.components.ListBoard
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.LoadingSpinner
+import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.dimAndBlur
 import com.github.damontecres.wholphin.ui.formatBytes
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.preferences.GlowfinTextButton
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
@@ -536,6 +544,7 @@ fun InstallUpdatePage(
                         viewModel.navigationManager.goBack()
                     },
                     onPutBack = { viewModel.putBack(release) },
+                    onLookAgain = { viewModel.init() },
                     modifier = modifier.dimAndBlur(state.downloading),
                 )
             } else {
@@ -583,6 +592,7 @@ fun InstallUpdatePageContent(
     alreadyDownloaded: Boolean = false,
     installNote: String? = null,
     onPutBack: () -> Unit = {},
+    onLookAgain: () -> Unit = {},
 ) {
     // Only offer the download when it's really newer than what's installed
     val newer = release.version.isUpdateFor(currentVersion)
@@ -611,74 +621,181 @@ fun InstallUpdatePageContent(
         }
         return
     }
-    // Glowfin (S1): Updates first: the version and buttons on top, What's new (the plain-English list) under them
-    Column(
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        modifier = modifier.padding(top = 18.dp, end = 8.dp, bottom = 16.dp),
-    ) {
-        UpdateActions(
-            currentVersion = currentVersion,
-            release = release,
-            newer = newer,
-            alreadyDownloaded = alreadyDownloaded,
-            installNote = installNote,
-            onInstallRelease = onInstallRelease,
-            onCancel = onCancel,
-            onPutBack = onPutBack,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        val scrollAmount = 100f
-        val columnState = rememberLazyListState()
-        val scope = rememberCoroutineScope()
+    UpdateBoard(currentVersion, release, newer, alreadyDownloaded, installNote, onInstallRelease, onPutBack, onLookAgain, modifier)
+}
 
-        fun scroll(reverse: Boolean = false) {
-            scope.launch(ExceptionHandler()) {
-                columnState.scrollBy(if (reverse) -scrollAmount else scrollAmount)
-            }
+/** Glowfin (U2): on the newest version (not already a put-back one), the version before it can be put back */
+private fun canPutBack(
+    release: Release,
+    currentVersion: Version,
+): Boolean =
+    !release.version.isUpdateFor(currentVersion) &&
+        release.putBackUrl != null &&
+        release.putBackOf != null &&
+        release.version == currentVersion &&
+        com.github.damontecres.wholphin.BuildConfig.VERSION_CODE % 2 == 0
+
+private const val CLOSES_WORDS =
+    "Glowfin will close for a few minutes while it updates. That's normal, it will be ready again soon."
+private const val PUT_BACK_WORDS =
+    "Something wrong since this update? Put back installs the version before it. The next new version still arrives as usual."
+
+/**
+ * Light Trails (Ben approved 2026-12-23), TV: Update is one short list: install it (or look again), read what's new,
+ * and put the version before back. What the lit line does is at the bottom.
+ */
+@Composable
+private fun UpdateBoard(
+    currentVersion: Version,
+    release: Release,
+    newer: Boolean,
+    alreadyDownloaded: Boolean,
+    installNote: String?,
+    onInstallRelease: () -> Unit,
+    onPutBack: () -> Unit,
+    onLookAgain: () -> Unit,
+    modifier: Modifier,
+) {
+    var reading by rememberSaveable { mutableStateOf(false) }
+    var hasRead by remember { mutableStateOf(false) }
+    val foot = remember { BoardFoot() }
+    val first = remember { FocusRequester() }
+    val notes = remember { FocusRequester() }
+    val page = remember { FocusRequester() }
+    LaunchedEffect(reading) {
+        when {
+            reading -> page.requestFocusWhenReady()
+            hasRead -> notes.requestFocusWhenReady()
+            else -> first.requestFocusWhenReady()
         }
-        val columnInteractionSource = remember { MutableInteractionSource() }
-        val columnFocused by columnInteractionSource.collectIsFocusedAsState()
-        val shape = BenflixShapes.Panel
-        LazyColumn(
-            state = columnState,
-            contentPadding = PaddingValues(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier =
-                Modifier
-                    .focusable(interactionSource = columnInteractionSource)
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .background(Glowfin.Deep, shape)
-                    .border(if (columnFocused) 2.dp else 1.dp, if (columnFocused) Glowfin.Aqua else Glowfin.Line, shape)
-                    .onKeyEvent {
-                        if (it.type == KeyEventType.KeyUp) {
-                            return@onKeyEvent false
-                        }
-                        if (it.key == Key.DirectionDown) {
-                            scroll(false)
-                            return@onKeyEvent true
-                        }
-                        if (it.key == Key.DirectionUp) {
-                            if (columnState.canScrollBackward) {
-                                scroll(true)
-                                return@onKeyEvent true
-                            }
-                        }
-                        return@onKeyEvent false
-                    },
-        ) {
-            item {
-                Text(
-                    text = "What's new",
-                    color = Glowfin.Text,
-                    fontFamily = GlowfinDisplayFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = BenflixType.rowName,
+    }
+    if (reading) {
+        BackHandler { reading = false }
+        NotesPage(release, currentVersion, modifier.padding(horizontal = BenflixSpace.tvEdge).focusRequester(page))
+        return
+    }
+    val handOver by com.github.damontecres.wholphin.services.SpeedUpInstall.handOver
+        .collectAsState()
+    ListBoard(foot = foot, modifier = modifier, picture = SectionArt.UPDATE) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            val part = handOver
+            if (newer) {
+                val install = {
+                    com.github.damontecres.wholphin.services.UpdateAfterShow.pending = false
+                    onInstallRelease()
+                }
+                BoardRow(
+                    title = if (part != null) "Getting the update ready" else "Install version ${release.version}",
+                    // How far Glowfin is with handing the update to Android
+                    value = if (part != null) "${(part.coerceIn(0f, 1f) * 100).toInt()}%" else "You have $currentVersion",
+                    explain = installNote ?: CLOSES_WORDS,
+                    onClick = install,
+                    acts =
+                        listOf(
+                            BoardAct(if (alreadyDownloaded) stringResource(R.string.install_now) else "Install now", onClick = install),
+                        ),
+                    modifier = Modifier.focusRequester(first),
+                )
+            } else {
+                // Bug batch 2 (P1): on a put-back copy, say why the version just left isn't offered again
+                BoardRow(
+                    title = "You're up to date",
+                    value = "Version $currentVersion",
+                    explain =
+                        if (isPutBackCopy() && release.version.isGreaterThan(currentVersion)) {
+                            "You put this version back. Version ${release.version} is the one you left, so it isn't offered again."
+                        } else {
+                            "A new version shows here and in the menu by itself."
+                        },
+                    onClick = onLookAgain,
+                    acts = listOf(BoardAct("Look again", onClick = onLookAgain)),
+                    modifier = Modifier.focusRequester(first),
                 )
             }
-            item {
-                ReleaseNotes(release, installed = currentVersion)
+            val read = {
+                hasRead = true
+                reading = true
             }
+            BoardRow(
+                title = "What's new",
+                value = "Version ${release.version}",
+                explain = "Everything that changed, in plain words.",
+                onClick = read,
+                acts = listOf(BoardAct("Read", onClick = read)),
+                modifier = Modifier.focusRequester(notes),
+            )
+            // (OK goes down to its button first, so it never starts by accident)
+            if (canPutBack(release, currentVersion)) {
+                BoardRow(
+                    title = "Put back ${release.putBackOf}",
+                    value = null,
+                    explain = PUT_BACK_WORDS,
+                    onClick = onPutBack,
+                    acts = listOf(BoardAct("Put back", onClick = onPutBack)),
+                    choose = true,
+                )
+            }
+        }
+    }
+}
+
+/** TV: What's new over the whole page, Up and Down scroll it */
+@Composable
+private fun NotesPage(
+    release: Release,
+    currentVersion: Version,
+    modifier: Modifier,
+) {
+    val scrollAmount = 100f
+    val columnState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    fun scroll(reverse: Boolean = false) {
+        scope.launch(ExceptionHandler()) {
+            columnState.scrollBy(if (reverse) -scrollAmount else scrollAmount)
+        }
+    }
+    val columnInteractionSource = remember { MutableInteractionSource() }
+    val columnFocused by columnInteractionSource.collectIsFocusedAsState()
+    val shape = BenflixShapes.Panel
+    LazyColumn(
+        state = columnState,
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+            modifier
+                .focusable(interactionSource = columnInteractionSource)
+                .fillMaxSize()
+                .background(Glowfin.Deep, shape)
+                .border(if (columnFocused) 2.dp else 1.dp, if (columnFocused) Glowfin.Aqua else Glowfin.Line, shape)
+                .onKeyEvent {
+                    if (it.type == KeyEventType.KeyUp) {
+                        return@onKeyEvent false
+                    }
+                    if (it.key == Key.DirectionDown) {
+                        scroll(false)
+                        return@onKeyEvent true
+                    }
+                    if (it.key == Key.DirectionUp) {
+                        if (columnState.canScrollBackward) {
+                            scroll(true)
+                            return@onKeyEvent true
+                        }
+                    }
+                    return@onKeyEvent false
+                },
+    ) {
+        item {
+            Text(
+                text = "What's new",
+                color = Glowfin.Text,
+                fontFamily = GlowfinDisplayFont,
+                fontWeight = FontWeight.Medium,
+                fontSize = BenflixType.rowName,
+            )
+        }
+        item {
+            ReleaseNotes(release, installed = currentVersion)
         }
     }
 }
@@ -725,13 +842,7 @@ private fun UpdateActions(
     installNote: String? = null,
     onPutBack: () -> Unit = {},
 ) {
-    // Glowfin (U2): on the newest version (not already a put-back one), the version before it can be put back
-    val canPutBack =
-        !newer &&
-            release.putBackUrl != null &&
-            release.putBackOf != null &&
-            release.version == currentVersion &&
-            com.github.damontecres.wholphin.BuildConfig.VERSION_CODE % 2 == 0
+    val canPutBack = canPutBack(release, currentVersion)
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier,
@@ -792,9 +903,7 @@ private fun UpdateActions(
         }
         if (canPutBack) {
             Text(
-                text =
-                    "Something wrong since this update? Put back installs the version before it. " +
-                        "The next new version still arrives as usual.",
+                text = PUT_BACK_WORDS,
                 color = Glowfin.Dim,
                 fontSize = BenflixType.small,
                 modifier = Modifier.padding(top = 6.dp),
@@ -831,9 +940,7 @@ private fun UpdateActions(
                 }
             } else {
                 Text(
-                    text =
-                        "Glowfin will close for a few minutes while it updates. " +
-                            "That's normal, it will be ready again soon.",
+                    text = CLOSES_WORDS,
                     color = Glowfin.Dim,
                     fontSize = BenflixType.small,
                     modifier = Modifier.padding(top = 8.dp),
