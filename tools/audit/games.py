@@ -628,6 +628,10 @@ def add_someone(game):
     time.sleep(2)
     d.sh("input text Theo")
     time.sleep(1)
+    if MODE == "tv" and "mInputShown=true" in str(d.sh("dumpsys input_method")):
+        # The remote is in the keyboard until Back puts it away
+        d.sh("input keyevent BACK")
+        time.sleep(1)
     n = d.find(d.dump(), r"^Add$")
     if n is None:
         problem(game, "button missing", "no Add button after typing a name")
