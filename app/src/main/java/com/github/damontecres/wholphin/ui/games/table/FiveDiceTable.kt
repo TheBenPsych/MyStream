@@ -109,6 +109,8 @@ internal fun FiveDiceGame(
 
     fun act() {
         if (over || glowfinTurn) return
+        // Before the first roll there is only one thing to do, wherever the remote is
+        if (isTv && game.rolls == 0) zone = DiceZone.ROLL
         when (zone) {
             DiceZone.DICE -> {
                 game.toggle(spot)
@@ -250,7 +252,7 @@ internal fun FiveDiceGame(
                     modifier = Modifier.fillMaxWidth().height(tall).onTap { press(DiceZone.SHEET, i) },
                 )
             }
-            if (from == 0) BonusRow(game, version, columns, Modifier.fillMaxWidth().height(tall))
+            if (from == 0) BonusRow(if (isTv) "Bonus at 63" else "Bonus", game, version, columns, Modifier.fillMaxWidth().height(tall))
         }
     }
     val dice = @Composable { size: Dp, gap: Dp ->
@@ -445,6 +447,7 @@ private fun DiceRow(
 /** How close everyone is to 63 on the left, which is worth 35 more */
 @Composable
 private fun BonusRow(
+    label: String,
     game: FiveDice,
     version: Int,
     columns: List<Int>,
@@ -455,7 +458,7 @@ private fun BonusRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.background(BenflixColors.Raised.copy(alpha = .35f), RoundedCornerShape(9.dp)).padding(start = 14.dp),
     ) {
-        Words("Bonus at 63", 16.sp, color = BenflixColors.Muted, lines = 1, modifier = Modifier.weight(1f))
+        Words(label, 16.sp, color = BenflixColors.Muted, lines = 1, modifier = Modifier.weight(1f))
         columns.forEach { i ->
             val p = game.players[i]
             Words(
