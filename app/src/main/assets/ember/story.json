@@ -2487,7 +2487,6 @@
    "title": "Legend of Ember Road",
    "bonus": 400,
    "if": {
-    "party>=": 4,
     "dragon>=": 3,
     "pet": true
    },

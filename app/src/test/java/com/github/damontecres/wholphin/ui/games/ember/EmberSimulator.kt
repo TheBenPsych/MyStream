@@ -99,7 +99,8 @@ object EmberSimulator {
                     val ev = e.currentEvent!!
                     val choices = e.choices(ev)
                     check(choices.isNotEmpty()) { "Event ${ev.id} had no choices" }
-                    e.choose(choices[r.nextInt(choices.size)].first)
+                    val pick = choices[r.nextInt(choices.size)]
+                    e.choose(if (pick.second.roll != null && e.emberReady) pick.first + EmberEngine.WITH_EMBER else pick.first)
                 }
 
                 Phase.RESULT -> {

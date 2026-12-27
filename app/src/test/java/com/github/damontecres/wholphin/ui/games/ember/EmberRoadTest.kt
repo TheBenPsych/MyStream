@@ -66,6 +66,48 @@ class EmberRoadTest {
         assertEquals(setOf("bard"), old.roles)
     }
 
+    private fun four(vararg roles: String) =
+        roles.mapIndexed { i, role -> Member("P$i", "human", emptyList(), leader = i == 0, role = role) }
+
+    @Test
+    fun everyoneDecidesInTurnAndNobodyDropsOut() {
+        val e = EmberEngine.newRun(story, RunSetup(four("healer", "bard", "ranger"), "healer", null, seed = 11))
+        val order = mutableListOf<String>()
+        repeat(6) {
+            order += e.decider.name
+            e.camp()
+            e.leaveCamp()
+        }
+        assertEquals(listOf("P0", "P1", "P2", "P0", "P1", "P2"), order)
+        repeat(60) { i ->
+            val r = EmberSimulator.play(story, i * 17L, "long", "hard", false)
+            assertTrue("Party of ${r.party}", r.party >= 4)
+        }
+    }
+
+    @Test
+    fun companyAlongTheWayNeverGetsATurn() {
+        val party = four("healer", "bard").mapIndexed { i, m -> if (i == 1) m.copy(plays = false) else m }
+        val e = EmberEngine.newRun(story, RunSetup(party, "healer", null, seed = 5))
+        repeat(4) {
+            assertEquals("P0", e.decider.name)
+            e.camp()
+            e.leaveCamp()
+        }
+    }
+
+    @Test
+    fun beingGoodAtSomethingHelps() {
+        val e = EmberEngine.newRun(story, RunSetup(four("healer", "bard"), "healer", null, seed = 5))
+        val riddle = story.events.flatMap { it.choices }.mapNotNull { it.roll }.first { (it.bonus["role:bard"] ?: 0) > 0 && it.chance <= 50 }
+        val before = e.rollChance(riddle)
+        e.camp()
+        e.leaveCamp()
+        assertEquals("P1", e.decider.name)
+        assertTrue(e.deciderHelps(riddle))
+        assertTrue(e.rollChance(riddle) > before)
+    }
+
     @Test
     fun campfireTalesDontRepeat() {
         val members = listOf(Member("Ben", "human", listOf("brave"), leader = true, role = "healer"))
