@@ -9,7 +9,7 @@ import com.github.damontecres.wholphin.ui.games.puzzles.TimelineViewModel
 enum class MovieGameGroup { PUZZLE, PARTY }
 
 /**
- * Benflix movie games made from what's on Tower: the puzzles (one player) and the party games
+ * Benflix movie games made from what's on Tower: the puzzles (alone, or taking turns on one remote) and the party games
  * (phones join). Each has its own page with a preview, how to play, scores and settings.
  */
 enum class MovieGame(
@@ -34,8 +34,12 @@ enum class MovieGame(
         "Timeline",
         "Put each poster in the right spot by release year.",
         "Posters arrive one at a time. Slot each one into the right place on a growing line of years.",
-        listOf("Look at the new poster.", "Move along the line and press Here.", "A miss shows where it goes. You have three lives."),
-        "1 player",
+        listOf(
+            "Look at the new poster.",
+            "Move along the line and press + where it goes.",
+            "A miss shows where it goes. Three lives alone, two each when you take turns.",
+        ),
+        "1 to 8 players",
         "About 3 min",
         TimelineViewModel.BOARD_KEY,
         "most placed right",
@@ -49,7 +53,7 @@ enum class MovieGame(
         "True or false, as many as you can in 60 seconds.",
         "True or false lines about what's on Tower. Answer as many as you can in 60 seconds.",
         listOf("Read the line.", "True or false?", "A wrong answer costs nothing."),
-        "1 player",
+        "1 to 8 players",
         "1 min",
         BlitzViewModel.BOARD_KEY,
         "most right in a blitz",
@@ -68,7 +72,7 @@ enum class MovieGame(
             "Pick the movie from 4, or take two away.",
             "Three in a row counts double.",
         ),
-        "1 player",
+        "1 to 8 players",
         "About 3 min",
         "GUESS_THE_MOVIE",
         "most points",
@@ -81,8 +85,8 @@ enum class MovieGame(
         "Higher or Lower",
         "Is the next one rated higher or lower on IMDb?",
         "Two posters. Is the second one rated higher or lower on IMDb? It starts easy, then gets closer.",
-        listOf("Look at the first rating.", "Higher or lower?", "You have three lives."),
-        "1 player",
+        listOf("Look at the first rating.", "Higher or lower?", "Three lives alone, two each when you take turns."),
+        "1 to 8 players",
         "About 2 min",
         HigherLowerViewModel.BOARD_KEY,
         "most right",

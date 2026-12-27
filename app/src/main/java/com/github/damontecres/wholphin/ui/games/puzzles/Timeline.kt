@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -346,6 +347,7 @@ private fun YearLine(
 ) {
     val listState = rememberLazyListState()
     val middle = s.line.size / 2
+    val answered = s.rightAt != null || s.missedAt != null
     val focus = remember(s.card.id) { FocusRequester() }
     LaunchedEffect(s.card.id) {
         listState.scrollToItem((middle * 2 - 2).coerceAtLeast(0))
@@ -363,6 +365,7 @@ private fun YearLine(
         items(s.line.size * 2 + 1) { i ->
             if (i % 2 == 0) {
                 Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.width(60.dp).height(262.dp)) {
+                    // Kept (unseen) while the answer shows, so the remote stays on the line
                     GameButton(
                         onClick = { onPlace(i / 2) },
                         shape = CircleShape,
@@ -370,6 +373,7 @@ private fun YearLine(
                             Modifier
                                 .offset(y = 48.dp)
                                 .size(40.dp)
+                                .graphicsLayer { alpha = if (answered) 0f else 1f }
                                 .then(if (i / 2 == middle) Modifier.focusRequester(focus) else Modifier),
                     ) { color ->
                         Words("+", 22.sp, weight = FontWeight.SemiBold, color = color, lines = 1)

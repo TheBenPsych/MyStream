@@ -520,6 +520,7 @@ private fun guessLine(s: GuessState.Playing): String =
     when {
         s.picked == s.round.answer -> "Right! +%,d points".format(s.pointsThisRound)
         s.picked != null -> "It was ${s.round.answer}"
+        s.gone.isNotEmpty() -> "This one is worth half the points now."
         s.table.row >= 2 -> "${s.table.row} in a row! This one counts double."
         s.round.kind == ClueKind.PICTURE -> "The picture gets sharper as you wait."
         s.round.kind == ClueKind.CLUES -> "Another clue comes as you wait."

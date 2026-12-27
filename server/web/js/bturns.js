@@ -133,7 +133,7 @@
   // same pieces stand one under the other. at() puts a piece on the page, words() is text in the page's own size.
   const at = (x, y, w, h, html, cls) => `<div class="gl-a ${cls || ""}" style="--x:${x};--y:${y};--w:${w}${h ? `;--h:${h}` : ""}">${html}</div>`;
   const words = (text, size, cls, small) => `<div class="gl-w ${cls || ""}" style="--f:${size}${small ? `;--m:${small}` : ""}">${esc(text)}</div>`;
-  const page = (stage, html, cls) => { stage.innerHTML = `<div class="gl ${cls || ""}"><div class="gl-in">${html}</div></div>`; return stage.querySelector(".gl"); };
+  const page = (stage, html, cls) => { stage.innerHTML = `<div class="glk ${cls || ""}"><div class="gl-in">${html}</div></div>`; return stage.querySelector(".glk"); };
   const lives = (left, of) => `<div class="gl-lives">${Array.from({ length: of }, (_, k) => `<i class="${k < left ? "on" : ""}"></i>`).join("")}<span>${left === 1 ? "1 life" : `${left} lives`}</span></div>`;
   const yours = (p, seat, note) => `<div class="gl-who">${face(p, seat, 46)}<div>${words(`${p.name}, it's your turn`, 18, "b one")}${words(note, 15, "dim one")}</div></div>`;
 

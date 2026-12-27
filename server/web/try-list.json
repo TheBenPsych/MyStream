@@ -1,6 +1,7 @@
 {
   "about": "Things that went in without being tried on a real screen. Whoever ships something untested adds a line here (newest first) and it shows on Server > Overview as 'Try these on a real screen'. Remove a line once it is old news.",
   "items": [
+    {"id": "puzzles-new-look", "title": "The four movie puzzles have a new look, and everyone can take turns: pick who is playing, and the game says whose turn it is. At the end a line of light shows who got furthest", "where": "TV, phone and browser · Games, Guess the movie, Higher or Lower, Timeline or 60-second blitz", "date": "Dec 26"},
     {"id": "easier-puzzles", "title": "Movie puzzles are easier: three lives in Timeline and Higher or Lower, wrong answers cost nothing in 60-second blitz, Guess the movie can take two names away, and titles you have watched come up first", "where": "TV, phone and browser · Games, any movie puzzle", "date": "Dec 26"},
     {"id": "going-down", "title": "Going down, a new game: ride an elevator to the lobby with 15 people and press OK to shut the doors before a monster gets in", "where": "TV, phone and browser · Games, Party games", "date": "Dec 26"},
     {"id": "one-remote-games", "title": "Four new games for one remote: Don't wake the bear, Back to the TV, Ten days on the island and One more roll", "where": "any screen · Games, Party games and Board and dice games", "date": "Dec 26"},

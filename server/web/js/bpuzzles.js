@@ -117,9 +117,9 @@
   let keyFn = null;
   document.addEventListener("keydown", (e) => {
     if (!keyFn || !/^#\/playb\//.test(location.hash)) return;
-    if (/^[1-9]$/.test(e.key)) { const b = $$(".gl .bg-choice")[+e.key - 1]; if (b && !b.disabled) { e.preventDefault(); b.click(); } }
+    if (/^[1-9]$/.test(e.key)) { const b = $$(".glk .bg-choice")[+e.key - 1]; if (b && !b.disabled) { e.preventDefault(); b.click(); } }
     else if (/^Arrow/.test(e.key)) {
-      const list = $$(".gl .bg-choice:not([disabled]), .gl .bg-slot:not([disabled]), .gl.end .gl-b");
+      const list = $$(".glk .bg-choice:not([disabled]), .glk .bg-slot:not([disabled]), .glk.end .gl-b");
       const i = list.indexOf(document.activeElement);
       if (i < 0) { if (list[0]) { e.preventDefault(); list[0].focus(); } return; }
       const n = list[i + (/Left|Up/.test(e.key) ? -1 : 1)]; if (n) { e.preventDefault(); n.focus(); }
@@ -281,7 +281,7 @@
         const wide = kind === "poster" ? 264 : 440, x = 88 + wide, room = 912 - x;
         const row = tb.rows[tb.at], best = ctx.best();
         const q = page(ctx.stage, head(`Movie ${i} of ${rounds.length}`, tb.alone ? words(tb.score().toLocaleString(), 28, "b", 24) : "")
-          + at(48, kind === "poster" ? 96 : 162, wide, 0, clue, `pz-see ${kind}`)
+          + at(48, kind === "poster" ? 96 : 162, wide, 0, clue, `pz-see k-${kind}`)
           + at(x, 92, room, 0, tb.alone ? words("Which movie is this?", 18, "b one") + words(best ? `Your best is ${points(best)}` : "Faster answers get more points", 15, "dim one") : tb.who(points(tb.score())), "pz-who")
           + at(x, 162, room, 0, names.map((n, k) => choice(n, k, true)).join(""), "pz-list")
           + at(x, 446, 180, 46, `<button class="gl-b bg-choice" id="bgTwo">Take two away</button>`, "pz-two")
@@ -325,7 +325,7 @@
           two = true;
           const wrong = pickN(names.filter((n) => n !== m.name), 2);
           $$(".bg-choice[data-i]", q).forEach((c) => { if (wrong.includes(names[+c.dataset.i])) { c.disabled = true; c.classList.add("gone"); } });
-          $("#bgTwo", q).disabled = true; $("#bgTwo", q).textContent = "Two are gone";
+          $("#bgTwo", q).disabled = true; $("#bgTwo", q).textContent = "Two are gone"; $("#bgSay", q).textContent = "This one is worth half the points now.";
           const left = $(".bg-choice[data-i]:not([disabled])", q); if (left) left.focus({ preventScroll: true });
         };
       };
