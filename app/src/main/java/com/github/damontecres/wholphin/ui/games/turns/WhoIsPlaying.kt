@@ -32,11 +32,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -367,6 +374,7 @@ private fun NameStep(
     var typed by rememberSaveable { mutableStateOf("") }
     val box = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) {
         box.tryRequestFocus()
         keyboard?.show()
@@ -403,7 +411,12 @@ private fun NameStep(
                     .widthIn(max = 440.dp)
                     .fillMaxWidth()
                     .focusRequester(box)
-                    .background(BenflixColors.Raised, BenflixShapes.Card)
+                    // The box keeps "down" for itself when it comes from a phone used as the remote
+                    .onPreviewKeyEvent { e ->
+                        val down = e.key == Key.DirectionDown
+                        if (down && e.type == KeyEventType.KeyDown) focusManager.moveFocus(FocusDirection.Down)
+                        down
+                    }.background(BenflixColors.Raised, BenflixShapes.Card)
                     .border(2.dp, BenflixColors.Focus, BenflixShapes.Card)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
         )

@@ -342,4 +342,4 @@ fun shortTabName(label: String): String =
 /** How tall the tab line is, so the page below starts under it */
 fun doorTabsHeight(wide: Boolean): Dp = if (wide) 52.dp else 46.dp
 
-private val TAB_PAD = 14.dp
+internal val TAB_PAD = 14.dp

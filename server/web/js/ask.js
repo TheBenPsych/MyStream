@@ -297,11 +297,11 @@
     // What happens next: three plain steps, lit up to where the ask is now (same as the TV and phone app)
     const at = status === 2 ? 1 : status === 3 ? 2 : 0;
     const stepList = [
-      [admin ? "It gets a yes" : "Ben says yes", admin ? "Your own asks start right away." : at === 1 ? "Waiting now. Usually within a day." : "Usually within a day."],
-      ["Glowfin fetches it", at === 2 ? "Getting it now. Most take an hour or two." : "It finds a good copy. Most take an hour or two."],
+      [admin ? "It gets a yes" : "Ben says yes", admin ? "Your own asks start right away." : "Usually within a day."],
+      ["Glowfin fetches it", "It finds a good copy. Most take an hour or two."],
       ["Ready to watch", "It lands in Recently added on Home."],
     ];
-    const steps = here || kids || stuck || (status > 3 && status !== 7) ? "" : `<div class="ask-steps"><h4>What happens next</h4><ol>${stepList.map((s, i) => `<li class="${at === i + 1 ? "now" : at > i + 1 ? "done" : ""}"><i>${i + 1}</i><div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div></li>`).join("")}</ol><div class="bar"><u style="width:${at === 1 ? 17 : at === 2 ? 50 : 0}%"></u></div></div>`;
+    const steps = here || kids ? "" : stuck ? B.askPlaces({ p: 1, w: "Stuck, no good copy yet", m: "stuck" }) : (status > 3 && status !== 7) ? "" : at ? B.askPlaces(at === 1 ? { p: 0, w: admin ? "Waiting for you" : "Waiting for Ben, usually within a day", m: "wait" } : { p: 1, w: "It got a yes. Most take an hour or two.", m: "" }) : `<div class="ask-steps"><h4>What happens next</h4><ol>${stepList.map((s, i) => `<li><i>${i + 1}</i><div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div></li>`).join("")}</ol></div>`;
     const genres = (d.genres || []).slice(0, 4).map((g) => `<span class="chip">${esc(g.name)}</span>`).join("");
     const cast = ((d.credits && d.credits.cast) || []).slice(0, 20);
     const tmdbAge = B.ageOf ? B.ageOf(d, isMovie) : "";

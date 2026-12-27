@@ -1,8 +1,5 @@
 package com.github.damontecres.wholphin.ui.discover
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -11,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,38 +31,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.DiscoverItem
-import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
-import com.github.damontecres.wholphin.services.BenflixCantFind
-import com.github.damontecres.wholphin.ui.components.BenflixIcon
-import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.detail.title.ScoreIcons
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
 import com.github.damontecres.wholphin.ui.door.DoorTab
+import com.github.damontecres.wholphin.ui.door.TAB_PAD
+import com.github.damontecres.wholphin.ui.main.TopWords
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
-import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.preferences.GlowfinSettingRow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
-import com.github.damontecres.wholphin.ui.theme.BenflixShade
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -425,60 +409,18 @@ fun RqCoverDot(
 }
 
 /**
- * The art of the cover you're on, filling the whole page (up behind the tabs too). A soft shade on the left
- * for the words and a fade at the bottom for the rows; the rest stays bright.
- */
-@Composable
-fun RequestArt(
-    item: DiscoverItem?,
-    modifier: Modifier = Modifier,
-) = RequestArtUrl(item?.backDropUrl, modifier)
-
-/** [RequestArt] for a picture that isn't a Requests item (an AniList banner on the Anime tab) */
-@Composable
-fun RequestArtUrl(
-    url: String?,
-    modifier: Modifier = Modifier,
-    tall: Boolean = false,
-) {
-    // Manga covers (Ben 2026-12-14): a tall cover always sits up and right whole, on every theme, never stretched
-    // over the page with its top cut off
-    if (GlowfinTheme.calm || tall) {
-        // Calm R1 (Ben 2026-12-02): black page, the picture up and right like Home (no full-page art)
-        Box(modifier.fillMaxSize()) {
-            com.github.damontecres.wholphin.ui.door
-                .DoorArtUrl(url = url, tall = tall)
-        }
-        return
-    }
-    Box(modifier.fillMaxSize().underRail()) {
-        Crossfade(targetState = url, animationSpec = tween(ART_FADE_MS), label = "requestArt") { shownUrl ->
-            if (shownUrl != null) {
-                AsyncImage(
-                    model = shownUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        Box(Modifier.fillMaxSize().background(ART_LEFT))
-        Box(Modifier.fillMaxSize().background(BenflixShade.bottom(.42f)))
-    }
-}
-
-/**
  * The words at the top about the cover you're on: the name, "Movie · 2014 · PG-13", the coloured status tag,
  * a 2-line story and what OK does
  */
 @Composable
-fun RequestTopWords(
+internal fun RequestTopWords(
     item: DiscoverItem,
     tag: RqTag,
     age: String?,
     modifier: Modifier = Modifier,
     scores: String? = null,
+    /** Where it is, when it has been asked for */
+    where: AskWhere? = null,
 ) {
     val scoreParts = remember(scores) { requestScoreParts(scores) }
     val adultFlags by com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags.flagged
@@ -503,92 +445,53 @@ fun RequestTopWords(
                     .isAdultAge(age) ||
                 item.requestKey() in adultFlags
             ) {
-                listOf(RqTag(RqTagKind.PROBLEM, "Adult"), tag)
+                listOfNotNull(RqTag(RqTagKind.PROBLEM, "Adult"), tag.takeIf { where == null })
             } else {
-                listOf(tag)
+                listOfNotNull(tag.takeIf { where == null })
             },
+        where = where,
         story = item.overview,
-        hint =
-            if (tag.kind == RqTagKind.NOT_YET || (tag.kind == RqTagKind.OUT_LATER && item.availability == SeerrAvailability.UNKNOWN)) {
-                ASK_HINT
-            } else {
-                "Asked already, so OK just opens it"
-            },
         modifier = modifier,
         scores = scoreParts,
     )
 }
 
-/** What OK does on a cover you can still ask for */
-const val ASK_HINT = "OK opens it · hold OK to ask right away"
-
-/** The top words themselves, for any kind of cover */
+/** The top words themselves, for any kind of cover: the same as Home's, with where an ask is as a line of light */
 @Composable
-fun RequestTopText(
+internal fun RequestTopText(
     title: String,
     facts: String,
     tags: List<RqTag>,
     story: String?,
-    hint: String?,
     modifier: Modifier = Modifier,
     scores: List<StripPart> = emptyList(),
+    /** Where it is, when it has been asked for */
+    where: AskWhere? = null,
 ) {
-    // Calm R1: the Home top's words (semi-bold name, grey facts, plain status words, no shadows)
-    val calm = GlowfinTheme.calm
-    // Keep the page's own font (Lexend): a bare TextStyle would drop it
-    val edge = if (calm) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = SOFT_EDGE)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier.widthIn(max = 520.dp)) {
-        Text(
-            text = title,
-            color = BenflixColors.Text,
-            fontFamily = GlowfinDisplayFont,
-            fontSize = BenflixType.pageTitle,
-            lineHeight = BenflixType.pageTitle * 1.1f,
-            fontWeight = if (calm) FontWeight.SemiBold else FontWeight.Bold,
-            style = edge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (facts.isNotEmpty()) {
-            Text(
-                text = facts,
-                color = if (calm) BenflixColors.Soft else BenflixColors.Text,
-                fontSize = BenflixType.body,
-                fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
-                style = edge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // Design check (Ben 2026-11-24): scores are bare icons under the year line, like title pages; the
-        // top right is the clock only
-        if (scores.isNotEmpty()) ScoreIcons(rating = null, scores = scores)
-        if (tags.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { tags.forEach { RqStatusTag(it) } }
-        }
-        if (!story.isNullOrBlank()) {
-            Text(
-                text = story,
-                color = if (calm) BenflixColors.Soft else BenflixColors.Text.copy(alpha = .92f),
-                fontSize = BenflixType.small,
-                lineHeight = BenflixType.small * 1.35f,
-                style = edge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (hint != null) {
-            Text(
-                text = hint,
-                color = if (calm) BenflixColors.Muted else BenflixColors.Text.copy(alpha = .62f),
-                fontSize = BenflixType.tag,
-                fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
-                style = edge,
-                maxLines = 1,
-            )
-        }
-    }
+    TopWords(
+        name = title,
+        facts = facts,
+        story = story,
+        storyLines = if (where == null) 3 else 2,
+        modifier = modifier,
+        scores = { if (scores.isNotEmpty()) ScoreIcons(rating = null, scores = scores) },
+        note = {
+            Column(Modifier.padding(top = 4.dp)) {
+                if (tags.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { tags.forEach { RqStatusTag(it) } }
+                }
+                where?.let { AskNow(it) }
+            }
+        },
+    )
 }
+
+/** What the top says about one of your own asks */
+@Composable
+internal fun AskTopWords(
+    card: AskCard,
+    modifier: Modifier,
+) = RequestTopText(card.title, card.facts, emptyList(), card.story, modifier, where = card.where)
 
 /** "IMDb 7.4 · 🍅 91%" from Tower, as score parts for [ScoreIcons] */
 fun requestScoreParts(scores: String?): List<StripPart> =
@@ -632,7 +535,6 @@ internal fun RequestsPillBar(
     tabs: List<String>,
     selected: Int,
     onTab: (Int) -> Unit,
-    showSearch: Boolean,
     showFilters: Boolean,
     waitingCount: Int?,
     onWaiting: () -> Unit,
@@ -640,17 +542,32 @@ internal fun RequestsPillBar(
     modifier: Modifier = Modifier,
     /** Where Down goes from the bar's last line: the tab's page (the tab bar rule, see [tabLineDown]) */
     down: FocusRequester? = null,
-    /** Find it or ask for it (Ben 2026-12-12): "Your asks: 1 coming · 1 ready", for everyone; pressing it opens the last tab */
-    yourAsks: String? = null,
 ) {
     val picked = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
-    if (GlowfinTheme.calm) {
-        CalmRequestsBar(tabs, selected, onTab, showSearch, showFilters, waitingCount, onWaiting, wide, picked, modifier, down, yourAsks)
+    val waiting = waitingCount?.takeIf { it > 0 }
+    if (GlowfinTheme.calm && !wide) {
+        CalmPhoneBar(tabs, selected, onTab, showFilters, waiting, onWaiting, picked, modifier, down)
         return
     }
+    // Light Trails (Ben 2026-12-26): on a TV everything is a word on one line, and how many asks wait for Ben stands on
+    // Manage. Search is in the side menu.
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
-        contentPadding = PaddingValues(horizontal = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge),
+        horizontalArrangement =
+            Arrangement.spacedBy(
+                if (GlowfinTheme.calm) {
+                    // (eight words, the count and the clock just fit on one line)
+                    0.dp
+                } else if (wide) {
+                    8.dp
+                } else {
+                    6.dp
+                },
+            ),
+        contentPadding =
+            PaddingValues(
+                start = if (wide) BenflixSpace.tvEdge - (if (GlowfinTheme.calm) TAB_PAD else 0.dp) else BenflixSpace.phoneEdge,
+                end = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
@@ -659,59 +576,71 @@ internal fun RequestsPillBar(
                 .then(picked.getOrNull(selected)?.let { Modifier.focusRestorer(it) } ?: Modifier),
     ) {
         itemsIndexed(tabs, key = { i, _ -> "tab-$i" }) { i, label ->
-            DoorTab(
-                label = label,
-                selected = i == selected,
-                wide = wide,
-                onClick = { if (i != selected) onTab(i) },
-                modifier = Modifier.focusRequester(picked[i]),
-            )
-        }
-        item(key = "gap") { Spacer(Modifier.width(if (wide) 10.dp else 4.dp)) }
-        if (showSearch) {
-            item(key = "search") { RoundPill(BenflixIcon.SEARCH, "Search", wide, RequestsSearch::ask) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DoorTab(
+                    label = label,
+                    selected = i == selected,
+                    wide = wide,
+                    onClick = { if (i != selected) onTab(i) },
+                    modifier = Modifier.focusRequester(picked[i]),
+                )
+                if (label == MANAGE_TAB && waiting != null) WaitingCount(waiting)
+            }
         }
         if (showFilters) {
-            item(key = "filters") { RoundPill(BenflixIcon.FILTER, "Filters", wide, RequestsFilters::ask) }
-        }
-        if (waitingCount != null && waitingCount > 0) {
-            item(key = "waiting") { WaitingPill(waitingCount, wide, onWaiting) }
-        }
-        if (yourAsks != null) {
-            item(key = "yours") { QuietWord(yourAsks, null, wide, onWaiting) }
+            item(key = "filters") {
+                DoorTab(label = "Filters", selected = false, wide = wide, onClick = RequestsFilters::ask)
+            }
         }
     }
 }
 
+/** How many asks wait for Ben's yes, on the word Manage */
+@Composable
+private fun WaitingCount(count: Int) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .height(18.dp)
+                .widthIn(min = 18.dp)
+                .background(CALM_YELLOW, CircleShape)
+                .padding(horizontal = 5.dp),
+    ) {
+        Text(
+            text = count.toString(),
+            color = Glowfin.Ink,
+            fontSize = BenflixType.tag,
+            lineHeight = BenflixType.tag,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
 /**
- * Calm R1 (Ben 2026-12-02): plain word tabs, then Search, Filters and "2 waiting for Ben" as a quiet line of words
- * under them (no round pills by the clock)
+ * Phones, Calm R1 (Ben 2026-12-02): plain word tabs, then Filters and "2 waiting for you" as a quiet line of words under
+ * them
  */
 @Composable
-private fun CalmRequestsBar(
+private fun CalmPhoneBar(
     tabs: List<String>,
     selected: Int,
     onTab: (Int) -> Unit,
-    showSearch: Boolean,
     showFilters: Boolean,
-    waitingCount: Int?,
+    waiting: Int?,
     onWaiting: () -> Unit,
-    wide: Boolean,
     picked: List<FocusRequester>,
     modifier: Modifier,
     down: FocusRequester?,
-    yourAsks: String?,
 ) {
-    val edge = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
-    val waiting = waitingCount?.takeIf { it > 0 }
-    val hasTools = showSearch || showFilters || waiting != null || yourAsks != null
-    // The tab bar rule: Down from the tabs goes to the quiet Search / Filters line, and Down from that line goes
-    // into the tab's page (Ben 2026-12-04: Down from Search used to get stuck)
+    val edge = BenflixSpace.phoneEdge
+    val hasTools = showFilters || waiting != null
     val tools = remember { FocusRequester() }
     // (one focus group for both lines, so the buttons never pick up the page's own way of putting the remote back)
     Column(modifier.fillMaxWidth().focusGroup()) {
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(horizontal = edge),
             verticalAlignment = Alignment.CenterVertically,
             modifier =
@@ -724,7 +653,7 @@ private fun CalmRequestsBar(
                 DoorTab(
                     label = label,
                     selected = i == selected,
-                    wide = wide,
+                    wide = false,
                     onClick = { if (i != selected) onTab(i) },
                     modifier = Modifier.focusRequester(picked[i]),
                 )
@@ -733,51 +662,22 @@ private fun CalmRequestsBar(
         if (hasTools) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 4.dp else 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier =
                     Modifier
                         .padding(start = (edge - 10.dp).coerceAtLeast(0.dp), top = 2.dp)
                         .tabLineDown(down)
                         .focusRequester(tools),
             ) {
-                if (showSearch) QuietWord("Search", null, wide, RequestsSearch::ask)
-                if (showFilters) QuietWord("Filters", null, wide, RequestsFilters::ask)
-                if (waiting != null) QuietWord("$waiting waiting for you", CALM_YELLOW, wide, onWaiting)
-                // Find it or ask for it (Ben 2026-12-12): where your asks are, for everyone
-                if (yourAsks != null) QuietWord(yourAsks, null, wide, onWaiting)
+                if (showFilters) QuietWord("Filters", null, false, RequestsFilters::ask)
+                if (waiting != null) QuietWord("$waiting waiting for you", CALM_YELLOW, false, onWaiting)
             }
         }
     }
 }
 
-/**
- * Find it or ask for it (Ben 2026-12-12): the words for the Requests top line that say where the asks are, like
- * "Your asks: 1 asked · 2 coming · 1 ready" (Ben, who sees everyone's, gets "Asks: ..."). Null with nothing to say.
- * Ready counts what arrived in the last [READY_DAYS] days. Waiting asks are left out for Ben, who has "N waiting".
- */
-internal fun yourAsksLine(
-    entries: List<RequestEntry>?,
-    admin: Boolean,
-): String? {
-    if (entries == null) return null
-    val asked = if (admin) 0 else entries.count { !it.available && it.status == RequestStatus.PENDING }
-    val coming = entries.count { !it.available && it.status == RequestStatus.APPROVED }
-    val ready =
-        entries.count {
-            it.available &&
-                (BenflixCantFind.daysSince(it.request.updatedAt ?: it.request.createdAt) ?: Long.MAX_VALUE) <= READY_DAYS
-        }
-    val parts =
-        listOfNotNull(
-            "$asked asked".takeIf { asked > 0 },
-            "$coming coming".takeIf { coming > 0 },
-            "$ready ready".takeIf { ready > 0 },
-        )
-    if (parts.isEmpty()) return null
-    return (if (admin) "Asks: " else "Your asks: ") + parts.joinToString(" · ")
-}
-
-private const val READY_DAYS = 7L
+/** Ben's board of everyone's asks, the last word on Requests */
+internal const val MANAGE_TAB = "Manage"
 
 /** One quiet word on the calm tools line: grey, white pill with dark words when the remote is on it */
 @Composable
@@ -812,89 +712,6 @@ internal fun QuietWord(
             Text(
                 text = word,
                 fontSize = if (wide) BenflixType.small else BenflixType.body,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-/** A round see-through pill with one icon (Search, Filters) */
-@Composable
-private fun RoundPill(
-    icon: BenflixIcon,
-    name: String,
-    wide: Boolean,
-    onClick: () -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = Glowfin.Ink.copy(alpha = .35f),
-                contentColor = Glowfin.Text,
-                focusedContainerColor = Color.White,
-                focusedContentColor = Glowfin.Ink,
-                pressedContainerColor = Color.White,
-                pressedContentColor = Glowfin.Ink,
-            ),
-        border =
-            ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color.White.copy(alpha = .14f)), shape = CircleShape),
-                focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = CircleShape),
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier =
-            Modifier
-                .size(if (wide) 34.dp else 32.dp)
-                .onFocusChanged { focused = it.isFocused },
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            BenflixIconImage(icon, if (focused) Glowfin.Ink else Glowfin.Text, if (wide) 17.dp else 16.dp, contentDescription = name)
-        }
-    }
-}
-
-/** Ben's yellow Waiting pill: a dot and how many asks are waiting for his yes. Opens Manage. */
-@Composable
-private fun WaitingPill(
-    count: Int,
-    wide: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = BenflixShapes.Pill
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = WAIT_FILL,
-                contentColor = WAIT_TEXT,
-                focusedContainerColor = Color.White,
-                focusedContentColor = Glowfin.Ink,
-                pressedContainerColor = Color.White,
-                pressedContentColor = Glowfin.Ink,
-            ),
-        border =
-            ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, RqTagKind.WAITING.dot.copy(alpha = .6f)), shape = shape),
-                focusedBorder = Border(BorderStroke(2.5.dp, BenflixColors.Focus), shape = shape),
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = Modifier.height(if (wide) 34.dp else 32.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
-        ) {
-            Box(Modifier.size(7.dp).background(RqTagKind.WAITING.dot, CircleShape))
-            Text(
-                text = if (wide) "$count waiting" else count.toString(),
-                fontFamily = GlowfinDisplayFont,
-                fontSize = if (wide) BenflixType.body else BenflixType.small,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
             )
@@ -1102,18 +919,3 @@ private val PANEL_FADE
             .2f to Glowfin.Deep.copy(alpha = .97f),
             1f to Glowfin.Deep,
         )
-
-/** The soft shade on the left of the art, only as wide as the words */
-private val ART_LEFT
-    get() =
-        Brush.horizontalGradient(
-            0f to BenflixColors.Tray.copy(alpha = .92f),
-            .15f to BenflixColors.Tray.copy(alpha = .78f),
-            .4f to BenflixColors.Tray.copy(alpha = .42f),
-            .68f to Color.Transparent,
-        )
-
-private val SOFT_EDGE = Shadow(color = Color.Black.copy(alpha = .6f), offset = Offset(0f, 1.5f), blurRadius = 4f)
-private val WAIT_FILL = Color(0xFFF2B33D).copy(alpha = .2f)
-private val WAIT_TEXT = Color(0xFFFFE3A6)
-private const val ART_FADE_MS = 400

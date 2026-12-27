@@ -1,59 +1,40 @@
 package com.github.damontecres.wholphin.ui.discover
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.DiscoverItem
-import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -484,45 +465,6 @@ private fun CalmAskSheet(
                 }
             }
         }
-    }
-}
-
-/**
- * Glowfin R1 (Ben 2026-11-18): Your requests says where an ask is in plain words (the pill above), with one
- * thin violet > aqua bar under it that fills as it goes: asked, said yes, downloading (with its %), ready.
- */
-@Composable
-fun RequestSteps(
-    approved: Boolean,
-    downloading: Boolean,
-    percent: Int?,
-    ready: Boolean,
-    declined: Boolean,
-) {
-    if (declined) return
-    val fill =
-        when {
-            ready -> 1f
-            downloading -> 0.45f + 0.5f * ((percent ?: 0).coerceIn(0, 100) / 100f)
-            approved -> 0.35f
-            else -> 0.12f
-        }
-    val shape = BenflixShapes.Small
-    Box(
-        Modifier
-            .padding(top = 2.dp)
-            .widthIn(max = 320.dp)
-            .fillMaxWidth()
-            .height(4.dp)
-            .clip(shape)
-            .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Line),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(fill)
-                .height(4.dp)
-                .background(com.github.damontecres.wholphin.ui.theme.Glowfin.GlowAcross, shape),
-        )
     }
 }
 
