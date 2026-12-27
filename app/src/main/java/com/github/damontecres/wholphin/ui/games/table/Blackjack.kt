@@ -171,7 +171,7 @@ class Blackjack(
     override fun hand(seat: Int): List<Card> =
         when {
             hands[seat].isEmpty() -> emptyList()
-            phase == Phase.PLAY && seat == toAct -> hands[seat][cur[seat].coerceAtMost(hands[seat].size - 1)]
+            phase == Phase.PLAY && seat == toAct -> hands[seat][cur[seat].coerceAtMost(hands[seat].size - 1)].toList()
             else -> hands[seat].flatten()
         }
 
@@ -278,8 +278,8 @@ class Blackjack(
 
     // ---------- what the table shows ----------
 
-    /** A seat's hands: none before the cards are dealt, two after a split */
-    fun handsOf(seat: Int): List<List<Card>> = hands[seat]
+    /** A seat's hands: none before the cards are dealt, two after a split. Copies, so the screen draws a new card. */
+    fun handsOf(seat: Int): List<List<Card>> = hands[seat].map { it.toList() }
 
     /** Which of its hands [seat] is playing, or -1 */
     fun playingHand(seat: Int): Int = if (phase == Phase.PLAY && seat == toAct) cur[seat] else -1
@@ -287,7 +287,7 @@ class Blackjack(
     val betting: Boolean get() = phase == Phase.BET
 
     /** The dealer's cards that lie face up */
-    val dealerShows: List<Card> get() = if (phase == Phase.PLAY) listOfNotNull(up) else dealer
+    val dealerShows: List<Card> get() = if (phase == Phase.PLAY) listOfNotNull(up) else dealer.toList()
 
     val dealerHides: Boolean get() = phase == Phase.PLAY
 
