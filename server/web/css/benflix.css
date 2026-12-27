@@ -5279,6 +5279,7 @@ html .who .person .plus { color: var(--qw); display: grid; place-items: center; 
   .who .person:focus-visible .nm { transform: none; }
   .who .qbtns { margin-top: auto; padding-top: 30px; min-height: 0; }
   .letin .qbtns { margin-top: auto; padding-top: 30px; }
+}
 
 /* ---------- Requests as its own place (Ben 2026-12-26): For you and Browse (js/foryou.js) ---------- */
 .rqhead6 { display: flex; flex-direction: column; gap: 16px; padding: 10px var(--gutter) 6px; }

@@ -515,7 +515,7 @@ const lostCheck = async () => {
     const shown = !!$("#lost");
     lostTry = null; lostDraw();
     const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value;
-    if (shown && !typing && !/^#\/(play|bgame|game|books\/(read|pages)|lobby\/|who|signin|letin)/.test(location.hash)) { B.cache = {}; B.ahead = {}; B.render(); }
+    if (shown && !typing && !/^#\/(play|bgame|game|books\/(read|pages)|lobby\/|who|signin|letin|welcome)/.test(location.hash)) { B.cache = {}; B.ahead = {}; B.render(); }
     return;
   }
   lostTry++; lostDraw();
@@ -1200,7 +1200,7 @@ B.where = (hash) => {
   let trail = [];
   try { trail = JSON.parse(sessionStorage.getItem(TRAIL_KEY) || "[]"); } catch (e) {}
   const page = hash.split("?")[0];
-  if (/^#\/(home|who|signin)$/.test(page)) trail = [];
+  if (/^#\/(home|who|signin|letin|welcome)$/.test(page)) trail = [];
   // A door or a page from the top bar starts a new line (Movies then Shows isn't "Movies > Shows")
   if (/^#\/(movies|shows|anime|live|music|games|books|requests|search|me)$/.test(page)) trail = [];
   // V12 (Ben 2026-12-14): a tab under a door (All movies, Genres, Shows under Anime...) and Settings, Help and Server
@@ -1219,7 +1219,7 @@ B.where = (hash) => {
   // where-am-I line in the header, in place of the page's name. Phone-sized windows show only Back (full check 2I,
   // Ben 2026-12-21): there the line said the same words again, cut off.
   const top = $(".top");
-  if (!top || trail.length < 2 || /^#\/(home|who|signin|play\/|playgame|playb|game|read)/.test(page)) return;
+  if (!top || trail.length < 2 || /^#\/(home|who|signin|letin|welcome|play\/|playgame|playb|game|read)/.test(page)) return;
   const start = $(".hstart", top);
   if (!start) return;
   const steps = B.phoneLayout() || !name ? [] : trail.slice(-4);
