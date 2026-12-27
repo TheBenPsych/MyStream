@@ -68,6 +68,11 @@ jobs:
           sed -i 's#^RAW = .*#RAW = "http://127.0.0.1:1/none"#' /tmp/srv/benflix_web.py
           cd /tmp/srv
           JELLYFIN_URL=http://127.0.0.1:8096 PORT=8097 nohup python3 benflix-games-helper.py > /tmp/helper.log 2>&1 &
+      - name: Put a pretend Requests in front of it
+        if: inputs.only == 'requests'
+        run: |
+          nohup python3 tools/audit/pretend_asks.py 8095 http://127.0.0.1:8096 > /tmp/asks.log 2>&1 &
+          echo "SERVER_PORT=8095" >> $GITHUB_ENV
       - name: Set up the emulator
         run: |
           SDK=$ANDROID_HOME
@@ -144,7 +149,7 @@ jobs:
           echo "Package $PKG"
           adb shell getprop ro.product.cpu.abilist
           for run in 1 2; do
-            AUDIT_SERVER=http://10.0.2.2:8096 timeout 3600 python3 tools/audit/deep.py ${{ matrix.mode }} "$PKG" results/${{ matrix.mode }} "$ONLY" && break
+            AUDIT_SERVER=http://10.0.2.2:${SERVER_PORT:-8096} timeout 3600 python3 tools/audit/deep.py ${{ matrix.mode }} "$PKG" results/${{ matrix.mode }} "$ONLY" && break
             if timeout 10 adb shell true 2>/dev/null; then break; fi
             echo "Emulator gone, starting it again"
             pkill -f qemu-system || true; sleep 5
