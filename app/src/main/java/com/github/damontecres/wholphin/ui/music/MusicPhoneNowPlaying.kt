@@ -47,8 +47,8 @@ import kotlin.math.abs
 /**
  * Phone Now playing (music player redesign 2026-11-17): the same pieces as the TV, stacked for one hand.
  * The cover (swipe it left/right to skip), the name, the tower progress line (tap or drag it), Shuffle /
- * Previous / Play / Next, then Like, Play on, Stop and More. The panel (Lyrics, Up next, About, Songs like
- * this) peeks up from the bottom and fills the rest of the screen; tap its handle to pull it up full size.
+ * Previous / Play / Next, then Like, Play on, Stop and More. The panel (Songs, Words, the artist, More like
+ * it) peeks up from the bottom and fills the rest of the screen; tap its handle to pull it up full size.
  */
 @Composable
 internal fun PhoneNowPlaying(

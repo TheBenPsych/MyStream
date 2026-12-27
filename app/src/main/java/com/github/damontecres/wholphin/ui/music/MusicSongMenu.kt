@@ -313,6 +313,8 @@ fun SongMenu(
     onNotForThisPlaylist: (() -> Unit)? = null,
     /** Now playing: songs like this one that aren't on Benflix yet, to hear and ask for */
     onSongsLikeThis: (() -> Unit)? = null,
+    /** Now playing: the page where the songs that play are moved and taken out */
+    onChangeList: (() -> Unit)? = null,
     onDeleted: () -> Unit = {},
     actions: MusicActionsViewModel = hiltViewModel(),
     playlistViewModel: AddPlaylistViewModel = hiltViewModel(),
@@ -466,6 +468,9 @@ fun SongMenu(
             line(HoldLine.SONG_DISCOVERY, DialogItem("Start a discovery radio", onClick = then { actions.startDiscoveryRadio(song) }))
             if (onSongsLikeThis != null) {
                 line(HoldLine.SONG_LIKE_THIS, DialogItem("Songs like this to ask for", onClick = { onSongsLikeThis() }))
+            }
+            if (onChangeList != null) {
+                line(HoldLine.SONG_QUEUE, DialogItem("Move or take out songs", onClick = { onChangeList() }))
             }
             if (song.data.albumId != null) {
                 line(HoldLine.SONG_ALBUM, DialogItem("Go to album", onClick = then { actions.goToAlbum(song) }))
