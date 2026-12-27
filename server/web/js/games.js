@@ -216,6 +216,10 @@ const wireGameCover = () => {
   B.onLeave(() => { clearTimeout(timer); B.page().removeEventListener("mouseover", point); B.page().removeEventListener("focusin", point); });
 };
 
+// Keep playing's place on For you while the console games are on their way: the same height as the real row
+const KEEP_WAIT = `<section class="rowx at0" id="gKeep" aria-busy="true"><h3>Keep playing</h3><div class="strip">${`<div class="poster gm gwait"><div class="im"></div><div class="cap"><span class="nm">&nbsp;</span><small>&nbsp;</small></div></div>`.repeat(12)}</div></section>`;
+const firstGameCover = () => { const f = $("#rows [data-bg] img"); if (f) setGameCover(f.currentSrc || f.src); };
+
 B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
   // Ember Road leads Party games (Ben 2026-12-23), so its old address goes there
   const place = B.q("p") === "ember" ? "party" : GAME_PLACES.includes(B.q("p")) ? B.q("p") : "home";
@@ -230,23 +234,48 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
   if (place === "movie" || place === "party" || place === "table" || place === "scores") {
     if (!B.bgRows) { rows.innerHTML = ""; return; }
     try {
-      rows.innerHTML = place === "scores" ? await B.bgScores() : await B.bgRows(place === "movie" ? ["puzzles"] : place === "table" ? ["table"] : ["ember", "party"]);
+      rows.innerHTML = place === "scores" ? await B.bgScores() : B.bgRows(place === "movie" ? ["puzzles"] : place === "table" ? ["table"] : ["ember", "party"]);
     } catch (e) { rows.innerHTML = `<div class="wrap empty">${esc(B.say(e))}</div>`; }
     if (place === "party") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Party games run on the TV. Everyone opens Glowfin on their Android phone, goes to Games and presses Join a party, then answers on the phone. 3 to 8 players.</p></div>`);
     if (place === "table") rows.insertAdjacentHTML("beforeend", `<div class="wrap"><p class="dim" style="max-width:62ch">Every table game plays right here. Pass the ${powerNow ? powerNow.kind : powerKind()} to a friend, or play against Glowfin. On the TV app, friends can join a card game with their phones.</p></div>`);
     if (B.bgWire) B.bgWire(rows, null);
+    if (place === "movie") B.bgFill(rows, null);
     return;
   }
+  // For you: Glowfin's own games show at once, without waiting for the console games or the profile's settings.
+  // Rows already on screen never move: Keep playing keeps its place on top from the last visit (keepKey), and anything
+  // else that arrives goes underneath.
+  const own = home && B.bgRows && !B.q("q") ? B.bgRows(["puzzles"]) : "";
+  const keepKey = "benflix.gamekeep." + B.me.id;
+  let pointed = false;
+  if (own) {
+    rows.innerHTML = (loadJson(keepKey, false) ? KEEP_WAIT : "") + own + `<i id="gMore" hidden></i>`;
+    B.bgWire(rows, $("#gInfo"), !!$("#gKeep"));
+    B.bgFill(rows, $("#gInfo"));
+    const touched = (e) => { if (e.target.closest("#rows .poster")) pointed = true; };
+    rows.addEventListener("mouseover", touched);
+    rows.addEventListener("focusin", touched);
+    if (!$("#gKeep")) firstGameCover();
+    if (!B.phoneTop()) B.lockTop($("#gTop"), rows);
+  }
   let data, recent;
-  try { [data, recent] = await Promise.all([B.gamesList(), B.call("GET", "api/saves/recent").catch(() => ({ games: [] })), B.power(), syncFavs()]); }
+  try { [data, recent] = await Promise.all([B.gamesList(), B.call("GET", "api/saves/recent").catch(() => ({ games: [], failed: true })), B.power(), syncFavs()]); }
   catch (e) {
     if (!B.alive(nav)) return;
-    // For you still has Glowfin's own games when the console games can't load
-    const own = home && B.bgRows ? await B.bgRows(["puzzles"]).catch(() => "") : "";
     // Polish round 4 L2: Live TV's shape, plain words for the family, the technical line (RomM) only for the main profile
-    rows.innerHTML = B.emptyPage("pad", "Console games can't be reached right now", own ? "Glowfin's own games below still work. Try the console games again in a minute." : "Try again in a minute. If it stays like this, tell Ben.",
-      '<button class="btn white" onclick="B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>', B.say(e)) + own;
-    if (own && B.bgWire) B.bgWire(rows, $("#gInfo"));
+    const sorry = B.emptyPage("pad", "Console games can't be reached right now", own ? "Glowfin's own games still work. Try the console games again in a minute." : "Try again in a minute. If it stays like this, tell Ben.",
+      '<button class="btn white" onclick="B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>', B.say(e));
+    if (!own) { rows.innerHTML = sorry; return; }
+    // For you still has Glowfin's own games when the console games can't load
+    const wait = $("#gKeep");
+    B.bgFill(rows, $("#gInfo"));
+    $("#gMore").outerHTML = sorry;
+    if (!wait) return;
+    // Keep playing's place stays as tall as it was, so the games under it don't move
+    wait.style.height = wait.getBoundingClientRect().height + "px";
+    wait.querySelector(".strip").outerHTML = `<div class="wrap"><p class="dim">These come back when the console games do.</p></div>`;
+    wait.removeAttribute("aria-busy");
+    if (!pointed) { B.bgFirst(rows, $("#gInfo")); firstGameCover(); }
     return;
   }
   if (!B.alive(nav)) return;
@@ -267,18 +296,22 @@ B.route(/^\/games(?:\?.*)?$/, async (m, nav) => {
     return;
   }
   if (home) {
-    const own = B.bgRows ? await B.bgRows(["puzzles"]).catch(() => "") : "";
-    if (!B.alive(nav)) return;
-    rows.innerHTML = [
-      B.row("Keep playing", cont.map((g) => gameCard(g, "Keep playing"))),
-      own,
-      B.row("Favourites", fav.map((g) => gameCard(g))),
-    ].join("");
-    if (B.bgWire) B.bgWire(rows, $("#gInfo"));
-    const first = cont[0] || fav[0];
-    if (first) { $("#gInfo").innerHTML = describeGame(first, "Keep playing · " + first.console); setGameCover(cover(first)); }
-    else { const f = $("#rows .poster img, #rows [data-bg] img"); if (f) setGameCover(f.currentSrc || f.src); }
-    if (!B.phoneTop()) B.lockTop($("#gTop"), rows);
+    const keep = B.row("Keep playing", cont.map((g) => gameCard(g, "Keep playing")));
+    const more = B.row("Favourites", fav.map((g) => gameCard(g)));
+    const wait = $("#gKeep");
+    if (!own) rows.innerHTML = keep + more;
+    else {
+      if (wait) wait.outerHTML = keep;
+      $("#gMore").outerHTML = (wait ? "" : keep) + more;
+    }
+    if (!recent.failed) store(keepKey, cont.length ? "true" : "false");
+    // The top says what the first cover is, unless you're already looking at another one
+    if (!pointed && (wait || !own)) {
+      const first = cont[0] || (own ? null : fav[0]);
+      if (first) { $("#gInfo").innerHTML = describeGame(first, "Keep playing · " + first.console); setGameCover(cover(first)); }
+      else if (own) { B.bgFirst(rows, $("#gInfo")); firstGameCover(); }
+    }
+    if (!own && !B.phoneTop()) B.lockTop($("#gTop"), rows);
     B.wireOpen($("#gTop"), rows, (a) => { const g = B.items[a.dataset.id]; if (g) { $("#gInfo").innerHTML = describeGame(g); setGameCover(cover(g)); } }, { kind: gameKind });
   } else {
     const arcade = consoles.filter((c) => EJS_CORES[c.slug] === "arcade").flatMap((c) => c.games);
