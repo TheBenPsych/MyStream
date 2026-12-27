@@ -121,7 +121,7 @@ fun TurnHeader(
                 fontSize = BenflixType.rowName,
                 fontWeight = FontWeight.SemiBold,
                 color = BenflixColors.Text,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (note != null) Text(note, fontSize = BenflixType.small, color = BenflixColors.Soft)

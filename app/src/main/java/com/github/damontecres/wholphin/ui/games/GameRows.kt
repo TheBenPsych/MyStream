@@ -141,6 +141,7 @@ internal fun GameRows(
                 playWith = listOf(PlayWith.REMOTE, PlayWith.PHONE),
             )
         }
+    val oneRemote = tableRow(com.github.damontecres.wholphin.ui.games.table.TableGame.partyGames)
     val tableCards = tableRow(com.github.damontecres.wholphin.ui.games.table.TableGame.cardGames)
     val tableBoards = tableRow(com.github.damontecres.wholphin.ui.games.table.TableGame.boardGames)
 
@@ -160,6 +161,7 @@ internal fun GameRows(
         )
     }
     if ("puzzles" in only) GameRow("Movie puzzles", puzzles, isTv, focus)
+    if ("party" in only) GameRow("Party · one remote", oneRemote, isTv, focus)
     if ("party" in only && party.isNotEmpty()) GameRow("Party · needs phones", party, isTv, focus)
     if ("table" in only) {
         GameRow("Board and dice games", tableBoards, isTv, focus)

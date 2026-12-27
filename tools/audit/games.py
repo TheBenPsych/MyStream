@@ -43,7 +43,8 @@ PUZZLES = ["TIMELINE", "BLITZ", "GUESS", "HIGHER_LOWER"]
 PARTY = ["QUIZ", "CLOSEST", "DRAW"]
 # Card tables with pretend phones: how many phones sit down (the TV, and Glowfin, take the other seats)
 TABLES = {"CRAZY_EIGHTS": 3, "GO_FISH": 3, "BLACKJACK": 2}
-BOARDS = ["SOLITAIRE", "CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE"]
+BOARDS = ["SOLITAIRE", "CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE", "ONE_MORE_ROLL", "BEAR", "BACK_TO_TV", "ISLAND", "GOING_DOWN"]
+NEEDS_TWO = ["ONE_MORE_ROLL", "BEAR", "BACK_TO_TV"]
 ONLY = [g for g in os.environ.get("GAMES_ONLY", "").split(",") if g]
 
 
@@ -608,6 +609,25 @@ def play_table(game, players, secs=75):
     leave()
 
 
+def add_someone(game):
+    """The test server has one profile: type a name, the way a guest joins"""
+    n = d.find(d.dump(), r"^Add someone$")
+    if n is None:
+        problem(game, "button missing", "no Add someone on Who's playing")
+        return
+    d.tap(n)
+    time.sleep(2)
+    d.sh("input text Theo")
+    time.sleep(1)
+    n = d.find(d.dump(), r"^Add$")
+    if n is None:
+        problem(game, "button missing", "no Add button after typing a name")
+        return
+    d.tap(n)
+    time.sleep(2)
+    shot("who-is-playing")
+
+
 def play_board(game):
     """A game for one at the TV (or on the phone): start it against Glowfin and press around"""
     entry(game, "board or card game against Glowfin")
@@ -616,6 +636,8 @@ def play_board(game):
         leave()
         return
     shot("start")
+    if game in NEEDS_TWO:
+        add_someone(game)
     n = d.find(d.dump(), r"^(Play Glowfin|Start)$")
     if n is not None:
         d.tap(n)
