@@ -13,7 +13,8 @@ Passes (each takes pictures and writes what it found to deep.json):
   4. Next episode: an episode ends by itself and the next one should start.
   5. Bad Wi-Fi: Tower "freezes" (docker pause) in the middle of a movie, then comes back; and Tower
      switched off (docker stop) while browsing, then on again.
-  6. Kids profile: Kids should only find the G-rated cartoon.
+  6. Kids profile: Kids should only find the G-rated cartoon. And switching: five more people, one with a PIN, and
+     Switch profile again and again, slowly and quickly, with animations on (they are off in the other passes).
   7. Speed: seconds for each door, title page and the player to show.
   8. Rough handling: on every page Android throws Glowfin out of memory and it is opened again, the screen
      is remade (bigger words), a phone is turned, and a movie is left half way and come back to.
@@ -23,8 +24,10 @@ Usage: deep.py <tv|phone> <package> <results dir> [only this pass, like "rough h
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -436,6 +439,168 @@ def kids():
         go_home()
     # back to the normal profile
     switch_profile("demo")
+
+# The switch pass: a house with more people than fit in one row on a TV. Leo has a PIN.
+PEOPLE = ["Maya", "Leo", "Grandma", "Sam", "Zoe"]
+PIN_FOR = "Leo"
+
+
+def who():
+    """Your page -> Switch profile -> Who's watching"""
+    go_home()
+    open_mine()
+    d.press(r"^Switch( profile)?$", timeout=6)
+    if d.wait_for(r"Who's watching", 15) is None:
+        j.step("who-missing")
+        j.problem("couldn't get to Who's watching", "")
+        return False
+    return True
+
+
+def landed(name):
+    """After somebody was picked: the app is still open, shows Home, and nothing crashed"""
+    time.sleep(5)
+    seen = len(d.crash_seen)
+    d.check_crash(name)
+    if len(d.crash_seen) > seen or not d.app_running():
+        j.step(f"{name}-crashed")
+        j.ensure_app()
+        return False
+    ok = d.wait_for(d.DOORS_RE, 25) is not None
+    j.step(name)
+    if not ok:
+        j.problem("profile didn't reach Home", name)
+    return ok
+
+
+def switching():
+    """Switch profile, over and over (Ben 2026-12-27: "as I clicked a profile it crashed"), with animations on like on
+    a real TV: slowly, quickly, the same person again, twice in a row, with a PIN, and everybody together"""
+    before = TOKEN[0]
+    TOKEN[0] = api("/Users/AuthenticateByName", "POST", {"Username": "robotadmin", "Pw": "robot-admin-pw"})["AccessToken"]
+    for name in PEOPLE:
+        api("/Users/New", "POST", {"Name": name, "Password": ""})
+    TOKEN[0] = before
+    mine = d.USER
+    animations(1)
+    try:
+        switch_about(mine)
+    finally:
+        d.USER = mine
+        animations(0)
+
+
+def animations(on):
+    for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        d.sh(f"settings put global {scale} {on}")
+
+
+def set_pin(name, pin):
+    """The app's own list of people is changed on this computer (a TV has no sqlite3) and put back"""
+    base = f"/data/data/{PKG}/databases/wholphin"
+    owner = d.sh(f"stat -c %u:%g {base}").strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        for end in ("", "-wal", "-shm"):
+            d.adb("pull", base + end, f"{tmp}/w{end}")
+        try:
+            db = sqlite3.connect(f"{tmp}/w")
+            changed = db.execute("update users set pin=? where name=?", (pin, name)).rowcount
+            db.commit()
+            db.execute("pragma wal_checkpoint(truncate)")
+            db.close()
+        except sqlite3.Error as e:
+            j.problem("no PIN could be set", repr(e))
+            return
+        d.adb("push", f"{tmp}/w", base)
+    d.sh(f"rm -f {base}-wal {base}-shm; chown {owner} {base}; restorecon {base}")
+    d.log(f"PIN set for {changed} person")
+
+
+def switch_about(mine):
+    for name in PEOPLE:
+        if not who():
+            return
+        d.press(r"^Someone new$", timeout=8)
+        time.sleep(3)
+        d.USER = name
+        d.sign_in()
+        d.welcome_setup()
+        landed(f"new-{name}")
+    d.USER = mine
+    # The PIN goes straight into the app's own list of people
+    d.sh(f"am force-stop {PKG}")
+    set_pin(PIN_FOR, "1234")
+    d.sh(f"am start -W -n {PKG}/com.github.damontecres.wholphin.MainActivity", timeout=90)
+    if d.wait_for(r"Who's watching", 30) is not None:
+        j.step("who-everyone")
+        d.press(rf"^{mine}$", timeout=6)
+    landed("start-over")
+    for name in (PEOPLE[0], PEOPLE[-1], mine, mine):
+        if who():
+            d.press(rf"^{name}$", timeout=6)
+            landed(f"slow-{name}")
+    if MODE == "tv":
+        # OK the moment the page is there: on the one who watched last, one to the right, and twice in a row
+        ok, right = "input keyevent DPAD_CENTER", "input keyevent DPAD_RIGHT"
+        presses = {
+            "quick-same": [ok],
+            "quick-next": [right, ok],
+            "quick-twice": [right, "input keyevent DPAD_CENTER DPAD_CENTER"],
+            "quick-far": ["input keyevent " + " ".join(["DPAD_RIGHT"] * 5), "input keyevent DPAD_LEFT", ok],
+        }
+        for name, keys in presses.items():
+            for wait in (0.1, 0.5, 1.2):
+                go_home()
+                open_mine()
+                f = d.find(d.dump(), r"^Switch( profile)?$")
+                if f is None:
+                    j.problem("no Switch profile", name)
+                    continue
+                d.tap(f)  # (this already waits 0.8 s after OK)
+                d.sh(f"sleep {wait}; " + "; ".join(keys))
+                time.sleep(3)
+                if d.find(d.dump(), r"'s PIN$") is not None:
+                    d.key("BACK", wait=2)
+                    d.press(rf"^{mine}$", timeout=6)
+                landed(f"{name}-{wait}")
+    else:
+        for wait in (0.1, 0.5, 1.2):
+            if not who():
+                continue
+            spot = d.find(d.dump(), rf"^{PEOPLE[0]}$")
+            d.key("BACK", wait=1)
+            j.ensure_app()
+            if spot is None:
+                continue
+            x, y = d.center(spot)
+            go_home()
+            open_mine()
+            f = d.find(d.dump(), r"^Switch( profile)?$")
+            if f is None:
+                continue
+            a, b = d.center(f)
+            d.sh(f"input tap {a} {b}; sleep {wait}; input tap {x} {y - 80}; input tap {x} {y - 80}")
+            landed(f"quick-{wait}")
+    # A PIN: a wrong one, then the right one
+    if who():
+        d.press(rf"^{PIN_FOR}$", timeout=6)
+        time.sleep(2)
+        j.step("pin")
+        for pin in ("9999", "1234"):
+            for n in pin:
+                if MODE == "tv":
+                    d.key(f"KEYCODE_{n}", wait=0.3)
+                else:
+                    d.press(rf"^{n}$", timeout=5)
+        landed("pin-right")
+    # Everybody together
+    if who() and d.press(r"^Watching together$", timeout=6):
+        time.sleep(1.5)
+        for name in PEOPLE[2:4]:
+            d.press(rf"^{name}$", timeout=5)
+        j.step("together")
+        d.press(r"^Find something$", timeout=5)
+        landed("together-home")
 
 
 def speed():
@@ -963,6 +1128,7 @@ def main():
         ("next episode", next_episode),
         ("bad wifi", bad_wifi),
         ("kids", kids),
+        ("switching", switching),
         ("live tv", live_tv),
         ("rough handling", rough),
         ("requests", requests),

@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
 import com.github.damontecres.wholphin.BuildConfig
+import com.github.damontecres.wholphin.services.AutoProblems
 import timber.log.Timber
 import kotlin.system.exitProcess
 
@@ -99,6 +100,15 @@ object StaleProcessGuard {
                 }
             if (stale) {
                 Log.w("Benflix", "Old copy of Benflix crashed after an update, starting fresh", error)
+                // (people see Glowfin close, so Tower hears of it like any other crash)
+                try {
+                    AutoProblems.saveCrash(
+                        app,
+                        "In the old copy, right after an update\n" + AutoProblems.crashSummary(error.stackTraceToString()),
+                    )
+                } catch (_: Throwable) {
+                    // the old copy may not find its own code any more; starting fresh matters more
+                }
                 restart(app, relaunch = resumed > 0)
             } else {
                 CrashLoopGuard.onCrash(app)

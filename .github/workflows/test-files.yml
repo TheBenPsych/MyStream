@@ -35,21 +35,23 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-full
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-full-28-30-34
           restore-keys: |
             robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-
             robolectric-
       - name: Setup
         if: steps.kept.outputs.cache-hit != 'true'
         uses: ./.github/actions/setup
-      # One test for each Android version the tests use (30 and 34), which downloads what is missing
+      # One test for each Android version the tests use (28, 30 and 34), which downloads what is missing.
+      # 2026-12-27: 28 (the voice tests) was forgotten, so new pull requests still failed on the busy Maven Central.
+      # A new version in a test's @Config needs a test here and its number in the two names "full-...".
       - name: Download what is missing
         id: download
         if: steps.kept.outputs.cache-hit != 'true'
         shell: bash
         run: |
           for try in 1 2 3; do
-            ./gradlew testDefaultDebugUnitTest --tests '*TestSoundLikeJellyfin' --tests '*TabBarDownRobotTest' --no-daemon && exit 0
+            ./gradlew testDefaultDebugUnitTest --tests '*TestSoundLikeJellyfin' --tests '*TabBarDownRobotTest' --tests '*TestVoiceInputManager' --no-daemon && exit 0
             echo "Try $try didn't get everything, waiting before the next one"
             sleep $((try * 120))
           done
@@ -63,7 +65,7 @@ jobs:
           find ~/.m2/repository/org/robolectric -type f \( -name '*.tmp' -o -name '*.part' -o -name '*.lock' \) -delete 2>/dev/null || true
           echo "count=$(find ~/.m2/repository/org/robolectric -type f -name '*.jar' 2>/dev/null | wc -l)" >> "$GITHUB_OUTPUT"
           sum=$(find ~/.m2/repository/org/robolectric -type f -name '*.jar' 2>/dev/null | sort | sha1sum | cut -c1-12)
-          [ "${{ steps.download.outcome }}" = "success" ] && sum=full
+          [ "${{ steps.download.outcome }}" = "success" ] && sum=full-28-30-34
           echo "sum=$sum" >> "$GITHUB_OUTPUT"
       - name: Keep them for the next pull requests
         if: always() && steps.kept.outputs.cache-hit != 'true' && steps.files.outputs.count != '0' && steps.files.outputs.count != ''

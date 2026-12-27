@@ -5,6 +5,7 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -92,7 +93,9 @@ class GameLibraryClient
                 }
             }
             // Crash notes kept from last time (a crash can't send them itself), once someone is signed in
+            // (a crash while switching profile opens on Who's watching, and Tower only listens to somebody signed in)
             scope.launch {
+                serverRepository.current.first { it != null }
                 kotlinx.coroutines.delay(CRASH_SEND_DELAY_MS)
                 AutoProblems.sendSavedCrashes(context) { detail ->
                     try {
