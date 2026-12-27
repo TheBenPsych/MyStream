@@ -49,7 +49,9 @@ fun GlowfinHome(
     kids: Boolean = false,
 ) {
     // Home isn't a door, but it keeps the same "at the top" and "back to the top" as one
-    val frame = remember { DoorFrameState(BenflixDoor.MOVIES, DOOR_HOME, jumps = false) }
+    // Watching together on Who's watching opens it on What fits tonight, with the others filled in
+    val couch = remember { if (kids) emptySet() else Couch.take() }
+    val frame = remember { DoorFrameState(BenflixDoor.MOVIES, if (couch.isEmpty()) DOOR_HOME else FITS, jumps = false) }
     val changes = PageRows.changes.intValue
     val onRows = frame.section == DOOR_HOME
     // (rows switched on or off are loaded once you come back to them, not at every press)
@@ -64,7 +66,7 @@ fun GlowfinHome(
     DoorFrame(frame, if (kids) KIDS_WORDS else HOME_WORDS, modifier, tabs = true, tabsInHeader = true, places = false) { inner ->
         when {
             frame.section == FITS -> {
-                HomeFits(frame, inner)
+                HomeFits(frame, inner, couch)
             }
 
             frame.section == ROWS -> {

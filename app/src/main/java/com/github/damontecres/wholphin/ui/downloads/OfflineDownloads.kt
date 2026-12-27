@@ -39,6 +39,7 @@ import com.github.damontecres.wholphin.data.JellyfinServerDao
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.services.DownloadService
 import com.github.damontecres.wholphin.ui.FontAwesome
+import com.github.damontecres.wholphin.ui.setup.JellyfinUserAndImage
 import com.github.damontecres.wholphin.ui.setup.PinEntryDialog
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -219,9 +220,12 @@ private fun OfflineDownloads(
     }
     askPinFor?.let { user ->
         PinEntryDialog(
+            who = JellyfinUserAndImage(user, imageUrl = null, known = true),
             onDismissRequest = { askPinFor = null },
             pin = user.pin,
-            onClickServerAuth = { askPinFor = null },
+            // (a password needs Tower, and Tower is off here)
+            otherWay = "Not now",
+            onOtherWay = { askPinFor = null },
             onTextChange = {
                 if (it == user.pin) {
                     askPinFor = null

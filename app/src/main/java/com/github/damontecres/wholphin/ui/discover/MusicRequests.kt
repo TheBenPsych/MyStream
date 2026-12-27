@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -100,12 +99,6 @@ sealed interface MusicPage {
     data class Album(
         val album: MusicAlbum,
         val songs: List<MusicSong>?,
-    ) : MusicPage
-
-    /** One genre's top songs, new releases, albums and artists */
-    data class Genre(
-        val genre: MusicGenre,
-        val found: MusicDiscover?,
     ) : MusicPage
 
     /** A long list of songs, like the Top 100 */
@@ -199,10 +192,23 @@ class MusicRequestsViewModel
             }
         }
 
-        fun openGenre(genre: MusicGenre) {
-            page.value = MusicPage.Genre(genre, null)
+        /** The genre picked over the covers (null = everything), and its songs and albums once they are here */
+        val genre = MutableStateFlow<MusicGenre?>(null)
+        val genreFound = MutableStateFlow<MusicDiscover?>(null)
+
+        fun pickGenre(picked: MusicGenre?) {
+            if (picked?.id == genre.value?.id) return
+            genreFound.value = null
+            genre.value = picked
+            loadGenre()
+        }
+
+        fun loadGenre() {
+            val picked = genre.value ?: return
             viewModelScope.launch {
-                safely { music.genre(genre.id) }?.let { (g, found) -> page.value = MusicPage.Genre(g, found) }
+                val found = safely { music.genre(picked.id) }?.second
+                // (another one may have been picked meanwhile)
+                if (found != null && genre.value?.id == picked.id) genreFound.value = found
             }
         }
 
@@ -249,10 +255,6 @@ class MusicRequestsViewModel
                             openArtist(p.artist)
                         }
 
-                        is MusicPage.Genre -> {
-                            safely { music.genre(p.genre.id) }?.let { (g, found) -> page.value = MusicPage.Genre(g, found) }
-                        }
-
                         is MusicPage.Songs -> {
                             val marked = p.songs.map { s -> if (s.id == id && kind == "song") s.copy(asked = "Asked for") else s }
                             page.value = p.copy(songs = marked)
@@ -260,6 +262,7 @@ class MusicRequestsViewModel
 
                         null -> {}
                     }
+                    loadGenre()
                     loadDiscover(keepBecause = true, asked = if (kind == "song") id else null)
                 }
             }
@@ -351,6 +354,8 @@ private fun MusicShelfContent(
     val note by viewModel.note.collectAsState()
     val discover by viewModel.discover.collectAsState()
     val discoverProblem by viewModel.discoverProblem.collectAsState()
+    val genre by viewModel.genre.collectAsState()
+    val genreFound by viewModel.genreFound.collectAsState()
     val isTv = rememberIsTv()
     LaunchedEffect(Unit) { if (viewModel.discover.value == null) viewModel.loadDiscover() }
     // Music redesign 3: an album or artist that isn't on Benflix, opened from an artist page or Search
@@ -449,14 +454,15 @@ private fun MusicShelfContent(
     }
     val onSong: (MusicSong) -> Unit = { if (it.asked == null && !it.have) askSong = it }
     BrowseWords(
-        listOf(BrowseWord(EVERYTHING, on = true) {}) +
-            discover?.genres.orEmpty().map { g -> BrowseWord(g.name, on = false) { viewModel.openGenre(g) } },
+        listOf(BrowseWord(EVERYTHING, on = genre == null) { viewModel.pickGenre(null) }) +
+            discover?.genres.orEmpty().map { g -> BrowseWord(g.name, on = g.id == genre?.id) { viewModel.pickGenre(g) } },
     )
     page?.let { p ->
         CoverBrowseHead()
         BackHandler { viewModel.closePage() }
         MusicPageView(
             page = p,
+            top = top,
             note = note,
             onSong = onSong,
             onAlbum = viewModel::openAlbum,
@@ -625,8 +631,28 @@ private fun MusicShelfContent(
             label = askLabel(a.asked, a.have, AskKind.PLAY),
         )
     }
+    val artistCard: (MusicArtist) -> RqCoverCard = { ar ->
+        RqCoverCard(
+            key = "ar-${ar.id}",
+            cover = ar.picture,
+            name = ar.name,
+            line = null,
+            words = CoverTopWords(title = ar.name, facts = "Artist", tag = "OK to see their songs and albums"),
+            onClick = { viewModel.openArtist(ar) },
+            round = true,
+        )
+    }
     val rows =
         buildList<RqCoverRow> {
+            genre?.let { g ->
+                val found = genreFound ?: return@buildList
+                val songs = found.songs.filter { !it.have }
+                if (songs.isNotEmpty()) add(RqCoverRow.Covers("g-songs", "Top ${g.name} songs", songs.map(songCard), ranked = true))
+                if (found.albums.isNotEmpty()) add(RqCoverRow.Covers("g-albums", "Top ${g.name} albums", found.albums.map(albumCard)))
+                if (found.newReleases.isNotEmpty()) add(RqCoverRow.Covers("g-new", "New in ${g.name}", found.newReleases.map(albumCard)))
+                if (found.artists.isNotEmpty()) add(RqCoverRow.Covers("g-artists", "${g.name} artists", found.artists.map(artistCard)))
+                return@buildList
+            }
             if (d == null) {
                 if (discoverProblem) {
                     add(
@@ -666,17 +692,7 @@ private fun MusicShelfContent(
                     RqCoverRow.Covers(
                         "artists",
                         "Artists",
-                        d.artists.map { ar ->
-                            RqCoverCard(
-                                key = "ar-${ar.id}",
-                                cover = ar.picture,
-                                name = ar.name,
-                                line = null,
-                                words = CoverTopWords(title = ar.name, facts = "Artist", tag = "OK to see their songs and albums"),
-                                onClick = { viewModel.openArtist(ar) },
-                                round = true,
-                            )
-                        },
+                        d.artists.map(artistCard),
                     ),
                 )
             }
@@ -686,7 +702,7 @@ private fun MusicShelfContent(
                         "genres",
                         "Genres",
                         d.genres.map { g ->
-                            RqPill(g.name, { viewModel.openGenre(g) })
+                            RqPill(g.name, { viewModel.pickGenre(g) })
                         },
                     ),
                 )
@@ -722,8 +738,10 @@ private fun MusicShelfContent(
         isTv = isTv,
         ratio = 1f,
         top = top,
+        word = genre?.name,
         loading =
             when {
+                genre != null -> if (genreFound == null) "Loading ${genre?.name.orEmpty()}…" else null
                 d != null -> null
                 discoverProblem -> "Couldn't load what's popular right now."
                 else -> "Loading what's popular…"
@@ -744,154 +762,12 @@ private fun songUnder(song: MusicSong): String =
         else -> song.artist
     }
 
-/** Discover: Top songs, New releases, Top albums, Top artists and Genres (for everything, or one genre) */
-private fun LazyListScope.discoverRows(
-    found: MusicDiscover?,
-    failed: Boolean,
-    onSong: (MusicSong) -> Unit,
-    onAllSongs: (List<MusicSong>) -> Unit,
-    onAlbum: (MusicAlbum) -> Unit,
-    onArtist: (MusicArtist) -> Unit,
-    onGenre: ((MusicGenre) -> Unit)?,
-    onRetry: (() -> Unit)?,
-    songsTitle: String = "Top songs right now",
-    showAll: Boolean = true,
-) {
-    if (found == null) {
-        if (failed && onRetry != null) {
-            item(key = "d-failed") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-                    MutedLine("Couldn't load what's popular right now.", pad = false)
-                    MusicButton("Try again", onClick = onRetry)
-                }
-            }
-        } else {
-            item(key = "d-loading") { MutedLine("Loading what's popular…") }
-        }
-        return
-    }
-    if (showAll && found.songs.size > 10) {
-        // The main page: Top 10, then the rest of the chart as Trending now (like Movies and Shows)
-        item(key = "d-top10") {
-            SongTileRow(title = "Top 10 songs right now", songs = found.songs.take(10), onSong = onSong, allLabel = null, onAll = {})
-        }
-        item(key = "d-trending") {
-            SongTileRow(
-                title = "Trending now",
-                songs = found.songs.drop(10).take(30),
-                onSong = onSong,
-                allLabel = "See all ${found.songs.size}",
-                onAll = { onAllSongs(found.songs) },
-                firstNumber = 11,
-            )
-        }
-    } else if (found.songs.isNotEmpty()) {
-        item(key = "d-songs") {
-            SongTileRow(
-                title = songsTitle,
-                songs = found.songs.take(30),
-                onSong = onSong,
-                allLabel = if (showAll && found.songs.size > 30) "See all ${found.songs.size}" else null,
-                onAll = { onAllSongs(found.songs) },
-            )
-        }
-    }
-    if (found.newReleases.isNotEmpty()) item(key = "d-new") { AlbumRow("New releases", found.newReleases, onAlbum) }
-    found.because.forEachIndexed { i, b ->
-        if (b.songs.isNotEmpty()) {
-            item(key = "d-because-$i") {
-                SongTileRow(
-                    title = "Because you have ${b.song.ifBlank { b.artist }}",
-                    songs = b.songs,
-                    onSong = onSong,
-                    allLabel = null,
-                    onAll = {},
-                    numbered = false,
-                )
-            }
-        }
-    }
-    if (found.picks.isNotEmpty()) item(key = "d-picks") { AlbumRow("Editors' picks", found.picks, onAlbum) }
-    if (found.albums.isNotEmpty()) item(key = "d-albums") { AlbumRow("Top albums", found.albums, onAlbum) }
-    if (found.artists.isNotEmpty()) item(key = "d-artists") { ArtistRow(found.artists, onArtist, title = "Top artists") }
-    if (onGenre != null && found.genres.isNotEmpty()) item(key = "d-genres") { GenreRow(found.genres, onGenre) }
-}
-
-/** Songs as square tiles with their chart number; the last tile opens the whole list */
-@Composable
-private fun SongTileRow(
-    title: String,
-    songs: List<MusicSong>,
-    onSong: (MusicSong) -> Unit,
-    allLabel: String?,
-    onAll: () -> Unit,
-    firstNumber: Int = 1,
-    numbered: Boolean = true,
-) {
-    val isTv = rememberIsTv()
-    val size = if (isTv) 150 else 120
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RowTitle(title)
-        CoverRowMotion(16.dp) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                items(songs.withIndex().toList(), key = { "ts-${it.value.id}" }) { (i, song) ->
-                    Tile(
-                        picture = song.cover,
-                        size = size,
-                        shape = BenflixShapes.Card,
-                        name = if (numbered) "${i + firstNumber}. ${song.title}" else song.title,
-                        line = song.asked ?: if (song.have) "In your music" else song.artist,
-                        onClick = { onSong(song) },
-                        previewId = song.id,
-                    )
-                }
-                if (allLabel != null) {
-                    item(key = "ts-all") {
-                        Column(Modifier.width(size.dp).height(size.dp), verticalArrangement = Arrangement.Center) {
-                            MusicButton(allLabel, primary = true, modifier = Modifier.fillMaxWidth(), onClick = onAll)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GenreRow(
-    genres: List<MusicGenre>,
-    onGenre: (MusicGenre) -> Unit,
-) {
-    val isTv = rememberIsTv()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RowTitle("Genres")
-        CoverRowMotion(16.dp) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                items(genres, key = { "g-${it.id}" }) { g ->
-                    Tile(
-                        picture = g.picture,
-                        size = if (isTv) 130 else 104,
-                        shape = BenflixShapes.Card,
-                        name = g.name,
-                        line = null,
-                        onClick = { onGenre(g) },
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** An artist (best songs, then albums) or an album (its songs, and Ask for the whole album) */
 @Composable
 private fun MusicPageView(
     page: MusicPage,
+    /** How far down the header (and the words in it) reach */
+    top: Dp,
     note: String?,
     onSong: (MusicSong) -> Unit,
     onAlbum: (MusicAlbum) -> Unit,
@@ -905,7 +781,7 @@ private fun MusicPageView(
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(top = top),
     ) {
         item(key = "head") {
             Row(
@@ -917,7 +793,6 @@ private fun MusicPageView(
                     when (page) {
                         is MusicPage.Artist -> page.artist.picture to CircleShape
                         is MusicPage.Album -> page.album.cover to BenflixShapes.Card
-                        is MusicPage.Genre -> page.genre.picture to BenflixShapes.Card
                         is MusicPage.Songs -> page.songs.firstOrNull()?.cover to BenflixShapes.Card
                     }
                 Cover(picture, if (isTv) 120 else 96, shape)
@@ -927,7 +802,6 @@ private fun MusicPageView(
                             when (page) {
                                 is MusicPage.Artist -> page.artist.name
                                 is MusicPage.Album -> page.album.title
-                                is MusicPage.Genre -> page.genre.name
                                 is MusicPage.Songs -> page.title
                             },
                         fontSize = BenflixType.pageTitle,
@@ -984,25 +858,6 @@ private fun MusicPageView(
                 } else {
                     item(key = "hint") { MutedLine("Pick a song to ask for just that one.") }
                     items(songs, key = { "s-${it.id}" }) { SongRow(it, showAlbum = false, onClick = { onSong(it) }) }
-                }
-            }
-
-            is MusicPage.Genre -> {
-                discoverRows(
-                    found = page.found,
-                    failed = false,
-                    onSong = onSong,
-                    onAllSongs = {},
-                    onAlbum = onAlbum,
-                    onArtist = onArtist,
-                    onGenre = null,
-                    onRetry = null,
-                    songsTitle = "Top ${page.genre.name} songs",
-                    showAll = false,
-                )
-                page.found?.songs?.takeIf { it.size > 30 }?.let { songs ->
-                    item(key = "more-title") { RowTitle("More ${page.genre.name} songs") }
-                    items(songs.drop(30), key = { "gs-${it.id}" }) { SongRow(it, onClick = { onSong(it) }) }
                 }
             }
 
@@ -1138,35 +993,6 @@ private fun AlbumRow(
                         name = album.title,
                         line = album.asked ?: listOf(album.year, albumType(album)).filter { it.isNotBlank() }.joinToString(" · "),
                         onClick = { onAlbum(album) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArtistRow(
-    artists: List<MusicArtist>,
-    onArtist: (MusicArtist) -> Unit,
-    title: String = "Artists",
-) {
-    val isTv = rememberIsTv()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RowTitle(title)
-        CoverRowMotion(16.dp) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                items(artists, key = { "ar-${it.id}" }) { artist ->
-                    Tile(
-                        picture = artist.picture,
-                        size = if (isTv) 120 else 96,
-                        shape = CircleShape,
-                        name = artist.name,
-                        line = null,
-                        onClick = { onArtist(artist) },
                     )
                 }
             }

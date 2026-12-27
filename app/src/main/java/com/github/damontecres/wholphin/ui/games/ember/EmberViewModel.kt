@@ -14,25 +14,22 @@ import com.github.damontecres.wholphin.services.BenflixHighScores
 import com.github.damontecres.wholphin.services.DisplayPreferencesService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.ui.games.turns.TurnPlayer
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userApi
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.random.Random
 
-enum class EmberScreen { LOADING, TITLE, LOBBY, SETUP, PLAY, GALLERY, BOOK, HOWTO, PHONE, FAILED }
+enum class EmberScreen { LOADING, TITLE, WHO, SETUP, PLAY, GALLERY, BOOK, HOWTO, FAILED }
 
 /** What this profile has found and done across all runs */
 @Serializable
@@ -62,6 +59,8 @@ data class DraftMember(
     val face: Int,
     /** This person's skill (healer, merchant, ranger, bard, mage, smith) */
     val role: String = "healer",
+    /** Somebody in the room plays them, so they get turns. The others come along for company. */
+    val plays: Boolean = true,
 )
 
 /** The skills, in the order the setup button cycles through them */
@@ -75,7 +74,7 @@ val EmberSkills =
         "smith" to ("Smith" to "Brings a hammer. Fixes the cart and opens locked things."),
     )
 
-/** One button on screen (also sent to the phones) */
+/** One button on screen */
 data class Act(
     val id: String,
     val label: String,
@@ -125,19 +124,9 @@ class EmberViewModel
 
         val kids = KidsMode.isActive
 
-        // ---- phones
-        val joined = mutableStateListOf<Joined>()
-        private val votes = mutableMapOf<String, String>()
-        var tvVote by mutableStateOf<String?>(null)
+        /** What the person at the remote just picked, for the page that shows what came of it */
+        var picked by mutableStateOf("")
             private set
-        var voteNote by mutableStateOf<String?>(null)
-            private set
-        private val phoneReplies = mutableMapOf<String, String>()
-        private var host: EmberLinkHost? = null
-
-        /** Mini-game presses from phones (fish/herb "tap", rocks "left"/"right") */
-        private val _minigameInput = MutableSharedFlow<String>(extraBufferCapacity = 8)
-        val minigameInput: SharedFlow<String> = _minigameInput
 
         // ---- family trail markers
         var family by mutableStateOf<List<Mark>>(emptyList())
@@ -304,22 +293,15 @@ class EmberViewModel
                 }
         }
 
-        /** Something changed: redraw, save, tell the phones */
+        /** Something changed: redraw and save */
         private fun changed() {
             version++
             val e = engine
-            if (e != null) {
-                // drop votes for buttons that aren't on screen any more
-                val ids = actions().map { it.id }.toSet()
-                votes.entries.removeAll { it.value !in ids }
-                if (tvVote != null && tvVote !in ids) tvVote = null
-            }
             if (e != null) {
                 saveRun()
                 if (e.state.phase == Phase.OVER && !e.state.flags.contains("_counted")) runOver(e)
             }
             playMusicForScreen()
-            host?.push()
         }
 
         // -------------------------------------------------------------------------------------
@@ -332,8 +314,13 @@ class EmberViewModel
 
         fun back(): Boolean {
             when (screen) {
-                EmberScreen.GALLERY, EmberScreen.BOOK, EmberScreen.HOWTO, EmberScreen.LOBBY, EmberScreen.SETUP, EmberScreen.PHONE -> {
+                EmberScreen.GALLERY, EmberScreen.BOOK, EmberScreen.HOWTO, EmberScreen.WHO -> {
                     goTo(EmberScreen.TITLE)
+                    return true
+                }
+
+                EmberScreen.SETUP -> {
+                    goTo(EmberScreen.WHO)
                     return true
                 }
 
@@ -396,7 +383,6 @@ class EmberViewModel
         override fun onCleared() {
             saveRun()
             player.stop()
-            host?.stop()
             super.onCleared()
         }
 
@@ -412,51 +398,21 @@ class EmberViewModel
             changed()
         }
 
-        /** "New journey": on a TV, first a chance for phones to join */
-        fun newJourney(isTv: Boolean) {
-            prepareDraft()
-            if (isTv) {
-                startHost()
-                goTo(EmberScreen.LOBBY)
-            } else {
-                goTo(EmberScreen.SETUP)
-            }
-        }
-
-        fun startHost() {
-            if (host != null) return
-            host =
-                EmberLinkHost(
-                    context,
-                    onJoin = { j -> onMain { if (joined.none { it.id == j.id }) joined.add(j) } },
-                    onLeave = { j ->
-                        onMain {
-                            joined.removeAll { it.id == j.id }
-                            votes.remove(j.id)
-                            // The road doesn't wait for a phone that left: everyone still here may have voted already
-                            maybeCount()
-                        }
-                    },
-                    onDo = { j, a -> onMain { phoneDo(j, a) } },
-                    onType = { j, w -> onMain { phoneType(j, w) } },
-                ).also {
-                    it.viewFor = { j -> phoneView(j) }
-                    it.start()
-                }
-        }
-
-        private fun onMain(block: () -> Unit) {
-            viewModelScope.launch(Dispatchers.Main) { block() }
-        }
-
-        private fun prepareDraft() {
+        /** The people from "Who's playing?" are the party. Up to four go, so company joins a small one. */
+        fun pickParty(people: List<TurnPlayer>) {
             val s = story ?: return
+            prepareDraft(s)
+            people.take(PARTY).forEachIndexed { i, p -> draft[i] = draft[i].copy(name = p.name, plays = true) }
+            goTo(EmberScreen.SETUP)
+        }
+
+        private fun prepareDraft(s: Story) {
             draft.clear()
             val r = Random(System.currentTimeMillis())
             val folks = listOf("human", "elf", "dwarf", "human")
             val startSkills = listOf("healer", "ranger", "bard", "merchant")
             val startTraits = s.traits.shuffled(r).map { it.id }
-            repeat(4) { i ->
+            repeat(PARTY) { i ->
                 val folk = folks[i]
                 draft.add(
                     DraftMember(
@@ -465,6 +421,7 @@ class EmberViewModel
                         listOfNotNull(startTraits.getOrNull(i)),
                         r.nextInt(12),
                         role = startSkills[i],
+                        plays = false,
                     ),
                 )
             }
@@ -475,25 +432,6 @@ class EmberViewModel
             draftLength = if (kids) "short" else "medium"
             draftDifficulty = if (kids) "easy" else "normal"
             draftCart = "wagon"
-            // The family as the party: names from the profiles on this server
-            viewModelScope.launch {
-                try {
-                    val names =
-                        withContext(WholphinDispatchers.IO) {
-                            api.userApi
-                                .getPublicUsers()
-                                .content
-                                .mapNotNull { it.name?.trim()?.takeIf { n -> n.isNotBlank() } }
-                        }
-                    val me = serverRepository.currentUser?.name
-                    val ordered = (listOfNotNull(me) + names).distinct().filterNot { it.equals("kids", true) }.take(4)
-                    ordered.forEachIndexed { i, n -> if (i < draft.size) draft[i] = draft[i].copy(name = n.take(14)) }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.i(ex, "Couldn't get profile names for the party")
-                }
-            }
         }
 
         private fun randomName(
@@ -511,13 +449,6 @@ class EmberViewModel
             return list.ifEmpty { listOf("Pip") }.random(r)
         }
 
-        fun renameMember(
-            i: Int,
-            name: String,
-        ) {
-            if (i in draft.indices) draft[i] = draft[i].copy(name = name.take(14))
-        }
-
         fun cycleFolk(i: Int) {
             if (i !in draft.indices) return
             val order = listOf("human", "elf", "dwarf", "fox")
@@ -525,17 +456,8 @@ class EmberViewModel
             draft[i] = draft[i].copy(folk = next, face = Random.nextInt(12))
         }
 
-        /** A new random look, skill and trait. The name stays, so a typed name isn't lost. */
-        fun rerollMember(i: Int) {
-            val s = story ?: return
-            if (i !in draft.indices) return
-            val skills = EmberSkills.keys.filterNot { roleLocked(it) }
-            draft[i] =
-                draft[i].copy(
-                    traits = listOf(s.traits.random().id),
-                    face = Random.nextInt(12),
-                    role = skills.random(),
-                )
+        fun newLook(i: Int) {
+            if (i in draft.indices) draft[i] = draft[i].copy(face = (draft[i].face + 1) % 12)
         }
 
         /** Next skill for this person (locked ones are skipped) */
@@ -555,22 +477,8 @@ class EmberViewModel
             draft[i] = draft[i].copy(traits = listOf(all[(now + 1) % all.size]))
         }
 
-        fun addMember() {
-            val s = story ?: return
-            if (draft.size >= 4) return
-            draft.add(
-                DraftMember(
-                    randomName(s, "human"),
-                    "human",
-                    listOf(s.traits.random().id),
-                    Random.nextInt(12),
-                    role = EmberSkills.keys.filterNot { roleLocked(it) }.random(),
-                ),
-            )
-        }
-
         fun removeMember(i: Int) {
-            if (draft.size > 1 && i in draft.indices) draft.removeAt(i)
+            if (i in draft.indices && !draft[i].plays) draft.removeAt(i)
         }
 
         /** Unlocks: Mage after one finished journey, Smith after two, Hard after one, Royal cart after three */
@@ -602,6 +510,7 @@ class EmberViewModel
                         leader = i == 0,
                         face = d.face,
                         role = if (roleLocked(d.role)) "healer" else d.role,
+                        plays = d.plays,
                     )
                 }
             val setup =
@@ -644,7 +553,33 @@ class EmberViewModel
             val before = if (e.state.legMiles == 0) 0 else e.state.miles * 100 / e.state.legMiles
             val shown = e.travel()
             val marks = passedMarkers(e, before, land)
-            log = if (marks.isEmpty()) shown else shown.copy(text = (shown.text + "\n" + marks.joinToString("\n")).trim())
+            log =
+                when {
+                    // The place tells about itself
+                    e.state.phase == Phase.STOP -> null
+
+                    marks.isEmpty() -> shown
+
+                    else -> shown.copy(text = (shown.text + "\n" + marks.joinToString("\n")).trim())
+                }
+            changed()
+        }
+
+        private fun forage() {
+            val e = engine ?: return
+            log = e.forage()
+            changed()
+        }
+
+        private fun setPace(pace: String) {
+            val e = engine ?: return
+            e.setPace(pace)
+            changed()
+        }
+
+        /** Done with one thing at a stop: the page tells about the place again */
+        fun lookAround() {
+            log = null
             changed()
         }
 
@@ -681,101 +616,18 @@ class EmberViewModel
             changed()
         }
 
-        /** A choice in an event. With phones joined, it's a vote. */
         fun choose(index: Int) {
             val e = engine ?: return
             if (e.state.phase != Phase.EVENT) return
-            if (joined.isEmpty()) {
-                resolveChoice(index, emptyList())
-                return
-            }
-            tvVote = "c$index"
-            version++
-            host?.push()
-            maybeCount()
-        }
-
-        /** Settings, shopping, Continue and mini-game taps happen straight away. Everything else is a vote once phones join. */
-        fun isVote(id: String): Boolean =
-            !(id == "cont" || id == "pace" || id == "rations" || id == "close" || id.startsWith("buy:") || id.startsWith("mg:"))
-
-        /** The TV pressing a button: with phones joined, it's the TV's vote */
-        fun press(id: String) {
-            if (joined.isEmpty() || !isVote(id)) {
-                doAction(id)
-                return
-            }
-            tvVote = id
-            version++
-            host?.push()
-            maybeCount()
-        }
-
-        /** "Decide now": count the votes so far */
-        fun decideNow() {
-            val tv = tvVote ?: votes.values.firstOrNull() ?: return
-            count(tv)
-        }
-
-        private fun maybeCount() {
-            val tv = tvVote ?: return
-            if (joined.all { votes.containsKey(it.id) }) count(tv)
-        }
-
-        private fun count(tv: String) {
-            val all = votes.values.toList() + tv
-            val tally = all.groupingBy { it }.eachCount()
-            val top = tally.values.maxOrNull() ?: return
-            val leaders = tally.filterValues { it == top }.keys
-            // Ties go to the TV (the party leader)
-            val winner = if (tv in leaders) tv else leaders.first()
-            val grumblers =
-                joined.filter { votes[it.id] != null && votes[it.id] != winner }.map { it.name } +
-                    (if (tv != winner) listOf("The TV") else emptyList())
-            voteNote = if (all.size > 1) "Votes: " + tally.entries.joinToString { "${it.value} for ${labelOf(it.key)}" } else null
-            val idx = winner.removePrefix("c").toIntOrNull()
-            if (engine?.state?.phase == Phase.EVENT && winner.startsWith("c") && idx != null) {
-                resolveChoice(idx, grumblers)
-                return
-            }
-            votes.clear()
-            tvVote = null
-            if (grumblers.isNotEmpty()) {
-                val g = grumblers.joinToString(" and ")
-                voteNote = (voteNote?.let { "$it. " } ?: "") + "$g grumble${if (grumblers.size == 1) "s" else ""}, but goes along."
-            }
-            doAction(winner)
-        }
-
-        private fun labelOf(action: String): String {
-            actions().firstOrNull { it.id == action }?.let { return it.label }
-            val e = engine ?: return action
-            val ev = e.currentEvent ?: return action
-            val i = action.removePrefix("c").toIntOrNull() ?: return action
-            return ev.choices.getOrNull(i)?.let { e.choiceLabel(it) } ?: action
-        }
-
-        private fun resolveChoice(
-            index: Int,
-            grumblers: List<String>,
-        ) {
-            val e = engine ?: return
-            val shown = e.choose(index)
-            if (grumblers.isNotEmpty()) {
-                val g = grumblers.joinToString(" and ")
-                e.state.shown =
-                    shown.copy(text = shown.text + "\n\n($g grumble${if (grumblers.size == 1) "s" else ""}, but goes along with it.)")
-            }
-            votes.clear()
-            tvVote = null
+            picked = actions().firstOrNull { it.id == "c$index" }?.label.orEmpty()
+            e.choose(index)
             changed()
         }
 
         fun continueOn() {
             val e = engine ?: return
-            val shown = e.continueOn()
-            log = shown
-            voteNote = null
+            picked = ""
+            log = e.continueOn()
             changed()
         }
 
@@ -785,11 +637,12 @@ class EmberViewModel
             with: String? = null,
         ) {
             val e = engine ?: return
+            picked = ""
             log = e.act(verb, thing, with)
             changed()
         }
 
-        /** Typing a command (TV keyboard, phone keyboard or a joined phone) */
+        /** Typing a command */
         fun type(words: String): Shown? {
             val e = engine ?: return null
             if (e.state.phase != Phase.STOP) return null
@@ -908,6 +761,13 @@ class EmberViewModel
             }
         }
 
+        /** The same people, another trip */
+        fun goAgain() {
+            engine = null
+            log = null
+            if (draft.isEmpty()) goTo(EmberScreen.WHO) else goTo(EmberScreen.SETUP)
+        }
+
         fun backToTitle() {
             engine = null
             log = null
@@ -915,35 +775,28 @@ class EmberViewModel
         }
 
         // -------------------------------------------------------------------------------------
-        // The buttons for each part of the game (the TV shows them, and so do the phones)
+        // The buttons for each part of the game
 
         fun actions(): List<Act> {
             val e = engine ?: return emptyList()
             return when (e.state.phase) {
                 Phase.TRAVEL -> {
+                    // With nothing left to eat, food comes first
+                    val hungry = e.state.food == 0
                     listOfNotNull(
-                        Act("go", "Keep going", "Travel one day down the road"),
-                        Act("camp", "Make camp", "Rest a day: heals, warms the egg, calms magic"),
-                        Act(
-                            "pace",
-                            "Pace: ${e.state.pace}",
-                            when (e.state.pace) {
-                                "easy" -> "Slow but restful. Press to change"
-                                "hard" -> "Fast but tiring, more fevers. Press to change"
-                                else -> "Normal speed. Press to change"
-                            },
-                        ),
-                        Act(
-                            "rations",
-                            "Food: ${e.state.rations}",
-                            when (e.state.rations) {
-                                "little" -> "Saves food, but more fevers. Press to change"
-                                "lots" -> "Uses more food, keeps spirits up. Press to change"
-                                else -> "2 food each a day. Press to change"
-                            },
-                        ),
+                        if (hungry) Act("forage", "Look for food", "There's nothing left to eat") else null,
+                        Act("go", "Keep going", "Until something happens"),
+                        Act("camp", "Make camp", if (e.eggHere && !e.hatched) "Rest, and warm the egg" else "Everyone rests"),
+                        when {
+                            hungry -> null
+                            e.foodLow -> Act("forage", "Look for food", "Takes a day")
+                            e.state.pace == "steady" -> Act("slower", "Slow down", "Everyone stays healthier")
+                            e.state.pace == "hard" -> Act("steady", "Normal speed", "You're rushing now")
+                            else -> Act("steady", "Normal speed", "You're going slowly now")
+                        },
                         if (e.state.herbs > 0 && e.active.any { it.sick || it.health < 3 }) {
-                            Act("herbs", "Use herbs", "Heals whoever is sick or hurt")
+                            val who = e.active.filter { it.sick || it.health < 3 }.minBy { it.health }
+                            Act("herbs", "Use herbs", if (who.sick) "${who.name} has a fever" else "${who.name} is hurt")
                         } else {
                             null
                         },
@@ -952,50 +805,48 @@ class EmberViewModel
 
                 Phase.EVENT -> {
                     val ev = e.currentEvent ?: return emptyList()
-                    e.choices(ev).map { (i, c) ->
-                        val chance = c.roll?.let { " (${e.rollChance(it)}%)" }.orEmpty()
-                        Act("c$i", e.choiceLabel(c) + chance)
+                    e.choices(ev).flatMap { (i, c) ->
+                        val roll = c.roll
+                        listOfNotNull(
+                            Act("c$i", e.choiceLabel(c), e.choiceHint(c)),
+                            if (roll != null && e.emberReady && ev.choices.first { it.roll != null } == c) {
+                                Act("c${i + EmberEngine.WITH_EMBER}", e.choiceLabel(c), "Ember helps")
+                            } else {
+                                null
+                            },
+                        )
                     }
                 }
 
                 Phase.RESULT, Phase.OVER -> {
-                    if (e.state.phase == Phase.RESULT) listOf(Act("cont", "Continue")) else emptyList()
+                    if (e.state.phase == Phase.RESULT) listOf(Act("cont", "Go on")) else emptyList()
                 }
 
                 Phase.STOP -> {
                     val s = e.currentStop ?: return emptyList()
-                    e.visibleThings(s).take(6).map { Act("look:${it.id}", "Look at ${it.name}") } +
-                        e
-                            .visibleThings(s)
-                            .filter { it.person }
-                            .take(3)
-                            .map { Act("talk:${it.id}", "Talk to ${it.name}") } +
+                    e.visibleThings(s).map { Act("thing:${it.id}", it.name.replaceFirstChar { c -> c.uppercase() }) } +
                         listOfNotNull(
-                            if (s.market) Act("market", "Market") else null,
-                            Act("leave", if (s.final) "Finish the journey" else "Leave"),
+                            if (s.market) Act("market", "The market") else null,
+                            Act("leave", if (s.final) "Finish the trip" else "Move on"),
                         )
                 }
 
                 Phase.MARKET -> {
-                    e.shopItems().map { Act("buy:${it.id}", "${it.name} (${e.price(it)} gold)") } + Act("close", "Done shopping")
+                    e.shopItems().map {
+                        Act("buy:${it.id}", it.name.replaceFirstChar { c -> c.uppercase() }, "${e.price(it)} gold")
+                    } + Act("close", "Done shopping")
                 }
 
                 Phase.FORK -> {
-                    e.state.forkOptions.map { Act("fork:$it", "${e.story.land(it).name}: ${e.forkLabel(it)}") }
+                    e.state.forkOptions.map { Act("fork:$it", e.story.land(it).name, e.forkLabel(it)) }
                 }
 
                 Phase.CAMP -> {
-                    listOf(Act("leavecamp", "Pack up and go on", "Back on the road"))
+                    listOf(Act("leavecamp", "Pack up and go on"))
                 }
 
                 Phase.MINIGAME -> {
-                    if (e.state.minigame ==
-                        "rocks"
-                    ) {
-                        listOf(Act("mg:left", "◀ Left"), Act("mg:right", "Right ▶"))
-                    } else {
-                        listOf(Act("mg:tap", "Now!"))
-                    }
+                    emptyList()
                 }
             }
         }
@@ -1004,196 +855,22 @@ class EmberViewModel
             when {
                 id == "go" -> travel()
                 id == "camp" -> camp()
+                id == "forage" -> forage()
+                id == "slower" -> setPace("easy")
+                id == "steady" -> setPace("steady")
                 id == "pace" -> cyclePace()
                 id == "rations" -> cycleRations()
                 id == "herbs" -> useHerbs()
                 id.startsWith("c") && id.drop(1).toIntOrNull() != null -> choose(id.drop(1).toInt())
                 id == "cont" -> continueOn()
-                id.startsWith("look:") -> act(Verb.LOOK, id.removePrefix("look:"))
-                id.startsWith("talk:") -> act(Verb.TALK, id.removePrefix("talk:"))
                 id == "market" -> openMarket()
                 id == "leave" -> leaveStop()
                 id.startsWith("buy:") -> buy(id.removePrefix("buy:"))
                 id == "close" -> closeMarket()
                 id.startsWith("fork:") -> pickFork(id.removePrefix("fork:"))
                 id == "leavecamp" -> leaveCamp()
-                id.startsWith("mg:") -> _minigameInput.tryEmit(id.removePrefix("mg:"))
             }
         }
-
-        private fun phoneDo(
-            j: Joined,
-            action: String,
-        ) {
-            val e = engine ?: return
-            if (screen != EmberScreen.PLAY) return
-            if (actions().none { it.id == action }) return
-            if (isVote(action)) {
-                votes[j.id] = action
-                version++
-                host?.push()
-                maybeCount()
-                return
-            }
-            doAction(action)
-        }
-
-        private fun phoneType(
-            j: Joined,
-            words: String,
-        ) {
-            val r = type(words)
-            phoneReplies[j.id] = r?.text ?: "You can type when the party is at a stop."
-            host?.push()
-        }
-
-        /** Votes so far for a choice (for the TV to show) */
-        fun votesFor(action: String): List<String> =
-            joined.filter { votes[it.id] == action }.map { it.name } + (if (tvVote == action) listOf("TV") else emptyList())
-
-        private fun phoneView(j: Joined): PhoneView {
-            val e = engine
-            if (screen != EmberScreen.PLAY || e == null) {
-                return PhoneView(
-                    title = "Ember Road",
-                    text =
-                        if (screen == EmberScreen.LOBBY ||
-                            screen == EmberScreen.SETUP
-                        ) {
-                            "You're in! Waiting for the journey to start on the TV…"
-                        } else {
-                            "Waiting for the TV…"
-                        },
-                    status = "${joined.size} phone${if (joined.size == 1) "" else "s"} joined",
-                )
-            }
-            val title =
-                when (e.state.phase) {
-                    Phase.EVENT -> e.currentEvent?.title.orEmpty()
-                    Phase.STOP, Phase.MARKET -> e.currentStop?.name.orEmpty()
-                    Phase.FORK -> "A fork in the road"
-                    Phase.CAMP -> "Camp"
-                    Phase.OVER -> e.endingDef?.title.orEmpty()
-                    Phase.MINIGAME -> "Mini-game!"
-                    else -> e.land.name
-                }
-            val text =
-                when (e.state.phase) {
-                    Phase.EVENT -> {
-                        e.currentEvent?.let { e.eventText(it) }.orEmpty()
-                    }
-
-                    Phase.RESULT, Phase.CAMP -> {
-                        e.state.shown
-                            ?.text
-                            .orEmpty()
-                    }
-
-                    Phase.STOP -> {
-                        log?.text ?: e.currentStop?.let { e.stopIntro(it) }.orEmpty()
-                    }
-
-                    Phase.OVER -> {
-                        "The journey is over. Score: ${e.state.score}"
-                    }
-
-                    else -> {
-                        log?.text.orEmpty()
-                    }
-                }
-            return PhoneView(
-                title = title,
-                text = text.take(1500),
-                actions =
-                    actions().map { a ->
-                        val n = votesFor(a.id).size
-                        PhoneAction(a.id, a.label + if (n > 0) "  ($n vote${if (n == 1) "" else "s"})" else "", a.hint)
-                    },
-                vote = actions().any { isVote(it.id) },
-                hint = phoneHint(e, j),
-                bag = bagText(e),
-                mine = votes[j.id],
-                typing = e.state.phase == Phase.STOP,
-                reply = phoneReplies[j.id],
-                status =
-                    "Day ${e.state.day} · Food ${e.state.food} · Gold ${e.state.gold} · Spirit ${e.state.spirit}/10" +
-                        if (e.eggHere && !e.hatched) " · Egg warmth ${e.state.warmth}/10" else "",
-            )
-        }
-
-        /** Plain words for a phone: is this a vote, or does pressing do it straight away? */
-        private fun phoneHint(
-            e: EmberEngine,
-            j: Joined,
-        ): String =
-            when {
-                e.state.phase == Phase.MINIGAME -> {
-                    "Play along! Tap at the right moment."
-                }
-
-                e.state.phase == Phase.RESULT -> {
-                    "Anyone can press Continue."
-                }
-
-                e.state.phase == Phase.MARKET -> {
-                    "Anyone can buy straight away. The gold is shared, so agree first! Done shopping is for anyone too."
-                }
-
-                votes[j.id] != null && tvVote == null -> {
-                    "Your vote is in. Waiting for the TV to vote too (or press Decide now on the TV)."
-                }
-
-                votes[j.id] != null -> {
-                    "Your vote is in. Waiting for the others. You can still change it."
-                }
-
-                e.state.phase == Phase.TRAVEL -> {
-                    "Every step is a vote: every phone and the TV picks one. Most votes win, a tie goes to the TV. " +
-                        "Pace and Food change straight away."
-                }
-
-                e.state.phase == Phase.STOP -> {
-                    "Every step is a vote. Most votes win, a tie goes to the TV. You can also type what to do, like \"look under the bridge\"."
-                }
-
-                else -> {
-                    "This is a vote. Every phone and the TV picks one. Most votes win, and a tie goes to the TV."
-                }
-            }
-
-        /** The bag, spells and party in words (for phones) */
-        private fun bagText(e: EmberEngine): String {
-            val s = e.story
-            val items =
-                e.state.items
-                    .groupingBy { it }
-                    .eachCount()
-                    .map { (id, n) -> (s.item(id)?.name ?: id) + if (n > 1) " ×$n" else "" }
-            val party =
-                e.state.members.map { m ->
-                    m.name + ": " +
-                        listOfNotNull(
-                            m.role?.let { EmberSkills[it]?.first },
-                            m.traits.firstOrNull()?.let { s.trait(it)?.name },
-                        ).joinToString(", ") + if (m.gone) " (went home)" else ""
-                }
-            return listOf(
-                "Party\n" + party.joinToString("\n"),
-                "Items\n" + items.joinToString().ifEmpty { "Nothing but crumbs" },
-                "Herbs: ${e.state.herbs}",
-                "Spells\n" + e.state.spells.joinToString { s.spell(it)?.name ?: it },
-                "Journal\n" +
-                    e.state.journal
-                        .takeLast(6)
-                        .reversed()
-                        .joinToString("\n"),
-            ).joinToString("\n\n")
-        }
-
-        /** This phone's name when it joins a TV's game */
-        val phoneName: String get() =
-            serverRepository.currentUser?.name?.take(20) ?: android.os.Build.MODEL
-                .take(20)
 
         /** Server, user and sign-in for watching a show on the side */
         fun sideShowAuth(): Triple<String, String, String>? {
@@ -1207,5 +884,8 @@ class EmberViewModel
         companion object {
             /** The "Highest scores" board key */
             const val BOARD_KEY = "EMBER_ROAD"
+
+            /** How many go on the trip */
+            const val PARTY = 4
         }
     }

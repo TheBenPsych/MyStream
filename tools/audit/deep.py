@@ -378,7 +378,7 @@ def bad_wifi():
     t = None
     while time.time() - t0 < 60:
         root = d.dump()
-        if d.find(root, r"taking a nap|being worked on|Checking again") is None and d.texts(root):
+        if d.find(root, r"Tower isn't answering") is None and d.texts(root):
             t = round(time.time() - t0, 1)
             break
         time.sleep(2)
@@ -621,11 +621,24 @@ def requests():
     if not ONLY:
         note("requests needs its own run (only = requests), it has a pretend Requests in front of the server")
         return
+
+    def picks(which):
+        urllib.request.urlopen(f"http://127.0.0.1:8097/pretend/picks/{which}", timeout=20).close()
+
+    # First as it is while Tower hasn't the picks yet: words, then popular titles, then the person's own by themselves
+    picks("nothing")
     if not d.open_place("Requests"):
+        picks("own")
         j.problem("could not open a page from the menu", "Requests")
         return
     tv = MODE == "tv"
-    time.sleep(10)
+    time.sleep(12)
+    j.step("rq-for-you-nothing-yet")
+    picks("popular")
+    time.sleep(24)
+    j.step("rq-for-you-popular")
+    picks("own")
+    time.sleep(26)
     j.step("rq-for-you")
     if tv:
         # (it opens on the first cover, not on the words)
@@ -695,10 +708,67 @@ def requests():
             time.sleep(8)
             j.step(f"rq-browse-{kind.lower()}")
             d.check_crash(f"Browse, {kind}")
+            # A word over the covers fills the rows with that kind
+            name = {"Anime": "Isekai", "Music": "Pop", "Books": "Fantasy", "Manga": "Comedy"}.get(kind)
+            n = d.find(d.dump(), rf"^{name}$") if name else None
+            if n is not None:
+                d.tap(n)
+                time.sleep(6)
+                j.step(f"rq-browse-{kind.lower()}-word")
+                if tv:
+                    d.key("DPAD_DOWN", wait=3)
+                    j.step(f"rq-browse-{kind.lower()}-word-lit")
+                    d.key("DPAD_UP", wait=1.5)
     for name in ("Your asks", "Manage"):
         if not word(name):
             continue
-        j.step(f"rq-{name.lower().replace(' ', '-')}")
+        at = f"rq-{name.lower().replace(' ', '-')}"
+        j.step(at)
+        if tv:
+            # (Down from the words lands on the first cover, or on the first person waiting)
+            d.key("DPAD_DOWN", wait=2.5)
+            j.step(f"{at}-lit")
+            for n in (1, 2):
+                d.key("DPAD_RIGHT", 2, wait=0.6)
+                time.sleep(1.5)
+                j.step(f"{at}-right-{n}")
+            if name == "Your asks":
+                d.key("DPAD_RIGHT", 5, wait=0.4)
+                time.sleep(1.5)
+                j.step(f"{at}-end")
+                continue
+            for n in range(1, 4):
+                d.key("DPAD_DOWN", n, wait=0.8)
+                j.step(f"{at}-down-{n}")
+            d.key("DPAD_CENTER", wait=2)
+            j.step(f"{at}-line-open")
+            d.key("BACK", wait=1.5)
+            d.key("DPAD_UP", 12, wait=0.3)
+            j.step(f"{at}-top")
+        else:
+            d.sh("input swipe 500 1700 500 500 400")
+            time.sleep(2)
+            j.step(f"{at}-lower")
+            d.sh("input swipe 500 1700 500 500 400")
+            time.sleep(2)
+            j.step(f"{at}-lowest")
+            for _ in range(3):
+                d.sh("input swipe 500 600 500 1700 200")
+            time.sleep(1)
+        n = d.find(d.dump(), r"^Choices$")
+        if n is not None:
+            d.tap(n)
+            time.sleep(2)
+            j.step(f"{at}-choices")
+            n = d.find(d.dump(), r"^Hidden titles")
+            if n is not None:
+                d.tap(n)
+                time.sleep(3)
+                j.step(f"{at}-hidden")
+                d.key("BACK", wait=1.5)
+        elif name == "Manage":
+            note("Manage: no Choices button")
+        d.check_crash(f"Requests, {name}, inside")
 
 
 def settings():

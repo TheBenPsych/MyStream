@@ -1,5 +1,5 @@
-/* Benflix web: the startup intro, signing in, Who's watching, Home with the four doors and the
-   profile menu. Follows the approved redesign (setup screens, intro, Home, menu). */
+/* Glowfin web: the startup intro, leaving Kids, Home and the profile menu. Who's watching and signing in are in
+   js/signin.js. */
 "use strict";
 
 // ---------- intro: logo fades in, holds, then glides up into Who's watching ----------
@@ -17,48 +17,6 @@ B.intro = () => new Promise((done) => {
     if (!lite && !calm) el.classList.add("glide");
     setTimeout(() => { el.classList.add("done"); done(); setTimeout(() => el.remove(), 300); }, lite || calm ? 250 : 750);
   }, 700);
-});
-
-// ---------- Who's watching ----------
-// Redesign 2 (su-family): the night sea behind, the grown-ups as big round pictures in one row,
-// and Kids profiles a little smaller at the end with the names lined up.
-B.route(/^\/who$/, async () => {
-  // Issue hunt 2026-12-07 (R6): the time spent here choosing (and typing a PIN) isn't part of how long Glowfin took to open
-  if (!B.openSent && !B.whoAt) B.whoAt = performance.now();
-  // Switching profile stops the last person's music and forgets their hearts
-  if (B.music) { B.music.stop(); B.music.liked.clear(); }
-  B.me = null;
-  const list = B.profiles();
-  if (!list.length) return B.go("#/signin");
-  const last = load("benflix.last");
-  const order = list.slice().sort((a, b) => (!!a.kids - !!b.kids) || a.name.localeCompare(b.name));
-  B.page().innerHTML = `<div class="who fade-in">
-    ${B.nightSea()}
-    <img class="wholt" src="web/img/light/who.webp" alt="" aria-hidden="true">
-    ${B.logo()}
-    <h1>Who's watching?</h1>
-    <div class="people">${order.map((p) => `<button class="person${p.kids ? " small" : ""}" data-id="${esc(p.id)}">${B.picHtml(p, "", 260)}<span>${esc(p.name)}</span>${p.expired ? '<span class="gone">Sign in again</span>' : ""}</button>`).join("")}</div>
-    <p class="hint">Change your picture any time in Settings › You</p>
-    <div class="add"><button class="linkbtn" id="addSomeone">Add someone</button></div>
-  </div>`;
-  const focus = $(`.person[data-id="${CSS.escape(last || "")}"]`) || $(".person");
-  if (focus) focus.focus();
-  $(".people").onclick = (e) => {
-    const b = e.target.closest(".person"); if (!b) return;
-    const p = B.profiles().find((x) => x.id === b.dataset.id);
-    if (!p) return;
-    if (p.expired) return B.go(`#/signin?name=${enc(p.name)}`);
-    const open = async () => {
-      if (await B.leavingKids(p) === false) return;
-      B.pick(p.id);
-      sessionStorage.setItem("benflix.picked", p.id);
-      B.doorsGrow = true;
-      B.go("#/home");
-    };
-    open();
-  };
-  $("#addSomeone").onclick = () => B.go("#/signin");
-  B.freshPics(list);
 });
 
 // ---------- leaving Kids ----------
@@ -123,145 +81,6 @@ B.askPin = (title, line, check, onStay) => new Promise((done) => {
   show();
   document.body.appendChild(m);
   $("button", m).focus();
-});
-
-// Ben 2026-11-18: the still "night sea" behind Who's watching and sign-in (same as the TV and phone app).
-// Night sky + faint stars, violet glow on the horizon, calm water, and the Glowfin fin with its mirror
-// image in the water. No animations and no lines on the water (Ben). Nothing to load from the Tower.
-B.nightSea = () => {
-  // The fin on the horizon (y 64 in this drawing) is the logo's own picture, so the two always match
-  const fin = `<image href="web/img/glowfin-mark.svg" x="18" y="8.5" width="59" height="59" clip-path="url(#nsC)"/>`;
-  return `<div class="nsea" aria-hidden="true"><div class="sky"></div><div class="haze"></div>
-    <div class="water"><div class="pool"></div><div class="line"></div></div>
-    <svg class="far" viewBox="8 8 80 104"><defs>
-      <clipPath id="nsC"><rect x="0" y="0" width="100" height="64"/></clipPath>
-      <linearGradient id="nsF" gradientUnits="userSpaceOnUse" x1="0" y1="64" x2="0" y2="108"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-      <mask id="nsM" maskUnits="userSpaceOnUse" x="0" y="64" width="100" height="50"><rect x="0" y="64" width="100" height="50" fill="url(#nsF)"/></mask>
-      <radialGradient id="nsR"><stop offset="0" stop-color="#1fa8e6" stop-opacity=".45"/><stop offset="1" stop-color="#1fa8e6" stop-opacity="0"/></radialGradient></defs>
-      <ellipse cx="50" cy="64" rx="48" ry="9" fill="url(#nsR)"/>
-      <g mask="url(#nsM)"><g transform="matrix(1 0 0 -0.85 0 118.4)">${fin}</g></g>
-      ${fin}</svg></div>`;
-};
-
-// ---------- sign in ----------
-// Redesign 2 (su-s-quick): on a wide screen the left half is "Sign in with your phone" (a Quick Connect
-// code and the steps) and the right half is "Or type it in". Narrow screens get just the form, with a
-// line about signing in with a code. When it doesn't work, plain words and one button.
-B.signInProblem = (err, name) => {
-  const st = err && err.status, msg = String((err && err.message) || "");
-  const who = String(name || "").trim();
-  if (st === 0 || /couldn't reach|is it on/i.test(msg)) return { kind: "reach", title: "Tower is restarting or offline", line: "If it's restarting, it's back in a few minutes. Try again then.", button: "Try again" };
-  if (st === 403 || /too many|limit how many devices/i.test(msg)) {
-    const whose = who ? `${who}'s account` : "This account";
-    return { kind: "many", title: "On too many TVs", line: `${whose} is on too many TVs. Sign out on one${/^ben$/i.test(who) ? "" : ", or ask Ben"}.`, button: "OK" };
-  }
-  if (st === 401 || /accept that name and password|wrong password/i.test(msg)) return { kind: "wrong", title: "Wrong password", line: "Check the name and password and try again. Capital letters count.", button: "Type it again" };
-  if (st === 400 && /name/i.test(msg)) return { kind: "wrong", title: "Type your name first", line: "Your name is the one you use for Glowfin on the TV.", button: "OK" };
-  return { kind: "other", title: "That didn't work", line: msg || "Something went wrong signing in. Try again in a minute.", button: "Try again" };
-};
-B.route(/^\/signin/, async () => {
-  if (!B.openSent && !B.whoAt) B.whoAt = performance.now();
-  B.me = null;
-  const name0 = B.q("name") || "";
-  const back = B.profiles().length ? `<button class="linkbtn" id="toWho">Back to Who's watching</button>` : "";
-  const wide = () => matchMedia("(min-width: 820px)").matches;
-  let gen = 0, codeOnPhone = false; // gen: each new code wait gets a number, so old waits stop
-  const draw = () => {
-    gen++;
-    const form = `<form id="f" class="half type">
-        <h2>${wide() ? "Or type it in" : "Sign in to Glowfin"}</h2>
-        <label>Name<input class="field" id="nm" autocomplete="username" value="${esc(name0)}"></label>
-        <label>Password<input class="field" id="pw" type="password" autocomplete="current-password" placeholder="Leave it empty if you don't have one"></label>
-        <div id="prob"></div>
-        <div class="btns"><button class="btn white" type="submit" id="go">Sign in</button></div>
-        ${wide() ? "" : `<p class="dim small">Already signed in on a TV or phone? <button class="linkbtn" type="button" id="useCode">Sign in with a code instead</button></p>`}
-      </form>`;
-    const phone = `<div class="half phone">
-        <h2>Sign in with your phone</h2>
-        <p>In Glowfin on your phone, tap More, then your name, then Sign in a TV, and type this code:</p>
-        <div id="code">${B.spinner()}</div>
-        <div id="qcProb"></div>
-        ${wide() ? "" : `<button class="btn" type="button" id="useForm">Type it in instead</button>`}
-      </div>`;
-    const inner = wide() ? `${phone}<div class="divider"></div>${form}` : (codeOnPhone ? phone : form);
-    B.page().innerHTML = `<div class="signin">${B.nightSea()}<div class="card ${wide() ? "two" : ""} fade-in">${B.logo()}<div class="halves">${inner}</div><div style="margin-top:22px">${back}</div></div></div>`;
-    const w = $("#toWho"); if (w) w.onclick = () => { gen++; B.go("#/who"); };
-    const uc = $("#useCode"); if (uc) uc.onclick = () => { codeOnPhone = true; draw(); };
-    const uf = $("#useForm"); if (uf) uf.onclick = () => { codeOnPhone = false; draw(); };
-    if ($("#f")) wireForm();
-    if ($("#code")) quickConnect();
-  };
-  const showProblem = (box, p, onButton) => {
-    box.innerHTML = `<div class="problem"><b>${esc(p.title)}</b><p>${esc(p.line)}</p><button class="btn white" type="button">${esc(p.button)}</button></div>`;
-    const b = box.querySelector("button"); b.focus();
-    b.onclick = () => { box.innerHTML = ""; onButton(); };
-  };
-  const wireForm = () => {
-    const nm = $("#nm"), pw = $("#pw");
-    (name0 ? pw : nm).focus();
-    $("#f").onsubmit = async (e) => {
-      e.preventDefault();
-      const name = nm.value.trim();
-      if (!name) { nm.classList.add("bad"); nm.focus(); return; }
-      const go = $("#go"); go.disabled = true; go.textContent = "Signing in…"; $("#prob").innerHTML = "";
-      const device = B.newDevice();
-      try {
-        const s = await B.call("POST", "api/web/login", { username: name, password: pw.value, device }, { device });
-        finish(s, device);
-      } catch (err) {
-        go.disabled = false; go.textContent = "Sign in";
-        const p = B.signInProblem(err, name);
-        if (p.kind === "wrong") pw.classList.add("bad");
-        showProblem($("#prob"), p, () => {
-          pw.classList.remove("bad");
-          if (p.kind === "wrong") { pw.value = ""; pw.focus(); }
-          else if (p.kind === "reach" || p.kind === "other") $("#f").requestSubmit();
-          else nm.focus();
-        });
-      }
-    };
-    nm.oninput = () => nm.classList.remove("bad");
-  };
-  const quickConnect = async () => {
-    const my = ++gen, device = B.newDevice();
-    const stop = () => my !== gen || !$("#code") || !location.hash.startsWith("#/signin");
-    try {
-      const s = await B.call("POST", "api/web/qc/start", {}, { device });
-      if (stop()) return;
-      $("#code").innerHTML = `<div class="code">${String(s.code || "").split("").map((c) => `<b>${esc(c)}</b>`).join("")}</div><p class="dim">Waiting for your phone…</p>`;
-      const tick = async () => {
-        if (stop()) return;
-        try {
-          const c = await B.call("POST", "api/web/qc/check", { secret: s.secret }, { device });
-          if (c.ok) return finish(await B.call("POST", "api/web/qc/finish", { secret: s.secret }, { device }), device);
-          // the code ran out: get a fresh one
-          if (c.gone) return quickConnect();
-        } catch (err) {}
-        setTimeout(tick, 3000);
-      };
-      setTimeout(tick, 3000);
-    } catch (err) {
-      if (stop()) return;
-      $("#code").innerHTML = "";
-      const p = B.signInProblem(err, "");
-      showProblem($("#qcProb"), Object.assign({}, p, { title: /turned off/i.test(err.message) ? "Quick Connect is off" : "No code right now", line: /turned off/i.test(err.message) ? err.message : p.line, button: "Try again" }), () => { $("#code").innerHTML = B.spinner(); quickConnect(); });
-    }
-  };
-  const finish = (s, device) => {
-    gen++;
-    const p = { id: s.id, name: s.name, token: s.token, admin: !!s.admin, kids: !!s.kids, image: s.image || null, device };
-    const old = B.profiles().find((x) => x.id === p.id);
-    if (old && old.token !== p.token) {
-      // Signed in again: the old sign-in isn't needed any more
-      B.call("POST", "api/web/jf/Sessions/Logout", undefined, { profile: old, quiet401: true }).catch(() => {});
-    }
-    B.addProfile(p);
-    B.pick(p.id);
-    sessionStorage.setItem("benflix.picked", p.id);
-    B.doorsGrow = true;
-    B.go("#/home");
-  };
-  draw();
 });
 
 // ---------- Home ----------
@@ -453,6 +272,8 @@ B.report = async (item) => {
 // ---------- start ----------
 B.start = async () => {
   const picked = sessionStorage.getItem("benflix.picked");
+  // A TV's square, opened on a phone: that page comes first, whoever used Glowfin here last
+  if (/^#\/letin\b/.test(location.hash)) return B.render();
   if (picked && B.profiles().some((p) => p.id === picked && !p.expired)) {
     B.pick(picked);
     B.freshPics([B.me]);

@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,12 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,10 +44,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.games.look.GameButton
+import com.github.damontecres.wholphin.ui.games.look.GamePhone
+import com.github.damontecres.wholphin.ui.games.look.GameStage
+import com.github.damontecres.wholphin.ui.games.look.SIDE
+import com.github.damontecres.wholphin.ui.games.look.WIDE
+import com.github.damontecres.wholphin.ui.games.look.at
+import com.github.damontecres.wholphin.ui.games.party.Words
+import com.github.damontecres.wholphin.ui.games.turns.WhoIsPlaying
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
@@ -66,30 +70,6 @@ fun EmberRoadPage(
     viewModel: EmberViewModel = hiltViewModel(),
 ) {
     val isTv = rememberIsTv()
-    // Phones can join from the moment a TV opens the game
-    LaunchedEffect(isTv) { if (isTv) viewModel.startHost() }
-    // Calm W9 Quick Join: phones hear the TV waits for players while its lobby is open; a phone that tapped Join on
-    // the bar goes straight to joining
-    com.github.damontecres.wholphin.ui.games.QuickJoinHost(
-        waiting = viewModel.screen == EmberScreen.LOBBY,
-        kind = "ember",
-        game = "Ember Road",
-        kidsOk = true,
-    )
-    // With phones joined nobody has to touch the remote, so keep the screensaver away
-    com.github.damontecres.wholphin.ui.games.KeepGameAwake(
-        viewModel.screen == EmberScreen.PLAY && viewModel.joined.isNotEmpty(),
-        viewModel.version,
-    )
-    LaunchedEffect(viewModel.screen) {
-        if (!isTv &&
-            viewModel.screen == EmberScreen.TITLE &&
-            com.github.damontecres.wholphin.services.QuickJoin.joining
-                ?.kind == "ember"
-        ) {
-            viewModel.goTo(EmberScreen.PHONE)
-        }
-    }
     // Music stops when the app goes to the background
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -130,8 +110,14 @@ fun EmberRoadPage(
                 TitleScreen(viewModel, isTv)
             }
 
-            EmberScreen.LOBBY -> {
-                LobbyScreen(viewModel)
+            EmberScreen.WHO -> {
+                WhoIsPlaying(
+                    title = "Ember Road",
+                    least = 1,
+                    most = EmberViewModel.PARTY,
+                    onStart = viewModel::pickParty,
+                    onLeave = { viewModel.goTo(EmberScreen.TITLE) },
+                )
             }
 
             EmberScreen.SETUP -> {
@@ -152,10 +138,6 @@ fun EmberRoadPage(
 
             EmberScreen.HOWTO -> {
                 HowToScreen(viewModel, isTv)
-            }
-
-            EmberScreen.PHONE -> {
-                EmberPhoneScreen(viewModel)
             }
         }
     }
@@ -190,7 +172,21 @@ private fun EmberPage(
 }
 
 // -----------------------------------------------------------------------------------------------
-// Title
+// The first page
+
+/** A painted scene behind a whole page, dark enough to read on */
+@Composable
+private fun PaintedPage(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        WideScene("title", SceneOpts(), Modifier.fillMaxSize(), bottom = EmberArt.H)
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0x990C0D12), Color(0xD90C0D12), Color(0xF20C0D12))),
+            ),
+        )
+        content()
+    }
+}
 
 @Composable
 private fun TitleScreen(
@@ -198,408 +194,267 @@ private fun TitleScreen(
     isTv: Boolean,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.tryRequestFocus() }
+    LaunchedEffect(Unit) { if (isTv) first.tryRequestFocus() }
     val s = vm.story ?: return
     val saved = vm.saved
-    val buttons: @Composable (Modifier) -> Unit = { mod ->
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = mod) {
-            if (saved != null) {
-                val land =
-                    s.lands
-                        .firstOrNull { it.id == saved.route.lastOrNull() }
-                        ?.name
-                        .orEmpty()
-                EmberButton(
-                    "Continue the journey",
-                    onClick = vm::continueRun,
-                    big = true,
-                    sub = "Day ${saved.day} in $land",
-                    focusRequester = first,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
-                    // Calm W8 (Ben 2026-12-02): how far the journey is, as the thin aqua line
-                    val far = (saved.route.size.toFloat() / saved.legs.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .CalmProgressBar(progress = far, width = 140.dp)
-                        Text("Land ${saved.route.size} of ${saved.legs}", color = EmberDim, fontSize = 14.sp)
+    val land = s.lands.firstOrNull { it.id == saved?.route?.lastOrNull() }?.name
+    val acts =
+        listOfNotNull(
+            saved?.let { Act("carry", "Carry on the last trip", "Day ${it.day}, ${land.orEmpty()}") },
+            Act("new", "New trip"),
+            Act("endings", "Endings", "${vm.meta.endings.size} of ${s.endings.size}"),
+            Act("creatures", "Creatures", "${vm.meta.book.size} of ${s.creatures.size}"),
+            Act("how", "How to play"),
+        )
+    val words: @Composable () -> Unit = {
+        Words("Ember Road", if (isTv) 46.sp else 34.sp, weight = FontWeight.SemiBold)
+        Words(
+            "Carry a dragon's egg across the kingdom and keep it warm. Everyone takes turns deciding what to do.",
+            if (isTv) 19.sp else 17.sp,
+            color = BenflixColors.Soft,
+            modifier = Modifier.widthIn(max = 640.dp),
+        )
+        if (vm.meta.best > 0) {
+            Words(
+                "Your best trip: ${"%,d".format(vm.meta.best)} points",
+                15.sp,
+                color = BenflixColors.Muted,
+            )
+        }
+    }
+    val buttons: @Composable () -> Unit = {
+        acts.forEachIndexed { i, act ->
+            PickButton(
+                act,
+                onClick = {
+                    when (act.id) {
+                        "carry" -> vm.continueRun()
+                        "new" -> vm.goTo(EmberScreen.WHO)
+                        "endings" -> vm.goTo(EmberScreen.GALLERY)
+                        "creatures" -> vm.goTo(EmberScreen.BOOK)
+                        else -> vm.goTo(EmberScreen.HOWTO)
                     }
-                }
-            }
-            EmberButton(
-                if (saved != null) "New journey (starts over)" else "New journey",
-                onClick = { vm.newJourney(isTv) },
-                big = saved == null,
-                focusRequester = if (saved == null) first else null,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (!isTv) {
-                EmberButton("Join the TV's game", sub = "Vote, type and play along from this phone", onClick = {
-                    vm.goTo(EmberScreen.PHONE)
-                }, modifier = Modifier.fillMaxWidth())
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                EmberButton(
-                    "Endings ${vm.meta.endings.size}/${s.endings.size}",
-                    onClick = { vm.goTo(EmberScreen.GALLERY) },
-                    modifier = Modifier.weight(1f),
-                )
-                EmberButton(
-                    "Creatures ${vm.meta.book.size}/${s.creatures.size}",
-                    onClick = { vm.goTo(EmberScreen.BOOK) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                EmberButton("How to play", onClick = { vm.goTo(EmberScreen.HOWTO) }, modifier = Modifier.weight(1f))
-                EmberButton(if (vm.music) "Music: on" else "Music: off", onClick = vm::toggleMusic, modifier = Modifier.weight(1f))
-                EmberButton(if (vm.crt) "Old TV: on" else "Old TV: off", onClick = vm::toggleCrt, modifier = Modifier.weight(1f))
-            }
-            if (vm.meta.best > 0) Text("Your best: ${vm.meta.best} points · ${vm.meta.runs} journeys", color = EmberDim, fontSize = 14.sp)
-            if (isTv) {
-                // A quiet hint, not a sales pitch
-                Text(
-                    "Psst… Ember Road works really well on a phone too. Phones can join this game from Games on Glowfin.",
-                    color = EmberDim.copy(alpha = 0.7f),
-                    fontSize = 13.sp,
-                )
-            }
-        }
-    }
-    if (isTv) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(32.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp),
-        ) {
-            Column(Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TitleArt(vm)
-            }
-            buttons(Modifier.weight(1f))
-        }
-    } else {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-        ) {
-            TitleArt(vm)
-            buttons(Modifier.fillMaxWidth())
-        }
-    }
-}
-
-@Composable
-private fun TitleArt(vm: EmberViewModel) {
-    Box {
-        PixelScene("title", SceneOpts(crt = vm.crt, cart = true, party = 4), Modifier.fillMaxWidth().border(2.dp, Color(0xFF3A2A30)))
-        Column(Modifier.align(Alignment.TopCenter).padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Ember Road", fontFamily = BenflixFont, fontSize = BenflixType.pageTitle, color = EmberGold, fontWeight = FontWeight.Bold)
-            Text("Carry the dragon egg to Ember Peak", color = EmberText, fontSize = 15.sp)
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------------------------
-// Phones joining (TV only)
-
-@Composable
-private fun LobbyScreen(vm: EmberViewModel) {
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.tryRequestFocus() }
-    EmberPage("Playing on the couch?", isTv = true) {
-        Text(
-            "Everyone can join from their phone: open Glowfin on the phone, go to Games, pick Ember Road and then " +
-                "\"Join the TV's game\". When something happens on the road, every phone and the TV votes (a tie goes to the TV). " +
-                "Other buttons, like Keep going or Make camp, work straight away for whoever presses first. " +
-                "Phones can also type commands and play the mini-games, and they can join later too.",
-            color = EmberText,
-            fontSize = 18.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 800.dp),
-        )
-        Text(
-            if (vm.joined.isEmpty()) "Waiting for phones…" else "Joined: " + vm.joined.joinToString { it.name },
-            color = if (vm.joined.isEmpty()) EmberDim else EmberGood,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            EmberButton(
-                if (vm.joined.isEmpty()) {
-                    "Skip, just the TV"
-                } else {
-                    "Go on with ${vm.joined.size} phone" +
-                        (if (vm.joined.size == 1) "" else "s")
                 },
-                onClick = { vm.goTo(EmberScreen.SETUP) },
-                big = true,
-                focusRequester = first,
+                modifier =
+                    Modifier
+                        .then(if (isTv) Modifier.width(427.dp) else Modifier.fillMaxWidth())
+                        .height(50.dp)
+                        .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
             )
-            if (vm.joined.isEmpty()) EmberButton("Back", onClick = { vm.goTo(EmberScreen.TITLE) })
+        }
+    }
+    PaintedPage {
+        if (isTv) {
+            GameStage {
+                Column(Modifier.at(SIDE, 60).width(WIDE.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { words() }
+                Column(Modifier.at(SIDE, 226), verticalArrangement = Arrangement.spacedBy(6.dp)) { buttons() }
+            }
+        } else {
+            GamePhone {
+                Spacer(Modifier.height(40.dp))
+                words()
+                Spacer(Modifier.height(40.dp))
+                buttons()
+            }
         }
     }
 }
 
 // -----------------------------------------------------------------------------------------------
-// Setting up a journey
+// Pick your party
 
-private val folkName = mapOf("human" to "Human", "elf" to "Elf", "dwarf" to "Dwarf", "fox" to "Fox folk")
+internal val folkName = mapOf("human" to "Human", "elf" to "Elf", "dwarf" to "Dwarf", "fox" to "Fox folk")
+
+private val tripWords = mapOf("short" to "About 15 minutes", "medium" to "About 30 minutes", "long" to "An hour or more")
+private val levelWords = mapOf("easy" to "Easy", "normal" to "Normal", "hard" to "Hard")
+private val cartWords = mapOf("wagon" to "Trusty wagon", "snail" to "Giant snail", "royal" to "Royal coach")
+
+/** The one after [now], round and round */
+private fun <T> List<T>.after(now: T): T = this[(indexOf(now) + 1) % size]
 
 @Composable
 private fun SetupScreen(
     vm: EmberViewModel,
     isTv: Boolean,
 ) {
-    var step by remember { mutableIntStateOf(0) }
     val s = vm.story ?: return
-    val first = remember(step) { FocusRequester() }
-    LaunchedEffect(step) { first.tryRequestFocus() }
-    BackHandler(enabled = step > 0) { step-- }
-    val titles = listOf("Who's coming?", "Skills and traits", "A pet for the road", "The journey")
-    EmberPage(titles[step], isTv) {
-        Text("Step ${step + 1} of 4", color = EmberDim, fontSize = 14.sp)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth()) {
-            when (step) {
-                0 -> {
-                    Text(
-                        "Your family is the party (up to 4 people). Select a name to type a new one. Press the folk button " +
-                            "(Human, Elf, Dwarf, Fox folk) to change it. Roll gives a new look, skill and trait but keeps the name. " +
-                            "The first person leads the party.",
-                        color = EmberText,
-                        fontSize = 16.sp,
-                    )
-                    vm.draft.forEachIndexed { i, d ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .background(EmberPanel, BenflixShapes.Card)
-                                    .padding(10.dp),
-                        ) {
-                            PixelPortrait(Member(d.name, d.folk, d.traits, face = d.face), size = if (isTv) 56.dp else 48.dp)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                NameField(d.name, isTv) { vm.renameMember(i, it) }
-                                Text(
-                                    (if (i == 0) "★ Leader · " else "") +
-                                        listOfNotNull(
-                                            EmberSkills[d.role]?.first,
-                                            d.traits.firstOrNull()?.let { t -> s.trait(t)?.name },
-                                        ).joinToString(" · "),
-                                    color = EmberDim,
-                                    fontSize = 13.sp,
-                                )
-                            }
-                            if (isTv) {
-                                EmberButton(
-                                    folkName[d.folk] ?: d.folk,
-                                    onClick = { vm.cycleFolk(i) },
-                                    focusRequester =
-                                        if (i ==
-                                            0
-                                        ) {
-                                            first
-                                        } else {
-                                            null
-                                        },
-                                )
-                                EmberButton("Roll", onClick = { vm.rerollMember(i) })
-                                if (vm.draft.size > 1) EmberButton("✕", onClick = { vm.removeMember(i) })
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    EmberButton(folkName[d.folk] ?: d.folk, onClick = { vm.cycleFolk(i) })
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        EmberButton("Roll", onClick = { vm.rerollMember(i) })
-                                        if (vm.draft.size > 1) EmberButton("✕", onClick = { vm.removeMember(i) })
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (vm.draft.size < 4) EmberButton("Add someone", onClick = vm::addMember)
-                }
-
-                1 -> {
-                    Text(
-                        "Everyone brings one skill and one trait. Press a button to change it. Skills help the whole party " +
-                            "(two of the same don't add up, so mix them). If someone goes home, their skill goes with them. " +
-                            "Traits change what happens on the road, and some open up special choices. " +
-                            (if (vm.roleLocked("mage") || vm.roleLocked("smith")) "Finish journeys to unlock Mage and Smith." else ""),
-                        color = EmberText,
-                        fontSize = 16.sp,
-                    )
-                    vm.draft.forEachIndexed { i, d ->
-                        val skill = EmberSkills[d.role]
-                        val trait = d.traits.firstOrNull()?.let { s.trait(it) }
-                        val buttons: @Composable (Modifier) -> Unit = { mod ->
-                            EmberButton(
-                                "Skill: " + (skill?.first ?: d.role),
-                                sub = skill?.second,
-                                onClick = { vm.cycleSkill(i) },
-                                focusRequester = if (i == 0) first else null,
-                                modifier = mod,
-                            )
-                            EmberButton(
-                                "Trait: " + (trait?.name ?: "none"),
-                                sub = trait?.desc,
-                                onClick = { vm.cycleTrait(i) },
-                                modifier = mod,
-                            )
-                        }
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .background(EmberPanel, BenflixShapes.Card)
-                                    .padding(10.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PixelPortrait(Member(d.name, d.folk, d.traits, face = d.face), size = 40.dp)
-                                Text(
-                                    d.name.ifBlank { "Someone" } + if (i == 0) " ★" else "",
-                                    color = EmberGold,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            if (isTv) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    buttons(Modifier.weight(1f))
-                                }
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { buttons(Modifier.fillMaxWidth()) }
-                            }
-                        }
-                    }
-                }
-
-                2 -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        s.names.pets.forEachIndexed { i, p ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                PixelPortrait(null, petId = p.id, size = 44.dp)
-                                Spacer(Modifier.width(6.dp))
-                                EmberButton(
-                                    (if (vm.draftPet == p.id) "● " else "") + p.name,
-                                    sub = p.desc,
-                                    onClick = { vm.draftPet = p.id },
-                                    focusRequester = if (i == 0) first else null,
-                                    modifier = Modifier.width(if (isTv) 300.dp else 250.dp),
-                                )
-                            }
-                        }
-                        EmberButton(
-                            (
-                                if (vm.draftPet ==
-                                    null
-                                ) {
-                                    "● "
-                                } else {
-                                    ""
-                                }
-                            ) + "No pet",
-                            sub = "Just the family",
-                            onClick = { vm.draftPet = null },
-                        )
-                    }
-                }
-
-                else -> {
-                    Text("How long?", color = EmberGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("short" to "About 15 min", "medium" to "About 30 min", "long" to "An hour or more").forEachIndexed {
-                            i,
-                            (id, sub),
-                            ->
-                            EmberButton(
-                                (if (vm.draftLength == id) "● " else "") + id.replaceFirstChar { it.uppercase() },
-                                sub = sub,
-                                onClick = { vm.draftLength = id },
-                                focusRequester = if (i == 0) first else null,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    if (!vm.kids) {
-                        Text("How hard?", color = EmberGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("easy" to "Half points", "normal" to "The real thing", "hard" to "Double points").forEach { (id, sub) ->
-                                val locked = vm.difficultyLocked(id)
-                                EmberButton(
-                                    (if (vm.draftDifficulty == id) "● " else "") + id.replaceFirstChar { it.uppercase() },
-                                    sub = if (locked) "Finish 1 journey to unlock" else sub,
-                                    enabled = !locked,
-                                    onClick = { vm.draftDifficulty = id },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                    Text("Your cart", color = EmberGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("wagon" to "Trusty wagon", "snail" to "Giant snail", "royal" to "Royal coach").forEach { (id, label) ->
-                            val locked = vm.cartLocked(id)
-                            EmberButton(
-                                (if (vm.draftCart == id) "● " else "") + label,
-                                sub = if (locked) (if (id == "snail") "Finish 1 journey" else "Finish 3 journeys") else null,
-                                enabled = !locked,
-                                onClick = { vm.draftCart = id },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    PixelScene(
-                        "fields",
-                        SceneOpts(cart = true, party = vm.draft.size, pet = vm.draftPet != null, cartLook = vm.draftCart, crt = vm.crt),
-                        Modifier.fillMaxWidth(if (isTv) 0.5f else 1f),
-                    )
-                }
-            }
+    var changing by remember { mutableIntStateOf(-1) }
+    val go = remember { FocusRequester() }
+    val change = remember { FocusRequester() }
+    val who = vm.draft.getOrNull(changing)
+    LaunchedEffect(changing) {
+        if (isTv) (if (changing >= 0) change else go).tryRequestFocus()
+    }
+    BackHandler(enabled = who != null) { changing = -1 }
+    val acts =
+        if (who == null) {
+            listOfNotNull(
+                Act("go", "Set off"),
+                Act("trip", "Trip", tripWords[vm.draftLength].orEmpty()),
+                if (vm.kids) null else Act("level", "Level", levelWords[vm.draftDifficulty].orEmpty()),
+                Act(
+                    "pet",
+                    "Pet",
+                    s.names.pets
+                        .firstOrNull { it.id == vm.draftPet }
+                        ?.name ?: "None",
+                ),
+                Act("cart", "Cart", cartWords[vm.draftCart].orEmpty()),
+            )
+        } else {
+            listOfNotNull(
+                Act("look", "New look"),
+                Act("folk", "They are", folkName[who.folk].orEmpty()),
+                Act("skill", "Good at", EmberSkills[who.role]?.first.orEmpty()),
+                Act(
+                    "trait",
+                    "Always",
+                    who.traits
+                        .firstOrNull()
+                        ?.let { s.trait(it)?.name }
+                        .orEmpty(),
+                ),
+                if (who.plays || vm.draft.size < 2) null else Act("home", "Leave them home"),
+                Act("ok", "That's them"),
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            EmberButton(if (step == 0) "Cancel" else "Back", onClick = { if (step == 0) vm.goTo(EmberScreen.TITLE) else step-- })
-            if (step < 3) {
-                EmberButton("Next", onClick = { step++ }, big = true, tint = Color(0xFF5A2A1E))
-            } else {
-                EmberButton("Set out!", onClick = vm::startJourney, big = true, tint = Color(0xFF5A2A1E))
+    val onPick: (Act) -> Unit = { act ->
+        when (act.id) {
+            "go" -> {
+                vm.startJourney()
+            }
+
+            "trip" -> {
+                vm.draftLength = tripWords.keys.toList().after(vm.draftLength)
+            }
+
+            "level" -> {
+                vm.draftDifficulty = levelWords.keys.filterNot { vm.difficultyLocked(it) }.after(vm.draftDifficulty)
+            }
+
+            "pet" -> {
+                vm.draftPet = (s.names.pets.map { it.id } + null).after(vm.draftPet)
+            }
+
+            "cart" -> {
+                vm.draftCart = cartWords.keys.filterNot { vm.cartLocked(it) }.after(vm.draftCart)
+            }
+
+            "look" -> {
+                vm.newLook(changing)
+            }
+
+            "folk" -> {
+                vm.cycleFolk(changing)
+            }
+
+            "skill" -> {
+                vm.cycleSkill(changing)
+            }
+
+            "trait" -> {
+                vm.cycleTrait(changing)
+            }
+
+            "home" -> {
+                vm.removeMember(changing)
+                changing = -1
+            }
+
+            else -> {
+                changing = -1
             }
         }
     }
-}
-
-@Composable
-fun NameField(
-    value: String,
-    isTv: Boolean,
-    onChange: (String) -> Unit,
-) {
-    BasicTextField(
-        value = value,
-        onValueChange = { onChange(it.replace("\n", "").take(14)) },
-        singleLine = true,
-        textStyle =
-            TextStyle(
-                fontFamily = BenflixFont,
-                color = EmberText,
-                fontSize = if (isTv) 18.sp else 17.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-        cursorBrush = SolidColor(EmberGold),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = {}),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF15101A), BenflixShapes.Small)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-    )
+    val note =
+        if (who == null) {
+            "Press OK on someone to change their look or what they are good at."
+        } else {
+            listOfNotNull(EmberSkills[who.role]?.second, who.traits.firstOrNull()?.let { s.trait(it)?.desc }).joinToString(" ")
+        }
+    val card: @Composable (Int, DraftMember, Modifier) -> Unit = { i, d, mod ->
+        GameButton(
+            onClick = { changing = i },
+            fill = if (i == changing) BenflixColors.Text else null,
+            onFill = BenflixColors.PlainPage,
+            modifier = mod,
+        ) { color ->
+            val face: @Composable () -> Unit = {
+                RoundFace(Member(d.name, d.folk, d.traits, face = d.face), if (isTv) 84.dp else 50.dp)
+            }
+            val about = "${folkName[d.folk]}, ${EmberSkills[d.role]?.first.orEmpty().lowercase()}"
+            val company = if (d.plays) null else "Comes along"
+            if (isTv) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    face()
+                    Words(
+                        d.name,
+                        20.sp,
+                        weight = FontWeight.SemiBold,
+                        color = color,
+                        lines = 1,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                    Words(about, 15.sp, color = color.copy(alpha = .72f), lines = 1)
+                    if (company != null) Words(company, 13.sp, color = color.copy(alpha = .6f), lines = 1)
+                }
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                ) {
+                    face()
+                    Column {
+                        Words(d.name, 18.sp, weight = FontWeight.SemiBold, color = color, lines = 1)
+                        Words(listOfNotNull(about, company).joinToString(". "), 14.sp, color = color.copy(alpha = .72f), lines = 1)
+                    }
+                }
+            }
+        }
+    }
+    val buttons: @Composable (Int) -> Unit = { cols ->
+        acts.chunked(cols).forEachIndexed { r, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEachIndexed { c, act ->
+                    PickButton(
+                        act,
+                        onClick = { onPick(act) },
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .then(if (r == 0 && c == 0) Modifier.focusRequester(if (who == null) go else change) else Modifier),
+                    )
+                }
+                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+    PaintedPage {
+        if (isTv) {
+            GameStage {
+                Words("Pick your party", 34.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.at(SIDE, 44))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    modifier = Modifier.at(SIDE, 112).width(WIDE.dp),
+                ) {
+                    vm.draft.forEachIndexed { i, d -> card(i, d, Modifier.width(204.dp).height(204.dp)) }
+                }
+                Column(Modifier.at(SIDE, 334).width(WIDE.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Words(note, 16.sp, color = BenflixColors.Soft, lines = 2, modifier = Modifier.height(48.dp))
+                    buttons(3)
+                }
+            }
+        } else {
+            GamePhone {
+                Words("Pick your party", 26.sp, weight = FontWeight.SemiBold)
+                vm.draft.forEachIndexed { i, d -> card(i, d, Modifier.fillMaxWidth().height(76.dp)) }
+                Words(note.replace("Press OK on", "Tap"), 15.sp, color = BenflixColors.Soft)
+                buttons(1)
+            }
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------------------------
@@ -700,31 +555,14 @@ private fun BookScreen(
 
 private val howToLines =
     listOf(
-        "The goal" to
-            "Carry the dragon egg from Hearthvale to Ember Peak. Keep it warm (camp by a fire), keep your family fed, and get there before it hatches. Or don't. There are 12 endings.",
-        "On the road" to
-            "Pick Keep going to travel a day. Things happen: pick what to do. Choices with a % are a dice roll. Make camp to rest, heal and warm the egg.",
-        "Pace and food" to
-            "A hard pace is faster but tiring. Eating little saves food but people get sick. Watch the food number!",
-        "Stops" to
-            "At towns and odd places, Look at things, Talk to people, Take, Use items and Cast spells. You can also type what you want to do, like \"look under the bridge\" or \"use rope on well\". Some secrets only work by typing.",
-        "Magic" to
-            "Spells are marked ✦. Magic is powerful but risky: the more you cast, the wilder it gets and the more it backfires. Camping calms it down.",
-        "Roads" to "At each fork, pick a road: safe but long, short but dangerous, or strange. Every journey is different.",
-        "Your party" to
-            "Each person has a skill (Healer, Ranger, Bard, Merchant, Mage, Smith) and a trait (like Brave or Lucky). " +
-            "Skills help everyone; traits change what can happen. Nobody dies on Ember Road, but people can get fed up and " +
-            "go home, and their skill goes with them. Keep spirits up!",
-        "The numbers" to
-            "Food: eaten every day, 2 each (plus the pet). Gold: buys things at markets. Spirit: the party's mood out of 10; " +
-            "at 0 people start going home. Egg warmth: keep it above 0 by camping. Hatches: about how many days until the egg " +
-            "hatches. Cart: breaks on rough roads, a Smith or a market fixes it. Herbs: cure fevers. Magic: calm is safe, wild backfires.",
-        "Phones" to
-            "Phones can join a TV's game from Ember Road on the phone. " +
-            "When something happens on the road, it's a vote: every phone and the TV " +
-            "picks, most votes win and a tie goes to the TV. All the other buttons (Keep going, Make camp, Leave, roads) are not a vote: " +
-            "whoever presses first decides, so talk it over. Phones can also type commands and play the mini-games.",
-        "Trail markers" to "At the end, leave a marker where your journey ended. The family will find it on their own journeys.",
+        "The trip" to "Bring the dragon's egg to Ember Peak. Every trip is different, and there are lots of ways it can end.",
+        "Taking turns" to "The screen says who decides. When you're good at something, like a bard who talks to a troll, it goes better.",
+        "Risky or not" to "The words beside a choice say how likely it is to work, from risky to almost sure.",
+        "The egg" to "Make camp to warm it. Keep it warm for enough days and it hatches on the way, and then Ember comes along to help.",
+        "Food and gold" to "Everyone eats every day. Buy more food at a market, or find some on the road.",
+        "Stops" to "Pick something to look at, and then what to do with it. Look at everything, there are secrets.",
+        "Magic" to "Spells are strong, but the more you cast, the wilder they get. A night in camp calms them.",
+        "Party and bag" to "See how everyone feels, go faster or slower, and read the journal. Your trip saves by itself.",
     )
 
 /** TV: a card the remote can land on (so the page scrolls down to it), with a gold edge while it's picked */
@@ -762,8 +600,8 @@ private fun HowToScreen(
             }
             if (isTv) {
                 Row(horizontalArrangement = Arrangement.spacedBy(36.dp), modifier = Modifier.fillMaxWidth()) {
-                    Part(howToLines.take(5), Modifier.weight(1f))
-                    Part(howToLines.drop(5), Modifier.weight(1f))
+                    Part(howToLines.take(4), Modifier.weight(1f))
+                    Part(howToLines.drop(4), Modifier.weight(1f))
                 }
             } else {
                 Part(howToLines, Modifier.widthIn(max = 900.dp))

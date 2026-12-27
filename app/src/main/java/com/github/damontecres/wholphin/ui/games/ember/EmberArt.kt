@@ -275,7 +275,8 @@ object EmberArt {
         rc.piece?.let { piece(p, it, t, o) }
         if (o.cart) cart(p, t, o)
         o.creature?.let { creature(p, it, 104, 40, t) }
-        weather(p, o.weather, t, rc.sky)
+        // It never snows indoors
+        if (rc.sky != Sky.CAVE) weather(p, o.weather, t, rc.sky)
         if (o.crt) for (y in 0 until H step 2) p.r(0, y, W, 1, 0x22000000)
     }
 
@@ -432,17 +433,17 @@ object EmberArt {
                 far(p, Far.HILLS, sky, t)
                 val col = c(if (dark) 0x2A2340 else 0xD8D4CC)
                 val sh = c(if (dark) 0x1E1A30 else 0xB0AAA0)
-                p.r(96, 18, 34, 18, col)
-                p.r(92, 10, 8, 26, col)
-                p.r(126, 10, 8, 26, col)
-                p.r(108, 6, 10, 30, col)
-                for (x in listOf(92, 96, 126, 130, 108, 112, 116)) p.r(x, if (x in 108..117) 4 else 8, 2, 2, col)
-                p.r(110, 2, 1, 4, c(0x4A3A2A))
-                p.r(111, 2, 4, 2, c(0xE50914))
-                p.r(92, 10, 2, 26, sh)
-                p.r(110, 26, 6, 10, c(0x3A2A20))
-                p.r(100, 22, 2, 3, c(0x3A4A6A))
-                p.r(122, 22, 2, 3, c(0x3A4A6A))
+                p.r(96, 27, 34, 18, col)
+                p.r(92, 19, 8, 26, col)
+                p.r(126, 19, 8, 26, col)
+                p.r(108, 15, 10, 30, col)
+                for (x in listOf(92, 96, 126, 130, 108, 112, 116)) p.r(x, if (x in 108..117) 13 else 17, 2, 2, col)
+                p.r(110, 11, 1, 4, c(0x4A3A2A))
+                p.r(111, 11, 4, 2, c(0xE50914))
+                p.r(92, 19, 2, 26, sh)
+                p.r(110, 35, 6, 10, c(0x3A2A20))
+                p.r(100, 31, 2, 3, c(0x3A4A6A))
+                p.r(122, 31, 2, 3, c(0x3A4A6A))
             }
 
             Far.VOLCANO -> {
@@ -930,7 +931,11 @@ object EmberArt {
                 for (k in 0 until 10) p.r(56 + k * 5, 52 + (k % 2), 3, 2, c(if ((t / 3 + k) % 3 == 0) 0xFFB040 else 0xE0662A))
                 when (key) {
                     "nest" -> {
-                        if (o.egg) egg(p, 80, 46, t, false)
+                        if (o.hatched) {
+                            creature(p, "babydragon", 72, 38, t)
+                        } else if (o.egg) {
+                            egg(p, 80, 46, t, false)
+                        }
                     }
 
                     "coldnest" -> {

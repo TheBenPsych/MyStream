@@ -300,7 +300,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
         + setRow("What Kids watched", "On the Server page, under Watching.", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
     }
     if (g.id === "devices") {
-      sp.innerHTML = `<p class="dim">On the TV or phone you want to sign in, pick Quick Connect on its sign-in page. It shows a 6-digit code. Type it here.</p>
+      sp.innerHTML = `<p class="dim">The TV or phone you want to sign in shows a square and a 6-digit code on its sign-in page. Point a phone's camera at the square, or type the code here.</p>
         <form id="qcf" class="row qcf"><input class="field" id="qcCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="The 6-digit code"><button class="btn white big">Sign it in</button></form>`;
       $("#qcf").onsubmit = (e) => { e.preventDefault(); const c = $("#qcCode").value.trim().toUpperCase(); if (!c) { $("#qcCode").focus(); return B.toast("Type the 6-digit code from the TV or phone first."); } B.busy(null, async () => { await B.jf("POST", `/QuickConnect/Authorize?code=${enc(c)}&userId=${B.uid()}`); $("#qcCode").value = ""; return "Done. That TV or phone is signing in as " + B.me.name + "."; }); };
     }
@@ -438,7 +438,7 @@ const QA = [
   ["Can I install it like an app?", "Yes. Settings > Install Glowfin. It gets its own window and icon in the dock or Start menu."],
   ["Can I put Glowfin on a Fire TV stick?", "Older Fire TV sticks, Fire TV Cubes and TVs with Fire TV built in work (their About page says Fire OS). The newest sticks run Vega OS, which can't install Glowfin: that's the Fire TV Stick 4K Select (2025), the Fire TV Stick HD (2026) and newer. Check in Settings › My Fire TV › About before you try. Google TV devices always work."],
   ["How do I add someone to Who's watching here?", "Press “Add someone” under the pictures on Who's watching and sign in with their name and password, or with a code from a TV or phone."],
-  ["Where are the Glowfin games?", "In Games. The movie puzzles, board games, card games and console games all play right here. Party games and Ember Road play on the TV, with your Android phone as the controller."],
+  ["Where are the Glowfin games?", "In Games. The movie puzzles, board games, card games and console games all play right here. Ember Road and Draw the movie play in the TV and phone app. Only Draw the movie needs extra phones."],
   ["Do my lists and progress follow me?", "Yes. My List, what you've watched, where you stopped, and your favourite channels and games are saved on Tower, so they're the same on the TV, phone and here."],
   ["How do I skip intros by themselves?", "Settings > Watching > Skip intros and credits by themselves. Or open the player's Audio and subtitles panel and pick Always skip the intro for that show."],
   ["Which keys work in the player?", "Space pauses, the left and right arrows jump 10 seconds, up and down change the sound, F is full screen, M mutes, S turns subtitles on and off, Enter skips the intro, N is the next episode, Esc goes back. Press ? in the player to see them all."],

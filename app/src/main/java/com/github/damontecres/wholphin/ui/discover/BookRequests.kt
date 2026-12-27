@@ -145,6 +145,7 @@ fun BooksShelf(
     top: Dp = 0.dp,
     viewModel: BookRequestsViewModel = hiltViewModel(),
     shelvesViewModel: BookShelvesViewModel = hiltViewModel(key = "book-shelves-main"),
+    genreViewModel: BookShelvesViewModel = hiltViewModel(key = "book-shelves-word"),
 ) {
     val shelves by shelvesViewModel.shelves.collectAsState()
     val shelvesProblem by shelvesViewModel.problem.collectAsState()
@@ -183,15 +184,29 @@ fun BooksShelf(
         }
     }
     val admin = viewModel.isAdmin
+    // The genre picked over the covers fills the rows (null = everything)
+    var genre by rememberSaveable { mutableStateOf<String?>(null) }
+    val ofGenre by genreViewModel.shelves.collectAsState()
+    val genreProblem by genreViewModel.problem.collectAsState()
+    val genreNote by genreViewModel.note.collectAsState()
+    LaunchedEffect(genreNote) {
+        if (genreNote != null) {
+            delay(6_000)
+            genreViewModel.note.value = null
+        }
+    }
+    LaunchedEffect(genre) { genre?.let { genreViewModel.load(it) } }
+    val rowsProblem = if (genre == null) shelvesProblem else genreProblem
+    val rowsFrom = if (genre == null) shelvesViewModel else genreViewModel
     BrowseWords(
-        listOf(BrowseWord(EVERYTHING, on = true) {}) +
+        listOf(BrowseWord(EVERYTHING, on = genre == null) { genre = null }) +
             shelves
                 ?.rows
                 .orEmpty()
                 .flatMap { it.genres }
-                .map { g -> BrowseWord(g.name, on = false) { shelvesViewModel.openGenre(g) } },
+                .map { g -> BrowseWord(g.name, on = g.slug == genre) { genre = g.slug } },
     )
-    val d = shelves
+    val d = if (genre == null) shelves else ofGenre
     val r = requests ?: BookRequests(emptyList(), emptyList(), emptyList(), true, emptyList())
     var mode by rememberSaveable { mutableStateOf<String?>(null) }
     val waitingIds = r.waiting.map { it.id }.toSet()
@@ -209,7 +224,7 @@ fun BooksShelf(
             b.toAskLine(showWho = true, onOpen = null, onAnswer = { yes -> viewModel.answer(b, yes) })
         }
     val notes: @Composable () -> Unit = {
-        (note ?: shelvesNote)?.let {
+        (note ?: shelvesNote ?: genreNote)?.let {
             Text(
                 it,
                 color = BenflixColors.Books,
@@ -295,20 +310,20 @@ fun BooksShelf(
                     story = c.desc,
                 ),
             onClick = { shelvesViewModel.open(c) },
-            onLongClick = { if (c.have == null && c.asked == null) shelvesViewModel.quickAsk(c) },
+            onLongClick = { if (c.have == null && c.asked == null) rowsFrom.quickAsk(c) },
             label = askLabel(c.asked, c.have != null, AskKind.READ),
         )
     }
     val rows =
-        remember(d, r) {
+        remember(d, r, genre, rowsProblem) {
             buildList<RqCoverRow> {
                 if (d == null) {
-                    if (shelvesProblem != null) {
+                    if (rowsProblem != null) {
                         add(
                             RqCoverRow.Pills(
                                 "retry",
                                 "Book lists",
-                                listOf(RqPill("Try again", { shelvesViewModel.load(null) }, on = true)),
+                                listOf(RqPill("Try again", { rowsFrom.load(genre) }, on = true)),
                             ),
                         )
                     }
@@ -316,7 +331,7 @@ fun BooksShelf(
                 }
                 val mineIds = r.mine.mapTo(HashSet()) { it.id }
                 val mine = yourLines.filterIndexed { i, _ -> yours[i].id in mineIds }.askCards()
-                if (mine.isNotEmpty()) add(RqCoverRow.Asks(mine))
+                if (mine.isNotEmpty() && genre == null) add(RqCoverRow.Asks(mine))
                 val nytFiction =
                     d.rows.firstOrNull {
                         it.items.isNotEmpty() && it.title.contains("Fiction") &&
@@ -336,7 +351,7 @@ fun BooksShelf(
                         ),
                     )
                 }
-                if (d.hero != null) {
+                if (d.hero != null && genre == null) {
                     val botw = listOf(d.hero) + (nytFiction?.items ?: d.top10).filter { it.key != d.hero.key }
                     add(RqCoverRow.Covers("botw", "Book of the week", botw.filter { it.have == null }.map(bookCard)))
                 }
@@ -354,7 +369,7 @@ fun BooksShelf(
                                     "genres",
                                     "Genres",
                                     row.genres.map { g ->
-                                        RqPill(g.name, { shelvesViewModel.openGenre(g) })
+                                        RqPill(g.name, { genre = g.slug })
                                     },
                                 ),
                             )
@@ -387,9 +402,10 @@ fun BooksShelf(
         isTv = isTv,
         ratio = BOOK_RATIO,
         top = top,
+        word = genre,
         loading =
             when {
-                d == null && shelvesProblem != null -> "Couldn't load the book lists. $shelvesProblem"
+                d == null && rowsProblem != null -> "Couldn't load the book lists. $rowsProblem"
 
                 d == null -> "Loading the book lists…"
 

@@ -724,48 +724,64 @@ def phone_join_screens():
 
 
 def ember():
-    """Ember Road: the title screen, the phones lobby, the setup steps, then a few days on the road"""
+    """Ember Road: the first page, who is playing, the party, and then a good part of a trip"""
     entry("EMBER", "adventure")
     open_link("ember")
-    if d.wait_for(r"New journey|Continue the journey", 25) is None:
+    if d.wait_for(r"^New trip$", 25) is None:
         shot("title-missing")
-        problem("EMBER", "didn't open", "Ember Road's title screen never showed")
+        problem("EMBER", "didn't open", "Ember Road's first page never showed")
         leave()
         return
     shot("title")
-    d.press(r"^New journey", timeout=6)
+    d.press(r"^New trip$", timeout=6)
     time.sleep(2)
-    if d.find(d.dump(), r"Skip, just the TV") is not None:
-        shot("phones-lobby")
-        d.press(r"Skip, just the TV", timeout=5)
+    if MODE == "tv":
+        add_someone("EMBER")
+    for name, target in (("who", r"^Start$"), ("party", r"^Set off$")):
+        n = d.find(d.dump(), target) or d.find_scrolling(target)
+        if n is None:
+            problem("EMBER", "button missing", f"no {target} on the {name} page")
+            shot(f"{name}-missing")
+            leave()
+            return
+        if name == "party":
+            shot("party")
+        d.tap(n)
         time.sleep(2)
-    for step in range(4):
-        shot(f"setup-{step + 1}")
-        target = r"^Set out!$" if step == 3 else r"^Next$"
-        if MODE == "tv":
-            if not d.tv_focus_down_to(target, presses=40, right_of=r"^(Back|Cancel)$"):
-                problem("EMBER", "remote can't reach", f"{target} on setup step {step + 1}")
-                break
-        else:
-            n = d.find_scrolling(target)
-            if n is None:
-                problem("EMBER", "button missing", f"no {target} on setup step {step + 1}")
-                break
-            d.tap(n)
-        time.sleep(1.5)
-    start = time.time()
-    last_words, same_since = None, time.time()
-    i = 0
-    while time.time() - start < 70 and not d.out_of_time():
+    start, last_words, same_since, i, seen = time.time(), None, time.time(), 0, set()
+    kinds = {
+        "road": r"what now\?$",
+        "event": r"you decide$",
+        "after": r" picked: | finds out$",
+        "stop": r"where to\?$",
+        "thing": r"what about .*\?$",
+        "market": r"you have \d+ gold$",
+        "fork": r"which way\?$",
+        "camp": r"^By the fire$",
+        "end": r"^Go again$",
+    }
+    while time.time() - start < 600 and not d.out_of_time():
         root = d.dump()
-        if i % 3 == 0:
-            root = shot(f"road-{i}")
+        kind = next((k for k, rx in kinds.items() if d.find(root, rx) is not None), "other")
+        # A picture of every kind of page, twice
+        if (kind, 1) not in seen:
+            seen.add((kind, 1 if (kind, 0) in seen else 0))
+            root = shot(f"{len(seen):02d}-{kind}")
+        if kind == "end":
+            break
         i += 1
         n = None
-        for pattern in (r"^Keep going$", r"^Continue$", r"^Go this way$", r"^Pack up and go on$", r"^Leave$", r"^Done shopping$"):
-            n = d.find(root, pattern)
-            if n is not None:
-                break
+        # Mostly on down the road, with a night in camp now and then, and food when it runs low
+        wanted = [r"^Look for food$", r"^Go on$", r"^Pack up and go on$", r"^Keep going$", r"^Move on$", r"^Finish the trip$", r"^Done shopping$", r"^Look at something else$"]
+        if kind == "road" and i % 5 == 0:
+            wanted.insert(0, r"^Make camp$")
+        if kind == "stop" and ("market", 0) not in seen:
+            wanted.insert(0, r"^The market$")
+        if not (kind == "stop" and ("thing", 0) not in seen and d.find(root, r"^The market$") is None):
+            for pattern in wanted:
+                n = d.find(root, pattern)
+                if n is not None:
+                    break
         if n is not None:
             d.tap(n)
         elif MODE == "tv":
@@ -781,9 +797,10 @@ def ember():
             shot("looks-stuck")
             problem("EMBER", "looks stuck", f"nothing changed for {STUCK_S} s")
             break
-        time.sleep(1.5)
+        time.sleep(1)
+    note("pages seen: " + ", ".join(sorted({k for k, _ in seen})))
     d.key("BACK", wait=1.5)
-    shot("menu")
+    shot("party-and-bag")
     d.check_crash("EMBER")
     leave()
 

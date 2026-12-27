@@ -117,8 +117,6 @@ internal class LightSize(
     val top: Float,
     /** A cover keeps its own shape inside this place, standing on the lines */
     val ownShape: Boolean = false,
-    /** It runs off the page's right edge with only its left corners round, and there are no lines (Requests > For you) */
-    val toEdge: Boolean = false,
 )
 
 /** The page takes the colour [ground] (null = the usual one) once it is [known], for as long as it is there */
@@ -157,7 +155,7 @@ internal fun BoxScope.LightPicture(
     val context = LocalContext.current
     val density = LocalDensity.current
     val step = with(density) { (1.dp * grow).toPx() }
-    var look by remember(step) { mutableStateOf(emptyLook(step, place)) }
+    var look by remember(step) { mutableStateOf(emptyLook(step)) }
     var known by remember { mutableStateOf(false) }
     LaunchedEffect(title, step) {
         if (title == null) return@LaunchedEffect
@@ -275,7 +273,7 @@ private fun DrawScope.drawLook(
             image = look.picture,
             dstOffset =
                 IntOffset(
-                    size.width.roundToInt() - (if (place.toEdge) 0 else PICTURE_END.steps(grow).roundToPx()) - wide,
+                    size.width.roundToInt() - PICTURE_END.steps(grow).roundToPx() - wide,
                     (place.top + place.tall).steps(grow).roundToPx() - tall,
                 ),
             dstSize = IntSize(wide, tall),
@@ -326,25 +324,21 @@ private suspend fun loadLook(
                     wide = (whole.width * fit).roundToInt().coerceAtLeast(1)
                     tall = (whole.height * fit).roundToInt().coerceAtLeast(1)
                 }
-                if (place.toEdge) {
-                    HomeLook(url, cutToEdge(whole, wide, tall, step).asImageBitmap(), null, colors)
-                } else {
-                    HomeLook(url, cutPicture(whole, wide, tall, step).asImageBitmap(), drawLines(step, colors), colors)
-                }
+                HomeLook(url, cutPicture(whole, wide, tall, step).asImageBitmap(), drawLines(step, colors), colors)
             } else {
                 // (the address is left out, so coming back to this title asks for its picture again)
-                emptyLook(step, place)
+                emptyLook(step)
             }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
             Timber.d(ex, "Home picture")
-            emptyLook(step, place)
+            emptyLook(step)
         } catch (ex: OutOfMemoryError) {
             // Stability (Ben 2026-12-26): a TV with no memory left shows Home without this picture instead of closing Glowfin
             Timber.w(ex, "No memory left for the Home picture")
             context.imageLoader.memoryCache?.clear()
-            emptyLook(step, place)
+            emptyLook(step)
         }
     }
 
@@ -356,29 +350,8 @@ internal fun colorsOf(picture: Bitmap): TitleColors {
     return TitleColors.of(pixels)
 }
 
-/** Nothing yet, or no picture: the lines alone, where the place has them */
-private fun emptyLook(
-    step: Float,
-    place: LightSize,
-) = HomeLook(null, null, if (place.toEdge) null else plainLines(step), null)
-
-/** The picture filling its place with its left corners round; its right side is the edge of the screen */
-private fun cutToEdge(
-    whole: Bitmap,
-    wide: Int,
-    tall: Int,
-    step: Float,
-): Bitmap {
-    val cut = createBitmap(wide, tall)
-    val round = EDGE_CORNER * step
-    val shape =
-        Path().apply {
-            addRoundRect(0f, 0f, wide + round * 2, tall.toFloat(), round, round, Path.Direction.CW)
-        }
-    Canvas(cut).drawPath(shape, fillingPaint(whole, wide, tall))
-    cut.prepareToDraw()
-    return cut
-}
+/** Nothing yet, or no picture: the lines alone */
+private fun emptyLook(step: Float) = HomeLook(null, null, plainLines(step), null)
 
 /** Draws [whole] so it fills a place this size, its middle in the middle and its top at the top */
 private fun fillingPaint(
@@ -501,14 +474,6 @@ internal val HOME_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top =
 
 /** The same place for a cover (a manga, an anime with no wide picture): whole, in its own shape */
 internal val HOME_COVER_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 56f, ownShape = true)
-
-/** On Requests > Browse, where the top half is shorter: the same picture, smaller, and a cover there */
-internal val BROWSE_SIZE = LightSize(wide = 284f, tall = 158f, top = 56f)
-internal val BROWSE_COVER_SIZE = LightSize(wide = 284f, tall = 158f, top = 56f, ownShape = true)
-
-/** The picture on Requests > For you: a little bigger, out to the screen's right edge */
-internal val EDGE_SIZE = LightSize(wide = 412f, tall = 232f, top = 56f, toEdge = true)
-private const val EDGE_CORNER = 14f
 
 /** A picture is asked for this much taller than its place, so none of it is stretched */
 private const val PICTURE_MORE = 6f
