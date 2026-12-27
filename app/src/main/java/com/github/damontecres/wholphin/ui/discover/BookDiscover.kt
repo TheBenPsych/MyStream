@@ -203,7 +203,7 @@ internal fun LazyListScope.bookShelfItems(
                             " key"
                         }
                     ) +
-                    " on the Server page (Tools > Book lists).",
+                    " on the Server page (Tower > Setup and add-ons).",
                 color = BenflixColors.Warning,
                 fontSize = BenflixType.small,
             )

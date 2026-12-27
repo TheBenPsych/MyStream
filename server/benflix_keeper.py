@@ -150,6 +150,9 @@ def job(job_id, title, when, module=None, name=None, run=None):
         inner = getattr(module, name)
 
         def noted(*args, **kwargs):
+            # Turned off on "What Tower does by itself" (Ben 2026-12-27): only a run someone asked for goes ahead
+            if is_off(job_id) and not any(a == "asked" or a is True for a in (*args, *kwargs.values())):
+                return None
             if when.startswith("Every night"):
                 _after_the_game()
             started = time.time()
@@ -170,6 +173,21 @@ def job(job_id, title, when, module=None, name=None, run=None):
         if job_id not in _jobs:
             _order.append(job_id)
         _jobs[job_id] = {"title": title, "when": when, "run": run}
+
+
+def is_off(job_id):
+    """Did Ben turn this job off on "What Tower does by itself"?"""
+    return bool(_read("off.json", {}).get(job_id))
+
+
+def set_off(job_id, off):
+    with _lock:
+        all_off = _read("off.json", {})
+        if off:
+            all_off[job_id] = int(time.time())
+        else:
+            all_off.pop(job_id, None)
+        _write("off.json", all_off)
 
 
 def ran(job_id, ok=True, note="", started=None):
@@ -742,10 +760,10 @@ def notes():
     out = []
     away = _read("away.json", {})
     if away.get("level") in ("warn", "bad"):
-        out.append({"light": away["level"], "t": away.get("headline") or "The away check found a problem", "s": "Server > Tower > Away check", "go": "away"})
+        out.append({"light": away["level"], "t": away.get("headline") or "The away check found a problem", "s": "People may not be able to watch away from home", "go": "away"})
     b = _read("backup.json", {})
-    if b.get("at") and (not b.get("ok") or time.time() - b["at"] > 60 * 3600):
-        out.append({"light": "warn", "t": "The nightly safety copy hasn't worked lately", "s": "Server > Tower > Safety copy", "go": "backup"})
+    if b.get("at") and not is_off("backup") and (not b.get("ok") or time.time() - b["at"] > 60 * 3600):
+        out.append({"light": "warn", "t": "The nightly safety copy hasn't worked lately", "s": "Open it to make one now", "go": "backup"})
     return out
 
 
@@ -965,7 +983,7 @@ def _fix_card():
     small = _quiet.fix_lines() if hasattr(_quiet, "fix_lines") else []
     if small:
         lines += ["", "Small problems on Tower this week (they keep coming back):"] + [_private_out(x) for x in small]
-        rows.append({"light": "off", "t": ("1 small problem on Tower keeps coming back" if len(small) == 1 else f"{len(small)} small problems on Tower keep coming back"), "s": "Server > Health > Small problems this week", "acts": []})
+        rows.append({"light": "off", "t": ("1 small problem on Tower keeps coming back" if len(small) == 1 else f"{len(small)} small problems on Tower keep coming back"), "s": "Nothing is broken, but it keeps happening", "acts": []})
     n = len(reports) + len(wrong) + len(small)
     text = "\n".join(lines)
     card = {
@@ -1674,6 +1692,8 @@ def _nightly():
             done_day = now.tm_yday
             # Batch list 3 (K1): Sundays, the new copy is opened and read back once it's made
             for job_id in ("backup", "away") + (("copycheck",) if now.tm_wday == 6 else ()):
+                if is_off("backup") and job_id in ("backup", "copycheck"):
+                    continue
                 try:
                     _run_job(job_id)
                 except CardError as _qe:
