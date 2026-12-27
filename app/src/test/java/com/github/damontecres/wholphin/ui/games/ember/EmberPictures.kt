@@ -70,6 +70,13 @@ class EmberPictures {
     }
 
     @Test
+    fun measure() {
+        val out = File(System.getenv("EMBER_OUT") ?: return)
+        out.mkdirs()
+        File(out, "report.txt").writeText(EmberSimulator.report(EmberSimulator.loadStory(), 400))
+    }
+
+    @Test
     fun save() {
         EmberArt.allScenes.forEach { key ->
             Grid(EmberArt.W, EmberArt.H).also { EmberArt.scene(it, key, 40) }.save("scene/$key")

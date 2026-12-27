@@ -24,6 +24,10 @@ object EmberSimulator {
         val stops: Int,
         val party: Int,
         val secrets: Int,
+        /** Days on the road, and how many of them had nothing to decide */
+        val roadDays: Int,
+        val quietDays: Int,
+        val hatched: Boolean,
     )
 
     private val roles = listOf("healer", "merchant", "ranger", "bard", "mage", "smith")
@@ -67,6 +71,8 @@ object EmberSimulator {
         var actions = 0
         var events = 0
         var stops = 0
+        var roadDays = 0
+        var quietDays = 0
         while (e.state.phase != Phase.OVER) {
             actions++
             check(actions < 5000) { "Run $seed got stuck in ${e.state.phase} (event ${e.state.event}, stop ${e.state.stop})" }
@@ -75,7 +81,13 @@ object EmberSimulator {
                     // A sensible-ish player: camp when hurt or the egg is cold, eat less when food is low
                     e.setRations(if (e.state.food < 30) "little" else "normal")
                     e.setPace(if (e.state.hatchIn < 6) "hard" else "steady")
-                    if ((e.active.any { it.sick || it.health <= 1 } || e.state.warmth <= 3) && r.nextInt(3) == 0) e.camp() else e.travel()
+                    if ((e.active.any { it.sick || it.health <= 1 } || e.state.warmth <= 3) && r.nextInt(3) == 0) {
+                        e.camp()
+                    } else {
+                        e.travel()
+                        roadDays++
+                        if (e.state.phase == Phase.TRAVEL) quietDays++
+                    }
                 }
 
                 Phase.CAMP -> {
@@ -159,7 +171,7 @@ object EmberSimulator {
                 Phase.OVER -> {}
             }
         }
-        return Result(e.state.ending!!, e.state.day, e.state.score, actions, events, stops, e.active.size, e.state.secrets)
+        return Result(e.state.ending!!, e.state.day, e.state.score, actions, events, stops, e.active.size, e.state.secrets, roadDays, quietDays, e.hatched)
     }
 
     fun report(
@@ -184,7 +196,9 @@ object EmberSimulator {
                         "events ${"%.1f".format(
                             results.map { it.events }.average(),
                         )} stops ${"%.1f".format(results.map { it.stops }.average())} " +
-                        "score ${results.map { it.score }.average().toInt()} party ${"%.1f".format(results.map { it.party }.average())}",
+                        "score ${results.map { it.score }.average().toInt()} party ${"%.1f".format(results.map { it.party }.average())} " +
+                        "someone left ${results.count { it.party < 4 } * 100 / runs}% hatched ${results.count { it.hatched } * 100 / runs}% " +
+                        "quiet ${results.sumOf { it.quietDays } * 100 / results.sumOf { it.roadDays }}% of road days",
                 )
                 sb.appendLine("   " + endings.joinToString { "${it.key} ${it.value * 100 / runs}%" })
             }
