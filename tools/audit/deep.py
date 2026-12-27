@@ -378,7 +378,7 @@ def bad_wifi():
     t = None
     while time.time() - t0 < 60:
         root = d.dump()
-        if d.find(root, r"taking a nap|being worked on|Checking again") is None and d.texts(root):
+        if d.find(root, r"Tower isn't answering") is None and d.texts(root):
             t = round(time.time() - t0, 1)
             break
         time.sleep(2)

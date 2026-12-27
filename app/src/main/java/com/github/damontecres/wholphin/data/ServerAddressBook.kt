@@ -228,6 +228,20 @@ object ServerAddressBook {
             null
         }
 
+    /**
+     * Where Glowfin's browser version answers for a Jellyfin address, when it is there and has the page that lets a TV
+     * in with one tap (Ben 2026-12-27). Null for a server without Tower's helper, or one that hasn't updated itself yet.
+     */
+    fun letInPage(jellyfinUrl: String): String? {
+        val helper = helperFor(jellyfinUrl) ?: return null
+        val about = get("$helper/health") ?: return null
+        return try {
+            JSONObject(about).takeIf { it.optBoolean("let_in") }?.let { "$helper/" }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun addressesIn(body: String): List<String> =
         try {
             val arr = JSONObject(body).optJSONArray("addresses") ?: JSONArray()

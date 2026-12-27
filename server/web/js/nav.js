@@ -19,7 +19,7 @@
   const isLight = () => !(B.me && B.me.kids);
   // Pages that fill the whole window (the player, a game, a book, signing in) have no menu
   // (play\/ with its slash: without it a music playlist's page counted as the video player and had no side menu)
-  const FULL = /^#\/(who|signin|play\/|playgame|read|lobby\/)/;
+  const FULL = /^#\/(who|signin|letin|welcome|play\/|playgame|read|lobby\/)/;
   // Glowfin menu order (ui-2): Movies, Shows, (Anime), Live TV, Music, Games, Books
   const ORDER = ["movies", "shows", "live", "music", "games", "books"];
   const TEAL = "#3DD6C6";

@@ -764,35 +764,41 @@ def sign_in():
         if step % 3 == 1:
             shot(f"login-{step}")
         edit = [n for n in nodes(root) if n.get("class", "").endswith("EditText")]
-        # Benflix redesign sign-in: one question per screen (TV types with key presses, which the screen keyboard takes)
-        if find(root, r"^Is this your server\?$") is not None:
-            n = find(root, r"^No, type the address$")
+        # Sign-in from scratch (2026-12-27): one question per page (TV types with key presses, which the letters take)
+        if find(root, r"^Found your server$|^Which one is yours\?$") is not None:
+            n = find(root, r"^Use a different one$")
             if n is not None:
                 tap(n)
                 time.sleep(2)
                 continue
-        if find(root, r"^What's your server address\?$") is not None:
+        # A TV: no server on this Wi-Fi, or the square for a phone's camera. The robot types.
+        if find(root, r"^Your server isn't|^Sign in with\s+your phone$|^Type it here for now$|^That one didn't answer$") is not None:
+            n = find(root, r"^Type it here$")
+            if n is not None:
+                tap(n)
+                time.sleep(2)
+                continue
+        if find(root, r"^What's the address\?$") is not None:
             if find(root, "^" + re.escape(SERVER) + "$") is None:
                 type_answer(edit, SERVER)
                 shot("typed-server")
                 if find(dump(), "^" + re.escape(SERVER) + "$") is None:
                     log("server address came out wrong, typing again")
                     continue
-            n = find(dump(), r"^Next$")
+            n = find(dump(), r"^Go in$")
             if n is not None:
                 tap(n)
             time.sleep(5)
             continue
-        # Redesign 2 sign-in: TV = "Sign in with your phone" beside "Or type it in"; phone = one form
-        if find(root, r"^Or type it in$|^Sign in to (?:Benflix|Glowfin)$") is not None:
+        # A phone: the name and the password on one page. Its sentence says "Sign in" too, so the button is the last one.
+        if find(root, r"^Password, if you have one$") is not None:
             if find(root, rf"^{USER}$") is None:
-                # TV: the keyboard has the focus and types into the Name box to begin with
                 type_answer(edit, USER)
                 shot("typed-user")
                 continue
-            n = find(dump(), r"^Sign in$")
-            if n is not None:
-                tap(n)
+            buttons = [n for n in nodes(dump()) if (n.get("text") or "") == "Sign in"]
+            if buttons:
+                tap(buttons[-1])
             time.sleep(6)
             log("sign-in screen: " + " | ".join(x for x in texts(dump()) if x)[:300])
             continue
@@ -805,7 +811,7 @@ def sign_in():
                 tap(n)
             time.sleep(3)
             continue
-        if find(root, r"What's your password\?$") is not None:
+        if find(root, r"Your password\?$|^That's not the password$") is not None:
             if MODE != "tv" and step % 2 == 0:
                 key("ENTER", wait=0.5)  # the phone keyboard's Go key signs in
             else:
@@ -881,7 +887,7 @@ def sign_in():
                 tap(n)
             time.sleep(4)
             continue
-        n = find(root, r"^Add profile$|^Add someone$")
+        n = find(root, r"^Someone new$")
         if n is not None:
             tap(n)
             time.sleep(2)

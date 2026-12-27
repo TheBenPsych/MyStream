@@ -167,12 +167,12 @@ class BasicUiTests {
         // Benflix redesign: a new device looks on the Wi-Fi first, then asks for the address
         composeTestRule.mainClock.advanceTimeBy(5_000)
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
-            composeTestRule.onAllNodesWithText("What's your server address?").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithText("What's the address?").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeTestRule.onNodeWithTag("server_url_text").performTextInput("localhost")
         composeTestRule
-            .onNodeWithText("Next")
+            .onNodeWithText("Go in")
             .assertIsEnabled()
             .requestFocus()
             .performClickEnter()
@@ -229,12 +229,12 @@ class BasicUiTests {
         // Benflix redesign: a new device looks on the Wi-Fi first, then asks for the address
         composeTestRule.mainClock.advanceTimeBy(5_000)
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
-            composeTestRule.onAllNodesWithText("What's your server address?").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithText("What's the address?").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeTestRule.onNodeWithTag("server_url_text").performTextInput("localhost")
         composeTestRule
-            .onNodeWithText("Next")
+            .onNodeWithText("Go in")
             .assertIsEnabled()
             .requestFocus()
             .performClickEnter()
@@ -243,6 +243,6 @@ class BasicUiTests {
 
         Assert.assertTrue(switchServerViewModel.state.value.addServerState is LoadingState.Error)
 
-        composeTestRule.onNodeWithText("Couldn't reach that server. Check the address and try again.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("That one didn't answer. Check it and try again.").assertIsDisplayed()
     }
 }

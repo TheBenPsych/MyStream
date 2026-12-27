@@ -229,7 +229,7 @@
     const B = window.B;
     if ($(".dropdown, .modal, .side, .menu-card, .shade, .keys-help, .sideguide, .player .panel") || (B && B.titleOpen && B.titleOpen())) { key("Escape", document.activeElement || document.body); quietUntil = Date.now() + 250; return; }
     const a = document.activeElement;
-    if (/^#\/(home|who|signin)/.test(hash()) || !hash()) { const m = $(".brail .rl-i.on") || $(".brail .rl-i"); if (m && !(a && a.closest && a.closest(".brail"))) focusEl(m); return; }
+    if (/^#\/(home|who|signin|letin|welcome)/.test(hash()) || !hash()) { const m = $(".brail .rl-i.on") || $(".brail .rl-i"); if (m && !(a && a.closest && a.closest(".brail"))) focusEl(m); return; }
     if (B && B.back) B.back(); else history.back();
   }
   function tab(dir) {
@@ -392,7 +392,7 @@
       if (el) { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); }
       return;
     }
-    if (a === "y") { if (window.B && window.B.me && !/^#\/(who|signin|search)/.test(hash())) window.B.go("#/search"); return; }
+    if (a === "y") { if (window.B && window.B.me && !/^#\/(who|signin|letin|welcome|search)/.test(hash())) window.B.go("#/search"); return; }
     if (a === "start") { const m = $(".brail .rl-i.on") || $(".brail .rl-i"); if (m && visible(m)) focusEl(m); return; }
     if (a === "lb") return tab(-1);
     if (a === "rb") return tab(1);
