@@ -454,30 +454,55 @@ def title_tabs_trip():
         d.key("BACK", wait=2)
 
 
-def letter_timing():
+def frame_work(text):
+    """From Android's frame list: how long the app itself worked on each frame, and how long drawing it took after that.
+    A pretend TV draws without a graphics chip, so only the first says something about the app."""
+    head, own, draw = None, [], []
+    for line in text.splitlines():
+        cells = line.strip().rstrip(",").split(",")
+        if cells[0] == "Flags":
+            head = cells
+        elif head and len(cells) == len(head) and cells[0].isdigit():
+            f = dict(zip(head, map(int, cells)))
+            if f["Flags"] == 0 and f["FrameCompleted"] > f["SyncQueued"] > f["HandleInputStart"] > 0:
+                own.append((f["SyncQueued"] - f["HandleInputStart"]) / 1e6)
+                draw.append((f["FrameCompleted"] - f["SyncQueued"]) / 1e6)
+    return own, draw
+
+
+def letter_timing(rounds=6):
     """TV: types with the remote like a person in a hurry (OK, Right, OK, Right...) and has Android time every frame.
     Also works on builds from before the new Search, so the two can be laid side by side."""
-    d.sh(f"dumpsys gfxinfo {PKG} reset")
-    d.sh("for i in 1 2 3 4 5; do input keyevent 23; input keyevent 22; done", timeout=60)
-    time.sleep(0.3)
-    text = d.sh(f"dumpsys gfxinfo {PKG}")
-    found = {}
-    for name, rx in {
-        "frames": r"Total frames rendered: (\d+)",
-        "late": r"Janky frames: (\d+)",
-        "half_ms": r"50th percentile: (\d+)ms",
-        "slow_ms": r"90th percentile: (\d+)ms",
-        "slowest_ms": r"99th percentile: (\d+)ms",
-    }.items():
-        m = re.search(rx, text)
-        found[name] = int(m.group(1)) if m else None
-    J["letters"] = J.get("letters", []) + [found]
+    own, draw = [], []
+    for n in range(rounds):
+        d.sh(f"dumpsys gfxinfo {PKG} reset")
+        # From the A to the F
+        d.sh("for i in 1 2 3 4 5; do input keyevent 23; input keyevent 22; done", timeout=60)
+        time.sleep(0.3)
+        o, w = frame_work(d.sh(f"dumpsys gfxinfo {PKG} framestats"))
+        d.log(f"letter presses, round {n + 1}: own work {[round(x) for x in o]} drawing {[round(x) for x in w]}")
+        own += o
+        draw += w
+        time.sleep(3)
+        if n == 0:
+            step("search-five-letters")
+        # Holding Delete isn't something the robot can do everywhere, so Backspace takes them off again
+        d.sh("for i in 1 2 3 4 5; do input keyevent 67; done", timeout=60)
+        d.key("DPAD_LEFT", 5, wait=0.2)
+        time.sleep(2)
+
+    def at(times, share):
+        return round(sorted(times)[min(len(times) - 1, int(len(times) * share))], 1) if times else None
+
+    found = {
+        "frames": len(own),
+        "own_half_ms": at(own, 0.5),
+        "own_slow_ms": at(own, 0.9),
+        "drawing_half_ms": at(draw, 0.5),
+        "drawing_slow_ms": at(draw, 0.9),
+    }
+    J["letters"] = found
     d.log(f"letter presses: {found}")
-    time.sleep(3)
-    step("search-five-letters", letters=found)
-    # Holding Delete isn't something the robot can do everywhere, so Backspace takes them off again
-    d.sh("for i in 1 2 3 4 5; do input keyevent 67; done", timeout=60)
-    time.sleep(2)
 
 
 def search_trip():
@@ -492,10 +517,10 @@ def search_trip():
         if on != "A":
             problem("Search doesn't open on the letters", f"focus: {on}")
         letter_timing()
-        letter_timing()
-        step("search-empty-again")
-        # Back to the A, then t, h, e with the remote
-        d.key("DPAD_LEFT", 5, wait=0.2)
+        root, _ = step("search-empty-again")
+        if label(d.focused_node(root)) != "A":
+            problem("robot", "typing five letters and going back Left didn't end on the A")
+        # Then t, h, e with the remote
         for c in "THE":
             if not d.press(f"^{c}$", timeout=3):
                 problem("could not press a letter", c)

@@ -21,7 +21,7 @@ on:
       - '.github/workflows/journeys.yml'
 
 concurrency:
-  group: journeys-${{ github.ref }}
+  group: journeys-${{ github.ref }}-${{ inputs.app_run }}
   cancel-in-progress: true
 
 jobs:
