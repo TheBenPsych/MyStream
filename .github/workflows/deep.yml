@@ -71,8 +71,11 @@ jobs:
       - name: Put a pretend Requests in front of it
         if: inputs.only == 'requests'
         run: |
-          nohup python3 tools/audit/pretend_asks.py 8095 http://127.0.0.1:8096 > /tmp/asks.log 2>&1 &
-          echo "SERVER_PORT=8095" >> $GITHUB_ENV
+          nohup python3 tools/audit/pretend_asks.py 8094 http://127.0.0.1:8096 > /tmp/asks.log 2>&1 &
+          echo "SERVER_PORT=8094" >> $GITHUB_ENV
+          for i in 1 2 3 4 5; do sleep 1; curl -fsS http://127.0.0.1:8094/System/Info/Public && break; done || true
+          cat /tmp/asks.log
+          curl -fsS http://127.0.0.1:8094/System/Info/Public
       - name: Set up the emulator
         run: |
           SDK=$ANDROID_HOME
@@ -155,6 +158,9 @@ jobs:
             pkill -f qemu-system || true; sleep 5
             boot ""
           done
+      - name: What the pretend Requests was asked
+        if: always() && inputs.only == 'requests'
+        run: grep -v "/Images/" /tmp/asks.log | tail -300
       - name: Shrink pictures
         if: always()
         run: |
