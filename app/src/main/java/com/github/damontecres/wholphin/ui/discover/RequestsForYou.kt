@@ -135,7 +135,7 @@ internal fun RequestsForYou(
         forYou.load()
         if (music.discover.value == null) music.loadDiscover()
         if (books.shelves.value == null) books.load(null)
-        onPauseOrDispose { }
+        onPauseOrDispose { forYou.rest() }
     }
     LaunchedEffect(Unit) { if (viewModel.requests.value == null) viewModel.loadRequests(mineOnly = !viewModel.isAdmin) }
     val page by forYou.page.collectAsState()
@@ -296,6 +296,19 @@ internal fun RequestsForYou(
         firstPick.focusSoon()
     }
 
+    // The popular picks make way for the person's own ones by themselves, unless someone is going through them
+    var pickAt by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(pickAt, menuItem) { forYou.hold(menuItem != null || (pickAt ?: 0) > 0) }
+    val standIn = page?.standIn == true
+    var stoodIn by remember { mutableStateOf(standIn) }
+    LaunchedEffect(standIn) {
+        if (stoodIn && !standIn && isTv && pickAt != null) {
+            picksAt.scrollToItem(0)
+            firstPick.focusSoon()
+        }
+        stoodIn = standIn
+    }
+
     // ---- the page
     val name = viewModel.myName
     val describePick: (ForYouPick) -> OnForYou = { pick ->
@@ -309,7 +322,13 @@ internal fun RequestsForYou(
         )
     }
     val focused = remember { mutableStateOf<OnForYou?>(null) }
-    val first = picks.firstOrNull()?.let(describePick)
+    val first =
+        picks.firstOrNull()?.let(describePick)
+            ?: when {
+                failed -> plainWords("Your picks aren't ready yet", NOT_READY)
+                page == null && waited -> plainWords("Getting your picks", "This can take a few seconds.")
+                else -> null
+            }
     val litRow = remember { LitRow() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth
@@ -324,32 +343,35 @@ internal fun RequestsForYou(
                     contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
                 ) {
-                    val waiting = page == null || page?.building == true
-                    if (waiting && failed) {
-                        item(key = "failed") { LoadFailed("Your picks didn't load.", forYou::load) }
+                    if (page == null && failed) {
+                        // (on a TV the top says it)
+                        if (!isTv) {
+                            item(key = "failed") {
+                                LoadFailed("Your picks aren't ready yet. $NOT_READY") {
+                                    forYou.rest()
+                                    forYou.load()
+                                }
+                            }
+                        }
                     } else if (!ready) {
                         // (every row waits for the picks: they are the top of the page, and coming in later they would
                         // stand above what is on screen, out of sight)
                         item(key = "loading") { LoadingPage(Modifier.height(200.dp), focusEnabled = false) }
                         return@LazyColumn
-                    } else if (waiting) {
-                        item(key = "building") {
-                            Text(
-                                text = "Working out your first picks. It takes about a minute, and they show up here by themselves.",
-                                color = BenflixColors.Muted,
-                                fontSize = BenflixType.body,
-                                modifier = Modifier.padding(horizontal = BenflixSpace.tvEdge, vertical = 12.dp),
-                            )
-                        }
                     }
                     if (picks.isNotEmpty()) {
-                        val row = if (page?.newHere == true) "Popular picks to start with" else named("Movies and shows", name)
+                        val row =
+                            when {
+                                page?.standIn == true -> "Popular until your own picks are ready"
+                                page?.newHere == true -> "Popular picks to start with"
+                                else -> named("Movies and shows", name)
+                            }
                         if (!isTv) {
                             item(key = "first") { FirstPick(picks.first(), facts(picks.first().item)) { onPick(picks.first().item) } }
                         }
                         item(key = "picks") {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                DimmedRow("picks", litRow) {
+                                DimmedRow("picks", litRow, Modifier.onFocusChanged { if (!it.hasFocus) pickAt = null }) {
                                     CoversRow(row, isTv, picksAt) {
                                         val shown = if (isTv) picks else picks.drop(1)
                                         itemsIndexed(shown, key = { _, p -> p.item.requestKey() }) { i, pick ->
@@ -369,7 +391,10 @@ internal fun RequestsForYou(
                                                         onPick(pick.item)
                                                     }
                                                 },
-                                                onFocus = { focused.value = describePick(pick) },
+                                                onFocus = {
+                                                    pickAt = i
+                                                    focused.value = describePick(pick)
+                                                },
                                                 modifier = if (i == 0) Modifier.focusRequester(firstPick) else Modifier,
                                             )
                                         }
@@ -574,6 +599,14 @@ internal fun ForYouTop(
     }
 }
 
+private const val NOT_READY = "Tower is still working on them. They show up here by themselves."
+
+/** The top when there is no title to describe */
+private fun plainWords(
+    big: String,
+    small: String,
+) = OnForYou(reason = big, title = "", facts = "", story = small, picture = null)
+
 @Composable
 private fun ForYouWords(
     now: OnForYou,
@@ -590,15 +623,17 @@ private fun ForYouWords(
         // (two lines of about the same length, never one word alone)
         style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
     )
-    Text(
-        text = now.title,
-        color = BenflixColors.Text,
-        fontSize = BenflixType.rowName,
-        fontWeight = BenflixWeight.Press,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 8.dp),
-    )
+    if (now.title.isNotBlank()) {
+        Text(
+            text = now.title,
+            color = BenflixColors.Text,
+            fontSize = BenflixType.rowName,
+            fontWeight = BenflixWeight.Press,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (now.facts.isNotBlank()) {
             Text(

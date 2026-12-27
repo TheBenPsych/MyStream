@@ -621,11 +621,24 @@ def requests():
     if not ONLY:
         note("requests needs its own run (only = requests), it has a pretend Requests in front of the server")
         return
+
+    def picks(which):
+        urllib.request.urlopen(f"http://127.0.0.1:8097/pretend/picks/{which}", timeout=20).close()
+
+    # First as it is while Tower hasn't the picks yet: words, then popular titles, then the person's own by themselves
+    picks("nothing")
     if not d.open_place("Requests"):
+        picks("own")
         j.problem("could not open a page from the menu", "Requests")
         return
     tv = MODE == "tv"
-    time.sleep(10)
+    time.sleep(12)
+    j.step("rq-for-you-nothing-yet")
+    picks("popular")
+    time.sleep(24)
+    j.step("rq-for-you-popular")
+    picks("own")
+    time.sleep(26)
     j.step("rq-for-you")
     if tv:
         # (it opens on the first cover, not on the words)

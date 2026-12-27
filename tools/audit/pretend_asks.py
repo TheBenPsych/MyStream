@@ -23,6 +23,8 @@ from urllib.parse import parse_qs, urlsplit
 BEHIND = {int(port): real.rstrip("/") for port, real in zip(sys.argv[1::2], sys.argv[2::2])}
 DAY = 86400
 ME = 7
+# What For you gets: "own" picks, only "popular" titles (Tower is a version behind the app), or "nothing"
+HAS = {"picks": "own"}
 
 # (TMDB number, kind, name, year, cover, wide picture, story)
 TITLES = [
@@ -98,7 +100,7 @@ def answer(path, query):
         return next((title(t) for t in TITLES if t[0] == int(one.group(2))), None)
     if path.startswith("/discover") or path.startswith("/search") or path.endswith("/similar") or path.endswith("/recommendations"):
         kind = "movie" if "/movies" in path else "tv" if "/tv" in path else None
-        found = [title(t) for t in TITLES if kind in (None, t[1])] if query.get("page", ["1"]) == ["1"] else []
+        found = [title(t, HAS["picks"] == "own") for t in TITLES if kind in (None, t[1])] if query.get("page", ["1"]) == ["1"] and HAS["picks"] != "nothing" else []
         return {"page": 1, "totalPages": 1, "totalResults": len(found), "results": found}
     return {}
 
@@ -203,6 +205,11 @@ class Front(BaseHTTPRequestHandler):
             path = at.path.split("/JellyfinEnhanced/", 1)[1]
             got = answer(path[len("jellyseerr"):], parse_qs(at.query)) if path.startswith("jellyseerr") else {}
             return self.say(200 if got is not None else 404, json.dumps(got or {}).encode(), [("Content-Type", "application/json")])
+        if at.path.startswith("/pretend/picks/"):  # (the robot chooses)
+            HAS["picks"] = at.path.rsplit("/", 1)[1]
+            return self.say(200, b"{}", [])
+        if at.path == "/api/requests/foryou" and HAS["picks"] != "own":
+            return self.say(404, b'{"error": "Tower\'s helper isn\'t up to date yet."}', [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou":
             return self.say(200, json.dumps(for_you()).encode(), [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou/no" and self.command == "GET":

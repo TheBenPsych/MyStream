@@ -56,6 +56,8 @@ internal class ForYou(
     val building: Boolean,
     val picks: List<ForYouPick>,
     val sets: List<SetToFinish>,
+    /** Popular titles straight from the request server, until Tower has this person's own picks */
+    val standIn: Boolean = false,
 )
 
 /** Requests > For you: what Tower worked out for whoever is signed in (server/benflix_foryou.py) */
@@ -68,7 +70,7 @@ class ForYouViewModel
     ) : ViewModel() {
         internal val page = MutableStateFlow<ForYou?>(null)
 
-        /** Tower didn't answer, and there is nothing from last time either */
+        /** Neither Tower's picks nor the popular ones came, and there is nothing from last time */
         val failed = MutableStateFlow(false)
 
         /** Titles and sets with a "Not for me", gone at once while Tower is told */
@@ -81,28 +83,80 @@ class ForYouViewModel
 
         private var job: Job? = null
 
+        /** The person's own picks, kept back while they are looking through the popular ones */
+        private var next: ForYou? = null
+        private var held = false
+
+        /** Keeps asking until this person's own picks are here (Tower may be busy, or a version behind the app) */
         fun load() {
             if (job?.isActive == true) return
             job =
                 viewModelScope.launchIO {
-                    try {
-                        failed.value = false
-                        var tries = 0
-                        do {
-                            if (tries > 0) delay(ASK_AGAIN_MS)
-                            val now = read(helper.getJsonKept(PATH))
-                            // (a page that is already up isn't swapped for an empty one)
-                            if (!now.building || page.value == null) page.value = now
-                        } while (now.building && ++tries < MOST_TRIES)
-                        if (page.value?.building == true) failed.value = true
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (ex: Exception) {
-                        Timber.w(ex, "For you")
-                        if (page.value?.building != false) failed.value = true
+                    var tries = 0
+                    while (true) {
+                        val now = answer()
+                        if (now?.building == false) {
+                            show(now)
+                            failed.value = false
+                            return@launchIO
+                        }
+                        // (own picks from earlier are up already)
+                        if (page.value?.standIn == false) return@launchIO
+                        if (page.value == null) {
+                            page.value = popular()
+                            failed.value = page.value == null
+                        }
+                        delay(if (now != null && tries < QUICK_TRIES) BUILDING_MS else ASK_AGAIN_MS)
+                        tries++
                     }
                 }
         }
+
+        /** Nobody is looking at the page: stop asking ([load] starts again) */
+        fun rest() {
+            job?.cancel()
+        }
+
+        /** [on] = someone is in the middle of the popular picks, so nothing may change under the remote */
+        fun hold(on: Boolean) {
+            held = on
+            if (!on) {
+                next?.let { page.value = it }
+                next = null
+            }
+        }
+
+        private fun show(now: ForYou) {
+            if (held && page.value?.standIn == true) next = now else page.value = now
+        }
+
+        private suspend fun answer(): ForYou? =
+            try {
+                read(helper.getJsonKept(PATH))
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "For you")
+                null
+            }
+
+        private suspend fun popular(): ForYou? =
+            try {
+                val movies = seerrService.discoverMovies()
+                val shows = seerrService.discoverTv()
+                val both =
+                    (0 until maxOf(movies.size, shows.size))
+                        .flatMap { listOfNotNull(movies.getOrNull(it), shows.getOrNull(it)) }
+                        .filter { it.posterUrl != null && it.availability == SeerrAvailability.UNKNOWN }
+                        .take(MOST_POPULAR)
+                        .map { ForYouPick(it, "A lot of people are watching this right now") }
+                if (both.isEmpty()) null else ForYou(newHere = false, building = false, picks = both, sets = emptyList(), standIn = true)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Popular picks")
+                null
+            }
 
         /** "Not for me" on a title or a set */
         fun no(
@@ -215,8 +269,10 @@ class ForYouViewModel
 
         private companion object {
             const val PATH = "/api/requests/foryou"
-            const val ASK_AGAIN_MS = 4_000L
-            const val MOST_TRIES = 45
+            const val BUILDING_MS = 4_000L
+            const val QUICK_TRIES = 45
+            const val ASK_AGAIN_MS = 20_000L
+            const val MOST_POPULAR = 24
         }
     }
 

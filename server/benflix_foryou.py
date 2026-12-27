@@ -33,6 +33,7 @@ DAY = 86400
 KEEP = 20 * 3600  # a person's page is worked out again after this long
 DETAILS_KEEP = 30 * DAY  # a film's people and series
 SEASONS_KEEP = 2 * DAY  # a show's seasons (new ones come out)
+REST = 60  # seconds between tries when a page couldn't be worked out
 PICKS = 24
 SETS = 16
 PER_SEED = 3
@@ -53,6 +54,7 @@ _pages = {}  # user id -> {"at", "new", "picks", "sets"}
 _nos = {}  # user id -> {key: {"title", "at"}}
 _details = {}  # "movie:603" / "tv:1396" / "collection:87359" / "person:525" -> {"at", "v"}
 _busy = set()  # user ids being worked out now
+_rest = {}  # user id -> no new try before this time (the last one went wrong)
 
 
 def log(text):
@@ -468,12 +470,22 @@ def _sets(token, user, link, films, shows, have, nos):
 # ---------------------------------------------------------------- one person's page
 
 
+def _part_of(what, work, otherwise, trouble):
+    try:
+        return work()
+    except Exception as e:  # noqa: BLE001 (odd data in one title must not cost someone the whole page)
+        log(f"couldn't work out {what}: {type(e).__name__} {e}")
+        trouble.append(what)
+        return otherwise
+
+
 def build(user):
     """Works out one person's page and saves it. Returns True when it worked."""
     with _lock:
-        if user in _busy:
+        if user in _busy or time.time() < _rest.get(user, 0):
             return False
         _busy.add(user)
+        _rest[user] = time.time() + REST
     try:
         token, _who = _admin()
         link = _seerr_link(token) if token else None
@@ -482,19 +494,31 @@ def build(user):
             return False
         have = (_have(token, user) or {}).get("tmdb") or {}
         nos = _nos.get(user) or {}
-        films, shows = _taste(token, user)
+        # One part that goes wrong never takes the others with it: the picks fall back to popular titles
+        trouble = []
+        films, shows = _part_of("what they watched", lambda: _taste(token, user), ([], []), trouble)
         new = len(films) + sum(1 for s in shows if not s["started"]) < 3
         dice = random.Random(f"{user}{_today()}")
-        picks = _popular(link, have, nos) if new else _picks(link, films, shows, have, nos, dice)
-        page = {"at": int(time.time()), "new": new, "picks": picks, "sets": _sets(token, user, link, films, shows, have, nos)}
+        picks = [] if new else _part_of("the picks", lambda: _picks(link, films, shows, have, nos, dice), [], trouble)
+        if not picks:
+            new, picks = True, _popular(link, have, nos)
+        page = {"at": int(time.time()), "new": new, "picks": picks, "sets": _part_of("the sets", lambda: _sets(token, user, link, films, shows, have, nos), [], trouble)}
+        if not picks and not page["sets"]:
+            log("nothing came back, trying again later")
+            return False
+        if trouble:
+            if _page_for(user):
+                return False  # the page from before is better than half a new one
+            page["at"] -= KEEP - 1800  # worked out again in half an hour
         with _lock:
+            _rest.pop(user, None)
             _pages[user] = page
             _write(f"page-{user}.json", page)
             _write("details.json", _details)
         log(f"worked out a page: {len(page['picks'])} picks, {len(page['sets'])} sets{', new here' if new else ''}")
         return True
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        log(f"couldn't work out a page: {e}")
+    except Exception as e:  # noqa: BLE001 (someone is waiting for this page: say what went wrong and try again)
+        log(f"couldn't work out a page: {type(e).__name__} {e}")
         return False
     finally:
         with _lock:
