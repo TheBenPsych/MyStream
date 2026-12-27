@@ -5,9 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,11 +31,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -47,7 +43,6 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
-import com.github.damontecres.wholphin.ui.components.BenflixWordLogo
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
@@ -57,8 +52,8 @@ import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.ui.serverSupportedMessage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
-import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.QuietLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.Surface
@@ -135,43 +130,26 @@ private fun SwitchServerContentInternal(
                 ?.server
                 ?.id
         }
-    Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(BenflixColors.Tray)
-                .dimAndBlur(showDeleteDialog != null),
-    ) {
-        BenflixWordLogo(
-            height = if (isTv) 22.dp else 20.dp,
-            modifier =
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = if (isTv) 40.dp else BenflixSpace.phoneEdge, top = if (isTv) 26.dp else 18.dp),
-        )
+    QuietPage(QuietLook.Night, modifier.dimAndBlur(showDeleteDialog != null)) {
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = if (isTv) 66.dp else 72.dp, bottom = 90.dp, start = 16.dp, end = 16.dp),
+                if (isTv) {
+                    Modifier
+                        .padding(top = 76.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = QUIET_SIDE, end = QUIET_SIDE, bottom = 90.dp)
+                } else {
+                    Modifier.align(Alignment.TopCenter).quietPhoneColumn()
+                },
         ) {
-            Text(
-                text = "Pick a server",
-                color = BenflixColors.Text,
-                fontSize = if (isTv) 28.sp else 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 20.dp),
-            )
+            QuietHeadline("Pick a server", Modifier.padding(bottom = 24.dp))
             LaunchedEffect(state.loading) {
                 if (state.loading == LoadingState.Success) focusRequesters.firstOrNull()?.tryRequestFocus()
             }
             Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
             ) {
                 state.servers.forEachIndexed { index, server ->
                     val words =
@@ -216,7 +194,7 @@ private fun SwitchServerContentInternal(
             }
             Text(
                 text = if (isTv) "Hold OK on a server to remove it" else "Press and hold a server to remove it",
-                color = BenflixColors.Muted,
+                color = QuietLook.Quiet,
                 fontSize = BenflixType.small,
                 modifier = Modifier.padding(top = 24.dp),
             )
@@ -291,8 +269,8 @@ private fun ServerRow(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = ROW_WORDS,
+                containerColor = QuietLook.Raised,
+                contentColor = QuietLook.Words,
                 focusedContainerColor = Color.White,
                 focusedContentColor = Color.Black,
                 pressedContainerColor = BenflixColors.Soft,
@@ -310,13 +288,13 @@ private fun ServerRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
         ) {
-            BenflixIconImage(icon, color = if (lit) ROW_ICON_LIT else BenflixColors.Soft, size = 24.dp)
+            BenflixIconImage(icon, color = if (lit) ROW_ICON_LIT else QuietLook.Soft, size = 24.dp)
             Column {
                 Text(text = name, fontSize = BenflixType.lead, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (line != null) {
                     Text(
                         text = line,
-                        color = if (lit) ROW_ICON_LIT else BenflixColors.Muted,
+                        color = if (lit) ROW_ICON_LIT else QuietLook.Quiet,
                         fontSize = BenflixType.tag,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -327,7 +305,6 @@ private fun ServerRow(
     }
 }
 
-private val ROW_WORDS = Color(0xFFD8DADD)
 private val ROW_ICON_LIT = Color(0xFF444444)
 
 fun serverErrorMessage(

@@ -6,11 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,11 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -38,7 +32,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
@@ -280,97 +273,6 @@ fun CantFindEntry.discoverItem(): DiscoverItem =
         logoUrl = null,
         jellyfinItemId = null,
     )
-
-/**
- * A "Couldn't find it" card with no Seerr request behind it any more (Seerr drops it once blocked).
- * Same look as a request card; on phones the buttons go on their own line.
- */
-@Composable
-fun CantFindOnlyRow(
-    entry: CantFindEntry,
-    onOpen: () -> Unit,
-    onTryAgain: (() -> Unit)?,
-) {
-    val isTv = rememberIsTv()
-    val buttons: @Composable () -> Unit = {
-        Button(onClick = onOpen, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-            Text("Details", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-        }
-        onTryAgain?.let {
-            Button(onClick = it, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                Text("Try again", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-            }
-        }
-    }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(BenflixShapes.Card)
-                .background(Color(0xFF18181C))
-                .padding(10.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(width = 54.dp, height = 80.dp)
-                        .clip(BenflixShapes.Small)
-                        .background(Color(0xFF24242A)),
-            ) {
-                AsyncImage(
-                    model = entry.posterUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = entry.title ?: "Unknown title",
-                    fontSize = BenflixType.lead,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    maxLines = if (isTv) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Box(
-                    modifier =
-                        Modifier
-                            .clip(BenflixShapes.Small)
-                            .background(CANT_FIND_COLOR.copy(alpha = .18f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "Couldn't find it",
-                        fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Medium,
-                        color = CANT_FIND_COLOR,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        softWrap = false,
-                    )
-                }
-                CantFindNoteLine(entry)
-            }
-            if (isTv) buttons()
-        }
-        if (!isTv) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                modifier = Modifier.fillMaxWidth(),
-            ) { buttons() }
-        }
-    }
-}
 
 /** Orange strip across the bottom of a poster on the Requests page */
 @Composable

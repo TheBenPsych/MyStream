@@ -77,6 +77,7 @@ import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
+import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -90,9 +91,15 @@ import java.util.UUID
 internal fun HomeFits(
     frame: DoorFrameState,
     modifier: Modifier,
+    /** Watching together: who was ticked on Who's watching */
+    couch: Set<UUID> = emptySet(),
     viewModel: FitsViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(Unit) { viewModel.load() }
+    var landing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        viewModel.load()
+        if (couch.isNotEmpty() && viewModel.sitDown(couch)) landing = true
+    }
     val state by viewModel.state.collectAsState()
     val isTv = rememberIsTv()
     val context = LocalContext.current
@@ -112,6 +119,13 @@ internal fun HomeFits(
     var lit by remember { mutableStateOf<UUID?>(null) }
     var toTop by remember { mutableIntStateOf(0) }
     val times = remember { FocusRequester() }
+    // Home opened on this page, so the remote starts on the times
+    LaunchedEffect(landing) {
+        if (!landing || !isTv) return@LaunchedEffect
+        delay(LAND_MS)
+        times.tryRequestFocus()
+        landing = false
+    }
     frame.toTop = { toTop++ }
     LaunchedEffect(toTop) {
         if (toTop == 0) return@LaunchedEffect
@@ -481,6 +495,9 @@ private fun Modifier.centeredHere(): Modifier =
         val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
         layout(0, placeable.height) { placeable.place(-placeable.width / 2, 0) }
     }
+
+/** The page is put together before the remote lands on it */
+private const val LAND_MS = 300L
 
 private val COVER = 98.dp
 private val PHONE_COVER = 104.dp

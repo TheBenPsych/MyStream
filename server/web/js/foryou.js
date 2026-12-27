@@ -93,6 +93,8 @@ const dayAsked = (stamp) => {
 const missingOf = (s) => s.parts.filter((p) => !p.have && !p.asked);
 // Long lists are picked from one by one: nobody wants 36 movies by one press
 const MOST_AT_ONCE = 3;
+// The music catalogue sends its covers small: this is the same one, big enough for the top
+B.bigCover = (url) => (url || "").replace(/\/(56x56|120x120|250x250)-/, "/500x500-");
 
 B.forYouTab = async (nav) => {
   const touch = B.touchScreen(), rows = $("#rows");
@@ -122,12 +124,12 @@ B.forYouTab = async (nav) => {
     // The four that say most: the ones you have next to the first one missing
     const at = Math.max(0, Math.min(s.parts.indexOf(first) - 2, s.parts.length - 4)), four = s.parts.slice(at, at + 4);
     B.items["set:" + s.key] = { _you: { reason: s.reason, title: s.title, facts: [`You have ${s.have} of ${s.total}`, miss.length === 1 ? "1 missing" : miss.length + " missing"], story: first ? `Missing: ${miss.slice(0, 3).map((p) => p.title + (p.year && !p.season ? ` (${p.year})` : "")).join(", ")}${miss.length > 3 ? " and more" : ""}.` : "",
-      art: B.tmdbImg((first || {}).backdropPath || (s.parts.find((p) => p.backdropPath) || {}).backdropPath, "w1280") } };
+      art: B.tmdbImg((first || {}).backdropPath || (s.parts.find((p) => p.backdropPath) || {}).backdropPath, "w1280") || B.tmdbImg((first || s.parts[0]).posterPath, "w500") } };
     return `<button class="setcard" data-set="${esc(s.key)}" data-id="set:${esc(s.key)}" title="${esc(s.title)}"><span class="four">${four.map((p) => `<i class="${p.have ? "" : "gap"}"${p.posterPath ? ` style="background-image:url('${B.tmdbImg(p.posterPath, "w185")}')"` : ""}></i>`).join("")}</span><span class="nm"><b>${esc(s.title)}</b><small>${s.have} of ${s.total}</small></span></button>`;
   };
   const songCard = ({ song, from }) => {
     const id = "song:" + song.id;
-    B.items[id] = { _you: { reason: from.played ? `Because you play ${from.artist}` : `Because you have music by ${from.artist}`, title: song.title, facts: ["Song", song.artist, song.album], story: "Click to hear 30 seconds and ask for it.", art: song.cover } };
+    B.items[id] = { _you: { reason: from.played ? `Because you play ${from.artist}` : `Because you have music by ${from.artist}`, title: song.title, facts: ["Song", song.artist, song.album], story: "Click to hear 30 seconds and ask for it.", art: B.bigCover(song.cover) } };
     return B.songCard(song).replace('<button class="poster"', `<button class="poster" data-id="${id}"`);
   };
   const bookCard = ({ book, reason }) => {
@@ -149,11 +151,10 @@ B.forYouTab = async (nav) => {
     if (!B.alive(nav)) return;
     const ps = picks(), d = st.d;
     const waiting = !d && !st.failed ? `<section class="rowx"><h3>${esc(youMine("Movies and shows"))}</h3>${B.spinner("rows")}</section>` : "";
-    const note = d && d.building ? `<div class="wrap note">Working out your first picks. It takes about a minute, and they show up here by themselves.</div>`
-      : st.failed && !ps.length ? `<div class="wrap note">Tower didn't answer, so your picks aren't here right now. Browse still works. <button class="btn small" data-youagain>Try again</button></div>` : "";
+    const note = st.failed && !ps.length ? `<div class="wrap note">Your picks aren't ready yet. Tower is still working on them, and they show up here by themselves. <button class="btn small" data-youagain>Try again</button></div>` : "";
     const cards = ps.map(pickCard), at = rows.scrollTop;
     const html = (touch && ps.length ? firstCard(ps[0]) : "") + waiting + note
-      + B.row(d && d.new ? "Popular picks to start with" : youMine("Movies and shows"), touch ? cards.slice(1) : cards)
+      + B.row(d && d.standIn ? "Popular until your own picks are ready" : d && d.new ? "Popular picks to start with" : youMine("Movies and shows"), touch ? cards.slice(1) : cards)
       + B.row("Finish what you started", sets().map(setCard))
       + B.row(youMine("Music"), st.songs.map(songCard)) + B.row(youMine("Books"), st.books.map(bookCard))
       + B.askWides(st.asks).replace("Your asks", "On the way to you");
@@ -171,19 +172,26 @@ B.forYouTab = async (nav) => {
   };
 
   // ---- the parts, each as it arrives
+  // Popular titles straight from the request server, until Tower has this person's own picks
+  const popular = async () => {
+    const lists = await Promise.all([["/discover/movies?page=1", "movie"], ["/discover/tv?page=1", "tv"]].map(([path, mediaType]) =>
+      B.seerr(path).then((r) => (r.results || []).map((x) => ({ ...x, mediaType })), () => [])));
+    const picks = lists[0].flatMap((x, i) => [x, lists[1][i]]).concat(lists[1].slice(lists[0].length))
+      .filter((x) => x && x.posterPath && !((x.mediaInfo || {}).status > 1)).slice(0, 24)
+      .map((x) => ({ ...x, reason: "A lot of people are watching this right now" }));
+    return picks.length ? { standIn: true, picks, sets: [] } : null;
+  };
+  // Keeps asking until this person's own picks are here (Tower may be busy, or a version behind)
+  let asking = 0;
   const loadPicks = async () => {
-    st.failed = false;
-    try {
-      for (let i = 0; i < 45 && B.alive(nav); i++) {
-        if (i) await youWait(4000);
-        const now = await B.call("GET", "api/requests/foryou");
-        if (!now || !Array.isArray(now.picks)) throw new Error("no picks");
-        if (!now.building || !st.d) { st.d = now; draw(); }
-        if (!now.building) return;
-      }
-      st.failed = true;
-    } catch (e) { st.failed = true; if (st.d && st.d.building) st.d = null; }
-    draw();
+    const mine = ++asking;
+    for (let i = 0; B.alive(nav) && mine === asking; i++) {
+      const now = await B.call("GET", "api/requests/foryou").catch(() => null), good = now && Array.isArray(now.picks);
+      if (mine !== asking) return;
+      if (good && !now.building) { st.d = now; st.failed = false; return draw(); }
+      if (!st.d) { st.d = await popular(); st.failed = !st.d; draw(); }
+      await youWait(good && i < 45 ? 4000 : 20000);
+    }
   };
   const loadAsks = async () => {
     const me = await B.seerrMe();

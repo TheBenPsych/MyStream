@@ -49,8 +49,6 @@ import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.services.BenflixCantFind
 import com.github.damontecres.wholphin.services.CantFindEntry
-import com.github.damontecres.wholphin.ui.main.BROWSE_COVER_SIZE
-import com.github.damontecres.wholphin.ui.main.BROWSE_SIZE
 import com.github.damontecres.wholphin.ui.main.DIM
 import com.github.damontecres.wholphin.ui.main.HOME_COVER_SIZE
 import com.github.damontecres.wholphin.ui.main.HOME_SIZE
@@ -85,6 +83,7 @@ private const val ASKED = 0
 private const val SAID_YES = 1
 private const val FOUND = 2
 private const val COMING = 3
+internal const val ASK_COMING = COMING
 private const val READY = 4
 
 internal enum class AskMood {
@@ -115,6 +114,12 @@ internal data class AskWhere(
 ) {
     /** On Glowfin now */
     val here: Boolean get() = place == READY
+
+    /** A copy was found, or some of it is here */
+    val started: Boolean get() = place == FOUND || place == COMING
+
+    /** It got a no */
+    val isNo: Boolean get() = place == ASKED && mood == AskMood.STUCK
 }
 
 /** Where a movie or show ask is. [toBen] = Ben is the one looking, so "Waiting for you" instead of "Waiting for Ben". */
@@ -478,24 +483,18 @@ internal fun RequestTop(
     words: @Composable (Modifier) -> Unit,
 ) {
     // On Browse the kinds and words stand here until the remote goes into the covers
-    val browse = LocalBrowseHead.current != null
     if (browseHeadShows()) {
-        Spacer(Modifier.fillMaxWidth().height(top + BROWSE_TOP))
+        Spacer(Modifier.fillMaxWidth().height(homeTopTall(page)))
         return
     }
-    Box(Modifier.fillMaxWidth().height(if (browse) top + BROWSE_TOP else homeTopTall(page))) {
+    Box(Modifier.fillMaxWidth().height(homeTopTall(page))) {
         val grow = homeGrow(page)
         OwnPart {
             val now = picture()
             LightPicture(
                 title = now?.let { it.url ?: NO_PICTURE },
                 url = { now?.url },
-                place =
-                    when {
-                        browse -> if (now?.cover == true) BROWSE_COVER_SIZE else BROWSE_SIZE
-                        now?.cover == true -> HOME_COVER_SIZE
-                        else -> HOME_SIZE
-                    },
+                place = if (now?.cover == true) HOME_COVER_SIZE else HOME_SIZE,
                 grow = grow,
             )
         }

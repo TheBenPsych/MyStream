@@ -705,6 +705,35 @@ def back_from_home():
         J["back_from_home"] = "app closed straight away"
 
 
+def signin_trip():
+    """Sign-in from scratch (2026-12-27): Who's watching, Someone new, typing, the PIN and the server list"""
+    d.back_to_home()
+    # The page behind your own picture (TV: the last thing in the side menu, phone: the first thing on More)
+    if MODE == "tv":
+        d.tv_open_profile()
+    else:
+        d.press(r"^More$", timeout=6)
+        d.press(r"^Your page", timeout=6)
+    d.press(r"^Switch( profile)?$", timeout=8)
+    if d.wait_for(r"Who's watching", 20) is None:
+        problem("couldn't get to Who's watching", "")
+        return
+    time.sleep(3)
+    step("who")
+    if MODE == "tv":
+        d.key("DPAD_RIGHT", wait=1.5)
+        step("who-next")
+    if d.press(r"^Someone new$", timeout=8):
+        time.sleep(4)
+        step("new-square")
+        if d.press(r"^Type it here( for now)?$", timeout=5):
+            time.sleep(2)
+            step("new-type")
+        d.key("BACK", wait=2)
+        d.key("BACK", wait=2)
+        step("new-back")
+
+
 def ensure_app():
     """Back on Home closes the app on a phone (like most apps): open it again so the next trip can start"""
     top = d.sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
@@ -761,6 +790,8 @@ def main():
     trips = (home_walk, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), tabs_trip, title_tabs_trip, around_trip, other_doors, profile_and_settings, back_from_home, search_trip)
     if os.environ.get("TRIPS") == "home":
         trips = (home_walk, back_from_home)
+    elif os.environ.get("TRIPS") == "signin":
+        trips = (signin_trip,)
     elif os.environ.get("TRIPS") == "titles":
         trips = (rows_trip, lambda: movie_trip("Movies"), lambda: movie_trip("Shows"), title_tabs_trip)
     elif os.environ.get("TRIPS") == "covers":

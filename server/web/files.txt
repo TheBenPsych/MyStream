@@ -46,11 +46,13 @@ js/music.js
 js/player.js
 js/portal.js
 js/reader.js
+js/asks.js
 js/foryou.js
 js/requests.js
 js/search.js
 js/server.js
 js/devicecheck.js
+js/signin.js
 js/start.js
 js/title.js
 manifest.webmanifest

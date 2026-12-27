@@ -471,35 +471,6 @@ fun RequestGroupTitle(
     )
 }
 
-/** "Are you sure?" before approving every waiting request */
-@Composable
-fun ApproveAllDialog(
-    count: Int,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    BasicDialog(onDismissRequest = onDismiss) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier =
-                Modifier
-                    .widthIn(max = 460.dp)
-                    .padding(24.dp),
-        ) {
-            Text("Say yes to all $count?", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = Color.White)
-            Text(
-                "Everything waiting for you gets a yes and starts downloading.",
-                fontSize = BenflixType.body,
-                color = MUTED,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onConfirm, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Yes to all") }
-                Button(onClick = onDismiss, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Cancel") }
-            }
-        }
-    }
-}
-
 /** One season in the season picker */
 data class PickableSeason(
     val number: Int,

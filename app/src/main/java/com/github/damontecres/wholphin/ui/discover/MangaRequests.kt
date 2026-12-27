@@ -283,6 +283,8 @@ fun MangaShelf(
                 val left = items.orEmpty().filter { it.have == null }
                 add(RqCoverRow.Covers("genre-row", g, left.map(coverCard), note = if (items == null) "Loading…" else null))
             }
+            // (only that kind then, so it is clear the word did something)
+            if (genre != null) return@buildList
             rows.forEachIndexed { i, row ->
                 val left = row.second.filter { it.have == null }
                 if (left.isNotEmpty()) add(RqCoverRow.Covers("m-$i-${row.first}", row.first, left.map(coverCard)))
@@ -307,6 +309,7 @@ fun MangaShelf(
         isTv = isTv,
         ratio = BOOK_RATIO,
         top = top,
+        word = genre,
         loading =
             when {
                 d != null -> null

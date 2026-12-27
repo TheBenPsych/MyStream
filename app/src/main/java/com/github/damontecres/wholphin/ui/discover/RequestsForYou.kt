@@ -69,10 +69,12 @@ import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.detail.discover.ExplicitFlags
 import com.github.damontecres.wholphin.ui.detail.discover.isAdultAge
-import com.github.damontecres.wholphin.ui.door.coverLight
-import com.github.damontecres.wholphin.ui.main.EDGE_SIZE
+import com.github.damontecres.wholphin.ui.main.HOME_COVER_SIZE
+import com.github.damontecres.wholphin.ui.main.HOME_PICTURE_WIDTH
+import com.github.damontecres.wholphin.ui.main.HOME_SIZE
 import com.github.damontecres.wholphin.ui.main.LIGHT_COVER
 import com.github.damontecres.wholphin.ui.main.LightPicture
+import com.github.damontecres.wholphin.ui.main.PICTURE_END
 import com.github.damontecres.wholphin.ui.main.homeGrow
 import com.github.damontecres.wholphin.ui.main.homeTopTall
 import com.github.damontecres.wholphin.ui.music.MusicButton
@@ -106,14 +108,14 @@ import java.util.Locale
  */
 
 /** What the top describes */
-private class OnForYou(
+internal class OnForYou(
     /** The big words */
     val reason: String,
     val title: String,
     val facts: String,
     val story: String?,
     val picture: String?,
-    /** A song or a book: the page takes the colours of its cover, and there is no second copy of it */
+    /** Stands in for [picture]: a song, a book, or a title without a wide picture */
     val cover: String? = null,
     val where: AskWhere? = null,
     val adult: Boolean = false,
@@ -135,7 +137,7 @@ internal fun RequestsForYou(
         forYou.load()
         if (music.discover.value == null) music.loadDiscover()
         if (books.shelves.value == null) books.load(null)
-        onPauseOrDispose { }
+        onPauseOrDispose { forYou.rest() }
     }
     LaunchedEffect(Unit) { if (viewModel.requests.value == null) viewModel.loadRequests(mineOnly = !viewModel.isAdmin) }
     val page by forYou.page.collectAsState()
@@ -184,8 +186,30 @@ internal fun RequestsForYou(
                 .filter { it.key !in gone && it.key !in setsAsked }
                 .filter { set -> set.stillMissing(asked).isNotEmpty() }
         }
-    val songs = remember(discover) { songsFor(discover?.because.orEmpty()) }
-    val reading = remember(shelves) { booksFor(shelves?.rows.orEmpty().map { it.key to it.items }) }
+    // (nothing they asked for before opening the page; what is asked for from here stays, with its word)
+    val askedSongs =
+        remember(
+            discover != null,
+        ) {
+            discover
+                ?.because
+                .orEmpty()
+                .flatMap { it.songs }
+                .filter { it.asked != null }
+                .mapTo(HashSet()) { it.id }
+        }
+    val songs = remember(discover, askedSongs) { songsFor(discover?.because.orEmpty()).filter { it.song.id !in askedSongs } }
+    val askedBooks =
+        remember(shelves != null) {
+            shelves
+                ?.rows
+                .orEmpty()
+                .flatMap { it.items }
+                .filter { it.asked != null }
+                .mapTo(HashSet()) { it.key }
+        }
+    val reading =
+        remember(shelves, askedBooks) { booksFor(shelves?.rows.orEmpty().map { it.key to it.items }).filter { it.book.key !in askedBooks } }
     val asks =
         rememberAskCards(viewModel, "Movies") + rememberAskCards(viewModel, "Shows") + rememberAskCards(viewModel, "Anime")
     val coming = asks.filter { it.where.mood != AskMood.STUCK && !it.where.here }
@@ -296,6 +320,19 @@ internal fun RequestsForYou(
         firstPick.focusSoon()
     }
 
+    // The popular picks make way for the person's own ones by themselves, unless someone is going through them
+    var pickAt by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(pickAt, menuItem) { forYou.hold(menuItem != null || (pickAt ?: 0) > 0) }
+    val standIn = page?.standIn == true
+    var stoodIn by remember { mutableStateOf(standIn) }
+    LaunchedEffect(standIn) {
+        if (stoodIn && !standIn && isTv && pickAt != null) {
+            picksAt.scrollToItem(0)
+            firstPick.focusSoon()
+        }
+        stoodIn = standIn
+    }
+
     // ---- the page
     val name = viewModel.myName
     val describePick: (ForYouPick) -> OnForYou = { pick ->
@@ -305,11 +342,18 @@ internal fun RequestsForYou(
             facts = facts(pick.item),
             story = pick.item.overview,
             picture = pick.item.backDropUrl,
+            cover = pick.item.posterUrl,
             adult = isAdultAge(ratings[pick.item.requestKey()]?.age) || pick.item.requestKey() in adults,
         )
     }
     val focused = remember { mutableStateOf<OnForYou?>(null) }
-    val first = picks.firstOrNull()?.let(describePick)
+    val first =
+        picks.firstOrNull()?.let(describePick)
+            ?: when {
+                failed -> plainWords("Your picks aren't ready yet", NOT_READY)
+                page == null && waited -> plainWords("Getting your picks", "This can take a few seconds.")
+                else -> null
+            }
     val litRow = remember { LitRow() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth
@@ -324,32 +368,35 @@ internal fun RequestsForYou(
                     contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
                 ) {
-                    val waiting = page == null || page?.building == true
-                    if (waiting && failed) {
-                        item(key = "failed") { LoadFailed("Your picks didn't load.", forYou::load) }
+                    if (page == null && failed) {
+                        // (on a TV the top says it)
+                        if (!isTv) {
+                            item(key = "failed") {
+                                LoadFailed("Your picks aren't ready yet. $NOT_READY") {
+                                    forYou.rest()
+                                    forYou.load()
+                                }
+                            }
+                        }
                     } else if (!ready) {
                         // (every row waits for the picks: they are the top of the page, and coming in later they would
                         // stand above what is on screen, out of sight)
                         item(key = "loading") { LoadingPage(Modifier.height(200.dp), focusEnabled = false) }
                         return@LazyColumn
-                    } else if (waiting) {
-                        item(key = "building") {
-                            Text(
-                                text = "Working out your first picks. It takes about a minute, and they show up here by themselves.",
-                                color = BenflixColors.Muted,
-                                fontSize = BenflixType.body,
-                                modifier = Modifier.padding(horizontal = BenflixSpace.tvEdge, vertical = 12.dp),
-                            )
-                        }
                     }
                     if (picks.isNotEmpty()) {
-                        val row = if (page?.newHere == true) "Popular picks to start with" else named("Movies and shows", name)
+                        val row =
+                            when {
+                                page?.standIn == true -> "Popular until your own picks are ready"
+                                page?.newHere == true -> "Popular picks to start with"
+                                else -> named("Movies and shows", name)
+                            }
                         if (!isTv) {
                             item(key = "first") { FirstPick(picks.first(), facts(picks.first().item)) { onPick(picks.first().item) } }
                         }
                         item(key = "picks") {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                DimmedRow("picks", litRow) {
+                                DimmedRow("picks", litRow, Modifier.onFocusChanged { if (!it.hasFocus) pickAt = null }) {
                                     CoversRow(row, isTv, picksAt) {
                                         val shown = if (isTv) picks else picks.drop(1)
                                         itemsIndexed(shown, key = { _, p -> p.item.requestKey() }) { i, pick ->
@@ -369,7 +416,10 @@ internal fun RequestsForYou(
                                                         onPick(pick.item)
                                                     }
                                                 },
-                                                onFocus = { focused.value = describePick(pick) },
+                                                onFocus = {
+                                                    pickAt = i
+                                                    focused.value = describePick(pick)
+                                                },
                                                 modifier = if (i == 0) Modifier.focusRequester(firstPick) else Modifier,
                                             )
                                         }
@@ -538,7 +588,7 @@ private fun ForYouPanels(
 
 /** The top half on a TV: the reason in big words at the left, the picture out to the screen's edge at the right */
 @Composable
-private fun ForYouTop(
+internal fun ForYouTop(
     page: Dp,
     top: Dp,
     on: State<OnForYou?>,
@@ -549,23 +599,20 @@ private fun ForYouTop(
     Box(Modifier.fillMaxWidth().height(homeTopTall(page))) {
         OwnPart {
             val now = on.value ?: first
-            if (now?.cover != null) {
-                coverLight(now.cover)
-            } else {
-                LightPicture(
-                    title = now?.let { it.picture ?: it.title },
-                    url = { now?.picture },
-                    place = EDGE_SIZE,
-                    grow = grow,
-                )
-            }
+            LightPicture(
+                title = now?.let { it.picture ?: it.cover ?: it.title },
+                url = { now?.picture ?: biggerCover(now?.cover) },
+                // (a song, a book or a title with no wide picture: its cover, whole, on the same lines)
+                place = if (now?.picture == null && now?.cover != null) HOME_COVER_SIZE else HOME_SIZE,
+                grow = grow,
+            )
         }
         OwnPart {
             (on.value ?: first)?.let { now ->
                 Column(
                     Modifier
                         .padding(start = BenflixSpace.tvEdge, top = top)
-                        .width(page - EDGE_SIZE.wide.dp * grow - BenflixSpace.tvEdge - WORDS_GAP),
+                        .width(page - (HOME_PICTURE_WIDTH + PICTURE_END).dp * grow - BenflixSpace.tvEdge - WORDS_GAP),
                 ) {
                     ForYouWords(now, under)
                 }
@@ -573,6 +620,14 @@ private fun ForYouTop(
         }
     }
 }
+
+private const val NOT_READY = "Tower is still working on them. They show up here by themselves."
+
+/** The top when there is no title to describe */
+private fun plainWords(
+    big: String,
+    small: String,
+) = OnForYou(reason = big, title = "", facts = "", story = small, picture = null)
 
 @Composable
 private fun ForYouWords(
@@ -590,15 +645,17 @@ private fun ForYouWords(
         // (two lines of about the same length, never one word alone)
         style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
     )
-    Text(
-        text = now.title,
-        color = BenflixColors.Text,
-        fontSize = BenflixType.rowName,
-        fontWeight = BenflixWeight.Press,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 8.dp),
-    )
+    if (now.title.isNotBlank()) {
+        Text(
+            text = now.title,
+            color = BenflixColors.Text,
+            fontSize = BenflixType.rowName,
+            fontWeight = BenflixWeight.Press,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (now.facts.isNotBlank()) {
             Text(
@@ -902,7 +959,7 @@ private fun SetPage(
 }
 
 /** For something a list draws a moment later */
-private suspend fun FocusRequester.focusSoon() {
+internal suspend fun FocusRequester.focusSoon() {
     repeat(FRAMES) {
         if (tryRequestFocus()) return
         withFrameNanos { }
@@ -951,6 +1008,7 @@ private fun SetToFinish.described(
         facts = if (part.season != null) part.seasonFacts() else facts(part.item).withYear(part.year),
         story = part.item.overview,
         picture = part.item.backDropUrl,
+        cover = part.item.posterUrl,
     )
 }
 
@@ -964,7 +1022,7 @@ private fun AskCard.described() =
         facts = facts,
         story = story,
         picture = wide,
-        cover = cover.takeIf { wide == null },
+        cover = cover,
         where = where,
     )
 
@@ -1075,7 +1133,7 @@ private fun arrivedFor(
         .take(MOST_ARRIVALS)
 
 /** "today", "yesterday", "on Tuesday" or "on December 3" */
-private fun dayAsked(stamp: String): String? {
+internal fun dayAsked(stamp: String): String? {
     val day =
         try {
             OffsetDateTime.parse(stamp).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
@@ -1097,7 +1155,7 @@ private fun named(
 ): String = if (name.isNullOrBlank()) "$what for you" else "$what for $name"
 
 /** Words at once, the picture once you have stopped */
-private const val REST_MS = 300L
+internal const val REST_MS = 300L
 private const val CARD_COVERS = 4
 
 /** How many frames to wait for something to be there to go to */
