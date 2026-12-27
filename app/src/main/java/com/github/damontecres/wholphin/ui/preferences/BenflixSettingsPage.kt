@@ -340,7 +340,8 @@ private fun SettingsTvPage(
                 folds.forEach { fold ->
                     OwnPart {
                         GroupWord(
-                            name = stringResource(fold.title),
+                            // (the whole name is cut off at the left)
+                            name = if (fold.title == R.string.benflix_settings_most) "Most changed" else stringResource(fold.title),
                             // (the first group is the settings you change most, all of them there again further down)
                             count =
                                 if (fold.hint ==

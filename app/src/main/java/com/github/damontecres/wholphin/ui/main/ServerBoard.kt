@@ -273,7 +273,8 @@ private fun BoardTile(
 ) {
     val foot = LocalBoardFoot.current
     val source = remember { MutableInteractionSource() }
-    val lit by source.collectIsFocusedAsState()
+    // (.value, not `by`: read here, so the row is told when the remote comes; a read inside SideEffect isn't followed)
+    val lit = source.collectIsFocusedAsState().value
     val who = remember { Any() }
     // (no buttons at the bottom: Right goes to the next number)
     SideEffect {

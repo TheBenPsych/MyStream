@@ -318,7 +318,8 @@ fun BoardRow(
     lead: (@Composable () -> Unit)? = null,
 ) {
     val foot = LocalBoardFoot.current
-    val lit by interactionSource.collectIsFocusedAsState()
+    // (.value, not `by`: read here, so the row is told when the remote comes; a read inside SideEffect isn't followed)
+    val lit = interactionSource.collectIsFocusedAsState().value
     val mine = remember { FocusRequester() }
     val who = remember { Any() }
     SideEffect { foot?.follow(who, lit) { FootLine(title, explain, acts, mine) } }

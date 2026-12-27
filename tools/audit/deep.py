@@ -666,10 +666,13 @@ def settings():
             return
         j.step("me-first")
         for word in ("Settings", "Server", "Help", "Update"):
-            n = d.find(d.dump(), rf"^{word}$")
-            if n is None:
+            # Back up to the top first; Help is also a group at the left of Settings, so the highest one is the word
+            d.key("DPAD_UP", 45, wait=0.15)
+            found = d.find_all(d.dump(), rf"^{word}$")
+            if not found:
                 note(f"no word {word} along the top")
                 continue
+            n = min(found, key=lambda x: d.center(x)[1])
             d.tap(n)
             time.sleep(8)
             j.step(f"me-{word.lower()}")
